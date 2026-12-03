@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agate keyboard strip</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:100%;height:44px;position:relative;overflow:hidden;border-radius:0 0 4px 4px;background:{{t.bg}}" role="img" aria-label="Keyboard, played notes lit">
+<sc-for list="{{whites}}" as="w" hint-placeholder-count="42">
+<div style="position:absolute;top:0;bottom:0;left:{{w.l}}%;width:{{w.w}}%;box-sizing:border-box;border-right:1px solid {{t.bg}};background:{{w.bg}}">
+<div style="position:absolute;inset:0;background:{{w.ov}}"></div>
+<div style="position:absolute;left:0;right:0;top:0;height:3px;background:{{w.bar}}"></div>
+<sc-if value="{{w.lab}}" hint-placeholder-val="{{false}}">
+<span style="position:absolute;left:0;right:0;bottom:3px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:9px;color:{{w.lc}}">{{w.lab}}</span>
+</sc-if>
+</div>
+</sc-for>
+<sc-for list="{{blacks}}" as="b" hint-placeholder-count="30">
+<div style="position:absolute;top:0;height:58%;left:{{b.l}}%;width:{{b.w}}%;border-radius:0 0 2px 2px;background:{{b.bg}}">
+<div style="position:absolute;left:0;right:0;top:0;height:3px;background:{{b.bar}}"></div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"enum","options":["lavender","bluelace","carnelian"],"default":"lavender"},"lo":{"editor":"int","default":24},"hi":{"editor":"int","default":95},"pressed":{"editor":null,"default":"36,52,55,60"},"sel":{"editor":null,"default":"51-53"},"bar":{"editor":null,"default":""},"$preview":{"width":1200,"height":44}}'>
+const KEYS={dark:{white:'#2a3248',black:'#080b12',label:'#99a1b4',bg:'#0e121b'},light:{white:'#ffffff',black:'#4f5872',label:'#525a6f',bg:'#d8dce6'}};
+const ACC={lavender:{dark:{fill:'#b9a2ff',ink:'#c3b0ff'},light:{fill:'#c9b8ff',ink:'#5a3fc0'}},bluelace:{dark:{fill:'#8fb8ff',ink:'#9cc1ff'},light:{fill:'#a9c8ff',ink:'#23559e'}},carnelian:{dark:{fill:'#ff9a62',ink:'#ffa776'},light:{fill:'#ffb48a',ink:'#a34515'}}};
+function range(s){if(!s)return [1,0];const p=String(s).split('-').map(Number);return [p[0],p.length>1?p[1]:p[0]];}
+class Component extends DCLogic {
+  renderVals() {
+    const th = this.props.theme === 'light' ? 'light' : 'dark';
+    const k = KEYS[th]; const a = (ACC[this.props.accent] || ACC.lavender)[th];
+    const lo = Number(this.props.lo ?? 24), hi = Number(this.props.hi ?? 95);
+    const pressed = String(this.props.pressed ?? '36,52,55,60').split(',').filter(Boolean).map(Number);
+    const sel = range(this.props.sel ?? '51-53'), bar = range(this.props.bar ?? '');
+    const isBlack = m => [1,3,6,8,10].indexOf(((m%12)+12)%12) >= 0;
+    const whitesM = []; for (let m=lo; m<=hi; m++) if (!isBlack(m)) whitesM.push(m);
+    const n = whitesM.length, ww = 100/n;
+    const inR = (m,r) => m>=r[0] && m<=r[1];
+    const whites = whitesM.map((m,i) => {
+      const on = pressed.indexOf(m) >= 0;
+      return { l:(i*ww).toFixed(3), w:ww.toFixed(3), bg: on ? a.fill : k.white, ov: (!on && inR(m,sel)) ? a.fill+'3d' : 'transparent', bar: inR(m,bar) ? a.ink : 'transparent', lab: m%12===0 ? 'C'+(Math.floor(m/12)-1) : '', lc: on ? '#141a2b' : k.label };
+    });
+    const blacks = [];
+    for (let m=lo; m<=hi; m++) if (isBlack(m)) {
+      const wi = whitesM.indexOf(m-1); if (wi < 0) continue;
+      const bw = ww*0.62, on = pressed.indexOf(m) >= 0;
+      blacks.push({ l:((wi+1)*ww - bw/2).toFixed(3), w:bw.toFixed(3), bg: on ? a.ink : (inR(m,sel) ? a.fill+'99' : k.black), bar: inR(m,bar) ? a.ink : 'transparent' });
+    }
+    return { t:{bg:k.bg}, whites, blacks };
+  }
+}
+</script>
+</body>
+</html>

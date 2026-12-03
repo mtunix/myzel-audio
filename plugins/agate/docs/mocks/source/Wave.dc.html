@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agate — Wave view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:1200px;height:720px;display:flex;flex-direction:column;background:{{t.bg}};color:{{t.text}};font-family:Inter,system-ui,sans-serif;overflow:hidden">
+<dc-import name="PartHeader" theme="{{theme}}" accent="{{accent}}" hint-size="1200px,44px"></dc-import>
+<dc-import name="PartToolbar" theme="{{theme}}" accent="{{accent}}" tab="Wave" scope="Instrument|Sustain mf|E3 · felt_mf_E3.flac" zoom="0 – 6 s" hint-size="1200px,32px"></dc-import>
+<div style="display:flex;height:488px">
+<div style="flex:1;position:relative">
+<svg width="920" height="320" viewBox="0 0 920 320" style="position:absolute;left:0;top:0" role="img" aria-label="Waveform of felt_mf_E3.flac with start, loop, crossfade and end markers">
+<rect x="16" y="26" width="888" height="272" fill="{{t.canvas}}"></rect>
+<path d="M16 162H904" stroke="{{t.zero}}" stroke-width="1"></path>
+<rect x="{{m.ls}}" y="26" width="{{m.lw}}" height="272" fill="{{t.acc}}" fill-opacity="0.10"></rect>
+<rect x="{{m.xs}}" y="26" width="{{m.xw}}" height="272" fill="{{t.acc}}" fill-opacity="0.22"></rect>
+<path d="{{wave.peak}}" fill="{{t.signal}}"></path>
+<path d="{{wave.rms}}" fill="{{t.signalCore}}"></path>
+<rect x="{{m.e}}" y="26" width="{{m.ew}}" height="272" fill="{{t.bg}}" fill-opacity="0.62"></rect>
+<path d="M{{m.s}} 26V298" stroke="{{t.text}}" stroke-width="1.5"></path>
+<path d="M{{m.e}} 26V298" stroke="{{t.text}}" stroke-width="1.5"></path>
+<path d="M{{m.ls}} 26V298M{{m.le}} 26V298" stroke="{{t.ink}}" stroke-width="1.5"></path>
+<path d="M{{m.p1}} 40V298M{{m.p2}} 40V298" stroke="{{t.text}}" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="3 3"></path>
+<sc-for list="{{ticks}}" as="tk" hint-placeholder-count="7">
+<text x="{{tk.x}}" y="314" fill="{{t.secondary}}" font-family="JetBrains Mono, monospace" font-size="10" text-anchor="middle">{{tk.label}}</text>
+</sc-for>
+</svg>
+<sc-for list="{{flags}}" as="fl" hint-placeholder-count="5">
+<div style="position:absolute;top:4px;left:{{fl.x}}px;height:18px;line-height:18px;padding:0 7px;border-radius:4px;font-size:10.5px;font-family:'JetBrains Mono',monospace;background:{{fl.bg}};color:{{fl.fg}};border:1px solid {{fl.bd}};white-space:nowrap">{{fl.label}}</div>
+</sc-for>
+<div style="position:absolute;left:{{m.p1l}}px;top:276px;height:16px;line-height:16px;padding:0 5px;border-radius:8px;background:{{t.raised}};border:1px solid {{t.line}};font-family:'JetBrains Mono',monospace;font-size:9.5px;color:{{t.secondary}}">E3 · vel 71</div>
+<div style="position:absolute;left:{{m.p2l}}px;top:276px;height:16px;line-height:16px;padding:0 5px;border-radius:8px;background:{{t.raised}};border:1px solid {{t.line}};font-family:'JetBrains Mono',monospace;font-size:9.5px;color:{{t.secondary}}">E3 · vel 58 · looping</div>
+<div style="position:absolute;left:16px;top:330px;width:888px;height:146px;display:flex;gap:16px">
+<div style="flex:1;border:1px solid {{t.lineSoft}};border-radius:6px;background:{{t.panel}};padding:8px 10px;box-sizing:border-box;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
+<span style="font-weight:600">Loop seam</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:{{t.secondary}}">end of loop <span style="color:{{t.signalCore}}">━</span> · start of loop <span style="color:{{t.ink}}">━</span> · seam step <span style="color:{{t.text}}">−54 dB</span></span>
+</div>
+<svg width="414" height="104" viewBox="0 0 414 104" role="img" aria-label="Loop seam: end and start of the loop overlaid, nearly identical">
+<path d="M0 52H414" stroke="{{t.grid}}" stroke-width="1"></path>
+<rect x="150" y="0" width="57" height="104" fill="{{t.acc}}" fill-opacity="0.16"></rect>
+<path d="{{seam.a}}" fill="none" stroke="{{t.signalCore}}" stroke-width="1.6"></path>
+<path d="{{seam.b}}" fill="none" stroke="{{t.ink}}" stroke-width="1.6" stroke-dasharray="4 3"></path>
+<path d="M207 0V104" stroke="{{t.text}}" stroke-width="1" stroke-dasharray="2 3"></path>
+<text x="211" y="12" fill="{{t.secondary}}" font-family="JetBrains Mono, monospace" font-size="10">seam</text>
+<text x="153" y="100" fill="{{t.secondary}}" font-family="JetBrains Mono, monospace" font-size="10">crossfade</text>
+</svg>
+</div>
+<div style="width:420px;border:1px solid {{t.lineSoft}};border-radius:6px;background:{{t.panel}};padding:8px 10px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px">
+<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:4px">
+<span style="font-weight:600">Auto-loop candidates</span>
+<span style="font-size:11px;color:{{t.secondary}}">ranked by seam step</span>
+</div>
+<sc-for list="{{cands}}" as="c" hint-placeholder-count="5">
+<div style="display:grid;grid-template-columns:24px 1fr 70px 60px;align-items:center;height:21px;padding:0 6px;border-radius:4px;background:{{c.bg}};font-family:'JetBrains Mono',monospace;font-size:11px">
+<span style="color:{{t.secondary}}">{{c.n}}</span><span>{{c.range}}</span><span style="color:{{c.qc}}">{{c.q}}</span><span style="color:{{t.ink}};text-align:right">{{c.tag}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+<aside style="width:280px;box-sizing:border-box;background:{{t.panel}};border-left:1px solid {{t.line}};padding:10px 14px;display:flex;flex-direction:column;gap:5px;font-size:12px">
+<div style="display:flex;justify-content:space-between;align-items:baseline">
+<span style="font-weight:600;font-size:13px">E3 · felt_mf_E3</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:{{t.secondary}}">48k · 24 bit</span>
+</div>
+<div style="display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:6px;background:{{t.tint}};font-size:11px">
+<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.2 2.2 4.8-5" fill="none" stroke="{{t.ink}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span>Root from analysis agrees with the file name</span>
+</div>
+<sc-for list="{{fields}}" as="fd" hint-placeholder-count="6">
+<div style="display:flex;justify-content:space-between;align-items:center;height:22px">
+<span style="color:{{t.secondary}}">{{fd.k}}</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;padding:2px 8px;border-radius:5px;background:{{t.raised}};border:1px solid {{t.line}}">{{fd.v}}</span>
+</div>
+</sc-for>
+<div style="height:1px;background:{{t.lineSoft}};margin:4px 0"></div>
+<span style="font-size:11px;color:{{t.secondary}}">Loop</span>
+<div style="display:flex;padding:2px;gap:2px;border-radius:6px;background:{{t.track}};border:1px solid {{t.lineSoft}}">
+<sc-for list="{{loopModes}}" as="lm" hint-placeholder-count="4">
+<button style="flex:1;height:20px;border:none;border-radius:4px;background:{{lm.bg}};color:{{lm.fg}};font-size:11px;font-weight:{{lm.fw}};padding:0">{{lm.label}}</button>
+</sc-for>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;height:22px">
+<span style="color:{{t.secondary}}">Crossfade</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11.5px">120 ms · equal power</span>
+</div>
+<sc-for list="{{toggles}}" as="tg" hint-placeholder-count="4">
+<div style="display:flex;justify-content:space-between;align-items:center;height:21px">
+<span>{{tg.label}}</span>
+<span style="width:26px;height:14px;border-radius:7px;background:{{tg.bg}};position:relative;display:inline-block">
+<span style="position:absolute;top:2px;left:{{tg.kx}}px;width:10px;height:10px;border-radius:5px;background:{{tg.kc}}"></span>
+</span>
+</div>
+</sc-for>
+<div style="flex:1"></div>
+<div style="display:flex;gap:6px">
+<button style="flex:1;height:28px;border-radius:6px;border:none;background:{{t.acc}};color:{{t.on}};font-size:12px;font-weight:600">Auto-loop</button>
+<button style="height:28px;border-radius:6px;border:1px solid {{t.line}};background:{{t.raised}};color:{{t.text}};font-size:12px;padding:0 10px">Crop…</button>
+<button style="height:28px;border-radius:6px;border:1px solid {{t.line}};background:{{t.raised}};color:{{t.text}};font-size:12px;padding:0 10px">Retune</button>
+</div>
+</aside>
+</div>
+<dc-import name="PartControlBar" theme="{{theme}}" accent="{{accent}}" scope="Zone" hint-size="1200px,128px"></dc-import>
+<dc-import name="PartStatus" theme="{{theme}}" accent="{{accent}}" name-text="Loop end" help="Drag to move; it snaps to the nearest zero crossing. Shift-drag moves the whole loop." summary="Standard · 23 / 64 voices · streaming, 0 underruns · all samples found" hint-size="1200px,28px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"enum","options":["lavender","bluelace","carnelian"],"default":"lavender"},"$preview":{"width":1200,"height":720}}'>
+const TOK={dark:{bg:'#0e121b',surface:'#131927',raised:'#1b2234',line:'#283047',lineSoft:'#1a2030',canvas:'#0b0f17',panel:'#111623',text:'#e8eaf0',secondary:'#99a1b4',faint:'#586078',signal:'#5c6684',signalCore:'#8f97ad',grid:'#161c2a',zero:'#343d57',track:'#0b0f17',trackOn:'#242c42',hover:'#1f2639'},light:{bg:'#f3f4f8',surface:'#fafbfd',raised:'#ffffff',line:'#d8dce6',lineSoft:'#e8ebf2',canvas:'#eef0f5',panel:'#f7f8fb',text:'#141a2b',secondary:'#525a6f',faint:'#a2a9ba',signal:'#7d87a3',signalCore:'#4f5872',grid:'#e5e8ef',zero:'#c2c8d6',track:'#e6e9f0',trackOn:'#ffffff',hover:'#eceff5'}};
+const ACC={lavender:{dark:{fill:'#b9a2ff',ink:'#c3b0ff',tint:'#221d38'},light:{fill:'#c9b8ff',ink:'#5a3fc0',tint:'#efeaff'}},bluelace:{dark:{fill:'#8fb8ff',ink:'#9cc1ff',tint:'#172338'},light:{fill:'#a9c8ff',ink:'#23559e',tint:'#e6effd'}},carnelian:{dark:{fill:'#ff9a62',ink:'#ffa776',tint:'#2c1c14'},light:{fill:'#ffb48a',ink:'#a34515',tint:'#fdeee4'}}};
+function tokens(theme,accent){const th=theme==='light'?'light':'dark';const t=Object.assign({},TOK[th]);const a=(ACC[accent]||ACC.lavender)[th];t.acc=a.fill;t.ink=a.ink;t.tint=a.tint;t.on=th==='dark'?'#0e121b':'#141a2b';return t;}
+function waveform(x0,w,cy,hh,dur,N){
+  const top=[],bot=[],rt=[],rb=[];
+  for(let i=0;i<=N;i++){
+    const tt=i/N*dur, x=(x0+i/N*w).toFixed(1);
+    const env=tt<0.004?tt/0.004:Math.exp(-(tt-0.004)/1.9)*(0.82+0.18*Math.exp(-tt/0.12));
+    const wob=1+0.05*Math.sin(tt*9.3)+0.03*Math.sin(tt*31+1);
+    const p=Math.min(1,0.97*env*wob), r=p*0.56;
+    top.push(x+' '+(cy-p*hh).toFixed(1)); bot.unshift(x+' '+(cy+p*hh*0.96).toFixed(1));
+    rt.push(x+' '+(cy-r*hh).toFixed(1)); rb.unshift(x+' '+(cy+r*hh*0.96).toFixed(1));
+  }
+  return {peak:'M'+top.join(' L')+' L'+bot.join(' L')+' Z', rms:'M'+rt.join(' L')+' L'+rb.join(' L')+' Z'};
+}
+function sine(w,cy,amp,cycles,phase,decay){
+  const pts=[];for(let i=0;i<=w;i+=2){const u=i/w;const a=amp*(1-decay*u);pts.push(i+' '+(cy-a*Math.sin(2*Math.PI*cycles*u+phase)).toFixed(2));}
+  return 'M'+pts.join(' L');
+}
+class Component extends DCLogic {
+  renderVals() {
+    const theme=this.props.theme??'dark', accent=this.props.accent??'lavender';
+    const t=tokens(theme,accent);
+    const X0=16,W=888,dur=6,px=W/dur,X=s=>+(X0+s*px).toFixed(1);
+    const m={s:X(0.004),ls:X(2.104),le:X(3.312),xs:X(3.192),e:X(5.6),p1:X(1.42),p2:X(2.86)};
+    m.lw=(m.le-m.ls).toFixed(1); m.xw=(m.le-m.xs).toFixed(1); m.ew=(X0+W-m.e).toFixed(1);
+    m.p1l=(m.p1-30).toFixed(0); m.p2l=(m.p2-60).toFixed(0);
+    const wave=waveform(X0,W,162,132,dur,296);
+    const ticks=[0,1,2,3,4,5,6].map(s=>({x:X(s),label:s+' s'}));
+    const flagBase={bg:t.raised,fg:t.text,bd:t.line};
+    const flagAcc={bg:t.acc,fg:t.on,bd:t.acc};
+    const flags=[
+      Object.assign({x:m.s,label:'Start'},flagBase),
+      Object.assign({x:(m.ls).toFixed(1),label:'Loop 2.104 s'},flagAcc),
+      Object.assign({x:(m.xs-64).toFixed(1),label:'× 120 ms'},flagAcc),
+      Object.assign({x:(m.le+4).toFixed(1),label:'3.312 s'},flagAcc),
+      Object.assign({x:(m.e+4).toFixed(1),label:'End 5.600 s'},flagBase)
+    ];
+    const seam={a:sine(414,52,40,4.6,0.0,0.06), b:sine(414,52,39,4.6,0.09,0.05)};
+    const cands=[['1','2.104 – 3.312 s','−54 dB','chosen'],['2','1.882 – 3.096 s','−49 dB',''],['3','2.551 – 3.760 s','−47 dB',''],['4','1.640 – 2.851 s','−41 dB',''],['5','2.930 – 4.139 s','−38 dB','']].map((c,i)=>({n:c[0],range:c[1],q:c[2],tag:c[3],bg:i===0?t.tint:'transparent',qc:i===0?t.text:t.secondary}));
+    const fields=[{k:'Root',v:'E3  +2.6 ct'},{k:'Keys',v:'D#3 – F3'},{k:'Velocity',v:'43 – 90'},{k:'Level',v:'−1.2 dB'},{k:'Pan',v:'C'},{k:'Output',v:'Main'}];
+    const loopModes=['Off','Forward','Alternate','Reverse'].map(l=>({label:l,bg:l==='Forward'?t.trackOn:'transparent',fg:l==='Forward'?t.text:t.secondary,fw:l==='Forward'?600:400}));
+    const sw=(label,on)=>({label,bg:on?t.acc:t.track,kx:on?14:2,kc:on?t.on:t.faint});
+    const toggles=[sw('Snap to zero crossings',true),sw('Play to end on release',false),sw('One shot',false),sw('Flex',false)];
+    return {theme,accent,t,m,wave,ticks,flags,seam,cands,fields,loopModes,toggles};
+  }
+}
+</script>
+</body>
+</html>

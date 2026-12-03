@@ -1,0 +1,80 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0}</style></head>
+<body><div id="out"></div>
+<script>
+class DCLogic { constructor(props){ this.props = props; this.state = {}; } setState(){} forceUpdate(){} }
+const cache = {};
+async function load(name) {
+  if (cache[name]) return cache[name];
+  const txt = await (await fetch(name + '.dc.html')).text();
+  const doc = new DOMParser().parseFromString(txt, 'text/html');
+  const x = doc.querySelector('x-dc');
+  const sc = doc.querySelector('script[data-dc-script]');
+  const meta = JSON.parse(sc.getAttribute('data-props') || '{}');
+  const defaults = {};
+  for (const k in meta) if (k[0] !== '$' && meta[k] && 'default' in meta[k]) defaults[k] = meta[k].default;
+  const Comp = new Function('DCLogic', sc.textContent + '\nreturn Component;')(DCLogic);
+  const helmet = x.querySelector('helmet');
+  if (helmet) { for (const n of [...helmet.children]) document.head.appendChild(n.cloneNode(true)); helmet.remove(); }
+  return cache[name] = { x, defaults, Comp };
+}
+function look(scope, path) {
+  path = path.trim();
+  if (path === 'true') return true; if (path === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+  let v = scope; for (const p of path.split('.')) { if (v == null) return undefined; v = v[p]; } return v;
+}
+const WHOLE = /^\s*\{\{([^}]+)\}\}\s*$/;
+function interp(s, scope) { return s.replace(/\{\{([^}]+)\}\}/g, (_, p) => { const v = look(scope, p); return v == null ? '' : String(v); }); }
+function camel(s) { return s.replace(/-([a-z])/g, (_, c) => c.toUpperCase()); }
+async function renderComp(name, props) {
+  const c = await load(name);
+  const inst = new c.Comp(Object.assign({}, c.defaults, props));
+  const vals = inst.renderVals();
+  const frag = document.createDocumentFragment();
+  for (const n of [...c.x.childNodes]) for (const o of await proc(n, vals)) frag.appendChild(o);
+  return frag;
+}
+async function proc(node, scope) {
+  if (node.nodeType === 3) return [document.createTextNode(interp(node.textContent, scope))];
+  if (node.nodeType !== 1) return [];
+  const tag = node.tagName.toLowerCase();
+  if (tag === 'sc-for') {
+    const m = node.getAttribute('list').match(WHOLE); const list = m ? look(scope, m[1]) : [];
+    const as = node.getAttribute('as') || 'item'; const out = [];
+    for (let i = 0; i < (list || []).length; i++) {
+      const s = Object.assign(Object.create(scope), { [as]: list[i], $index: i });
+      for (const ch of [...node.childNodes]) out.push(...await proc(ch, s));
+    }
+    return out;
+  }
+  if (tag === 'sc-if') {
+    const m = node.getAttribute('value').match(WHOLE); if (!(m && look(scope, m[1]))) return [];
+    const out = []; for (const ch of [...node.childNodes]) out.push(...await proc(ch, scope)); return out;
+  }
+  if (tag === 'dc-import') {
+    const props = {};
+    for (const a of [...node.attributes]) {
+      if (a.name === 'name' || a.name.startsWith('hint-')) continue;
+      const m = a.value.match(WHOLE);
+      props[camel(a.name)] = m ? look(scope, m[1]) : a.value;
+    }
+    return [...(await renderComp(node.getAttribute('name'), props)).childNodes];
+  }
+  const el = node.namespaceURI === 'http://www.w3.org/2000/svg' ? document.createElementNS(node.namespaceURI, node.tagName) : document.createElement(tag);
+  for (const a of [...node.attributes]) {
+    if (a.name.startsWith('on') || a.name.startsWith('hint-')) continue;
+    el.setAttribute(a.name, interp(a.value, scope));
+  }
+  for (const ch of [...node.childNodes]) for (const o of await proc(ch, scope)) el.appendChild(o);
+  return [el];
+}
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const props = {}; if (q.get('theme')) props.theme = q.get('theme');
+  document.getElementById('out').appendChild(await renderComp(q.get('b') || 'Main', props));
+  await document.fonts.ready;
+  document.title = 'done';
+})().catch(e => { document.body.textContent = 'ERROR ' + e.stack; });
+</script>
+</body></html>

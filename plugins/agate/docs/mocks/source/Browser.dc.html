@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agate — Browser</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+input::placeholder{color:inherit;opacity:1}
+</style>
+</helmet>
+<div style="width:1200px;height:720px;display:flex;flex-direction:column;background:{{t.bg}};color:{{t.text}};font-family:Inter,system-ui,sans-serif;overflow:hidden">
+<dc-import name="PartHeader" theme="{{theme}}" accent="{{accent}}" hint-size="1200px,44px"></dc-import>
+<dc-import name="PartToolbar" theme="{{theme}}" accent="{{accent}}" tab="Map" scope="Instrument|Sustain mf|E3 · felt_mf_E3.flac" zoom="C1 – C7" hint-size="1200px,32px"></dc-import>
+<div style="display:flex;height:488px">
+<div style="flex:1;position:relative">
+<div style="position:absolute;left:6px;width:28px;text-align:right;top:452px;font-size:10px;color:{{t.secondary}};font-family:'JetBrains Mono',monospace">vel</div>
+<sc-for list="{{hlines}}" as="h" hint-placeholder-count="5">
+<div style="position:absolute;left:40px;width:788px;top:{{h.y}}px;height:1px;background:{{h.c}}"></div>
+<div style="position:absolute;left:6px;width:28px;text-align:right;top:{{h.ly}}px;font-size:10px;font-family:'JetBrains Mono',monospace;color:{{t.secondary}}">{{h.label}}</div>
+</sc-for>
+<sc-for list="{{vlines}}" as="v" hint-placeholder-count="7">
+<div style="position:absolute;top:10px;height:426px;left:{{v.x}}px;width:1px;background:{{t.grid}}"></div>
+</sc-for>
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="72">
+<div style="position:absolute;left:{{z.x}}px;top:{{z.y}}px;width:{{z.w}}px;height:{{z.h}}px;background:{{z.bg}};border:1px solid {{z.bd}};border-radius:2px;box-sizing:border-box"></div>
+</sc-for>
+<div style="position:absolute;left:{{sel.x}}px;top:{{sel.y}}px;width:{{sel.w}}px;height:{{sel.h}}px;border:2px solid {{t.ink}};border-radius:3px;box-sizing:border-box"></div>
+<div style="position:absolute;left:{{chip.x}}px;top:{{chip.y}}px;display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:12px;background:{{t.raised}};border:1px solid {{t.line}};font-family:'JetBrains Mono',monospace;font-size:11px;white-space:nowrap">
+<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5v7l6-3.5z" fill="{{t.ink}}"></path></svg>
+<span>felt_mf_E3.flac</span><span style="color:{{t.secondary}}">is this zone</span>
+</div>
+<div style="position:absolute;left:40px;top:442px;width:788px;height:44px">
+<dc-import name="PartKeys" theme="{{theme}}" accent="{{accent}}" lo="24" hi="95" pressed="" sel="51-53" hint-size="788px,44px"></dc-import>
+</div>
+</div>
+<aside style="width:360px;box-sizing:border-box;background:{{t.panel}};border-left:1px solid {{t.line}};display:flex;flex-direction:column;font-size:12px;overflow:hidden">
+<div style="display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;flex:none">
+<div style="display:flex;padding:2px;gap:2px;border-radius:6px;background:{{t.track}};border:1px solid {{t.lineSoft}}">
+<button style="height:20px;border:none;border-radius:4px;background:transparent;color:{{t.secondary}};font-size:11.5px;padding:0 12px">Groups</button>
+<button style="height:20px;border:none;border-radius:4px;background:{{t.trackOn}};color:{{t.text}};font-size:11.5px;font-weight:600;padding:0 12px">Browser</button>
+</div>
+<div style="flex:1"></div>
+<button style="height:22px;border-radius:6px;border:1px solid {{t.line}};background:{{t.raised}};color:{{t.secondary}};font-size:11px;padding:0 8px">+ Place</button>
+</div>
+<div style="padding:0 12px 6px;flex:none">
+<label style="display:flex;align-items:center;gap:7px;height:28px;padding:0 10px;border-radius:6px;background:{{t.raised}};border:1px solid {{t.line}};box-sizing:border-box;color:{{t.secondary}}">
+<svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><circle cx="5.5" cy="5.5" r="4" fill="none" stroke="{{t.secondary}}" stroke-width="1.4"></circle><path d="M8.5 8.5l3 3" stroke="{{t.secondary}}" stroke-width="1.4" stroke-linecap="round"></path></svg>
+<input aria-label="Search places" placeholder="Search: name, type, root key" style="flex:1;border:none;outline:none;background:transparent;color:{{t.secondary}};font-size:12px;padding:0;min-width:0">
+</label>
+</div>
+<div style="padding:2px 12px 0;font-size:11px;color:{{t.secondary}};flex:none">Places</div>
+<sc-for list="{{places}}" as="pl" hint-placeholder-count="4">
+<div style="display:flex;align-items:center;gap:8px;height:22px;padding:0 12px;background:{{pl.bg}};flex:none">
+<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="{{pl.icon}}" fill="none" stroke="{{pl.ic}}" stroke-width="1.3" stroke-linejoin="round"></path></svg>
+<span style="font-weight:{{pl.fw}}">{{pl.name}}</span>
+<span style="flex:1;text-align:right;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:{{t.secondary}}">{{pl.path}}</span>
+</div>
+</sc-for>
+<div style="display:flex;align-items:center;gap:6px;height:28px;padding:0 12px;margin-top:6px;border-top:1px solid {{t.lineSoft}};border-bottom:1px solid {{t.lineSoft}};font-family:'JetBrains Mono',monospace;font-size:11px;flex:none">
+<button aria-label="Up one folder" style="width:20px;height:20px;border-radius:5px;border:1px solid {{t.line}};background:{{t.raised}};color:{{t.secondary}};font-size:11px;padding:0">↑</button>
+<span style="color:{{t.secondary}}">Samples</span><span style="color:{{t.faint}}">›</span><span style="color:{{t.secondary}}">Felt Upright</span><span style="color:{{t.faint}}">›</span><span>mf</span>
+</div>
+<div style="display:grid;grid-template-columns:14px 1fr 44px 34px 44px;gap:0 6px;align-items:center;height:20px;padding:0 12px;color:{{t.secondary}};font-size:10.5px;flex:none">
+<span></span><span>Name ▾</span><span>Type</span><span>Root</span><span style="text-align:right">Length</span>
+</div>
+<sc-for list="{{files}}" as="fl" hint-placeholder-count="6">
+<div style="display:grid;grid-template-columns:14px 1fr 44px 34px 44px;gap:0 6px;align-items:center;height:22px;padding:0 12px;background:{{fl.bg}};font-family:'JetBrains Mono',monospace;font-size:11px;flex:none">
+<span style="display:flex;justify-content:center">
+<sc-if value="{{fl.playing}}" hint-placeholder-val="{{false}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-label="Previewing"><path d="M2 1.5v7l6-3.5z" fill="{{t.ink}}"></path></svg></sc-if>
+<sc-if value="{{fl.used}}" hint-placeholder-val="{{false}}"><span style="width:5px;height:5px;border-radius:3px;background:{{t.signalCore}}" aria-label="Used in this instrument"></span></sc-if>
+</span>
+<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:{{fl.fg}};font-weight:{{fl.fw}}">{{fl.name}}</span>
+<span style="font-size:9.5px;justify-self:start;padding:1px 5px;border-radius:7px;border:1px solid {{t.line}};color:{{t.secondary}}">{{fl.type}}</span>
+<span style="color:{{t.secondary}}">{{fl.root}}</span>
+<span style="text-align:right;color:{{t.secondary}}">{{fl.len}}</span>
+</div>
+</sc-for>
+<div style="flex:1"></div>
+<div style="padding:8px 12px 6px;border-top:1px solid {{t.lineSoft}};display:flex;flex-direction:column;gap:6px;flex:none">
+<div style="display:flex;align-items:center;gap:8px">
+<button aria-label="Stop preview" style="width:26px;height:26px;border-radius:13px;border:none;background:{{t.acc}};padding:0;display:flex;align-items:center;justify-content:center">
+<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" rx="1" fill="{{t.on}}"></rect></svg>
+</button>
+<svg width="200" height="28" viewBox="0 0 200 28" role="img" aria-label="Preview of felt_mf_E3.flac, playing">
+<path d="{{mini}}" fill="{{t.signal}}"></path>
+<rect x="0" y="0" width="62" height="28" fill="{{t.acc}}" fill-opacity="0.16"></rect>
+<path d="M62 0V28" stroke="{{t.ink}}" stroke-width="1.5"></path>
+</svg>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:{{t.secondary}}">−12 dB</span>
+</div>
+<div style="display:flex;align-items:center;gap:14px;font-size:11.5px">
+<sc-for list="{{toggles}}" as="tg" hint-placeholder-count="2">
+<span style="display:flex;align-items:center;gap:6px">
+<span style="width:26px;height:14px;border-radius:7px;background:{{tg.bg}};position:relative;display:inline-block"><span style="position:absolute;top:2px;left:{{tg.kx}}px;width:10px;height:10px;border-radius:5px;background:{{tg.kc}}"></span></span>{{tg.label}}</span>
+</sc-for>
+</div>
+<span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:{{t.secondary}}">6.2 s · 48 kHz · root <span style="color:{{t.text}}">E3 +2.6 ct</span> · analysis = name</span>
+</div>
+<div style="display:flex;gap:6px;padding:4px 12px 10px;flex:none">
+<button style="height:28px;border-radius:6px;border:1px solid {{t.line}};background:{{t.raised}};color:{{t.text}};font-size:12px;padding:0 10px">Add to Sustain mf</button>
+<button style="flex:1;height:28px;border-radius:6px;border:none;background:{{t.acc}};color:{{t.on}};font-size:12px;font-weight:600;padding:0 10px">Send 3 files to Optimized ▾</button>
+</div>
+</aside>
+</div>
+<dc-import name="PartControlBar" theme="{{theme}}" accent="{{accent}}" scope="Group" hint-size="1200px,128px"></dc-import>
+<dc-import name="PartStatus" theme="{{theme}}" accent="{{accent}}" name-text="Send to" help="Maps the selected files through a drop target, with the same analysis as dropping them on the map." summary="Previewing felt_mf_E3.flac · −12 dB · outside the polyphony" hint-size="1200px,28px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"enum","options":["lavender","bluelace","carnelian"],"default":"lavender"},"$preview":{"width":1200,"height":720}}'>
+const TOK={dark:{bg:'#0e121b',surface:'#131927',raised:'#1b2234',line:'#283047',lineSoft:'#1a2030',canvas:'#0b0f17',panel:'#111623',text:'#e8eaf0',secondary:'#99a1b4',faint:'#586078',signal:'#5c6684',signalCore:'#8f97ad',grid:'#161c2a',zero:'#343d57',track:'#0b0f17',trackOn:'#242c42',hover:'#1f2639'},light:{bg:'#f3f4f8',surface:'#fafbfd',raised:'#ffffff',line:'#d8dce6',lineSoft:'#e8ebf2',canvas:'#eef0f5',panel:'#f7f8fb',text:'#141a2b',secondary:'#525a6f',faint:'#a2a9ba',signal:'#7d87a3',signalCore:'#4f5872',grid:'#e5e8ef',zero:'#c2c8d6',track:'#e6e9f0',trackOn:'#ffffff',hover:'#eceff5'}};
+const ACC={lavender:{dark:{fill:'#b9a2ff',ink:'#c3b0ff',tint:'#221d38'},light:{fill:'#c9b8ff',ink:'#5a3fc0',tint:'#efeaff'}},bluelace:{dark:{fill:'#8fb8ff',ink:'#9cc1ff',tint:'#172338'},light:{fill:'#a9c8ff',ink:'#23559e',tint:'#e6effd'}},carnelian:{dark:{fill:'#ff9a62',ink:'#ffa776',tint:'#2c1c14'},light:{fill:'#ffb48a',ink:'#a34515',tint:'#fdeee4'}}};
+const GT={dark:['#5fa8a0','#b39a62','#b8798a','#7b8fd0'],light:['#3f8a82','#94793c','#9a5468','#5468b0']};
+function tokens(theme,accent){const th=theme==='light'?'light':'dark';const t=Object.assign({},TOK[th]);const a=(ACC[accent]||ACC.lavender)[th];t.acc=a.fill;t.ink=a.ink;t.tint=a.tint;t.on=th==='dark'?'#0e121b':'#141a2b';return t;}
+const ICON={star:'M6 1.2l1.4 3 3.3.4-2.4 2.3.6 3.3L6 8.6 3.1 10.2l.6-3.3L1.3 4.6l3.3-.4z',folder:'M1 3h3.5l1 1.2H11v5.8H1z',gem:'M3 1.5h6l2 3-5 6-5-6z',clock:'M6 1.2a4.8 4.8 0 1 0 0 9.6a4.8 4.8 0 1 0 0-9.6zM6 3.5V6l1.8 1.2'};
+class Component extends DCLogic {
+  renderVals() {
+    const theme=this.props.theme??'dark', accent=this.props.accent??'lavender';
+    const t=tokens(theme,accent); const g=GT[theme==='light'?'light':'dark'];
+    const f=n=>n.toFixed(1);
+    const X0=40,PW=788,Y0=10,PH=426,kw=PW/72;
+    const layers=[{v0:1,v1:42,c:g[0]},{v0:43,v1:90,c:g[1]},{v0:91,v1:127,c:g[2]}];
+    const zones=[];
+    layers.forEach((L,li)=>{for(let i=0;i<24;i++){
+      const sg=li===1;
+      zones.push({x:f(X0+i*3*kw+1),y:f(Y0+(127-L.v1)/127*PH+1),w:f(3*kw-2),h:f((L.v1-L.v0+1)/127*PH-2),bg:L.c+(sg?'44':'1f'),bd:L.c+(sg?'b8':'4d')});
+    }});
+    const L=layers[1];
+    const sx=X0+27*kw, sy=Y0+(127-L.v1)/127*PH, sw=3*kw, sh=(L.v1-L.v0+1)/127*PH;
+    const sel={x:f(sx-1),y:f(sy-1),w:f(sw+2),h:f(sh+2)};
+    const chip={x:f(sx-80),y:f(sy-34)};
+    const hlines=[127,96,64,32,1].map(v=>{const y=Y0+(127-v)/127*PH;return {y:f(y),ly:f(y-6),label:String(v),c:(v===127||v===1)?t.lineSoft:t.grid};});
+    const vlines=[0,12,24,36,48,60,72].map(k=>({x:f(X0+k*kw)}));
+    const places=[
+      {name:'Samples',path:'~/Samples',icon:ICON.star,sel:true},
+      {name:'SFZ libraries',path:'~/sfz',icon:ICON.star},
+      {name:'Agate factory',path:'pack 1.0',icon:ICON.gem},
+      {name:'Recent',path:'14 items',icon:ICON.clock}
+    ].map(p=>Object.assign(p,{bg:p.sel?t.tint:'transparent',fw:p.sel?600:400,ic:p.sel?t.ink:t.secondary}));
+    const files=[
+      {name:'Felt Upright.sfz',type:'SFZ',root:'—',len:'—'},
+      {name:'felt_mf_A#2.flac',type:'FLAC',root:'A#2',len:'6.8 s',used:true},
+      {name:'felt_mf_C#3.flac',type:'FLAC',root:'C#3',len:'6.5 s',used:true},
+      {name:'felt_mf_E3.flac',type:'FLAC',root:'E3',len:'6.2 s',used:true,playing:true,sel:true},
+      {name:'felt_mf_E3_alt.flac',type:'FLAC',root:'E3',len:'6.0 s',sel:true},
+      {name:'felt_mf_G3_alt.flac',type:'FLAC',root:'G3',len:'5.9 s',sel:true}
+    ].map(x=>Object.assign({used:false,playing:false,sel:false},x)).map(x=>Object.assign(x,{used:x.used&&!x.playing,bg:x.sel?t.tint:'transparent',fg:x.sel?t.text:t.text,fw:x.playing?500:400}));
+    const pts=[],bot=[];
+    for(let i=0;i<=100;i++){const u=i/100;const p=Math.exp(-u*2.6)*(0.85+0.1*Math.sin(i*1.7));const x=(u*200).toFixed(1);pts.push(x+' '+(14-p*12).toFixed(1));bot.unshift(x+' '+(14+p*12).toFixed(1));}
+    const mini='M'+pts.join(' L')+' L'+bot.join(' L')+' Z';
+    const sw2=(label,on)=>({label,bg:on?t.acc:t.track,kx:on?14:2,kc:on?t.on:t.faint});
+    const toggles=[sw2('Auto-preview',true),sw2('At host tempo',false)];
+    return {theme,accent,t,zones,sel,chip,hlines,vlines,places,files,mini,toggles};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agate — Mod view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:1200px;height:720px;display:flex;flex-direction:column;background:{{t.bg}};color:{{t.text}};font-family:Inter,system-ui,sans-serif;overflow:hidden">
+<dc-import name="PartHeader" theme="{{theme}}" accent="{{accent}}" hint-size="1200px,44px"></dc-import>
+<dc-import name="PartToolbar" theme="{{theme}}" accent="{{accent}}" tab="Mod" scope="Instrument|Matrix|slot 3 · Env 2 → Filter 1 cutoff" zoom="9 of 24 slots" hint-size="1200px,32px"></dc-import>
+<div style="display:flex;height:488px">
+<div style="flex:1;padding:10px 16px;box-sizing:border-box;display:flex;flex-direction:column;font-size:12px">
+<div style="display:grid;grid-template-columns:22px 34px 150px 160px 176px 1fr;align-items:center;height:26px;color:{{t.secondary}};font-size:11px;border-bottom:1px solid {{t.lineSoft}}">
+<span></span><span></span><span>Source</span><span>Target</span><span>Amount</span><span>Via</span>
+</div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="9">
+<div style="display:grid;grid-template-columns:22px 34px 150px 160px 176px 1fr;align-items:center;height:34px;border-bottom:1px solid {{t.lineSoft}};background:{{r.bg}};opacity:{{r.op}}">
+<button aria-label="{{r.onLabel}}" style="width:12px;height:12px;border-radius:6px;border:1.5px solid {{r.dot}};background:{{r.dotFill}};padding:0;margin-left:4px"></button>
+<svg width="28" height="14" viewBox="0 0 28 14" aria-hidden="true"><path d="{{r.spark}}" fill="none" stroke="{{t.signalCore}}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"></path></svg>
+<span style="font-weight:500">{{r.src}}</span>
+<span><span style="color:{{t.faint}}">→ </span>{{r.tgt}}</span>
+<div style="display:flex;align-items:center;gap:8px">
+<svg width="110" height="12" viewBox="0 0 110 12" aria-hidden="true">
+<rect x="0" y="4" width="110" height="4" rx="2" fill="{{t.track}}"></rect>
+<rect x="{{r.bx}}" y="4" width="{{r.bw}}" height="4" rx="2" fill="{{t.ink}}"></rect>
+<path d="M55 1V11" stroke="{{t.zero}}" stroke-width="1"></path>
+</svg>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px">{{r.amt}}</span>
+</div>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:{{r.viac}}">{{r.via}}</span>
+</div>
+</sc-for>
+<button style="align-self:flex-start;margin-top:10px;height:26px;border-radius:6px;border:1px dashed {{t.line}};background:transparent;color:{{t.secondary}};font-size:12px;padding:0 12px">+ Add slot · or right-click any control › Add modulation</button>
+</div>
+<aside style="width:452px;box-sizing:border-box;background:{{t.panel}};border-left:1px solid {{t.line}};padding:10px 16px;display:flex;flex-direction:column;gap:10px;font-size:12px">
+<div style="display:flex;padding:2px;gap:2px;border-radius:6px;background:{{t.track}};border:1px solid {{t.lineSoft}}">
+<sc-for list="{{modTabs}}" as="mt" hint-placeholder-count="7">
+<button style="flex:1;height:22px;border:none;border-radius:4px;background:{{mt.bg}};color:{{mt.fg}};font-size:11px;font-weight:{{mt.fw}};padding:0">{{mt.label}}</button>
+</sc-for>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:baseline">
+<span style="font-weight:600;font-size:13px">Envelope 2</span>
+<span style="font-size:11px;color:{{t.secondary}}">per voice · retrigger · used by 1 slot</span>
+</div>
+<svg width="420" height="168" viewBox="0 0 420 168" role="img" aria-label="Envelope 2: delay 0, attack 12 ms, hold 0, decay 640 ms, sustain minus 14 dB, release 300 ms">
+<rect x="0" y="0" width="420" height="168" rx="4" fill="{{t.canvas}}"></rect>
+<path d="M0 42H420M0 84H420M0 126H420M110 0V168M230 0V168M330 0V168" stroke="{{t.grid}}" stroke-width="1"></path>
+<path d="M6 160 L26 10 C 60 58, 90 86, 150 92 L 300 92 C 330 132, 360 152, 414 160 Z" fill="{{t.acc}}" fill-opacity="0.16"></path>
+<path d="M6 160 L26 10 C 60 58, 90 86, 150 92 L 300 92 C 330 132, 360 152, 414 160" fill="none" stroke="{{t.ink}}" stroke-width="2"></path>
+<path d="M300 0V168" stroke="{{t.secondary}}" stroke-width="1" stroke-dasharray="3 4"></path>
+<text x="304" y="14" fill="{{t.secondary}}" font-family="JetBrains Mono, monospace" font-size="10">key up</text>
+<circle cx="26" cy="10" r="5" fill="{{t.panel}}" stroke="{{t.ink}}" stroke-width="2"></circle>
+<circle cx="150" cy="92" r="5" fill="{{t.panel}}" stroke="{{t.ink}}" stroke-width="2"></circle>
+<circle cx="300" cy="92" r="5" fill="{{t.panel}}" stroke="{{t.ink}}" stroke-width="2"></circle>
+<circle cx="414" cy="160" r="5" fill="{{t.panel}}" stroke="{{t.ink}}" stroke-width="2"></circle>
+<circle cx="70" cy="58" r="3.5" fill="{{t.ink}}"></circle>
+<text x="30" y="30" fill="{{t.secondary}}" font-family="JetBrains Mono, monospace" font-size="10">A</text>
+<text x="80" y="76" fill="{{t.secondary}}" font-family="JetBrains Mono, monospace" font-size="10">D</text>
+<text x="220" y="86" fill="{{t.secondary}}" font-family="JetBrains Mono, monospace" font-size="10">S</text>
+<text x="350" y="128" fill="{{t.secondary}}" font-family="JetBrains Mono, monospace" font-size="10">R</text>
+</svg>
+<div style="display:flex;justify-content:space-between">
+<sc-for list="{{knobs}}" as="k" hint-placeholder-count="6">
+<div style="display:flex;flex-direction:column;align-items:center;width:58px">
+<svg width="{{k.s}}" height="{{k.s}}" viewBox="{{k.vb}}" role="img" aria-label="{{k.label}} {{k.value}}">
+<path d="{{k.track}}" fill="none" stroke="{{t.line}}" stroke-width="3" stroke-linecap="round"></path>
+<path d="{{k.arc}}" fill="none" stroke="{{t.ink}}" stroke-width="3" stroke-linecap="round"></path>
+<circle cx="{{k.c}}" cy="{{k.c}}" r="{{k.r}}" fill="{{t.raised}}" stroke="{{t.zero}}" stroke-width="1"></circle>
+<path d="{{k.notch}}" stroke="{{t.text}}" stroke-width="2" stroke-linecap="round"></path>
+</svg>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px;margin-top:2px">{{k.value}}</span>
+<span style="font-size:11px;color:{{t.secondary}}">{{k.label}}</span>
+</div>
+</sc-for>
+</div>
+<div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:8px">
+<sc-for list="{{opts}}" as="o" hint-placeholder-count="3">
+<div style="display:flex;flex-direction:column;gap:3px">
+<span style="font-size:11px;color:{{t.secondary}}">{{o.k}}</span>
+<span style="height:24px;line-height:22px;box-sizing:border-box;border-radius:5px;border:1px solid {{t.line}};background:{{t.raised}};font-size:11.5px;padding:0 8px">{{o.v}}</span>
+</div>
+</sc-for>
+</div>
+</aside>
+</div>
+<dc-import name="PartControlBar" theme="{{theme}}" accent="{{accent}}" scope="Instrument" hint-size="1200px,128px"></dc-import>
+<dc-import name="PartStatus" theme="{{theme}}" accent="{{accent}}" name-text="Via" help="Scales the slot’s amount by a second source, between the two ends you set." summary="Matrix · 9 of 24 slots · 1 bypassed" hint-size="1200px,28px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"enum","options":["lavender","bluelace","carnelian"],"default":"lavender"},"$preview":{"width":1200,"height":720}}'>
+const TOK={dark:{bg:'#0e121b',surface:'#131927',raised:'#1b2234',line:'#283047',lineSoft:'#1a2030',canvas:'#0b0f17',panel:'#111623',text:'#e8eaf0',secondary:'#99a1b4',faint:'#586078',signal:'#5c6684',signalCore:'#8f97ad',grid:'#161c2a',zero:'#343d57',track:'#0b0f17',trackOn:'#242c42',hover:'#1f2639'},light:{bg:'#f3f4f8',surface:'#fafbfd',raised:'#ffffff',line:'#d8dce6',lineSoft:'#e8ebf2',canvas:'#eef0f5',panel:'#f7f8fb',text:'#141a2b',secondary:'#525a6f',faint:'#a2a9ba',signal:'#7d87a3',signalCore:'#4f5872',grid:'#e5e8ef',zero:'#c2c8d6',track:'#e6e9f0',trackOn:'#ffffff',hover:'#eceff5'}};
+const ACC={lavender:{dark:{fill:'#b9a2ff',ink:'#c3b0ff',tint:'#221d38'},light:{fill:'#c9b8ff',ink:'#5a3fc0',tint:'#efeaff'}},bluelace:{dark:{fill:'#8fb8ff',ink:'#9cc1ff',tint:'#172338'},light:{fill:'#a9c8ff',ink:'#23559e',tint:'#e6effd'}},carnelian:{dark:{fill:'#ff9a62',ink:'#ffa776',tint:'#2c1c14'},light:{fill:'#ffb48a',ink:'#a34515',tint:'#fdeee4'}}};
+function tokens(theme,accent){const th=theme==='light'?'light':'dark';const t=Object.assign({},TOK[th]);const a=(ACC[accent]||ACC.lavender)[th];t.acc=a.fill;t.ink=a.ink;t.tint=a.tint;t.on=th==='dark'?'#0e121b':'#141a2b';return t;}
+function pt(c,r,deg){const a=deg*Math.PI/180;return [(c+r*Math.sin(a)).toFixed(2),(c-r*Math.cos(a)).toFixed(2)];}
+function arc(c,r,d0,d1){if(Math.abs(d1-d0)<0.5)return '';const lo=Math.min(d0,d1),hi=Math.max(d0,d1);const p0=pt(c,r,lo),p1=pt(c,r,hi);return 'M'+p0[0]+' '+p0[1]+' A'+r+' '+r+' 0 '+((hi-lo)>180?1:0)+' 1 '+p1[0]+' '+p1[1];}
+function knob(label,value,v,s){const c=s/2,tr=s/2-4,r=s*0.31;const d=-135+270*v;const n0=pt(c,r*0.35,d),n1=pt(c,r-2,d);return {label,value,s,vb:'0 0 '+s+' '+s,c,r:r.toFixed(2),track:arc(c,tr,-135,135),arc:arc(c,tr,-135,d),notch:'M'+n0[0]+' '+n0[1]+' L'+n1[0]+' '+n1[1]};}
+const SPARK={ramp:'M2 12 L26 2',env:'M2 12 L6 2 C 10 6, 14 7, 18 7 L 22 7 L 26 12',lfo:'M2 7 C 5 0, 8 0, 11 7 S 17 14, 20 7 S 24 1, 26 4',rand:'M2 9 H7 V3 H12 V11 H17 V5 H22 V8 H26',wheel:'M2 12 C 10 12, 14 2, 26 2'};
+class Component extends DCLogic {
+  renderVals() {
+    const theme=this.props.theme??'dark', accent=this.props.accent??'lavender';
+    const t=tokens(theme,accent);
+    const data=[
+      ['Velocity','ramp','Amp level',1.0,'+100 %','—'],
+      ['Velocity','ramp','Filter 1 cutoff',0.42,'+42 %','—'],
+      ['Env 2','env','Filter 1 cutoff',0.30,'+30 %','Velocity 20–100 %'],
+      ['Key','ramp','Filter 1 cutoff',0.50,'+50 %','—'],
+      ['LFO 1','lfo','Pitch',0.16,'±8 ct','Mod wheel 0–100 %'],
+      ['Random','rand','Sample start',0.24,'0–12 ms','—'],
+      ['Aftertouch','wheel','Filter 1 cutoff',0.20,'+20 %','—'],
+      ['Macro 1 · Tone','wheel','Filter 1 cutoff',0.35,'+35 %','—'],
+      ['Release velocity','ramp','Release time',-0.25,'−25 %','—']
+    ];
+    const rows=data.map((d,i)=>{
+      const sel=i===2, off=i===5, a=d[3];
+      const w=Math.abs(a)*55;
+      return {src:d[0],spark:SPARK[d[1]],tgt:d[2],amt:d[4],via:d[5],viac:d[5]==='—'?t.faint:t.text,
+        bx:(a>=0?55:55-w).toFixed(1),bw:w.toFixed(1),bg:sel?t.tint:'transparent',op:off?'0.45':'1',
+        dot:off?t.faint:t.ink,dotFill:off?'transparent':t.ink,onLabel:off?'Slot bypassed, click to enable':'Slot on, click to bypass'};
+    });
+    const modTabs=['Env 1','Env 2','Env 3','LFO 1','LFO 2','LFO 3','LFO 4'].map(l=>({label:l,bg:l==='Env 2'?t.trackOn:'transparent',fg:l==='Env 2'?t.text:t.secondary,fw:l==='Env 2'?600:400}));
+    const knobs=[knob('Delay','0 ms',0,40),knob('Attack','12 ms',0.22,40),knob('Hold','0 ms',0,40),knob('Decay','640 ms',0.55,40),knob('Sustain','−14 dB',0.45,40),knob('Release','300 ms',0.4,40)];
+    const opts=[{k:'Velocity',v:'40 %'},{k:'Attack curve',v:'Exponential ▾'},{k:'Trigger',v:'Each note ▾'}];
+    return {theme,accent,t,rows,modTabs,knobs,opts};
+  }
+}
+</script>
+</body>
+</html>

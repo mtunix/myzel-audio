@@ -1,0 +1,156 @@
+{
+"v": 3,
+"createdOnFiles": {
+"v": 1,
+"at": "2026-12-02T12:00:00Z"
+},
+"title": "Agate UI mocks",
+"launch": {
+"view": "canvas"
+},
+"pages": [],
+"boards": {
+"Main.dc.html": {
+"x": 0,
+"y": 0,
+"w": 1200,
+"h": 720,
+"title": "A · Tabs — Map",
+"is_interactive": true
+},
+"Stacked.dc.html": {
+"x": 1280,
+"y": 0,
+"w": 1200,
+"h": 720,
+"title": "B · One window — Map over Zone"
+},
+"Wave.dc.html": {
+"x": 0,
+"y": 1120,
+"w": 1200,
+"h": 720,
+"title": "A · Wave — zone editor and loop seam",
+"is_interactive": true
+},
+"Quick.dc.html": {
+"x": 1280,
+"y": 1120,
+"w": 1200,
+"h": 720,
+"title": "A · Quick — Slice with Flex",
+"is_interactive": true
+},
+"Mod.dc.html": {
+"x": 2560,
+"y": 1120,
+"w": 1200,
+"h": 720,
+"title": "A · Mod — matrix and envelopes",
+"is_interactive": true
+},
+"Drop.dc.html": {
+"x": 0,
+"y": 2240,
+"w": 1200,
+"h": 720,
+"title": "A · Dropping twelve files"
+},
+"MainLight.dc.html": {
+"x": 1280,
+"y": 2240,
+"w": 1200,
+"h": 720,
+"title": "A · Map — Light theme"
+},
+"PartHeader.dc.html": {
+"x": 0,
+"y": 3360,
+"w": 1200,
+"h": 44,
+"title": "Part · Header"
+},
+"PartToolbar.dc.html": {
+"x": 0,
+"y": 3484,
+"w": 1200,
+"h": 32,
+"title": "Part · Display toolbar"
+},
+"PartControlBar.dc.html": {
+"x": 0,
+"y": 3596,
+"w": 1200,
+"h": 128,
+"title": "Part · Control bar"
+},
+"PartStatus.dc.html": {
+"x": 0,
+"y": 3804,
+"w": 1200,
+"h": 28,
+"title": "Part · Status line"
+},
+"PartKeys.dc.html": {
+"x": 0,
+"y": 3912,
+"w": 1200,
+"h": 44,
+"title": "Part · Keyboard strip"
+},
+"Browser.dc.html": {
+"x": 2560,
+"y": 2240,
+"w": 1200,
+"h": 720,
+"title": "A · Browser — places, preview, Send to",
+"is_interactive": true
+}
+},
+"order": [
+"Main.dc.html",
+"Stacked.dc.html",
+"Wave.dc.html",
+"Quick.dc.html",
+"Mod.dc.html",
+"Drop.dc.html",
+"MainLight.dc.html",
+"Browser.dc.html",
+"PartHeader.dc.html",
+"PartToolbar.dc.html",
+"PartControlBar.dc.html",
+"PartStatus.dc.html",
+"PartKeys.dc.html"
+],
+"notes": {
+"t1": {
+"x": 0,
+"y": -300,
+"text": "Two directions: tabs in one display (A), or one window with everything (B)",
+"kind": "title1",
+"maxW": 2480
+},
+"t2": {
+"x": 0,
+"y": 820,
+"text": "Direction A, the other views",
+"kind": "title1",
+"maxW": 3760
+},
+"t3": {
+"x": 0,
+"y": 1940,
+"text": "Dropping files, the Light theme, and the Browser",
+"kind": "title1",
+"maxW": 3760
+},
+"t4": {
+"x": 0,
+"y": 3060,
+"text": "Shared parts",
+"kind": "title1",
+"maxW": 1200
+}
+},
+"designSystems": []
+}

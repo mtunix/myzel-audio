@@ -17,6 +17,22 @@ Basalt's test excerpts (plugins/basalt/tests/corpus) are cut from the AlbumDB mu
 Guitar-TECHS electric guitar recordings and the VCTK speech corpus; they keep their licence, CC BY
 4.0, and the ATTRIBUTION.md in that folder names the sources.
 
+Agate's test excerpts (plugins/agate/tests/corpus) are cut from the NSynth notes and the E-GMD
+drum recordings, both CC BY 4.0, and from VSCO 2 Community Edition, CC0 1.0; each keeps its
+licence, and the ATTRIBUTION.md in that folder names the sources.
+
+Third-party code
+
+Agate contains Bungee, Copyright 2020-2026 Parabola Research Limited, under the Mozilla Public
+License 2.0; its source is at https://github.com/bungee-audio-stretch/bungee, commit
+61f52bf34be577d189d388772ddfa3696dee77d8, which Agate builds unmodified. Bungee contains Eigen,
+under the Mozilla Public License 2.0, of which one file (Half.h) carries Fabian Giesen's 2016
+permissive notice and one (BFloat16.h) is under the Apache License 2.0, Copyright 2017 The
+TensorFlow Authors; and PFFFT, Copyright 2013 Julien Pommier, based on FFTPACK, Copyright 2004
+the University Corporation for Atmospheric Research (UCAR), under the FFTPACK licence. The
+installers and the release tarballs carry these licences and notices in LICENSES.txt
+(plugins/agate/licenses).
+
 Fonts
 
 The editors embed fonts under the SIL Open Font License 1.1, which comes with each of them:

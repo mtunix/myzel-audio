@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agate — dropping files</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:1200px;height:720px;position:relative;overflow:hidden;font-family:Inter,system-ui,sans-serif;color:{{t.text}}">
+<dc-import name="Main" theme="{{theme}}" accent="{{accent}}" hint-size="1200px,720px"></dc-import>
+<div style="position:absolute;left:0;top:76px;width:920px;height:488px;background:{{veil}}">
+<div style="position:absolute;left:36px;top:34px;display:flex;flex-direction:column;gap:4px">
+<span style="font-size:16px;font-weight:600">Drop 12 files</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:{{t.secondary}}">felt_mf_*.flac · 48 kHz · 3.1 – 6.4 s · into a new group</span>
+</div>
+<div style="position:absolute;left:36px;top:96px;display:flex;gap:12px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="5">
+<div style="width:160px;height:182px;box-sizing:border-box;padding:14px;border-radius:8px;background:{{c.bg}};border:{{c.bw}}px solid {{c.bd}};display:flex;flex-direction:column;gap:8px;opacity:{{c.op}}">
+<svg width="30" height="24" viewBox="0 0 30 24" aria-hidden="true"><path d="{{c.icon}}" fill="none" stroke="{{c.ic}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="font-size:13px;font-weight:600">{{c.title}}</span>
+<span style="font-size:11.5px;line-height:1.4;color:{{t.secondary}}">{{c.desc}}</span>
+<div style="flex:1"></div>
+<span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:{{c.mc}}">{{c.meta}}</span>
+</div>
+</sc-for>
+</div>
+<div style="position:absolute;left:36px;top:298px;display:flex;align-items:center;gap:8px;font-size:12px">
+<span style="color:{{t.secondary}}">Root key from</span>
+<sc-for list="{{order}}" as="o" hint-placeholder-count="3">
+<span style="height:24px;line-height:22px;box-sizing:border-box;padding:0 10px;border-radius:12px;border:1px solid {{t.line}};background:{{t.raised}};font-size:11.5px">{{o.label}}</span>
+<sc-if value="{{o.sep}}" hint-placeholder-val="{{true}}"><span style="color:{{t.faint}}">›</span></sc-if>
+</sc-for>
+<span style="color:{{t.secondary}};margin-left:14px">Layers by</span>
+<span style="height:24px;line-height:22px;box-sizing:border-box;padding:0 10px;border-radius:12px;border:1px solid {{t.line}};background:{{t.raised}};font-size:11.5px">Loudness · 3 layers</span>
+</div>
+<div style="position:absolute;left:36px;top:338px;font-size:11.5px;color:{{t.secondary}}">The originals are never changed: crops and normalising write new files beside the instrument.</div>
+<div style="position:absolute;left:300px;top:228px;display:flex;flex-direction:column;gap:3px;pointer-events:none">
+<svg width="16" height="20" viewBox="0 0 16 20" aria-hidden="true"><path d="M1 1 L1 16 L5 12 L8 19 L11 18 L8 11 L14 11 Z" fill="{{t.text}}" stroke="{{t.bg}}" stroke-width="1.2" stroke-linejoin="round"></path></svg>
+<div style="margin-left:14px;display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:12px;background:{{t.acc}};color:{{t.on}};font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;white-space:nowrap">12 files · felt_mf_A0 … C7</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"enum","options":["lavender","bluelace","carnelian"],"default":"lavender"},"$preview":{"width":1200,"height":720}}'>
+const TOK={dark:{bg:'#0e121b',surface:'#131927',raised:'#1b2234',line:'#283047',lineSoft:'#1a2030',canvas:'#0b0f17',panel:'#111623',text:'#e8eaf0',secondary:'#99a1b4',faint:'#586078',signalCore:'#8f97ad'},light:{bg:'#f3f4f8',surface:'#fafbfd',raised:'#ffffff',line:'#d8dce6',lineSoft:'#e8ebf2',canvas:'#eef0f5',panel:'#f7f8fb',text:'#141a2b',secondary:'#525a6f',faint:'#a2a9ba',signalCore:'#4f5872'}};
+const ACC={lavender:{dark:{fill:'#b9a2ff',ink:'#c3b0ff',tint:'#221d38'},light:{fill:'#c9b8ff',ink:'#5a3fc0',tint:'#efeaff'}},bluelace:{dark:{fill:'#8fb8ff',ink:'#9cc1ff',tint:'#172338'},light:{fill:'#a9c8ff',ink:'#23559e',tint:'#e6effd'}},carnelian:{dark:{fill:'#ff9a62',ink:'#ffa776',tint:'#2c1c14'},light:{fill:'#ffb48a',ink:'#a34515',tint:'#fdeee4'}}};
+function tokens(theme,accent){const th=theme==='light'?'light':'dark';const t=Object.assign({},TOK[th]);const a=(ACC[accent]||ACC.lavender)[th];t.acc=a.fill;t.ink=a.ink;t.tint=a.tint;t.on=th==='dark'?'#0e121b':'#141a2b';return t;}
+const ICONS={
+  chromatic:'M2 20h5v-4h5v-4h5V8h5V4h6',
+  optimized:'M2 12h3l2-7 3 14 3-10 2 6 2-3h3 M22 6l2.5 2.5L29 3',
+  stack:'M3 4h24M3 10h24M3 16h24M3 22h24 M15 1v22',
+  slice:'M2 12h2l2-8 2 16 2-10 2 4 2-2h2l2-6 2 12 2-8 2 4h2 M9 1v22 M19 1v22',
+  pernote:'M4 20a3 2.2 0 1 0 6 0a3 2.2 0 1 0 -6 0 M10 20V4 M18 16a3 2.2 0 1 0 6 0a3 2.2 0 1 0 -6 0 M24 16V2 M10 4l14-2'
+};
+class Component extends DCLogic {
+  renderVals() {
+    const theme=this.props.theme??'dark', accent=this.props.accent??'lavender';
+    const t=tokens(theme,accent);
+    const veil = theme==='light' ? 'rgba(243,244,248,0.88)' : 'rgba(11,15,23,0.84)';
+    const card=(key,title,desc,meta,state)=>{
+      const hot=state==='hot', off=state==='off';
+      return {icon:ICONS[key],title,desc,meta,bg:hot?t.tint:t.raised,bw:hot?2:1,bd:hot?t.ink:t.line,ic:hot?t.ink:t.secondary,mc:hot?t.ink:t.secondary,op:off?'0.45':'1'};
+    };
+    const cards=[
+      card('chromatic','Chromatic','One key per file from C2. Loops from the file headers.','12 keys','idle'),
+      card('optimized','Optimized','Finds each file’s pitch, layers by loudness, loops what sustains, crops silence.','release to map','hot'),
+      card('stack','Velocity stack','Every file on one key, split into layers by loudness.','1 key, 12 layers','idle'),
+      card('slice','Slice','One file cut at its transients, one slice per key.','one file only','off'),
+      card('pernote','Zone per note','One long file split at its notes, each on its own pitch.','one file only','off')
+    ];
+    const order=['File name','File header','Analysis'].map((l,i)=>({label:l,sep:i<2}));
+    return {theme,accent,t,veil,cards,order};
+  }
+}
+</script>
+</body>
+</html>

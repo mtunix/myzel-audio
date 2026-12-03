@@ -1,5 +1,6 @@
 #include "ui/MainPanel.h"
 
+#include "common/ui/LockBadge.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/UiState.h"
 
@@ -134,7 +135,9 @@ MainPanel::MainPanel (PanelController& c)
         const auto legendFont = drawing::tracked (fonts->legend (metrics::legendSize), metrics::legendTracking);
         const auto anchor = mix->getLegendAnchor();
         const auto x = anchor.x + juce::GlyphArrangement::getStringWidth (legendFont, "MIX") * 0.5f + 8.0f;
-        mixLockAnchor = juce::Point<int> (juce::roundToInt (x), juce::roundToInt (anchor.y) - 1);
+        const auto glyph = juce::Point<int> (juce::roundToInt (x), juce::roundToInt (anchor.y) - 1);
+        // Its hit area hangs from where Mix stops taking the mouse (above the legend), clear of the legend's letters.
+        mixLock = MixLockPlacement { glyph, { glyph.x - 8, mix->getHitBounds().getBottom(), LockBadge::hitSize, LockBadge::hitSize }, mix };
     }
 
     updateMeanings (false);

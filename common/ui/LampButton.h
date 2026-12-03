@@ -28,6 +28,14 @@ public:
 
     void setKeyBounds (juce::Rectangle<float> keyBounds);
 
+    /** The key and this much around it take the mouse; the rest of the margin is shadow and focus ring. */
+    static constexpr float hitSlack = 4.0f;
+    juce::Rectangle<int> getHitBounds() const;
+    bool hitTest (int x, int y) override;
+
+    /** Space clicks the key, as Return does. */
+    bool keyPressed (const juce::KeyPress&) override;
+
     /** The LED and label are shown dimmed because the control has no effect right now. */
     void setDimmed (bool shouldBeDimmed);
 

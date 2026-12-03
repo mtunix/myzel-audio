@@ -109,6 +109,27 @@ juce::Rectangle<float> LampButton::keyArea() const
     return getLocalBounds().toFloat().reduced (margin);
 }
 
+juce::Rectangle<int> LampButton::getHitBounds() const
+{
+    return getBounds().reduced (juce::roundToInt (margin - hitSlack));
+}
+
+bool LampButton::hitTest (int x, int y)
+{
+    return getHitBounds().contains (getPosition() + juce::Point<int> (x, y));
+}
+
+bool LampButton::keyPressed (const juce::KeyPress& key)
+{
+    if (isEnabled() && key.isKeyCode (juce::KeyPress::spaceKey))
+    {
+        triggerClick();
+        return true;
+    }
+
+    return juce::Button::keyPressed (key);
+}
+
 juce::Rectangle<float> LampButton::ledArea (juce::Rectangle<float> key) const
 {
     if (shape == Shape::wide)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/LockBadge.h"
 #include "ui/GlassWidgets.h"
 #include "ui/InkcapController.h"
 
@@ -47,16 +48,18 @@ public:
     void update();
     const char* getParameterId() const noexcept { return id; }
 
-    /** Shows the padlock after the label (the mix lock). */
+    /** Says so to screen readers while the mix lock keeps it (the strip shows the padlock). */
     void setLocked (bool);
     bool isLocked() const noexcept { return locked; }
 
     void openTextEntry();
     TypedEntry& getEntry() noexcept { return entry; }
+    std::function<void()> onEntryOpened;
 
     juce::Rectangle<float> knobArea() const;
 
     void paint (juce::Graphics&) override;
+    bool hitTest (int x, int y) override;
     void mouseEnter (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -105,7 +108,7 @@ private:
     bool lit = false;
 };
 
-/** The physical strip under the display: six module keys, Mix and Output, Lock and Reroll. */
+/** The physical strip under the display: six module keys, Mix and its padlock, Output, Lock and Reroll. */
 class Strip final : public juce::Component
 {
 public:
@@ -115,6 +118,7 @@ public:
 
     ModuleKey& getKey (Module m) noexcept { return *keys[(size_t) m]; }
     StripKnob& getMix() noexcept { return mix; }
+    myzel::ui::LockBadge& getMixLock() noexcept { return mixLock; }
     StripKnob& getOutput() noexcept { return output; }
     Pill& getLock() noexcept { return lock; }
     Pill& getReroll() noexcept { return reroll; }
@@ -126,6 +130,8 @@ private:
     InkcapController& controller;
     std::array<std::unique_ptr<ModuleKey>, numModules> keys;
     StripKnob mix, output;
+    myzel::ui::LockBadge mixLock;
+    juce::SharedResourcePointer<GlassFonts> fonts;
     Pill lock { "Lock", false, true }, reroll { "Reroll", true, false };
     float seamX = 0.0f;
 };

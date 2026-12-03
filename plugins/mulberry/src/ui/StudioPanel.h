@@ -63,7 +63,7 @@ public:
     ViewMode getMode() const noexcept override { return ViewMode::studio; }
     int getBaseHeight() const noexcept override { return metrics::baseHeight; }
     void animateFrame (float dt) override;
-    std::optional<juce::Point<int>> getMixLockAnchor() const override { return mixLockAnchor; }
+    std::optional<MixLockPlacement> getMixLockPlacement() const override { return mixLock; }
 
     // Test hooks.
     StudioSlider* findSlider (const juce::String& parameterId) const;
@@ -108,7 +108,7 @@ private:
 
     StudioEcho graph;
     StudioMeters meters;
-    std::optional<juce::Point<int>> mixLockAnchor;
+    std::optional<MixLockPlacement> mixLock;
     juce::SharedResourcePointer<Fonts> fonts;
 
     Meanings shown;

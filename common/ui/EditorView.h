@@ -34,8 +34,16 @@ public:
     /** The host restored a session while the view is shown: re-read the view's UI state. */
     virtual void sessionRestored() {}
 
-    /** Where the mix-lock padlock is centred, in view coordinates (none: no badge). */
-    virtual std::optional<juce::Point<int>> getMixLockAnchor() const { return std::nullopt; }
+    /** Where the mix-lock padlock goes, in view coordinates (LockBadge::place). */
+    struct MixLockPlacement
+    {
+        juce::Point<int> glyphCentre;
+        juce::Rectangle<int> hitArea;          // room no control of the view takes
+        juce::Component* mix = nullptr;        // the padlock follows it in the focus order
+    };
+
+    /** None: no padlock. */
+    virtual std::optional<MixLockPlacement> getMixLockPlacement() const { return std::nullopt; }
 
     /** Wired by the editor: for a view that changes what the header shows. */
     std::function<void()> refreshHeader;

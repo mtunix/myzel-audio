@@ -38,7 +38,7 @@ public:
     ViewMode getMode() const noexcept override { return ViewMode::panel; }
     void animateFrame (float dt) override;
     void sessionRestored() override { applyUiState(); }
-    std::optional<juce::Point<int>> getMixLockAnchor() const override { return mixLockAnchor; }
+    std::optional<MixLockPlacement> getMixLockPlacement() const override { return mixLock; }
 
     void setAdvancedOpen (bool shouldBeOpen);
     int getBaseHeight() const noexcept override;
@@ -78,7 +78,7 @@ private:
     Knob* paramBKnob = nullptr;
     Knob* modeAmountKnob = nullptr;
     KnobScale timeScale, paramAScale, paramBScale, modeAmountScale;
-    std::optional<juce::Point<int>> mixLockAnchor;
+    std::optional<MixLockPlacement> mixLock;
 
     std::array<std::unique_ptr<LampButton>, numMachines> machineKeys;
     std::unique_ptr<juce::ParameterAttachment> machineAttachment, holdAttachment;

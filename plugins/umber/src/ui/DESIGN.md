@@ -246,6 +246,13 @@ value and accepts typed values; nothing is hidden.
   output: RMS bar, peak-hold line, peak read-out (click to reset).
 - The padlock after MIX shows the mix lock, as on the panel.
 
+The padlock (`LockBadge`, the editor's) follows the MIX legend in both views: dim while the mix
+lock is off, lit while it is on (`legend` on the panel, `text` in the studio). A click, Space or
+Return toggles the lock, as the ⚙ entry does; it is a toggle button for screen readers and comes
+right after Mix in the focus order. Its 24 × 24 hit area hangs from just above the MIX legend
+towards DELTA on the panel, and is the empty stretch of Mix's name line in the studio
+(`common/DESIGN.md`).
+
 ## Files
 
 | File | Role |

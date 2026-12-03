@@ -1,5 +1,6 @@
 #include "ui/StudioPanel.h"
 
+#include "common/ui/LockBadge.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/Texts.h"
 
@@ -41,7 +42,11 @@ StudioPanel::StudioPanel (EditorController& c, UmberProcessor& p)
     const auto labelFont = drawing::tracked (fonts->legend (studio::labelSize), studio::labelTracking);
     const auto row = studio::outputRow (0);
     const auto x = row.getX() + juce::GlyphArrangement::getStringWidth (labelFont, "MIX") + 10.0f;
-    mixLockAnchor = { juce::roundToInt (x), juce::roundToInt (row.getY() + 8.5f) };
+    const auto glyph = juce::Point<int> (juce::roundToInt (x), juce::roundToInt (row.getY() + 8.5f));
+    // Its hit area is the empty stretch of Mix's name line and the gap above the row.
+    auto* mix = findSlider (params::mix);
+    const auto gap = mix->getNameLineGap();
+    mixLock = MixLockPlacement { glyph, { gap.getX(), gap.getBottom() - LockBadge::hitSize, LockBadge::hitSize, LockBadge::hitSize }, mix };
 
     // Opens in its final state: the head for the current Stereo mode, Weight lit or greyed.
     showHead (midSide.isMidSide());

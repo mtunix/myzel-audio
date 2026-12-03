@@ -50,10 +50,86 @@ namespace detail
         return names.joinIntoString (" and ");
     }
 
+    /** 1 if the menu ticks the item, 0 if not, -1 if it has no such item. */
+    inline int menuItemTicked (const juce::PopupMenu& menu, int id)
+    {
+        for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+            if (it.getItem().itemID == id)
+                return it.getItem().isTicked ? 1 : 0;
+
+        return -1;
+    }
+
+    inline void click (juce::Component& c)
+    {
+        const auto centre = c.getLocalBounds().getCentre().toFloat();
+        c.mouseDown (makeEvent (c, centre, juce::ModifierKeys::leftButtonModifier));
+        c.mouseUp (makeEvent (c, centre, {}));
+    }
+
     inline void pumpMessages()
     {
         // Needs JUCE_MODAL_LOOPS_PERMITTED=1 in the tool's build.
         juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    }
+
+    /** A key press as the focused component gets it; Button::triggerClick() posts, so the click lands after pumpMessages(). */
+    inline void press (juce::Component& c, int keyCode)
+    {
+        c.keyPressed (juce::KeyPress (keyCode));
+        pumpMessages();
+    }
+
+    /** The first control of the view that takes the mouse at a point of the area (view coordinates). */
+    inline juce::Component* controlIn (juce::Component& view, juce::Rectangle<int> area)
+    {
+        for (auto y = area.getY(); y < area.getBottom(); ++y)
+            for (auto x = area.getX(); x < area.getRight(); ++x)
+                if (auto* c = view.getComponentAt (juce::Point<int> (x, y)); c != nullptr && c != &view)
+                    return c;
+
+        return nullptr;
+    }
+
+    inline juce::TextEditor* findTextEditor (juce::Component& c)
+    {
+        for (auto* child : c.getChildren())
+        {
+            if (auto* ed = dynamic_cast<juce::TextEditor*> (child))
+                return ed;
+
+            if (auto* ed = findTextEditor (*child))
+                return ed;
+        }
+
+        return nullptr;
+    }
+
+    /** Opens the Mix control's text field (a panel knob or a studio row) and returns its bounds in view coordinates. */
+    inline juce::Rectangle<int> mixEntryBounds (juce::Component& view, juce::Component& mix)
+    {
+        if (auto* knob = dynamic_cast<ui::Knob*> (&mix))
+            knob->mouseDown (makeEvent (*knob, knob->getLocalBounds().getCentre().toFloat(), juce::ModifierKeys::altModifier));
+        else if (auto* slider = dynamic_cast<ui::StudioSlider*> (&mix))
+            slider->showTextEntry();
+
+        auto* ed = findTextEditor (mix);
+        return ed != nullptr ? view.getLocalArea (ed->getParentComponent(), ed->getBounds()) : juce::Rectangle<int>();
+    }
+
+    /** A plain click on the bar or the knob closes the text field. */
+    inline void closeMixEntry (juce::Component& mix)
+    {
+        const auto at = dynamic_cast<ui::StudioSlider*> (&mix) != nullptr ? dynamic_cast<ui::StudioSlider&> (mix).barArea().getCentre()
+                                                                         : mix.getLocalBounds().getCentre().toFloat();
+        mix.mouseDown (makeEvent (mix, at, juce::ModifierKeys::leftButtonModifier));
+        mix.mouseUp (makeEvent (mix, at, {}));
+    }
+
+    inline bool comesRightAfter (const std::vector<juce::Component*>& order, const juce::Component* first, const juce::Component* second)
+    {
+        const auto at = std::find (order.begin(), order.end(), first);
+        return at != order.end() && std::next (at) != order.end() && *std::next (at) == second;
     }
 }
 
@@ -164,6 +240,103 @@ inline void checkMixLock (plugin::PresetHost& host, ui::PluginEditor& editor, co
 }
 
 /**
+    The padlock's room in the view shown: a hit area of the kit's minimum around the glyph that no
+    control of the view takes (Mix included), clear of Mix's text field, and the padlock right
+    after Mix in the keyboard and screen-reader order.
+*/
+inline void checkMixLockRoom (ui::PluginEditor& editor)
+{
+    auto& view = editor.getView();
+    auto& badge = editor.getMixLockBadge();
+    const auto placement = view.getMixLockPlacement();
+    const auto where = ui::toString (view.getMode());
+
+    if (! placement.has_value() || placement->mix == nullptr)
+    {
+        check (false, ("the " + where + " view places the padlock after its Mix control").toRawUTF8());
+        return;
+    }
+
+    auto& mix = *placement->mix;
+    const auto hit = view.getLocalArea (badge.getParentComponent(), badge.getHitArea());
+    const auto glyph = juce::Rectangle<int> (ui::LockBadge::width, ui::LockBadge::height).withCentre (placement->glyphCentre);
+    check (hit.getWidth() >= ui::LockBadge::hitSize && hit.getHeight() >= ui::LockBadge::hitSize && hit.contains (glyph),
+           ("in the " + where + " view its hit area is the kit's minimum and holds the glyph").toRawUTF8());
+
+    auto* taken = detail::controlIn (view, hit);
+    check (taken == nullptr, ("no control takes a point of its hit area" + (taken != nullptr ? " (" + taken->getTitle() + " does)" : juce::String())).toRawUTF8());
+
+    const auto entry = detail::mixEntryBounds (view, mix);
+    check (! entry.isEmpty() && ! entry.intersects (hit), "Mix's text field opens clear of it");
+    detail::closeMixEntry (mix);
+    check (detail::findTextEditor (mix) == nullptr, "and closes again");
+
+    const auto keyboard = editor.createKeyboardFocusTraverser();
+    const auto readers = editor.createFocusTraverser();
+    check (detail::comesRightAfter (keyboard->getAllComponents (&editor), &mix, &badge) && keyboard->getNextComponent (&mix) == &badge
+           && keyboard->getPreviousComponent (&badge) == &mix,
+           "Tab reaches it right after Mix");
+    check (detail::comesRightAfter (readers->getAllComponents (&editor), &mix, &badge), "and so do screen readers");
+}
+
+/** The padlock after Mix: shown in both views, lit while locked; a click locks and unlocks, in step with the ⚙ menu. */
+inline void checkMixLockPadlock (ui::PluginEditor& editor)
+{
+    using ui::ViewMode;
+    std::printf ("Mix lock padlock\n");
+    auto& presets = editor.getController().getPresets();
+    auto& header = editor.getHeader();
+    auto& badge = editor.getMixLockBadge();
+    auto ticked = [&header] { return detail::menuItemTicked (header.settingsMenu(), ui::HeaderBar::mixLockItemId); };
+
+    presets.setMixLocked (false);
+    check (badge.isVisible() && ! badge.isLocked() && ticked() == 0, "the padlock shows, dim, with the lock off");
+    check (badge.getWidth() >= ui::LockBadge::hitSize && badge.getHeight() >= ui::LockBadge::hitSize, "its hit area is the kit's minimum");
+    check (badge.getMouseCursor() == juce::MouseCursor (juce::MouseCursor::PointingHandCursor) && badge.getWantsKeyboardFocus(),
+           "a hand cursor, and it takes keyboard focus");
+
+    auto isChecked = [&badge]
+    {
+        const auto handler = badge.createAccessibilityHandler();
+        return handler->getCurrentState().isChecked();
+    };
+    auto valueText = [&badge]
+    {
+        const auto handler = badge.createAccessibilityHandler();
+        return handler->getValueInterface() != nullptr ? handler->getValueInterface()->getCurrentValueAsString() : juce::String();
+    };
+    check (badge.createAccessibilityHandler()->getRole() == juce::AccessibilityRole::toggleButton && ! isChecked() && valueText() == "Off",
+           "an accessible toggle, unchecked, its value Off");
+    const auto offTip = badge.getTooltip();
+
+    detail::click (badge);
+    check (presets.isMixLocked() && badge.isLocked(), "a click locks the mix and lights the padlock");
+    check (ticked() == 1, "the settings menu ticks the lock");
+    check (isChecked() && valueText() == "On", "and screen readers hear it checked, its value On");
+    check (badge.getTooltip().isNotEmpty() && badge.getTooltip() != offTip, "the tooltip says the lock is on");
+
+    header.performSettingsItem (ui::HeaderBar::mixLockItemId);
+    check (! presets.isMixLocked() && ! badge.isLocked() && ticked() == 0, "the menu entry unlocks it, and the padlock follows");
+
+    header.performSettingsItem (ui::HeaderBar::mixLockItemId);
+    check (presets.isMixLocked() && badge.isLocked(), "and locks it again");
+
+    detail::press (badge, juce::KeyPress::spaceKey);
+    check (! presets.isMixLocked() && ! badge.isLocked(), "Space unlocks it");
+    detail::press (badge, juce::KeyPress::returnKey);
+    check (presets.isMixLocked() && badge.isLocked(), "and Return locks it");
+
+    checkMixLockRoom (editor);
+
+    editor.setView (ViewMode::studio);
+    check (badge.isVisible() && badge.isLocked(), "the studio view shows it lit too");
+    detail::click (badge);
+    check (! presets.isMixLocked() && ! badge.isLocked() && ticked() == 0, "a click there unlocks it");
+    checkMixLockRoom (editor);
+    editor.setView (ViewMode::panel);
+}
+
+/**
     The two views: synchronous and header switching, the header keys, the session's view, the
     default view for new instances, and following a restored session. Starts and ends in the panel.
 */
@@ -234,6 +407,7 @@ void runEditorChecks (Processor& processor, Editor& editor, const ScratchSession
     checkUserPresets (processor, editor, scratch, spec);
     checkAbCompare (processor, editor, spec);
     checkMixLock (processor, editor, spec);
+    checkMixLockPadlock (editor);
     checkTwoViews (processor, editor, spec);
 }
 

@@ -188,7 +188,6 @@ void StripKnob::setLocked (bool shouldBeLocked)
     {
         locked = shouldBeLocked;
         setDescription (locked ? "Locked: presets and A/B keep it" : "");
-        repaint();
     }
 }
 
@@ -229,19 +228,23 @@ void StripKnob::paint (juce::Graphics& g)
     g.fillPath (pointer, juce::AffineTransform::rotation (angle).translated (centre.x, centre.y));
 
     if (! entry.isOpen())
-    {
         drawLabel (g, *this, *fonts, label);
-
-        if (locked)
-        {
-            const auto font = fonts->sans (metrics::stripLabelSize);
-            const auto textRight = (float) getWidth() * 0.5f + glassdraw::textWidth (font, label) * 0.5f;
-            glassdraw::padlock (g, juce::Rectangle<float> (textRight + 3.0f, labelArea (*this).getY() + 0.5f, 8.0f, 10.0f), c.inkDim);
-        }
-    }
 
     if (hasKeyboardFocus (false))
         bodyFocus (g, circle);
+}
+
+bool StripKnob::hitTest (int x, int y)
+{
+    if (entry.isOpen())
+        return true;
+
+    // The knob and its label take the mouse, not the item's spare width: the padlock sits after MIX.
+    const auto p = juce::Point<float> ((float) x + 0.5f, (float) y + 0.5f);
+    const auto circle = knobArea().expanded (3.0f);
+    const auto textWidth = glassdraw::textWidth (fonts->sans (metrics::stripLabelSize), label) + 4.0f;
+    const auto text = juce::Rectangle<float> (((float) getWidth() - textWidth) * 0.5f, d, textWidth, (float) getHeight() - d);
+    return p.getDistanceFrom (circle.getCentre()) <= circle.getWidth() * 0.5f || text.contains (p);
 }
 
 void StripKnob::mouseEnter (const juce::MouseEvent&)
@@ -378,6 +381,9 @@ void StripKnob::openTextEntry()
                 },
                 juce::Justification::centred);
     repaint();
+
+    if (onEntryOpened != nullptr)
+        onEntryOpened();
 }
 
 std::unique_ptr<juce::AccessibilityHandler> StripKnob::createAccessibilityHandler()
@@ -504,7 +510,26 @@ Strip::Strip (InkcapController& c)
     lock.onClick = [this] { controller.setSeedLocked (! controller.isSeedLocked()); update(); };
     reroll.onClick = [this] { controller.rerollSeed(); };
 
+    const auto& glass = Theme::glass();
+    mixLock.setInks ({ glass.inkDim, glass.ink, glass.focusOnBody });
+    mixLock.setGlyphSize (7, 9);   // the 11 px strip labels
+    mixLock.setTooltips ("Lock Mix: presets and A/B keep it", "Mix is locked: presets and A/B keep it. Click to unlock");
+    mixLock.onClick = [this] { controller.setMixLocked (! controller.isMixLocked()); update(); };
+
+    // Mix's text field opens over the padlock's hit area: the padlock steps aside while it is open.
+    mix.onEntryOpened = [this] { mixLock.setVisible (false); };
+
+    // Left to right, the padlock right after Mix (by position it would come after the pills).
+    {
+        auto order = 1;
+        for (auto& k : keys)
+            k->setExplicitFocusOrder (order++);
+        for (auto* item : std::initializer_list<juce::Component*> { &mix, &mixLock, &output, &lock, &reroll })
+            item->setExplicitFocusOrder (order++);
+    }
+
     addAndMakeVisible (mix);
+    addAndMakeVisible (mixLock);
     addAndMakeVisible (output);
     addAndMakeVisible (lock);
     addAndMakeVisible (reroll);
@@ -518,7 +543,9 @@ void Strip::update()
 
     mix.update();
     output.update();
-    mix.setLocked (controller.getPresets().isMixLocked());
+    mix.setLocked (controller.isMixLocked());
+    mixLock.setLocked (controller.isMixLocked());
+    mixLock.setVisible (! mix.getEntry().isOpen());
     lock.setLit (controller.isSeedLocked());
 }
 
@@ -541,6 +568,12 @@ void Strip::resized()
     x += 1.0f + layout::stripGap;
     place (mix);
     place (output);
+
+    // The padlock after MIX, its glyph 3 px after the label; it takes clicks from where Mix's label stops.
+    const auto labelRight = (float) mix.getBounds().getCentreX() + glassdraw::textWidth (fonts->sans (metrics::stripLabelSize), "MIX") * 0.5f;
+    const auto glyph = juce::Point<float> (labelRight + 7.0f, (float) mix.getY() + labelArea (mix).getY() + 5.5f).roundToInt();
+    constexpr auto hit = myzel::ui::LockBadge::hitSize;
+    mixLock.place (glyph, { (int) std::ceil (labelRight + 2.0f), glyph.y - 10, hit, hit });
 
     // Like the mock's flex row, the pills and the seam centre on the strip, not on the keys.
     const auto pillY = ((float) getHeight() - layout::pillHeight) * 0.5f;

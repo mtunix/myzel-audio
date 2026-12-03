@@ -35,7 +35,7 @@ public:
     ViewMode getMode() const noexcept override { return ViewMode::studio; }
     int getBaseHeight() const noexcept override { return metrics::baseHeight; }
     void animateFrame (float dt) override;
-    std::optional<juce::Point<int>> getMixLockAnchor() const override { return mixLockAnchor; }
+    std::optional<MixLockPlacement> getMixLockPlacement() const override { return mixLock; }
 
     // Test hooks.
     StudioSlider* findSlider (const juce::String& parameterId) const;
@@ -59,7 +59,7 @@ private:
     UmberProcessor& processor;
 
     StudioMeters meters;
-    juce::Point<int> mixLockAnchor;
+    std::optional<MixLockPlacement> mixLock;
 
     std::array<std::unique_ptr<SelectorRow>, 5> circuitRows;
     std::unique_ptr<juce::ParameterAttachment> circuitAttachment;

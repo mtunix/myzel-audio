@@ -112,7 +112,8 @@ setting to the other slot), undo and redo, and the **⚙ settings** menu: oversa
 keeps the proportions).
 
 **Lock Mix** keeps the Mix knob where it is while you load presets or switch A/B, so browsing
-sounds never changes your wet/dry balance. It is saved with the session.
+sounds never changes your wet/dry balance. The small padlock next to MIX shows it, dim while off
+and lit while on; click it to lock or unlock, as the ⚙ entry does. It is saved with the session.
 
 ## Studio view
 

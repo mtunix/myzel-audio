@@ -41,7 +41,7 @@ public:
     int getBaseHeight() const noexcept override { return metrics::baseHeight; }
     void animateFrame (float dt) override;
     void sessionRestored() override { applyUiState(); }
-    std::optional<juce::Point<int>> getMixLockAnchor() const override { return mixLockAnchor; }
+    std::optional<MixLockPlacement> getMixLockPlacement() const override { return mixLock; }
 
     // Test hooks for the snapshot tool.
     Knob* findKnob (const juce::String& parameterId) const;
@@ -66,7 +66,7 @@ private:
 
     ValueBubble bubble;
     NeedleMeter meter;
-    std::optional<juce::Point<int>> mixLockAnchor;
+    std::optional<MixLockPlacement> mixLock;
 
     std::vector<std::unique_ptr<Knob>> knobs;
     Knob* driveKnob = nullptr;

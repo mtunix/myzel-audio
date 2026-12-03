@@ -118,7 +118,7 @@ dsp::ChainSettings MulberryProcessor::readSettings (double hostBpm) const noexce
     p.groove = maps::grooveOffset (params.groove->load() / 100.0f);
     // Synced, Feel moves by up to a 1/64 note instead of 30 ms.
     const auto feel = params.feel->load() / params::feelMaxMs;
-    p.feelMs = flag (params.sync) ? feel * (float) notes::lengthMs (1, bpm) : feel * params::feelMaxMs;
+    p.feelMs = flag (params.sync) ? feel * (float) notes::lengthMs (notes::index1_64, bpm) : feel * params::feelMaxMs;
     p.width = params.width->load() / 100.0f;
     p.steps = juce::jlimit (1, params::maxSteps, juce::roundToInt (params.steps->load()));
     for (int i = 0; i < params::maxSteps; ++i)

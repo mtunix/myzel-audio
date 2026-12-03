@@ -74,6 +74,24 @@ public:
     */
     bool tap (double nowSeconds);
 
+    /**
+        The SYNC key, in both views. Turning Sync off first sets Time (and in Dual the right time)
+        to the note's length at the tempo in use, folded as the read-out shows, and Feel to the
+        offset it gave in ms, so the echoes stay where they are; it is all one undo step. Only the
+        editor's key does this: Sync changed by automation, a preset, A/B or undo leaves the times
+        and Feel as stored.
+    */
+    void setSynced (bool shouldBeSynced);
+
+    /** The free time a note plays at: its length at the tempo, folded under 4 s, within Time's range. */
+    static float freeTimeForNote (int noteIndex, double bpm) noexcept;
+
+    /** The free Feel (ms) that moves the heads as far as a synced Feel (a fraction of a 1/64 note) does, within ±30 ms. */
+    static float freeFeelForSynced (float syncedFeel, double bpm) noexcept;
+
+    /** The tempo synced times follow: the host's, or the BPM parameter without one. */
+    double syncTempo() const;
+
     static juce::String machineDescription (Machine m);
     static juce::String machineTagline (Machine m) { return info (m).tagline; }
     static juce::String modeDescription (Mode m);

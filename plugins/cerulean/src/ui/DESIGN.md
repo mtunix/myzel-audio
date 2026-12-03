@@ -161,6 +161,10 @@ value printed underneath:
   `preDelayNote` and reads e.g. "1/16  125 ms" at the current tempo. With Echo selected and Echo
   Sync on, Param A does the same for `echoNote`. The knob is re-bound (`Knob::rebind`); open
   gestures are closed first.
+- **Pre-delay Sync off** from its key (panel or studio, `PanelController::setPreDelaySynced`)
+  first sets Pre-delay to the note's length at the tempo in use, clamped to 500 ms, so the
+  reverb starts where it did; one undo step. Sync from automation, presets, A/B or undo never
+  writes Pre-delay. Echo Sync keeps its plain toggle.
 - **Freeze** latches by default. With Freeze Mode = Momentary it is held only while the mouse is
   down (one host gesture from press to release); keyboard and screen readers still toggle it.
 - Bypass (header) lights amber (`HeaderButton::setCaution`), and both tail views dim and say

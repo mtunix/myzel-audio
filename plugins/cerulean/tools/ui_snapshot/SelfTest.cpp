@@ -201,7 +201,18 @@ int runUiSelfTest (const ScratchSession& scratch)
         frames (*editor, 1);
         check (valueOf (processor, params::preDelaySync) > 0.5f, "it turns Pre-delay Sync on");
         check (panel.findKnob (params::preDelayNote) != nullptr, "and Pre-delay picks the note");
+        const auto preDelayBefore = valueOf (processor, params::preDelay);
+        setParam (processor, params::preDelayNote, (float) (int) NoteValue::n1_8D);
         preSync.setToggleState (false, juce::sendNotificationSync);
+        frames (*editor, 1);
+        check (std::abs (valueOf (processor, params::preDelay) - 375.0f) < 0.01f, "Sync off keeps the note's length: 1/8D at 120 BPM is 375 ms");
+        processor.getUndoManager().undo();
+        frames (*editor, 1);
+        check (valueOf (processor, params::preDelaySync) > 0.5f && std::abs (valueOf (processor, params::preDelay) - preDelayBefore) < 0.01f
+                   && preSync.getToggleState(),
+               "one undo brings back Sync and the old pre-delay");
+        setParam (processor, params::preDelaySync, 0.0f);
+        setParam (processor, params::preDelay, preDelayBefore);
         frames (*editor, 1);
 
         setParam (processor, params::algorithm, (float) (int) Algorithm::hall);
@@ -405,7 +416,13 @@ int runUiSelfTest (const ScratchSession& scratch)
                "synced pre-delay shows the note, and its length under the bar");
         check (preNote != nullptr && preNote->commitText ("1/8d  375 ms") && juce::roundToInt (valueOf (processor, params::preDelayNote)) == (int) NoteValue::n1_8D,
                "the read-out can be typed back");
-        setParam (processor, params::preDelaySync, 0.0f);
+        const auto preDelayBefore = valueOf (processor, params::preDelay);
+        setParam (processor, params::preDelayNote, (float) (int) NoteValue::n1_2);
+        studio.findToggle (params::preDelaySync)->setToggleState (false, juce::sendNotificationSync);
+        frames (*editor, 1);
+        check (valueOf (processor, params::preDelaySync) < 0.5f && std::abs (valueOf (processor, params::preDelay) - 500.0f) < 0.01f,
+               "SYNC off keeps the note's length, at most 500 ms (1/2 at 120 BPM is 1 s)");
+        setParam (processor, params::preDelay, preDelayBefore);
         frames (*editor, 1);
 
         // Freeze, latching and momentary.

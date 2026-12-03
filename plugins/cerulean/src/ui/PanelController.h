@@ -79,6 +79,20 @@ public:
     double currentBpm() const;
     bool hostHasTempo() const;
 
+    /** The tempo synced times follow: the host's, or the BPM parameter without one. */
+    double syncTempo() const;
+
+    /**
+        Pre-delay's SYNC key, in both views. Turning Sync off first sets Pre-delay to the note's
+        length at the tempo in use (at most 500 ms), so the reverb starts where it did; Sync and
+        Pre-delay are one undo step. Only the editor's key does this: Sync changed by automation,
+        a preset, A/B or undo leaves Pre-delay as stored.
+    */
+    void setPreDelaySynced (bool shouldBeSynced);
+
+    /** The free Pre-delay a note plays at: its length at the tempo, within Pre-delay's 0 - 500 ms. */
+    static float freePreDelayForNote (int noteIndex, double bpm) noexcept;
+
     //==============================================================================
     /** The decay envelope the tail displays draw, from the current settings. */
     TailShape currentTailShape() const;

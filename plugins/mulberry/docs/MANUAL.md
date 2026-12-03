@@ -53,6 +53,12 @@ floor (hiss, clock noise) by **Noise** in the Advanced deck. Both default to the
 The read-out shows the note and its length ("1/8D  375 ms"). A note longer than 4 s at a slow
 tempo plays an octave shorter (twice as fast) and says "folded".
 
+Turning **SYNC** off with its key keeps the echo where it is: Time becomes the length the
+read-out showed at the current tempo (the folded length for a note over 4 s), and in Dual the
+right time does the same with its own note. Feel keeps its push or drag in milliseconds (at
+most 30 ms). One undo brings back Sync, the old time and Feel. Sync switched by automation, a
+preset or A/B leaves Time and Feel as they were stored.
+
 **TAP**: tap twice or more; Time becomes the average of your last four taps, in milliseconds,
 and SYNC turns off. A pause of more than 2 s starts over.
 

@@ -153,6 +153,65 @@ bool PanelController::tap (double now)
     return true;
 }
 
+void PanelController::setSynced (bool shouldBeSynced)
+{
+    auto& sync = parameter (params::sync);
+    if (shouldBeSynced == (sync.getValue() >= 0.5f))
+        return;
+
+    getUndoManager().beginNewTransaction();
+
+    // The times and Feel go first, so the processor never reads Sync off with stale values.
+    if (! shouldBeSynced)
+    {
+        const auto bpm = syncTempo();
+        const auto setFreeTime = [this, bpm] (const char* timeId, const char* noteId)
+        {
+            auto& time = parameter (timeId);
+            time.beginChangeGesture();
+            time.setValueNotifyingHost (time.convertTo0to1 (freeTimeForNote (choice (noteId), bpm)));
+            time.endChangeGesture();
+        };
+        setFreeTime (params::time, params::note);
+        if (readMeanings().mode == Mode::dual)
+            setFreeTime (params::timeRight, params::noteRight);
+
+        auto& feel = parameter (params::feel);
+        const auto freeFeel = feel.convertTo0to1 (freeFeelForSynced (feel.convertFrom0to1 (feel.getValue()), bpm));
+        if (! juce::exactlyEqual (freeFeel, feel.getValue()))
+        {
+            feel.beginChangeGesture();
+            feel.setValueNotifyingHost (freeFeel);
+            feel.endChangeGesture();
+        }
+    }
+
+    sync.beginChangeGesture();
+    sync.setValueNotifyingHost (shouldBeSynced ? 1.0f : 0.0f);
+    sync.endChangeGesture();
+}
+
+float PanelController::freeTimeForNote (int noteIndex, double bpm) noexcept
+{
+    const auto folded = notes::fold (notes::lengthMs (juce::jlimit (0, notes::count - 1, noteIndex), bpm), (double) maps::maxTimeMs);
+    return (float) juce::jlimit ((double) maps::minTimeMs, (double) maps::maxTimeMs, folded.ms);
+}
+
+float PanelController::freeFeelForSynced (float syncedFeel, double bpm) noexcept
+{
+    const auto ms = (double) syncedFeel / params::feelMaxMs * notes::lengthMs (notes::index1_64, bpm);
+    return (float) juce::jlimit ((double) -params::feelMaxMs, (double) params::feelMaxMs, ms);
+}
+
+double PanelController::syncTempo() const
+{
+    if (hostHasTempo())
+        return currentBpm();
+
+    auto& bpm = parameter (params::bpm);
+    return (double) bpm.convertFrom0to1 (bpm.getValue());
+}
+
 juce::String PanelController::machineDescription (Machine m)
 {
     switch (m)

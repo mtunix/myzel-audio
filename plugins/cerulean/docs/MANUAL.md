@@ -64,8 +64,11 @@ legends and readouts change to say what they do now.
 
 - **Pre-delay** (0 – 500 ms): a gap between your note and the reverb. 10–30 ms keeps the attack
   clear; longer values separate the reverb from the note. With **SYNC** (the key under it) on, the
-  knob picks a note value at the host tempo instead (incl. dotted and triplets). With Echo
-  selected, a second **SYNC** under Echo Time does the same for the echo repeats.
+  knob picks a note value at the host tempo instead (incl. dotted and triplets). Turning **SYNC**
+  off with its key keeps the pre-delay: it becomes the note's length at the current tempo (at
+  most 500 ms), and one undo brings back both. Sync switched by automation, a preset or A/B
+  leaves Pre-delay as it was stored. With Echo selected, a second **SYNC** under Echo Time
+  turns the echo repeats into a note value too.
 - **Size**: the dimensions of the space, independent of Decay: a small room with a long tail or a
   huge space with a short one. Size doesn't change the reverb's loudness. Moving Size while sound is ringing glides the pitch, like changing
   tape speed. That's intended; automate it for effect.

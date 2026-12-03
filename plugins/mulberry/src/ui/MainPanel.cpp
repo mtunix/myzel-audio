@@ -326,7 +326,22 @@ void MainPanel::buildControls()
         buttonAttachments.push_back (std::make_unique<juce::ButtonParameterAttachment> (controller.parameter (id), b, um));
     };
 
-    bindToggle (syncKey, params::sync, layout::syncKey(), "Sync: Time as a note value at the host tempo (or the BPM in Advanced). Time then picks the note.");
+    // Sync: the controller sets it, since turning it off also keeps the echo time.
+    syncKey.setKeyBounds (layout::syncKey());
+    syncKey.setClickingTogglesState (true);
+    syncKey.setTooltip ("Sync: Time as a note value at the host tempo (or the BPM in Advanced). Time then picks the note; turning Sync off keeps the note's length.");
+    addAndMakeVisible (syncKey);
+    syncAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::sync), [this] (float v)
+    {
+        syncKey.setToggleState (v >= 0.5f, juce::dontSendNotification);
+    }, nullptr);
+    syncAttachment->sendInitialUpdate();
+    syncKey.onClick = [this]
+    {
+        controller.setSynced (syncKey.getToggleState());
+        syncKey.setToggleState (controller.flag (params::sync), juce::dontSendNotification);
+    };
+
     bindToggle (duckKey, params::duck, layout::duckKey(), "Duck: the echoes dip while you play and bloom back when you stop. Amount, threshold and release are in Advanced.");
     bindToggle (wetKey, params::wetOnly, layout::wetKey(), "Wet: kills the dry signal (100 % wet, whatever Mix says), for send/return use.");
 

@@ -340,8 +340,21 @@ void MainPanel::buildControls()
     // Sync keys, each under the control it turns into a note value.
     preSyncKey.setTitle ("Pre-delay Sync");
     echoSyncKey.setTitle ("Echo Sync");
-    bindToggle (preSyncKey, params::preDelaySync, layout::preDelaySyncKey(),
-                "Sync: Pre-delay as a note value at the host tempo (or the BPM in Advanced). The Pre-delay knob then picks the note.");
+    // Pre-delay's Sync: the controller sets it, since turning it off also keeps the pre-delay.
+    preSyncKey.setKeyBounds (layout::preDelaySyncKey());
+    preSyncKey.setClickingTogglesState (true);
+    preSyncKey.setTooltip ("Sync: Pre-delay as a note value at the host tempo (or the BPM in Advanced). The Pre-delay knob then picks the note; turning Sync off keeps the note's length (up to 500 ms).");
+    addAndMakeVisible (preSyncKey);
+    preSyncAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::preDelaySync), [this] (float v)
+    {
+        preSyncKey.setToggleState (v >= 0.5f, juce::dontSendNotification);
+    }, nullptr);
+    preSyncAttachment->sendInitialUpdate();
+    preSyncKey.onClick = [this]
+    {
+        controller.setPreDelaySynced (preSyncKey.getToggleState());
+        preSyncKey.setToggleState (controller.flag (params::preDelaySync), juce::dontSendNotification);
+    };
     bindToggle (echoSyncKey, params::echoSync, layout::echoSyncKey(),
                 "Sync: Echo's repeat time as a note value. The Echo Time knob then picks the note.");
     echoSyncKey.setVisible (false);   // only with Echo selected (updateMeanings)

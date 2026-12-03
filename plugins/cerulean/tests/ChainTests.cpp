@@ -292,6 +292,7 @@ TEST_CASE ("Chain: Duck lowers the wet while playing and lets it bloom back", "[
                     {
                         s.wetOnly = true;
                         s.duck = duck;
+                        s.duckAmountDb = 12.0f;
                         s.engine.decaySeconds = 3.0f;
                     });
     };

@@ -101,6 +101,21 @@ TEST_CASE ("Processor: state round-trips", "[processor]")
     }
 }
 
+TEST_CASE ("Processor: a session keeps the Duck Amount it was saved with", "[processor]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    MulberryProcessor saved;
+    setParam (saved, params::duckAmount, 12.0f);
+
+    juce::MemoryBlock state;
+    saved.getStateInformation (state);
+
+    MulberryProcessor restored;
+    CHECK (std::abs (restored.readSettings (120.0).duckAmountDb - 3.0f) < 1.0e-6f);
+    restored.setStateInformation (state.getData(), (int) state.getSize());
+    CHECK (std::abs (restored.readSettings (120.0).duckAmountDb - 12.0f) < 1.0e-3f);
+}
+
 TEST_CASE ("Processor: tail follows Time and Feedback, infinite above 100 % and while held", "[processor]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;

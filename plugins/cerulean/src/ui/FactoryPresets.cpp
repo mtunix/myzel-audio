@@ -87,7 +87,8 @@ namespace
         { .name = "Pad Machine", .category = "Ambient", .algorithm = hall, .decay = 9.0f, .preDelay = 30.0f, .size = 95.0f,
           .mod = 60.0f, .tone = -1.0f, .paramA = 15.0f, .paramB = 70.0f, .mix = 45.0f, .width = 140.0f },
         { .name = "Night Sky", .category = "Ambient", .algorithm = nimbus, .decay = 18.0f, .preDelay = 50.0f, .size = 70.0f,
-          .mod = 50.0f, .tone = -6.0f, .paramA = 60.0f, .paramB = 60.0f, .mix = 45.0f, .duck = true, .lowEnd = 1.6f },
+          .mod = 50.0f, .tone = -6.0f, .paramA = 60.0f, .paramB = 60.0f, .mix = 45.0f, .duck = true,
+          .lowEnd = 1.6f, .duckAmount = 12.0f },
 
         // Shimmer --------------------------------------------------------------------------
         { .name = "Octave Halo", .category = "Shimmer", .algorithm = halo, .decay = 8.0f, .preDelay = 30.0f, .size = 70.0f,
@@ -101,7 +102,7 @@ namespace
         { .name = "Subtle Sparkle", .category = "Shimmer", .algorithm = halo, .decay = 5.0f, .preDelay = 20.0f, .size = 60.0f,
           .mod = 30.0f, .tone = 1.5f, .paramA = plus12, .paramB = 22.0f, .mix = 30.0f },
         { .name = "Fourth Lift", .category = "Shimmer", .algorithm = halo, .decay = 7.0f, .preDelay = 30.0f, .size = 65.0f,
-          .mod = 40.0f, .paramA = plus5, .paramB = 40.0f, .mix = 38.0f, .duck = true },
+          .mod = 40.0f, .paramA = plus5, .paramB = 40.0f, .mix = 38.0f, .duck = true, .duckAmount = 12.0f },
 
         // Swells & Blooms ------------------------------------------------------------------
         { .name = "Violin Swell", .category = "Swells & Blooms", .algorithm = rise, .decay = 4.0f, .preDelay = 0.0f,
@@ -115,7 +116,7 @@ namespace
         { .name = "Post-Rock Build", .category = "Swells & Blooms", .algorithm = billow, .decay = 12.0f, .preDelay = 20.0f, .size = 80.0f,
           .mod = 45.0f, .tone = -0.5f, .paramA = 85.0f, .paramB = 85.0f, .mix = 50.0f, .width = 135.0f },
         { .name = "Gentle Bloom", .category = "Swells & Blooms", .algorithm = billow, .decay = 4.0f, .preDelay = 15.0f,
-          .mod = 30.0f, .paramA = 30.0f, .paramB = 25.0f, .mix = 30.0f, .duck = true },
+          .mod = 30.0f, .paramA = 30.0f, .paramB = 25.0f, .mix = 30.0f, .duck = true, .duckAmount = 12.0f },
 
         // Voices ---------------------------------------------------------------------------
         { .name = "Choir Of Ahs", .category = "Voices", .algorithm = choir, .decay = 6.0f, .preDelay = 25.0f, .size = 60.0f,
@@ -132,14 +133,15 @@ namespace
         // Echoes ---------------------------------------------------------------------------
         { .name = "Tape Echo Wash", .category = "Echoes", .algorithm = echo, .decay = 3.0f, .preDelay = 0.0f,
           .mod = 25.0f, .tone = -2.0f, .paramA = 60.0f, .paramB = 45.0f, .mix = 35.0f, .duck = true,
-          .echoSync = true, .echoNote = n1_8D },
+          .duckAmount = 12.0f, .echoSync = true, .echoNote = n1_8D },
         { .name = "Dub Echo Verb", .category = "Echoes", .algorithm = echo, .decay = 4.0f, .preDelay = 0.0f,
           .mod = 30.0f, .tone = -3.0f, .paramB = 80.0f, .mix = 40.0f, .inLowCut = 150.0f,
           .echoSync = true, .echoNote = n1_4D },
         { .name = "Slapback Room", .category = "Echoes", .algorithm = echo, .decay = 0.8f, .preDelay = 0.0f,
           .mod = 15.0f, .paramA = 40.0f, .paramB = 5.0f, .mix = 30.0f },
         { .name = "Ambient Echoes", .category = "Echoes", .algorithm = echo, .decay = 8.0f, .preDelay = 0.0f, .size = 70.0f,
-          .mod = 40.0f, .tone = -1.0f, .paramB = 60.0f, .mix = 45.0f, .duck = true, .echoSync = true, .echoNote = n1_4 },
+          .mod = 40.0f, .tone = -1.0f, .paramB = 60.0f, .mix = 45.0f, .duck = true, .duckAmount = 12.0f,
+          .echoSync = true, .echoNote = n1_4 },
         { .name = "Synced Hall", .category = "Echoes", .algorithm = hall, .decay = 2.5f, .size = 55.0f,
           .mix = 30.0f, .preDelaySync = true, .preDelayNote = n1_8 },
         { .name = "Rhythmic Room", .category = "Echoes", .algorithm = room, .decay = 1.0f, .size = 60.0f,

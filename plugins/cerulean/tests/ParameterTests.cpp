@@ -52,6 +52,10 @@ TEST_CASE ("Parameters: defaults and mappings", "[parameters]")
     CHECK (s.trails);
     CHECK_FALSE (s.duck);
 
+    // Duck Amount starts shallow: 3 dB is audible without hollowing out the wet.
+    CHECK (std::abs (s.duckAmountDb - 3.0f) < 1.0e-6f);
+    CHECK (p.getState().getParameter (params::duckAmount)->getCurrentValueAsText() == "-3.0 dB");
+
     CHECK (std::abs (dsp::maps::sizeToScale (0.0f) - 0.3f) < 1.0e-5f);
     CHECK (std::abs (dsp::maps::sizeToScale (1.0f) - 2.0f) < 1.0e-5f);
 

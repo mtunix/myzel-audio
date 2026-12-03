@@ -47,7 +47,7 @@ struct FactoryPreset
     float width = 100.0f;           // percent, 0 .. 150
     float inLowCut = 20.0f;         // Hz, 20 = Off
     float inHighCut = 20000.0f;     // Hz, 20000 = Off
-    float duckAmount = 12.0f;       // dB of reduction
+    float duckAmount = 3.0f;        // dB of reduction
     float duckThreshold = -40.0f;   // dB
     float duckRelease = 300.0f;     // ms
     bool preDelaySync = false;

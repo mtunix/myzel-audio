@@ -58,7 +58,7 @@ struct FactoryPreset
     float wobbleShape = 50.0f;      // percent, 50 = the machine's own mix
     float noise = 0.0f;             // percent
     bool trails = true;
-    float duckAmount = 12.0f;       // dB
+    float duckAmount = 3.0f;        // dB
     float duckThreshold = -40.0f;   // dB
     float duckRelease = 300.0f;     // ms
     std::array<float, 16> stepLevels { 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f,

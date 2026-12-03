@@ -6,7 +6,13 @@
 #     [DSP_SOURCES <files...>]            # default: every src/dsp/**/*.cpp
 #     [DSP_LIBRARIES <targets...>]
 #     [DSP_DEFINITIONS <definitions...>]
+#     [INSTRUMENT]                        # an instrument: MIDI in, VST3 Instrument, LV2 InstrumentPlugin, AU aumu
 #     [GENERIC_EDITOR])                   # JUCE's generic editor: no kit UI (it needs the plugin's ui/Theme.cpp)
+#
+# INSTRUMENT sets IS_SYNTH and NEEDS_MIDI_INPUT; JUCE then puts Instrument first in the VST3
+# categories, makes the LV2 class InstrumentPlugin unless LV2_CLASS names another, and registers the
+# AU as aumu (an effect is aufx). CLAP takes its type from CLAP_FEATURES, which for an instrument
+# start with `instrument`. Extra output buses are the processor's (BusesProperties), not the CMake's.
 #
 # Called from a plugin's CMakeLists.txt after its project(), which sets the name and version.
 # Creates, for a plugin in plugins/<name>/:
@@ -18,7 +24,7 @@
 #                     root CMakeLists.txt
 # and adds tools/ and tests/ when MYZEL_BUILD_TOOLS / MYZEL_BUILD_TESTS ask for them.
 function(myzel_add_plugin name)
-    cmake_parse_arguments (ARG "GENERIC_EDITOR" "CODE;LV2_CLASS" "VST3_CATEGORIES;CLAP_FEATURES;DSP_SOURCES;DSP_LIBRARIES;DSP_DEFINITIONS" ${ARGN})
+    cmake_parse_arguments (ARG "GENERIC_EDITOR;INSTRUMENT" "CODE;LV2_CLASS" "VST3_CATEGORIES;CLAP_FEATURES;DSP_SOURCES;DSP_LIBRARIES;DSP_DEFINITIONS" ${ARGN})
     string(TOUPPER "${name}" upper)
     string(TOLOWER "${name}" lower)
     set(dir ${CMAKE_CURRENT_SOURCE_DIR})
@@ -57,7 +63,13 @@ function(myzel_add_plugin name)
         set(lv2_class LV2_PLUGIN_CLASS ${ARG_LV2_CLASS})
     endif()
 
-    # AU identity is PLUGIN_MANUFACTURER_CODE + PLUGIN_CODE; effects register as aufx (JUCE's default).
+    set(is_instrument FALSE)
+    if(ARG_INSTRUMENT)
+        set(is_instrument TRUE)
+    endif()
+
+    # AU identity is PLUGIN_MANUFACTURER_CODE + PLUGIN_CODE; effects register as aufx, instruments as aumu
+    # (JUCE's defaults).
     set(formats VST3 LV2 Standalone)
     if(APPLE)
         list(APPEND formats AU)
@@ -71,8 +83,8 @@ function(myzel_add_plugin name)
         PLUGIN_CODE ${ARG_CODE}
         FORMATS ${formats}
         LV2URI "${MYZEL_LV2_PREFIX}:${lower}"
-        IS_SYNTH FALSE
-        NEEDS_MIDI_INPUT FALSE
+        IS_SYNTH ${is_instrument}
+        NEEDS_MIDI_INPUT ${is_instrument}
         NEEDS_MIDI_OUTPUT FALSE
         IS_MIDI_EFFECT FALSE
         EDITOR_WANTS_KEYBOARD_FOCUS FALSE

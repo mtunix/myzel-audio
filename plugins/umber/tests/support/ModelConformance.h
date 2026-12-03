@@ -23,6 +23,20 @@ namespace umber::test
 
 inline constexpr double conformanceRates[] = { 88200.0, 192000.0, 384000.0, 768000.0 };
 
+// The most drive a circuit sees: the M/S side path at Drive 10 + Slam + Side Drive +12 dB.
+inline constexpr double sidePathMaxDriveDb = 68.0;
+
+/** A 0 dBFS square wave after `driveDb` of drive. */
+inline std::vector<float> squareWave (double freq, double driveDb, double rate, int numSamples)
+{
+    const auto amplitude = (float) std::pow (10.0, driveDb / 20.0);
+    const int half = std::max (1, (int) (rate / freq / 2));
+    std::vector<float> x ((size_t) numSamples);
+    for (int i = 0; i < numSamples; ++i)
+        x[(size_t) i] = ((i / half) % 2 == 0) ? amplitude : -amplitude;
+    return x;
+}
+
 template <typename ModelType>
 void checkSmallSignalGain()
 {
@@ -118,6 +132,25 @@ void checkBoundedUnderAbuse()
 }
 
 template <typename ModelType>
+void checkBoundedAtSidePathDrive()
+{
+    for (auto rate : conformanceRates)
+    {
+        ModelType model;
+        model.prepare (rate);
+        model.reset();
+
+        for (double freq : { 100.0, 5000.0 })
+        {
+            const auto r = measureBounds (model, squareWave (freq, sidePathMaxDriveDb, rate, (int) (0.2 * rate)));
+            INFO ("rate " << rate << ", " << freq << " Hz square at +" << sidePathMaxDriveDb << " dB: peak " << r.peak);
+            CHECK (r.allFinite);
+            CHECK (r.peak < 8.0);
+        }
+    }
+}
+
+template <typename ModelType>
 void checkDeterministic()
 {
     ModelType model;
@@ -158,6 +191,8 @@ void reportPerformance (const char* name)
     { umber::test::checkSaturationOnset<ModelType> (cleanThd); }                                     \
     TEST_CASE (#ModelType ": bounded and recovers under +60 dBFS abuse", tag "[conformance]")     \
     { umber::test::checkBoundedUnderAbuse<ModelType>(); }                                        \
+    TEST_CASE (#ModelType ": bounded with 0 dBFS squares at the M/S side path's +68 dB", tag "[conformance]") \
+    { umber::test::checkBoundedAtSidePathDrive<ModelType>(); }                                   \
     TEST_CASE (#ModelType ": deterministic after reset", tag "[conformance]")                     \
     { umber::test::checkDeterministic<ModelType>(); }                                            \
     TEST_CASE (#ModelType ": performance report", tag "[.perf]")                                  \

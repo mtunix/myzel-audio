@@ -67,6 +67,17 @@ namespace layout
 
     inline R slam()           { return { centreX - 56.0f, 372.0f, 112.0f, 44.0f }; }
 
+    // M/S: under a DRIVE heading, Drive becomes MID and Side Drive sits beside it as SIDE, two
+    // equal knobs in the space the big Drive knob fills otherwise. Slam stays put.
+    inline constexpr float driveHeadingY = 96.0f;
+    inline constexpr float twinDiameter = 112.0f;
+    inline constexpr float twinY = 216.0f, twinSpacing = 172.0f;
+    inline juce::Point<float> midCentre()  { return { centreX - twinSpacing * 0.5f, twinY }; }
+    inline juce::Point<float> sideCentre() { return { centreX + twinSpacing * 0.5f, twinY }; }
+
+    // The part of the centre column that changes with the layout: crossfaded on a change.
+    inline R centreSwapArea() { return { leftGrooveX + 4.0f, 52.0f, rightGrooveX - leftGrooveX - 8.0f, 308.0f }; }
+
     inline constexpr float railCentreY = 498.0f;
     inline constexpr float keyWidth = 58.0f, keyHeight = 58.0f, keyGap = 8.0f;
     inline R modelKey (int index)

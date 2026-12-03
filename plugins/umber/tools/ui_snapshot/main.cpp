@@ -42,6 +42,36 @@ void runFrames (UmberProcessor& p, UmberEditor& editor, Levels levels, int frame
     }
 }
 
+void midSide (UmberProcessor& p)
+{
+    setParam (p, params::model, 0.0f);
+    setParam (p, params::drive, 4.5f);
+    setParam (p, params::stereoMode, 3.0f);
+    setParam (p, params::sideDrive, 4.0f);
+}
+
+/** Opens the editor's tooltip for a control, as a hover would after the delay (offset from its centre). */
+void showTooltip (UmberEditor& e, juce::Component& target, juce::Point<float> offset)
+{
+    std::function<juce::TooltipWindow* (juce::Component&)> find = [&find] (juce::Component& c) -> juce::TooltipWindow*
+    {
+        for (auto* child : c.getChildren())
+        {
+            if (auto* tw = dynamic_cast<juce::TooltipWindow*> (child))
+                return tw;
+
+            if (auto* found = find (*child))
+                return found;
+        }
+
+        return nullptr;
+    };
+
+    if (auto* tw = find (e))
+        if (auto* client = dynamic_cast<juce::TooltipClient*> (&target))
+            tw->displayTip (e.getLocalPoint (&target, target.getLocalBounds().toFloat().getCentre() + offset).roundToInt(), client->getTooltip());
+}
+
 struct Scene
 {
     const char* name;
@@ -179,6 +209,27 @@ const std::vector<Scene> scenes {
           setParam (p, params::bypass, 1.0f);
       },
       { 0.0f, 0.0f, 0.0f }, 1.0f, [] (UmberEditor& e) { e.getStudioPanel().getMeters().setLevelsForSnapshot ({ -16.0f, -11.0f, -13.0f }); } },
+
+    // M/S: the centre splits into MID and SIDE, the studio head likewise.
+    { "14-ms", [] (UmberProcessor& p) { midSide (p); }, { 0.35f, 0.11f, 0.0f }, 1.0f, nullptr, true },
+    { "15-ms-scale-75", [] (UmberProcessor& p) { midSide (p); }, { 0.35f, 0.11f, 0.0f }, 0.75f, nullptr },
+    { "16-ms-scale-200", [] (UmberProcessor& p) { midSide (p); }, { 0.35f, 0.11f, 0.0f }, 2.0f, nullptr },
+    { "17-ms-side-hover", [] (UmberProcessor& p) { midSide (p); }, { 0.35f, 0.11f, 0.0f }, 1.0f,
+      [] (UmberEditor& e)
+      {
+          if (auto* k = e.getMainPanel().findKnob (params::sideDrive))
+          {
+              k->setHoverForSnapshot (true);
+              showTooltip (e, *k, { 0.0f, 40.0f });
+          }
+      } },
+
+    { "18-studio-ms", [] (UmberProcessor& p)
+      {
+          p.getUiState().setProperty (uistate::view, studioView, nullptr);
+          midSide (p);
+      },
+      { 0.0f, 0.0f, 0.0f }, 1.0f, [] (UmberEditor& e) { e.getStudioPanel().getMeters().setLevelsForSnapshot ({ -16.0f, -9.0f, -15.0f }); }, true },
 };
 
 void timeRendering()

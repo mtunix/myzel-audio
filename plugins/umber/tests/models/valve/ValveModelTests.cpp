@@ -139,7 +139,8 @@ TEST_CASE ("ValveModel: Newton-Raphson converges well inside its budget", "[valv
         ValveModel model;
         model.prepare (sr);
 
-        for (double amplitude : { 0.01, 1.0, 8.0, 80.0, 630.0 })
+        // 630 is Drive 10 + Slam (+56 dB), 2512 the M/S side path's +68 dB.
+        for (double amplitude : { 0.01, 1.0, 8.0, 80.0, 630.0, 2512.0 })
         {
             model.reset();
             auto x = umber::test::sine (997.0, amplitude, sr, (int) (0.05 * sr));
@@ -152,6 +153,24 @@ TEST_CASE ("ValveModel: Newton-Raphson converges well inside its budget", "[valv
 
             INFO ("rate " << sr << ", A " << amplitude << ": worst " << worst << " evaluations");
             CHECK (worst <= (amplitude <= 8.0 ? 4 : 8));
+        }
+
+        for (double freq : { 100.0, 5000.0 })
+        {
+            model.reset();
+            auto x = umber::test::squareWave (freq, umber::test::sidePathMaxDriveDb, sr, (int) (0.05 * sr));
+            int worst = 0;
+            bool finite = true;
+            for (auto& v : x)
+            {
+                model.process (&v, 1);
+                worst = std::max (worst, model.lastIterations());
+                finite = finite && std::isfinite (v);
+            }
+
+            INFO ("rate " << sr << ", " << freq << " Hz 0 dBFS square at +68 dB: worst " << worst << " evaluations");
+            CHECK (finite);
+            CHECK (worst <= 8);
         }
     }
 }

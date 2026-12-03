@@ -25,6 +25,10 @@ namespace
     constexpr double emphasisMaxDb = 6.0;      // per side at the Emphasis extremes (12 dB tilt)
     constexpr double emphasisPivotHz = 1000.0;
 
+    constexpr int stereoLR = static_cast<int> (StereoMode::stereo);
+    constexpr int stereoMid = static_cast<int> (StereoMode::mid);
+    constexpr int stereoMidSide = static_cast<int> (StereoMode::midSide);
+
     float gainFromDb (float db) noexcept { return std::pow (10.0f, db / 20.0f); }
 }
 
@@ -71,6 +75,8 @@ public:
         const auto maxSubBlocks = (size_t) (maxOsBlock / subBlock + 2);
         driveRamp.assign ((size_t) maxOsBlock, 1.0f);
         autoRamp.assign ((size_t) maxOsBlock, 1.0f);
+        sideDriveRamp.assign ((size_t) maxOsBlock, 1.0f);
+        sideAutoRamp.assign ((size_t) maxOsBlock, 1.0f);
         mixRamp.assign ((size_t) maxOsBlock, 1.0f);
         fadeRamp.assign ((size_t) maxOsBlock, 1.0f);
         deltaRamp.assign ((size_t) maxOsBlock, 0.0f);
@@ -82,6 +88,8 @@ public:
         const auto t = SaturatorChain::transitionSeconds;
         driveGain.reset (osRate, 0.03);
         autoGain.reset (osRate, 0.05);
+        sideDriveGain.reset (osRate, 0.03);
+        sideAutoGain.reset (osRate, 0.05);
         mix.reset (osRate, 0.03);
         smLcHz.reset (osRate, 0.05);
         smHcHz.reset (osRate, 0.05);
@@ -118,6 +126,8 @@ public:
         const auto t = targetsFor (s);
         driveGain.setCurrentAndTargetValue (t.drive);
         autoGain.setCurrentAndTargetValue (t.autoGain);
+        sideDriveGain.setCurrentAndTargetValue (t.sideDrive);
+        sideAutoGain.setCurrentAndTargetValue (t.sideAutoGain);
         mix.setCurrentAndTargetValue (t.mix);
         smLcHz.setCurrentAndTargetValue (t.lcHz);
         smHcHz.setCurrentAndTargetValue (t.hcHz);
@@ -129,7 +139,7 @@ public:
         smBias.setCurrentAndTargetValue (t.bias);
         smDelta.setCurrentAndTargetValue (t.delta);
 
-        stereoMode = pendingStereoMode = channels.size() == 2 ? static_cast<int> (s.stereoMode) : 0;
+        stereoMode = pendingStereoMode = channels.size() == 2 ? static_cast<int> (s.stereoMode) : stereoLR;
         modeGain = 1.0f;
 
         for (auto& c : channels)
@@ -155,7 +165,7 @@ public:
         updateModelSelection (s.model, numCh);
 
         // Stereo mode: a change waits until the wet path has faded out (see below).
-        pendingStereoMode = numCh == 2 ? static_cast<int> (s.stereoMode) : 0;
+        pendingStereoMode = numCh == 2 ? static_cast<int> (s.stereoMode) : stereoLR;
 
         juce::dsp::AudioBlock<float> block (io, (size_t) numCh, (size_t) n);
         auto os = oversampler->processSamplesUp (block);
@@ -164,7 +174,7 @@ public:
         computeRamps (N);
         const bool modeFading = computeModeRamp (N);
 
-        const bool msActive = numCh == 2 && stereoMode != 0;
+        const bool msActive = numCh == 2 && stereoMode != stereoLR;
 
         if (msActive)
             encodeMidSide (os.getChannelPointer (0), os.getChannelPointer (1), N);
@@ -178,8 +188,12 @@ public:
             auto& c = channels[(size_t) ch];
             float* x = os.getChannelPointer ((size_t) ch);
 
-            // Mid mode runs only channel 0 (M) through the circuit, Side only channel 1 (S).
-            const bool wetEnabled = ! msActive || (stereoMode == 1 ? ch == 0 : ch == 1);
+            // Mid mode runs only channel 0 (M) through the circuit, Side only channel 1 (S),
+            // M/S both, the side with its own drive and Auto gain.
+            const bool wetEnabled = ! msActive || stereoMode == stereoMidSide || (stereoMode == stereoMid ? ch == 0 : ch == 1);
+            const bool sidePath = msActive && stereoMode == stereoMidSide && ch == 1;
+            const auto& chDrive = sidePath ? sideDriveRamp : driveRamp;
+            const auto& chAuto = sidePath ? sideAutoRamp : autoRamp;
 
             if (! wetEnabled)
             {
@@ -210,7 +224,7 @@ public:
                 {
                     const double in = x[i];
                     const double hp = c.lowCut.processHighpass (in);
-                    double v = (in + amount * (hp - in)) * driveRamp[(size_t) i];
+                    double v = (in + amount * (hp - in)) * chDrive[(size_t) i];
 
                     if (emphasisActive)
                         v = c.preEmphasis.process (v);
@@ -270,7 +284,7 @@ public:
                     y = c.dc.process (y);
                     const double lp = c.highCut.processLowpass (y);
                     y += amount * (lp - y);
-                    y = c.tilt.process (y) * autoRamp[(size_t) i];
+                    y = c.tilt.process (y) * chAuto[(size_t) i];
 
                     const double d = c.dry[(size_t) i];
                     const double wet = (double) mixRamp[(size_t) i] * (y - d);
@@ -297,6 +311,8 @@ public:
         if (pendingStereoMode != stereoMode && modeGain <= 0.0f)
         {
             stereoMode = pendingStereoMode;
+            sideDriveGain.setCurrentAndTargetValue (sideDriveGain.getTargetValue());
+            sideAutoGain.setCurrentAndTargetValue (sideAutoGain.getTargetValue());
 
             for (int ch = 0; ch < numCh; ++ch)
             {
@@ -316,18 +332,23 @@ public:
 private:
     struct Targets
     {
-        float drive, autoGain, mix, lcHz, hcHz, lcQ, lcAmt, hcAmt, tone, emphasis, bias, delta;
+        float drive, autoGain, sideDrive, sideAutoGain, mix, lcHz, hcHz, lcQ, lcAmt, hcAmt, tone, emphasis, bias, delta;
     };
 
     Targets targetsFor (const ChainSettings& s) const noexcept
     {
         const auto driveDb = SaturatorChain::driveDb (s.driveKnob, s.slam);
+        const auto sideDriveDb = driveDb + juce::jlimit (-params::sideDriveRangeDb, params::sideDriveRangeDb, s.sideDriveDb);
+        const auto biasAmount = juce::jlimit (-1.0f, 1.0f, s.bias);
+        const auto emphasisAmount = juce::jlimit (-1.0f, 1.0f, s.emphasis);
         const bool lcOff = params::isLowCutOff (s.lowCutHz);
         const bool hcOff = params::isHighCutOff (s.highCutHz);
 
         Targets t {};
         t.drive    = gainFromDb (driveDb);
-        t.autoGain = s.autoGain ? gainFromDb (AutoGain::compensationDb (s.model, driveDb, juce::jlimit (-1.0f, 1.0f, s.bias), juce::jlimit (-1.0f, 1.0f, s.emphasis))) : 1.0f;
+        t.autoGain = s.autoGain ? gainFromDb (AutoGain::compensationDb (s.model, driveDb, biasAmount, emphasisAmount)) : 1.0f;
+        t.sideDrive = gainFromDb (sideDriveDb);
+        t.sideAutoGain = s.autoGain ? gainFromDb (AutoGain::compensationDb (s.model, sideDriveDb, biasAmount, emphasisAmount)) : 1.0f;
         t.mix      = juce::jlimit (0.0f, 1.0f, s.mix);
         // When a filter is switched off it fades out at its last frequency, so turning it
         // off/on never sweeps the cutoff audibly.
@@ -337,8 +358,8 @@ private:
         t.lcAmt    = lcOff ? 0.0f : 1.0f;
         t.hcAmt    = hcOff ? 0.0f : 1.0f;
         t.tone     = juce::jlimit (-1.0f, 1.0f, s.tone);
-        t.emphasis = juce::jlimit (-1.0f, 1.0f, s.emphasis);
-        t.bias     = juce::jlimit (-1.0f, 1.0f, s.bias);
+        t.emphasis = emphasisAmount;
+        t.bias     = biasAmount;
         t.delta    = s.delta ? 1.0f : 0.0f;
 
         if (t.lcHz <= 0.0f) t.lcHz = params::lowCutMinHz;
@@ -351,6 +372,8 @@ private:
         const auto t = targetsFor (s);
         driveGain.setTargetValue (t.drive);
         autoGain.setTargetValue (t.autoGain);
+        sideDriveGain.setTargetValue (t.sideDrive);
+        sideAutoGain.setTargetValue (t.sideAutoGain);
         mix.setTargetValue (t.mix);
         smLcHz.setTargetValue (t.lcHz);
         smHcHz.setTargetValue (t.hcHz);
@@ -440,6 +463,14 @@ private:
             mixRamp[(size_t) i]   = mix.getNextValue();
         }
 
+        // Only M/S reads the side ramps; the smoothers are snapped when the domain switches.
+        if (stereoMode == stereoMidSide)
+            for (int i = 0; i < N; ++i)
+            {
+                sideDriveRamp[(size_t) i] = sideDriveGain.getNextValue();
+                sideAutoRamp[(size_t) i]  = sideAutoGain.getNextValue();
+            }
+
         deltaActive = smDelta.isSmoothing() || smDelta.getTargetValue() > 0.0f;
 
         if (deltaActive)
@@ -519,15 +550,15 @@ private:
     int activeModel = 0, previousModel = 0;
     int modelFadeRemaining = 0, modelFadeLength = 1;
 
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> driveGain, autoGain, smLcHz, smHcHz;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> driveGain, autoGain, sideDriveGain, sideAutoGain, smLcHz, smHcHz;
     juce::SmoothedValue<float> mix, smLcQ, smLcAmt, smHcAmt, smTone, smEmph, smBias, smDelta;
 
-    std::vector<float> driveRamp, autoRamp, mixRamp, fadeRamp, deltaRamp, modeRamp;
+    std::vector<float> driveRamp, autoRamp, sideDriveRamp, sideAutoRamp, mixRamp, fadeRamp, deltaRamp, modeRamp;
     std::vector<double> lcHz, lcQ, lcAmt, hcHz, hcAmt, tone, emph, bias;
 
     bool deltaActive = false, smEmphActive = false, biasSubBlocksPending = false;
 
-    // Stereo mode (0 stereo, 1 mid, 2 side) and the wet-path gain used to switch it.
+    // Stereo mode (StereoMode as int) and the wet-path gain used to switch it.
     int stereoMode = 0, pendingStereoMode = 0;
     float modeGain = 1.0f, modeStep = 1.0f;
 };

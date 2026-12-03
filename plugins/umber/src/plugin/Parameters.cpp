@@ -7,6 +7,16 @@ namespace
 {
     juce::ParameterID pid (const char* id) { return { id, versionHint }; }
     juce::ParameterID pid2 (const char* id) { return { id, versionHintV2 }; }
+    juce::ParameterID pid3 (const char* id) { return { id, versionHintV3 }; }
+
+    /** Typed text with the minus signs people type (U+2212, as printed on the scales and typed by
+        macOS smart punctuation, and the en and figure dashes) turned into an ASCII '-'. */
+    juce::String withAsciiMinus (const juce::String& s)
+    {
+        return s.replaceCharacter ((juce::juce_wchar) 0x2212, '-')
+                .replaceCharacter ((juce::juce_wchar) 0x2013, '-')
+                .replaceCharacter ((juce::juce_wchar) 0x2012, '-');
+    }
 
     /** "Flat" at the centre, otherwise the side's name and the amount (e.g. "Highs 3.5"). */
     juce::AudioParameterFloatAttributes bipolarText (const char* centre, const char* negative, const char* positive)
@@ -22,7 +32,7 @@ namespace
             })
             .withValueFromStringFunction ([c, n, p] (const juce::String& s)
             {
-                const auto t = s.trim().toLowerCase();
+                const auto t = withAsciiMinus (s).trim().toLowerCase();
                 if (t == c.toLowerCase())
                     return 0.0f;
                 const auto magnitude = std::abs (t.retainCharacters ("0123456789.").getFloatValue());
@@ -66,7 +76,8 @@ juce::StringArray modelNames()
 
 juce::StringArray stereoModeNames()
 {
-    return { "Stereo", "Mid", "Side" };
+    // Appended only: sessions store the index.
+    return { "Stereo", "Mid", "Side", "M/S" };
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
@@ -96,7 +107,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         })
         .withValueFromStringFunction ([] (const String& s)
         {
-            const auto t = s.trim().toLowerCase();
+            const auto t = withAsciiMinus (s).trim().toLowerCase();
             if (t == "flat")
                 return 0.0f;
             const auto magnitude = std::abs (t.retainCharacters ("0123456789.").getFloatValue());
@@ -136,7 +147,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
             .withStringFromValueFunction ([] (float v, int)
             {
                 return (v > 0.005f ? "+" : "") + String (v, 1) + " dB";
-            })));
+            })
+            .withValueFromStringFunction ([] (const String& s) { return withAsciiMinus (s).getFloatValue(); })));
 
     layout.add (std::make_unique<AudioParameterChoice> (
         pid (quality), "Quality",
@@ -164,6 +176,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         pid2 (bias), "Bias",
         NormalisableRange<float> { -biasRange, biasRange, 0.01f }, 0.0f,
         bipolarText ("Nominal", "Cold", "Hot")));
+
+    layout.add (std::make_unique<AudioParameterFloat> (
+        pid3 (sideDrive), "Side Drive",
+        NormalisableRange<float> { -sideDriveRangeDb, sideDriveRangeDb, 0.01f }, 0.0f,
+        FloatAttrs().withLabel ("dB")
+            .withStringFromValueFunction ([] (float v, int)
+            {
+                const auto tenths = std::round (v * 10.0f) / 10.0f;
+                return (tenths > 0.0f ? "+" : "") + String (std::abs (tenths) < 0.05f ? 0.0f : tenths, 1) + " dB";
+            })
+            .withValueFromStringFunction ([] (const String& s)
+            {
+                return withAsciiMinus (s).trim().retainCharacters ("+-0123456789.").getFloatValue();
+            })));
 
     return layout;
 }
@@ -200,6 +226,7 @@ ParameterRefs::ParameterRefs (juce::AudioProcessorValueTreeState& apvts)
       stereoMode    (raw (apvts, params::stereoMode)),
       emphasis      (raw (apvts, params::emphasis)),
       bias          (raw (apvts, params::bias)),
+      sideDrive     (raw (apvts, params::sideDrive)),
       bypass        (dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (params::bypass)))
 {
     jassert (bypass != nullptr);

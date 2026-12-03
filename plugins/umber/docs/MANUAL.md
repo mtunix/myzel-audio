@@ -36,6 +36,19 @@ Switching circuits crossfades, so it never clicks.
 - **Slam**: +20 dB more drive.
 - **Circuit**: the five keys above.
 
+In **Stereo M/S** the big Drive knob makes room for two knobs of the same size under a small
+DRIVE heading:
+
+![The drive section in M/S](screenshots/14-ms.png)
+
+- **MID** is Drive itself (0–10): it drives the centre, and the sides too, through the offset.
+- **SIDE** is **Side Drive** (−12 … +12 dB): an offset from Drive in dB for the sides. At 0 the
+  sides are driven as hard as the centre; at +6 they get 6 dB more drive than the centre, at −6
+  6 dB less. It sticks at 0 as you turn through it.
+
+Switch Stereo back to L/R, Mid or Side and the single Drive knob returns; SIDE is not shown
+there, because it has no effect.
+
 ### Into the circuit (top left)
 
 - **Stereo**: what goes through the circuit.
@@ -44,7 +57,20 @@ Switching circuits crossfades, so it never clicks.
     image steady.
   - **Side**: only the sides (L−R) are saturated. The sides get denser and the image wider;
     the centre (kick, bass, lead vocal) stays clean.
+  - **M/S**: the centre and the sides each go through their own circuit. The centre is driven
+    by Drive, the sides by Drive plus **Side Drive**, the offset in dB (see above). At Side
+    Drive 0, material in the centre of the image sounds as in L/R; panned and wide material is
+    driven less hard than in L/R (a signal panned hard left reaches each circuit at half its
+    level, about 6 dB colder).
   - With mono input, this switch has no effect.
+  - Host automation of Stereo recorded with a Umber that had no M/S setting needs
+    re-recording: hosts store the switch as a fraction of its range, which now lands one
+    position later (Mid plays as Side, Side as M/S). Sessions and presets are not affected.
+- **Side Drive** (SIDE in M/S, −12 … +12 dB): the sides' offset from Drive in dB. Turn it up
+  to make the sides denser and the image wider while the centre stays as it is; turn it down to
+  keep the sides cleaner than the centre. Slam, Bias, Emphasis and the rest apply to both
+  circuits. It exists only in M/S, so it is shown only there; the setting is kept when you
+  switch to another mode and back.
 - **Emphasis** (Lows ↔ Flat ↔ Highs): tilts the signal by up to 6 dB per side around 1 kHz
   before the circuit, and applies exactly the opposite tilt after it. The tone stays the same;
   what changes is which frequencies saturate first.
@@ -66,8 +92,11 @@ Switching circuits crossfades, so it never clicks.
   so any blend is phase-coherent (no comb filtering).
 - **Output** (±24 dB): final level trim.
 - **Auto**: keeps the perceived loudness constant whatever Drive, Bias, Emphasis and circuit you
-  choose (calibrated per circuit; typically within ±0.7 dB on full-range material). Turn it off
-  if you want the level to rise as you drive.
+  choose (calibrated per circuit; typically within ±0.7 dB on full-range material). In M/S it
+  compensates the centre and the sides separately, each for its own drive, so Side Drive does
+  not change the loudness either (within ±0.7 dB as well, measured up to Drive 10 + Slam with
+  Side Drive +12 and Bias and Emphasis at their extremes). Turn it off if you want the level to
+  rise as you drive.
 - **Delta**: plays only what the circuit adds (processed minus dry). Use it to set Drive and
   Bias by ear, or to hear how the circuits differ. It is a listening switch: it is not saved in
   presets and is not undoable.
@@ -94,6 +123,10 @@ its view, and new instances open in the view you chose last.
 - **Circuit** (left): click a circuit, or use the arrow keys. The Drive card says in a sentence
   what the selected circuit is.
 - **Drive** is the large value at the top; drag it or click it to type a value. **Slam** is next to it.
+- In **Stereo M/S** the top splits into **MID** (Drive) and **SIDE** (Side Drive, the offset in
+  dB), as on the panel:
+
+  ![The studio view in M/S](screenshots/18-studio-ms.png)
 - **Weight** is the small key at the end of the Low Cut bar.
 - The meters show the input, the level hitting the circuit (after Drive and Slam) and the output.
   The bar is the average level, the line the recent peak, the number above the peak (red after a
@@ -135,8 +168,9 @@ every mode, so your timing never shifts.
 There are 38 factory presets in seven categories, plus your own. Use **Save as** in the preset
 menu to save one. User presets are plain files in `~/.config/Myzel Audio/Umber/Presets` (Linux).
 
-Presets store the sound only. Quality, Bypass, Delta and the mix lock belong to the session. A preset made
-before a control existed loads with that control at its default.
+Presets store the sound only. Quality, Bypass, Delta and the mix lock belong to the session. A preset or
+session made before a control existed loads with that control at its default. The other way round, an
+older Umber without M/S opens an M/S preset or session in Side mode and ignores Side Drive.
 
 ## Mouse and keyboard
 
@@ -144,7 +178,7 @@ before a control existed loads with that control at its default.
 |---|---|
 | Drag up/down | Adjust (Shift for fine) |
 | Double-click | Reset to default |
-| Right-click, Alt-, Ctrl- or Cmd-click | Type a value ("120 Hz", "Highs 4", "Cold 2.5", …) |
+| Right-click, Alt-, Ctrl- or Cmd-click | Type a value ("120 Hz", "Highs 4", "Cold 2.5", "−6 dB", …; any minus or dash sign works) |
 | Mouse wheel | Adjust (Shift for fine). Stereo moves one position per notch |
 | Arrow keys, Page Up/Down, Home/End | Step, big step, minimum, maximum |
 
@@ -155,6 +189,8 @@ Hover over any control for a tooltip and its current value.
 - **Mix bus glue:** Reel or Desk, Drive 2–3, Auto on. Try **Mid** to keep the stereo image
   untouched.
 - **Width without mud:** **Side** mode with Emphasis towards Highs.
+- **Dense sides, steady centre:** **M/S** with Side Drive at +4 to +8 dB: both halves get the
+  circuit's colour, the sides more of it.
 - **Parallel crunch on drums:** Fuzz or Valve with Slam, Mix 25–40 %.
 - **Bass that cuts through:** Emphasis to Highs, so only the top end gets grit while the
   fundamental stays clean.

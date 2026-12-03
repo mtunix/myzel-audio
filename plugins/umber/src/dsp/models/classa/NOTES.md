@@ -102,7 +102,13 @@ Newton–Raphson (real-time safe):
   solve is normally a closed-form 2×2; 3×3/4×4 only in saturation.
 * SPICE `pnjlim` junction-voltage limiting; convergence when every active port moves less
   than 1e-4·Vt (1e-4·φsat for the core), followed by a first-order current update (residual
-  error ≈ tol²); hard cap of 16 iterations.
+  error ≈ tol²); hard cap of 16 iterations. On rare samples at any hot level Newton needs more:
+  with the cap lifted every sample converges, in at most 28 iterations, so the cap cuts those
+  short one or two steps from convergence (`pnjlim` slows them; no 2-cycles). Samples at the cap
+  per 0.1 s: 2–14 for a +18 dBFS sine, up to 172 of 19 200 (0.9 %) for a 5 kHz square at
+  +24 dBFS, 2–35 (≤ 0.4 %) for 0 dBFS squares at +68 dB (the M/S side path: Drive 10 + Slam +
+  Side Drive +12), no more than at +56 dB. The solver test checks squares at +68 dB stay finite
+  with under 0.2 % of samples at the cap at 192 kHz.
 * Average iterations at 192 kHz: 2.0 (−12 dBFS), 2.8 (0 dBFS), 3.1 (+12 dBFS), 2.5 (+38 dBFS).
 * Rest state and make-up gain come from a DC Newton solve of the same netlist (capacitors
   open, inductor shorted) and an exact complex evaluation of the linearised *discrete* system
@@ -169,7 +175,8 @@ near-vertical switching edges (one-sample timing), the spectrum still agrees to 
 
 Small-signal response re 1 kHz (circuit): −0.23 dB at 20 Hz, −0.12 dB at 10 kHz, −0.51 dB at
 20 kHz, −2.1 dB at 40 kHz. The model's output (period average + equaliser) at 192 kHz: −0.12 dB
-at 10 kHz, −0.43 dB at 20 kHz. Abuse (±1000 squares/noise): peak output 3.8–5.2, recovers to rest.
+at 10 kHz, −0.43 dB at 20 kHz. Abuse (±1000 squares/noise): peak output 3.8–5.2, recovers to
+rest; 0 dBFS squares at +68 dB (the conformance suite's M/S side-path check): peak 4.9.
 
 Performance (Release, `UmberTests_classa "[.perf]"`, one channel, 997 Hz sine, 3 runs):
 

@@ -130,6 +130,26 @@ TEST_CASE ("State round-trips through get/setStateInformation", "[processor][sta
     CHECK_THAT (value (params::mix), WithinAbs (42.0, 0.1));
 }
 
+TEST_CASE ("M/S and Side Drive round-trip through the state", "[processor][state]")
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+
+    juce::MemoryBlock saved;
+    {
+        UmberProcessor p;
+        setParam (p, params::stereoMode, (float) StereoMode::midSide);
+        setParam (p, params::sideDrive, -7.5f);
+        p.getStateInformation (saved);
+    }
+
+    UmberProcessor restored;
+    restored.setStateInformation (saved.getData(), (int) saved.getSize());
+
+    auto value = [&] (const char* id) { return restored.getState().getRawParameterValue (id)->load(); };
+    CHECK (juce::roundToInt (value (params::stereoMode)) == (int) StereoMode::midSide);
+    CHECK_THAT (value (params::sideDrive), WithinAbs (-7.5, 1e-3));
+}
+
 TEST_CASE ("Restoring a state undoes raw host values on switches", "[processor][state]")
 {
     // Hosts (and pluginval) may set a bool to any value, e.g. 0.76. The session says 1, so

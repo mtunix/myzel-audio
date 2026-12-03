@@ -98,7 +98,7 @@ which makes circuits easy to edit, review and validate, and is shared with the F
     it, a strongly positive grid made Newton 2-cycle between Vpk < 0 (where Koren's current is
     zero and flat) and Vpk ≈ B+;
   * hard cap of 12 evaluations (never reached in tests; worst seen: 4 up to +18 dBFS, 6 with
-    +56 dB of drive).
+    +56 dB of drive, 6 with 0 dBFS squares at +68 dB, the M/S side path's top).
 * Next sample's prediction p' = (DA)x + (DC)i + … is formed from precomputed products, so the
   large matrix work does not sit on the solve's dependency chain.
 * `reset()` puts the circuit exactly at its quiescent point: the discrete fixed point
@@ -170,7 +170,8 @@ moderate level, ≈ 1.4 at heavy drive.
 
 `tests/models/valve/ValveModelTests.cpp`: conformance suite; operating point; THD windows;
 H2 dominance (≥ 15 dB over H3 up to 0 dBFS); blocking bias shift and recovery; attack squash;
-frequency response; Newton convergence budget at 88.2/768 kHz up to +56 dB of drive;
+frequency response; Newton convergence budget at 88.2/768 kHz up to +68 dB of drive (sines, and
+0 dBFS squares at 100 Hz and 5 kHz: Drive 10 + Slam + Side Drive +12, the M/S side path);
 no denormals after 30 s silence; harmonic signature independent of rate; the shared
 `TriodeStage` reproduces this operating point from `standardComponents()` and follows other
 values (a larger Rk biases colder, a 12AU7 has ~11 dB less gain).

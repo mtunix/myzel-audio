@@ -50,7 +50,7 @@ All tokens live in `Theme.h`:
   Inter Display Black (the VU legend only). They are shared through `SharedResourcePointer`.
 
 Type: legends are SemiBold caps, 12 px, with +0.14 tracking. Scale numerals are 9.5 px (small
-knobs) or 12.5 px (Drive). Key labels are 10.5 px. The Drive title is 14 px with +0.30 tracking.
+knobs), 12.5 px (Drive) or 11 px (MID and SIDE in M/S). Key labels are 10.5 px. The Drive title is 14 px with +0.30 tracking.
 The header name is 12.5 px with +0.26 tracking. Values and menus use Medium 12.5–15 px.
 
 ## Layout grid (base 1088 × 580)
@@ -75,10 +75,35 @@ The header name is 12.5 px with +0.26 tracking. Values and menus use Medium 12.5
   `rightGrooveX`). The left block is a 3 × 2 grid of Ø76 knobs: the top row shapes what the
   circuit sees (Stereo, Emphasis, Bias, ordered towards Drive), the bottom row is the EQ. The
   centre holds Drive, Slam and the circuit selector; the right holds the meter and output.
+- **The centre in Stereo M/S.** M/S runs two circuits, so the centre shows two drive knobs of
+  equal size instead of the one big Drive. Slam, the circuit keys and everything else stay put;
+  outside M/S (L/R, Mid, Side) the centre is the one above, pixel for pixel.
+
+  ```
+   444 ─────────────────── DRIVE ─────────────────── 772     heading, y 96
+         MID (Ø112)                 SIDE (Ø112)
+         centre 522,216             centre 694,216
+         0 … 10                     −12  −6  0  +6  +12
+                        [ SLAM ]                            552,372 112×44
+  ```
+
+  - MID is the `drive` parameter (the Drive knob, restyled and moved), SIDE is `sideDrive`, the
+    side circuit's offset from Drive in dB, with a centre detent at 0 ("as hard as Mid").
+    Centres 172 apart (`layout::midCentre()`, `sideCentre()`, `twinDiameter`).
+  - Both are hero knobs (body, knurling and cap of Drive) with a tighter printed scale than
+    Drive's: ticks start 6 past the rim (major 6.5, minor 4), 11 px numerals 16 further out, so
+    the two scales' inner numerals keep their distance. Umber draws it (`renderTwinScale` in
+    `MainPanel.cpp`); the shared `renderKnobScale` is unchanged. Titles sit 86 below the
+    centres; the small DRIVE heading is a section legend like CIRCUIT.
+  - SIDE is hidden outside M/S, so it is out of the focus order and the accessibility tree
+    while it does nothing.
+
+  ![The centre in M/S](../../docs/screenshots/14-ms.png)
 - Each toggle key sits directly under the knob it modifies: Weight under Low Cut, Delta under
   Mix, Auto under Output. All keys share one rail baseline.
-- Stereo is a 3-position rotary switch (`KnobStyle::steps`): drag snaps, and the wheel and
-  arrow keys move one position at a time.
+- Stereo is a 4-position rotary switch (`KnobStyle::steps`): L/R, MID, SIDE, M/S, in the order
+  of the parameter's indices (M/S was appended, so stored sessions keep their positions). Drag
+  snaps, and the wheel and arrow keys move one position at a time.
 - Component bounds are snapped to a 4-unit grid. At every menu scale (75/100/125/150/175/200 %)
   they then land on whole device pixels, so the cached layers are blitted 1:1 and stay sharp.
 
@@ -94,8 +119,8 @@ The header name is 12.5 px with +0.26 tracking. Values and menus use Medium 12.5
 | Arrows / PgUp / PgDn / Home / End | step 2 % / 10 % / min / max | Space/Return toggles |
 | Hover | shows the value above the knob (over the top of its scale, so the name stays readable), plus a faint ring | brighter key face |
 
-- Tone, Emphasis and Bias have a **centre detent**: dragging through 12 o'clock sticks at the
-  centre for a short distance.
+- Tone, Emphasis, Bias and SIDE (Side Drive) have a **centre detent**: dragging through 12 o'clock
+  sticks at the centre for a short distance.
 - Bypass (header) and Delta (rail) are listening switches: they are not stored in presets or A/B
   slots and do not enter the undo history. Bypass lights in the caution colour (signal red), never
   the amber accent, so a bypassed plugin cannot be mistaken for a selected key.
@@ -104,8 +129,14 @@ The header name is 12.5 px with +0.26 tracking. Values and menus use Medium 12.5
 - Keyboard focus shows an amber focus ring, but only when focus arrived by keyboard.
 - Accessibility: knobs expose a slider role with a ranged value interface. Screen readers read the
   parameter's own text ("Bright 3.2", "120 Hz") and can type values. Keys are JUCE buttons
-  (toggle or radio role) with titles. The meter is a button ("switch Output/Drive").
-- Tooltips (0.9 s delay) explain each control and model.
+  (toggle or radio role) with titles. The meter is a button ("switch Output/Drive"). Drive is
+  announced as "Drive", in M/S as "Mid drive"; SIDE as "Side drive", with its tooltip as the
+  description.
+- Focus follows the layout (top to bottom, left to right). In M/S, MID is directly followed by
+  SIDE, and SIDE comes before SLAM.
+- Tooltips (0.9 s delay) explain each control and model, the same text in both views
+  (`Texts.h`). SIDE's says it is an offset from Drive in dB (0 drives Side as hard as Mid); in
+  M/S, MID's says it drives the sides too, through that offset.
 - Weight's LED dims to 28 % when Low Cut is Off, because Weight has no effect then.
 
 ## Animation
@@ -119,7 +150,19 @@ shown view each frame with the clamped frame time. On the panel, each frame:
    300 ms with about 1.2 % overshoot, and the scale is voltage-linear like a real VU. 0 VU =
    −18 dBFS for Output and −12 dBFS for Drive. The peak lamp lights when the output peak reaches
    −0.1 dBFS (held 0.6 s). Click the meter to switch modes. The mode is saved in the UI state.
-3. Every 6 frames Weight's LED follows Low Cut, and the editor refreshes the header: preset
+3. **Centre layout** follows Stereo (one atomic read per frame, `MidSideFollower`). On a change
+   the panel takes a snapshot of the centre (`layout::centreSwapArea()`, the column between the
+   grooves above Slam, at the physical scale it was last painted at), switches the layout and
+   fades the snapshot out over the new centre in 180 ms (`metrics::legendFadeSeconds`, eased,
+   the old leaving a little faster, as the relabel crossfades in Cerulean and Mulberry). Only
+   that area repaints, and only during the fade; then the snapshot is released and the frames
+   stop repainting. While Drive or Side Drive is being edited (an open host gesture: a drag, a
+   wheel burst; or a value being typed) the change waits until the edit ends, so a knob never
+   moves or vanishes under the mouse, and a text field is never moved, clipped or committed
+   half-typed by a swap. Gestures are counted per parameter: a preset load, A/B switch or undo
+   inside a wheel burst sends its own begin/end, and its end does not release the layout. The
+   editor opens in the right layout, without a fade.
+4. Every 6 frames Weight's LED follows Low Cut, and the editor refreshes the header: preset
    modified flag (and SAVE) and undo/redo availability.
 
 Each element repaints only its own bounds, and only when its visible state changes by more than a
@@ -129,7 +172,10 @@ small threshold. The frame logic costs well under 1 µs and allocates nothing.
 
 `drawing::CachedLayer` renders static artwork into an image at the **physical** pixel scale
 (editor scale × display scale). It re-renders only when that scale or the size changes. Cached:
-the whole panel (ground and grain, scales, legends, wells, screws), knob bodies and caps,
+the whole panel (ground and grain, scales, legends, wells, screws; one layer per centre layout,
+only the shown one kept: the hidden one, 40 MB at 200 % on a 2× display, is released when the
+swap's fade ends, since the fade plays from its own snapshot, and rebuilt on the next swap), knob
+bodies and caps,
 key faces, the meter bezel, face and glass, the header rail and name, and the preset window. Images are drawn with an explicit opacity: JUCE otherwise uses the current
 colour's alpha.
 
@@ -152,9 +198,9 @@ window is resizable with a fixed aspect ratio, from 75 % to 200 %. The ⚙ setti
   `~/.config/Myzel Audio/Umber/Presets` (`userApplicationDataDirectory`). The menu can save, save
   as, rename, delete, show the folder and rescan. Dialogs are drawn inside the editor
   (`InlineDialog`), so no OS windows are opened.
-- Presets cover the sound parameters only (including Stereo, Emphasis and Bias). Quality, Render,
-  Bypass and Delta are session settings. A preset that predates a parameter loads it at its
-  default, so nothing from the previous sound leaks through.
+- Presets cover the sound parameters only (including Stereo, Side Drive, Emphasis and Bias).
+  Quality, Render, Bypass and Delta are session settings. A preset that predates a parameter
+  loads it at its default, so nothing from the previous sound leaks through.
 - Loading a preset is one undo transaction. Every parameter change is sent as a host gesture.
 - A/B keeps two snapshots in the UI state. The active slot is always the live sound. Switching is
   undoable. "A→B" copies the live sound to the other slot.
@@ -176,12 +222,12 @@ value and accepts typed values; nothing is hidden.
 
 ```
  50 ├──────────────┬───────────────────────────────────────────┬───────────────┤
-    │ CIRCUIT      │ DRIVE 7.5                        [ SLAM ]  │ OUTPUT        │
+    │ CIRCUIT      │ DRIVE 7.5 (M/S: MID 7.5 SIDE +4.0) [ SLAM ]│ OUTPUT        │
     │ 1 REEL  Tape │ BIAS ────────●───   EMPHASIS ──●──────     │  IN DRIVE OUT │
     │ …            │ FUZZ: a sentence on the selected circuit   │  ▌▌  ▌▌  ▌▌   │
     ├──────────────┼─────────────────────┬─────────────────────┤               │
     │ LISTEN       │ INPUT               │ TONE                │ MIX ───────●  │
-    │ AUTO   (on)  │ STEREO  L/R·Mid·Side│ HIGH CUT            │ OUTPUT ──●──  │
+    │ AUTO   (on)  │ STEREO  L/R…M/S     │ HIGH CUT            │ OUTPUT ──●──  │
     │ DELTA  (off) │ LOW CUT ──● [WEIGHT]│ TONE                │               │
 580 └──────────────┴─────────────────────┴─────────────────────┴───────────────┘
 ```
@@ -189,6 +235,12 @@ value and accepts typed values; nothing is hidden.
 - The circuit list replaces the five keys: a row per circuit with a word on its character; the
   Drive card says what the selected circuit is in a sentence.
 - Drive is the Drive card's headline value (drag it, or click to type). Slam sits next to it.
+- In Stereo M/S the Drive card's headline splits as the panel's centre does: MID (Drive) and,
+  40 to its right, SIDE (Side Drive, the offset in dB, `studio::sideHero()`). Outside M/S, SIDE
+  is hidden and the head reads DRIVE, as before M/S existed. The switch follows Stereo on the
+  next frame, waits like the panel's while Drive or Side Drive is being edited or typed, and needs no
+  fade: only a label changes and one value appears. The view opens in its final state (head
+  and Weight's greying are set in the constructor).
 - Weight is a small key at the end of the Low Cut bar, greyed out while Low Cut is off.
 - The meters show the input, the level hitting the circuit (after Drive and Slam) and the
   output: RMS bar, peak-hold line, peak read-out (click to reset).
@@ -206,6 +258,7 @@ value and accepts typed values; nothing is hidden.
 | `MainPanel` | the panel view: composition, lamps and meter per frame |
 | `StudioLayout` | the studio view's layout grid |
 | `StudioPanel` | the studio view: composition, meters per frame |
+| `MidSideFollower` | when a view switches to or from its M/S layout (Stereo, waiting for Drive and Side Drive gestures) |
 | `UmberEditor` | the `PluginEditor` with Umber's two views and header |
 
 From the shared kit (`common/ui/`): `Drawing` (cached layers, legends, screws, recesses, shadows,
@@ -219,7 +272,7 @@ text fields), `ViewMode`, and for the two views `PluginEditor`, `EditorControlle
 ```
 cmake --build build-ui --target UmberUiSnapshot
 xvfb-run -a -s "-screen 0 3000x2000x24" build-ui/plugins/umber/tools/UmberUiSnapshot_artefacts/Release/UmberUiSnapshot plugins/umber/docs/screenshots
-… UmberUiSnapshot --selftest              # drag/fine/reset/wheel/detent/a11y/undo/presets/A-B/mix lock/scale/studio view checks
+… UmberUiSnapshot --selftest              # drag/fine/reset/wheel/detent/a11y/undo/presets/A-B/mix lock/scale/studio view/M/S layout checks
 … UmberUiSnapshot --leakcheck             # open/close the editor 8× (use a Debug build for the leak detector)
 ```
 

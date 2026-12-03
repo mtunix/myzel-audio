@@ -6,6 +6,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
 #include <chrono>
 #include <random>
 
@@ -391,6 +392,51 @@ TEST_CASE ("Chain performance report", "[.perf]")
 
             WARN (params::modelNames()[m] << " @ " << factor << "x: " << 100.0 * seconds / 2.0
                                          << " % of one core (stereo, 48 kHz)");
+        }
+}
+
+TEST_CASE ("M/S against L/R performance report", "[.perf]")
+{
+    // Back to back and interleaved, so a busy machine slows both alike: read the ratio.
+    constexpr double rate = 48000.0;
+    constexpr int block = 256, runs = 5;
+    const int n = (int) rate * 2;
+
+    juce::AudioBuffer<float> input (2, n);
+    const auto left = test::sine (220.0, 0.5, rate, n);
+    const auto right = test::sine (330.0, 0.4, rate, n);
+    input.copyFrom (0, 0, left.data(), n);
+    input.copyFrom (1, 0, right.data(), n);
+
+    for (int factor : { 8, 16 })
+        for (int m = 0; m < numModels; ++m)
+        {
+            std::vector<double> seconds[2];
+
+            for (int r = 0; r < runs; ++r)
+                for (int mode = 0; mode < 2; ++mode)
+                {
+                    SaturatorChain chain;
+                    chain.prepare (rate, block, 2);
+
+                    auto s = cleanSettings();
+                    s.driveKnob = 7.0f;
+                    s.model = static_cast<Model> (m);
+                    s.realtimeFactor = factor;
+                    s.renderFactor = factor;
+                    s.stereoMode = mode == 0 ? StereoMode::stereo : StereoMode::midSide;
+                    s.sideDriveDb = mode == 0 ? 0.0f : 6.0f;
+
+                    auto buffer = input;
+                    const auto start = std::chrono::steady_clock::now();
+                    run (chain, buffer, block, s);
+                    seconds[mode].push_back (std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count());
+                }
+
+            auto median = [] (std::vector<double> v) { std::sort (v.begin(), v.end()); return v[v.size() / 2]; };
+            const auto lr = 100.0 * median (seconds[0]) / 2.0, ms = 100.0 * median (seconds[1]) / 2.0;
+            WARN (params::modelNames()[m] << " @ " << factor << "x: L/R " << lr << " %, M/S " << ms
+                                         << " % of one core (stereo, 48 kHz), M/S / L/R " << ms / lr);
         }
 }
 

@@ -1,5 +1,5 @@
 /*
-    Delta, Stereo mode (Mid/Side) and Emphasis at chain level. Bias is tested per model.
+    Delta, Stereo mode (Mid, Side, M/S with Side Drive) and Emphasis at chain level. Bias is tested per model.
 */
 
 #include "dsp/chain/SaturatorChain.h"
@@ -10,6 +10,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <limits>
 #include <random>
 
 using namespace umber;
@@ -198,6 +199,249 @@ TEST_CASE ("Mid and Side modes leave the other half untouched", "[chain][stereo]
     }
 }
 
+namespace
+{
+    /** The chain's own encoding: M = (L + R) / 2, S = (L - R) / 2, in channels 0 and 1. */
+    juce::AudioBuffer<float> encoded (const juce::AudioBuffer<float>& lr)
+    {
+        juce::AudioBuffer<float> ms (2, lr.getNumSamples());
+        for (int i = 0; i < lr.getNumSamples(); ++i)
+        {
+            const auto l = lr.getSample (0, i), r = lr.getSample (1, i);
+            ms.setSample (0, i, 0.5f * (l + r));
+            ms.setSample (1, i, 0.5f * (l - r));
+        }
+        return ms;
+    }
+
+    /** L = M + S, R = M - S: the inverse of encoded(). */
+    juce::AudioBuffer<float> decoded (const juce::AudioBuffer<float>& ms)
+    {
+        juce::AudioBuffer<float> lr (2, ms.getNumSamples());
+        for (int i = 0; i < ms.getNumSamples(); ++i)
+        {
+            const auto m = ms.getSample (0, i), sd = ms.getSample (1, i);
+            lr.setSample (0, i, m + sd);
+            lr.setSample (1, i, m - sd);
+        }
+        return lr;
+    }
+
+    double rmsOf (const juce::AudioBuffer<float>& b, int ch, int from)
+    {
+        double sum = 0.0;
+        for (int i = from; i < b.getNumSamples(); ++i)
+            sum += (double) b.getSample (ch, i) * b.getSample (ch, i);
+        return std::sqrt (sum / (b.getNumSamples() - from));
+    }
+
+    /** Harmonics 2..5 of a tone relative to the tone, in dB. */
+    double harmonicsDb (const float* x, int n, double freq)
+    {
+        const auto fundamental = test::toneAmplitude (x, n, freq, rate);
+        double sumSq = 0.0;
+        for (int h = 2; h <= 5; ++h)
+        {
+            const auto a = test::toneAmplitude (x, n, h * freq, rate);
+            sumSq += a * a;
+        }
+        return 20.0 * std::log10 (std::sqrt (sumSq) / fundamental);
+    }
+}
+
+TEST_CASE ("M/S at Side Drive 0 is L/R in the M/S domain", "[chain][stereo][ms]")
+{
+    const int n = 16384, from = 2048;
+    const auto input = programme (n, 0.5f, 0.35f);
+
+    // RMS difference in dB relative to the reference, both channels.
+    auto differenceDb = [from] (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& reference)
+    {
+        double errorSq = 0.0, signalSq = 0.0;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = from; i < reference.getNumSamples(); ++i)
+            {
+                const double r = reference.getSample (ch, i);
+                errorSq += (a.getSample (ch, i) - r) * (a.getSample (ch, i) - r);
+                signalSq += r * r;
+            }
+        return 10.0 * std::log10 (errorSq / signalSq + 1.0e-30);
+    };
+
+    for (int m = 0; m < numModels; ++m)
+        for (bool slam : { false, true })
+        {
+            auto s = driven();
+            s.model = static_cast<Model> (m);
+            s.slam = slam;
+            s.bias = 0.3f;
+            s.emphasis = -0.4f;
+            s.mix = 0.8f;
+            s.stereoMode = StereoMode::midSide;
+            const auto ms = encoded (render (input, s));
+
+            s.stereoMode = StereoMode::stereo;
+            const auto lrInput = encoded (input);
+            const auto lr = render (lrInput, s);
+
+            const auto errorDb = differenceDb (ms, lr);
+            INFO (params::modelNames()[m] << (slam ? " + Slam" : "") << ": M/S against L/R " << errorDb << " dB");
+            CHECK (rmsOf (lr, 1, from) > 0.01);
+
+            // Encoding before or after the upsampler differs by float rounding (~1e-7). Desk with
+            // Slam is chaotic (desk/NOTES.md): a change that small moves its output by about
+            // -27 dB, so there M/S must be no further from L/R than the worst of several
+            // float-rounding nudges of the input, and as loud.
+            if (s.model != Model::desk || ! slam)
+            {
+                CHECK (errorDb < -100.0);
+                continue;
+            }
+
+            auto sensitivityDb = -300.0;
+            for (int ulps : { -4, -2, -1, 1, 2, 4 })
+            {
+                auto nudged = lrInput;
+                nudged.applyGain (1.0f + (float) ulps * std::numeric_limits<float>::epsilon());
+                sensitivityDb = std::max (sensitivityDb, differenceDb (render (nudged, s), lr));
+            }
+
+            INFO ("worst float-rounding sensitivity " << sensitivityDb << " dB");
+            CHECK (errorDb < sensitivityDb + 6.0);
+
+            for (int ch = 0; ch < 2; ++ch)
+                CHECK (std::abs (20.0 * std::log10 (rmsOf (ms, ch, from) / rmsOf (lr, ch, from))) < 0.1);
+        }
+}
+
+TEST_CASE ("Side Drive drives the side circuit only", "[chain][stereo][ms]")
+{
+    const int n = 32768, from = 8192;
+
+    // Mid: a 220 Hz tone, Side: a 330 Hz tone, both at -12 dBFS.
+    juce::AudioBuffer<float> midSide (2, n);
+    const auto mid = test::sine (220.0, 0.25, rate, n);
+    const auto side = test::sine (330.0, 0.25, rate, n);
+    midSide.copyFrom (0, 0, mid.data(), n);
+    midSide.copyFrom (1, 0, side.data(), n);
+    const auto input = decoded (midSide);
+
+    for (int m = 0; m < numModels; ++m)
+        for (bool autoGain : { true, false })
+        {
+            auto s = driven();
+            s.driveKnob = 5.0f;
+            s.model = static_cast<Model> (m);
+            s.autoGain = autoGain;
+            s.stereoMode = StereoMode::midSide;
+            const auto flat = encoded (render (input, s));
+
+            s.sideDriveDb = 6.0f;
+            const auto hotter = encoded (render (input, s));
+
+            const auto sideDifference = maxAbsDifference (flat, hotter, from);
+            double midChange = 0.0;
+            for (int i = from; i < n; ++i)
+                midChange = std::max (midChange, (double) std::abs (flat.getSample (0, i) - hotter.getSample (0, i)));
+
+            const auto before = harmonicsDb (flat.getReadPointer (1, from), n - from, 330.0);
+            const auto after = harmonicsDb (hotter.getReadPointer (1, from), n - from, 330.0);
+            INFO (params::modelNames()[m] << (autoGain ? ", Auto" : "") << ": side harmonics " << before << " -> " << after
+                                          << " dB, mid change " << midChange);
+            CHECK (sideDifference > 1.0e-3);
+            CHECK (midChange < 1.0e-6);
+            CHECK (after > before + 3.0);
+        }
+}
+
+TEST_CASE ("Side Drive does nothing outside M/S, and M/S nothing on mono", "[chain][stereo][ms]")
+{
+    const int n = 16384;
+    const auto input = programme (n);
+
+    for (auto mode : { StereoMode::stereo, StereoMode::mid, StereoMode::side })
+    {
+        auto s = driven();
+        s.stereoMode = mode;
+        const auto reference = render (input, s);
+        s.sideDriveDb = 9.0f;
+        CHECK_FALSE (maxAbsDifference (render (input, s), reference) > 0.0);
+    }
+
+    juce::AudioBuffer<float> mono (1, n);
+    mono.copyFrom (0, 0, input, 0, 0, n);
+    auto s = driven();
+    const auto reference = render (mono, s);
+    s.stereoMode = StereoMode::midSide;
+    s.sideDriveDb = 9.0f;
+    CHECK_FALSE (maxAbsDifference (render (mono, s), reference) > 0.0);
+}
+
+TEST_CASE ("Side Drive automation does not zipper, and its extremes stay finite", "[chain][stereo][ms]")
+{
+    const int n = 64 * block;
+
+    auto steady = programme (n);
+    runWith (steady, [] (int)
+    {
+        auto s = driven();
+        s.stereoMode = StereoMode::midSide;
+        s.sideDriveDb = 12.0f;
+        return s;
+    });
+
+    auto moving = programme (n);
+    runWith (moving, [] (int index)
+    {
+        auto s = driven();
+        s.stereoMode = StereoMode::midSide;
+        s.sideDriveDb = (index / 4) % 2 == 0 ? -12.0f : 12.0f;   // every ~21 ms
+        return s;
+    });
+
+    const auto reference = maxSecondDifference (steady, 4 * block);
+    const auto result = maxSecondDifference (moving, 4 * block);
+    INFO ("steady " << reference << ", automated " << result);
+    CHECK (result < 1.5 * reference);
+
+    // Drive 10 + Slam + Side Drive +12 (+68 dB into the side circuit) on a full-scale square, and
+    // a hot noise burst.
+    for (int m = 0; m < numModels; ++m)
+    {
+        INFO (params::modelNames()[m]);
+        juce::AudioBuffer<float> abuse (2, n);
+        std::mt19937 rng (3);
+        std::uniform_real_distribution<float> noise (-1000.0f, 1000.0f);
+        for (int i = 0; i < n; ++i)
+        {
+            const auto square = (i / 64) % 2 == 0 ? 1.0f : -1.0f;
+            abuse.setSample (0, i, i < n / 2 ? square : noise (rng));
+            abuse.setSample (1, i, i < n / 2 ? -square * 0.5f : noise (rng));
+        }
+
+        auto s = driven();
+        s.model = static_cast<Model> (m);
+        s.driveKnob = 10.0f;
+        s.slam = true;
+        s.stereoMode = StereoMode::midSide;
+        s.sideDriveDb = 12.0f;
+        const auto out = render (abuse, s);
+
+        bool finite = true;
+        float peak = 0.0f;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < n; ++i)
+            {
+                finite = finite && std::isfinite (out.getSample (ch, i));
+                peak = std::max (peak, std::abs (out.getSample (ch, i)));
+            }
+
+        INFO ("peak " << peak);
+        CHECK (finite);
+        CHECK (peak < 16.0f);
+    }
+}
+
 TEST_CASE ("Switching the stereo mode is click-free", "[chain][stereo]")
 {
     const int n = 64 * block;
@@ -208,7 +452,8 @@ TEST_CASE ("Switching the stereo mode is click-free", "[chain][stereo]")
     runWith (switching, [] (int index)
     {
         auto s = driven();
-        s.stereoMode = static_cast<StereoMode> ((index / 5) % 3);   // every ~27 ms
+        s.stereoMode = static_cast<StereoMode> ((index / 5) % 4);   // every ~27 ms
+        s.sideDriveDb = 6.0f;
         return s;
     });
 

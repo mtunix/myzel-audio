@@ -27,7 +27,8 @@ StudioPanel::StudioPanel (EditorController& c, UmberProcessor& p)
                            [&m = p.getMeters()] { return m.outputPeak.exchange (0.0f, std::memory_order_relaxed); } } },
               std::nullopt,
               "Input level, the level hitting the circuit (after Drive and Slam) and the output level "
-              "(bar: RMS, line: peak hold, number: peak). Click to reset the peaks.")
+              "(bar: RMS, line: peak hold, number: peak). Click to reset the peaks."),
+      midSide (p.getState())
 {
     setOpaque (true);
     setSize (metrics::baseWidth, metrics::baseHeight);
@@ -41,6 +42,10 @@ StudioPanel::StudioPanel (EditorController& c, UmberProcessor& p)
     const auto row = studio::outputRow (0);
     const auto x = row.getX() + juce::GlyphArrangement::getStringWidth (labelFont, "MIX") + 10.0f;
     mixLockAnchor = { juce::roundToInt (x), juce::roundToInt (row.getY() + 8.5f) };
+
+    // Opens in its final state: the head for the current Stereo mode, Weight lit or greyed.
+    showHead (midSide.isMidSide());
+    updateDimming();
 }
 
 //==============================================================================
@@ -107,13 +112,18 @@ void StudioPanel::buildControls()
     circuitAttachment->sendInitialUpdate();
 
     // DRIVE: the card's headline value, Slam next to it, then how the circuit is driven.
-    addSlider (params::drive, "DRIVE", driveHero(), tips::drive).setLook (StudioSlider::Look::hero);
+    driveSlider = &addSlider (params::drive, "DRIVE", driveHero(), tips::drive);
+    driveSlider->setLook (StudioSlider::Look::hero);
+    sideDriveSlider = &addSlider (params::sideDrive, "SIDE", sideHero(), tips::sideDrive);
+    sideDriveSlider->setLook (StudioSlider::Look::hero);
+    sideDriveSlider->setTitle ("Side drive");
+    sideDriveSlider->setDescription (tips::sideDrive);
     addToggle (slamKey, params::slam, slamButton(), tips::slam);
     addSlider (params::bias, "BIAS", driveRow (0), tips::bias).setBipolar (true);
     addSlider (params::emphasis, "EMPHASIS", driveRow (1), tips::emphasis).setBipolar (true);
 
     // INPUT
-    addSlider (params::stereoMode, "STEREO", cardRow (inputCard(), 0), tips::stereo).setSteps (3);
+    addSlider (params::stereoMode, "STEREO", cardRow (inputCard(), 0), tips::stereo).setSteps (4);
     auto& lowCut = addSlider (params::lowCut, "LOW CUT", cardRow (inputCard(), 1), tips::lowCut);
     lowCut.setTrailingSpace (chipWidth + 8.0f);
     weightKey.setTitle ("Weight");
@@ -157,14 +167,30 @@ void StudioPanel::animateFrame (float dt)
 {
     meters.tick (dt);
 
+    if (midSide.shouldSwitch (showingMidSide, driveSlider->isTextEntryOpen() || sideDriveSlider->isTextEntryOpen()))
+        showHead (! showingMidSide);
+
     if (++framesSinceDimming >= 6)
     {
         framesSinceDimming = 0;
-
-        // Weight does nothing while Low Cut is off: shown greyed out (still editable), as on the panel.
-        const auto lowCut = processor.getState().getRawParameterValue (params::lowCut)->load (std::memory_order_relaxed);
-        weightKey.setDimmed (params::isLowCutOff (lowCut));
+        updateDimming();
     }
+}
+
+void StudioPanel::updateDimming()
+{
+    // Weight does nothing while Low Cut is off: shown greyed out (still editable), as on the panel.
+    const auto lowCut = processor.getState().getRawParameterValue (params::lowCut)->load (std::memory_order_relaxed);
+    weightKey.setDimmed (params::isLowCutOff (lowCut));
+}
+
+void StudioPanel::showHead (bool ms)
+{
+    showingMidSide = ms;
+    driveSlider->setLabel (ms ? "MID" : "DRIVE");
+    driveSlider->setTitle (ms ? "Mid drive" : "Drive");
+    driveSlider->setTooltip (ms ? tips::midDrive : tips::drive);
+    sideDriveSlider->setVisible (ms);
 }
 
 //==============================================================================

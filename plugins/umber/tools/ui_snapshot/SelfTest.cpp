@@ -2,6 +2,7 @@
 
 #include "common/testing/EditorSelfTest.h"
 
+#include "ui/Texts.h"
 #include "ui/Theme.h"
 
 #include "plugin/PluginProcessor.h"
@@ -73,6 +74,136 @@ int runUiSelfTest (const ScratchSession& scratch)
         drag (*tone, -15.0f);
         check (std::abs (valueOf (processor, params::tone)) < 0.001f, "dragging through centre sticks at Flat");
         check (processor.getState().getParameter (params::tone)->getCurrentValueAsText() == "Flat", "Tone shows 'Flat' at 12 o'clock");
+    }
+
+    std::printf ("Stereo and the M/S centre\n");
+    {
+        auto* stereo = panel.findKnob (params::stereoMode);
+        auto* sideDrive = panel.findKnob (params::sideDrive);
+        check (stereo != nullptr && sideDrive != nullptr, "Stereo and Side Drive knobs exist");
+
+        if (stereo != nullptr && sideDrive != nullptr)
+        {
+            auto focusOrder = [&panel] { return juce::KeyboardFocusTraverser().getAllComponents (&panel); };
+            auto indexIn = [] (const std::vector<juce::Component*>& order, juce::Component* c)
+            {
+                return (int) (std::find (order.begin(), order.end(), c) - order.begin());
+            };
+
+            // The wheel gesture above closes on a 350 ms timer, which needs a message loop: close it here,
+            // or the layout would rightly wait for it.
+            drive->setNormalisedValueAsGesture (drive->getNormalisedValue());
+
+            const auto driveBounds = drive->getBounds();
+            check (! panel.isShowingMidSide() && ! sideDrive->isVisible(), "outside M/S the centre is Drive alone, Side Drive hidden");
+            check (drive->getTitle() == "Drive", "Drive is announced as Drive");
+            check (indexIn (focusOrder(), sideDrive) == (int) focusOrder().size(), "and Side Drive is out of the focus order");
+
+            setParam (processor, params::stereoMode, 2.0f);
+            const auto c = stereo->getLocalBounds().toFloat().getCentre();
+            juce::MouseWheelDetails wheel { 0.0f, 0.1f, false, false, false };
+            stereo->mouseWheelMove (makeEvent (*stereo, c, {}), wheel);
+            check (juce::roundToInt (valueOf (processor, params::stereoMode)) == 3, "Stereo steps from Side to M/S, its fourth position");
+            check (processor.getState().getParameter (params::stereoMode)->getCurrentValueAsText() == "M/S", "the fourth position reads M/S");
+
+            frames (*editor, 1);
+            check (panel.isShowingMidSide() && sideDrive->isVisible(), "in M/S the centre splits into MID and SIDE");
+            check (drive->getBounds().getWidth() == sideDrive->getWidth() && drive->getY() == sideDrive->getY()
+                       && drive->getRight() <= sideDrive->getX() + 8, "two knobs of equal size side by side, MID left");
+            check (drive->getTitle() == "Mid drive" && sideDrive->getTitle() == "Side drive", "announced as Mid drive and Side drive");
+            check (sideDrive->getTooltip().contains ("offset from Drive in dB") && sideDrive->getDescription().contains ("offset from Drive in dB"),
+                   "SIDE's tooltip and accessible description call it an offset from Drive in dB");
+            check (drive->getTooltip().contains ("drives the sides too"), "MID's tooltip says it drives the sides too");
+
+            const auto order = focusOrder();
+            check (indexIn (order, drive) + 1 == indexIn (order, sideDrive) && indexIn (order, sideDrive) < indexIn (order, &panel.getSlamKey())
+                       && indexIn (order, &panel.getSlamKey()) < (int) order.size(), "focus order MID -> SIDE -> SLAM");
+
+            check (panel.isCrossfading(), "the centre crossfades to the new layout");
+            frames (*editor, 13);
+            check (! panel.isCrossfading(), "and the crossfade settles (180 ms)");
+
+            sideDrive->mouseDoubleClick (makeEvent (*sideDrive, sideDrive->getLocalBounds().toFloat().getCentre(), {}, 2));
+            check (std::abs (valueOf (processor, params::sideDrive)) < 0.01f, "double-click resets Side Drive to 0 dB");
+            drag (*sideDrive, -6.0f);
+            check (std::abs (valueOf (processor, params::sideDrive)) < 0.01f, "SIDE sticks at 0 dB (centre detent)");
+
+            // An automated Stereo change during a drag waits until the drag ends.
+            const auto sc = sideDrive->getLocalBounds().toFloat().getCentre();
+            sideDrive->mouseDown (makeEvent (*sideDrive, sc, {}));
+            sideDrive->mouseDrag (makeEvent (*sideDrive, sc.translated (0.0f, -40.0f), {}, 1, true));
+            setParam (processor, params::stereoMode, 0.0f);
+            frames (*editor, 7);
+            check (panel.isShowingMidSide() && sideDrive->isVisible(), "a Stereo change waits while SIDE is dragged");
+            sideDrive->mouseUp (makeEvent (*sideDrive, sc.translated (0.0f, -40.0f), {}, 1, true));
+            check (valueOf (processor, params::sideDrive) > 1.0f, "and the drag still lands");
+            frames (*editor, 1);
+            check (! panel.isShowingMidSide() && ! sideDrive->isVisible(), "the centre changes once the drag ends");
+            check (drive->getBounds() == driveBounds && drive->getTitle() == "Drive" && drive->getTooltip() == juce::String (ui::tips::drive),
+                   "Drive is back where and as it was");
+            frames (*editor, 13);
+            check (! panel.isCrossfading(), "and that crossfade settles too");
+            setParam (processor, params::sideDrive, 0.0f);
+
+            auto settle = [&] { frames (*editor, 14); };
+            auto* stereoParam = processor.getState().getParameter (params::stereoMode);
+            auto* driveParam = processor.getState().getParameter (params::drive);
+
+            setParam (processor, params::stereoMode, 3.0f);
+            frames (*editor, 1);
+            check (panel.isHiddenLayoutCached(), "during the fade the hidden layout's panel layer is kept (a swap back reuses it)");
+            settle();
+            check (panel.isShowingMidSide() && ! panel.isHiddenLayoutCached(), "once the fade ends it is released");
+
+            // A preset load, A/B switch or undo sends its own begin/end inside an open wheel burst.
+            const auto dc = drive->getLocalBounds().toFloat().getCentre();
+            drive->mouseWheelMove (makeEvent (*drive, dc, {}), wheel);
+            driveParam->beginChangeGesture();
+            driveParam->setValueNotifyingHost (0.5f);
+            driveParam->endChangeGesture();
+            stereoParam->setValueNotifyingHost (stereoParam->convertTo0to1 (0.0f));
+            frames (*editor, 7);
+            check (panel.isShowingMidSide() && sideDrive->isVisible(), "a nested begin/end inside a wheel burst keeps the layout waiting");
+            drive->setNormalisedValueAsGesture (drive->getNormalisedValue());
+            frames (*editor, 1);
+            check (! panel.isShowingMidSide(), "the centre changes once the wheel burst closes");
+            settle();
+
+            // A value being typed holds the layout too: the field stays on its knob and nothing half-typed is written.
+            setParam (processor, params::stereoMode, 3.0f);
+            frames (*editor, 1);
+            settle();
+            const auto sideBounds = sideDrive->getBounds();
+            sideDrive->mouseDown (makeEvent (*sideDrive, sc, juce::ModifierKeys::altModifier));
+            sideDrive->mouseUp (makeEvent (*sideDrive, sc, juce::ModifierKeys::altModifier));
+            juce::TextEditor* field = nullptr;
+            for (auto* child : sideDrive->getChildren())
+                if (auto* f = dynamic_cast<juce::TextEditor*> (child))
+                    field = f;
+            check (sideDrive->isTextEntryOpen() && field != nullptr, "Alt-click opens SIDE's text entry");
+
+            if (field != nullptr)
+            {
+                field->setText (juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")) + "6", false);   // the printed minus
+                setParam (processor, params::stereoMode, 0.0f);
+                frames (*editor, 7);
+                check (panel.isShowingMidSide() && sideDrive->isVisible() && sideDrive->getBounds() == sideBounds
+                           && sideDrive->isTextEntryOpen(), "a Stereo change waits while a value is typed into SIDE");
+                check (std::abs (valueOf (processor, params::sideDrive)) < 0.01f, "and nothing is written before Return");
+                field->onReturnKey();
+                detail::pumpMessages();
+                check (std::abs (valueOf (processor, params::sideDrive) + 6.0f) < 0.01f, "Return writes the typed value, -6 dB");
+                check (! sideDrive->isTextEntryOpen(), "and closes the field");
+                frames (*editor, 1);
+                check (! panel.isShowingMidSide() && ! sideDrive->isVisible(), "then the centre changes");
+                settle();
+            }
+
+            setParam (processor, params::sideDrive, 0.0f);
+            setParam (processor, params::stereoMode, 0.0f);
+            frames (*editor, 1);
+            settle();
+        }
     }
 
     std::printf ("Accessibility\n");
@@ -184,8 +315,8 @@ int runUiSelfTest (const ScratchSession& scratch)
         // Every sound parameter (plus the listening switches) has a control.
         bool all = true;
 
-        for (const auto* id : { params::drive, params::bias, params::emphasis, params::stereoMode, params::lowCut,
-                                params::highCut, params::tone, params::mix, params::output })
+        for (const auto* id : { params::drive, params::bias, params::emphasis, params::stereoMode, params::sideDrive,
+                                params::lowCut, params::highCut, params::tone, params::mix, params::output })
             all = all && studio.findSlider (id) != nullptr;
 
         for (const auto* id : { params::slam, params::weight, params::autoGain, params::delta })
@@ -215,10 +346,45 @@ int runUiSelfTest (const ScratchSession& scratch)
         frames (*editor, 7);
         check (! studio.findToggle (params::weight)->isDimmed(), "and lit normally with Low Cut on");
 
+        auto& driveHead = *studio.findSlider (params::drive);
+        auto& sideHead = *studio.findSlider (params::sideDrive);
+        check (! studio.isShowingMidSide() && ! sideHead.isVisible() && driveHead.getLabel() == "DRIVE", "outside M/S the head is Drive alone");
+        setParam (processor, params::stereoMode, 3.0f);
+        frames (*editor, 1);
+        check (studio.isShowingMidSide() && sideHead.isVisible() && driveHead.getLabel() == "MID" && sideHead.getLabel() == "SIDE",
+               "in M/S the head splits into MID and SIDE");
+        check (driveHead.getTitle() == "Mid drive" && sideHead.getTitle() == "Side drive"
+                   && sideHead.getTooltip().contains ("offset from Drive in dB") && sideHead.getDescription().contains ("offset from Drive in dB"),
+               "SIDE is announced as Side drive, an offset from Drive in dB");
+        sideHead.showTextEntry();
+        setParam (processor, params::stereoMode, 0.0f);
+        frames (*editor, 1);
+        check (studio.isShowingMidSide() && sideHead.isVisible(), "the head waits while a value is typed into SIDE");
+        for (auto* child : sideHead.getChildren())
+            if (auto* f = dynamic_cast<juce::TextEditor*> (child); f != nullptr && f->onEscapeKey != nullptr)
+                f->onEscapeKey();
+        detail::pumpMessages();
+        frames (*editor, 1);
+        check (! sideHead.isVisible() && driveHead.getLabel() == "DRIVE" && driveHead.getTitle() == "Drive", "and back to Drive alone once it closes");
+
         studio.getMeters().setLevelsForSnapshot ({ -12.0f, -6.0f, -9.0f });
         check (studio.getMeters().getReadoutText().startsWith ("In -7.5 dB, Drive -1.5 dB, Out -4.5 dB"), "the meters read out In, Drive and Out");
 
+        // The studio view opens in its final state: Side Drive and Weight need no frame first.
+        setParam (processor, params::lowCut, 20.0f);
+        setParam (processor, params::stereoMode, 3.0f);
         editor->setView (ui::ViewMode::panel);
+        editor->setView (ui::ViewMode::studio);
+        {
+            auto& reopened = editor->getStudioPanel();
+            check (reopened.isShowingMidSide() && reopened.findSlider (params::sideDrive)->isVisible()
+                       && reopened.findToggle (params::weight)->isDimmed(), "the studio view opens with Side Drive shown and Weight greyed as they should be");
+        }
+        editor->setView (ui::ViewMode::panel);
+        check (editor->getMainPanel().isShowingMidSide() && ! editor->getMainPanel().isCrossfading(), "the panel opens in the M/S layout without a crossfade");
+        setParam (processor, params::stereoMode, 0.0f);
+        setParam (processor, params::lowCut, 120.0f);
+        frames (*editor, 14);
         check (editor->getViewMode() == ui::ViewMode::panel, "and back to the panel");
     }
 

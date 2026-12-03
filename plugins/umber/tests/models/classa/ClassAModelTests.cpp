@@ -220,6 +220,31 @@ TEST_CASE ("ClassAModel: Newton solver stays bounded and converges quickly", "[c
         CHECK (worst <= myzel::dsp::ClassACircuit::Solver::maxIterations);
         CHECK (mean < (amplitude < 2.0 ? 3.2 : 4.0));
     }
+
+    // Newton needs up to ~28 iterations on rare samples at any hot level, so a few stop at the cap
+    // (classa/NOTES.md); the side path's +68 dB must keep that rare.
+    for (double freq : { 100.0, 5000.0 })
+    {
+        model.reset();
+        auto x = squareWave (freq, sidePathMaxDriveDb, rate, (int) (0.1 * rate));
+        long total = 0, capped = 0;
+        bool finite = true;
+        for (auto& s : x)
+        {
+            model.process (&s, 1);
+            const auto it = model.getCircuit().lastIterations();
+            total += it;
+            capped += it >= myzel::dsp::ClassACircuit::Solver::maxIterations ? 1 : 0;
+            finite = finite && std::isfinite (s);
+        }
+
+        const auto mean = (double) total / (double) x.size();
+        INFO (freq << " Hz 0 dBFS square at +68 dB (the M/S side path): mean " << mean << ", " << capped << " of "
+                   << x.size() << " samples at the cap");
+        CHECK (finite);
+        CHECK (mean < 5.0);
+        CHECK ((double) capped < 0.002 * (double) x.size());
+    }
 }
 
 TEST_CASE ("ClassAModel: long silence after signal never produces denormals", "[classa]")

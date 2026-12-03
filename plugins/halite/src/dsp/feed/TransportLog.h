@@ -3,6 +3,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <optional>
 
 namespace halite::dsp
 {
@@ -101,6 +102,36 @@ private:
     // The writer's own.
     Entry last;
     bool any = false;
+};
+
+/**
+    Reads the host's transport starts from one epoch's log entries, oldest first: an entry that plays after the
+    transport stood still for minStopSeconds or more. The events sidebar resets there. Not a loop or a jump while
+    playing (playing before and after), not a dropout, and not an entry with nothing known before it (the first of
+    an epoch, or the oldest a reader still finds).
+*/
+class TransportStarts
+{
+public:
+    // Hosts drop "playing" for a block or two at a locate or a loop wrap: two blocks of 4096 at 44.1 kHz last 186 ms.
+    static constexpr double minStopSeconds = 0.2;
+
+    /** Takes the next entry; true where it starts the transport. */
+    bool next (const TransportLog::Entry& entry, double sampleRate) noexcept
+    {
+        const auto starts = entry.playing && stoppedFrom.has_value()
+                            && (double) (entry.from - *stoppedFrom) >= minStopSeconds * sampleRate;
+        if (entry.playing)
+            stoppedFrom.reset();
+        else if (! stoppedFrom.has_value())
+            stoppedFrom = entry.from;
+        return starts;
+    }
+
+    void reset() noexcept { stoppedFrom.reset(); }
+
+private:
+    std::optional<std::int64_t> stoppedFrom;    // where the transport stopped; empty while it plays and before any entry
 };
 
 /** The time an input sample of the feed's clock shows as (an EssEvent's `seconds` and `songPosition`), given the entry in force there. */

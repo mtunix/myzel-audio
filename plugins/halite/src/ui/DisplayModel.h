@@ -6,6 +6,7 @@
 #include "ui/HaliteController.h"
 
 #include <algorithm>
+#include <limits>
 #include <optional>
 #include <vector>
 
@@ -179,6 +180,24 @@ public:
 
     const Totals& totals() const noexcept { return totalCounts; }
 
+    //==============================================================================
+    /**
+        The events sidebar's reset (src/ui/DESIGN.md, Events sidebar): from a click on the totals or the host's
+        transport going from stopped to playing, the rows, the totals and the live histogram count only the esses
+        that begin from a record on, `since`. A mark, not a deletion: the history, the events and the candidates the
+        views draw stay as they are, and a mark older than the window changes nothing. UI state only.
+    */
+    void resetSidebar();
+
+    /** The first record the sidebar counts (a very low number before any reset). */
+    std::int64_t sidebarSince() const noexcept { return since; }
+
+    /** A reset lies inside the last 60 s: the sidebar shows what came after it. */
+    bool sidebarWasReset() const noexcept { return since > newest() - (std::int64_t) (keepSeconds * perSecond); }
+
+    /** Bumped at each reset, a click's or the transport's. */
+    std::uint32_t sidebarResets() const noexcept { return resetCount; }
+
     /** The time a record shows as, stamped as an event's: song position while the host played, else elapsed. */
     double timeOf (std::int64_t record, bool& songPosition) const noexcept;
 
@@ -233,6 +252,7 @@ private:
     void prune();
     void readTransport();
     void buildRows();
+    void markSince (std::int64_t record);
 
     HaliteController& controller;
     const dsp::DisplayFeed& feed;
@@ -257,11 +277,16 @@ private:
     std::uint64_t transportCursor = 0;
     Ring<dsp::TransportLog::Entry> anchors { dsp::TransportLog::capacity };
     std::vector<dsp::TransportLog::Entry> anchorChunk;
+    dsp::TransportStarts starts;
+
+    static constexpr std::int64_t notReset = std::numeric_limits<std::int64_t>::min() / 2;
+    std::int64_t since = notReset;
+    std::uint32_t resetCount = 0;
 
     std::vector<Row> rowList;
     Totals totalCounts;
     std::uint32_t rowGeneration = 0;
-    std::array<std::uint64_t, 5> rowSource {};      // what the rows were built from: serials, counts, restarts
+    std::array<std::uint64_t, 6> rowSource {};      // what the rows were built from: serials, counts, restarts, the mark
 
     dsp::LearnTuning tuning;
     dsp::EssCandidates candidates;

@@ -51,6 +51,14 @@ Message-thread helpers, one owner each, no allocation after `prepare()`:
   while playing, else elapsed. Entries carry the epoch, so a reader drops those of an old rate. An event is
   stamped when it is pushed (after its hangover), so one that straddles a start or stop may read the other
   clock than its records do; the display shows the event's own stamp.
+  `dsp::TransportStarts` reads a start from it (an entry that plays after the transport stood still for
+  `minStopSeconds`, 0.2 s of the feed's clock, timed from the entry that stopped it): the events sidebar resets there
+  (`src/ui/DESIGN.md`, *Events sidebar*). A loop or a locate while playing changes `offset` but never `playing`, so it
+  is no start; nor is a shorter stop (a host dropping "playing" for a block or two at a locate or a loop wrap), or the
+  first entry of a rate or the oldest a reader finds, which have nothing before them.
+  Known limitation: a host that stops calling `processBlock()` while its transport stands still, with no block that
+  reports it stopped, logs no stop (the clock counts processed samples, so the gap leaves no trace in it either), and
+  its next start is no start.
 - A change of latency moves which input leaves: Normal → Live skips a frame of input (its records
   are written with no audio), Live → Normal repeats one (it joins the open record). One record per
   span, either way.

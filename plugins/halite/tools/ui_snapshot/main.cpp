@@ -220,6 +220,20 @@ std::vector<Scene> scenes()
                        setParam (p, params::listen, (float) halite::Listen::harshTrigger);
                    }));
 
+    {
+        // The sidebar reset by a click on the totals 3 s ago, the pointer still over them (their frame, the status line's help).
+        auto reset = scene ("30-sidebar-reset-dark", 1200, 720, T::dark);
+        reset.live = [] (HaliteEditor& e, Programme&, const std::function<void (double)>& play)
+        {
+            auto& totals = e.getSidebar().getTotals();
+            const auto centre = totals.getLocalBounds().toFloat().getCentre();
+            totals.mouseDown (makeEvent (totals, centre, {}));
+            play (3.0);
+            totals.mouseEnter (makeEvent (totals, centre, {}));
+        };
+        s.push_back (reset);
+    }
+
     s.push_back (scene ("05-spectral-dark", 1200, 720, T::dark, [] (HaliteProcessor& p)
                    {
                        setParam (p, params::shape, 1.0f);

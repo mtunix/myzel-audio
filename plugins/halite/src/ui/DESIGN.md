@@ -265,13 +265,14 @@ Every control is in the accessibility tree with a title naming its band where tw
 ("Ess threshold", "Harsh threshold", "Shape: Spectral", "A/B: B", "Harsh on", "Ess solo") and its help sentence as the
 description. Knobs and fields are sliders with a value interface (their read-out, settable by text); the solos are
 toggle buttons, checked while lit.
-Tab order runs header (left to right), toolbar, events sidebar (list, histogram), Advanced row, control
+Tab order runs header (left to right), toolbar, events sidebar (totals, list, histogram), Advanced row, control
 bar (left to right, by explicit order: the default would run top to bottom across the bar's columns; each pill's
 switch and solo follow it).
 Focus rings (`focus`, 1.5 px) show only for keyboard focus: a click never takes focus. Every focusable
 control carries its help as its accessible description; a segment carries its group's. The event list is
 an accessible list whose value reads the marked row ("1:12.34, peak −9.8 dB, cut 7.2 dB"); the histogram
-and the totals read as text and the histogram's press dismisses a Learn result.
+reads as text and its press dismisses a Learn result; the totals are a button, so a screen reader says they act, whose
+value reads them (saying "since the reset" after one) and whose press resets the sidebar.
 
 ## Rendering
 
@@ -439,7 +440,7 @@ The sidebar (`EventsSidebar` in `DisplayParts`, 260 px, docked from 1000 px or a
 
 | Part | Height | Shows |
 |---|---|---|
-| **Totals** (`EventTotals`) | 60 | esses caught in the last 60 s (the events), their average cut and the largest (in `essText`), mono 17 over captions; an em dash with nothing to average |
+| **Totals** (`EventTotals`) | 60 | esses caught in the last 60 s or since a reset (the events), their average cut and the largest (in `essText`), mono 17 over captions; an em dash with nothing to average. A click resets the sidebar (*Reset* below) |
 | list header | 25 | TIME, PEAK, CUT in tracked capitals (axis size) |
 | **Event list** (`EventList`) | the rest | rows of 24 px, newest at the bottom |
 | **Learn histogram** (`LearnHistogram`) | 104 (down to 56) | header, 24 bars, the threshold, axis labels |
@@ -453,7 +454,7 @@ under 80 px (the minimum window's overlay is 194 px tall: totals, header, two ro
   peak S (`+9.4` over the voice, or dBFS in Allround) in `text`; the cut `−3.4` in `essText`, or an em dash in
   `secondary` for an ess left alone. Mono 10.5, columns as the header, a `lineSoft` rule under each. The marked
   row (the one the mark overlaps) on `selectedTint`, a hovered one on `hover`. Empty: "No esses in the last
-  minute". More rows than fit: a 3 px bar in `line` at the right edge shows where the view lies.
+  minute" ("No esses since the reset" after one). More rows than fit: a 3 px bar in `line` at the right edge shows where the view lies.
 - **Interaction:** a click marks the row's ess in the views and, if it lies outside the zoom window, freezes
   and scrolls the display back to it (`DisplayModel::reveal`); a click below the rows clears the mark. The
   wheel scrolls (a row a notch at least); scrolled back, arriving rows leave the rows in view where they are,
@@ -472,7 +473,26 @@ under 80 px (the minimum window's overlay is 194 px tall: totals, header, two ro
   threshold line is knocked out of the bars by a pixel of `panel` on each side: in Dark the line and the
   accent's fill are one colour, and a bar at the threshold would swallow it. A finished capture stays until the next edit (`LearnControl`: a gesture on a
   sound parameter, a preset, an undo) or a click, Return or Space on it; under the pointer it shows a frame.
-  Frozen, the live histogram holds.
+  Frozen, the live histogram holds. After a reset the live histogram counts the display's own ess candidates
+  (Learn's rule on the same S, `DisplayModel::esses`) that begin after the mark, until the mark is older than the
+  minute and Learn's live histogram is the same thing again; its empty message reads "No esses since the reset".
+- **Reset** (`DisplayModel::resetSidebar`): a click on the totals (a right-click does nothing), or Return or Space
+  with them in focus (they are first in the sidebar's Tab order), and the host's transport going from stopped to
+  playing, clear the totals, the list and the live histogram; they fill again from new esses. It is a mark, not a
+  deletion: from a record on (`sidebarSince`) the rows, the totals and the histogram count only the esses that begin
+  there, so the Timeline's tags, the Cloud's dots, the display's minute of history, a freeze and Learn (its capture,
+  its result, the Learned histogram) are untouched, and a mark older than the minute changes nothing. A click marks
+  the feed's newest record, past every ess already listed or still open; frozen, the sidebar empties at once and the
+  display stays frozen. The transport start is read from the feed's transport log (`dsp::TransportStarts`: an entry
+  that plays after the transport stood still for 0.2 s or more of the feed's clock, so a loop, a locate while
+  playing, playing on or a host dropping "playing" for a block or two never resets; nor the first entry of a rate,
+  which has nothing before it), and marks the record where it started; the Standalone has no transport and never
+  resets. A host that stops calling the plugin while stopped, with no block that says so, logs no stop, so its next
+  start resets nothing (feed NOTES, *Clocks*). Under the pointer the totals show a 1 px `line` frame, as a finished
+  Learn histogram does, and the status line explains the click, action first, so it shows whole at the minimum
+  width. UI state only: no parameter, no undo step, not in the session. A click's reset ends with the editor (a new
+  one opens on the last minute); a transport start does not: the log keeps it, so an editor opened within the minute
+  after it counts from it.
 - **Repainting:** the data (rows, totals, the histogram) is read four times a second, the mark every frame;
   each part repaints only when what it shows changed. A list row is an opaque image cached by its values,
   so a new row moves the others by a copy and no text is drawn again.
@@ -589,7 +609,7 @@ opens, then a second of audio and frames together), both themes, minimum, S, M, 
 bands, both views (the Cloud with Harsh selected), Spectral with its target, a frozen scroll-back to a
 selected event, the Advanced row, the sidebar docked, collapsed and as an overlay (also at the minimum
 size), Live with Allround, Bypass with Listen, each band soloed (Ess with Harsh off, Harsh on and selected), the
-dialogs, typed entry and hover help, the host playing from 0:42 (song positions in the list), Learn listening, learned and with too few esses; then the timing in
+sidebar 3 s after a reset with the pointer on the totals, the dialogs, typed entry and hover help, the host playing from 0:42 (song positions in the list), Learn listening, learned and with too few esses; then the timing in
 *Performance* (`HALITE_TIMING_ONLY=1` runs the timing alone, `HALITE_TIMING_ONLY=window` the real window's
 alone; the window timing runs only on a screen of 2560 × 1600 or more, the documented setup, and is skipped on
 any other, so a plain `xvfb-run -a` never prints a window figure; it prints the message thread's cycles, its
@@ -618,7 +638,10 @@ click selecting a band, an editor closed mid-drag ending the gesture (a later ed
 candidates, song positions and their spacing, the totals, a click, Home, End, Up and Escape on the list,
 reveal, the wheel and arriving rows, help; the live histogram against Learn's; Learn listening, learned, one
 undo step, dismissed by a click, by the next edit, too few esses (the status line in the histogram's words),
-Return; collapsed and overlay); the help
+Return; the reset: a click with the hover frame and help (whole at the minimum width), a right-click not, Return while
+frozen, Space, the accessible press, rows, totals and histogram counted from the mark, the history, its events, a
+freeze, Learn's capture and result, the session and the undo history unchanged, a transport start resetting, a locate
+while playing and a block's dropout not; collapsed and overlay); the help
 texts one sentence each and every focusable control described; the factory presets (the categories, the
 count, one loaded from the menu leaving Listen, Bypass and the latency, one undo step); the status line,
 Learn, Live.

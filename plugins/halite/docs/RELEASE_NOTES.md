@@ -7,6 +7,9 @@
   automation stays on the same parameter.
 - **Solo buttons:** an **S** in each band pill plays what that band's detector hears (Listen › Ess
   trigger or Harsh trigger); a second click returns to Output.
+- **Reset the events sidebar:** a click on its totals (or the host's transport starting) clears the
+  totals, the event list and the histogram, so two passes compare without waiting a minute. The
+  display's history and Learn are untouched.
 
 ## 0.1.0: the first release
 

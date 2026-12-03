@@ -61,7 +61,7 @@ namespace
             { "meterOut",        { "Out", "The output's peak, its hold and its RMS in dBFS; click to reset the hold." } },
             { "meterCut",        { "Cut", "Each band's reduction now, Ess beside Harsh, with the deepest held; click to reset it." } },
             { "events",          { "Events", "Shows or hides the events sidebar: totals, every ess of the last minute, and the Learn histogram." } },
-            { "totals",          { "Totals", "The esses Halite cut in the last minute, their average cut and the largest." } },
+            { "totals",          { "Totals", "Click to reset; the esses cut in the last minute or since a reset." } },
             { "eventList",       { "Events", "Every ess of the last minute with its time, peak and cut; click one to mark it in the display." } },
             { "learnHistogram",  { "Learn histogram", "The peaks of the last minute's esses against the threshold line; Learn shows what it hears instead." } },
             { "learnHistogramDone", { "Learn histogram", "What Learn heard and the threshold it set; click to return to the last minute's esses." } },

@@ -99,20 +99,23 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 |---|---|
 | `Drawing` | cached layers, the 4-unit grid snap, legends, screws, recesses, grooves, shadows, grain, glow |
 | `PanelArtwork` | the static front panel from a spec (knob scales, wells, grooves, legends) |
-| `Knob` | rotary control: drag/fine/wheel/keys/typed entry, re-bindable, accessibility |
-| `LampButton` | console key with an LED bar (square, wide, compact; latching or momentary) |
+| `Knob` | rotary control: drag/fine/wheel/keys/typed entry, re-bindable, accessibility; takes the mouse down to just above its printed title (`getHitBounds`: the title's centre less 8 px), so the title's row is the panel's |
+| `LampButton` | console key with an LED bar (square, wide, compact; latching or momentary); Space or Return clicks it; takes the mouse on the key and 4 px around it (`getHitBounds`), not on the rest of its margin (shadow, focus ring) |
 | `ValueBubble` | the value read-out while hovering or dragging (above large knobs) |
 | `HeaderButton`, `PresetDisplay`, `HeaderBar` | the header rail (`HeaderConfig` per plugin) |
 | `InlineDialog` | in-editor prompts (save, rename, delete) |
 | `KitLookAndFeel` | popup menus, tooltips, text fields |
-| `LockBadge` | the padlock after Mix while the mix lock is on |
+| `LockBadge` | the mix lock's padlock after Mix: dim while off, lit while on; a click, Space or Return toggles the lock; takes clicks only in the hit area its placement gives it |
+| `ToggleAccessibility` | what screen readers get from an on/off button (`LockBadge`): a toggle button, checked while on, with JUCE's stock value (On / Off), title and help |
 
 The header is the same in every plugin, and the editor shows one header over both views: name
 and version, preset browser (SAVE appears in the field with unsaved changes), Bypass, A/B,
 undo/redo, PANEL | STUDIO (plugins with two views) and ⚙. The ⚙ menu holds the plugin's own
 settings (`HeaderConfig::addSettings`, item IDs from `firstPluginItemId`: JUCE runs an item's
 action only if it has an ID), the mix lock and the window size. `HeaderConfig` also carries the
-mix lock's texts (menu label, padlock tooltip).
+mix lock's texts (menu label, the padlock's tooltip while off and while on).
+`HeaderBar::settingsMenu()` builds the menu and `performSettingsItem()` runs an item, so the
+self-test reaches both without opening it.
 
 ## Two views
 
@@ -123,8 +126,23 @@ its `HeaderConfig`. The editor also owns what both views show the same way, in o
 layer over the view:
 
 - the `HeaderBar` over the view's top strip (the view still paints the header's shadow);
-- the `LockBadge`, centred where the view's `getMixLockAnchor()` says and inked for the view
-  (`legendDim` on the panel, `textDim` in the studio), visible while the mix lock is on;
+- the `LockBadge`, the mix lock's padlock, centred where the view's `getMixLockAnchor()` says
+  and inked for the view (on the panel `legendDim` at 55 % while off and `legend` while on, the
+  focus ring in `focus`; in the studio `textDim`, `text` and `accent`). It is always shown in a
+  plugin with lockable parameters. A click, Space, Return or a screen reader's toggle flips the
+  lock, as the ⚙ entry does, and both follow `PresetManager::onChange`. It is a toggle button for
+  screen readers ("Mix lock", checked while on, value On / Off), takes keyboard focus right after
+  the view's Mix control (a ring only when focus came from the keyboard), shows the hand cursor
+  and a faint disc while hovered, and its tooltip says the state and what a click does. The
+  glyph is 9 × 11. The view's `getMixLockPlacement()` gives the glyph's centre, a 24 × 24 hit
+  area (`LockBadge::hitSize`, the kit's minimum target, WCAG 2.5.8) that no control of the view
+  takes and that need not be centred on the glyph, and the Mix control. On the panels the hit
+  area starts 8 px left of the glyph's centre and hangs from where the Mix knob stops taking the
+  mouse (above its legend) towards the key under Mix, which takes the mouse only 4 px around its
+  face; in the studio views it is the empty stretch of Mix's name line (a row takes no mouse
+  between its name and its value) and the 12 px gap above the row. Mix's text field opens clear
+  of it in both. The editor's focus traversers (keyboard, and screen readers, the editor being a
+  focus container) are JUCE's order with the padlock moved to just after Mix;
 - the `InlineDialog`, on top of everything;
 - the frame clock: one `VBlankAttachment` that clamps the frame time (at most 0.1 s), calls the
   view's `animateFrame (dt)` and refreshes the header every 6 frames;
@@ -138,8 +156,9 @@ replaces), never resizes the window, and the header keys keep their places. The 
 its view (`uistate::view`); a new session opens in the view chosen last (`ViewMode`,
 `<plugin>.settings`).
 
-The studio view is built from `StudioControls` (`StudioSlider` rows with typed entry,
-`StudioToggle` chips/switches/blocks/segments, `SelectorRow` lists), `StudioMeters` (level bars
+The studio view is built from `StudioControls` (`StudioSlider` rows with typed entry, taking
+the mouse everywhere but the empty stretch of the name line, `getNameLineGap`; `StudioToggle`
+chips/switches/blocks/segments; `SelectorRow` lists), `StudioMeters` (level bars
 plus an optional gain-reduction bar, configured per plugin) and `studio::drawCard`. Card layout
 is the plugin's; the grid (12 px gutters, selector column left, output column right) is shared.
 
@@ -171,13 +190,13 @@ Each plugin's `tools/ui_snapshot` is a snapshot renderer and an editor self-test
 | `UiTestKit` | `check`, mouse events and drags, gesture recorder, parameter helpers, `saveSnapshot` |
 | `ScratchSession` | redirects every file written for the user (user presets, the default-view setting) to a fresh temp folder, and deletes it afterwards. Create it before any processor: the `PresetManager` scans its folder when it is built |
 | `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, all in a scratch session. The plugin brings its scenes, meter seeding and self-test |
-| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock, and the two views (switching, header keys, session and default view, following a restored session) |
+| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), and the two views (switching, header keys, session and default view, following a restored session) |
 
 Checks of a plugin's own UI stay in its `SelfTest.cpp`. CI runs every self-test on Linux (a plugin
 still on the generic editor has no snapshot tool, and CI skips the step for it). Inkcap's glass
-face is not a `PluginEditor` (it uses `EditorController`, `InlineDialog`, `KitLookAndFeel` and
-`SnapshotTool`), so its self-test checks presets, A/B, undo and the mix lock itself instead of
-calling `runEditorChecks`.
+face is not a `PluginEditor` (it uses `EditorController`, `InlineDialog`, `KitLookAndFeel`,
+`LockBadge` and `SnapshotTool`), so its self-test checks presets, A/B, undo and the mix lock
+itself instead of calling `runEditorChecks`.
 `testing/PortableRandom.h` gives seeded uniform and Gaussian test noise that is the same on every
 platform. The std distributions differ between libstdc++, libc++ and MSVC; this one follows
 libstdc++ draw for draw, so a test signal measured on Linux is the one Windows and macOS see. A

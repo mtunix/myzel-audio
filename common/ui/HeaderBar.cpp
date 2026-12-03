@@ -19,7 +19,7 @@ namespace
         deleteId,
         revealId,
         rescanId,
-        mixLockId,
+        mixLockId = HeaderBar::mixLockItemId,
         scaleBase = 20000       // + index into scales
     };
 }
@@ -419,7 +419,7 @@ void HeaderBar::saveCurrent()
     promptSaveAs();
 }
 
-void HeaderBar::showSettingsMenu()
+juce::PopupMenu HeaderBar::settingsMenu() const
 {
     const auto current = getScale != nullptr ? getScale() : 1.0f;
 
@@ -442,23 +442,30 @@ void HeaderBar::showSettingsMenu()
 
     menu.addSeparator();
     menu.addItem (-1, config.productName + " v" + config.version + " by Myzel Audio", false, false);
+    return menu;
+}
 
-    juce::Component::SafePointer<HeaderBar> safe (this);
-    menu.showMenuAsync (menuOptionsFor (settingsButton).withMinimumWidth (170), [safe] (int result)
+void HeaderBar::performSettingsItem (int itemId)
+{
+    if (itemId == mixLockId)
     {
-        if (safe == nullptr)
-            return;
+        presets.setMixLocked (! presets.isMixLocked());
+        return;
+    }
 
-        if (result == mixLockId)
-        {
-            safe->presets.setMixLocked (! safe->presets.isMixLocked());
-            return;
-        }
+    if (itemId < scaleBase || itemId >= scaleBase + (int) std::size (scales) || onScaleChosen == nullptr)
+        return;
 
-        if (result < scaleBase || result >= scaleBase + (int) std::size (scales) || safe->onScaleChosen == nullptr)
-            return;
+    onScaleChosen (scales[itemId - scaleBase]);
+}
 
-        safe->onScaleChosen (scales[result - scaleBase]);
+void HeaderBar::showSettingsMenu()
+{
+    juce::Component::SafePointer<HeaderBar> safe (this);
+    settingsMenu().showMenuAsync (menuOptionsFor (settingsButton).withMinimumWidth (170), [safe] (int result)
+    {
+        if (safe != nullptr)
+            safe->performSettingsItem (result);
     });
 }
 

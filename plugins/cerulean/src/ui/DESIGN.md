@@ -234,8 +234,14 @@ A live tail-display repaint costs about 0.3 ms.
 
 The ⚙ menu's **Lock Mix and Wet** (`PresetManager::setMixLocked`, saved in the session's UI state)
 makes preset loads and A/B leave Mix and Wet alone, and the unsaved-changes dot ignores them. A
-`LockBadge` (a 9 × 11 padlock, `legendDim` on the panel, `textDim` in the studio; the editor's,
-placed by each view) sits after the MIX legend in both views while it is on, with a tooltip saying where to turn it off.
+`LockBadge` (the editor's 9 × 11 padlock, placed by each view) sits after the MIX legend in both
+views: dim while the lock is off (`legendDim` at 55 % on the panel, `textDim` in the studio), lit
+while it is on (`legend`, `text`). A click, Space or Return toggles the lock, as the ⚙ entry does;
+the tooltip says the state and what a click does. It is a toggle button for screen readers and
+comes right after Mix in the focus order. Its 24 × 24 hit area is room no control takes: on the
+panel it hangs from just above the MIX legend (where the Mix knob stops taking the mouse) towards
+DUCK's key (which takes the mouse 4 px around its face); in the studio it is the empty stretch of
+Mix's name line and the gap above the row (`common/DESIGN.md`).
 
 ## Scaling
 

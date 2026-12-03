@@ -75,6 +75,9 @@ public:
     bool isSeedLocked() const;
     void setSeedLocked (bool);
 
+    bool isMixLocked() const;
+    void setMixLocked (bool);
+
     /** The preset's place in the list as the header prints it ("014"), empty when there is none. */
     juce::String presetNumber() const;
 

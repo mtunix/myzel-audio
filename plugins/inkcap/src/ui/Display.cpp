@@ -597,16 +597,11 @@ void Display::showMenu (juce::PopupMenu menu, juce::Component& target, int minim
 
 void Display::performMenuItem (int id)
 {
-    auto& pm = controller.getPresets();
-
     switch (id)
     {
         case matchItem:      controller.toggle (params::match); break;
         case bpmItem:        promptBpm(); break;
-        case mixLockItem:
-            pm.setMixLocked (! pm.isMixLocked());
-            controller.flash (pm.isMixLocked() ? "mix locked: presets keep it" : "mix unlocked");
-            break;
+        case mixLockItem:    controller.setMixLocked (! controller.isMixLocked()); break;
         case seedLockItem:   controller.setSeedLocked (! controller.isSeedLocked()); break;
         case seedCopyItem:   controller.copySeed(); break;
         case seedPasteItem:  controller.pasteSeedFromClipboard(); break;

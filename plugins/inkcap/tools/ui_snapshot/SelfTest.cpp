@@ -234,7 +234,8 @@ void checkSoftKeys (InkcapProcessor& p, InkcapEditor& editor)
     auto& pm = c.getPresets();
     d.performMenuItem (Display::mixLockItem);
     frames (editor, 1);
-    check (pm.isMixLocked() && editor.getStrip().getMix().isLocked(), "Lock Mix locks it, and the padlock shows at MIX");
+    auto& padlock = editor.getStrip().getMixLock();
+    check (pm.isMixLocked() && editor.getStrip().getMix().isLocked() && padlock.isLocked(), "Lock Mix locks it, and the padlock at MIX lights");
     check (menuItemTicked (d.settingsMenu(), Display::mixLockItem) == 1, "the menu ticks it");
     setParam (p, params::mix, 40.0f);
     pm.load (0);
@@ -242,6 +243,64 @@ void checkSoftKeys (InkcapProcessor& p, InkcapEditor& editor)
     d.performMenuItem (Display::mixLockItem);
     pm.load (0);
     check (! pm.isMixLocked() && near (valueOf (p, params::mix), 100.0f), "unlocked, the preset sets Mix again");
+
+    std::printf ("The padlock at MIX\n");
+    frames (editor, 1);
+    check (padlock.isVisible() && ! padlock.isLocked(), "it shows, dim, with the lock off");
+    check (padlock.getWidth() >= myzel::ui::LockBadge::hitSize && padlock.getHeight() >= myzel::ui::LockBadge::hitSize,
+           "its hit area is the kit's minimum");
+    auto valueText = [&padlock]
+    {
+        const auto handler = padlock.createAccessibilityHandler();
+        return handler->getValueInterface() != nullptr ? handler->getValueInterface()->getCurrentValueAsString() : juce::String();
+    };
+    check (padlock.createAccessibilityHandler()->getRole() == juce::AccessibilityRole::toggleButton && valueText() == "Off",
+           "an accessible toggle, its value Off");
+    {
+        const auto centre = padlock.getLocalBounds().getCentre().toFloat();
+        static_cast<juce::Component&> (padlock).mouseDown (makeEvent (padlock, centre, juce::ModifierKeys::leftButtonModifier));
+        static_cast<juce::Component&> (padlock).mouseUp (makeEvent (padlock, centre, {}));
+    }
+    check (pm.isMixLocked() && padlock.isLocked() && padlock.createAccessibilityHandler()->getCurrentState().isChecked(), "a click locks the mix and lights it");
+    check (menuItemTicked (d.settingsMenu(), Display::mixLockItem) == 1, "the menu ticks it");
+    d.performMenuItem (Display::mixLockItem);
+    frames (editor, 1);
+    check (! pm.isMixLocked() && ! padlock.isLocked(), "the menu unlocks it, and the padlock follows");
+    {
+        auto& strip = editor.getStrip();
+        auto& mix = strip.getMix();
+        const auto hit = padlock.getHitArea();
+        check (hit.getWidth() >= myzel::ui::LockBadge::hitSize && hit.getHeight() >= myzel::ui::LockBadge::hitSize,
+               "its hit area is the kit's minimum");
+
+        juce::Component* taken = nullptr;
+        for (auto y = hit.getY(); y < hit.getBottom() && taken == nullptr; ++y)
+            for (auto x = hit.getX(); x < hit.getRight() && taken == nullptr; ++x)
+                if (auto* under = strip.getComponentAt (juce::Point<int> (x, y)); under != &padlock)
+                    taken = under;
+        check (taken == nullptr, "every point of it is the padlock's, none Mix's or another control's");
+
+        padlock.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey));
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+        frames (editor, 1);
+        check (pm.isMixLocked() && padlock.isLocked() && valueText() == "On", "Space locks it, its value On");
+        padlock.keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+        frames (editor, 1);
+        check (! pm.isMixLocked() && ! padlock.isLocked(), "and Return unlocks it");
+
+        const auto traverser = mix.createKeyboardFocusTraverser();
+        check (traverser->getNextComponent (&mix) == &padlock && traverser->getNextComponent (&padlock) == &strip.getOutput(),
+               "Tab goes from Mix to the padlock, then to Output");
+
+        mix.openTextEntry();
+        check (! padlock.isVisible(), "it steps aside while Mix's text field is open (the field covers its hit area)");
+        frames (editor, 1);
+        check (! padlock.isVisible(), "and stays aside while the field is open");
+        mix.getEntry().commitForTest (juce::String (valueOf (p, params::mix)));
+        frames (editor, 1);
+        check (padlock.isVisible(), "it returns when the field closes");
+    }
 
     const auto matched = valueOf (p, params::match) > 0.5f;
     d.performMenuItem (Display::matchItem);

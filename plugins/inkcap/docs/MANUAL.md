@@ -203,7 +203,8 @@ out after you stop playing, up to 4.5 s for the largest Hall.
 
 - **MIX** (0–100 %): the blend of Inkcap's sound with your dry signal, linear. The dry is aligned
   to the wet, phase included, so a partial Mix never combs against Crush or Bits. With the mix
-  lock on (⚙), presets keep your Mix: handy on a send.
+  lock on, presets and A/B keep your Mix: handy on a send. The padlock after MIX shows it (dim
+  while off, dark while on); click it, or use Lock Mix in ⚙, to lock or unlock.
 - **OUT** (±24 dB): the output level.
 - **bypass** (soft key): fades to your dry signal over 20 ms, latency-aligned. It is a setting,
   not an undo step, and presets do not store it.

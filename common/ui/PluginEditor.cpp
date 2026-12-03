@@ -12,6 +12,57 @@ namespace
     {
         return juce::jlimit (metrics::minScale, metrics::maxScale, s);
     }
+
+    /** JUCE's order (Base), with the padlock moved to just after the view's Mix control. */
+    template <typename Base>
+    class MixLockOrder final : public juce::ComponentTraverser
+    {
+    public:
+        MixLockOrder (juce::Component& badgeIn, juce::Component* mixIn, juce::Component* (juce::Component::*findContainerIn)() const)
+            : badge (badgeIn), mix (mixIn), findContainer (findContainerIn)
+        {
+        }
+
+        juce::Component* getDefaultComponent (juce::Component* parent) override
+        {
+            const auto all = getAllComponents (parent);
+            return all.empty() ? nullptr : all.front();
+        }
+
+        juce::Component* getNextComponent (juce::Component* current) override     { return neighbour (current, 1); }
+        juce::Component* getPreviousComponent (juce::Component* current) override { return neighbour (current, -1); }
+
+        std::vector<juce::Component*> getAllComponents (juce::Component* parent) override
+        {
+            auto all = base.getAllComponents (parent);
+            auto badgeAt = std::find (all.begin(), all.end(), &badge);
+
+            if (badgeAt == all.end() || std::find (all.begin(), all.end(), mix) == all.end())
+                return all;
+
+            all.erase (badgeAt);
+            all.insert (std::next (std::find (all.begin(), all.end(), mix)), &badge);
+            return all;
+        }
+
+    private:
+        juce::Component* neighbour (juce::Component* current, int step)
+        {
+            const auto all = getAllComponents ((current->*findContainer)());
+            const auto at = std::find (all.begin(), all.end(), current);
+
+            if (at == all.end())
+                return nullptr;
+
+            const auto index = std::distance (all.begin(), at) + step;
+            return index >= 0 && index < (std::ptrdiff_t) all.size() ? all[(size_t) index] : nullptr;
+        }
+
+        Base base;
+        juce::Component& badge;
+        juce::Component* mix;
+        juce::Component* (juce::Component::*findContainer)() const;
+    };
 }
 
 PluginEditor::PluginEditor (juce::AudioProcessor& p, std::unique_ptr<EditorController> c, int width,
@@ -41,7 +92,15 @@ PluginEditor::PluginEditor (juce::AudioProcessor& p, std::unique_ptr<EditorContr
             setView (m);
     };
 
-    mixLockBadge.setTooltip (headerConfig.mixLockTooltip);
+    mixLockBadge.setTooltips (headerConfig.mixLockOffTooltip, headerConfig.mixLockOnTooltip);
+    mixLockBadge.onClick = [this]
+    {
+        auto& presets = controller->getPresets();
+        presets.setMixLocked (! presets.isMixLocked());
+    };
+
+    // Screen readers ask the editor for its children, so they get the padlock's place after Mix too.
+    setFocusContainerType (FocusContainerType::focusContainer);
 
     // Keyboard order: the header and the dialog before the view's controls.
     header.setExplicitFocusOrder (1);
@@ -112,13 +171,38 @@ void PluginEditor::updateMixLockBadge()
     if (view == nullptr)
         return;
 
-    const auto anchor = view->getMixLockAnchor();
-    mixLockBadge.setInk (view->getMode() == ViewMode::studio ? Theme::studio().textDim : Theme::palette().legendDim);
+    const auto placement = view->getMixLockPlacement();
+    const auto& presets = controller->getPresets();
 
-    if (anchor.has_value())
-        mixLockBadge.setBounds (juce::Rectangle<int> (LockBadge::width, LockBadge::height).withCentre (*anchor));
+    if (view->getMode() == ViewMode::studio)
+        mixLockBadge.setInks ({ Theme::studio().textDim, Theme::studio().text, Theme::studio().accent });
+    else
+        mixLockBadge.setInks ({ Theme::palette().legendDim, Theme::palette().legend, Theme::palette().focus });
 
-    mixLockBadge.setVisible (anchor.has_value() && controller->getPresets().isMixLocked());
+    if (placement.has_value())
+        mixLockBadge.place (placement->glyphCentre, placement->hitArea);
+
+    mixLockBadge.setLocked (presets.isMixLocked());
+    mixLockBadge.setVisible (placement.has_value() && presets.canLockMix());
+}
+
+juce::Component* PluginEditor::mixControl() const
+{
+    if (view == nullptr)
+        return nullptr;
+
+    const auto placement = view->getMixLockPlacement();
+    return placement.has_value() ? placement->mix : nullptr;
+}
+
+std::unique_ptr<juce::ComponentTraverser> PluginEditor::createKeyboardFocusTraverser()
+{
+    return std::make_unique<MixLockOrder<juce::KeyboardFocusTraverser>> (mixLockBadge, mixControl(), &juce::Component::findKeyboardFocusContainer);
+}
+
+std::unique_ptr<juce::ComponentTraverser> PluginEditor::createFocusTraverser()
+{
+    return std::make_unique<MixLockOrder<juce::FocusTraverser>> (mixLockBadge, mixControl(), &juce::Component::findFocusContainer);
 }
 
 void PluginEditor::applyBaseSize (float newScale)

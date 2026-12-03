@@ -219,6 +219,17 @@ void InkcapController::setSeedLocked (bool shouldLock)
     flash (shouldLock ? "seed locked: presets keep it" : "seed unlocked: presets bring their own");
 }
 
+bool InkcapController::isMixLocked() const
+{
+    return processor.getPresets().isMixLocked();
+}
+
+void InkcapController::setMixLocked (bool shouldLock)
+{
+    getPresets().setMixLocked (shouldLock);
+    flash (shouldLock ? "mix locked: presets keep it" : "mix unlocked");
+}
+
 juce::String InkcapController::presetNumber() const
 {
     const auto index = processor.getPresets().getCurrentIndex();

@@ -97,6 +97,11 @@ Mulberry's additions:
 - **Machine keys** are a radio group; a change is one undo step.
 - **Pattern steps** are edited in the echo map: drag a step's bar up or down (one gesture per
   drag), double-click resets it to 100 %.
+- **The padlock after MIX** (both views, the editor's `LockBadge`): the mix lock (Mix and Wet),
+  dim while off, lit while on; a click, Space or Return toggles it, as the ⚙ entry does. It comes
+  right after Mix in the focus order; its 24 × 24 hit area hangs from just above the MIX legend
+  towards DUCK on the panel, and is the empty stretch of Mix's name line in the studio
+  (`common/DESIGN.md`).
 
 ## Echo map
 

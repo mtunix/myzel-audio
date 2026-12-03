@@ -78,6 +78,13 @@ public:
     /** Where the bar is drawn (local). */
     juce::Rectangle<float> barArea() const;
 
+    /**
+        The empty stretch of a row's name line, between the name and the value (parent
+        coordinates). The row takes no mouse there: it is room for the view (Mix's padlock).
+    */
+    juce::Rectangle<int> getNameLineGap() const;
+    bool hitTest (int x, int y) override;
+
     void paint (juce::Graphics& g) override;
     void resized() override;
 

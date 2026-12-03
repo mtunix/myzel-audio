@@ -5,7 +5,8 @@ grey appliance with one dark glass display and a thin strip of physical keys (PL
 glass face*, *Settled* 3, 4 and 9). Everything is drawn in code in `src/ui`; the bundled assets
 are JetBrains Mono (`assets/fonts`, SIL OFL 1.1, `OFL.txt`) and the kit's Inter. Read
 `common/DESIGN.md` first: Inkcap borrows the kit's `EditorController`, `InlineDialog` and
-`KitLookAndFeel` (menus, tooltips, text fields) and changes nothing in `common/ui/`.
+`KitLookAndFeel` (menus, tooltips, text fields) and the mix lock's `LockBadge`, and changes
+nothing in `common/ui/`.
 
 The design follows the chosen mock (*M4 · Glass face*, 960 × 600 artboard; the face is its inner
 928 × 568) to the pixel on the main page; the module page and the preset browser are designed
@@ -126,7 +127,15 @@ parameter's own parser reads it, and text it does not understand changes nothing
 - **Module keys:** click or Space switches the module; the LED breathes with its activity.
 - **MIX, OUT:** vertical drag (200 px full range), wheel, arrows, double-click for the default,
   right-click or Alt-click to type. While hovered or turned, the read-out takes the seed line's
-  place. A padlock follows MIX while the mix lock is on.
+  place. They take the mouse on the knob (and its focus ring) and on their label, not on the
+  item's spare width.
+- **The padlock after MIX** (the kit's `LockBadge`, a 7 × 9 glyph 3 px after the label): the mix
+  lock, `inkDim` at 55 % while off, `ink` while on, the `focusOnBody` ring. A click, Space, Return
+  or a screen reader's toggle flips the lock, as the ⚙ entry does (with the same message on the
+  seed line). Its 24 × 24 hit area starts where MIX's label stops taking the mouse and runs
+  right, below the knobs, clear of Mix and OUT. Mix's text field opens over that room, so the
+  padlock steps aside while the field is open. In the strip's Tab order it comes right after Mix
+  (the strip's controls go left to right).
 - **Lock** (latching, LED) keeps the seed through presets and A/B; **Reroll** draws a new seed.
 - **Soft keys:** *presets* (lit while the browser is open), *a/b* (switches; the active letter is
   amber; right-click copies the slot in use to the other), *undo* (dimmed with nothing to undo;
@@ -155,7 +164,7 @@ parameter's own parser reads it, and text it does not understand changes nothing
 | Every module off | the puck and lit wear dots go grey: the macros still move, nothing wears |
 | Bypass | *bypass* in caution, the pad dimmed to 40 % with *bypassed* (caution) at its top right |
 | Preset modified | a 5 px amber dot after its name; ` *` in the browser |
-| Mix lock, seed Lock | padlock after MIX; Lock pressed with its LED; padlock on the seed line |
+| Mix lock, seed Lock | padlock after MIX in `ink` (`inkDim` at 55 % while off); Lock pressed with its LED; padlock on the seed line |
 | Hover | rows and control rows on `rowHover`; soft key hairline brightens |
 | Keyboard focus | amber ring (1 px) or hairline (2 px) in the display; `focusOnBody` ring on the body |
 | Disabled | soft keys in `textFaint` with a `line` hairline |
@@ -193,8 +202,8 @@ the open module page, -1 for the module list; `UiState.h`). The browser being op
 
 The pad is a group with two sliders, *Damage* and *Chaos*. Module rows are buttons (press: the
 page; toggle: On) whose description reads "glitch, skip, amount 62 %, on". Control rows and the
-knobs are sliders with the parameter's read-out; switch rows, type tabs, the on key, module keys
-and Lock are toggle buttons that report their state. The seed line and the preset name are
+knobs are sliders with the parameter's read-out; switch rows, type tabs, the on key, module keys,
+Lock and the mix lock's padlock are toggle buttons that report their state. The seed line and the preset name are
 buttons; the browser's list is a `ListBox`.
 
 ## Snapshot tool and self-test
@@ -211,7 +220,8 @@ factory preset Thrift Store Find, so the header names a preset that ships, marke
 a user reaches them: the window size (menu, limits, stored and restored); the pad (drag and its
 gestures, one undo step, Shift, double-click, click to move, the edges, keys, the rings,
 the two accessible sliders); presets, A/B, undo, Bypass outside the undo history, the mix lock
-and Match from the ⚙ menu, the tempo dialog; the seed (copy, paste a code and a word, empty
+from the ⚙ menu and from the padlock (in step with each other; click, Space, Return, its value,
+its hit area free of every other control, Tab after Mix, aside while Mix's text field is open), Match from the ⚙ menu, the tempo dialog; the seed (copy, paste a code and a word, empty
 text, undo and redo, Ctrl/Cmd+C and +V, a typed word, Reroll, the history, Lock across preset
 loads); module rows, pages, tabs, typed and dragged rows, the stepped rate, the switch row, the
 event view against `eventAt`; the strip's keys and knobs; the wear matrix; the browser (save

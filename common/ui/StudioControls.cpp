@@ -231,6 +231,23 @@ juce::Rectangle<float> StudioSlider::valueArea() const
     return { (float) getWidth() * 0.4f, 0.0f, (float) getWidth() * 0.6f, 18.0f };
 }
 
+juce::Rectangle<int> StudioSlider::getNameLineGap() const
+{
+    if (look == Look::hero)
+        return {};
+
+    const auto labelX = badge.isNotEmpty() ? 19.0f : 0.0f;
+    const auto nameFont = drawing::tracked (fonts->legend (studio::labelSize), studio::labelTracking);
+    const auto left = (int) std::ceil (labelX + juce::GlyphArrangement::getStringWidth (nameFont, label) + 2.0f);
+    const auto right = (int) std::floor (valueArea().getX()) - 2;   // the text field reaches 2 px past the value
+    return right > left ? juce::Rectangle<int> (left, 0, right - left, 18) + getPosition() : juce::Rectangle<int>();
+}
+
+bool StudioSlider::hitTest (int x, int y)
+{
+    return ! getNameLineGap().contains (getPosition() + juce::Point<int> (x, y));
+}
+
 void StudioSlider::resized()
 {
     if (textEntry != nullptr)

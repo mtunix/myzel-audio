@@ -39,7 +39,7 @@ public:
     ViewMode getMode() const noexcept override { return ViewMode::studio; }
     int getBaseHeight() const noexcept override { return metrics::baseHeight; }
     void animateFrame (float dt) override;
-    std::optional<juce::Point<int>> getMixLockAnchor() const override { return mixLockAnchor; }
+    std::optional<MixLockPlacement> getMixLockPlacement() const override { return mixLock; }
 
     // Test hooks.
     /** The slider that currently edits a parameter (follows rebinding: Pre-delay note, Echo note). */
@@ -68,7 +68,7 @@ private:
 
     StudioTail tail;
     StudioMeters meters;
-    juce::Point<int> mixLockAnchor;
+    std::optional<MixLockPlacement> mixLock;
 
     std::array<std::unique_ptr<SelectorRow>, numAlgorithms> algorithmRows;
     std::unique_ptr<juce::ParameterAttachment> algorithmAttachment;

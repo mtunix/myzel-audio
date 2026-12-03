@@ -1,5 +1,6 @@
 #include "ui/StudioPanel.h"
 
+#include "common/ui/LockBadge.h"
 #include "dsp/NoteValues.h"
 #include "plugin/PluginProcessor.h"
 
@@ -212,7 +213,11 @@ StudioPanel::StudioPanel (PanelController& c)
 
     const auto labelFont = drawing::tracked (fonts->legend (studio::labelSize), studio::labelTracking);
     const auto row = studio::outputRow (0);
-    mixLockAnchor = { juce::roundToInt (row.getX() + juce::GlyphArrangement::getStringWidth (labelFont, "MIX") + 10.0f), juce::roundToInt (row.getY() + 8.5f) };
+    const auto glyph = juce::Point<int> (juce::roundToInt (row.getX() + juce::GlyphArrangement::getStringWidth (labelFont, "MIX") + 10.0f), juce::roundToInt (row.getY() + 8.5f));
+    // Its hit area is the empty stretch of Mix's name line and the gap above the row.
+    auto* mix = findSlider (params::mix);
+    const auto gap = mix->getNameLineGap();
+    mixLock = MixLockPlacement { glyph, { gap.getX(), gap.getBottom() - LockBadge::hitSize, LockBadge::hitSize, LockBadge::hitSize }, mix };
 
     updateMeanings();
     graph.setShape (controller.currentShape());

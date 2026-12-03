@@ -107,7 +107,9 @@ Loading a preset or switching A/B behaves like changing algorithm: the old sound
 **Lock Mix and Wet** (in the ⚙ menu): loading a preset or switching A/B then leaves **Mix** and
 **Wet** where they are. Use it on a send (Wet on, Mix at 100 %), where a preset would otherwise
 bring the dry back, or when you have set the balance for a song and only want to change the
-sound. A small padlock next to MIX shows that it is on. The lock is saved with the session.
+sound. The small padlock next to MIX shows it, dim while the lock is off and lit while it is on;
+click it (or Tab to it, right after MIX, and press Space) to lock or unlock, as the ⚙ entry does.
+The lock is saved with the session.
 
 ### Advanced deck
 

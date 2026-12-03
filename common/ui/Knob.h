@@ -77,6 +77,13 @@ public:
     /** The printed title, in parent coordinates. */
     juce::Point<float> getLegendAnchor() const;
 
+    /**
+        Where the knob takes the mouse, in parent coordinates: its bounds down to just above its
+        printed title. The title's row is the panel's (the mix lock's padlock sits after MIX).
+    */
+    juce::Rectangle<int> getHitBounds() const;
+    bool hitTest (int x, int y) override;
+
     /** Where a large knob's value read-out goes (above the knob), in parent coordinates. */
     juce::Point<float> getValueAnchor() const;
 

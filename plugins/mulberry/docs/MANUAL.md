@@ -120,7 +120,8 @@ copies the current setting to the other slot), undo and redo, the view switch (*
 Loading a preset or switching A/B behaves like changing machine: the old echoes ring out.
 
 **Lock Mix and Wet** (⚙ menu): loading a preset or switching A/B then leaves Mix and Wet where
-they are. A small padlock next to MIX shows it.
+they are. The small padlock next to MIX shows it, dim while off and lit while on; click it to lock
+or unlock, as the ⚙ entry does.
 
 ### Advanced deck
 

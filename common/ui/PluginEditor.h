@@ -42,6 +42,7 @@ public:
     EditorController& getController() noexcept { return *controller; }
     HeaderBar& getHeader() noexcept { return header; }
     InlineDialog& getDialog() noexcept { return dialog; }
+    LockBadge& getMixLockBadge() noexcept { return mixLockBadge; }
 
     /** One frame of the frame clock (called on vblank; the snapshot tool drives it directly). */
     void animateFrame (double timeSeconds);
@@ -49,7 +50,12 @@ public:
     void paint (juce::Graphics& g) override;
     void resized() override;
 
+    /** JUCE's focus order, with the mix-lock padlock right after the view's Mix control. */
+    std::unique_ptr<juce::ComponentTraverser> createKeyboardFocusTraverser() override;
+    std::unique_ptr<juce::ComponentTraverser> createFocusTraverser() override;
+
 private:
+    juce::Component* mixControl() const;
     void showView (ViewMode mode);
     void applyBaseSize (float newScale);
     void updateMixLockBadge();

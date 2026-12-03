@@ -21,7 +21,7 @@ struct HeaderConfig
     juce::String bypassedText, activeText;      // the bypass state, for screen readers
     juce::String settingsTooltip = "Settings: mix lock, window size";
     juce::String mixLockLabel = "Lock Mix";
-    juce::String mixLockTooltip;        // on the padlock after Mix while the lock is on
+    juce::String mixLockOffTooltip, mixLockOnTooltip;   // on the padlock after Mix, per state
     bool hasViews = false;              // show the PANEL | STUDIO switch
 
     /** Adds the plugin's own entries at the top of the settings menu. Each item carries its own
@@ -50,6 +50,11 @@ public:
 
     std::function<void (float)> onScaleChosen;
     std::function<float()> getScale;
+
+    /** The settings menu as ⚙ shows it, and what choosing one of its items does. */
+    juce::PopupMenu settingsMenu() const;
+    void performSettingsItem (int itemId);
+    static constexpr int mixLockItemId = 10006;
 
     // Test hooks.
     HeaderButton& getBypassButton() noexcept { return bypassButton; }

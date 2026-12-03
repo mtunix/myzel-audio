@@ -146,6 +146,18 @@ juce::Point<float> Knob::getLegendAnchor() const
     return getBounds().toFloat().getCentre().translated (0.0f, defaultLegendOffset (style));
 }
 
+juce::Rectangle<int> Knob::getHitBounds() const
+{
+    // Half the title's type size and 2 px clear the caps of a title centred on the anchor.
+    const auto titleTop = centre().y + defaultLegendOffset (style) - (metrics::legendSize * 0.5f + 2.0f);
+    return getBounds().withHeight (juce::jlimit (0, getHeight(), (int) std::floor (titleTop)));
+}
+
+bool Knob::hitTest (int x, int y)
+{
+    return getHitBounds().contains (getPosition() + juce::Point<int> (x, y));
+}
+
 juce::Point<float> Knob::getValueAnchor() const
 {
     // Just above the knob, over the top scale mark.

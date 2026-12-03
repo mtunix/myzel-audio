@@ -20,11 +20,18 @@ own JUCE configuration, exactly like its own sources, so JUCE is never linked tw
 | `MyzelPlugin` | `plugin/`: undo, presets, A/B, UI state keys, session state |
 | `MyzelUiAssets` | the Inter typeface (SIL OFL 1.1, `ui/assets/fonts/OFL.txt`) |
 | `MyzelUi` | `ui/`: theme, widgets, header, two-view editor, studio controls |
+| `MyzelStandalone` | `standalone/`: the Standalone app, linked into each `<Name>_Standalone` only |
 
 `cmake/MyzelPlugin.cmake` defines `myzel_add_plugin()`, which turns a `plugins/<name>/`
 folder into `<Name>JuceConfig`, `<Name>Dsp`, `<Name>Shared` and the plugin (VST3, LV2, CLAP,
 Standalone) with the vendor IDs from the root `CMakeLists.txt`, and adds its `tools/` and
-`tests/`. A plugin's `CMakeLists.txt` is its `project()` plus one call. `GENERIC_EDITOR` builds a
+`tests/`. A plugin's `CMakeLists.txt` is its `project()` plus one call. Its `TYPE` (Reverb, Delay, …) goes
+into JUCE's `PLUGIN_NAME` only, so hosts list "Cerulean Reverb" while `PRODUCT_NAME` stays
+"Cerulean": bundle and file names, plugin codes, CLAP IDs, LV2 URIs, bundle IDs, the JACK and
+ALSA MIDI client names and the Standalone's settings file (`MyzelStandalone`, JUCE's app with
+`MYZEL_PRODUCT_NAME` for the file and the full name for the window) keep the short name. Code that
+needs the plugin's name for a path or a tag spells the short name out (`PresetFormat::pluginName`,
+`getName()`) and never reads `JucePlugin_Name`. `GENERIC_EDITOR` builds a
 plugin on JUCE's generic editor without `MyzelUi`, for a scaffold that has no `ui/Theme.cpp` yet
 (Viridian until M4).
 

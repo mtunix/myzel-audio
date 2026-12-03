@@ -128,7 +128,8 @@ for id in $ids; do
     blurb="$(myzel_plugin_blurb "$id")"
     version="$(myzel_stage_version "$stage" "$id")"
     formats="$(myzel_mac_stage_formats "$stage" "$id")"
-    xname="$(xml_escape "$name")"
+    plugin_title="$(myzel_stage_title "$stage" "$id")"
+    xtitle="$(xml_escape "$plugin_title")"
     xversion="$(xml_escape "$version")"
 
     for format in $formats; do
@@ -147,13 +148,13 @@ for id in $ids; do
             *) titles="${titles:+$titles, }$format" ;;
         esac
     done
-    printf '<li><b>%s</b> %s: %s (%s)</li>\n' "$xname" "$xversion" "$(xml_escape "$blurb")" \
+    printf '<li><b>%s</b> %s: %s (%s)</li>\n' "$xtitle" "$xversion" "$(xml_escape "$blurb")" \
         "$(xml_escape "$titles")" >> "$frag/PLUGIN_LIST_HTML"
     printf '%s\t%s\n' "$id" "$name" >> "$frag/MYZEL_PLUGINS"
 
     install_outline="$install_outline            <line choice=\"install.$id\">$nl"
-    install_choices="$install_choices    <choice id=\"install.$id\" title=\"$xname $xversion\"
-        description=\"$(xml_escape "$(sentence "$blurb")") This installer carries $xname $xversion. It is ticked when $xname is missing on this Mac or an older or unknown version is installed, and unticked when $xversion or newer is already there; ticking it then reinstalls or downgrades. Open the row to choose formats.\"
+    install_choices="$install_choices    <choice id=\"install.$id\" title=\"$xtitle $xversion\"
+        description=\"$(xml_escape "$(sentence "$blurb")") This installer carries $xtitle $xversion. It is ticked when $xtitle is missing on this Mac or an older or unknown version is installed, and unticked when $xversion or newer is already there; ticking it then reinstalls or downgrades. Open the row to choose formats.\"
         start_selected=\"myzelDefault('$id')\" enabled=\"myzelInstallEnabled('$id')\"/>$nl"
 
     for format in $formats; do
@@ -163,7 +164,7 @@ for id in $ids; do
         title="$(xml_escape "$(myzel_mac_title "$format")")"
         install_outline="$install_outline                <line choice=\"install.$id.$key\"/>$nl"
         install_choices="$install_choices    <choice id=\"install.$id.$key\" title=\"$title\"
-        description=\"$xname as $title, in $(xml_escape "$dir"). Any copy already there is replaced.\"
+        description=\"$xtitle as $title, in $(xml_escape "$dir"). Any copy already there is replaced.\"
         start_selected=\"myzelDefault('$id')\" selected=\"myzelInstallSelected('$id', '$key')\" enabled=\"myzelInstallEnabled('$id')\">
         <pkg-ref id=\"$receipt_prefix.$id.$key\"/>
     </choice>$nl"
@@ -178,8 +179,8 @@ for id in $ids; do
     install_outline="$install_outline            </line>$nl"
 
     remove_outline="$remove_outline            <line choice=\"remove.$id\"/>$nl"
-    remove_choices="$remove_choices    <choice id=\"remove.$id\" title=\"Remove $xname\"
-        description=\"Deletes $xname from this Mac in every format and forgets its receipts. Presets and settings stay. Ticking it unticks $xname under Install or update.\"
+    remove_choices="$remove_choices    <choice id=\"remove.$id\" title=\"Remove $xtitle\"
+        description=\"Deletes $xtitle from this Mac in every format and forgets its receipts. Presets and settings stay. Ticking it unticks $xtitle under Install or update.\"
         start_selected=\"false\" selected=\"myzelRemoveSelected('$id')\" visible=\"myzelInstalled('$id')\">
         <pkg-ref id=\"$receipt_prefix.$id.remove\"/>
     </choice>$nl"

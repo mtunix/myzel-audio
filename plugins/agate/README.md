@@ -1,4 +1,4 @@
-# Agate
+# Agate Sampler
 
 A sampler by **Myzel Audio**. Drop one sound and play it, slice it or loop it; drop a folder and
 Agate maps it across the keys, finds each file's pitch, stacks the velocity layers by loudness and

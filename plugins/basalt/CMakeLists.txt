@@ -12,6 +12,7 @@ project(Basalt VERSION 0.1.0 LANGUAGES C CXX)
 # GENERIC_EDITOR until Basalt has its workbench editor (PLAN.md, M4). Code Bslt is provisional
 # until the name screen and frozen in M0 after it (PLAN.md, Plugin metadata).
 myzel_add_plugin(Basalt
+    TYPE Compressor
     CODE Bslt
     VST3_CATEGORIES Fx Dynamics
     CLAP_FEATURES audio-effect compressor mono stereo

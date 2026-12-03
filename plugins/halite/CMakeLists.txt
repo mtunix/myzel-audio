@@ -14,6 +14,7 @@
 project(Halite VERSION 0.1.0 LANGUAGES C CXX)
 
 myzel_add_plugin(Halite
+    TYPE De-Esser
     CODE Hlte
     VST3_CATEGORIES Fx Dynamics
     CLAP_FEATURES audio-effect de-esser mono stereo

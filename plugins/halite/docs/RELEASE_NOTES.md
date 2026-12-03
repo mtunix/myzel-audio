@@ -12,6 +12,8 @@
   display's history and Learn are untouched.
 - **Harsh in the totals:** while Harsh is on, the events sidebar's totals add its average and
   largest cut over the same minute.
+- **Halite De-Esser** is the name hosts now list it under. File names and paths stay Halite:
+  presets and sessions load as before.
 
 ## 0.1.0: the first release
 

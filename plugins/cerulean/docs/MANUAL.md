@@ -1,4 +1,4 @@
-# Cerulean manual
+# Cerulean Reverb manual
 
 Cerulean is a reverb you play through. Pick one of ten algorithms, set how long it rings with
 **Decay**, and shape it with a handful of knobs. Everything sounds musical at any setting, nothing
@@ -6,7 +6,7 @@ clicks while you move it, and when you change sounds the old one rings out, like
 
 ![Cerulean](screenshots/01-default.png)
 
-To install it, use the Myzel Audio installer for your system: [Installing](../../../README.md#installing).
+To install it, use the Myzel Audio installer for your system: [Installing](../../../README.md#installing). Your host lists it as **Cerulean Reverb**.
 
 ## Quick start
 

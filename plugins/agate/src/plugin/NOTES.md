@@ -51,6 +51,7 @@ from:
 |---|---|---|
 | Code | `Agte` (provisional until the name screen, `PLAN.md` *Open* 1) | `plugins/agate/CMakeLists.txt` |
 | Type | `myzel_add_plugin(… INSTRUMENT)`: `IS_SYNTH TRUE`, `NEEDS_MIDI_INPUT TRUE` | `cmake/MyzelPlugin.cmake` |
+| Name in hosts | "Agate Sampler" (`TYPE Sampler`: JUCE's `PLUGIN_NAME`); `PRODUCT_NAME`, file names, the CLAP ID, the LV2 URI, the Standalone's JACK and ALSA MIDI clients and every path stay "Agate" | measured: `moduleinfo.json` "Name", the CLAP descriptor, `dsp.ttl` `doap:name`, the Standalone's ALSA sequencer client |
 | VST3 | `Instrument|Sampler` | measured: `moduleinfo.json` "Sub Categories": Instrument, Sampler |
 | CLAP | `instrument sampler stereo`, all three defined in CLAP 1.2.7 `plugin-features.h` | measured: the probe reads `features: instrument sampler stereo` |
 | LV2 | `lv2:InstrumentPlugin`; the input atom port supports `midi:MidiEvent`, `patch:Message`, `time:Position` | measured: `dsp.ttl` |

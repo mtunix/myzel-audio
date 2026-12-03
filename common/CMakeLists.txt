@@ -16,6 +16,12 @@ add_library(MyzelPlugin INTERFACE)
 target_sources(MyzelPlugin INTERFACE ${MYZEL_PLUGIN_SOURCES})
 target_link_libraries(MyzelPlugin INTERFACE MyzelCommon juce::juce_audio_processors)
 
+# The Standalone app (each plugin's <Name>_Standalone only): JUCE's, with the settings file kept
+# under the short name while the window shows the full one.
+add_library(MyzelStandalone INTERFACE)
+target_sources(MyzelStandalone INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/standalone/StandaloneApp.cpp)
+target_compile_definitions(MyzelStandalone INTERFACE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
+
 # The bundled Inter typeface (SIL OFL 1.1, see ui/assets/fonts/OFL.txt). Everything else in
 # the UI is drawn procedurally.
 juce_add_binary_data(MyzelUiAssets

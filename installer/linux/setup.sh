@@ -229,21 +229,23 @@ ver_cmp()
     fi
 }
 
-# What this payload carries, from plugins.list: id, name, version, formats, blurb.
+# What this payload carries, from plugins.list: id, name, version, formats, blurb, title. The name
+# makes every path; the title ("<Name> <Type>", as hosts show it) is only displayed.
 declare -a ids=()
-declare -A pname=() pver=() pfmts=() pblurb=()
+declare -A pname=() pver=() pfmts=() pblurb=() ptitle=()
 
 load_catalog()
 {
-    local id name ver fmts blurb
+    local id name ver fmts blurb title
     [ -n "$payload" ] || return 0
-    while IFS=$'\t' read -r id name ver fmts blurb; do
+    while IFS=$'\t' read -r id name ver fmts blurb title; do
         [ -n "$id" ] || continue
         ids+=("$id")
         pname[$id]="$name"
         pver[$id]="$ver"
         pfmts[$id]="${fmts//,/ }"
         pblurb[$id]="$blurb"
+        ptitle[$id]="${title:-$name}"
     done < "$payload/plugins.list"
     return 0
 }
@@ -671,7 +673,7 @@ EOF
     cat > "$tmp" <<EOF
 [Desktop Entry]
 Type=Application
-Name=$name
+Name=${ptitle[$id]:-$name}
 GenericName=Audio plugin
 Comment=${pblurb[$id]}
 Exec="$quoted"
@@ -959,7 +961,7 @@ apply_plan()
 welcome_text()
 {
     local id names=""
-    for id in "${ids[@]}"; do names="${names:+$names, }${pname[$id]}"; done
+    for id in "${ids[@]}"; do names="${names:+$names, }${ptitle[$id]}"; done
     printf 'Myzel Audio %s\n\nPlugins in this installer: %s.\n\nFree software under the GNU Affero General Public License, version 3 (AGPLv3), with no warranty. Source: github.com/mtunix/myzel-audio' "$suite" "$names"
 }
 
@@ -1005,12 +1007,12 @@ interactive()
         if [ -n "${found[$other:$id]:-}" ]; then
             detail="$detail · also installed $(scope_label "$other"): a host may load either copy"
         fi
-        items+=("i:$id" "$state" "Install or update" "${pname[$id]} ${pver[$id]}: ${pblurb[$id]}" "$detail")
+        items+=("i:$id" "$state" "Install or update" "${ptitle[$id]} ${pver[$id]}: ${pblurb[$id]}" "$detail")
     done
     for s in "$scope" "$other"; do
         for id in ${found_list[$s]}; do
             k="$s:$id"
-            label="${fname[$k]} $(found_text "$s" "$id" | sed 's/^installed //')"
+            label="${ptitle[$id]:-${fname[$k]}} $(found_text "$s" "$id" | sed 's/^installed //')"
             detail="$(scope_label "$s"): $(formats_text "${ffmts[$k]}")"
             if [ -n "${found[$(other_scope "$s"):$id]:-}" ]; then detail="$detail · also installed $(scope_label "$(other_scope "$s")")"; fi
             items+=("r:$k" off "Remove" "$label" "$detail")

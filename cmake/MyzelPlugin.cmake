@@ -1,4 +1,5 @@
 # myzel_add_plugin(<Name>
+#     TYPE <type>                         # hosts show "<Name> <type>", e.g. Cerulean Reverb
 #     CODE <four characters>              # PLUGIN_CODE: never change it, hosts identify the plugin by it
 #     VST3_CATEGORIES <categories...>
 #     CLAP_FEATURES <features...>
@@ -14,6 +15,10 @@
 # AU as aumu (an effect is aufx). CLAP takes its type from CLAP_FEATURES, which for an instrument
 # start with `instrument`. Extra output buses are the processor's (BusesProperties), not the CMake's.
 #
+# TYPE goes into PLUGIN_NAME, the name hosts show ("<Name> <type>"); <Name> stays PRODUCT_NAME, so file
+# names, IDs, the JACK and ALSA MIDI clients and the Standalone's settings file keep it. tools/stage.sh
+# records PLUGIN_NAME from the built VST3 for the installers' display names.
+#
 # Called from a plugin's CMakeLists.txt after its project(), which sets the name and version.
 # Creates, for a plugin in plugins/<name>/:
 #   <Name>JuceConfig  compile settings, with <NAME>_VERSION_STRING
@@ -24,7 +29,11 @@
 #                     root CMakeLists.txt
 # and adds tools/ and tests/ when MYZEL_BUILD_TOOLS / MYZEL_BUILD_TESTS ask for them.
 function(myzel_add_plugin name)
-    cmake_parse_arguments (ARG "GENERIC_EDITOR;INSTRUMENT" "CODE;LV2_CLASS" "VST3_CATEGORIES;CLAP_FEATURES;DSP_SOURCES;DSP_LIBRARIES;DSP_DEFINITIONS" ${ARGN})
+    cmake_parse_arguments (ARG "GENERIC_EDITOR;INSTRUMENT" "TYPE;CODE;LV2_CLASS" "VST3_CATEGORIES;CLAP_FEATURES;DSP_SOURCES;DSP_LIBRARIES;DSP_DEFINITIONS" ${ARGN})
+    if(NOT ARG_TYPE)
+        message(FATAL_ERROR "myzel_add_plugin(${name}): TYPE is required (hosts show \"${name} <type>\")")
+    endif()
+
     string(TOUPPER "${name}" upper)
     string(TOLOWER "${name}" lower)
     set(dir ${CMAKE_CURRENT_SOURCE_DIR})
@@ -77,6 +86,7 @@ function(myzel_add_plugin name)
 
     juce_add_plugin(${name}
         PRODUCT_NAME "${name}"
+        PLUGIN_NAME "${name} ${ARG_TYPE}"
         COMPANY_NAME "${MYZEL_COMPANY_NAME}"
         BUNDLE_ID "${MYZEL_ID_PREFIX}.${lower}"
         PLUGIN_MANUFACTURER_CODE ${MYZEL_MANUFACTURER_CODE}
@@ -94,6 +104,16 @@ function(myzel_add_plugin name)
 
     target_sources(${name} PRIVATE ${dir}/src/plugin/PluginEntry.cpp)
     target_link_libraries(${name} PRIVATE ${name}Shared)
+
+    # JUCE would name the JACK client, the ALSA MIDI client and the Standalone's settings file after
+    # PLUGIN_NAME; they keep the short name, so patchbay and MIDI connections and the Standalone's
+    # audio setup and last state survive. JUCE writes `return JUCE_ALSA_MIDI_NAME` with no semicolon.
+    target_compile_definitions(${name} PRIVATE JUCE_JACK_CLIENT_NAME="${name}")
+    if(UNIX AND NOT APPLE)
+        target_compile_definitions(${name} PRIVATE "JUCE_ALSA_MIDI_NAME=\"${name}\"\;")
+    endif()
+    target_link_libraries(${name}_Standalone PRIVATE MyzelStandalone)
+    target_compile_definitions(${name}_Standalone PRIVATE MYZEL_PRODUCT_NAME="${name}")
 
     clap_juce_extensions_plugin(TARGET ${name}
         CLAP_ID "${MYZEL_ID_PREFIX}.${lower}"

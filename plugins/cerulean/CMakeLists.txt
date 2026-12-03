@@ -17,6 +17,7 @@ if(CERULEAN_ONLY_HALL)
 endif()
 
 myzel_add_plugin(Cerulean
+    TYPE Reverb
     CODE Crln
     VST3_CATEGORIES Fx Reverb
     CLAP_FEATURES audio-effect reverb stereo mono

@@ -1,4 +1,4 @@
-# Halite
+# Halite De-Esser
 
 A de-esser by **Myzel Audio** that finds esses, not treble. It measures each sibilant against the
 voice around it, so a whisper and a belt get the same treatment, and it removes only the part of the

@@ -1,4 +1,4 @@
-# Halite manual
+# Halite De-Esser manual
 
 Halite is a de-esser that finds esses, not treble. It measures each sibilant against the voice
 around it, so a whisper and a belt get the same treatment, and it takes out only the part of the
@@ -14,7 +14,7 @@ off.
 *The screenshots in this manual show the test signal of Halite's snapshot tool, a synthetic voice
 with esses of graded strength, not a recording.*
 
-To install it, use the Myzel Audio installer for your system: [Installing](https://github.com/mtunix/myzel-audio#installing).
+To install it, use the Myzel Audio installer for your system: [Installing](https://github.com/mtunix/myzel-audio#installing). Your host lists it as **Halite De-Esser**.
 
 ## Quick start
 

@@ -11,6 +11,7 @@ project(Viridian VERSION 0.1.0 LANGUAGES C CXX)
 
 # GENERIC_EDITOR until Viridian has its own panel and Theme (PLAN.md, M4).
 myzel_add_plugin(Viridian
+    TYPE EQ
     CODE Vrdn
     VST3_CATEGORIES Fx EQ
     CLAP_FEATURES audio-effect equalizer stereo mono

@@ -1,4 +1,4 @@
-# Cerulean
+# Cerulean Reverb
 
 A creative reverb plugin by **Myzel Audio**: ten algorithms, from honest rooms and plates to huge
 modulated clouds, shimmering halos, swells, blooms, voices and tape echoes. One screen, a few

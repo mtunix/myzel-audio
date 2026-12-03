@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Myzel Audio · Open-source audio plugins</title>
+<meta name="description" content="Free, open-source audio plugins for Windows, macOS and Linux: VST3, CLAP, AU, LV2 and Standalone. Three lanes from one root system: pigments, mushrooms and minerals.">
+<meta name="theme-color" content="#ece3d2">
+<meta property="og:title" content="Myzel Audio">
+<meta property="og:description" content="Free, open-source audio plugins for Windows, macOS and Linux.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/Archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="main.js" defer></script>
+</head>
+<body>
+
+<header class="top wrap">
+  <a class="mark" href="#">MYZEL <span>AUDIO</span></a>
+  <nav>
+    <a href="#lanes">Plugins</a>
+    <a href="#download">Download</a>
+    <a href="https://github.com/mtunix/myzel-audio">GitHub</a>
+  </nav>
+</header>
+
+<main>
+
+<section class="hero wrap">
+  <!-- The botanical drawing goes here; the hero turns into two columns once the figure is in:
+  <figure class="plate">
+    <img src="img/mushroom.webp" alt="…" width="…" height="…">
+    <figcaption>Boletus edulis, with its mycelium</figcaption>
+  </figure>
+  -->
+
+  <div class="hero-text">
+    <p class="eyebrow">Open-source audio plugins</p>
+    <h1>MYZEL<span>AUDIO</span></h1>
+    <p class="lede">What you hear is the mushroom. Myzel is what grows underneath: free,
+      cross-platform plugins sharing one open root system.</p>
+    <p class="sub">Three lanes grow from it: circuit-modelled hardware named after earth
+      pigments, playful effects named after mushrooms, and precise studio tools named after
+      minerals.</p>
+    <div class="actions">
+      <a class="btn solid" href="#download">Download</a>
+      <a class="btn" href="https://github.com/mtunix/myzel-audio">Source on GitHub</a>
+    </div>
+  </div>
+</section>
+
+<section id="lanes" class="wrap section">
+  <p class="eyebrow">The plugins</p>
+  <h2>Three lanes, one root system</h2>
+
+  <div class="lanes">
+    <article class="lane">
+      <p class="lane-kind">Pigments</p>
+      <h3>The analogue family</h3>
+      <p class="lane-text">Named after earth pigments. Hardware-style panels with character:
+        each model is a real circuit, measured and rebuilt, and a studio view opens every
+        detail.</p>
+      <ul class="roster">
+        <li><a href="#cerulean">Cerulean</a><span class="what">Reverb · ten algorithms</span><span class="tag on">Available</span></li>
+        <li><a href="#mulberry">Mulberry</a><span class="what">Echo · seven delay machines</span><span class="tag on">Available</span></li>
+        <li><a href="#umber">Umber</a><span class="what">Saturator · five circuit models</span><span class="tag on">Available</span></li>
+        <li><a href="https://github.com/mtunix/myzel-audio/tree/main/plugins/viridian">Viridian</a><span class="what">EQ · five circuit models</span><span class="tag">In development</span></li>
+      </ul>
+    </article>
+
+    <article class="lane">
+      <p class="lane-kind">Mushrooms</p>
+      <h3>Character effects</h3>
+      <p class="lane-text">Named after mushrooms, the part that fruits above ground. Playful
+        effects behind one dark glass display: colour, wear and chaos, every random thing
+        drawn from a seed you can keep.</p>
+      <ul class="roster">
+        <li><a href="https://github.com/mtunix/myzel-audio/tree/main/plugins/inkcap">Inkcap</a><span class="what">Colour &amp; damage · six modules</span><span class="tag">In development</span></li>
+      </ul>
+    </article>
+
+    <article class="lane">
+      <p class="lane-kind">Minerals</p>
+      <h3>Studio tools</h3>
+      <p class="lane-text">Named after minerals, the rock beneath it all. Clean, precise tools
+        for everyday mixing, in resizable workbench windows that show what they do.</p>
+      <ul class="roster">
+        <li><a href="#halite">Halite</a><span class="what">De-esser · with a Harsh band</span><span class="tag on">Available</span></li>
+        <li><a href="https://github.com/mtunix/myzel-audio/tree/main/plugins/basalt">Basalt</a><span class="what">Compressor · six models</span><span class="tag">In development</span></li>
+        <li><a href="https://github.com/mtunix/myzel-audio/tree/main/plugins/agate">Agate</a><span class="what">Sampler · drop a folder, play</span><span class="tag">In development</span></li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<section class="wrap section showcase">
+  <p class="eyebrow">Available now</p>
+  <h2>In every installer</h2>
+
+  <article id="cerulean" class="plugin">
+    <img src="shots/cerulean.png" alt="Cerulean's panel" width="1088" height="580" loading="lazy">
+    <div>
+      <p class="lane-kind">Pigments · Reverb</p>
+      <h3>Cerulean</h3>
+      <p>A creative reverb. Ten algorithms, from honest rooms and plates to huge modulated
+        clouds, shimmering halos, swells, blooms, voices and tape echoes.</p>
+      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/cerulean/docs/MANUAL.md">Manual →</a>
+    </div>
+  </article>
+
+  <article id="mulberry" class="plugin">
+    <img src="shots/mulberry.png" alt="Mulberry's panel" width="1088" height="580" loading="lazy">
+    <div>
+      <p class="lane-kind">Pigments · Echo</p>
+      <h3>Mulberry</h3>
+      <p>Seven delay machines, each modelled from its medium: clean memory, an early rack
+        unit, a bucket-brigade chip, an oil-can drum, a magnetic drum, a tape loop and a studio
+        deck.</p>
+      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/mulberry/docs/MANUAL.md">Manual →</a>
+    </div>
+  </article>
+
+  <article id="umber" class="plugin">
+    <img src="shots/umber.png" alt="Umber's panel" width="1088" height="580" loading="lazy">
+    <div>
+      <p class="lane-kind">Pigments · Saturator</p>
+      <h3>Umber</h3>
+      <p>A saturator with five real circuits simulated at component level: tape, console,
+        Class A, valve and fuzz. Auto gain keeps the level steady, so you hear the colour, not
+        just louder.</p>
+      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/umber/docs/MANUAL.md">Manual →</a>
+    </div>
+  </article>
+
+  <div class="lane-break" role="separator"><span>Minerals</span></div>
+
+  <article id="halite" class="plugin">
+    <img src="shots/halite-light.png" alt="Halite's workbench" width="1200" height="720" loading="lazy">
+    <div>
+      <p class="lane-kind">Minerals · De-esser</p>
+      <h3>Halite</h3>
+      <p>Measures each ess against the voice around it and takes out only what sticks out,
+        with an optional band for a harsh upper-mid edge.</p>
+      <div class="theme-switch" role="group" aria-label="Halite's theme" hidden>
+        <button type="button" aria-pressed="true" data-shot="shots/halite-light.png">Light</button>
+        <button type="button" aria-pressed="false" data-shot="shots/halite-dark.png">Dark</button>
+      </div>
+      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/halite/docs/MANUAL.md">Manual →</a>
+    </div>
+  </article>
+</section>
+
+<section id="download" class="wrap section">
+  <p class="eyebrow">Download <span class="version" data-version></span></p>
+  <h2>One installer per system</h2>
+  <p class="section-text">Each installer lists every plugin with what is already on your
+    machine: tick what to install, update or remove. Your presets and settings are never
+    touched.</p>
+
+  <div class="systems">
+    <a class="system" data-os="windows" data-asset="windows-x64-setup.exe" href="https://github.com/mtunix/myzel-audio/releases/latest">
+      <span class="os">Windows</span>
+      <span class="fmt">VST3 · CLAP · Standalone</span>
+      <span class="file">64-bit installer (.exe)</span>
+    </a>
+    <a class="system" data-os="mac" data-asset="macos-universal.pkg" href="https://github.com/mtunix/myzel-audio/releases/latest">
+      <span class="os">macOS <em>beta</em></span>
+      <span class="fmt">AU · VST3 · CLAP · Standalone</span>
+      <span class="file">Universal package (.pkg)</span>
+    </a>
+    <a class="system" data-os="linux" data-asset="linux-x86_64.run" href="https://github.com/mtunix/myzel-audio/releases/latest">
+      <span class="os">Linux</span>
+      <span class="fmt">VST3 · CLAP · LV2 · Standalone</span>
+      <span class="file">x86-64, glibc 2.39+ (.run)</span>
+    </a>
+  </div>
+
+  <p class="fine">The installers are not signed, so your system will ask once before it runs
+    them; the <a href="https://github.com/mtunix/myzel-audio#installing">install guide</a> shows
+    each step. Every file comes with a SHA-256 sum and a build attestation from this
+    repository's CI.</p>
+</section>
+
+<section class="wrap section facts">
+  <div>
+    <p class="eyebrow">Free</p>
+    <p>No licences, no accounts, no dongles. Download them and use them in any project.</p>
+  </div>
+  <div>
+    <p class="eyebrow">Cross-platform</p>
+    <p>Windows, macOS and Linux, in the plugin formats your DAW expects.</p>
+  </div>
+  <div>
+    <p class="eyebrow">Open source</p>
+    <p>Every line of DSP is public under the AGPLv3. Read it, learn from it, send a patch.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <p>© 2026 Myzel Audio · <a href="https://github.com/mtunix/myzel-audio/blob/main/LICENSE">AGPLv3</a> · <a href="https://github.com/mtunix/myzel-audio/blob/main/NOTICE">Notice</a></p>
+  <p>Made in Germany, grown in the open</p>
+</footer>
+
+</body>
+</html>

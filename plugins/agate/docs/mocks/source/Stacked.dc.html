@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agate — one window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:1200px;height:720px;display:flex;flex-direction:column;background:{{t.bg}};color:{{t.text}};font-family:Inter,system-ui,sans-serif;overflow:hidden">
+<dc-import name="PartHeader" theme="{{theme}}" accent="{{accent}}" hint-size="1200px,44px"></dc-import>
+<div style="display:flex;height:520px">
+<aside style="width:230px;box-sizing:border-box;background:{{t.panel}};border-right:1px solid {{t.line}};font-size:12px;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 12px;border-bottom:1px solid {{t.lineSoft}}">
+<span style="font-weight:600">Felt Upright</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:{{t.secondary}}">5 groups · 98 zones</span>
+</div>
+<sc-for list="{{tree}}" as="n" hint-placeholder-count="14">
+<div style="display:flex;align-items:center;gap:7px;height:{{n.h}}px;padding-left:{{n.pad}}px;padding-right:12px;background:{{n.bg}}">
+<span style="width:10px;color:{{t.secondary}};font-size:10px">{{n.arrow}}</span>
+<span style="width:8px;height:8px;border-radius:2px;background:{{n.c}}"></span>
+<span style="flex:1;font-family:{{n.font}};font-size:{{n.fs}}px;font-weight:{{n.fw}};color:{{n.fg}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{n.label}}</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:{{t.secondary}}">{{n.meta}}</span>
+</div>
+</sc-for>
+</aside>
+<div style="flex:1;position:relative">
+<div style="position:absolute;left:0;right:0;top:0;height:26px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid {{t.lineSoft}};font-size:12px">
+<span style="color:{{t.secondary}};font-size:10px">▾</span><span style="font-weight:600">Map</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:{{t.secondary}}">C1 – C7 · velocity up</span>
+<div style="flex:1"></div>
+<span style="font-size:11px;color:{{t.secondary}}">Option-click a pane to show only it</span>
+</div>
+<sc-for list="{{vlines}}" as="v" hint-placeholder-count="7">
+<div style="position:absolute;top:30px;height:156px;left:{{v.x}}px;width:1px;background:{{t.grid}}"></div>
+</sc-for>
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="72">
+<div style="position:absolute;left:{{z.x}}px;top:{{z.y}}px;width:{{z.w}}px;height:{{z.h}}px;background:{{z.bg}};border:1px solid {{z.bd}};border-radius:2px;box-sizing:border-box"></div>
+</sc-for>
+<div style="position:absolute;left:{{sel.x}}px;top:{{sel.y}}px;width:{{sel.w}}px;height:{{sel.h}}px;border:2px solid {{t.ink}};border-radius:3px;box-sizing:border-box"></div>
+<div style="position:absolute;left:34px;top:188px;width:924px;height:44px">
+<dc-import name="PartKeys" theme="{{theme}}" accent="{{accent}}" lo="24" hi="95" pressed="36,52,55,60" sel="51-53" hint-size="924px,44px"></dc-import>
+</div>
+<div style="position:absolute;left:0;right:0;top:236px;height:26px;display:flex;align-items:center;gap:10px;padding:0 12px;border-top:1px solid {{t.line}};border-bottom:1px solid {{t.lineSoft}};font-size:12px">
+<span style="color:{{t.secondary}};font-size:10px">▾</span><span style="font-weight:600">Zone</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px"><span style="color:{{t.ink}}">E3 +2.6 ct</span> <span style="color:{{t.secondary}}">· felt_mf_E3.flac · D#3–F3 · vel 43–90</span></span>
+<div style="flex:1"></div>
+<div style="display:flex;padding:2px;gap:2px;border-radius:5px;background:{{t.track}}">
+<sc-for list="{{loopModes}}" as="lm" hint-placeholder-count="4">
+<button style="height:18px;border:none;border-radius:3px;background:{{lm.bg}};color:{{lm.fg}};font-size:11px;padding:0 8px">{{lm.label}}</button>
+</sc-for>
+</div>
+<button style="height:20px;border-radius:5px;border:none;background:{{t.acc}};color:{{t.on}};font-size:11px;font-weight:600;padding:0 10px">Auto-loop</button>
+</div>
+<svg width="970" height="258" viewBox="0 0 970 258" style="position:absolute;left:0;top:262px" role="img" aria-label="Waveform of the selected zone with loop markers">
+<rect x="12" y="8" width="946" height="222" fill="{{t.canvas}}"></rect>
+<path d="M12 119H958" stroke="{{t.zero}}" stroke-width="1"></path>
+<rect x="{{m.ls}}" y="8" width="{{m.lw}}" height="222" fill="{{t.acc}}" fill-opacity="0.10"></rect>
+<rect x="{{m.xs}}" y="8" width="{{m.xw}}" height="222" fill="{{t.acc}}" fill-opacity="0.22"></rect>
+<path d="{{wave.peak}}" fill="{{t.signal}}"></path>
+<path d="{{wave.rms}}" fill="{{t.signalCore}}"></path>
+<rect x="{{m.e}}" y="8" width="{{m.ew}}" height="222" fill="{{t.bg}}" fill-opacity="0.62"></rect>
+<path d="M{{m.s}} 8V230M{{m.e}} 8V230" stroke="{{t.text}}" stroke-width="1.5"></path>
+<path d="M{{m.ls}} 8V230M{{m.le}} 8V230" stroke="{{t.ink}}" stroke-width="1.5"></path>
+<path d="M{{m.ls}} 8h-6l6 8z M{{m.le}} 8h6l-6 8z" fill="{{t.ink}}"></path>
+<sc-for list="{{ticks}}" as="tk" hint-placeholder-count="7">
+<text x="{{tk.x}}" y="246" fill="{{t.secondary}}" font-family="JetBrains Mono, monospace" font-size="10" text-anchor="middle">{{tk.label}}</text>
+</sc-for>
+</svg>
+</div>
+</div>
+<dc-import name="PartControlBar" theme="{{theme}}" accent="{{accent}}" scope="Group" hint-size="1200px,128px"></dc-import>
+<dc-import name="PartStatus" theme="{{theme}}" accent="{{accent}}" name-text="One window" help="Map, zone and controls all at once; panes fold away to give the others room." summary="Standard · 23 / 64 voices · streaming, 0 underruns · all samples found" hint-size="1200px,28px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"enum","options":["lavender","bluelace","carnelian"],"default":"lavender"},"$preview":{"width":1200,"height":720}}'>
+const TOK={dark:{bg:'#0e121b',surface:'#131927',raised:'#1b2234',line:'#283047',lineSoft:'#1a2030',canvas:'#0b0f17',panel:'#111623',text:'#e8eaf0',secondary:'#99a1b4',faint:'#586078',signal:'#5c6684',signalCore:'#8f97ad',grid:'#161c2a',zero:'#343d57',track:'#0b0f17',trackOn:'#242c42',hover:'#1f2639'},light:{bg:'#f3f4f8',surface:'#fafbfd',raised:'#ffffff',line:'#d8dce6',lineSoft:'#e8ebf2',canvas:'#eef0f5',panel:'#f7f8fb',text:'#141a2b',secondary:'#525a6f',faint:'#a2a9ba',signal:'#7d87a3',signalCore:'#4f5872',grid:'#e5e8ef',zero:'#c2c8d6',track:'#e6e9f0',trackOn:'#ffffff',hover:'#eceff5'}};
+const ACC={lavender:{dark:{fill:'#b9a2ff',ink:'#c3b0ff',tint:'#221d38'},light:{fill:'#c9b8ff',ink:'#5a3fc0',tint:'#efeaff'}},bluelace:{dark:{fill:'#8fb8ff',ink:'#9cc1ff',tint:'#172338'},light:{fill:'#a9c8ff',ink:'#23559e',tint:'#e6effd'}},carnelian:{dark:{fill:'#ff9a62',ink:'#ffa776',tint:'#2c1c14'},light:{fill:'#ffb48a',ink:'#a34515',tint:'#fdeee4'}}};
+const GT={dark:['#5fa8a0','#b39a62','#b8798a','#7b8fd0'],light:['#3f8a82','#94793c','#9a5468','#5468b0']};
+function tokens(theme,accent){const th=theme==='light'?'light':'dark';const t=Object.assign({},TOK[th]);const a=(ACC[accent]||ACC.lavender)[th];t.acc=a.fill;t.ink=a.ink;t.tint=a.tint;t.on=th==='dark'?'#0e121b':'#141a2b';return t;}
+function waveform(x0,w,cy,hh,dur,N){
+  const top=[],bot=[],rt=[],rb=[];
+  for(let i=0;i<=N;i++){
+    const tt=i/N*dur, x=(x0+i/N*w).toFixed(1);
+    const env=tt<0.004?tt/0.004:Math.exp(-(tt-0.004)/1.9)*(0.82+0.18*Math.exp(-tt/0.12));
+    const wob=1+0.05*Math.sin(tt*9.3)+0.03*Math.sin(tt*31+1);
+    const p=Math.min(1,0.97*env*wob), r=p*0.56;
+    top.push(x+' '+(cy-p*hh).toFixed(1)); bot.unshift(x+' '+(cy+p*hh*0.96).toFixed(1));
+    rt.push(x+' '+(cy-r*hh).toFixed(1)); rb.unshift(x+' '+(cy+r*hh*0.96).toFixed(1));
+  }
+  return {peak:'M'+top.join(' L')+' L'+bot.join(' L')+' Z', rms:'M'+rt.join(' L')+' L'+rb.join(' L')+' Z'};
+}
+class Component extends DCLogic {
+  renderVals() {
+    const theme=this.props.theme??'dark', accent=this.props.accent??'lavender';
+    const t=tokens(theme,accent); const g=GT[theme==='light'?'light':'dark'];
+    const f=n=>n.toFixed(1);
+    const X0=34,PW=924,Y0=32,PH=152,kw=PW/72;
+    const layers=[{v0:1,v1:42,c:g[0]},{v0:43,v1:90,c:g[1]},{v0:91,v1:127,c:g[2]}];
+    const playing=[4,9,10,12]; const zones=[];
+    layers.forEach((L,li)=>{for(let i=0;i<24;i++){
+      const sg=li===1, play=sg&&playing.indexOf(i)>=0;
+      let bg=L.c+(sg?'44':'1f'), bd=L.c+(sg?'b8':'4d'); if(play){bg=t.acc+'99';bd=t.ink;}
+      zones.push({x:f(X0+i*3*kw+1),y:f(Y0+(127-L.v1)/127*PH+1),w:f(3*kw-2),h:f((L.v1-L.v0+1)/127*PH-2),bg,bd});
+    }});
+    const L=layers[1];
+    const sel={x:f(X0+27*kw-1),y:f(Y0+(127-L.v1)/127*PH-1),w:f(3*kw+2),h:f((L.v1-L.v0+1)/127*PH+2)};
+    const vlines=[0,12,24,36,48,60,72].map(k=>({x:f(X0+k*kw)}));
+    const X1=12,W=946,dur=6,px=W/dur,X=s=>+(X1+s*px).toFixed(1);
+    const m={s:X(0.004),ls:X(2.104),le:X(3.312),xs:X(3.192),e:X(5.6)};
+    m.lw=f(m.le-m.ls); m.xw=f(m.le-m.xs); m.ew=f(X1+W-m.e);
+    const wave=waveform(X1,W,119,106,dur,315);
+    const ticks=[0,1,2,3,4,5,6].map(s=>({x:X(s),label:s+' s'}));
+    const loopModes=['Off','Fwd','Alt','Rev'].map(l=>({label:l,bg:l==='Fwd'?t.trackOn:'transparent',fg:l==='Fwd'?t.text:t.secondary}));
+    const node=(o)=>Object.assign({h:26,pad:10,bg:'transparent',font:'Inter, sans-serif',fs:12,fw:400,fg:t.text,arrow:'',meta:''},o);
+    const tree=[
+      node({arrow:'▸',c:g[0],label:'Sustain p',meta:'24'}),
+      node({arrow:'▾',c:g[1],label:'Sustain mf',meta:'24',fw:600}),
+      node({h:22,pad:26,c:'transparent',label:'felt_mf_A#2.flac',meta:'A#2',font:'JetBrains Mono, monospace',fs:11}),
+      node({h:22,pad:26,c:'transparent',label:'felt_mf_C#3.flac',meta:'C#3',font:'JetBrains Mono, monospace',fs:11}),
+      node({h:22,pad:26,c:t.ink,label:'felt_mf_E3.flac',meta:'E3',font:'JetBrains Mono, monospace',fs:11,bg:t.tint,fg:t.text}),
+      node({h:22,pad:26,c:'transparent',label:'felt_mf_G3.flac',meta:'G3',font:'JetBrains Mono, monospace',fs:11}),
+      node({h:22,pad:26,c:'transparent',label:'felt_mf_A#3.flac',meta:'A#3',font:'JetBrains Mono, monospace',fs:11}),
+      node({h:22,pad:26,c:'transparent',label:'felt_mf_C#4.flac',meta:'C#4',font:'JetBrains Mono, monospace',fs:11}),
+      node({h:22,pad:26,c:'transparent',label:'… 18 more',meta:'',font:'Inter, sans-serif',fs:11,fg:t.secondary}),
+      node({arrow:'▸',c:g[2],label:'Sustain f',meta:'24'}),
+      node({arrow:'▸',c:g[3],label:'Release',meta:'24'}),
+      node({arrow:'▸',c:t.signalCore,label:'Pedal noise',meta:'2'})
+    ];
+    return {theme,accent,t,zones,sel,vlines,m,wave,ticks,loopModes,tree};
+  }
+}
+</script>
+</body>
+</html>

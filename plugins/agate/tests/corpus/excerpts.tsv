@@ -1,0 +1,19 @@
+file	role	corpus	source	sha256	start	length	rate	bits	pitch	cents	velocity	instrument
+nsynth-keyboard_acoustic_004-026-100	pitch	NSynth	nsynth-test/audio/keyboard_acoustic_004-026-100.wav	e54c7556cadb94f31d7967907bc7cfe3c8e6ecbc2499d921cdd0d0ede1f1b85d	0.000	4.000	16000	16	26	0	100	keyboard_acoustic_004
+nsynth-guitar_acoustic_015-024-100	pitch	NSynth	nsynth-test/audio/guitar_acoustic_015-024-100.wav	421f0e72684c3ec7f4411174eec59a1f5484f4a7e0fe0af6b35939ca7fa81167	0.000	4.000	16000	16	24	0	100	guitar_acoustic_015
+nsynth-brass_acoustic_006-034-100	pitch	NSynth	nsynth-test/audio/brass_acoustic_006-034-100.wav	52f7fdc6a382ad5d6eec7ae283dfdc7e8c886485949b279bd485e9a13b903bf4	0.000	4.000	16000	16	34	0	100	brass_acoustic_006
+nsynth-reed_acoustic_018-085-100	pitch	NSynth	nsynth-test/audio/reed_acoustic_018-085-100.wav	3bd51a56310d44eabcdda6dcc8a420f641887886c50fdd6723a15b9f6c82b62a	0.000	4.000	16000	16	85	0	100	reed_acoustic_018
+nsynth-organ_electronic_028-041-100	pitch	NSynth	nsynth-test/audio/organ_electronic_028-041-100.wav	22a697c6966cf5f747ada344fa1684f2e60d06d273f8913dd86f2fc69b409794	0.000	4.000	16000	16	41	0	100	organ_electronic_028
+nsynth-bass_synthetic_068-036-100	pitch	NSynth	nsynth-test/audio/bass_synthetic_068-036-100.wav	b3484b287bfb89e5bc8744f813e4fae9585008a7ae3f29b6445b58ec2b3271b9	0.000	4.000	16000	16	36	0	100	bass_synthetic_068
+nsynth-guitar_acoustic_010-024-025	layers	NSynth	nsynth-test/audio/guitar_acoustic_010-024-025.wav	1701da70a335c416bc00157d6e0a0a8587652195d46440d2cebdc6a415c7f0bb	0.000	4.000	16000	16	24	0	25	guitar_acoustic_010
+nsynth-guitar_acoustic_010-024-075	layers	NSynth	nsynth-test/audio/guitar_acoustic_010-024-075.wav	364da659c0ab6db4714ee60e9c59b9d5636045745ff8bf34bd45e3d04942b895	0.000	4.000	16000	16	24	0	75	guitar_acoustic_010
+nsynth-guitar_acoustic_010-024-127	layers	NSynth	nsynth-test/audio/guitar_acoustic_010-024-127.wav	304bceeb1594eb2c78ebbbe2255d523f72c3462dd7c4b38e7aa9ae6cb3d444b6	0.000	4.000	16000	16	24	0	127	guitar_acoustic_010
+vsco-PSBassoon_A#1_v2_1	loop	VSCO 2 CE	samples/Woodwinds/Bassoon/sus/PSBassoon_A#1_v2_1.wav	c6f682ed7117316525b21bf33be5e4a9562eb2abbe1c421bc9305a2b967602f3	0.000	3.000	44100	16	46	0		BassoonSus
+vsco-LLVln_ArcoVib_G4_f	loop	VSCO 2 CE	samples/Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G4_f.wav	14e3ea3d5172722d4d2686bae5da3d603800a7a474fa295d98275a9410913822	0.000	3.000	44100	16	67	0		SViolinVib
+vsco-Sum_SHTrumpet_sus_C3_v3_rr1	loop	VSCO 2 CE	samples/Brass/Trumpet/sus/Sum_SHTrumpet_sus_C3_v3_rr1.wav	4a55ab4d867cfa3499fbcf1c5d8d530f757621a9979aee5b46d3fd69a2931c99	0.000	3.000	44100	16	60	0		TrumpetSus
+vsco-Sum_SHTrumpet_sus_C3_v1_rr1	layers	VSCO 2 CE	samples/Brass/Trumpet/sus/Sum_SHTrumpet_sus_C3_v1_rr1.wav	fc49adedf0922c42583145eedd7ba4707cf97a92fb446b73bf160003190efebe	0.000	3.000	44100	16	60	0		TrumpetSus
+vsco-ViolaEns_susvib_B2_v2_1	loop	VSCO 2 CE	samples/Strings/Viola Section/susvib/ViolaEns_susvib_B2_v2_1.wav	edc77038a83f47cf49296c0009fdac23cb5ade3133a2beabd0d2d1f591ccf3cb	0.000	3.000	44100	24	59	0		ViolaEnsSusVib
+vsco-UR1_C3_f_RR2	pitch	VSCO 2 CE	samples/Keys/Upright Nr1/UR1_C3_f_RR2.wav	7b7fddc426486a7dfec28081fb668b39c7cb7cd9dbf75b184c66b2e4be00144e	0.000	3.000	44100	16	48	0		VSUpright1
+egmd-1_funk-groove1_138_beat_4-4_53-eda000	onsets	E-GMD	e-gmd-v1.0.0/drummer8/eval_session/1_funk-groove1_138_beat_4-4_53.wav	fcf56f8b19c8191d6010766237df089203d686fc43baaedcfe51f4be968d03b9	0.000	6.000	44100	16				Unplugged
+egmd-11_rock_100_beat_4-4_56-dea9cc	onsets	E-GMD	e-gmd-v1.0.0/drummer3/session2/11_rock_100_beat_4-4_56.wav	1e1d74e0ed0e3cf5a28b7e93c16496e61e5dc13ef209d862b7f40572c8b4d099	0.000	6.000	44100	16				Custom1
+egmd-117_rock_95_beat_4-4_8-36a6e8	onsets	E-GMD	e-gmd-v1.0.0/drummer7/session3/117_rock_95_beat_4-4_8.wav	51006b94539be38c1831a3b17d3541da2966264f8f224d8f96bef660cfe1191f	0.000	6.000	44100	16				Deep Daft

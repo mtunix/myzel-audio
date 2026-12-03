@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agate status line</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<footer style="width:100%;height:28px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 14px;background:{{t.canvas}};border-top:1px solid {{t.line}};font-family:Inter,system-ui,sans-serif;font-size:12px;white-space:nowrap;overflow:hidden">
+<span style="font-weight:600;color:{{t.text}}">{{nameText}}</span>
+<span style="color:{{t.secondary}};flex:1;overflow:hidden;text-overflow:ellipsis">{{help}}</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:{{t.secondary}}">{{summary}}</span>
+</footer>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"enum","options":["lavender","bluelace","carnelian"],"default":"lavender"},"nameText":{"editor":"text","default":"Zone"},"help":{"editor":"text","default":"Drag an edge to change its keys or velocities; Alt-drag copies; double-click plays it."},"summary":{"editor":"text","default":"Standard · 23 / 64 voices · streaming, 0 underruns · all samples found"},"$preview":{"width":1200,"height":28}}'>
+const TOK={dark:{bg:'#0e121b',surface:'#131927',raised:'#1b2234',line:'#283047',lineSoft:'#1a2030',canvas:'#0b0f17',panel:'#111623',text:'#e8eaf0',secondary:'#99a1b4',faint:'#586078'},light:{bg:'#f3f4f8',surface:'#fafbfd',raised:'#ffffff',line:'#d8dce6',lineSoft:'#e8ebf2',canvas:'#eef0f5',panel:'#f7f8fb',text:'#141a2b',secondary:'#525a6f',faint:'#a2a9ba'}};
+class Component extends DCLogic {
+  renderVals() {
+    const t = TOK[this.props.theme === 'light' ? 'light' : 'dark'];
+    return {
+      t,
+      nameText: this.props.nameText ?? 'Zone',
+      help: this.props.help ?? 'Drag an edge to change its keys or velocities; Alt-drag copies; double-click plays it.',
+      summary: this.props.summary ?? 'Standard · 23 / 64 voices · streaming, 0 underruns · all samples found'
+    };
+  }
+}
+</script>
+</body>
+</html>

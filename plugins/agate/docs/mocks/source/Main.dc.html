@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agate — Map view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:1200px;height:720px;display:flex;flex-direction:column;background:{{t.bg}};color:{{t.text}};font-family:Inter,system-ui,sans-serif;overflow:hidden">
+<dc-import name="PartHeader" theme="{{theme}}" accent="{{accent}}" hint-size="1200px,44px"></dc-import>
+<dc-import name="PartToolbar" theme="{{theme}}" accent="{{accent}}" tab="Map" scope="Instrument|Sustain mf|E3 · felt_mf_E3.flac" zoom="C1 – C7" hint-size="1200px,32px"></dc-import>
+<div style="display:flex;height:488px">
+<div style="flex:1;position:relative;background:{{t.bg}}">
+<div style="position:absolute;left:6px;width:28px;text-align:right;top:452px;font-size:10px;color:{{t.secondary}};font-family:'JetBrains Mono',monospace">vel</div>
+<sc-for list="{{hlines}}" as="h" hint-placeholder-count="5">
+<div style="position:absolute;left:40px;width:868px;top:{{h.y}}px;height:1px;background:{{h.c}}"></div>
+<div style="position:absolute;left:6px;width:28px;text-align:right;top:{{h.ly}}px;font-size:10px;font-family:'JetBrains Mono',monospace;color:{{t.secondary}}">{{h.label}}</div>
+</sc-for>
+<sc-for list="{{vlines}}" as="v" hint-placeholder-count="7">
+<div style="position:absolute;top:10px;height:426px;left:{{v.x}}px;width:1px;background:{{t.grid}}"></div>
+</sc-for>
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="72">
+<div style="position:absolute;left:{{z.x}}px;top:{{z.y}}px;width:{{z.w}}px;height:{{z.h}}px;background:{{z.bg}};border:1px solid {{z.bd}};border-radius:2px;box-sizing:border-box">
+<sc-if value="{{z.root}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;left:{{z.rx}}px;bottom:2px;width:2px;height:6px;border-radius:1px;background:{{z.rc}}"></div>
+</sc-if>
+</div>
+</sc-for>
+<div style="position:absolute;left:{{sel.x}}px;top:{{sel.y}}px;width:{{sel.w}}px;height:{{sel.h}}px;border:2px solid {{t.ink}};border-radius:3px;box-sizing:border-box"></div>
+<sc-for list="{{handles}}" as="hd" hint-placeholder-count="8">
+<div style="position:absolute;left:{{hd.x}}px;top:{{hd.y}}px;width:7px;height:7px;background:{{t.bg}};border:1.5px solid {{t.ink}};border-radius:2px;box-sizing:border-box"></div>
+</sc-for>
+<div style="position:absolute;left:{{chip.x}}px;top:{{chip.y}}px;display:flex;align-items:center;gap:8px;height:24px;padding:0 10px;border-radius:12px;background:{{t.raised}};border:1px solid {{t.line}};font-family:'JetBrains Mono',monospace;font-size:11px;color:{{t.text}};white-space:nowrap">
+<span style="color:{{t.ink}}">E3 +2.6 ct</span>
+<span style="color:{{t.secondary}}">keys D#3–F3 · vel 43–90</span>
+<span>felt_mf_E3.flac</span>
+</div>
+<div style="position:absolute;left:40px;top:442px;width:868px;height:44px">
+<dc-import name="PartKeys" theme="{{theme}}" accent="{{accent}}" lo="24" hi="95" pressed="36,52,55,60" sel="51-53" hint-size="868px,44px"></dc-import>
+</div>
+</div>
+<aside style="width:280px;box-sizing:border-box;background:{{t.panel}};border-left:1px solid {{t.line}};display:flex;flex-direction:column;font-size:12px">
+<div style="display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 14px;border-bottom:1px solid {{t.lineSoft}}">
+<span style="font-weight:600">Groups</span>
+<button aria-label="Add group" style="width:22px;height:22px;border-radius:6px;border:1px solid {{t.line}};background:{{t.raised}};color:{{t.secondary}};font-size:14px;line-height:18px;padding:0">+</button>
+</div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+<div style="display:flex;align-items:center;gap:8px;height:28px;padding:0 14px;background:{{g.bg}}">
+<span style="width:10px;height:10px;border-radius:3px;background:{{g.c}}"></span>
+<span style="flex:1;color:{{g.fg}};font-weight:{{g.fw}}">{{g.name}}</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:{{t.secondary}};padding:1px 6px;border-radius:8px;border:1px solid {{t.line}}">{{g.tag}}</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:{{t.secondary}};width:18px;text-align:right">{{g.n}}</span>
+</div>
+</sc-for>
+<div style="padding:10px 14px 6px;border-top:1px solid {{t.lineSoft}};margin-top:6px;display:flex;justify-content:space-between;align-items:center">
+<span style="font-weight:600">Sustain mf</span>
+<button style="height:22px;border-radius:6px;border:1px solid {{t.line}};background:{{t.raised}};color:{{t.secondary}};font-size:11px;padding:0 8px">+ Rule</button>
+</div>
+<sc-for list="{{rules}}" as="r" hint-placeholder-count="5">
+<div style="display:flex;justify-content:space-between;height:22px;align-items:center;padding:0 14px">
+<span style="color:{{t.secondary}}">{{r.k}}</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px">{{r.v}}</span>
+</div>
+</sc-for>
+<div style="display:grid;grid-template-columns:1fr 44px 70px;gap:0 8px;padding:10px 14px 4px;margin-top:6px;border-top:1px solid {{t.lineSoft}};color:{{t.secondary}};font-size:11px">
+<span>Zone ▾</span><span>Root</span><span>Keys</span>
+</div>
+<sc-for list="{{zrows}}" as="zr" hint-placeholder-count="5">
+<div style="display:grid;grid-template-columns:1fr 44px 70px;gap:0 8px;padding:0 14px;height:21px;align-items:center;background:{{zr.bg}};font-family:'JetBrains Mono',monospace;font-size:11px">
+<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{zr.f}}</span><span style="color:{{zr.rc}}">{{zr.r}}</span><span style="color:{{t.secondary}}">{{zr.k}}</span>
+</div>
+</sc-for>
+</aside>
+</div>
+<dc-import name="PartControlBar" theme="{{theme}}" accent="{{accent}}" scope="Group" hint-size="1200px,128px"></dc-import>
+<dc-import name="PartStatus" theme="{{theme}}" accent="{{accent}}" name-text="Zone" help="Drag an edge to change its keys or velocities; Alt-drag copies; double-click plays it." summary="Standard · 23 / 64 voices · streaming, 0 underruns · all samples found" hint-size="1200px,28px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"enum","options":["lavender","bluelace","carnelian"],"default":"lavender"},"$preview":{"width":1200,"height":720}}'>
+const TOK={dark:{bg:'#0e121b',surface:'#131927',raised:'#1b2234',line:'#283047',lineSoft:'#1a2030',canvas:'#0b0f17',panel:'#111623',text:'#e8eaf0',secondary:'#99a1b4',faint:'#586078',signal:'#5c6684',signalCore:'#8f97ad',grid:'#161c2a',zero:'#343d57',track:'#0b0f17',trackOn:'#242c42',hover:'#1f2639'},light:{bg:'#f3f4f8',surface:'#fafbfd',raised:'#ffffff',line:'#d8dce6',lineSoft:'#e8ebf2',canvas:'#eef0f5',panel:'#f7f8fb',text:'#141a2b',secondary:'#525a6f',faint:'#a2a9ba',signal:'#7d87a3',signalCore:'#4f5872',grid:'#e5e8ef',zero:'#c2c8d6',track:'#e6e9f0',trackOn:'#ffffff',hover:'#eceff5'}};
+const ACC={lavender:{dark:{fill:'#b9a2ff',ink:'#c3b0ff',tint:'#221d38'},light:{fill:'#c9b8ff',ink:'#5a3fc0',tint:'#efeaff'}},bluelace:{dark:{fill:'#8fb8ff',ink:'#9cc1ff',tint:'#172338'},light:{fill:'#a9c8ff',ink:'#23559e',tint:'#e6effd'}},carnelian:{dark:{fill:'#ff9a62',ink:'#ffa776',tint:'#2c1c14'},light:{fill:'#ffb48a',ink:'#a34515',tint:'#fdeee4'}}};
+const GT={dark:['#5fa8a0','#b39a62','#b8798a','#7b8fd0'],light:['#3f8a82','#94793c','#9a5468','#5468b0']};
+function tokens(theme,accent){const th=theme==='light'?'light':'dark';const t=Object.assign({},TOK[th]);const a=(ACC[accent]||ACC.lavender)[th];t.acc=a.fill;t.ink=a.ink;t.tint=a.tint;t.on=th==='dark'?'#0e121b':'#141a2b';return t;}
+class Component extends DCLogic {
+  renderVals() {
+    const theme=this.props.theme??'dark', accent=this.props.accent??'lavender';
+    const t=tokens(theme,accent); const g=GT[theme==='light'?'light':'dark'];
+    const X0=40,PW=868,Y0=10,PH=426,kw=PW/72;
+    const f=(n)=>n.toFixed(1);
+    const layers=[{v0:1,v1:42,c:g[0]},{v0:43,v1:90,c:g[1]},{v0:91,v1:127,c:g[2]}];
+    const playing=[4,9,10,12];
+    const zones=[];
+    layers.forEach((L,li)=>{for(let i=0;i<24;i++){
+      const sg=li===1, play=sg&&playing.indexOf(i)>=0;
+      let bg=L.c+(sg?'44':'1f'), bd=L.c+(sg?'b8':'4d');
+      if(play){bg=t.acc+'99';bd=t.ink;}
+      zones.push({x:f(X0+i*3*kw+1),y:f(Y0+(127-L.v1)/127*PH+1),w:f(3*kw-2),h:f((L.v1-L.v0+1)/127*PH-2),bg:bg,bd:bd,root:sg,rx:f(kw*1.5-2),rc:play?t.on:L.c});
+    }});
+    const L=layers[1];
+    const sx=X0+27*kw, sy=Y0+(127-L.v1)/127*PH, sw=3*kw, sh=(L.v1-L.v0+1)/127*PH;
+    const sel={x:f(sx-1),y:f(sy-1),w:f(sw+2),h:f(sh+2)};
+    const hx=[sx-4,sx+sw/2-3.5,sx+sw-3], hy=[sy-4,sy+sh/2-3.5,sy+sh-3];
+    const handles=[];
+    hx.forEach((x,i)=>hy.forEach((y,j)=>{if(!(i===1&&j===1))handles.push({x:f(x),y:f(y)});}));
+    const chip={x:f(sx-150),y:f(sy-34)};
+    const hlines=[127,96,64,32,1].map(v=>{const y=Y0+(127-v)/127*PH;return {y:f(y),ly:f(y-6),label:String(v),c:(v===127||v===1)?t.lineSoft:t.grid};});
+    const vlines=[0,12,24,36,48,60,72].map(k=>({x:f(X0+k*kw)}));
+    const groups=[
+      {name:'Sustain p',tag:'vel',n:24,c:g[0]},
+      {name:'Sustain mf',tag:'vel',n:24,c:g[1],sel:true},
+      {name:'Sustain f',tag:'vel',n:24,c:g[2]},
+      {name:'Release',tag:'release',n:24,c:g[3]},
+      {name:'Pedal noise',tag:'CC 64',n:2,c:t.signalCore}
+    ].map(x=>Object.assign(x,{bg:x.sel?t.tint:'transparent',fg:x.sel?t.text:t.text,fw:x.sel?600:400}));
+    const rules=[{k:'Velocity',v:'43 – 90'},{k:'Crossfade',v:'8 · equal power'},{k:'Trigger',v:'note on'},{k:'Round robin',v:'off'},{k:'Output',v:'Main'}];
+    const zrows=[['felt_mf_C#3.flac','C#3','C3–D3'],['felt_mf_E3.flac','E3','D#3–F3'],['felt_mf_G3.flac','G3','F#3–G#3'],['felt_mf_A#3.flac','A#3','A3–B3'],['felt_mf_C#4.flac','C#4','C4–D4']].map((r,i)=>({f:r[0],r:r[1],k:r[2],bg:i===1?t.tint:'transparent',rc:i===1?t.ink:t.text}));
+    return {theme,accent,t,zones,sel,handles,chip,hlines,vlines,groups,rules,zrows};
+  }
+}
+</script>
+</body>
+</html>

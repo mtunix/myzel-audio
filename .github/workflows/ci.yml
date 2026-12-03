@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plugin: [basalt, cerulean, halite, inkcap, mulberry, umber, viridian]
+        plugin: [agate, basalt, cerulean, halite, inkcap, mulberry, umber, viridian]
     env:
       CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/CPM
     steps:
@@ -59,9 +59,9 @@ jobs:
           xvfb-run -a -s "-screen 0 3000x2000x24" \
             "build/plugins/${{ matrix.plugin }}/tools/${name}UiSnapshot_artefacts/Release/${name}UiSnapshot" --selftest
 
-      # Halite and Basalt validate their LV2 as well (the others: not yet measured); pluginval loads no CLAP.
+      # Halite, Basalt and Agate validate their LV2 as well (the others: not yet measured); pluginval loads no CLAP.
       - name: pluginval (strictness 10)
-        run: xvfb-run -a tools/pluginval.sh ${{ matrix.plugin }} build 10 ${{ (matrix.plugin == 'halite' || matrix.plugin == 'basalt') && 'vst3,lv2' || 'vst3' }}
+        run: xvfb-run -a tools/pluginval.sh ${{ matrix.plugin }} build 10 ${{ (matrix.plugin == 'halite' || matrix.plugin == 'basalt' || matrix.plugin == 'agate') && 'vst3,lv2' || 'vst3' }}
 
       - name: Package
         run: tools/package.sh ${{ matrix.plugin }} build
@@ -78,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plugin: [basalt, cerulean, halite, inkcap, mulberry, umber, viridian]
+        plugin: [agate, basalt, cerulean, halite, inkcap, mulberry, umber, viridian]
     env:
       CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/CPM
     steps:
@@ -107,7 +107,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plugin: [basalt, cerulean, halite, inkcap, mulberry, umber, viridian]
+        plugin: [agate, basalt, cerulean, halite, inkcap, mulberry, umber, viridian]
     env:
       CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/CPM
     steps:
@@ -122,7 +122,8 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Tests
         run: ctest --test-dir build -C Release --output-on-failure -j 4
-      # auval finds components only in a scanned folder; restarting the registrar makes it rescan.
+      # auval finds components only in a scanned folder; restarting the registrar makes it rescan. An
+      # instrument (myzel_add_plugin's INSTRUMENT) registers as aumu, an effect as aufx.
       - name: auval
         env:
           PLUGIN: ${{ matrix.plugin }}
@@ -133,10 +134,14 @@ jobs:
             echo "::error::No four-character CODE in plugins/$PLUGIN/CMakeLists.txt or MYZEL_MANUFACTURER_CODE in CMakeLists.txt"
             exit 1
           fi
+          type=aufx
+          if grep -Eq '^[[:space:]]*INSTRUMENT[[:space:]]*$' "plugins/$PLUGIN/CMakeLists.txt"; then
+            type=aumu
+          fi
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           cp -R build/plugins/"$PLUGIN"/*_artefacts/Release/AU/*.component ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
-          auval -v aufx "$code" "$manufacturer"
+          auval -v "$type" "$code" "$manufacturer"
       - name: Upload plugins
         uses: actions/upload-artifact@v4
         with:

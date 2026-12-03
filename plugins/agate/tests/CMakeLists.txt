@@ -1,0 +1,69 @@
+# Catch2 and include(Catch) come from the root CMakeLists.txt.
+
+# Non-plugin JUCE executables: no JucePlugin_* defines exist here, which keeps
+# the processor/DSP code honest about not depending on them.
+set(AGATE_TEST_DEFINITIONS JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0)
+
+# Whole-plugin tests: tests/*.cpp, with the helpers in support/.
+file(GLOB AGATE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
+file(GLOB AGATE_SUPPORT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/support/*.cpp)
+
+add_executable(AgateTests ${AGATE_TEST_SOURCES} ${AGATE_SUPPORT_SOURCES})
+target_include_directories(AgateTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(AgateTests PRIVATE AgateShared Catch2::Catch2WithMain)
+target_compile_definitions(AgateTests PRIVATE
+    ${AGATE_TEST_DEFINITIONS}
+    AGATE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+catch_discover_tests(AgateTests)
+
+# Per-area tests: tests/<area>/*.cpp against that area's own .cpp files only, without the processor.
+# Areas meet through header-only contracts and interfaces (src/dsp/engine/INTERFACES.md), so no area
+# target compiles another area's sources and a half-written area breaks only its own target; what
+# needs the areas together runs in AgateTests and AgateMeasure. A target appears once its test
+# folder has sources (reconfigure after adding the first file). `interfaces` has no sources: it
+# compiles each contract header alone.
+set(AGATE_AREAS interfaces player stream voice engine formats flex analysis)
+
+function(agate_area_sources area out)
+    set(src ${PROJECT_SOURCE_DIR}/src)
+    set(files)
+    if(area STREQUAL "engine")
+        # Engine control: src/dsp/engine without the voice DSP (its own area) and the instrument data,
+        # whose .cpp files are the instrument area's and build with formats.
+        file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/dsp/engine/*.cpp)
+        list(FILTER files EXCLUDE REGEX "/dsp/engine/voice/")
+        list(FILTER files EXCLUDE REGEX "/dsp/engine/Instrument[^/]*\\.cpp$")
+    elseif(area STREQUAL "voice")
+        file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/dsp/engine/voice/*.cpp)
+    elseif(area STREQUAL "formats")
+        file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/formats/*.cpp ${src}/dsp/engine/Instrument*.cpp)
+    elseif(NOT area STREQUAL "interfaces")
+        file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/dsp/${area}/*.cpp)
+    endif()
+    set(${out} ${files} PARENT_SCOPE)
+endfunction()
+
+foreach(area IN LISTS AGATE_AREAS)
+    file(GLOB area_tests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${area}/*.cpp)
+    if(NOT area_tests)
+        continue()
+    endif()
+
+    agate_area_sources(${area} area_sources)
+    add_executable(AgateTests_${area} ${area_tests} ${area_sources})
+    target_include_directories(AgateTests_${area} PRIVATE
+        ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
+    target_link_libraries(AgateTests_${area} PRIVATE
+        AgateJuceConfig MyzelDsp juce::juce_audio_formats juce::juce_dsp Catch2::Catch2WithMain)
+    target_compile_definitions(AgateTests_${area} PRIVATE
+        ${AGATE_TEST_DEFINITIONS}
+        AGATE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    if(area STREQUAL "stream")
+        # The sample store hands finished loads to the message thread (MessageManager::callAsync).
+        target_link_libraries(AgateTests_stream PRIVATE juce::juce_events)
+    endif()
+    if(area STREQUAL "flex")
+        target_link_libraries(AgateTests_flex PRIVATE AgateBungee)
+    endif()
+    catch_discover_tests(AgateTests_${area} TEST_PREFIX "${area}: ")
+endforeach()

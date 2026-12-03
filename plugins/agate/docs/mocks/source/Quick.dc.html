@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agate — Quick, Slice mode</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:1200px;height:720px;display:flex;flex-direction:column;background:{{t.bg}};color:{{t.text}};font-family:Inter,system-ui,sans-serif;overflow:hidden">
+<dc-import name="PartHeader" theme="{{theme}}" accent="{{accent}}" hint-size="1200px,44px"></dc-import>
+<dc-import name="PartToolbar" theme="{{theme}}" accent="{{accent}}" tab="Quick" scope="Quick|break_96bpm.wav|slice 6 · F1" zoom="1 bar" hint-size="1200px,32px"></dc-import>
+<div style="height:488px;position:relative">
+<div style="position:absolute;left:16px;right:16px;top:8px;height:30px;display:flex;align-items:center;gap:14px;font-size:12px">
+<div style="display:flex;padding:2px;gap:2px;border-radius:6px;background:{{t.track}};border:1px solid {{t.lineSoft}}">
+<sc-for list="{{modes}}" as="md" hint-placeholder-count="4">
+<button style="height:24px;border:none;border-radius:4px;background:{{md.bg}};color:{{md.fg}};font-size:12px;font-weight:{{md.fw}};padding:0 14px">{{md.label}}</button>
+</sc-for>
+</div>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:{{t.secondary}}"><span style="color:{{t.text}}">break_96bpm.wav</span> · 2.50 s · 44.1 kHz · 16 slices</span>
+<div style="flex:1"></div>
+<div style="display:flex;align-items:center;gap:10px;padding:0 10px;height:30px;border-radius:6px;background:{{t.tint}}">
+<span style="font-weight:600">Flex</span>
+<span style="width:26px;height:14px;border-radius:7px;background:{{t.acc}};position:relative;display:inline-block"><span style="position:absolute;top:2px;left:14px;width:10px;height:10px;border-radius:5px;background:{{t.on}}"></span></span>
+<span style="width:1px;height:16px;background:{{t.line}}"></span>
+<span style="display:flex;align-items:center;gap:5px">
+<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.2 2.2 4.8-5" fill="none" stroke="{{t.ink}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>Follow tempo</span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:{{t.secondary}}">96.0 BPM <span style="color:{{t.faint}}">from acid chunk</span> → <span style="color:{{t.text}}">120.0</span></span>
+<div style="display:flex;padding:2px;gap:2px;border-radius:5px;background:{{t.track}}">
+<sc-for list="{{speeds}}" as="sp" hint-placeholder-count="3">
+<button style="height:20px;border:none;border-radius:3px;background:{{sp.bg}};color:{{sp.fg}};font-family:'JetBrains Mono',monospace;font-size:11px;padding:0 7px">{{sp.label}}</button>
+</sc-for>
+</div>
+</div>
+</div>
+<sc-for list="{{tags}}" as="tg" hint-placeholder-count="16">
+<div style="position:absolute;top:48px;left:{{tg.x}}px;height:18px;line-height:18px;padding:0 6px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:10px;background:{{tg.bg}};color:{{tg.fg}};white-space:nowrap">{{tg.label}}</div>
+</sc-for>
+<svg width="1200" height="270" viewBox="0 0 1200 270" style="position:absolute;left:0;top:70px" role="img" aria-label="Drum loop cut into sixteen slices at its transients; slice 6 selected">
+<rect x="16" y="0" width="1168" height="236" fill="{{t.canvas}}"></rect>
+<sc-for list="{{shades}}" as="sh" hint-placeholder-count="8">
+<rect x="{{sh.x}}" y="0" width="{{sh.w}}" height="236" fill="{{sh.c}}" fill-opacity="{{sh.o}}"></rect>
+</sc-for>
+<path d="M16 118H1184" stroke="{{t.zero}}" stroke-width="1"></path>
+<path d="{{wave.peak}}" fill="{{t.signal}}"></path>
+<path d="{{wave.rms}}" fill="{{t.signalCore}}"></path>
+<path d="{{markers}}" stroke="{{t.ink}}" stroke-width="1.5"></path>
+<sc-for list="{{handles}}" as="h" hint-placeholder-count="16">
+<path d="{{h.d}}" fill="{{t.ink}}"></path>
+</sc-for>
+<sc-for list="{{beats}}" as="b" hint-placeholder-count="4">
+<text x="{{b.x}}" y="252" fill="{{t.secondary}}" font-family="JetBrains Mono, monospace" font-size="10">{{b.label}}</text>
+</sc-for>
+</svg>
+<div style="position:absolute;left:16px;right:16px;top:344px;height:44px;display:flex;align-items:center;gap:16px;font-size:12px">
+<div style="display:flex;flex-direction:column;gap:3px">
+<span style="font-size:11px;color:{{t.secondary}}">Slice by</span>
+<button style="height:24px;border-radius:5px;border:1px solid {{t.line}};background:{{t.raised}};color:{{t.text}};font-size:12px;padding:0 10px;text-align:left;width:120px">Transients ▾</button>
+</div>
+<div style="display:flex;flex-direction:column;gap:3px;width:180px">
+<span style="font-size:11px;color:{{t.secondary}};display:flex;justify-content:space-between"><span>Sensitivity</span><span style="font-family:'JetBrains Mono',monospace;color:{{t.text}}">62 %</span></span>
+<div style="position:relative;height:24px">
+<div style="position:absolute;left:0;right:0;top:10px;height:4px;border-radius:2px;background:{{t.line}}"></div>
+<div style="position:absolute;left:0;width:62%;top:10px;height:4px;border-radius:2px;background:{{t.ink}}"></div>
+<div style="position:absolute;left:62%;top:5px;width:14px;height:14px;margin-left:-7px;border-radius:7px;background:{{t.raised}};border:1.5px solid {{t.ink}};box-sizing:border-box"></div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:3px">
+<span style="font-size:11px;color:{{t.secondary}}">Start key</span>
+<span style="height:24px;line-height:22px;box-sizing:border-box;border-radius:5px;border:1px solid {{t.line}};background:{{t.raised}};font-family:'JetBrains Mono',monospace;font-size:11.5px;padding:0 10px">C1</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:3px">
+<span style="font-size:11px;color:{{t.secondary}}">Keys</span>
+<div style="display:flex;padding:2px;gap:2px;border-radius:6px;background:{{t.track}};border:1px solid {{t.lineSoft}}">
+<sc-for list="{{maps}}" as="mp" hint-placeholder-count="3">
+<button style="height:18px;border:none;border-radius:4px;background:{{mp.bg}};color:{{mp.fg}};font-size:11px;font-weight:{{mp.fw}};padding:0 9px">{{mp.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:3px">
+<span style="font-size:11px;color:{{t.secondary}}">Playback</span>
+<div style="display:flex;padding:2px;gap:2px;border-radius:6px;background:{{t.track}};border:1px solid {{t.lineSoft}}">
+<sc-for list="{{plays}}" as="pl" hint-placeholder-count="2">
+<button style="height:18px;border:none;border-radius:4px;background:{{pl.bg}};color:{{pl.fg}};font-size:11px;font-weight:{{pl.fw}};padding:0 9px">{{pl.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:3px">
+<span style="font-size:11px;color:{{t.secondary}}">Fades</span>
+<span style="height:24px;line-height:22px;box-sizing:border-box;border-radius:5px;border:1px solid {{t.line}};background:{{t.raised}};font-family:'JetBrains Mono',monospace;font-size:11.5px;padding:0 10px">2 ms</span>
+</div>
+<div style="flex:1"></div>
+<button style="height:30px;border-radius:6px;border:1px solid {{t.line}};background:{{t.raised}};color:{{t.text}};font-size:12px;padding:0 12px;display:flex;align-items:center;gap:6px">
+<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="3" width="3" height="2" rx="0.5" fill="{{t.ink}}"></rect><rect x="5" y="6" width="4" height="2" rx="0.5" fill="{{t.ink}}"></rect><rect x="9" y="9" width="2" height="2" rx="0.5" fill="{{t.ink}}"></rect><rect x="3" y="11" width="3" height="2" rx="0.5" fill="{{t.ink}}"></rect></svg>Drag MIDI</button>
+<button style="height:30px;border-radius:6px;border:none;background:{{t.acc}};color:{{t.on}};font-size:12px;font-weight:600;padding:0 12px">Open as instrument ›</button>
+</div>
+<div style="position:absolute;left:16px;right:16px;top:404px;height:44px">
+<dc-import name="PartKeys" theme="{{theme}}" accent="{{accent}}" lo="24" hi="59" pressed="29" sel="" bar="24-39" hint-size="1168px,44px"></dc-import>
+</div>
+<div style="position:absolute;left:16px;top:452px;font-size:11px;color:{{t.secondary}}">Slices 1–16 play from C1; the bar above the keys marks them.</div>
+</div>
+<dc-import name="PartControlBar" theme="{{theme}}" accent="{{accent}}" scope="Quick" hint-size="1200px,128px"></dc-import>
+<dc-import name="PartStatus" theme="{{theme}}" accent="{{accent}}" name-text="Sensitivity" help="Higher finds quieter hits. Drag a marker to move it; double-click the wave to add one." summary="Flex · 96 → 120 BPM · Standard · 3 / 64 voices" hint-size="1200px,28px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"enum","options":["lavender","bluelace","carnelian"],"default":"lavender"},"$preview":{"width":1200,"height":720}}'>
+const TOK={dark:{bg:'#0e121b',surface:'#131927',raised:'#1b2234',line:'#283047',lineSoft:'#1a2030',canvas:'#0b0f17',panel:'#111623',text:'#e8eaf0',secondary:'#99a1b4',faint:'#586078',signal:'#5c6684',signalCore:'#8f97ad',grid:'#161c2a',zero:'#343d57',track:'#0b0f17',trackOn:'#242c42',hover:'#1f2639'},light:{bg:'#f3f4f8',surface:'#fafbfd',raised:'#ffffff',line:'#d8dce6',lineSoft:'#e8ebf2',canvas:'#eef0f5',panel:'#f7f8fb',text:'#141a2b',secondary:'#525a6f',faint:'#a2a9ba',signal:'#7d87a3',signalCore:'#4f5872',grid:'#e5e8ef',zero:'#c2c8d6',track:'#e6e9f0',trackOn:'#ffffff',hover:'#eceff5'}};
+const ACC={lavender:{dark:{fill:'#b9a2ff',ink:'#c3b0ff',tint:'#221d38'},light:{fill:'#c9b8ff',ink:'#5a3fc0',tint:'#efeaff'}},bluelace:{dark:{fill:'#8fb8ff',ink:'#9cc1ff',tint:'#172338'},light:{fill:'#a9c8ff',ink:'#23559e',tint:'#e6effd'}},carnelian:{dark:{fill:'#ff9a62',ink:'#ffa776',tint:'#2c1c14'},light:{fill:'#ffb48a',ink:'#a34515',tint:'#fdeee4'}}};
+function tokens(theme,accent){const th=theme==='light'?'light':'dark';const t=Object.assign({},TOK[th]);const a=(ACC[accent]||ACC.lavender)[th];t.acc=a.fill;t.ink=a.ink;t.tint=a.tint;t.on=th==='dark'?'#0e121b':'#141a2b';return t;}
+const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+class Component extends DCLogic {
+  renderVals() {
+    const theme=this.props.theme??'dark', accent=this.props.accent??'lavender';
+    const t=tokens(theme,accent);
+    const X0=16,W=1168,dur=2.5,px=W/dur,cy=118,hh=112;
+    const K=[0.95,0.12],S=[0.86,0.09],H=[0.34,0.03],G=[0.24,0.05];
+    const pat=[K,H,H,G,S,H,K,H,K,H,H,G,S,H,H,K];
+    const jit=[0,0.004,-0.003,0.006,0.002,-0.004,0.005,0,-0.002,0.003,0.006,-0.005,0.001,0.004,-0.003,0.002];
+    const hits=pat.map((p,i)=>({t0:i*0.15625+jit[i],a:p[0],d:p[1]}));
+    const N=584, top=[],bot=[],rt=[],rb=[];
+    for(let i=0;i<=N;i++){
+      const tt=i/N*dur, x=(X0+i/N*W).toFixed(1);
+      let e=0; hits.forEach(h=>{if(tt>=h.t0){const v=h.a*Math.exp(-(tt-h.t0)/h.d);if(v>e)e=v;}});
+      const n=0.82+0.18*Math.abs(Math.sin(i*12.9898)*0.5+Math.sin(i*4.1414)*0.5);
+      const p=Math.min(1,e*n+0.015), r=p*0.48;
+      top.push(x+' '+(cy-p*hh).toFixed(1)); bot.unshift(x+' '+(cy+p*hh*0.95).toFixed(1));
+      rt.push(x+' '+(cy-r*hh).toFixed(1)); rb.unshift(x+' '+(cy+r*hh*0.95).toFixed(1));
+    }
+    const wave={peak:'M'+top.join(' L')+' L'+bot.join(' L')+' Z',rms:'M'+rt.join(' L')+' L'+rb.join(' L')+' Z'};
+    const xs=hits.map(h=>X0+Math.max(0,h.t0)*px); xs.push(X0+W);
+    const SEL=5;
+    const shades=[], tags=[], handles=[]; let markers='';
+    for(let i=0;i<16;i++){
+      const a=xs[i], b=xs[i+1];
+      if(i===SEL) shades.push({x:a.toFixed(1),w:(b-a).toFixed(1),c:t.acc,o:'0.20'});
+      else if(i%2===1) shades.push({x:a.toFixed(1),w:(b-a).toFixed(1),c:t.signal,o:'0.07'});
+      const m=24+i, name=NOTES[m%12]+(Math.floor(m/12)-1);
+      tags.push({x:(a+2).toFixed(1),label:(i+1)+' '+name,bg:i===SEL?t.acc:t.raised,fg:i===SEL?t.on:t.secondary});
+      if(i>0){markers+='M'+a.toFixed(1)+' 0V236'; handles.push({d:'M'+(a-5).toFixed(1)+' 0 L'+(a+5).toFixed(1)+' 0 L'+a.toFixed(1)+' 7 Z'});}
+    }
+    const beats=[0,1,2,3].map(b=>({x:(X0+b*0.625*px+3).toFixed(1),label:'1.'+(b+1)}));
+    const seg=(arr,on)=>arr.map(l=>({label:l,bg:l===on?t.trackOn:'transparent',fg:l===on?t.text:t.secondary,fw:l===on?600:400}));
+    return {theme,accent,t,wave,shades,tags,handles,markers,beats,
+      modes:seg(['Classic','One Shot','Slice','Record'],'Slice'),
+      speeds:seg(['½×','1×','2×'],'1×'),
+      maps:seg(['Chromatic','White','Black'],'Chromatic'),
+      plays:seg(['Gate','To end'],'To end')};
+  }
+}
+</script>
+</body>
+</html>

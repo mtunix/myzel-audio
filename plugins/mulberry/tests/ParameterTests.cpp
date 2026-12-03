@@ -52,6 +52,11 @@ TEST_CASE ("Parameters: defaults are Reel, Single, 1/8D synced", "[parameters]")
     CHECK (s.noise == 0.0f);
     CHECK (s.trails);
     CHECK (std::abs (maps::wobbleScale (s.wobble) - 1.0f) < 1.0e-6f);
+    CHECK_FALSE (s.duck);
+
+    // Duck Amount starts shallow: 3 dB is audible without hollowing out the wet.
+    CHECK (std::abs (s.duckAmountDb - 3.0f) < 1.0e-6f);
+    CHECK (p.getState().getParameter (params::duckAmount)->getCurrentValueAsText() == "-3.0 dB");
 
     // Time is exponential: the middle of the knob is the geometric mean.
     auto* time = p.getState().getParameter (params::time);

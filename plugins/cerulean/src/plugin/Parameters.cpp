@@ -388,7 +388,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
             .withValueFromStringFunction ([] (const String& s) { return parseHz (s, inHighCutMaxHz); })));
 
     layout.add (std::make_unique<AudioParameterFloat> (
-        pid (duckAmount), "Duck Amount", NormalisableRange<float> { 0.0f, duckAmountMaxDb, 0.01f }, 12.0f,
+        pid (duckAmount), "Duck Amount", NormalisableRange<float> { 0.0f, duckAmountMaxDb, 0.01f }, 3.0f,
         FloatAttrs().withLabel ("dB").withStringFromValueFunction ([] (float v, int)
         {
             return v < 0.05f ? String ("0 dB") : "-" + String (v, 1) + " dB";

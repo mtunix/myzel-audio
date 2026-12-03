@@ -95,7 +95,7 @@ Swell still works).
 
 **Mix**: pedal law. Up to 50 % the dry stays at full level while the echoes come up; past 50 %
 the dry fades out. **Output**: −24 … +24 dB after the mix. **DUCK**: the echoes dip while you
-play and bloom back when you stop. **WET**: no dry signal at all.
+play (−3 dB by default) and bloom back when you stop. **WET**: no dry signal at all.
 
 ### Echo map
 
@@ -132,7 +132,7 @@ covered.
 | **Shape** | Periodic (capstan, drum, LFO) … random (drift, scrape). 50 % is the machine's own mix |
 | **Noise** | The machine's constant floor. 50 % is its spec; 0 (the default) is silent |
 | **Trails** | On (default): Bypass, machine and preset changes let the old echoes ring out. Off: they stop within 30 ms |
-| **Duck Amount / Threshold / Release** | How deep the duck goes, from which level it starts, how fast the echoes bloom back |
+| **Duck Amount / Threshold / Release** | How deep the duck goes (3 dB by default), from which level it starts, how fast the echoes bloom back |
 | **BPM** | The tempo used when the host gives none (e.g. Standalone) |
 | **Hold Mode** | Latch or momentary |
 

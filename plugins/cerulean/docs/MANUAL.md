@@ -85,7 +85,7 @@ legends and readouts change to say what they do now.
 - **Mix**: the pedal law. 0–50 %: the dry stays at full level and the reverb rises to full. 50 %:
   both at full level. 50–100 %: the reverb stays at full and the dry fades out.
 - **Output** (±24 dB): final level.
-- **Duck**: the reverb ducks under your playing (−12 dB by default) and blooms back when you stop.
+- **Duck**: the reverb ducks under your playing (−3 dB by default) and blooms back when you stop.
   Amount, threshold and release are in the Advanced deck.
 - **Wet**: kill dry. 100 % reverb whatever Mix says, for send/return use.
 
@@ -119,7 +119,7 @@ these. Click **ADVANCED** again (now at the bottom of the deck) to close it.
 | **Mod Rate** (0.25× – 4×) | Speed of the modulation, relative to each algorithm's own rate |
 | **Width** (0 – 150 %) | Stereo width of the reverb. 0 % is mono, above 100 % is wider than natural |
 | **Input Low Cut / High Cut** | Filters what goes *into* the reverb (the dry signal is untouched): keep bass mud and pick noise out of the tail |
-| **Duck Amount / Threshold / Release** | How deep the duck goes (dB), from which input level it starts, and how quickly the reverb blooms back |
+| **Duck Amount / Threshold / Release** | How deep the duck goes (dB, 3 by default), from which input level it starts, and how quickly the reverb blooms back |
 | **BPM** | The tempo used when the host gives none (e.g. the Standalone app) |
 | **Freeze Mode** | Latch or momentary |
 | **Freeze Layer** | Off (default): Freeze shuts the input out. On: what you play adds onto the frozen pad (see [Decay and Freeze](#decay-and-freeze-centre)) |

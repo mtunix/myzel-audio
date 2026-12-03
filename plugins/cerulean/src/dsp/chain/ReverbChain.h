@@ -23,7 +23,7 @@ struct ChainSettings
     bool wetOnly = false;
     float outputDb = 0.0f;
     bool duck = false;
-    float duckAmountDb = 12.0f;
+    float duckAmountDb = 3.0f;
     float duckThresholdDb = -40.0f;
     float duckReleaseMs = 300.0f;
     float width = 1.0f;             // 0 .. 1.5

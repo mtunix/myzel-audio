@@ -92,6 +92,21 @@ TEST_CASE ("Processor: state round-trips", "[processor]")
     }
 }
 
+TEST_CASE ("Processor: a session keeps the Duck Amount it was saved with", "[processor]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    CeruleanProcessor saved;
+    setParam (saved, params::duckAmount, 12.0f);
+
+    juce::MemoryBlock state;
+    saved.getStateInformation (state);
+
+    CeruleanProcessor restored;
+    CHECK (std::abs (restored.readSettings (120.0).duckAmountDb - 3.0f) < 1.0e-6f);
+    restored.setStateInformation (state.getData(), (int) state.getSize());
+    CHECK (std::abs (restored.readSettings (120.0).duckAmountDb - 12.0f) < 1.0e-3f);
+}
+
 TEST_CASE ("Processor: restoring a state undoes raw host values on switches", "[processor]")
 {
     // Hosts (and pluginval) may set a bool to any value, e.g. 0.76. The session says 1, so

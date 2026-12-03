@@ -1032,20 +1032,100 @@ void Switch::paintButton (juce::Graphics& g, bool highlighted, bool)
 }
 
 //==============================================================================
-BandPill::BandPill (const juce::String& name, bool withSwitch)
+SoloButton::SoloButton (const juce::String& name)
     : HelpedButton (name)
 {
+    setToggleable (true);
+    setClickingTogglesState (false);
+}
+
+void SoloButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
+{
+    const auto& t = theme::current();
+    const auto disc = getLocalBounds().toFloat().withSizeKeepingCentre (diameter, diameter);
+    const auto bandInk = ink != nullptr ? ink() : t.essText;
+    const auto lit = getToggleState();
+
+    // Lit: the band's ink with the letter knocked out in surface; dimmed, only its ring and letter.
+    if (lit && ! dimmed)
+    {
+        g.setColour (down ? bandInk.darker (0.12f) : bandInk);
+        g.fillEllipse (disc);
+    }
+    else
+    {
+        // Dimmed and off, rim and letter sit a step quieter, as the Spectral segment in Live does.
+        const auto rim = lit ? bandInk : dimmed ? (highlighted ? t.line : t.lineSoft) : (highlighted ? t.zeroLine : t.line);
+        g.setColour (down ? t.hover : t.track);
+        g.fillEllipse (disc);
+        g.setColour (rim);
+        g.drawEllipse (disc.reduced (0.5f), 1.0f);
+    }
+
+    const auto letter = lit ? (dimmed ? bandInk : t.surface) : dimmed ? (highlighted ? t.secondary : t.faint) : (highlighted ? t.text : t.secondary);
+    g.setColour (letter);
+    g.setFont (fonts->sansSemiBold (type::caps));
+    g.drawText ("S", disc, juce::Justification::centred, false);
+
+    if (hasKeyboardFocus (false))
+        draw::focusRing (g, disc.expanded (1.0f), diameter * 0.5f + 1.0f);
+}
+
+std::unique_ptr<juce::AccessibilityHandler> SoloButton::createAccessibilityHandler()
+{
+    // A toggle whose press and toggle both click: Listen, not the button, holds the state.
+    class Handler final : public juce::AccessibilityHandler
+    {
+    public:
+        explicit Handler (SoloButton& b)
+            : juce::AccessibilityHandler (b, juce::AccessibilityRole::toggleButton,
+                                          juce::AccessibilityActions().addAction (juce::AccessibilityActionType::press, [&b] { b.triggerClick(); })
+                                                                      .addAction (juce::AccessibilityActionType::toggle, [&b] { b.triggerClick(); })),
+              button (b)
+        {
+        }
+
+        juce::AccessibleState getCurrentState() const override
+        {
+            const auto state = juce::AccessibilityHandler::getCurrentState().withCheckable();
+            return button.isLit() ? state.withChecked() : state;
+        }
+
+    private:
+        SoloButton& button;
+    };
+
+    return std::make_unique<Handler> (*this);
+}
+
+//==============================================================================
+BandPill::BandPill (const juce::String& name, bool withSwitch)
+    : HelpedButton (name), solo (name + " solo")
+{
+    addAndMakeVisible (solo);
+    solo.setExplicitFocusOrder (2);
+
     if (withSwitch)
     {
         toggle = std::make_unique<Switch> (name + " on");
+        toggle->setExplicitFocusOrder (1);
         addAndMakeVisible (*toggle);
     }
 }
 
+int BandPill::idealWidth() const
+{
+    const auto name = (int) std::ceil (textWidth (fonts->sansSemiBold (type::button), getButtonText()));
+    return nameLeft + name + nameGap + (toggle != nullptr ? switchWidth : 0) + soloWidth;
+}
+
 void BandPill::resized()
 {
+    // The solo's disc sits in the pill's round end, the switch beside it.
+    auto area = getLocalBounds();
+    solo.setBounds (area.removeFromRight (soloWidth).withSizeKeepingCentre (SoloButton::hitSize, SoloButton::hitSize));
     if (toggle != nullptr)
-        toggle->setBounds (getLocalBounds().removeFromRight (34).withSizeKeepingCentre (28, 20));
+        toggle->setBounds (area.removeFromRight (switchWidth).withSizeKeepingCentre (switchWidth, 20));
 }
 
 void BandPill::paintButton (juce::Graphics& g, bool highlighted, bool)
@@ -1069,6 +1149,10 @@ void BandPill::paintButton (juce::Graphics& g, bool highlighted, bool)
     else
         g.drawEllipse (dot.reduced (0.5f), 1.0f);
     content.removeFromLeft (7.0f);
+
+    // The name stops short of the solo and the switch.
+    for (auto* child : getChildren())
+        content.setRight (std::min (content.getRight(), (float) child->getX()));
 
     g.setColour (selected ? bandInk : (highlighted ? t.text : t.secondary));
     g.setFont (selected ? fonts->sansSemiBold (type::button) : fonts->sans (type::button));

@@ -122,6 +122,14 @@ ControlBar::ControlBar (HaliteController& c)
     harshPill.setHelp (helpFor ("bandHarsh"));
     harshPill.onClick = [this] { controller.setBand (Band::harsh); };
 
+    essPill.getSolo().ink = essInk;
+    essPill.getSolo().setHelp (helpFor ("soloEss"));
+    essPill.getSolo().onClick = [this] { toggleSolo (Band::ess); };
+
+    harshPill.getSolo().ink = harshInk;
+    harshPill.getSolo().setHelp (helpFor ("soloHarsh"));
+    harshPill.getSolo().onClick = [this] { toggleSolo (Band::harsh); };
+
     auto& harshSwitch = *harshPill.getSwitch();
     harshSwitch.setTitle ("Harsh on");
     harshSwitch.setHelp (helpFor (params::harshOn));
@@ -206,9 +214,9 @@ int ControlBar::widthFor (Mode m) const
     const auto wells = (int) std::ceil (std::max (shape.wellWidth(), detection.wellWidth()));
 
     if (m == Mode::wide)
-        return 2 * 16 + pillsWidth + 1 + s.largeCell + 2 * s.smallCell + fieldsWidth + 1 + (64 + wells) + 132 + 34 + 9 * 18;
+        return 2 * 16 + pillsWidth() + 1 + s.largeCell + 2 * s.smallCell + fieldsWidth + 1 + (64 + wells) + 132 + 34 + 9 * 18;
 
-    return 2 * 12 + pillsWidth + 1 + s.largeCell + 2 * s.smallCell + fieldsWidth + 1 + wells + 112 + 34 + 9 * 12;
+    return 2 * 12 + pillsWidth() + 1 + s.largeCell + 2 * s.smallCell + fieldsWidth + 1 + wells + 112 + 34 + 9 * 12;
 }
 
 ControlBar::Mode ControlBar::modeFor (int w) const
@@ -269,15 +277,15 @@ void ControlBar::resized()
     auto placePills = [&] (int x, int cy)
     {
         const auto h = (int) BandPill::height;
-        essPill.setBounds (x, cy - h - 3, pillsWidth, h);
-        harshPill.setBounds (x, cy + 3, pillsWidth, h);
+        essPill.setBounds (x, cy - h - 3, pillsWidth(), h);
+        harshPill.setBounds (x, cy + 3, pillsWidth(), h);
     };
 
     // The band's group: pills | knobs, fields. Returns the x after it.
     auto placeBandGroup = [&] (int x, int cy, int gap, int dividerHeight)
     {
         placePills (x, cy);
-        x += pillsWidth + gap;
+        x += pillsWidth() + gap;
         dividers.push_back ({ x, cy - dividerHeight / 2, 1, dividerHeight });
         x += 1 + gap;
         x = placeKnobs (x, cy) + gap;
@@ -396,6 +404,9 @@ void ControlBar::update()
     const auto listening = juce::jlimit (0, numListenModes - 1, controller.choice (params::listen));
     listen.setText ("Listen: " + params::listenNames()[listening]);
     listen.setAccented (listening != (int) Listen::output);
+    essPill.getSolo().setLit (listening == (int) Listen::essTrigger);
+    harshPill.getSolo().setLit (listening == (int) Listen::harshTrigger);
+    harshPill.getSolo().setDimmed (! controller.harshOn());
     more.setOpen (controller.isAdvancedOpen());
 }
 
@@ -419,6 +430,14 @@ void ControlBar::chooseListen (int itemId)
     const auto index = itemId - listenItemBase;
     if (juce::isPositiveAndBelow (index, numListenModes))
         controller.setPlain (params::listen, (float) index);
+}
+
+void ControlBar::toggleSolo (Band band)
+{
+    // A solo plays the band's trigger, what its detector hears; again, the output.
+    const auto trigger = band == Band::ess ? Listen::essTrigger : Listen::harshTrigger;
+    const auto next = controller.choice (params::listen) == (int) trigger ? Listen::output : trigger;
+    controller.setPlain (params::listen, (float) next);
 }
 
 void ControlBar::paint (juce::Graphics& g)

@@ -5,6 +5,8 @@
 - **Vowel Guard** is the new name of the control that keeps bright vowels and sung notes from being
   cut (Focus in 0.1.0). Only the name and its help changed: presets and sessions load as before, and
   automation stays on the same parameter.
+- **Solo buttons:** an **S** in each band pill plays what that band's detector hears (Listen › Ess
+  trigger or Harsh trigger); a second click returns to Output.
 
 ## 0.1.0: the first release
 

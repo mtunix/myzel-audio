@@ -212,6 +212,14 @@ std::vector<Scene> scenes()
         s.push_back (tooFew);
     }
 
+    // The solos: Ess's lit with Harsh off (Harsh's dimmed), and Harsh's lit with the Harsh band on and selected.
+    s.push_back (scene ("28-solo-ess-dark", 1200, 720, T::dark, [] (HaliteProcessor& p) { setParam (p, params::listen, (float) halite::Listen::essTrigger); }));
+    s.push_back (scene ("29-solo-harsh-light", 1200, 720, T::light, [] (HaliteProcessor& p)
+                   {
+                       harsh (p);
+                       setParam (p, params::listen, (float) halite::Listen::harshTrigger);
+                   }));
+
     s.push_back (scene ("05-spectral-dark", 1200, 720, T::dark, [] (HaliteProcessor& p)
                    {
                        setParam (p, params::shape, 1.0f);

@@ -137,7 +137,10 @@ The toggle at the right of the toolbar hides and shows the sidebar; the session 
 ![Halite with the Advanced row open, light theme](screenshots/04-advanced-light.png)
 
 - **Band pills:** Ess and Harsh select which band's controls the bar shows. The switch in the
-  Harsh pill turns the Harsh band on or off.
+  Harsh pill turns the Harsh band on or off. The **S** at the end of each pill solos that band: you
+  hear what its detector hears (Listen › Ess trigger or Harsh trigger), and a second click returns
+  to Output. Clicking the other band's S moves the solo there. An S lights whenever Listen plays its
+  band's trigger, however it was chosen; Harsh's S is dimmed while Harsh is off, and still works.
 - **The band's controls:** Ess: Threshold (the large knob), Range, Vowel Guard, Detect Low and High.
   Harsh: Threshold, Range, Speed, Freq and Width.
 - **Shape** and **Detection**, shared by both bands.
@@ -165,7 +168,7 @@ XL (1680 × 1008). The text stays the same size; the layout makes room:
 
 - narrower than 1000 px, the events sidebar no longer fits beside the display: the toolbar's
   toggle opens it over the display instead;
-- narrower than about 870 px, the control bar wraps into two rows;
+- narrower than about 900 px, the control bar wraps into two rows;
 - lower than 600 px, the knobs and bars get more compact.
 
 Theme and window size are yours, not the session's: they apply to every Halite window and are
@@ -298,7 +301,8 @@ cut too. 5 ms catches the onset; more ducks the vowel before it a little.
 | **Ess removed**, **Harsh removed** | What each band takes out |
 | **Ess trigger**, **Harsh trigger** | What each detector hears: its band of the key signal |
 
-Use the triggers to place Detect and the Harsh band, and Removed to check that only esses go.
+Use the triggers to place Detect and the Harsh band, and Removed to check that only esses go. The
+**S** in each band pill is a shortcut to its trigger and back to Output (*Control bar*).
 Listen crossfades over 30 ms and is never saved in a preset.
 
 ## Stereo and side chain

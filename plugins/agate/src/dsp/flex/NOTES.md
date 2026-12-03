@@ -592,7 +592,8 @@ which is why `PLAN.md` limits it to zones that never change tempo.
     the guard is no longer referenced in this Eigen, so it documents intent only);
   - `-fwrapv` on GCC and Clang (Bungee's own flag); PFFFT with `-ffast-math
     -fno-finite-math-only` on GCC and Clang, `/fp:fast` on MSVC (inference; Bungee's file passes
-    the GCC flags unconditionally);
+    the GCC flags unconditionally); `_USE_MATH_DEFINES` on MSVC, whose `math.h` otherwise lacks
+    the `M_PI` `fftpack.c` uses (measured: CI's MSVC build failed without it);
   - C++20 (Bungee's sources use `and`/`not` in preprocessor lines, which MSVC accepts under
     `/permissive-`, the C++20 default; **not verified** on MSVC);
   - the repository's `-ffp-contract=off` applies.

@@ -4,6 +4,7 @@
 
 #include "dsp/feed/TransportLog.h"
 #include "plugin/Parameters.h"
+#include "ui/DisplayModel.h"
 #include "ui/DisplayScales.h"
 
 #include <catch2/catch_approx.hpp>
@@ -249,4 +250,30 @@ TEST_CASE ("Display: the sidebar resets where the transport starts, not on a loo
 
     starts.reset();                                                                 // a new epoch
     CHECK_FALSE (starts.next (entry (0, true, 0), rate));
+}
+
+TEST_CASE ("Display: the Harsh line averages the records that cut more than 0.5 dB, and takes the largest", "[display]")
+{
+    using Harsh = ui::DisplayModel::HarshTotals;
+    // 10 records: idle, under the floor, at it (not counted), then cutting.
+    const std::vector<float> cuts { 0.0f, 0.2f, 0.5f, 1.0f, 2.0f, 3.0f, 0.0f, 4.5f, 0.4f, 1.5f };
+    const auto cutAt = [&] (std::int64_t r) { return cuts[(size_t) r]; };
+
+    const auto all = Harsh::over (0, 9, cutAt);
+    CHECK (all.cut);
+    CHECK (all.averageCutDb == Approx ((1.0f + 2.0f + 3.0f + 4.5f + 1.5f) / 5.0f));
+    CHECK (all.largestCutDb == Approx (4.5f));
+
+    // A later start, as a reset or the window's edge gives.
+    const auto late = Harsh::over (5, 9, cutAt);
+    CHECK (late.averageCutDb == Approx ((3.0f + 4.5f + 1.5f) / 3.0f));
+    CHECK (late.largestCutDb == Approx (4.5f));
+
+    // Nothing over the floor: no average; an empty window (a reset on the newest record): nothing at all.
+    const auto quiet = Harsh::over (0, 2, cutAt);
+    CHECK_FALSE (quiet.cut);
+    CHECK (quiet.largestCutDb == Approx (0.5f));
+    const auto empty = Harsh::over (10, 9, cutAt);
+    CHECK_FALSE (empty.cut);
+    CHECK (juce::exactlyEqual (empty.largestCutDb, 0.0f));
 }

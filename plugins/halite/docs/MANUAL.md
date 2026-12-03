@@ -119,7 +119,9 @@ the labels is the Ess cut now. Click a meter to reset its hold.
 
 ### Events sidebar
 
-- **Totals:** the esses caught in the last minute, their average cut and the largest. **Click the
+- **Totals:** the esses caught in the last minute, their average cut and the largest. While Harsh
+  is on, a **Harsh** line under them gives the Harsh band's average cut over the time it cut more
+  than 0.5 dB, and its largest cut, over the same minute. **Click the
   totals to reset** them, the list and the histogram: they fill again from the next ess, so you can
   compare two passes without waiting a minute (Return or Space does the same with the totals in
   keyboard focus). They also reset when the host's transport starts playing after it stood still

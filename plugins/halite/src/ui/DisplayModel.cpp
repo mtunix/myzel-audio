@@ -255,6 +255,16 @@ double DisplayModel::timeOf (std::int64_t record, bool& songPosition) const noex
     return (double) elapsed / rate;
 }
 
+std::int64_t DisplayModel::totalsFrom() const noexcept
+{
+    return std::max ({ since, oldest(), newest() - (std::int64_t) (keepSeconds * perSecond) });
+}
+
+DisplayModel::HarshTotals DisplayModel::harshTotals() const
+{
+    return HarshTotals::over (totalsFrom(), newest(), [this] (std::int64_t r) { return record (r).harshDb; });
+}
+
 void DisplayModel::markSince (std::int64_t record)
 {
     since = std::max (since, record);

@@ -180,6 +180,43 @@ public:
 
     const Totals& totals() const noexcept { return totalCounts; }
 
+    /** The Harsh band's line in the totals: its average cut while it cut more than cutFloorDb, and its largest cut. */
+    struct HarshTotals
+    {
+        bool cut = false;                               // some record cut more than cutFloorDb
+        float averageCutDb = 0.0f, largestCutDb = 0.0f;
+
+        static constexpr float cutFloorDb = 0.5f;
+
+        /** Over records from to to (inclusive); cutAt (r) is a record's Harsh reduction in dB, ≥ 0. */
+        template <typename CutAt>
+        static HarshTotals over (std::int64_t from, std::int64_t to, CutAt&& cutAt)
+        {
+            HarshTotals h;
+            double sum = 0.0;
+            std::int64_t cutting = 0;
+            for (auto r = from; r <= to; ++r)
+            {
+                const float db = cutAt (r);
+                h.largestCutDb = std::max (h.largestCutDb, db);
+                if (db > cutFloorDb)
+                {
+                    sum += db;
+                    ++cutting;
+                }
+            }
+            h.cut = cutting > 0;
+            h.averageCutDb = h.cut ? (float) (sum / (double) cutting) : 0.0f;
+            return h;
+        }
+    };
+
+    /** The Harsh line over the ess totals' window: the last 60 s of the history, or since a reset inside it. */
+    HarshTotals harshTotals() const;
+
+    /** The first record the totals' window holds. */
+    std::int64_t totalsFrom() const noexcept;
+
     //==============================================================================
     /**
         The events sidebar's reset (src/ui/DESIGN.md, Events sidebar): from a click on the totals or the host's

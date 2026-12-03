@@ -440,7 +440,7 @@ The sidebar (`EventsSidebar` in `DisplayParts`, 260 px, docked from 1000 px or a
 
 | Part | Height | Shows |
 |---|---|---|
-| **Totals** (`EventTotals`) | 60 | esses caught in the last 60 s or since a reset (the events), their average cut and the largest (in `essText`), mono 17 over captions; an em dash with nothing to average. A click resets the sidebar (*Reset* below) |
+| **Totals** (`EventTotals`) | 60; 78 with Harsh on | esses caught in the last 60 s or since a reset (the events), their average cut and the largest (in `essText`), mono 17 over captions; an em dash with nothing to average. While Harsh is on, a Harsh line under them (*Harsh line* below). A click resets the sidebar (*Reset* below) |
 | list header | 25 | TIME, PEAK, CUT in tracked capitals (axis size) |
 | **Event list** (`EventList`) | the rest | rows of 24 px, newest at the bottom |
 | **Learn histogram** (`LearnHistogram`) | 104 (down to 56) | header, 24 bars, the threshold, axis labels |
@@ -476,6 +476,13 @@ under 80 px (the minimum window's overlay is 194 px tall: totals, header, two ro
   Frozen, the live histogram holds. After a reset the live histogram counts the display's own ess candidates
   (Learn's rule on the same S, `DisplayModel::esses`) that begin after the mark, until the mark is older than the
   minute and Learn's live histogram is the same thing again; its empty message reads "No esses since the reset".
+- **Harsh line** (`DisplayModel::harshTotals`): while Harsh is on, an 18 px row under the ess totals, "HARSH" in
+  tracked caps 10 in `harshText`, then under avg and max the Harsh band's average cut over the records it cut more
+  than 0.5 dB and its largest cut, mono 11 in `harshText` (em dashes in `secondary` while it has cut no more than
+  that). Same window as the ess totals (the last 60 s of the display's history, or since a reset inside it), read
+  from the history's records (`harshDb`) at the data rate; with Harsh off the row goes and the totals are 60 px again,
+  at once. At the minimum size the overlay's list then keeps one row instead of two. Its accessible text follows the
+  ess totals' ("; Harsh: average cut 2.9 dB, largest 4.0 dB", "; Harsh: no cut").
 - **Reset** (`DisplayModel::resetSidebar`): a click on the totals (a right-click does nothing), or Return or Space
   with them in focus (they are first in the sidebar's Tab order), and the host's transport going from stopped to
   playing, clear the totals, the list and the live histogram; they fill again from new esses. It is a mark, not a
@@ -641,7 +648,9 @@ undo step, dismissed by a click, by the next edit, too few esses (the status lin
 Return; the reset: a click with the hover frame and help (whole at the minimum width), a right-click not, Return while
 frozen, Space, the accessible press, rows, totals and histogram counted from the mark, the history, its events, a
 freeze, Learn's capture and result, the session and the undo history unchanged, a transport start resetting, a locate
-while playing and a block's dropout not; collapsed and overlay); the help
+while playing and a block's dropout not; the Harsh line: none with Harsh off, the totals growing by it with Harsh on,
+its figures against the window's records computed apart, its accessible text, emptied by a reset and filling again;
+collapsed and overlay); the help
 texts one sentence each and every focusable control described; the factory presets (the categories, the
 count, one loaded from the menu leaving Listen, Bypass and the latency, one undo step); the status line,
 Learn, Live.

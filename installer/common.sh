@@ -55,10 +55,11 @@ myzel_stage_formats()
     return 0
 }
 
-# Writes LICENSES.txt: LICENSE, NOTICE and the OFL of every font the given plugins embed (each copy once).
+# Writes LICENSES.txt: LICENSE, NOTICE, the OFL of every font the given plugins embed (each copy once)
+# and the licences of the third-party code a plugin contains (plugins/<id>/licenses/*.txt).
 myzel_write_licenses()
 {
-    local out="$1" id ofl seen="" sum
+    local out="$1" id ofl seen="" sum text
     shift
     {
         cat "$MYZEL_ROOT/LICENSE"
@@ -74,6 +75,13 @@ myzel_write_licenses()
             seen="$seen $sum"
             printf '\n\nFonts embedded in the plugins (%s)\n\n' "${ofl#"$MYZEL_ROOT"/}"
             cat "$ofl"
+        done
+        for id in "$@"; do
+            for text in "$MYZEL_ROOT/plugins/$id/licenses/"*.txt; do
+                [ -f "$text" ] || continue
+                printf '\n\nThird-party code in the plugins (%s)\n\n' "${text#"$MYZEL_ROOT"/}"
+                cat "$text"
+            done
         done
     } > "$out"
 }

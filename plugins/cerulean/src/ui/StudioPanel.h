@@ -90,6 +90,7 @@ private:
     StudioToggle duckKey { "DUCK", StudioToggle::Style::toggleSwitch };
     StudioToggle preSyncKey { "SYNC", StudioToggle::Style::chip };
     StudioToggle echoSyncKey { "SYNC", StudioToggle::Style::chip };
+    std::unique_ptr<juce::ParameterAttachment> preSyncAttachment;
     std::vector<std::pair<juce::String, StudioToggle*>> toggles;
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> buttonAttachments;
 

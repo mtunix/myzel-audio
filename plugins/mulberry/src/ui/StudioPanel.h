@@ -96,6 +96,7 @@ private:
     std::array<std::unique_ptr<juce::ParameterAttachment>, params::maxSteps> stepAttachments;
 
     StudioToggle syncKey { "SYNC", StudioToggle::Style::chip };
+    std::unique_ptr<juce::ParameterAttachment> syncAttachment;
     StudioToggle tapKey { "TAP", StudioToggle::Style::chip };
     StudioToggle holdKey { "HOLD", StudioToggle::Style::block };
     StudioToggle duckKey { "", StudioToggle::Style::toggleSwitch };

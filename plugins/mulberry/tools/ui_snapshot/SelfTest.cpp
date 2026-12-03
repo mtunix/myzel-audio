@@ -99,10 +99,19 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (panel.getTimeKnob().getStyle().steps == notes::count, "a 21-position switch");
         check (panel.getTimeKnob().getValueText().startsWith ("1/8D") && panel.getTimeKnob().getValueText().contains ("ms"),
                "the read-out names the note and its length");
+        setParam (processor, params::time, 800.0f);
         panel.getSyncKey().setToggleState (false, juce::sendNotificationSync);
         frames (*editor, 1);
         check (valueOf (processor, params::sync) < 0.5f, "the SYNC key turns Sync off");
         check (&panel.getTimeKnob().getParameter() == processor.getState().getParameter (params::time), "Time is in ms again");
+        check (std::abs (valueOf (processor, params::time) - 375.0f) < 0.01f, "at the note's length: 1/8D at 120 BPM is 375 ms");
+        processor.getUndoManager().undo();
+        frames (*editor, 1);
+        check (valueOf (processor, params::sync) > 0.5f && std::abs (valueOf (processor, params::time) - 800.0f) < 0.01f
+                   && panel.getSyncKey().getToggleState(),
+               "one undo brings back Sync and the old free time");
+        processor.getUndoManager().redo();
+        frames (*editor, 1);
         panel.getSyncKey().setToggleState (true, juce::sendNotificationSync);
         frames (*editor, 1);
     }
@@ -318,8 +327,16 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (time != nullptr && time->getValueText() == "1/8D" && time->getCaption().contains ("ms"),
                "synced Time shows the note, and its length under it");
         check (time != nullptr && time->commitText ("1/4") && roundedValue (processor, params::note) == 13, "type a note value");
+        setParam (processor, params::time, 900.0f);
+        studio.getSyncKey().setToggleState (false, juce::sendNotificationSync);
+        frames (*editor, 1);
+        check (valueOf (processor, params::sync) < 0.5f && std::abs (valueOf (processor, params::time) - 500.0f) < 0.01f,
+               "SYNC off keeps the note's length: 1/4 at 120 BPM is 500 ms");
+        setParam (processor, params::sync, 1.0f);
+        setParam (processor, params::time, 900.0f);
         setParam (processor, params::sync, 0.0f);
         frames (*editor, 1);
+        check (std::abs (valueOf (processor, params::time) - 900.0f) < 0.01f, "Sync off from the host leaves Time as stored");
         time = studio.findSlider (params::time);
         check (time != nullptr && time->commitText ("0.25 s") && std::abs (valueOf (processor, params::time) - 250.0f) < 0.5f, "type seconds");
         check (time != nullptr && time->commitText ("375 ms") && std::abs (valueOf (processor, params::time) - 375.0f) < 0.5f, "type ms");

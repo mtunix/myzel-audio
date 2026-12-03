@@ -84,6 +84,7 @@ private:
     std::unique_ptr<juce::ParameterAttachment> machineAttachment, holdAttachment;
     std::array<std::unique_ptr<juce::ParameterAttachment>, params::maxSteps> stepAttachments;
     LampButton syncKey { "SYNC", LampButton::Shape::square };
+    std::unique_ptr<juce::ParameterAttachment> syncAttachment;
     LampButton tapKey { "TAP", LampButton::Shape::square };
     LampButton holdKey { "HOLD", LampButton::Shape::square };
     LampButton duckKey { "DUCK", LampButton::Shape::square };

@@ -80,6 +80,11 @@ Mulberry's additions:
     have a centre detent.
   - Time is ms (log scale, 1 ms – 4 s) or, with SYNC, the 21-position note switch whose
     read-out names the note and its length ("1/8D  375 ms", "· folded" when folded under 4 s).
+    SYNC off from its key (panel or studio, `PanelController::setSynced`) first sets Time, and
+    Dual's right time, to that length (folded, clamped to 1 ms – 4 s) at the tempo in use, and
+    Feel to the ms its fraction of a 1/64 note gave (clamped to ±30 ms), so the echo stays put;
+    one undo step. The keys are not `ButtonParameterAttachment`s for that reason. Sync from
+    automation, presets, A/B or undo never writes the times or Feel.
   - Ⓜ (right of Mode) is Width in Single and Ping-Pong, Right time (ms or note) in Dual, Steps in
     Pattern. Each meaning is its own parameter and automation lane (PLAN.md Deviations 1).
   - With Loop or Drum in Pattern mode, Heads dims: the pattern replaces the heads.

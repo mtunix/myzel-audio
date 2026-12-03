@@ -105,6 +105,44 @@ bool PanelController::hostHasTempo() const
     return processor.getMeters().hostHasTempo.load (std::memory_order_relaxed);
 }
 
+double PanelController::syncTempo() const
+{
+    if (hostHasTempo())
+        return currentBpm();
+
+    auto& bpm = parameter (params::bpm);
+    return (double) bpm.convertFrom0to1 (bpm.getValue());
+}
+
+void PanelController::setPreDelaySynced (bool shouldBeSynced)
+{
+    auto& sync = parameter (params::preDelaySync);
+    if (shouldBeSynced == (sync.getValue() >= 0.5f))
+        return;
+
+    getUndoManager().beginNewTransaction();
+
+    // Pre-delay goes first, so the processor never reads Sync off with a stale time.
+    if (! shouldBeSynced)
+    {
+        auto& preDelay = parameter (params::preDelay);
+        preDelay.beginChangeGesture();
+        preDelay.setValueNotifyingHost (preDelay.convertTo0to1 (freePreDelayForNote (choice (params::preDelayNote), syncTempo())));
+        preDelay.endChangeGesture();
+    }
+
+    sync.beginChangeGesture();
+    sync.setValueNotifyingHost (shouldBeSynced ? 1.0f : 0.0f);
+    sync.endChangeGesture();
+}
+
+float PanelController::freePreDelayForNote (int noteIndex, double bpm) noexcept
+{
+    const auto note = static_cast<NoteValue> (juce::jlimit (0, numNoteValues - 1, noteIndex));
+    const auto ms = 60000.0 / juce::jlimit (20.0, 999.0, bpm) * noteValueInBeats (note);
+    return (float) juce::jlimit (0.0, (double) params::preDelayMaxMs, ms);
+}
+
 //==============================================================================
 TailShape PanelController::currentTailShape() const
 {

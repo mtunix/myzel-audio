@@ -18,6 +18,7 @@ inline constexpr std::array<const char*, count> names {
     "1/8T", "1/8", "1/8D", "1/4T", "1/4", "1/4D", "1/2T", "1/2", "1/2D", "1/1T", "1/1", "1/1D"
 };
 
+inline constexpr int index1_64 = 1;
 inline constexpr int index1_8D = 11;
 inline constexpr int index1_4 = 13;
 

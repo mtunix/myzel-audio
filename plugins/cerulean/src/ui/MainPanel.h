@@ -85,6 +85,7 @@ private:
     LampButton wetKey { "WET", LampButton::Shape::square };
     LampButton preSyncKey { "SYNC", LampButton::Shape::compact };
     LampButton echoSyncKey { "SYNC", LampButton::Shape::compact };
+    std::unique_ptr<juce::ParameterAttachment> preSyncAttachment;
     AdvancedTab advancedTab;
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> buttonAttachments;
 

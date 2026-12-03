@@ -180,8 +180,22 @@ void StudioPanel::buildControls()
     echoSyncKey.setTitle ("Echo Sync");
     preDelaySlider->setTrailingSpace (chipWidth + 8.0f);
     const auto chipFor = [chipWidth] (juce::Rectangle<float> row) { return juce::Rectangle<float> (row.getRight() - chipWidth, row.getY() + 19.0f, chipWidth, 18.0f); };
-    addToggle (preSyncKey, params::preDelaySync, chipFor (paramRow (0, 0)),
-               "Pre-delay Sync: pre-delay as a note value at the host tempo (or Tempo). The Pre-delay value then picks the note.");
+    // Pre-delay's Sync: the controller sets it, since turning it off also keeps the pre-delay.
+    preSyncKey.setBounds (chipFor (paramRow (0, 0)).toNearestInt());
+    preSyncKey.setClickingTogglesState (true);
+    preSyncKey.setTooltip ("Pre-delay Sync: pre-delay as a note value at the host tempo (or Tempo). The Pre-delay value then picks the note; turning Sync off keeps the note's length (up to 500 ms).");
+    addAndMakeVisible (preSyncKey);
+    preSyncAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::preDelaySync), [this] (float v)
+    {
+        preSyncKey.setToggleState (v >= 0.5f, juce::dontSendNotification);
+    }, nullptr);
+    preSyncAttachment->sendInitialUpdate();
+    preSyncKey.onClick = [this]
+    {
+        controller.setPreDelaySynced (preSyncKey.getToggleState());
+        preSyncKey.setToggleState (controller.flag (params::preDelaySync), juce::dontSendNotification);
+    };
+    toggles.push_back ({ params::preDelaySync, &preSyncKey });
     addToggle (echoSyncKey, params::echoSync, chipFor (paramRow (1, 0)),
                "Echo Sync: Echo's repeat time as a note value. Param A then picks the note.");
 

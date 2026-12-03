@@ -301,7 +301,21 @@ void StudioPanel::buildControls()
     rightSlider = &addSlider (params::timeRight, "RIGHT", rightTimeHero(), "Right time (Dual): the right side's echo time, or its note value with SYNC.");
     rightSlider->setLook (StudioSlider::Look::hero);
 
-    addToggle (syncKey, params::sync, syncChip(), "Sync: Time as a note value at the host tempo (or BPM).");
+    // Sync: the controller sets it, since turning it off also keeps the echo time.
+    syncKey.setBounds (syncChip().toNearestInt());
+    syncKey.setClickingTogglesState (true);
+    syncKey.setTooltip ("Sync: Time as a note value at the host tempo (or BPM). Turning it off keeps the note's length.");
+    addAndMakeVisible (syncKey);
+    syncAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::sync), [this] (float v)
+    {
+        syncKey.setToggleState (v >= 0.5f, juce::dontSendNotification);
+    }, nullptr);
+    syncAttachment->sendInitialUpdate();
+    syncKey.onClick = [this]
+    {
+        controller.setSynced (syncKey.getToggleState());
+        syncKey.setToggleState (controller.flag (params::sync), juce::dontSendNotification);
+    };
     tapKey.setBounds (tapChip().toNearestInt());
     tapKey.setClickingTogglesState (false);
     tapKey.setTooltip ("Tap: tap twice or more to set Time (free; Sync turns off). The average of the last four taps.");

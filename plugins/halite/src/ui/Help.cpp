@@ -19,7 +19,7 @@ namespace
             { range,             { "Range", "The most an ess is reduced: it comes down to the threshold, never further than this." } },
             { detectLow,         { "Detect Low", "The bottom of the sibilance band; the voice's body is measured below it." } },
             { detectHigh,        { "Detect High", "The top of the sibilance band." } },
-            { focus,             { "Focus", "How much the noise and shape cues count, so bright vowels are left alone (Voice only)." } },
+            { focus,             { "Vowel Guard", "Higher: bright vowels and sung notes are left alone; lower: every bright sound counts as an ess (Voice only)." } },
             { shape,             { "Shape", "How an ess is reduced: a cut over the band, only the bins that stick out, or the whole signal." } },
             { detection,         { "Detection", "Voice measures each ess against the voice around it; Allround uses the band's level alone." } },
             { speedAuto,         { "Speed", "How fast the Ess band lets go: Auto follows each ess's length, or a fixed release." } },

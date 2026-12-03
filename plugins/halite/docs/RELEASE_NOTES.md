@@ -1,5 +1,11 @@
 # Halite release notes
 
+## Unreleased
+
+- **Vowel Guard** is the new name of the control that keeps bright vowels and sung notes from being
+  cut (Focus in 0.1.0). Only the name and its help changed: presets and sessions load as before, and
+  automation stays on the same parameter.
+
 ## 0.1.0: the first release
 
 Halite is a de-esser that measures each ess against the voice around it and takes out only the

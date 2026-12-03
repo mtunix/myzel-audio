@@ -300,6 +300,13 @@ void checkLayout (HaliteProcessor& p, HaliteEditor& editor)
                             if (v->isVisible())
                                 shownOk = shownOk && editor.getControlBar().getLocalBounds().contains (v->getBounds()) && v->getHeight() >= 22;
                         inv.expect ("the selected band's controls are whole", shownOk, where);
+
+                        auto labelsFit = true;
+                        auto& bar = editor.getControlBar();
+                        for (auto* k : { &bar.getThreshold (Band::ess), &bar.getRange (Band::ess), &bar.getVowelGuard(), &bar.getThreshold (Band::harsh),
+                                         &bar.getRange (Band::harsh), &bar.getHarshSpeed() })
+                            labelsFit = labelsFit && k->labelWidth() <= (float) k->getWidth();
+                        inv.expect ("every knob's label fits under it", labelsFit, where);
                     }
 
     inv.report();
@@ -452,7 +459,19 @@ void checkAttachments (HaliteProcessor& p, HaliteEditor& editor)
     check (c.choice (params::detection) == 1, "a click on Allround sets Detection");
     check (bar.getThreshold (Band::ess).getBinding().parameterIds()[0] == params::thresholdAbs,
            "in Allround the Threshold knob edits the absolute threshold");
-    check (bar.getFocus().isDimmed(), "Focus dims in Allround (it is Voice's)");
+    check (bar.getVowelGuard().isDimmed(), "Vowel Guard dims in Allround (it is Voice's)");
+    {
+        auto& guard = bar.getVowelGuard();
+        const auto help = ui::helpFor (params::focus);
+        guard.mouseEnter (makeEvent (guard, guard.getLocalBounds().toFloat().getCentre(), {}));
+        frames (editor, 1);
+        check (guard.getTitle() == "Vowel Guard" && guard.getLabel() == "Vowel Guard" && help.title == "Vowel Guard"
+                   && guard.getDescription() == help.text && help.text.startsWith ("Higher: bright vowels")
+                   && editor.getStatusLine().shownHelp().title == "Vowel Guard" && editor.getStatusLine().shownHelp().text == help.text
+                   && c.getProcessor().getState().getParameter (params::focus)->getName (64) == "Vowel Guard",
+               "the focus parameter reads Vowel Guard: its label, accessible name, status line and host name, with the help by ear");
+        guard.mouseExit (makeEvent (guard, guard.getLocalBounds().toFloat().getCentre(), {}));
+    }
     click (bar.getDetection().segment (0));
     frames (editor, 1);
 

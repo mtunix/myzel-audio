@@ -214,6 +214,49 @@ TEST_CASE ("Presets: a user preset round-trips through its file, the sound only"
     CHECK_FALSE (pm.isModified());
 }
 
+TEST_CASE ("Presets: Vowel Guard is stored and read under its frozen ID, in sessions and presets", "[presets][state]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+
+    SECTION ("a session")
+    {
+        HaliteProcessor a;
+        setParam (a, params::focus, 42.0f);
+        const auto state = stateOf (a);
+        const auto tree = treeOf (state);
+        auto stored = false;
+        for (const auto& child : tree)
+            stored = stored || (child.getProperty ("id").toString() == "focus" && (float) child.getProperty ("value") == Approx (42.0f));
+        CHECK (stored);
+
+        HaliteProcessor b;
+        restore (b, state);
+        CHECK (plainValue (b, params::focus) == Approx (42.0f));
+    }
+
+    SECTION ("a user preset file")
+    {
+        ScratchPresets scratch;
+        HaliteProcessor a;
+        setParam (a, params::focus, 42.0f);
+        REQUIRE (a.getPresets().saveUserPreset ("Guard").wasOk());
+        const auto xml = juce::XmlDocument::parse (scratch.dir.getChildFile ("Guard.xml"));
+        REQUIRE (xml != nullptr);
+        CHECK (xml->getDoubleAttribute ("focus") == Approx (42.0));
+
+        HaliteProcessor b;
+        auto& pm = b.getPresets();
+        pm.scanUserPresets();
+        auto index = -1;
+        for (int i = 0; i < (int) pm.getEntries().size(); ++i)
+            if (pm.getEntries()[(size_t) i].name == "Guard" && ! pm.getEntries()[(size_t) i].isFactory)
+                index = i;
+        REQUIRE (index >= 0);
+        pm.load (index);
+        CHECK (plainValue (b, params::focus) == Approx (42.0f));
+    }
+}
+
 TEST_CASE ("Presets: every factory preset sounds sane on a voice with esses", "[presets]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;

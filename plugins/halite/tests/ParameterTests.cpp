@@ -191,6 +191,17 @@ TEST_CASE ("Parameters: ranges, defaults and units", "[parameters]")
     CHECK (params::listenNames()[(int) Listen::harshTrigger] == "Harsh trigger");
 }
 
+TEST_CASE ("Parameters: Vowel Guard is the name hosts show for the frozen ID focus", "[parameters]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    HaliteProcessor p;
+
+    auto& rp = parameter (p, params::focus);
+    CHECK (rp.getParameterID() == "focus");
+    CHECK (rp.getName (64) == "Vowel Guard");
+    CHECK (rp.getLabel() == "%");
+}
+
 TEST_CASE ("Parameters: frequencies and releases travel equally per octave", "[parameters]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;

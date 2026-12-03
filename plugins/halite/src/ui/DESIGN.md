@@ -122,7 +122,9 @@ Sizes sit on a 2 px rhythm, the rails' heights on 4 (44, 32, 128, 28; rows of 24
 meters 48). Edges: the header 14 px, the toolbar 12, the control bar 16 (12 in its medium and wrapped
 arrangements), the sidebar and the status line 14. Gaps: header buttons 6 px apart, 26 px tall (the preset
 field 28); the control bar's groups 18 px apart (12 in medium and wrapped), divided by hairlines. Knob
-discs' centres share one line across the bar, so the large Threshold's read-out and label sit lower than the others'. Inside the
+discs' centres share one line across the bar, so the large Threshold's read-out and label sit lower than the others'. A small
+knob's column is the ring and 14 px, or its label and 4 px where that is wider (Vowel Guard on the compact rail: 64 px for 60);
+the self-test checks that every knob's label fits under it. Inside the
 display, plots keep their axes outside the data: the spectrum's levels in a 40 px left margin, frequencies in
 21 px under it, the Timeline's time axis in 18 px under the plot.
 
@@ -170,7 +172,7 @@ session.
   below).
 - **Control bar** (`ControlBar`): the band pills (Ess; Harsh with its switch, `harshOn`), the selected
   band's controls, Shape and Detection, Learn and Listen, More. Ess: Threshold (the large disc knob),
-  Range, Focus, Detect Low / High as fields. Harsh: Threshold, Range, Speed, Freq / Width. The pills' tint
+  Range, Vowel Guard (`focus`), Detect Low / High as fields. Harsh: Threshold, Range, Speed, Freq / Width. The pills' tint
   and the band's controls follow `selectedBand`.
 - **Advanced row** (`AdvancedRow`): Ess speed, Look-ahead, Stereo, Key, Key HPF, Output, flowing left to
   right.
@@ -196,7 +198,7 @@ session.
 | **Menu button** (`MenuButton`) | bordered and `raised`, text and a caret; Listen's text turns to the accent when it is not Output | click opens the menu | Space / Return |
 | **Filled button** (`FilledButton`) | the bar's only accent fill (Learn); while listening, "Listening" over a progress fill: `onAccent` over the part done, `text` over the part still to come (the fill at 45 %, where `onAccent` reads 3.09:1 in Dark) | click | Space / Return |
 
-- **Steps** (`Bindings.cpp`): thresholds 0.5 dB, Range 0.5 dB (Harsh 0.25), Focus 1 %, Detect and Harsh
+- **Steps** (`Bindings.cpp`): thresholds 0.5 dB, Range 0.5 dB (Harsh 0.25), Vowel Guard 1 %, Detect and Harsh
   Freq a twelfth of an octave, Harsh Width 0.05 oct, Look-ahead 0.1 ms, Output 0.1 dB, the rest a
   fortieth of the travel.
 - **Gestures and undo:** a drag is one host gesture and one undo step from mouse-down to mouse-up, and
@@ -214,7 +216,7 @@ session.
   the rest the fixed release on its own log scale. Turning up from Auto with the wheel or keys goes to
   the release as it was left; a drag runs through from the shortest. Typed `auto` or a time (`40 ms`).
   Default Auto. Ess speed is a field in the Advanced row, Harsh speed a knob (mock E).
-- **Dimmed, still editable:** Focus in Allround (it is Voice's), the Harsh band's controls while Harsh is
+- **Dimmed, still editable:** Vowel Guard in Allround (it is Voice's), the Harsh band's controls while Harsh is
   off, Look-ahead in Live, Spectral's segment in Live.
 - **Shortcuts** (anywhere in the editor): Ctrl / Cmd + Z undo, + Shift (or Ctrl + Y) redo, Escape closes
   a dialog or the overlay sidebar.

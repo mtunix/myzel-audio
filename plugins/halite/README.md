@@ -23,14 +23,14 @@ verified: [release notes](docs/RELEASE_NOTES.md).
 | **Wide** | The whole signal, for the length of the ess |
 
 **Detection:** **Voice** (a relative threshold, dB of sibilance over the voice's body, with a
-noise-likeness and a spectral-shape cue weighed by Focus) or **Allround** (the band's level in
+noise-likeness and a spectral-shape cue weighed by Vowel Guard) or **Allround** (the band's level in
 dBFS, for instruments and buses). The **Harsh** band (1.5 … 6 kHz) follows the shape: a steep bell
 in Split and Wide, a cut against a per-frame line across its band in Spectral.
 
 ## Controls
 
 **Threshold** (Voice −36 … +24 dB, default −17.0; Allround −60 … 0 dBFS, default −16) · **Range**
-(0 … 24 dB) · **Detect** Low and High (1.5 … 20 kHz) · **Focus** · **Shape** · **Detection** ·
+(0 … 24 dB) · **Detect** Low and High (1.5 … 20 kHz) · **Vowel Guard** · **Shape** · **Detection** ·
 **Learn** (a button: 8 s, then Threshold, and Harsh Threshold with Harsh on) · **Listen** (Output,
 Removed, each band's removed part or trigger) · **Harsh**: Threshold, Range, Freq, Width, Speed ·
 **More**: Ess speed (Auto or 5 … 200 ms), Look-ahead (0 … 10 ms), Stereo (Linked, Unlinked, Mid,

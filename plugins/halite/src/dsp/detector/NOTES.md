@@ -2,7 +2,8 @@
 
 Research notes for Halite's detectors and the parts of the reduction they feed (`PLAN.md`,
 *Detection*, *The Harsh band*, *Reduction*). Product names appear only here and in `PLAN.md`
-(root `NOTICE`).
+(root `NOTICE`). **Focus** in these notes is the parameter `focus`, which the editor, hosts and the manual
+call **Vowel Guard**.
 
 Status: M0 literature notes, then the M1 implementation (*Implementation (M1)*: what was built,
 tested on synthetic signals), the corpus measurement (*Measured (M1)*: the noise cue kept, the

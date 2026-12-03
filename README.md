@@ -10,6 +10,17 @@ and AU on macOS. One installer per system, unsigned (see [Installing](#installin
 | [![Mulberry](plugins/mulberry/docs/screenshots/02-loop-three-heads.png)](plugins/mulberry) | **[Mulberry](plugins/mulberry)**: an echo. Seven delay machines modelled from their medium: clean memory, an early rack unit, a bucket-brigade chip, an oil-can drum, a magnetic drum, a tape loop and a studio deck. [Manual](plugins/mulberry/docs/MANUAL.md) |
 | [![Halite](plugins/halite/docs/screenshots/01-default-dark.png)](plugins/halite) | **[Halite](plugins/halite)**: a de-esser. It measures each ess against the voice around it and takes out only what sticks out, with an optional band for a harsh upper-mid edge. [Manual](plugins/halite/docs/MANUAL.md) |
 
+## In development
+
+Not in the installers yet; each one builds from source with the rest (see [Building](#building)).
+
+| | | Where it stands |
+|---|---|---|
+| **[Inkcap](plugins/inkcap)** | A colour-and-damage effect: six modules of malfunction, wobble, saturation, digital decay, noise and small spaces behind two controls, Damage and Chaos, every random thing drawn from a seed. | A prototype: all six modules, its interface and its presets exist, but it does not meet my quality standards yet. |
+| **[Viridian](plugins/viridian)** | A circuit-modelled analogue EQ: five models, each its real network with its own amplifier stages and transformers. | Early. One of the five models (Console) is built and measured; the other four pass audio through unchanged. Next: two more models. No interface of its own yet: the host shows a plain list of parameters. |
+| **[Basalt](plugins/basalt)** | A compressor: six models (Clean, VCA, FET, Opto, Vari-mu, Upward) and a Character section for analogue colour. | About halfway. All six models work. Next: the Character section and Learn (automatic threshold), then its own interface; until then the host shows a plain list of parameters. |
+| **[Agate](plugins/agate)** | A sampler: drop a folder and it maps the keys, finds each file's pitch, stacks velocity layers and loops what sustains. | Early. The sound engine works, but you cannot build an instrument from your own samples yet. Next: the sample analysis and time-stretching, then import from other sampler formats, then its own interface. |
+
 ## Installing
 
 Download the installer for your system from the
@@ -18,7 +29,7 @@ with what is already installed: tick what to install or update, tick what to rem
 presets and settings are never touched. Next to its uninstaller each installer leaves
 `LICENSES.txt`: the licence, the notice and the licences of the fonts the plugins embed.
 
-The installers are not signed: we have no paid Apple or Microsoft certificate. Each file comes
+The installers are not signed: I have no paid Apple or Microsoft certificate. Each file comes
 with a SHA-256 sum in `SHA256SUMS` and a build attestation, so you can check it was built by this
 repository's CI: `gh attestation verify <file> --repo mtunix/myzel-audio`.
 

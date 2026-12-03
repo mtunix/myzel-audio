@@ -46,6 +46,8 @@ add_library(AgatePffft STATIC
 target_compile_options(AgatePffft PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-ffast-math -fno-finite-math-only>
     $<$<C_COMPILER_ID:MSVC>:/fp:fast>)
+# MSVC's math.h declares M_PI only with this.
+target_compile_definitions(AgatePffft PRIVATE $<$<C_COMPILER_ID:MSVC>:_USE_MATH_DEFINES>)
 
 file(GLOB AGATE_BUNGEE_SOURCES ${bungee_SOURCE_DIR}/src/*.cpp)
 add_library(AgateBungee STATIC ${AGATE_BUNGEE_SOURCES})

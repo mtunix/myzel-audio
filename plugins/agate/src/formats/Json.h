@@ -89,9 +89,9 @@ struct Node
     std::vector<Member> members;
     std::vector<Node> items;
 
-    static Node object() { Node n; n.kind = Kind::object; return n; }
-    static Node array() { Node n; n.kind = Kind::array; return n; }
-    static Node raw (std::string jsonText) { Node n; n.text = std::move (jsonText); return n; }
+    static Node object();
+    static Node array();
+    static Node raw (std::string jsonText);
     static Node null() { return raw ("null"); }
     static Node boolean (bool b) { return raw (b ? "true" : "false"); }
     static Node string (const juce::String&);
@@ -112,6 +112,11 @@ struct Node::Member
     std::string key;
     Node value;
 };
+
+// Defined once Member is complete: libc++ instantiates the vector's destructor in a body that makes a Node.
+inline Node Node::object() { Node n; n.kind = Kind::object; return n; }
+inline Node Node::array() { Node n; n.kind = Kind::array; return n; }
+inline Node Node::raw (std::string jsonText) { Node n; n.text = std::move (jsonText); return n; }
 
 /**
     The documents' layout: two-space indentation, `\n` line ends, a final newline; an object of at

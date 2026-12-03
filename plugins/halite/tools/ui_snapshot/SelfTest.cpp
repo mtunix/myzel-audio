@@ -1548,6 +1548,73 @@ void checkSidebarReset (HaliteProcessor& p, HaliteEditor& editor, Programme& pro
 }
 
 //==============================================================================
+/** The totals' Harsh line: shown only while Harsh is on, its figures those of the history's window, reset with the ess totals. */
+void checkHarshTotals (HaliteProcessor& p, HaliteEditor& editor, const std::function<void (double)>& run, const std::function<void()>& now)
+{
+    auto& model = editor.getModel();
+    auto& sidebar = editor.getSidebar();
+    auto& totals = sidebar.getTotals();
+    const juce::String dash (juce::CharPointer_UTF8 ("\xe2\x80\x94"));
+    auto accessibleText = [&]
+    {
+        const auto handler = totals.createAccessibilityHandler();
+        return handler->getValueInterface()->getCurrentValueAsString();
+    };
+
+    setParam (p, params::harshOn, 0.0f);
+    run (1.0);
+    check (! totals.showsHarsh() && totals.harshTexts()[0].isEmpty() && totals.getHeight() == 60 && ! accessibleText().contains ("Harsh"),
+           "with Harsh off the totals show no Harsh figures");
+
+    // Harsh's threshold low, so it cuts the programme's harsh bursts and more.
+    setParam (p, params::harshOn, 1.0f);
+    setParam (p, params::harshThreshold, -24.0f);
+    run (0.1);
+    check (totals.showsHarsh() && totals.getHeight() == 60 + ui::EventTotals::harshRowHeight
+               && sidebar.getList().getY() == totals.getBottom() + ui::EventsSidebar::headerHeight + 1,
+           "with Harsh on the totals grow by the Harsh line and the list moves down");
+    run (6.0);
+    now();
+
+    // Computed apart from the model: the records of the window, the mean of those over 0.5 dB and the largest.
+    const auto from = std::max ({ model.sidebarSince(), model.oldest(), model.newest() - (std::int64_t) (60.0 * model.recordsPerSecond()) });
+    double sum = 0.0;
+    int cutting = 0;
+    auto largest = 0.0f;
+    for (auto r = from; r <= model.newest(); ++r)
+    {
+        const auto db = model.record (r).harshDb;
+        largest = std::max (largest, db);
+        if (db > 0.5f)
+        {
+            sum += db;
+            ++cutting;
+        }
+    }
+    const auto average = cutting > 0 ? (float) (sum / cutting) : 0.0f;
+    const auto shown = totals.harshTexts();
+    const auto h = model.harshTotals();
+    check (cutting > 0 && h.cut && near (h.averageCutDb, average, 0.001f) && near (h.largestCutDb, largest, 0.001f)
+               && shown[0] == ui::scales::signedDb (-average) && shown[1] == ui::scales::signedDb (-largest),
+           ("the Harsh line shows the average cut while it cut more than 0.5 dB and the largest (" + shown[0] + ", " + shown[1] + " over "
+            + juce::String (cutting) + " records)").toRawUTF8());
+    check (accessibleText().contains ("Harsh: average cut " + juce::String (average, 1) + " dB, largest " + juce::String (largest, 1) + " dB"),
+           "the totals' accessible text reads the Harsh line");
+
+    totals.mouseDown (makeEvent (totals, totals.getLocalBounds().toFloat().getCentre(), {}));
+    now();
+    check (totals.harshTexts()[0] == dash && totals.harshTexts()[1] == dash && accessibleText().contains ("Harsh: no cut"),
+           "a reset empties the Harsh line with the ess totals");
+    run (3.0);
+    check (model.harshTotals().cut && totals.harshTexts()[0] != dash, "and it fills again from the reset");
+
+    setParam (p, params::harshOn, 0.0f);
+    run (0.1);
+    check (! totals.showsHarsh() && totals.getHeight() == 60, "Harsh off again, the line goes");
+    resetParams (p);
+}
+
+//==============================================================================
 void checkSidebar (HaliteProcessor& p, HaliteEditor& editor)
 {
     std::printf ("Events sidebar and Learn\n");
@@ -1750,6 +1817,7 @@ void checkSidebar (HaliteProcessor& p, HaliteEditor& editor)
     programme.setEsses (true);
 
     checkSidebarReset (p, editor, programme, run, now);
+    checkHarshTotals (p, editor, run, now);
 
     // Collapsed, the sidebar reads nothing; at 960 px the toggle opens it over the display.
     c.setEventsShown (false);

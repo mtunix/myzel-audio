@@ -21,13 +21,21 @@ namespace halite::ui
 class EventTotals final : public juce::Component
 {
 public:
-    explicit EventTotals (DisplayModel&);
+    EventTotals (HaliteController&, DisplayModel&);
 
     /** Repaints when the totals changed; true if it asked for one. */
     bool update();
 
     /** "37", "−3.4", "−8.0" (an em dash where there is nothing to average). */
     std::array<juce::String, 3> texts() const;
+
+    /** While Harsh is on, a line under the ess totals: its average and largest cut ("−2.1", "−4.8"; em dashes). */
+    bool showsHarsh() const;
+    std::array<juce::String, 2> harshTexts() const noexcept { return shownHarsh; }
+
+    /** 60 px, and 18 more for the Harsh line. */
+    int idealHeight() const { return 60 + (showsHarsh() ? harshRowHeight : 0); }
+    static constexpr int harshRowHeight = 18;
 
     /** Resets the sidebar; the sidebar sets it to read its data again at once. */
     std::function<void()> onReset;
@@ -48,11 +56,15 @@ public:
     bool isHovered() const noexcept { return hovering; }
 
 private:
+    HaliteController& controller;
     DisplayModel& model;
     juce::SharedResourcePointer<Fonts> fonts;
     std::uint32_t shownGeneration = ~0u, repaints = 0;
     std::array<juce::String, 3> shownTexts;
+    std::array<juce::String, 2> shownHarsh;
     bool hovering = false;
+
+    std::array<juce::String, 2> readHarsh() const;
 };
 
 /**
@@ -236,14 +248,14 @@ public:
     void resized() override;
 
     static constexpr int width = 260;
-    static constexpr int totalsHeight = 60, headerHeight = 25;
+    static constexpr int headerHeight = 25;
 
 private:
     juce::SharedResourcePointer<Fonts> fonts;
     EventTotals totals;
     EventList list;
     LearnHistogram histogram;
-    bool overlay = false;
+    bool overlay = false, shownHarshRow = false;
     std::uint32_t repaints = 0;
     double sinceData = 1.0;
 };

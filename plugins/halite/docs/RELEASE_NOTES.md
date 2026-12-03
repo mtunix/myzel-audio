@@ -10,6 +10,8 @@
 - **Reset the events sidebar:** a click on its totals (or the host's transport starting) clears the
   totals, the event list and the histogram, so two passes compare without waiting a minute. The
   display's history and Learn are untouched.
+- **Harsh in the totals:** while Harsh is on, the events sidebar's totals add its average and
+  largest cut over the same minute.
 
 ## 0.1.0: the first release
 

@@ -54,8 +54,8 @@ namespace
 }
 
 //==============================================================================
-EventTotals::EventTotals (DisplayModel& m)
-    : model (m)
+EventTotals::EventTotals (HaliteController& c, DisplayModel& m)
+    : controller (c), model (m)
 {
     setTitle ("Totals");
     setDescription (helpFor ("totals").text);
@@ -76,18 +76,33 @@ void EventTotals::reset()
 
 bool EventTotals::update()
 {
-    if (model.rowsGeneration() == shownGeneration)
-        return false;
-
-    // texts() reads the model at paint time: a new generation repaints only if what it reads changed.
+    // The Harsh line follows every record, so it is read at each update; the ess totals only with new rows.
+    const auto harsh = readHarsh();
+    const auto essChanged = model.rowsGeneration() != shownGeneration && texts() != shownTexts;
     shownGeneration = model.rowsGeneration();
-    if (texts() == shownTexts)
+    if (! essChanged && harsh == shownHarsh)
         return false;
 
     shownTexts = texts();
+    shownHarsh = harsh;
     ++repaints;
     repaint();
     return true;
+}
+
+bool EventTotals::showsHarsh() const
+{
+    return controller.harshOn();
+}
+
+std::array<juce::String, 2> EventTotals::readHarsh() const
+{
+    if (! showsHarsh())
+        return {};
+    const auto h = model.harshTotals();
+    if (! h.cut)
+        return { dash, dash };
+    return { scales::signedDb (-h.averageCutDb), scales::signedDb (-h.largestCutDb) };
 }
 
 std::array<juce::String, 3> EventTotals::texts() const
@@ -117,6 +132,21 @@ void EventTotals::paint (juce::Graphics& g)
         g.setColour (t.secondary);
         g.setFont (fonts->sans (type::caps));
         g.drawText (captions[i], cell.removeFromTop (14.0f), juce::Justification::centredLeft, false);
+    }
+
+    if (showsHarsh() && ! shownHarsh[0].isEmpty())
+    {
+        // Under the ess columns, aligned with avg and max: the band's name, then its figures in its ink.
+        auto row = getLocalBounds().toFloat().reduced (inset, 0.0f).withTop (54.0f).withHeight ((float) harshRowHeight);
+        g.setColour (t.harshText);
+        g.setFont (caps (*fonts, type::caps));
+        g.drawText ("HARSH", row.removeFromLeft (column), juce::Justification::centredLeft, false);
+        g.setFont (fonts->mono (type::control));
+        for (size_t i = 0; i < 2; ++i)
+        {
+            g.setColour (shownHarsh[i] == dash ? t.secondary : t.harshText);
+            g.drawText (shownHarsh[i], row.removeFromLeft (column), juce::Justification::centredLeft, false);
+        }
     }
 
     // A click resets: under the pointer it shows a frame, as a finished Learn histogram does.
@@ -179,10 +209,17 @@ std::unique_ptr<juce::AccessibilityHandler> EventTotals::createAccessibilityHand
     return textHandler (*this, juce::AccessibilityRole::button, [this]
     {
         const auto& t = model.totals();
-        if (t.caught == 0)
-            return "No esses caught " + period (model);
-        return juce::String (t.caught) + (t.caught == 1 ? " ess" : " esses") + " caught " + period (model) + ", average cut "
-               + juce::String (t.averageCutDb, 1) + " dB, largest " + juce::String (t.largestCutDb, 1) + " dB";
+        auto text = t.caught == 0 ? "No esses caught " + period (model)
+                                  : juce::String (t.caught) + (t.caught == 1 ? " ess" : " esses") + " caught " + period (model)
+                                        + ", average cut " + juce::String (t.averageCutDb, 1) + " dB, largest "
+                                        + juce::String (t.largestCutDb, 1) + " dB";
+        if (showsHarsh())
+        {
+            const auto h = model.harshTotals();
+            text << (h.cut ? "; Harsh: average cut " + juce::String (h.averageCutDb, 1) + " dB, largest " + juce::String (h.largestCutDb, 1) + " dB"
+                           : juce::String ("; Harsh: no cut"));
+        }
+        return text;
     }, std::move (actions));
 }
 
@@ -817,7 +854,7 @@ std::unique_ptr<juce::AccessibilityHandler> LearnHistogram::createAccessibilityH
 
 //==============================================================================
 EventsSidebar::EventsSidebar (HaliteController& c, DisplayModel& m)
-    : totals (m), list (c, m), histogram (c, m)
+    : totals (c, m), list (c, m), histogram (c, m)
 {
     setTitle ("Events");
     setOpaque (true);
@@ -833,6 +870,15 @@ EventsSidebar::EventsSidebar (HaliteController& c, DisplayModel& m)
 
 void EventsSidebar::update (double dt)
 {
+    // Harsh switched: the totals take or give back their Harsh line at once, filled now.
+    if (totals.showsHarsh() != shownHarshRow)
+    {
+        shownHarshRow = totals.showsHarsh();
+        resized();
+        repaint();
+        refresh();
+    }
+
     // A list read a few times a second is calm and costs a fraction: esses arrive a few a second at most.
     sinceData += dt;
     auto asked = false;
@@ -856,6 +902,7 @@ void EventsSidebar::resized()
 {
     // The list keeps three rows where it can; the histogram gives way down to 56 px (no axis labels under 80).
     const auto h = getHeight();
+    const auto totalsHeight = totals.idealHeight();
     const auto learnHeight = juce::jlimit (56, 104, h - totalsHeight - headerHeight - 3 * EventList::rowHeight);
     totals.setBounds (1, 0, getWidth() - 1, totalsHeight);
     list.setBounds (1, totalsHeight + headerHeight + 1, getWidth() - 1, std::max (0, h - learnHeight - totalsHeight - headerHeight - 1));
@@ -872,6 +919,7 @@ void EventsSidebar::paint (juce::Graphics& g)
 
     const auto inner = area.reduced (inset, 0.0f);
     const auto column = inner.getWidth() / 3.0f;
+    const auto totalsHeight = totals.idealHeight();
 
     g.setColour (t.lineSoft);
     g.fillRect (area.getX() + 1.0f, (float) totalsHeight, area.getWidth(), 1.0f);

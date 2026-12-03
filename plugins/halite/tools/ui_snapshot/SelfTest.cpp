@@ -734,8 +734,9 @@ void checkFocusAndAccessibility (HaliteProcessor& p, HaliteEditor& editor)
         check (listHandler != nullptr && listHandler->getRole() == juce::AccessibilityRole::list && listHandler->getValueInterface() != nullptr
                    && histogramHandler != nullptr && histogramHandler->getValueInterface() != nullptr
                    && histogramHandler->getValueInterface()->getCurrentValueAsString().contains ("threshold")
-                   && totalsHandler != nullptr && totalsHandler->getValueInterface() != nullptr,
-               "the event list is a list that reads its marked row; the histogram and the totals read as text");
+                   && totalsHandler != nullptr && totalsHandler->getRole() == juce::AccessibilityRole::button
+                   && totalsHandler->getValueInterface() != nullptr,
+               "the event list is a list that reads its marked row; the histogram reads as text; the totals are a button that reads them");
     }
 
     auto sliders = 0, values = 0;
@@ -1401,6 +1402,152 @@ void checkDisplay (HaliteProcessor& p, HaliteEditor& editor)
 }
 
 //==============================================================================
+/** The sidebar's reset: a click or a key on the totals, and the transport starting; never the display's history, freeze or Learn. */
+void checkSidebarReset (HaliteProcessor& p, HaliteEditor& editor, Programme& programme, const std::function<void (double)>& run,
+                        const std::function<void()>& now)
+{
+    using Mode = ui::LearnHistogram::Mode;
+    auto& c = editor.getController();
+    auto& model = editor.getModel();
+    auto& sidebar = editor.getSidebar();
+    auto& totals = sidebar.getTotals();
+    auto& histogram = sidebar.getHistogram();
+    auto& learner = p.getLearn();
+    const auto& rows = model.rows();
+
+    // Everything the sidebar shows starts at the mark: rows, totals and the histogram count the same esses as the model.
+    auto followsMark = [&]
+    {
+        auto events = 0;
+        auto sum = 0.0f;
+        for (int k = 0; k < model.events().size(); ++k)
+            if (model.events()[k].first >= model.sidebarSince())
+            {
+                ++events;
+                sum += model.events()[k].ess.peakReductionDb;
+            }
+        auto esses = 0;
+        for (int k = 0; k < model.esses().size(); ++k)
+            esses += model.esses()[k].first >= model.sidebarSince() ? 1 : 0;
+        auto rowsAfter = true;
+        for (const auto& r : rows)
+            rowsAfter = rowsAfter && r.span.first >= model.sidebarSince();
+        return rowsAfter && model.totals().caught == events && near (model.totals().averageCutDb, sum / (float) std::max (1, events), 0.001f)
+               && histogram.mode() == Mode::live && histogram.total() == esses;
+    };
+
+    run (4.0);
+    now();
+    check (! rows.empty() && model.totals().caught > 0 && histogram.total() > 0, "before a reset the sidebar holds the last minute");
+
+    // A click: totals, list and histogram empty; the display's history, its events and candidates stay.
+    const auto events = model.events().size(), esses = model.esses().size();
+    const auto oldest = model.oldest(), newest = model.newest();
+    const auto state = stateXml (p);
+    const auto undoable = c.getUndoManager().canUndo();
+    totals.mouseEnter (makeEvent (totals, totals.getLocalBounds().toFloat().getCentre(), {}));
+    frames (editor, 1);
+    check (totals.isHovered() && editor.getStatusLine().shownHelp().title == "Totals" && editor.getStatusLine().shownHelp().text.startsWith ("Click to reset"),
+           "under the pointer the totals show a frame and the status line says a click resets");
+    const auto resetsBefore = model.sidebarResets();
+    totals.mouseDown (makeEvent (totals, totals.getLocalBounds().toFloat().getCentre(), juce::ModifierKeys::rightButtonModifier));
+    frames (editor, 1);
+    check (model.sidebarResets() == resetsBefore && ! rows.empty(), "a right-click on the totals resets nothing");
+    totals.mouseDown (makeEvent (totals, totals.getLocalBounds().toFloat().getCentre(), {}));
+    totals.mouseExit (makeEvent (totals, totals.getLocalBounds().toFloat().getCentre(), {}));
+    now();
+    check (rows.empty() && model.totals().caught == 0 && totals.texts()[0] == "0" && histogram.mode() == Mode::live && histogram.total() == 0
+               && model.sidebarWasReset(),
+           "a click on the totals empties the totals, the list and the histogram");
+    check (model.events().size() == events && model.esses().size() == esses && model.oldest() == oldest && model.newest() == newest
+               && ! model.isFrozen(),
+           "the display keeps its history, its events and its esses, and stays live");
+    check (stateXml (p) == state && c.getUndoManager().canUndo() == undoable, "a reset is UI state alone: no parameter, no session change, no undo step");
+
+    run (6.0);
+    now();
+    check (! rows.empty() && model.totals().caught > 0 && followsMark(),
+           ("new esses fill them again, each counted from the mark (" + juce::String ((int) rows.size()) + " rows, "
+            + juce::String (histogram.total()) + " in the histogram)").toRawUTF8());
+
+    // Frozen: Return resets, the display stays frozen; Space too.
+    click (editor.getToolbar().getFreeze());
+    frames (editor, 1);
+    const auto frozenEnd = model.viewEnd();
+    totals.keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+    run (1.0);
+    check (model.isFrozen() && model.viewEnd() == frozenEnd && rows.empty() && histogram.total() == 0,
+           "Return on the totals resets a frozen display's sidebar, and the display stays frozen where it was");
+    click (editor.getToolbar().getFreeze());
+    run (4.0);
+    const auto resets = model.sidebarResets();
+    check (totals.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)) && model.sidebarResets() == resets + 1, "Space resets too");
+    {
+        const auto handler = totals.createAccessibilityHandler();
+        check (handler != nullptr && handler->getActions().contains (juce::AccessibilityActionType::press)
+                   && handler->getValueInterface()->getCurrentValueAsString().contains ("since the reset"),
+               "the totals' accessible text says since the reset, and pressing them resets");
+    }
+
+    // At the minimum width the status line still holds the totals' whole sentence beside the mode summary.
+    editor.setSize (HaliteEditor::minWidth, HaliteEditor::minHeight);
+    editor.toggleSidebar();
+    frames (editor, 1);
+    totals.mouseEnter (makeEvent (totals, totals.getLocalBounds().toFloat().getCentre(), {}));
+    frames (editor, 1);
+    check (editor.getStatusLine().shownHelp().title == "Totals" && editor.getStatusLine().helpFits(),
+           "at the minimum width the status line shows the totals' help whole");
+    totals.mouseExit (makeEvent (totals, totals.getLocalBounds().toFloat().getCentre(), {}));
+    editor.setSize (1200, 720);
+    frames (editor, 1);
+
+    // Learn's capture, its result and its Learned mark are untouched.
+    click (editor.getControlBar().getLearn());
+    run (8.5);
+    learner.service();
+    now();
+    const auto learnedDb = valueOf (p, params::threshold);
+    const auto captured = p.getChain().learn().capturedEsses().total();
+    const auto learnedTotal = histogram.total();
+    totals.mouseDown (makeEvent (totals, totals.getLocalBounds().toFloat().getCentre(), {}));
+    now();
+    check (learner.state() == LearnState::learned && histogram.mode() == Mode::learned && histogram.total() == learnedTotal
+               && p.getChain().learn().capturedEsses().total() == captured && near (valueOf (p, params::threshold), learnedDb, 0.001f),
+           "a reset leaves Learn's capture, its result and the Learned histogram as they were");
+    histogram.keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+    now();
+    check (histogram.mode() == Mode::live && histogram.total() == 0, "dismissed, the live histogram counts from the reset");
+
+    // The transport: stopped to playing resets; a loop or a locate while playing does not.
+    run (3.0);
+    programme.setPlaying (false);
+    run (1.5);
+    const auto beforeStart = model.sidebarResets();
+    check (! rows.empty(), "stopped, the sidebar keeps what it has");
+    const auto startRecord = p.getChain().feed().history().count();
+    programme.setPlaying (true);
+    run (0.25);
+    check (model.sidebarResets() == beforeStart + 1 && model.sidebarSince() >= startRecord - 64 && model.sidebarSince() <= startRecord + 512
+               && followsMark(),
+           ("a transport start resets the sidebar there (" + juce::String ((int) rows.size()) + " rows after it)").toRawUTF8());
+    run (4.0);
+    const auto playingResets = model.sidebarResets();
+    const auto oldestRow = rows.empty() ? (std::int64_t) -1 : rows.front().span.first;
+    programme.jumpTo (42.0);
+    run (1.5);
+    check (model.sidebarResets() == playingResets && ! rows.empty() && rows.front().span.first == oldestRow,
+           "a loop or a locate while playing does not reset it, nor does playing on");
+    programme.setPlaying (false);
+    run (1.0 / 60.0);
+    programme.setPlaying (true);
+    run (1.5);
+    check (model.sidebarResets() == playingResets && ! rows.empty() && rows.front().span.first == oldestRow,
+           "nor does a host dropping \"playing\" for a block, shorter than a stop");
+
+    juce::ignoreUnused (c);
+}
+
+//==============================================================================
 void checkSidebar (HaliteProcessor& p, HaliteEditor& editor)
 {
     std::printf ("Events sidebar and Learn\n");
@@ -1601,6 +1748,8 @@ void checkSidebar (HaliteProcessor& p, HaliteEditor& editor)
     histogram.keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
     check (histogram.mode() == Mode::live, "Return on the histogram returns to the live one");
     programme.setEsses (true);
+
+    checkSidebarReset (p, editor, programme, run, now);
 
     // Collapsed, the sidebar reads nothing; at 960 px the toggle opens it over the display.
     c.setEventsShown (false);

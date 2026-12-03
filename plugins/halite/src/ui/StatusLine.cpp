@@ -26,6 +26,24 @@ void StatusLine::update()
     }
 }
 
+StatusLine::Areas StatusLine::areas() const
+{
+    // Right: the mode summary, clear of the corner resizer. It yields to the help when space is short.
+    Areas a;
+    auto area = getLocalBounds().toFloat().reduced (14.0f, 0.0f).withTrimmedRight (6.0f);
+    a.summary = area.removeFromRight (std::min (textWidth (fonts->mono (type::label), summary) + 2.0f, area.getWidth() * 0.5f));
+    area.removeFromRight (16.0f);
+    a.title = area.removeFromLeft (std::min (textWidth (fonts->sansSemiBold (type::control), help.title) + 2.0f, area.getWidth()));
+    area.removeFromLeft (10.0f);
+    a.text = area;
+    return a;
+}
+
+bool StatusLine::helpFits() const
+{
+    return textWidth (fonts->sans (type::control), help.text) <= areas().text.getWidth();
+}
+
 void StatusLine::paint (juce::Graphics& g)
 {
     const auto& t = theme::current();
@@ -33,30 +51,23 @@ void StatusLine::paint (juce::Graphics& g)
     g.setColour (t.lineSoft);
     g.fillRect (0, 0, getWidth(), 1);
 
-    // Right: the mode summary, clear of the corner resizer. It yields to the help when space is short.
-    auto area = getLocalBounds().toFloat().reduced (14.0f, 0.0f).withTrimmedRight (6.0f);
+    const auto a = areas();
     const auto monoFont = fonts->mono (type::label);
-    const auto summaryWidth = std::min (textWidth (monoFont, summary) + 2.0f, area.getWidth() * 0.5f);
-
     g.setFont (monoFont);
     g.setColour (t.secondary);
-    g.drawText (fitted (summary, monoFont, summaryWidth), area.removeFromRight (summaryWidth), juce::Justification::centredRight, false);
-    area.removeFromRight (16.0f);
+    g.drawText (fitted (summary, monoFont, a.summary.getWidth()), a.summary, juce::Justification::centredRight, false);
 
     if (help.title.isEmpty())
         return;
 
-    const auto titleFont = fonts->sansSemiBold (type::control);
-    const auto titleWidth = std::min (textWidth (titleFont, help.title) + 2.0f, area.getWidth());
-    g.setFont (titleFont);
+    g.setFont (fonts->sansSemiBold (type::control));
     g.setColour (t.text);
-    g.drawText (help.title, area.removeFromLeft (titleWidth), juce::Justification::centredLeft, false);
-    area.removeFromLeft (10.0f);
+    g.drawText (help.title, a.title, juce::Justification::centredLeft, false);
 
     const auto textFont = fonts->sans (type::control);
     g.setFont (textFont);
     g.setColour (t.secondary);
-    g.drawText (fitted (help.text, textFont, area.getWidth()), area, juce::Justification::centredLeft, false);
+    g.drawText (fitted (help.text, textFont, a.text.getWidth()), a.text, juce::Justification::centredLeft, false);
 }
 
 //==============================================================================

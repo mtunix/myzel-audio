@@ -20,7 +20,16 @@ public:
     const HelpText& shownHelp() const noexcept { return help; }
     const juce::String& shownSummary() const noexcept { return summary; }
 
+    /** The help's sentence shows whole beside the summary, not cut short with an ellipsis. */
+    bool helpFits() const;
+
 private:
+    struct Areas
+    {
+        juce::Rectangle<float> summary, title, text;
+    };
+    Areas areas() const;
+
     HaliteController& controller;
     juce::SharedResourcePointer<Fonts> fonts;
     HelpText help;

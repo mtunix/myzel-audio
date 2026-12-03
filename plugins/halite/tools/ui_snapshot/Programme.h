@@ -40,6 +40,23 @@ public:
         p.setPlayHead (this);
     }
 
+    /** The transport stops or plays on from where it stands (playTransport first). */
+    void setPlaying (bool on)
+    {
+        if (playing && ! on)
+            stoppedAt = songStart + played;
+        else if (! playing && on)
+            songStart = stoppedAt - played;
+        playing = on;
+    }
+
+    /** The song position jumps, as a loop or a locate does (playTransport first). */
+    void jumpTo (double songSeconds)
+    {
+        songStart = (std::int64_t) std::llround (songSeconds * rate) - played;
+        stoppedAt = songStart + played;
+    }
+
     /** Off: vowels and pauses only, as a sung passage (Learn then finds too few esses). */
     void setEsses (bool on) { esses = on; }
 
@@ -182,14 +199,16 @@ private:
     juce::Optional<PositionInfo> getPosition() const override
     {
         PositionInfo info;
-        info.setTimeInSamples (songStart + played);
-        info.setTimeInSeconds ((double) (songStart + played) / rate);
-        info.setIsPlaying (true);
+        const auto at = playing ? songStart + played : stoppedAt;
+        info.setTimeInSamples (at);
+        info.setTimeInSeconds ((double) at / rate);
+        info.setIsPlaying (playing);
         return info;
     }
 
     double rate, target = 0.0;
-    std::int64_t played = 0, songStart = 0;
+    std::int64_t played = 0, songStart = 0, stoppedAt = 0;
+    bool playing = true;
     halite::HaliteProcessor* processor = nullptr;
     bool esses = true;
     int block = 512;

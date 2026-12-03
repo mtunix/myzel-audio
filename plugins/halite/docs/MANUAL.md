@@ -119,7 +119,16 @@ the labels is the Ess cut now. Click a meter to reset its hold.
 
 ### Events sidebar
 
-- **Totals:** the esses caught in the last minute, their average cut and the largest.
+- **Totals:** the esses caught in the last minute, their average cut and the largest. **Click the
+  totals to reset** them, the list and the histogram: they fill again from the next ess, so you can
+  compare two passes without waiting a minute (Return or Space does the same with the totals in
+  keyboard focus). They also reset when the host's transport starts playing after it stood still
+  for a fifth of a second or more, not when it loops or jumps while playing. A host that stops
+  running its plugins while stopped, without first telling them it stopped, leaves Halite nothing
+  to see, so its next start does not reset them. A reset changes nothing else: the Timeline and the
+  Cloud keep their history, a frozen display stays frozen, and Learn keeps its result. It is not
+  saved: closing the window ends a click's reset, while a transport start in the last minute still
+  counts when you open it again.
 - **The list:** every ess of the last minute, caught or left alone, newest at the bottom: its
   time, its peak reading and its cut (— for an ess left alone). While the host plays, the time is
   the song position (`1:12.34`); when it is stopped, and in the Standalone, it is the time since
@@ -127,8 +136,9 @@ the labels is the Ess cut now. Click a meter to reset its hold.
 - Click a row to mark its ess in the views. An ess older than the view's zoom freezes the display
   and scrolls back to it (the display keeps a minute of history); unfreeze to return to live. The
   arrow keys, Page Up/Down, Home and End move the mark, Escape clears it.
-- **The Learn histogram** at the bottom: the peak readings of the last minute's esses as bars,
-  those over the threshold in the accent, the threshold as a line and the median above it.
+- **The Learn histogram** at the bottom: the peak readings of the last minute's esses (or those
+  since a reset) as bars, those over the threshold in the accent, the threshold as a line and the
+  median above it.
 
 The toggle at the right of the toolbar hides and shows the sidebar; the session remembers it.
 

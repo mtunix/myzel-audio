@@ -14,7 +14,10 @@
 namespace halite::ui
 {
 
-/** The sidebar's totals: esses caught in the last 60 s, their average cut and the largest (DisplayModel::totals). */
+/**
+    The sidebar's totals: esses caught in the last 60 s or since a reset, their average cut and the largest
+    (DisplayModel::totals). A click, Return or Space resets the sidebar (DisplayModel::resetSidebar).
+*/
 class EventTotals final : public juce::Component
 {
 public:
@@ -26,19 +29,30 @@ public:
     /** "37", "−3.4", "−8.0" (an em dash where there is nothing to average). */
     std::array<juce::String, 3> texts() const;
 
+    /** Resets the sidebar; the sidebar sets it to read its data again at once. */
+    std::function<void()> onReset;
+    void reset();
+
     /** Repaints update() asked for (the snapshot tool's timing). */
     std::uint32_t frameRepaints() const noexcept { return repaints; }
 
     void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
     void mouseEnter (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    void focusGained (FocusChangeType) override;
+    void focusLost (FocusChangeType) override;
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
+
+    bool isHovered() const noexcept { return hovering; }
 
 private:
     DisplayModel& model;
     juce::SharedResourcePointer<Fonts> fonts;
     std::uint32_t shownGeneration = ~0u, repaints = 0;
     std::array<juce::String, 3> shownTexts;
+    bool hovering = false;
 };
 
 /**
@@ -186,7 +200,8 @@ private:
     int shownTotal = -1, shownSecondsLeft = 0, shownProgressPx = -1, shownEsses = 0;
     std::uint32_t repaints = 0;
     float shownMedian = 0.0f, shownThreshold = 0.0f;
-    bool shownHarshSet = false, hovering = false;
+    bool shownHarshSet = false, shownReset = false, hovering = false;
+    std::uint32_t shownResets = 0;
 };
 
 /**

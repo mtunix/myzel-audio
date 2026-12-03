@@ -45,6 +45,12 @@ namespace
     {
         return scales::signedDb (db) + (d == Detection::voice ? " dB" : " dBFS");
     }
+
+    /** What the sidebar spans: the last minute, or the time since a reset inside it. */
+    juce::String period (const DisplayModel& m)
+    {
+        return m.sidebarWasReset() ? "since the reset" : "in the last minute";
+    }
 }
 
 //==============================================================================
@@ -54,6 +60,18 @@ EventTotals::EventTotals (DisplayModel& m)
     setTitle ("Totals");
     setDescription (helpFor ("totals").text);
     setOpaque (true);
+    setWantsKeyboardFocus (true);
+    setMouseClickGrabsKeyboardFocus (false);
+}
+
+void EventTotals::reset()
+{
+    model.resetSidebar();
+    if (onReset != nullptr)
+        onReset();
+    update();
+    if (auto* handler = getAccessibilityHandler())
+        handler->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
 }
 
 bool EventTotals::update()
@@ -100,28 +118,72 @@ void EventTotals::paint (juce::Graphics& g)
         g.setFont (fonts->sans (type::caps));
         g.drawText (captions[i], cell.removeFromTop (14.0f), juce::Justification::centredLeft, false);
     }
+
+    // A click resets: under the pointer it shows a frame, as a finished Learn histogram does.
+    const auto bounds = getLocalBounds().toFloat();
+    if (hovering)
+    {
+        g.setColour (t.line);
+        g.drawRoundedRectangle (bounds.reduced (4.0f, 3.0f), 4.0f, 1.0f);
+    }
+    if (hasKeyboardFocus (false))
+        draw::focusRing (g, bounds.reduced (4.0f, 3.0f), 4.0f);
+}
+
+void EventTotals::mouseDown (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu())
+        reset();
 }
 
 void EventTotals::mouseEnter (const juce::MouseEvent&)
 {
+    hovering = true;
     reportHelp (*this, helpFor ("totals"), true, false);
+    repaint();
 }
 
 void EventTotals::mouseExit (const juce::MouseEvent&)
 {
+    hovering = false;
     reportHelp (*this, {}, false, false);
+    repaint();
+}
+
+bool EventTotals::keyPressed (const juce::KeyPress& key)
+{
+    if (key != juce::KeyPress::returnKey && key != juce::KeyPress::spaceKey)
+        return false;
+    reset();
+    return true;
+}
+
+void EventTotals::focusGained (FocusChangeType)
+{
+    reportHelp (*this, helpFor ("totals"), true, true);
+    repaint();
+}
+
+void EventTotals::focusLost (FocusChangeType)
+{
+    reportHelp (*this, {}, false, true);
+    repaint();
 }
 
 std::unique_ptr<juce::AccessibilityHandler> EventTotals::createAccessibilityHandler()
 {
-    return textHandler (*this, juce::AccessibilityRole::staticText, [this]
+    juce::AccessibilityActions actions;
+    actions.addAction (juce::AccessibilityActionType::press, [this] { reset(); });
+
+    // A button, so screen readers announce that it acts; its value still reads the totals.
+    return textHandler (*this, juce::AccessibilityRole::button, [this]
     {
         const auto& t = model.totals();
         if (t.caught == 0)
-            return juce::String ("No esses caught in the last minute");
-        return juce::String (t.caught) + (t.caught == 1 ? " ess" : " esses") + " caught in the last minute, average cut "
+            return "No esses caught " + period (model);
+        return juce::String (t.caught) + (t.caught == 1 ? " ess" : " esses") + " caught " + period (model) + ", average cut "
                + juce::String (t.averageCutDb, 1) + " dB, largest " + juce::String (t.largestCutDb, 1) + " dB";
-    });
+    }, std::move (actions));
 }
 
 //==============================================================================
@@ -321,7 +383,7 @@ void EventList::paint (juce::Graphics& g)
     {
         g.setColour (t.secondary);
         g.setFont (fonts->sans (type::label));
-        g.drawText ("No esses in the last minute", getLocalBounds(), juce::Justification::centred, false);
+        g.drawText ("No esses " + period (model), getLocalBounds(), juce::Justification::centred, false);
     }
 
     // Scrolled: a slim bar at the right edge shows where the rows in view lie.
@@ -445,7 +507,7 @@ std::unique_ptr<juce::AccessibilityHandler> EventList::createAccessibilityHandle
         const auto& rows = model.rows();
         const auto marked = markedRow();
         if (marked < 0)
-            return juce::String ((int) rows.size()) + (rows.size() == 1 ? " ess" : " esses") + " in the last minute";
+            return juce::String ((int) rows.size()) + (rows.size() == 1 ? " ess " : " esses ") + period (model);
 
         const auto& r = rows[(size_t) marked];
         const auto texts = textsOf (r);
@@ -492,13 +554,28 @@ bool LearnHistogram::update()
     auto bars = shownBars;
     auto counted = shownTotal;
     auto median = shownMedian;
-    if (! (next == Mode::live && model.isFrozen() && shownMode == Mode::live && shownTotal >= 0 && detection == shownDetection))
+    const auto wasReset = ! capture && model.sidebarWasReset();
+    if (! (next == Mode::live && model.isFrozen() && shownMode == Mode::live && shownTotal >= 0 && detection == shownDetection
+           && model.sidebarResets() == shownResets))
     {
         // Until the audio thread starts the capture its histogram still holds the last one.
         if (next == Mode::listening && progress <= 0.0f)
+        {
             counts.fill (0);
+        }
+        else if (wasReset)
+        {
+            // Since a reset: the display's own candidates (Learn's rule on the same S) that begin after it.
+            counts.fill (0);
+            const auto& esses = model.esses();
+            for (int i = 0; i < esses.size(); ++i)
+                if (esses[i].first >= model.sidebarSince())
+                    ++counts[(size_t) dsp::LevelHistogram::binOf (esses[i].peakDb)];
+        }
         else
+        {
             (capture ? learn.capturedEsses() : learn.live()).read (counts);
+        }
 
         shownDetection = detection;
         const auto range = axis();
@@ -524,7 +601,8 @@ bool LearnHistogram::update()
 
     const auto sameMedian = (std::isnan (median) && std::isnan (shownMedian)) || std::abs (median - shownMedian) < 0.05f;
     if (next == shownMode && bars == shownBars && counted == shownTotal && sameMedian && std::abs (threshold - shownThreshold) < 0.01f
-        && secondsLeft == shownSecondsLeft && progressPx == shownProgressPx && result.esses == shownEsses && result.harshSet == shownHarshSet)
+        && secondsLeft == shownSecondsLeft && progressPx == shownProgressPx && result.esses == shownEsses && result.harshSet == shownHarshSet
+        && wasReset == shownReset && model.sidebarResets() == shownResets)
         return false;
 
     const auto modeChanged = next != shownMode;
@@ -537,6 +615,8 @@ bool LearnHistogram::update()
     shownProgressPx = progressPx;
     shownEsses = result.esses;
     shownHarshSet = result.harshSet;
+    shownReset = wasReset;
+    shownResets = model.sidebarResets();
 
     if (modeChanged && hovering)
         reportHelp (*this, help(), true, false);
@@ -655,7 +735,7 @@ void LearnHistogram::paint (juce::Graphics& g)
         message (shownEsses == 0 ? "No esses in " + capture : "Only " + juce::String (shownEsses) + (shownEsses == 1 ? " ess in " : " esses in ") + capture,
                  shownHarshSet ? "Threshold stays; Harsh threshold set" : "Threshold stays");
     else if (shownTotal == 0 && shownMode == Mode::live && area.getHeight() >= 14.0f)
-        message ("No esses in the last minute", {});
+        message (shownReset ? "No esses since the reset" : "No esses in the last minute", {});
 
     if (done && hovering)
     {
@@ -730,7 +810,8 @@ std::unique_ptr<juce::AccessibilityHandler> LearnHistogram::createAccessibilityH
             case Mode::learned:    return "Learned from " + juce::String (shownTotal) + " esses, " + readout() + ", " + threshold;
             case Mode::live:       break;
         }
-        return juce::String (std::max (0, shownTotal)) + " esses in the last minute, " + readout() + ", " + threshold;
+        return juce::String (std::max (0, shownTotal)) + " esses " + (shownReset ? "since the reset" : "in the last minute") + ", " + readout()
+               + ", " + threshold;
     }, std::move (actions));
 }
 
@@ -741,8 +822,10 @@ EventsSidebar::EventsSidebar (HaliteController& c, DisplayModel& m)
     setTitle ("Events");
     setOpaque (true);
     setFocusContainerType (FocusContainerType::focusContainer);
-    list.setExplicitFocusOrder (1);
-    histogram.setExplicitFocusOrder (2);
+    totals.setExplicitFocusOrder (1);
+    list.setExplicitFocusOrder (2);
+    histogram.setExplicitFocusOrder (3);
+    totals.onReset = [this] { refresh(); };
 
     for (auto* part : std::initializer_list<juce::Component*> { &totals, &list, &histogram })
         addAndMakeVisible (part);

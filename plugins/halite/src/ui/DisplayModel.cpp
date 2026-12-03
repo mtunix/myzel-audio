@@ -38,6 +38,8 @@ void DisplayModel::restart (double sampleRate)
     eventList.clear();
     selection.reset();
     anchors.clear();
+    starts.reset();
+    since = notReset;
 
     candidates.prepare (feed.recordSamples() / rate, tuning);
     candidateMode = controller.detection();
@@ -78,7 +80,6 @@ void DisplayModel::update (double dt)
         readHistory();
         readEvents();
         prune();
-        buildRows();
         followCut (frameCut[0], frameCut[1], dt);
 
         sinceSpectrum += dt;
@@ -89,6 +90,8 @@ void DisplayModel::update (double dt)
         }
     }
 
+    // A frozen display's rows still follow a reset: the transport is read either way.
+    buildRows();
     updateMeters (dt);
 }
 
@@ -225,8 +228,15 @@ void DisplayModel::readTransport()
     {
         const auto n = feed.transport().read (transportCursor, anchorChunk.data(), (int) anchorChunk.size());
         for (int i = 0; i < n; ++i)
-            if (anchorChunk[(size_t) i].epoch == epoch)
-                anchors.push (anchorChunk[(size_t) i]);
+        {
+            const auto& entry = anchorChunk[(size_t) i];
+            if (entry.epoch != epoch)
+                continue;
+
+            anchors.push (entry);
+            if (starts.next (entry, rate))
+                markSince (feed.recordOf (entry.from));
+        }
 
         if (n < (int) anchorChunk.size())
             break;
@@ -245,9 +255,31 @@ double DisplayModel::timeOf (std::int64_t record, bool& songPosition) const noex
     return (double) elapsed / rate;
 }
 
+void DisplayModel::markSince (std::int64_t record)
+{
+    since = std::max (since, record);
+    ++resetCount;
+}
+
+void DisplayModel::resetSidebar()
+{
+    // From now on the feed's clock, past every ess already listed or still running: what fills the sidebar is new.
+    auto from = std::max (newest() + 1, feed.history().count());
+    for (int i = 0; i < eventList.size(); ++i)
+        from = std::max (from, eventList[i].first + 1);
+    if (! essList.empty())
+        from = std::max (from, essList[essList.size() - 1].first + 1);
+    if (tracking)
+        from = std::max (from, running.first + 1);
+
+    markSince (from);
+    buildRows();
+}
+
 void DisplayModel::buildRows()
 {
-    const std::array<std::uint64_t, 5> source { eventSerial, essCount, (std::uint64_t) eventList.size(), (std::uint64_t) essList.size(), restarts };
+    const std::array<std::uint64_t, 6> source { eventSerial, essCount, (std::uint64_t) eventList.size(), (std::uint64_t) essList.size(), restarts,
+                                                (std::uint64_t) since };
     if (source == rowSource)
         return;
     rowSource = source;
@@ -256,6 +288,8 @@ void DisplayModel::buildRows()
     totalCounts = {};
     for (int i = 0; i < eventList.size(); ++i)
     {
+        if (eventList[i].first < since)
+            continue;
         const auto cutDb = eventList[i].ess.peakReductionDb;
         ++totalCounts.caught;
         totalCounts.averageCutDb += cutDb;
@@ -270,6 +304,17 @@ void DisplayModel::buildRows()
     auto e = eventList.size() - 1, c = essList.size() - 1;
     while ((e >= 0 || c >= 0) && (int) rowList.size() < maxRows)
     {
+        if (e >= 0 && eventList[e].first < since)
+        {
+            --e;
+            continue;
+        }
+        if (c >= 0 && essList[c].first < since)
+        {
+            --c;
+            continue;
+        }
+
         if (c >= 0)
         {
             const auto& ess = essList[c];

@@ -2,6 +2,7 @@
 // columns, and what a point on the spectrum grabs. The views themselves are checked by the UI
 // snapshot tool's self-test.
 
+#include "dsp/feed/TransportLog.h"
 #include "plugin/Parameters.h"
 #include "ui/DisplayScales.h"
 
@@ -221,4 +222,31 @@ TEST_CASE ("Display: read-outs typeset the minus sign", "[display]")
     CHECK (signedDb (-0.06f) == minus + "0.1");
     CHECK (secondsLabel (0) == "now");
     CHECK (secondsLabel (5) == minus + "5 s");
+}
+
+TEST_CASE ("Display: the sidebar resets where the transport starts, not on a loop, a jump or a dropout while playing", "[display]")
+{
+    constexpr double rate = 48000.0;
+    const auto entry = [] (std::int64_t from, bool playing, std::int64_t offset) { return dsp::TransportLog::Entry { from, offset, playing, 1 }; };
+    const auto stop = (std::int64_t) (dsp::TransportStarts::minStopSeconds * rate);
+
+    dsp::TransportStarts starts;
+    CHECK_FALSE (starts.next (entry (0, true, 0), rate));                          // nothing known before: the first entry of an epoch
+    CHECK_FALSE (starts.next (entry (48000, true, 96000), rate));                  // a loop wraps, or a locate while playing
+    CHECK_FALSE (starts.next (entry (96000, false, 96000), rate));                 // a stop
+    CHECK_FALSE (starts.next (entry (120000, false, 0), rate));                    // a locate while stopped
+    CHECK (starts.next (entry (120000 + stop / 2, true, 0), rate));                // timed from the stop, not the locate
+
+    // A host that drops "playing" for a block or two at a loop wrap or a locate.
+    CHECK_FALSE (starts.next (entry (200000, false, 0), rate));
+    CHECK_FALSE (starts.next (entry (202048, true, 50000), rate));
+    CHECK_FALSE (starts.next (entry (300000, false, 50000), rate));
+    CHECK_FALSE (starts.next (entry (300000 + stop - 1, true, 50000), rate));
+
+    // A stop that lasts, then a start.
+    CHECK_FALSE (starts.next (entry (400000, false, 50000), rate));
+    CHECK (starts.next (entry (400000 + 2 * (std::int64_t) rate, true, 0), rate));
+
+    starts.reset();                                                                 // a new epoch
+    CHECK_FALSE (starts.next (entry (0, true, 0), rate));
 }

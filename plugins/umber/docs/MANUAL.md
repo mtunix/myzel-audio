@@ -30,6 +30,9 @@ Switching circuits crossfades, so it never clicks.
 
 ## Controls
 
+Keys that switch something on and off (Slam, Weight, Delta, Auto) have a round lamp and stay
+pressed in while on. The circuit keys, which pick one of five, have a bar lamp instead.
+
 ### Drive section (centre)
 
 - **Drive** (0–10): how hard the circuit is pushed, from −6 dB to +36 dB into it.

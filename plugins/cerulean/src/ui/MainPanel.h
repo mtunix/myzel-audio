@@ -79,12 +79,12 @@ private:
 
     std::array<std::unique_ptr<LampButton>, 10> algorithmKeys;
     std::unique_ptr<juce::ParameterAttachment> algorithmAttachment;
-    LampButton freezeKey { "FREEZE", LampButton::Shape::wide };
+    LampButton freezeKey { "FREEZE", LampButton::Shape::wide, LampButton::Role::toggle };
     std::unique_ptr<juce::ParameterAttachment> freezeAttachment;
-    LampButton duckKey { "DUCK", LampButton::Shape::square };
-    LampButton wetKey { "WET", LampButton::Shape::square };
-    LampButton preSyncKey { "SYNC", LampButton::Shape::compact };
-    LampButton echoSyncKey { "SYNC", LampButton::Shape::compact };
+    LampButton duckKey { "DUCK", LampButton::Shape::square, LampButton::Role::toggle };
+    LampButton wetKey { "WET", LampButton::Shape::square, LampButton::Role::toggle };
+    LampButton preSyncKey { "SYNC", LampButton::Shape::compact, LampButton::Role::toggle };
+    LampButton echoSyncKey { "SYNC", LampButton::Shape::compact, LampButton::Role::toggle };
     std::unique_ptr<juce::ParameterAttachment> preSyncAttachment;
     AdvancedTab advancedTab;
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> buttonAttachments;

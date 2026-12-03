@@ -1,4 +1,4 @@
-# Mulberry manual
+# Mulberry Delay manual
 
 Mulberry is an echo with seven delay machines inside: an ideal digital memory, an early rack
 unit, a bucket-brigade chip, an oil-can drum, a magnetic drum, a tape loop and a studio tape
@@ -9,7 +9,7 @@ the old echoes ring out.
 
 ![Mulberry](screenshots/01-default.png)
 
-To install it, use the Myzel Audio installer for your system: [Installing](../../../README.md#installing).
+To install it, use the Myzel Audio installer for your system: [Installing](../../../README.md#installing). Your host lists it as **Mulberry Delay**.
 
 ## Quick start
 

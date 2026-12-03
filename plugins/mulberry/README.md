@@ -1,4 +1,4 @@
-# Mulberry
+# Mulberry Delay
 
 An echo plugin by **Myzel Audio**: seven delay machines, each modelled from how it works, an
 ideal digital memory, an early rack unit, a bucket-brigade chip, an oil-can drum, a magnetic drum,

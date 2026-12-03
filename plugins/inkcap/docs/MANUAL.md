@@ -1,4 +1,4 @@
-# Inkcap manual
+# Inkcap Degrader manual
 
 Inkcap makes a sound older, worse and more interesting. Six modules (a malfunction, a wobble,
 saturation, digital decay, a noise floor and a small space) sit behind two controls on one XY

@@ -1,4 +1,4 @@
-# Basalt
+# Basalt Compressor
 
 A compressor by **Myzel Audio** for everything from a single vocal to the master bus. You pick a
 **model** (Clean, VCA, FET, Opto, Vari-mu or Upward) and each one reacts to the music the way that

@@ -7,10 +7,10 @@ Website: [mtunix.github.io/myzel-audio](https://mtunix.github.io/myzel-audio/).
 
 | | |
 |---|---|
-| [![Cerulean](plugins/cerulean/docs/screenshots/01-default.png)](plugins/cerulean) | **[Cerulean](plugins/cerulean)**: a creative reverb. Ten algorithms, from honest rooms and plates to huge modulated clouds, shimmering halos, swells, blooms, voices and tape echoes. [Manual](plugins/cerulean/docs/MANUAL.md) |
-| [![Umber](plugins/umber/docs/screenshots/02-valve-slam-hot.png)](plugins/umber) | **[Umber](plugins/umber)**: an analog-modelled saturator. Five circuit-level models on one screen. [Manual](plugins/umber/docs/MANUAL.md) |
-| [![Mulberry](plugins/mulberry/docs/screenshots/02-loop-three-heads.png)](plugins/mulberry) | **[Mulberry](plugins/mulberry)**: an echo. Seven delay machines modelled from their medium: clean memory, an early rack unit, a bucket-brigade chip, an oil-can drum, a magnetic drum, a tape loop and a studio deck. [Manual](plugins/mulberry/docs/MANUAL.md) |
-| [![Halite](plugins/halite/docs/screenshots/01-default-dark.png)](plugins/halite) | **[Halite](plugins/halite)**: a de-esser. It measures each ess against the voice around it and takes out only what sticks out, with an optional band for a harsh upper-mid edge. [Manual](plugins/halite/docs/MANUAL.md) |
+| [![Cerulean](plugins/cerulean/docs/screenshots/01-default.png)](plugins/cerulean) | **[Cerulean Reverb](plugins/cerulean)**: a creative reverb. Ten algorithms, from honest rooms and plates to huge modulated clouds, shimmering halos, swells, blooms, voices and tape echoes. [Manual](plugins/cerulean/docs/MANUAL.md) |
+| [![Umber](plugins/umber/docs/screenshots/02-valve-slam-hot.png)](plugins/umber) | **[Umber Saturator](plugins/umber)**: an analog-modelled saturator. Five circuit-level models on one screen. [Manual](plugins/umber/docs/MANUAL.md) |
+| [![Mulberry](plugins/mulberry/docs/screenshots/02-loop-three-heads.png)](plugins/mulberry) | **[Mulberry Delay](plugins/mulberry)**: an echo. Seven delay machines modelled from their medium: clean memory, an early rack unit, a bucket-brigade chip, an oil-can drum, a magnetic drum, a tape loop and a studio deck. [Manual](plugins/mulberry/docs/MANUAL.md) |
+| [![Halite](plugins/halite/docs/screenshots/01-default-dark.png)](plugins/halite) | **[Halite De-Esser](plugins/halite)**: it measures each ess against the voice around it and takes out only what sticks out, with an optional band for a harsh upper-mid edge. [Manual](plugins/halite/docs/MANUAL.md) |
 
 ## In development
 
@@ -18,10 +18,10 @@ Not in the installers yet; each one builds from source with the rest (see [Build
 
 | | | Where it stands |
 |---|---|---|
-| **[Inkcap](plugins/inkcap)** | A colour-and-damage effect: six modules of malfunction, wobble, saturation, digital decay, noise and small spaces behind two controls, Damage and Chaos, every random thing drawn from a seed. | A prototype: all six modules, its interface and its presets exist, but it does not meet my quality standards yet. |
-| **[Viridian](plugins/viridian)** | A circuit-modelled analogue EQ: five models, each its real network with its own amplifier stages and transformers. | Early. One of the five models (Console) is built and measured; the other four pass audio through unchanged. Next: two more models. No interface of its own yet: the host shows a plain list of parameters. |
-| **[Basalt](plugins/basalt)** | A compressor: six models (Clean, VCA, FET, Opto, Vari-mu, Upward) and a Character section for analogue colour. | About halfway. All six models work. Next: the Character section and Learn (automatic threshold), then its own interface; until then the host shows a plain list of parameters. |
-| **[Agate](plugins/agate)** | A sampler: drop a folder and it maps the keys, finds each file's pitch, stacks velocity layers and loops what sustains. | Early. The sound engine works, but you cannot build an instrument from your own samples yet. Next: the sample analysis and time-stretching, then import from other sampler formats, then its own interface. |
+| **[Inkcap Degrader](plugins/inkcap)** | A colour-and-damage effect: six modules of malfunction, wobble, saturation, digital decay, noise and small spaces behind two controls, Damage and Chaos, every random thing drawn from a seed. | A prototype: all six modules, its interface and its presets exist, but it does not meet my quality standards yet. |
+| **[Viridian EQ](plugins/viridian)** | A circuit-modelled analogue EQ: five models, each its real network with its own amplifier stages and transformers. | Early. One of the five models (Console) is built and measured; the other four pass audio through unchanged. Next: two more models. No interface of its own yet: the host shows a plain list of parameters. |
+| **[Basalt Compressor](plugins/basalt)** | A compressor: six models (Clean, VCA, FET, Opto, Vari-mu, Upward) and a Character section for analogue colour. | About halfway. All six models work. Next: the Character section and Learn (automatic threshold), then its own interface; until then the host shows a plain list of parameters. |
+| **[Agate Sampler](plugins/agate)** | A sampler: drop a folder and it maps the keys, finds each file's pitch, stacks velocity layers and loops what sustains. | Early. The sound engine works, but you cannot build an instrument from your own samples yet. Next: the sample analysis and time-stretching, then import from other sampler formats, then its own interface. |
 
 ## Installing
 

@@ -19,6 +19,7 @@ file(GLOB_RECURSE AGATE_DSP_SOURCES CONFIGURE_DEPENDS
 # GENERIC_EDITOR until Agate has its workbench editor (PLAN.md, M4). Code Agte is provisional until
 # the name screen (PLAN.md, Open 1).
 myzel_add_plugin(Agate
+    TYPE Sampler
     CODE Agte
     INSTRUMENT
     VST3_CATEGORIES Instrument Sampler

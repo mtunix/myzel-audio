@@ -1,4 +1,4 @@
-# Umber manual
+# Umber Saturator manual
 
 Umber is a saturator. Five real circuits are simulated at component level. Pick one, push
 it with Drive, then shape what goes in and what comes out. Auto gain keeps the loudness steady,
@@ -6,7 +6,7 @@ so you hear the colour, not just "louder".
 
 ![Umber](screenshots/02-valve-slam-hot.png)
 
-To install it, use the Myzel Audio installer for your system: [Installing](../../../README.md#installing).
+To install it, use the Myzel Audio installer for your system: [Installing](../../../README.md#installing). Your host lists it as **Umber Saturator**.
 
 ## Quick start
 

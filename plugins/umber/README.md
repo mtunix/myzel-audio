@@ -1,4 +1,4 @@
-# Umber
+# Umber Saturator
 
 An analog-modelled saturation plugin by **Myzel Audio**. Five circuit-level models on one
 screen.

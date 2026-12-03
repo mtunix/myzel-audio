@@ -75,6 +75,12 @@ must "$run" --quiet --noexec --target "$tmp/payload"
 setup="$tmp/payload/setup.sh"
 [ -f "$setup" ] || fail "the .run has no setup.sh"
 
+# The installer names each plugin as hosts show it, "<Name> <Type>", never by the bare name.
+title_of()
+{
+    myzel_stage_title "$stage" "$1" 2> "$log" || fail "$1 has no valid title in the stage"
+}
+
 # Spaces in both roots, because users have them.
 home="$tmp/home dir"
 root="$tmp/system root"
@@ -277,6 +283,7 @@ test_scope()
         desktop-file-validate "$d_apps/myzel-audio-$C.desktop" > "$log" 2>&1 || fail "invalid .desktop entry"
     fi
     grep -qF "Exec=\"$d_bin/$nC\"" "$d_apps/myzel-audio-$C.desktop" || fail ".desktop Exec does not name $d_bin/$nC"
+    grep -qxF "Name=$(title_of "$C")" "$d_apps/myzel-audio-$C.desktop" || fail ".desktop Name is not $(title_of "$C")"
     expect_only "$d_vst3/$nA.vst3" "$d_clap/$nA.clap" "$d_vst3/$nB.vst3" "$d_clap/$nB.clap" \
         "$d_vst3/$nC.vst3" "$d_clap/$nC.clap" "$d_lv2/$nC.lv2" "$d_bin/$nC" \
         "$d_apps/myzel-audio-$C.desktop" "$d_icons/myzel-audio-$C.svg" \
@@ -456,6 +463,12 @@ EOF
 }
 
 echo "Testing $(basename "$run") against $stage ($A, $B, $C)"
+for id in "${ids[@]}"; do
+    title="$(title_of "$id")"
+    [ "$(awk -F'\t' -v id="$id" '$1 == id { print $6 }' "$tmp/payload/plugins.list")" = "$title" ] \
+        || fail "plugins.list does not title $id \"$title\""
+done
+pass "titles: every plugin as hosts show it"
 test_scope user
 test_scope system
 test_extras

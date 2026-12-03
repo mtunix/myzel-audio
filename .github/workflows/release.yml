@@ -428,17 +428,30 @@ jobs:
         with:
           subject-path: dist/*
 
+      # The notes name each plugin as hosts show it: the title its build recorded in the stage.
+      - name: Download the Linux stages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: stage-linux-*
+          path: stages
+          merge-multiple: true
+
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           . installer/common.sh
+          mkdir -p stage
+          for tarball in stages/*.tar; do
+            tar -C stage -xf "$tarball" --wildcards '*/title'
+          done
           repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           {
             echo "Myzel Audio $SUITE: one installer per OS with every released plugin."
             echo
             for id in $(myzel_plugin_ids); do
-              echo "- $(myzel_plugin_name "$id") $(myzel_plugin_source_version "$id"): $(myzel_plugin_blurb "$id")"
+              title="$(myzel_stage_title stage "$id")"
+              echo "- $title $(myzel_plugin_source_version "$id"): $(myzel_plugin_blurb "$id")"
             done
             echo
             echo "| OS | File |"

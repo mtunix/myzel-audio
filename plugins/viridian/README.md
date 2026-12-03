@@ -1,4 +1,4 @@
-# Viridian
+# Viridian EQ
 
 A circuit-modelled analogue equaliser by **Myzel Audio**: five EQ models, each its real network
 with its own amplifier stages and transformers, behind one panel layout that every model

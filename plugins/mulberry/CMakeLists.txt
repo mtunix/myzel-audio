@@ -7,6 +7,7 @@
 project(Mulberry VERSION 0.1.0 LANGUAGES C CXX)
 
 myzel_add_plugin(Mulberry
+    TYPE Delay
     CODE Mlby
     VST3_CATEGORIES Fx Delay
     CLAP_FEATURES audio-effect delay stereo mono)

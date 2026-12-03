@@ -72,6 +72,7 @@ printf '%s\n' "$suite" > "$payload/suite"
 for id in $(myzel_plugin_ids); do
     name="$(myzel_plugin_name "$id")"
     blurb="$(myzel_plugin_blurb "$id")"
+    title="$(myzel_stage_title "$stage" "$id")"
     version="$(myzel_stage_version "$stage" "$id")"
     formats=""
     for format in $(myzel_stage_formats "$stage" "$id"); do
@@ -84,13 +85,13 @@ for id in $(myzel_plugin_ids); do
         echo "$id: needs a name in plugins.tsv, a version and at least one Linux format in $stage/$id." >&2
         exit 1
     fi
-    printf '%s\t%s\t%s\t%s\t%s\n' "$id" "$name" "$version" "$formats" "$blurb" >> "$payload/plugins.list"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$name" "$version" "$formats" "$blurb" "$title" >> "$payload/plugins.list"
     mkdir -p "$payload/stage/$id"
     for format in ${formats//,/ }; do
         cp -R "$stage/$id/$format" "$payload/stage/$id/$format"
     done
     if [ -f "$stage/$id/icon.svg" ]; then cp "$stage/$id/icon.svg" "$payload/stage/$id/icon.svg"; fi
-    echo "  $name $version: ${formats//,/, }"
+    echo "  $title $version: ${formats//,/, }"
 done
 
 myzel_write_licenses "$payload/LICENSES.txt" $(myzel_plugin_ids)

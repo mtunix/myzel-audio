@@ -39,4 +39,10 @@ for product in $products; do
 done
 
 myzel_plugin_source_version "$plugin" > "$out/version"
-echo "Staged $name $(cat "$out/version") ($os): $(myzel_stage_formats "$stage_dir" "$plugin" | tr '\n' ' ')"
+
+# The installers show the name hosts show: the module "Name" in the VST3's manifest (JUCE's PLUGIN_NAME,
+# from the TYPE in myzel_add_plugin). Its first "Name" line is the module's; the classes' follow.
+awk -F'"' '$2 == "Name" { print $4; exit }' "$out/VST3/$name.vst3/Contents/Resources/moduleinfo.json" > "$out/title"
+title="$(myzel_stage_title "$stage_dir" "$plugin")"
+
+echo "Staged $title $(cat "$out/version") ($os): $(myzel_stage_formats "$stage_dir" "$plugin" | tr '\n' ' ')"

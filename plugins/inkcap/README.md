@@ -1,4 +1,4 @@
-# Inkcap
+# Inkcap Degrader
 
 A colour-and-damage effect by **Myzel Audio**: six modules that make a sound older, worse and
 more interesting (malfunctions, wobble, saturation, digital decay, noise and small spaces),

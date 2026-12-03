@@ -30,6 +30,25 @@ myzel_plugin_blurb()
     myzel_plugins | awk -F'\t' -v id="$1" '$1 == id { print $3 }'
 }
 
+# The name hosts show, "<Name> <Type>", as tools/stage.sh recorded it from the built VST3. Fails, with
+# a message, unless it is the name, a space and the type: no quotes, backslashes or control characters.
+# The name alone still names every file, path and receipt.
+myzel_stage_title()
+{
+    local name title=""
+    name="$(myzel_plugin_name "$2")"
+    if [ -f "$1/$2/title" ]; then title="$(cat "$1/$2/title")"; fi
+    case "$title" in
+        *[\"\\]* | *[[:cntrl:]]*) ;;
+        "$name "[![:space:]]*)
+            echo "$title"
+            return 0
+            ;;
+    esac
+    echo "$1/$2/title: expected \"$name <Type>\", got \"$title\". Stage the plugin again (tools/stage.sh)." >&2
+    return 1
+}
+
 # The version in the plugin's project() line, e.g. 0.1.0.
 myzel_plugin_source_version()
 {

@@ -7,6 +7,7 @@
 project(Umber VERSION 0.1.0 LANGUAGES C CXX)
 
 myzel_add_plugin(Umber
+    TYPE Saturator
     CODE Umbr
     VST3_CATEGORIES Fx Distortion
     CLAP_FEATURES audio-effect distortion stereo mono

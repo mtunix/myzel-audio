@@ -10,6 +10,7 @@
 project(Inkcap VERSION 0.1.0 LANGUAGES C CXX)
 
 myzel_add_plugin(Inkcap
+    TYPE Degrader
     CODE Inkc
     VST3_CATEGORIES Fx Distortion
     CLAP_FEATURES audio-effect multi-effects distortion glitch stereo mono)

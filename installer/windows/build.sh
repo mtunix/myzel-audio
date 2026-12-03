@@ -141,7 +141,8 @@ for id in $(myzel_plugin_ids); do
     done
     [ -n "$formats" ] || fail "$stage/$id has no formats."
 
-    components+="Name: \"$id\"; Description: \"$(iss_text "$name") {#Version_$id} - $(iss_text "$blurb")\"; Flags: disablenouninstallwarning"$'\n'
+    title="$(myzel_stage_title "$stage" "$id")"
+    components+="Name: \"$id\"; Description: \"$(iss_text "$title") {#Version_$id} - $(iss_text "$blurb")\"; Flags: disablenouninstallwarning"$'\n'
     cases+="    $index: begin Id := '$id'; Name := '$(pascal_text "$name")'; Version := '{#Version_$id}'; Formats := '$formats'; end;"$'\n'
     index=$((index + 1))
 done

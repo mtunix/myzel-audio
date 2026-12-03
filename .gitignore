@@ -10,6 +10,7 @@ compile_commands.json
 
 # Local only
 /CLAUDE.md
-/plugins/*/PLAN.md
+**/PLAN.md
+/docs/agents/
 
 __pycache__/

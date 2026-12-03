@@ -52,8 +52,8 @@ tick it under *Remove*. *Myzel Audio* in the same list removes everything.
 
 ### macOS
 
-The macOS installer is in beta: it is tested on GitHub's macOS machines, not yet by hand. If you
-try it, an [install report](https://github.com/mtunix/myzel-audio/issues/new?template=macos-install-report.yml)
+The macOS installer is tested on GitHub's macOS machines and by hand on a Mac. If something goes
+wrong, an [install report](https://github.com/mtunix/myzel-audio/issues/new?template=macos-install-report.yml)
 helps a lot.
 
 1. Open `MyzelAudio-<version>-macos-universal.pkg`. macOS says it can't verify the developer;

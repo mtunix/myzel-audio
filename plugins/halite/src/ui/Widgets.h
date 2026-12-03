@@ -149,6 +149,11 @@ public:
     RingKnob (ValueBinding&, const juce::String& label);
 
     void setLabel (const juce::String& newLabel) { label = newLabel; setTitle (newLabel); repaint(); }
+    const juce::String& getLabel() const noexcept { return label; }
+
+    /** The label's width under the knob: the bar's cells are at least this wide. */
+    float labelWidth() const;
+
     void setDiameter (float d, bool compactRail);
     float getDiameter() const noexcept { return diameter; }
     bool isLarge() const noexcept { return diameter >= 60.0f; }

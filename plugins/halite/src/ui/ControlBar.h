@@ -54,7 +54,7 @@ public:
     BandPill& getHarshPill() noexcept { return harshPill; }
     RingKnob& getThreshold (Band b) noexcept { return b == Band::ess ? essThreshold : harshThreshold; }
     RingKnob& getRange (Band b) noexcept { return b == Band::ess ? essRange : harshRange; }
-    RingKnob& getFocus() noexcept { return focus; }
+    RingKnob& getVowelGuard() noexcept { return vowelGuard; }
     RingKnob& getHarshSpeed() noexcept { return harshSpeed; }
     ValueField& getDetectLow() noexcept { return low; }
     ValueField& getDetectHigh() noexcept { return high; }
@@ -82,12 +82,12 @@ private:
 
     HaliteController& controller;
 
-    ParameterBinding essThresholdValue, essRangeValue, focusValue, lowValue, highValue;
+    ParameterBinding essThresholdValue, essRangeValue, vowelGuardValue, lowValue, highValue;
     ParameterBinding harshThresholdValue, harshRangeValue, freqValue, widthValue;
     SpeedBinding harshSpeedValue;
 
     BandPill essPill { "Ess", false }, harshPill { "Harsh", true };
-    RingKnob essThreshold, essRange, focus;
+    RingKnob essThreshold, essRange, vowelGuard;
     RingKnob harshThreshold, harshRange, harshSpeed;
     ValueField low, high, freq, width;
     Segmented shape, detection;

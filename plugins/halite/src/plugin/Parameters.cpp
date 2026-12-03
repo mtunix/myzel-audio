@@ -225,7 +225,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     addChoice (layout, shape, "Shape", shapeNames(), static_cast<int> (Shape::split));
     addChoice (layout, detection, "Detection", detectionNames(), static_cast<int> (Detection::voice));
 
-    addFloat (layout, focus, "Focus", linearRange (0.0f, 100.0f), focusDefault, "%",
+    addFloat (layout, focus, "Vowel Guard", linearRange (0.0f, 100.0f), focusDefault, "%",
               [] (float v) { return String (roundToInt (v)) + " %"; }, numberIn);
 
     addBool (layout, speedAuto, "Speed Auto", true, "Manual", "Auto");

@@ -40,8 +40,10 @@ always judged against the voice that surrounds it, whether that voice is soft or
 
 **Is it noise?** A bright vowel or a sung "ee" can raise the band too. Two cues tell them apart:
 esses are noise-like (a sung note is harmonic), and an ess rises towards the band (a vowel's top
-end falls away). **Focus** sets how much the cues count. They only ever lower the reading, never
-raise it, so the number on the display stays "dB of ess over the voice".
+end falls away). **Vowel Guard** sets how much the cues count, and you hear it that way: higher,
+bright vowels and sung notes are left alone; lower, every bright sound counts as an ess, and at 0
+Halite compares the band with the voice and nothing else. The cues only ever lower the reading,
+never raise it, so the number on the display stays "dB of ess over the voice".
 
 **The cut.** An ess that rises over Threshold is brought down to Threshold, never by more than
 **Range**, with a 3 dB soft knee. Halite counts an ess as caught when its cut passes 0.5 dB; that
@@ -136,7 +138,7 @@ The toggle at the right of the toolbar hides and shows the sidebar; the session 
 
 - **Band pills:** Ess and Harsh select which band's controls the bar shows. The switch in the
   Harsh pill turns the Harsh band on or off.
-- **The band's controls:** Ess: Threshold (the large knob), Range, Focus, Detect Low and High.
+- **The band's controls:** Ess: Threshold (the large knob), Range, Vowel Guard, Detect Low and High.
   Harsh: Threshold, Range, Speed, Freq and Width.
 - **Shape** and **Detection**, shared by both bands.
 - **Learn** and the **Listen** menu (it turns to the accent when it is not on Output).
@@ -178,7 +180,7 @@ the selected band, the sidebar, the Advanced row and both zooms.
 | **Threshold** (Allround) | −60 … 0 dBFS | −16.0 dBFS | The level the sibilance band may reach before it is cut |
 | **Range** | 0 … 24 dB | 8 dB | The deepest cut: an ess comes down to the threshold, never further than this |
 | **Detect Low**, **High** | 1.5 … 20 kHz | 4.5 kHz, 12 kHz | The sibilance band. Low also sets where the voice's body is measured: from 120 Hz up to half of Detect Low, at most about 2 kHz |
-| **Focus** | 0 … 100 % | 70 % | How much the noise and shape cues count (Voice only). 0 is a plain relative band detector |
+| **Vowel Guard** | 0 … 100 % | 70 % | Higher: bright vowels and sung notes are left alone; lower: every bright sound counts as an ess (Voice only). 0 compares the band with the voice and nothing else |
 | **Shape** | Split, Spectral, Wide | Split | How an ess is cut (*The three shapes*) |
 | **Detection** | Voice, Allround | Voice | What the threshold is measured against |
 | **Learn** | button | | Listens 8 s, then sets Threshold (and Harsh Threshold with Harsh on) |
@@ -249,11 +251,11 @@ spectrum, smoothed over about an octave and 300 ms (a cymbal's ring, a hi-hat's 
 ## Voice or Allround
 
 - **Voice** (default) is for one voice: sung, spoken, rapped, whispered. The threshold is relative
-  (dB over the voice), so it holds through soft and loud passages, and Focus keeps bright vowels
-  from being cut.
+  (dB over the voice), so it holds through soft and loud passages, and Vowel Guard keeps bright
+  vowels from being cut.
 - **Allround** is for anything else: cymbals, acoustic guitar, brass, a bus or a mix. The
-  threshold is the band's level in dBFS, so it depends on how loud the source is, and Focus does
-  nothing. Learn works here too.
+  threshold is the band's level in dBFS, so it depends on how loud the source is, and Vowel Guard
+  does nothing. Learn works here too.
 
 ## The Harsh band
 
@@ -358,12 +360,12 @@ source around −18 dBFS RMS; on a louder or quieter one, move Threshold by the 
 | | Rap | Spectral, Threshold −18, Range 10, release 15 ms | dense syllables: a short release never holds a cut into the next vowel |
 | | Choir | Spectral, Threshold −19, Range 6, Detect 5 … 13 kHz, release 40 ms | many voices' smeared esses: only what sticks out, released smoothly |
 | | Backing stack | Threshold −21, Range 12, release 30 ms | tucks the stack's esses under the lead's |
-| | Whisper | Spectral, Threshold −15, Range 4, Focus 85 | a whisper is noise throughout: a light touch so it never lisps (not measured on whispers) |
-| | Bright pop | Spectral, Threshold −19, Range 10, Detect 5 … 16 kHz, Focus 80 | airy vocals, bright vowels left alone |
+| | Whisper | Spectral, Threshold −15, Range 4, Vowel Guard 85 | a whisper is noise throughout: a light touch so it never lisps (not measured on whispers) |
+| | Bright pop | Spectral, Threshold −19, Range 10, Detect 5 … 16 kHz, Vowel Guard 80 | airy vocals, bright vowels left alone |
 | | Harsh lead | Harsh on, Harsh Threshold −11, Harsh Range 5 | the Harsh band a little firmer than its default |
 | | Shouty rock | Threshold −18, Range 10; Harsh on, −12, Range 6, 2.8 kHz, 1.2 oct | a pushed voice: both bands firmer, Harsh lower and wider |
 | Speech | Podcast | Threshold −18, Key HPF 80 Hz | close mics; plosive thumps kept out of the detector |
-| | Voice-over | Spectral, Threshold −18, Range 9, Focus 75, Key HPF 80 Hz | a polished close voice |
+| | Voice-over | Spectral, Threshold −18, Range 9, Vowel Guard 75, Key HPF 80 Hz | a polished close voice |
 | | Audiobook | Threshold −16, Range 6, release 40 ms | long listening: an even cut on the stronger esses |
 | | Harsh room mic | Harsh on, −11, Range 5, 2.5 kHz, 1.5 oct | a room voice's broader upper-mid edge |
 | Instruments | Acoustic guitar | Allround, −32 dBFS, Range 6, Detect 3 … 10 kHz, release 30 ms | string squeak and pick noise |
@@ -400,8 +402,8 @@ is one undo step; press it again to start over.
 
 - **Lead vocal:** Init, Learn, then listen to Removed. Esses still poking out: Threshold down
   2–3 dB, or Range up. A lisp: Threshold up, Range down, or try Spectral.
-- **Bright or airy vocals:** Spectral keeps the air; raise Focus to 80 % if bright vowels get
-  touched (watch for cuts with no ess in the Timeline).
+- **Bright or airy vocals:** Spectral keeps the air; raise Vowel Guard to 80 % if bright vowels
+  get touched (watch for cuts with no ess in the Timeline).
 - **Rap and fast speech:** a fixed release of 15–20 ms (Rap preset).
 - **Podcast and voice-over:** Key HPF at 80 Hz keeps plosives out of the detector.
 - **A harsh, pushed voice:** turn Harsh on, press Learn, listen to Harsh removed.

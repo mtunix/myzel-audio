@@ -393,6 +393,11 @@ float RingKnob::readoutTop (float d, bool compactRail)
     return d - discInset + (compactRail ? 2.0f : 3.0f);
 }
 
+float RingKnob::labelWidth() const
+{
+    return textWidth (fonts->sans (type::label), label);
+}
+
 int RingKnob::heightFor (float d, bool compactRail)
 {
     return (int) std::ceil (readoutTop (d, compactRail) + readoutHeight (compactRail) + labelHeight);

@@ -66,7 +66,7 @@ ControlBar::ControlBar (HaliteController& c)
     : controller (c),
       essThresholdValue (c, [&c] { return c.thresholdId (Band::ess); }),
       essRangeValue (c, params::range),
-      focusValue (c, params::focus),
+      vowelGuardValue (c, params::focus),
       lowValue (c, params::detectLow),
       highValue (c, params::detectHigh),
       harshThresholdValue (c, [&c] { return c.thresholdId (Band::harsh); }),
@@ -76,7 +76,7 @@ ControlBar::ControlBar (HaliteController& c)
       harshSpeedValue (c, params::harshSpeedAuto, params::harshRelease),
       essThreshold (essThresholdValue, "Threshold"),
       essRange (essRangeValue, "Range"),
-      focus (focusValue, "Focus"),
+      vowelGuard (vowelGuardValue, "Vowel Guard"),
       harshThreshold (harshThresholdValue, "Threshold"),
       harshRange (harshRangeValue, "Range"),
       harshSpeed (harshSpeedValue, "Speed"),
@@ -93,7 +93,7 @@ ControlBar::ControlBar (HaliteController& c)
     const auto essInk = [] { return theme::current().essText; };
     const auto harshInk = [] { return theme::current().harshText; };
 
-    for (auto* k : { &essThreshold, &essRange, &focus })
+    for (auto* k : { &essThreshold, &essRange, &vowelGuard })
         k->accent = essInk;
     for (auto* k : { &harshThreshold, &harshRange, &harshSpeed })
         k->accent = harshInk;
@@ -153,7 +153,7 @@ ControlBar::ControlBar (HaliteController& c)
 
     more.onClick = [this] { controller.setAdvancedOpen (! controller.isAdvancedOpen()); };
 
-    for (auto* comp : std::initializer_list<juce::Component*> { &essPill, &harshPill, &essThreshold, &essRange, &focus, &low, &high,
+    for (auto* comp : std::initializer_list<juce::Component*> { &essPill, &harshPill, &essThreshold, &essRange, &vowelGuard, &low, &high,
                                                                 &harshThreshold, &harshRange, &harshSpeed, &freq, &width,
                                                                 &shape, &detection, &learn, &listen, &more })
         addAndMakeVisible (comp);
@@ -161,7 +161,7 @@ ControlBar::ControlBar (HaliteController& c)
     // Tab runs left to right; the default order (top to bottom first) would jump between the bar's columns.
     auto order = 1;
     for (auto* comp : std::initializer_list<juce::Component*> { &essPill, &harshPill, &essThreshold, &harshThreshold, &essRange, &harshRange,
-                                                                &focus, &harshSpeed, &low, &freq, &high, &width, &shape, &detection,
+                                                                &vowelGuard, &harshSpeed, &low, &freq, &high, &width, &shape, &detection,
                                                                 &learn, &listen, &more })
         comp->setExplicitFocusOrder (order++);
 
@@ -170,7 +170,7 @@ ControlBar::ControlBar (HaliteController& c)
 
 std::vector<ValueControl*> ControlBar::valueControls()
 {
-    return { &essThreshold, &essRange, &focus, &low, &high, &harshThreshold, &harshRange, &harshSpeed, &freq, &width };
+    return { &essThreshold, &essRange, &vowelGuard, &low, &high, &harshThreshold, &harshRange, &harshSpeed, &freq, &width };
 }
 
 void ControlBar::showBand (Band band)
@@ -178,7 +178,7 @@ void ControlBar::showBand (Band band)
     shownBand = band;
     const auto ess = band == Band::ess;
 
-    for (auto* comp : std::initializer_list<juce::Component*> { &essThreshold, &essRange, &focus, &low, &high })
+    for (auto* comp : std::initializer_list<juce::Component*> { &essThreshold, &essRange, &vowelGuard, &low, &high })
         comp->setVisible (ess);
     for (auto* comp : std::initializer_list<juce::Component*> { &harshThreshold, &harshRange, &harshSpeed, &freq, &width })
         comp->setVisible (! ess);
@@ -192,7 +192,12 @@ void ControlBar::setCompact (bool c)
 ControlBar::Sizes ControlBar::sizes() const
 {
     const auto large = compact ? 60.0f : 76.0f, small = compact ? 46.0f : 56.0f;
-    return { large, small, (int) large + 14, (int) small + 14 };
+
+    // A label wider than the ring (Vowel Guard on the compact rail) widens its column.
+    auto smallCell = (int) small + 14;
+    for (auto* k : { &essRange, &vowelGuard, &harshRange, &harshSpeed })
+        smallCell = std::max (smallCell, (int) std::ceil (k->labelWidth()) + 4);
+    return { large, small, (int) large + 14, smallCell };
 }
 
 int ControlBar::widthFor (Mode m) const
@@ -278,7 +283,7 @@ void ControlBar::resized()
         x = placeKnobs (x, cy) + gap;
         placeSmallKnob ({ &essRange, &harshRange }, x, cy);
         x += s.smallCell + gap;
-        placeSmallKnob ({ &focus, &harshSpeed }, x, cy);
+        placeSmallKnob ({ &vowelGuard, &harshSpeed }, x, cy);
         x += s.smallCell + gap;
         placeFields (x, cy);
         return x + fieldsWidth + gap;
@@ -365,7 +370,7 @@ void ControlBar::update()
     harshPill.getSwitch()->setToggleState (controller.harshOn(), juce::dontSendNotification);
 
     // A control that does nothing in this mode stays editable, drawn quieter.
-    focus.setDimmed (controller.detection() == Detection::allround);
+    vowelGuard.setDimmed (controller.detection() == Detection::allround);
     for (auto* comp : std::initializer_list<Control*> { &harshThreshold, &harshRange, &harshSpeed, &freq, &width })
         comp->setDimmed (! controller.harshOn());
 

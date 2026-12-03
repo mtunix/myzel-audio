@@ -444,15 +444,14 @@ jobs:
             echo "| OS | File |"
             echo "|---|---|"
             echo "| Windows 10/11 (x64) | \`MyzelAudio-$SUITE-windows-x64-setup.exe\` |"
-            echo "| macOS 11 or later (Apple Silicon and Intel), **beta** | \`MyzelAudio-$SUITE-macos-universal.pkg\` |"
+            echo "| macOS 11 or later (Apple Silicon and Intel) | \`MyzelAudio-$SUITE-macos-universal.pkg\` |"
             echo "| Linux x86_64 (glibc 2.39, e.g. Ubuntu 24.04) | \`MyzelAudio-$SUITE-linux-x86_64.run\` |"
             echo
             echo "The installers are unsigned. Windows shows SmartScreen (*More info* → *Run anyway*); macOS asks"
             echo "once through System Settings → Privacy & Security → *Open Anyway*. Step by step, and how to remove"
             echo "plugins: [Install]($repo_url/blob/$GITHUB_REF_NAME/README.md#installing)."
             echo
-            echo "**The macOS installer is beta:** it is tested on CI runners only. Please tell us how it went with a"
-            echo "[macOS install report]($repo_url/issues/new?template=macos-install-report.yml)."
+            echo "Trouble on a Mac? A [macOS install report]($repo_url/issues/new?template=macos-install-report.yml) helps."
             echo
             echo "Verify a download: \`sha256sum -c SHA256SUMS --ignore-missing\`, or"
             echo "\`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."

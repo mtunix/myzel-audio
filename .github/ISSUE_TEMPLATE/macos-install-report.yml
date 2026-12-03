@@ -1,13 +1,13 @@
 name: macOS install report
-description: How the macOS installer (beta) went on your Mac, good or bad.
+description: How the macOS installer went on your Mac, good or bad.
 title: "macOS install report: "
 labels: [installer, macos]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for trying the macOS installer. It is unsigned and tested on CI runners only, so your
-        report is how we learn what real Macs do with it. Reports that everything worked help just as much.
+        Thanks for trying the macOS installer. It is unsigned and tested on only a few Macs so far, so your
+        report is how we learn what other setups do with it. Reports that everything worked help just as much.
 
   - type: input
     id: macos-version

@@ -30,10 +30,10 @@ against an independent Python simulation of the same netlist (see each model's `
 
 **Drive** (with **Slam**, +20 dB) · **Circuit** selector · **Bias** (each circuit's operating
 point: cold ↔ hot) · **Emphasis** (tilts the signal into the circuit and back out, so you choose
-whether lows or highs saturate first without changing the tone) · **Stereo** (L/R, Mid only or
-Side only) · **Tone** (tilt) · **Low Cut** with **Weight** (resonant bump) · **High Cut** ·
-**Mix** · **Output** · **Auto** (loudness-matched output) · **Delta** (hear only what the circuit
-adds) · VU meter (Output or Drive level). Two views: the hardware-style panel and a flat studio view
+whether lows or highs saturate first without changing the tone) · **Stereo** (L/R, Mid only,
+Side only, or M/S, where Drive splits into Mid and a **Side Drive** offset) · **Tone** (tilt) ·
+**Low Cut** with **Weight** (resonant bump) · **High Cut** · **Mix** · **Output** · **Auto**
+(loudness-matched output) · **Delta** (hear only what the circuit adds) · VU meter (Output or Drive level). Two views: the hardware-style panel and a flat studio view
 with exact values and meters. Header: presets (38 factory + user), Bypass, A/B,
 undo/redo, and a settings menu with quality (Eco 2x / Standard 4x / High 8x, plus a separate
 offline-render setting up to 16x), a mix lock for preset browsing, and UI scale (75–200 %).
@@ -46,8 +46,8 @@ offline-render setting up to 16x), a mix lock for preset browsing, and UI scale 
   crossfade between engines: no clicks, no audio-thread allocation, constant latency.
 - **Calibrated Auto gain.** `tools/calibrate` measures every circuit through the real chain
   (K-weighted loudness, ITU-R BS.1770) over drive, Bias and Emphasis and generates the
-  compensation tables: loudness stays within ±0.7 dB from Drive 0 to Drive 10 + Slam, at any
-  Bias and Emphasis setting.
+  compensation tables (drive −6 … +68 dB, up to the M/S side path's top): loudness stays within
+  ±0.7 dB from Drive 0 to Drive 10 + Slam, at any Bias, Emphasis and Side Drive setting.
 - **Golden-file regression tests** for every model, so refactors can't change the sound silently.
 
 ## Building (Linux)
@@ -82,7 +82,7 @@ xvfb-run -a tools/pluginval.sh umber build                       # pluginval, st
 build/plugins/umber/tests/UmberTests "[.perf]"                # CPU report
 build/plugins/umber/tests/UmberTests "[.quality]"             # aliasing report
 UMBER_UPDATE_GOLDEN=1 build/plugins/umber/tests/UmberTests "[golden]"   # re-record after an intended sound change
-build/plugins/umber/tools/UmberCalibrate_artefacts/Release/UmberCalibrate   # regenerate Auto gain tables
+build/plugins/umber/tools/UmberCalibrate_artefacts/Release/UmberCalibrate --jobs 2 plugins/umber/src/dsp/chain/AutoGainTables.h   # regenerate Auto gain tables
 ```
 
 ## References

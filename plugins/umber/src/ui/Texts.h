@@ -25,7 +25,11 @@ namespace tips
     inline constexpr auto autoGain = "Auto: output compensation that keeps the loudness steady as you drive.";
     inline constexpr auto delta    = "Delta: listen to only what the circuit adds (the processed signal minus the dry).";
     inline constexpr auto stereo   = "Stereo: L/R saturates left and right. Mid saturates only the centre, Side only the sides; "
-                                     "the other half stays clean.";
+                                     "the other half stays clean. M/S saturates the centre and the sides, each through its own circuit.";
+    inline constexpr auto midDrive = "Mid drive: how hard the centre is pushed (-6 dB to +36 dB). It drives the sides too, "
+                                     "through the Side offset. Drag, Shift-drag for fine, double-click to reset.";
+    inline constexpr auto sideDrive = "Side drive: offset from Drive in dB (-12 to +12). 0 drives Side as hard as Mid; "
+                                      "+6 drives it 6 dB harder. Double-click to reset to 0.";
     inline constexpr auto emphasis = "Emphasis: tilts the signal into the circuit and back out again (up to 6 dB per side around 1 kHz). "
                                      "The tone stays the same; it only changes which frequencies saturate first.";
     inline constexpr auto bias     = "Bias: moves the circuit's operating point, like turning its bias trim. Each circuit answers in its own way: "

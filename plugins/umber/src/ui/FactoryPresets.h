@@ -25,9 +25,10 @@ struct FactoryPreset
     bool autoGain;
     float mix;          // percent
     float outputDb;
-    int stereoMode = 0; // 0 Stereo, 1 Mid, 2 Side
+    int stereoMode = 0; // 0 Stereo, 1 Mid, 2 Side, 3 M/S
     float emphasis = 0.0f;  // -10 (lows) .. +10 (highs)
     float bias = 0.0f;      // -10 (cold) .. +10 (hot)
+    float sideDrive = 0.0f; // dB, M/S only
 };
 
 /** The built-in presets, compiled into the binary (no external files needed). */

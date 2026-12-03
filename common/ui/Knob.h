@@ -72,6 +72,8 @@ public:
 
     void setValueBubble (ValueBubble* bubble) noexcept { valueBubble = bubble; }
 
+    bool isTextEntryOpen() const noexcept { return textEntry != nullptr; }
+
     /** The printed title, in parent coordinates. */
     juce::Point<float> getLegendAnchor() const;
 

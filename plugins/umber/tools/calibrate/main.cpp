@@ -4,11 +4,16 @@
 // Method: deterministic pink noise at -18 dBFS RMS is processed with Auto gain OFF, Mix 100 %,
 // filters off and Tone flat, on a grid of drive levels, Bias and Emphasis settings. Input and output
 // loudness are measured with the ITU-R BS.1770 K-weighting filter; the compensation is the
-// loudness difference. Runs the measurements in parallel on all cores.
+// loudness difference. Drives above Drive 10 + Slam, which only M/S's side path reaches, are
+// measured through that path (Drive 10 + Slam + Side Drive), with the noise as Side and no Mid.
+// Runs the measurements in parallel on all cores, or on --jobs N.
 //
-// Usage: UmberCalibrate [output-header-path]
-//        UmberCalibrate --report      (no file written: prints how far Emphasis and Bias move
-//                                         the loudness with the current tables)
+// Usage: UmberCalibrate [--jobs N] [output-header-path]
+//        UmberCalibrate [--jobs N] --report      (no file written: prints how far Emphasis and
+//                                                    Bias move the loudness with the current tables)
+//        UmberCalibrate [--jobs N] --check-side  (no file written: measures the drives Side Drive
+//                                                    reaches below Drive 10 + Slam both ways and
+//                                                    prints how far the two paths differ)
 
 #include "dsp/chain/AutoGain.h"
 #include "dsp/chain/Loudness.h"
@@ -77,36 +82,63 @@ namespace
         float bias;
         float emphasis = 0.0f;
         bool autoGain = false;
+        bool sidePath = false;
     };
+
+    unsigned numJobs = 0; // 0: all cores
 
     /** Output loudness minus input loudness (dB) for one setting. */
     float measureGainDb (const Point& pt, const std::vector<float>& programme, double inputLoudness)
     {
+        const int numCh = pt.sidePath ? 2 : 1;
         dsp::SaturatorChain chain;
-        chain.prepare (sampleRate, blockSize, 1);
+        chain.prepare (sampleRate, blockSize, numCh);
 
         dsp::ChainSettings s;
         s.model = pt.model;
         s.autoGain = pt.autoGain;
         s.bias = pt.bias;
         s.emphasis = pt.emphasis;
-        s.slam = pt.driveDb > dsp::SaturatorChain::driveDb (params::driveMax, false);
-        // invert the drive law: driveDb = -6 + 4.2 * knob (+20 with Slam)
-        s.driveKnob = juce::jlimit (0.0f, params::driveMax, (pt.driveDb + 6.0f - (s.slam ? 20.0f : 0.0f)) / 4.2f);
+
+        if (pt.sidePath)
+        {
+            // Mid silent, Side the programme (L = S, R = -S); the side circuit runs at Drive 10 + Slam + Side Drive.
+            s.stereoMode = StereoMode::midSide;
+            s.slam = true;
+            s.driveKnob = params::driveMax;
+            s.sideDriveDb = pt.driveDb - dsp::SaturatorChain::driveDb (params::driveMax, true);
+        }
+        else
+        {
+            s.slam = pt.driveDb > dsp::SaturatorChain::driveDb (params::driveMax, false);
+            // invert the drive law: driveDb = -6 + 4.2 * knob (+20 with Slam)
+            s.driveKnob = juce::jlimit (0.0f, params::driveMax, (pt.driveDb + 6.0f - (s.slam ? 20.0f : 0.0f)) / 4.2f);
+        }
+
         s.realtimeFactor = 4;
         s.renderFactor = 0;
 
-        auto signal = programme;
-        juce::AudioBuffer<float> buffer (1, blockSize);
+        std::vector<float> signal = programme, right;
+        if (pt.sidePath)
+            for (auto v : programme)
+                right.push_back (-v);
+
+        juce::AudioBuffer<float> buffer (numCh, blockSize);
         dsp::ChainMeters meters;
 
         for (size_t start = 0; start < signal.size(); start += blockSize)
         {
             const int len = (int) std::min ((size_t) blockSize, signal.size() - start);
-            buffer.setSize (1, len, false, false, true);
+            buffer.setSize (numCh, len, false, false, true);
             buffer.copyFrom (0, 0, signal.data() + start, len);
+            if (pt.sidePath)
+                buffer.copyFrom (1, 0, right.data() + start, len);
+
             chain.process (buffer, s, false, meters);
-            std::copy (buffer.getReadPointer (0), buffer.getReadPointer (0) + len, signal.begin() + (long) start);
+
+            for (int i = 0; i < len; ++i)
+                signal[start + (size_t) i] = pt.sidePath ? 0.5f * (buffer.getSample (0, i) - buffer.getSample (1, i))
+                                                         : buffer.getSample (0, i);
         }
 
         return (float) (kWeightedRmsDb (signal, (int) (settleSeconds * sampleRate)) - inputLoudness);
@@ -131,7 +163,7 @@ namespace
         };
 
         std::vector<std::thread> threads;
-        const auto numThreads = std::max (1u, std::thread::hardware_concurrency());
+        const auto numThreads = numJobs > 0 ? numJobs : std::max (1u, std::thread::hardware_concurrency());
         for (unsigned t = 0; t < numThreads; ++t)
             threads.emplace_back (worker);
         for (auto& t : threads)
@@ -144,7 +176,41 @@ namespace
     float driveAt (int i)
     {
         return dsp::AutoGain::minDriveDb
-               + (dsp::AutoGain::maxDriveDb - dsp::AutoGain::minDriveDb) * (float) i / (float) (dsp::AutoGain::tableSize - 1);
+               + (dsp::AutoGain::maxDriveDb - dsp::AutoGain::minDriveDb) * (float) i / (float) dsp::AutoGain::maxDrivePoint;
+    }
+
+    /** The table's columns from Drive 10 + Slam - Side Drive range up to Drive 10 + Slam, measured
+        through the mono path (as calibrated) and through M/S's side path; prints the largest
+        difference per model. */
+    int checkSide (const std::vector<float>& programme, double inputLoudness)
+    {
+        using dsp::AutoGain;
+        const int first = AutoGain::maxDrivePoint - (int) (params::sideDriveRangeDb / AutoGain::stepDb);
+
+        std::vector<Point> points;
+        for (bool side : { false, true })
+            for (int m = 0; m < numModels; ++m)
+                for (int e = 0; e < AutoGain::emphasisPoints; ++e)
+                    for (int b = 0; b < AutoGain::biasPoints; ++b)
+                        for (int i = first; i <= AutoGain::maxDrivePoint; ++i)
+                            points.push_back ({ static_cast<Model> (m), driveAt (i), AutoGain::biasAt (b), AutoGain::emphasisAt (e), false, side });
+
+        std::cerr << "Measuring " << points.size() << " settings" << std::endl;
+        const auto results = measureAll (points, programme, inputLoudness);
+        const auto half = points.size() / 2;
+
+        std::printf ("\nDrive %.0f ... %.0f dB, side path minus mono path (dB), largest per model:\n",
+                     driveAt (first), driveAt (AutoGain::maxDrivePoint));
+        for (int m = 0; m < numModels; ++m)
+        {
+            float worst = 0.0f;
+            for (size_t i = 0; i < half; ++i)
+                if ((int) points[i].model == m)
+                    worst = std::max (worst, std::abs (results[half + i] - results[i]));
+            std::printf ("%-8s %.4f\n", params::modelNames()[m].toRawUTF8(), worst);
+        }
+
+        return 0;
     }
 
     /** With Auto gain ON: how far the output loudness strays from the input, over a grid of
@@ -194,11 +260,24 @@ int main (int argc, char* argv[])
     const auto programme = pinkNoise ((int) (seconds * sampleRate));
     const auto inputLoudness = kWeightedRmsDb (programme, (int) (settleSeconds * sampleRate));
 
-    if (argc > 1 && juce::String (argv[1]) == "--report")
+    juce::StringArray args;
+    for (int i = 1; i < argc; ++i)
+        args.add (argv[i]);
+
+    if (const auto j = args.indexOf ("--jobs"); j >= 0)
+    {
+        numJobs = (unsigned) std::max (1, args[j + 1].getIntValue());
+        args.removeRange (j, 2);
+    }
+
+    if (args.contains ("--report"))
         return report (programme, inputLoudness);
 
-    const juce::File output (argc > 1 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[1])
-                                      : juce::File::getCurrentWorkingDirectory().getChildFile ("src/dsp/chain/AutoGainTables.h"));
+    if (args.contains ("--check-side"))
+        return checkSide (programme, inputLoudness);
+
+    const juce::File output (! args.isEmpty() ? juce::File::getCurrentWorkingDirectory().getChildFile (args[0])
+                                              : juce::File::getCurrentWorkingDirectory().getChildFile ("src/dsp/chain/AutoGainTables.h"));
 
     using dsp::AutoGain;
 
@@ -207,7 +286,8 @@ int main (int argc, char* argv[])
         for (int e = 0; e < AutoGain::emphasisPoints; ++e)
             for (int b = 0; b < AutoGain::biasPoints; ++b)
                 for (int i = 0; i < AutoGain::tableSize; ++i)
-                    points.push_back ({ static_cast<Model> (m), driveAt (i), AutoGain::biasAt (b), AutoGain::emphasisAt (e) });
+                    points.push_back ({ static_cast<Model> (m), driveAt (i), AutoGain::biasAt (b), AutoGain::emphasisAt (e),
+                                        false, driveAt (i) > AutoGain::maxDriveDb });
 
     std::cerr << "Measuring " << points.size() << " settings" << std::endl;
     const auto results = measureAll (points, programme, inputLoudness);
@@ -219,7 +299,8 @@ int main (int argc, char* argv[])
            << "//\n"
            << "// Per model: " << AutoGain::emphasisPoints << " Emphasis blocks x " << AutoGain::biasPoints
            << " Bias rows (each from -1 to +1); columns: drive from "
-           << AutoGain::minDriveDb << " dB to " << AutoGain::maxDriveDb << " dB in " << AutoGain::tableSize << " steps.\n"
+           << AutoGain::minDriveDb << " dB to " << AutoGain::maxSideDriveDb << " dB in " << AutoGain::tableSize << " steps;\n"
+           << "// above " << AutoGain::maxDriveDb << " dB (Drive 10 + Slam) only M/S's side path, measured through it.\n"
            << "// Values: gain (dB) that restores the K-weighted loudness of a -18 dBFS RMS pink-noise programme.\n\n"
            << "#include \"dsp/chain/AutoGain.h\"\n\n"
            << "namespace umber::dsp\n{\n\n"
@@ -257,7 +338,7 @@ int main (int argc, char* argv[])
 
     header << "}};\n\n} // namespace umber::dsp\n";
 
-    if (! output.replaceWithText (header))
+    if (! output.replaceWithText (header, false, false, "\n"))
     {
         std::cerr << "Could not write " << output.getFullPathName() << std::endl;
         return 1;

@@ -278,7 +278,8 @@ The cost per sample is about 1 table lookup, 1 sqrt, 4 Langevin evaluations (1 `
 
 ## Tests
 
-- `ReelModelTests.cpp` runs the conformance suite and the character tests: THD centred in the
+- `ReelModelTests.cpp` runs the conformance suite (with 0 dBFS squares at +68 dB, the M/S side
+  path's top drive: finite, peak 2.8) and the character tests: THD centred in the
   windows, harmonic balance, flat response apart from the bump, HF compression growing with
   level, crest-factor softening, no latch-up after +12/+38/+60 dBFS bursts (measured after a 1 s
   settle for the coupling cap), silence and

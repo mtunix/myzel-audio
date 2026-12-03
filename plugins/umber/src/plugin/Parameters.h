@@ -25,7 +25,8 @@ enum class StereoMode
 {
     stereo = 0, // left and right, each through its own circuit
     mid,        // only the mid (L+R); the sides pass untouched
-    side        // only the sides (L-R); the mid passes untouched
+    side,       // only the sides (L-R); the mid passes untouched
+    midSide     // mid and sides, each through its own circuit; the sides at Drive + Side Drive
 };
 
 /** Realtime oversampling quality. */
@@ -64,10 +65,12 @@ namespace params
     inline constexpr auto stereoMode    = "stereoMode";
     inline constexpr auto emphasis      = "emphasis";
     inline constexpr auto bias          = "bias";
+    inline constexpr auto sideDrive     = "sideDrive";
 
-    /** Version hints, see juce::ParameterID: 1 for the original set, 2 for parameters added later. */
+    /** Version hints, see juce::ParameterID: 1 for the original set, 2 and 3 for parameters added later. */
     inline constexpr int versionHint = 1;
     inline constexpr int versionHintV2 = 2;
+    inline constexpr int versionHintV3 = 3;
 
     // Ranges shared between the layout, the DSP and the tests.
     inline constexpr float driveMax       = 10.0f;
@@ -79,6 +82,7 @@ namespace params
     inline constexpr float outputRangeDb  = 24.0f;
     inline constexpr float emphasisRange  = 10.0f;  // -10 (lows into the circuit) .. +10 (highs)
     inline constexpr float biasRange      = 10.0f;  // -10 (cold) .. +10 (hot)
+    inline constexpr float sideDriveRangeDb = 12.0f;  // M/S: the sides' drive relative to Drive
 
     inline bool isLowCutOff  (float hz) noexcept { return hz <= lowCutMinHz + 0.01f; }
     inline bool isHighCutOff (float hz) noexcept { return hz >= highCutMaxHz - 0.5f; }
@@ -110,6 +114,7 @@ struct ParameterRefs
     std::atomic<float>* stereoMode {};
     std::atomic<float>* emphasis {};
     std::atomic<float>* bias {};
+    std::atomic<float>* sideDrive {};
 
     juce::AudioParameterBool* bypass {};
 };

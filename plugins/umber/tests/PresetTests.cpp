@@ -84,7 +84,8 @@ TEST_CASE ("Factory presets are valid and sound sane", "[presets]")
         CHECK (std::abs (preset.emphasis) <= params::emphasisRange);
         CHECK (std::abs (preset.bias) <= params::biasRange);
         CHECK (preset.stereoMode >= 0);
-        CHECK (preset.stereoMode <= 2);
+        CHECK (preset.stereoMode <= 3);
+        CHECK (std::abs (preset.sideDrive) <= params::sideDriveRangeDb);
 
         usingStereo += preset.stereoMode != 0;
         usingEmphasis += preset.emphasis != 0.0f;
@@ -107,6 +108,7 @@ TEST_CASE ("Factory presets are valid and sound sane", "[presets]")
         set (p, params::stereoMode, (float) preset.stereoMode);
         set (p, params::emphasis, preset.emphasis);
         set (p, params::bias, preset.bias);
+        set (p, params::sideDrive, preset.sideDrive);
 
         auto buffer = input;
         juce::MidiBuffer midi;

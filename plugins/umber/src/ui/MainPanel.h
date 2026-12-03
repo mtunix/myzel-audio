@@ -8,6 +8,7 @@
 #include "ui/NeedleMeter.h"
 #include "common/ui/PanelArtwork.h"
 #include "common/ui/ValueBubble.h"
+#include "ui/MidSideFollower.h"
 #include "ui/Theme.h"
 
 #include <array>
@@ -26,6 +27,10 @@ namespace umber::ui
 
     The editor's frame clock drives the lamps and the meter, and each of those repaints only
     its own pixels when something visibly changed.
+
+    In Stereo M/S the centre changes layout: Drive becomes MID beside a SIDE knob (Side Drive).
+    Each layout has its own cached panel artwork; a change crossfades from a snapshot of the old
+    centre (metrics::legendFadeSeconds).
 */
 class MainPanel final : public EditorView
 {
@@ -41,14 +46,20 @@ public:
     // Test hooks for the snapshot tool.
     Knob* findKnob (const juce::String& parameterId) const;
     NeedleMeter& getMeter() noexcept { return meter; }
+    LampButton& getSlamKey() noexcept { return slamKey; }
+    bool isShowingMidSide() const noexcept { return showingMidSide; }
+    bool isCrossfading() const noexcept { return fadeImage.isValid(); }
+    bool isHiddenLayoutCached() const noexcept { return (showingMidSide ? panelLayer : midSidePanelLayer).isValid(); }
 
     void paint (juce::Graphics& g) override;
+    void paintOverChildren (juce::Graphics& g) override;
     void resized() override;
 
 private:
     void applyUiState();
     void buildControls();
-    void updateWeightDimming();
+    void updateDimming();
+    void showCentre (bool midSide, bool crossfade);
 
     EditorController& controller;
     UmberProcessor& processor;
@@ -58,6 +69,9 @@ private:
     std::optional<juce::Point<int>> mixLockAnchor;
 
     std::vector<std::unique_ptr<Knob>> knobs;
+    Knob* driveKnob = nullptr;
+    Knob* sideDriveKnob = nullptr;
+    KnobStyle driveStyle, midStyle;
 
     std::array<std::unique_ptr<LampButton>, 5> modelKeys;
     std::unique_ptr<juce::ParameterAttachment> modelAttachment;
@@ -67,9 +81,14 @@ private:
     LampButton deltaKey { "DELTA", LampButton::Shape::square };
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> buttonAttachments;
 
-    PanelArtworkSpec artwork;
-    drawing::CachedLayer panelLayer;
+    PanelArtworkSpec artwork, midSideArtwork;
+    drawing::CachedLayer panelLayer, midSidePanelLayer;
     juce::SharedResourcePointer<Fonts> fonts;
+
+    MidSideFollower midSide;
+    bool showingMidSide = false;
+    juce::Image fadeImage;   // the old centre, at fadeScale, fading out over the new one
+    float fadeScale = 1.0f, fadeProgress = 1.0f, lastPhysicalScale = 1.0f;
 
     int framesSinceDimming = 0;
 

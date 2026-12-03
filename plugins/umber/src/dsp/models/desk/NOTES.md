@@ -113,7 +113,8 @@ suppresses negative susceptibility after reversals.
    and keep the magnetisation step ΔM. Clamp |M| ≤ Ms.
 4. **H from flux balance.** H = (p − K·M)/(K + Rk). The circuit always sees the exact flux, so
    the scheme is robust even when a step jumps across the steep part of the loop (+60 dBFS
-   squares).
+   squares, and the conformance suite's 0 dBFS squares at +68 dB, the M/S side path's top
+   drive: finite, peak 1.8).
 
 The cost is fixed: two χ evaluations, two divisions, no iteration. χ is returned as an
 unevaluated ratio so its division folds into the circuit solve. The Langevin function and its
@@ -223,6 +224,17 @@ Reading the table:
 The intended colouration is a gentle transformer LF roll-off and a +0.3 dB "air" lift at 20 kHz
 from the output transformer's leakage/capacitance resonance. Bilinear warping pushes that lift to
 +0.36 dB at the 2× rate.
+
+## Sensitivity to its input at Slam
+
+Driven hard (Slam), Desk is chaotic: a change of its input at float-rounding size (1–4 ulp of
+gain) moves the output by about −27 dB relative to the signal (chain at 48 kHz, Drive 7 +
+Slam, Bias 0.3, Emphasis −0.4, 220/330 Hz tones; `UmberTests "M/S at Side Drive 0 is L/R in
+the M/S domain"`). The level stays within 0.1 dB; the fine waveform differs. For every other
+model, and Desk without Slam, the same rounding differences stay below −128 dB. A test
+comparing two Desk + Slam renders that differ only by rounding (M/S against L/R encoded, a
+different compiler or platform) therefore compares levels, or allows the model's own worst
+float-rounding sensitivity plus a margin, never a −100 dB bound.
 
 ## Performance (Release, one channel; machine shared with other builds)
 

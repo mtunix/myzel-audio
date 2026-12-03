@@ -71,10 +71,10 @@ myzel::plugin::PresetFormat presetFormat()
     myzel::plugin::PresetFormat format;
     format.pluginName = "Umber";
     format.presetType = "UmberPreset";
-    format.version = 2;   // 2: adds stereoMode, emphasis, bias
+    format.version = 3;   // 2: adds stereoMode, emphasis, bias; 3: sideDrive
     format.parameterIds = { params::drive, params::model, params::slam, params::tone, params::lowCut,
                             params::weight, params::highCut, params::autoGain, params::mix, params::output,
-                            params::stereoMode, params::emphasis, params::bias };
+                            params::stereoMode, params::emphasis, params::bias, params::sideDrive };
     format.lockableIds = { params::mix };
 
     for (const auto& p : factoryPresets())
@@ -93,6 +93,7 @@ myzel::plugin::PresetFormat presetFormat()
         s.values.set (params::stereoMode, p.stereoMode);
         s.values.set (params::emphasis, p.emphasis);
         s.values.set (params::bias, p.bias);
+        s.values.set (params::sideDrive, p.sideDrive);
         format.factory.push_back (std::move (s));
     }
 

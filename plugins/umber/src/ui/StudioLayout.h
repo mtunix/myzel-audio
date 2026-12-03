@@ -25,10 +25,11 @@ inline R circuitRow (int index)
     return { c.getX() + 6.0f, c.getY() + cardTitleHeight + 2.0f + (float) index * circuitRowPitch, c.getWidth() - 12.0f, circuitRowPitch - 2.0f };
 }
 
-// The Drive card's head: Drive as its headline value (left) and Slam (right). Under it Bias and
+// The Drive card's head: Drive as its headline value (left; in M/S MID and SIDE) and Slam (right). Under it Bias and
 // Emphasis side by side, then a note on the selected circuit.
 inline constexpr float driveHeadHeight = 62.0f;
 inline R driveHero()  { const auto c = driveCard(); return { c.getX() + cardPad, c.getY() + 8.0f, 112.0f, 46.0f }; }
+inline R sideHero()   { const auto d = driveHero(); return { d.getRight() + 40.0f, d.getY(), 140.0f, d.getHeight() }; }   // M/S: Side Drive beside Mid
 inline R slamButton() { const auto c = driveCard(); return { c.getRight() - cardPad - 132.0f, c.getY() + 16.0f, 132.0f, 30.0f }; }
 inline R driveRow (int column)
 {

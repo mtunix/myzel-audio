@@ -31,6 +31,7 @@ struct ChainSettings
     StereoMode stereoMode = StereoMode::stereo;
     float emphasis    = 0.0f;           // -1 (lows into the circuit) .. +1 (highs)
     float bias        = 0.0f;           // -1 (cold) .. +1 (hot), see CircuitModel::setBias
+    float sideDriveDb = 0.0f;           // M/S only: the side circuit's drive relative to Drive
 };
 
 /** Levels measured over the last processed block (linear amplitude). */
@@ -56,9 +57,10 @@ struct ChainMeters
     identical resampling filters and blend without phase smearing.
 
     Delta replaces "dry + mix * (wet - dry)" by "mix * (wet - dry)": only what the circuit adds.
-    Stereo mode Mid/Side encodes to M/S inside the oversampled domain and runs only one of the two
-    through the wet path (the other stays dry); a mode change dips the wet path to zero, swaps
-    the domain at the silent point and fades back in, so it never clicks.
+    Stereo modes Mid, Side and M/S encode to M/S inside the oversampled domain. Mid and Side run
+    only one of the two through the wet path (the other stays dry); M/S runs both, the side at
+    Drive + Side Drive with its own Auto gain. A mode change dips the wet path to zero, swaps the
+    domain at the silent point and fades back in, so it never clicks.
 
     Each oversampling factor owns a complete, pre-allocated engine. Switching quality (or going
     into offline render) crossfades between engines — no allocation, no clicks. Reported latency

@@ -30,13 +30,13 @@ TEST_CASE ("All parameters exist with stable IDs", "[params]")
     for (auto* id : { params::drive, params::model, params::slam, params::tone, params::lowCut,
                       params::weight, params::highCut, params::autoGain, params::mix, params::output,
                       params::quality, params::renderQuality, params::bypass, params::delta,
-                      params::stereoMode, params::emphasis, params::bias })
+                      params::stereoMode, params::emphasis, params::bias, params::sideDrive })
     {
         INFO (id);
         CHECK (p.getState().getParameter (id) != nullptr);
     }
 
-    CHECK (p.getParameters().size() == 17);
+    CHECK (p.getParameters().size() == 18);
 }
 
 TEST_CASE ("Defaults are neutral and sensible", "[params]")
@@ -57,6 +57,7 @@ TEST_CASE ("Defaults are neutral and sensible", "[params]")
     CHECK_THAT (defaultValue (p, params::stereoMode), WithinAbs ((float) StereoMode::stereo, 1e-4));
     CHECK_THAT (defaultValue (p, params::emphasis), WithinAbs (0.0, 1e-4));
     CHECK_THAT (defaultValue (p, params::bias), WithinAbs (0.0, 1e-4));
+    CHECK_THAT (defaultValue (p, params::sideDrive), WithinAbs (0.0, 1e-4));
 }
 
 TEST_CASE ("Emphasis and Bias text round-trips", "[params]")
@@ -76,7 +77,70 @@ TEST_CASE ("Emphasis and Bias text round-trips", "[params]")
     CHECK (bias.getText (0.75f, 32) == "Hot 5.0");
     CHECK_THAT (bias.convertFrom0to1 (bias.getValueForText ("Cold 2.5")), WithinAbs (-2.5, 0.01));
 
-    CHECK (params::stereoModeNames() == juce::StringArray { "Stereo", "Mid", "Side" });
+    CHECK (params::stereoModeNames() == juce::StringArray { "Stereo", "Mid", "Side", "M/S" });
+}
+
+TEST_CASE ("Stereo keeps its indices; M/S and Side Drive come after them", "[params]")
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    UmberProcessor p;
+
+    CHECK ((int) StereoMode::stereo == 0);
+    CHECK ((int) StereoMode::mid == 1);
+    CHECK ((int) StereoMode::side == 2);
+    CHECK ((int) StereoMode::midSide == 3);
+
+    auto* stereo = dynamic_cast<juce::AudioParameterChoice*> (&param (p, params::stereoMode));
+    REQUIRE (stereo != nullptr);
+    CHECK (stereo->choices.size() == 4);
+    CHECK (stereo->getVersionHint() == params::versionHintV2);
+
+    auto& sideDrive = param (p, params::sideDrive);
+    CHECK (sideDrive.getVersionHint() == params::versionHintV3);
+    CHECK (sideDrive.getName (32) == "Side Drive");
+    CHECK_THAT (sideDrive.convertFrom0to1 (0.0f), WithinAbs (-12.0, 1e-4));
+    CHECK_THAT (sideDrive.convertFrom0to1 (1.0f), WithinAbs (12.0, 1e-4));
+    CHECK (sideDrive.getText (0.5f, 32) == "0.0 dB");
+    CHECK (sideDrive.getText (1.0f, 32) == "+12.0 dB");
+    CHECK (sideDrive.getText (0.0f, 32) == "-12.0 dB");
+    CHECK_THAT (sideDrive.convertFrom0to1 (sideDrive.getValueForText ("+6 dB")), WithinAbs (6.0, 0.01));
+    CHECK_THAT (sideDrive.convertFrom0to1 (sideDrive.getValueForText ("-3.5")), WithinAbs (-3.5, 0.01));
+}
+
+TEST_CASE ("Negative values parse with the printed minus and typographic dashes", "[params]")
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    UmberProcessor p;
+
+    const juce::String minus = juce::CharPointer_UTF8 ("\xe2\x88\x92"),        // U+2212, printed on the scales
+                       enDash = juce::CharPointer_UTF8 ("\xe2\x80\x93"),       // U+2013
+                       figureDash = juce::CharPointer_UTF8 ("\xe2\x80\x92");   // U+2012
+
+    int negativeRanges = 0;
+    for (auto* ap : p.getParameters())
+    {
+        auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (ap);
+        if (ranged == nullptr || ranged->getNormalisableRange().start >= 0.0f)
+            continue;
+
+        ++negativeRanges;
+        const auto ascii = ranged->convertFrom0to1 (ranged->getValueForText ("-3"));
+        INFO (ranged->getParameterID() << ": \"-3\" parses as " << ascii);
+        CHECK_THAT (ascii, WithinAbs (-3.0, 0.01));
+
+        for (const auto& dash : { minus, enDash, figureDash })
+        {
+            const auto typed = ranged->convertFrom0to1 (ranged->getValueForText (dash + "3"));
+            CHECK_THAT (typed, WithinAbs (-3.0, 0.01));
+        }
+    }
+
+    CHECK (negativeRanges == 5);   // Tone, Output, Emphasis, Bias, Side Drive
+
+    auto& sideDrive = param (p, params::sideDrive);
+    CHECK_THAT (sideDrive.convertFrom0to1 (sideDrive.getValueForText (minus + "6 dB")), WithinAbs (-6.0, 0.01));
+    auto& output = param (p, params::output);
+    CHECK_THAT (output.convertFrom0to1 (output.getValueForText (minus + "4.5 dB")), WithinAbs (-4.5, 0.01));
 }
 
 TEST_CASE ("Filter extremes display as Off and parse back", "[params]")

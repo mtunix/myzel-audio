@@ -188,7 +188,9 @@ tolerance), screen port explicit (4×4 Newton).
 compile-time sparsity holds at every rate from 88.2 to 800 kHz; THD windows;
 odd-rich when driven (H3 ≥ H2 + 6 dB, even/odd < 0.5) with the H2 still present; bias starvation
 gates a following tone by > 10 dB and recovers; OT band-limits; Newton convergence budget at
-88.2/768 kHz up to +56 dB of drive; no denormals after 30 s silence; rate-independent signature.
+88.2/768 kHz up to +68 dB of drive (sines, and 0 dBFS squares at 100 Hz and 5 kHz: Drive 10 +
+Slam + Side Drive +12, the M/S side path; worst 9 of 12 evaluations); no denormals after 30 s
+silence; rate-independent signature.
 
 ## Reproducing the validation
 

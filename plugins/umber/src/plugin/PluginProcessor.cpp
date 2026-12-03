@@ -74,9 +74,10 @@ dsp::ChainSettings UmberProcessor::readSettings() const noexcept
     s.renderFactor   = renderFactors[juce::jlimit (0, 2, choice (params.renderQuality))];
     s.bypass         = params.bypass->get();
     s.delta          = flag (params.delta);
-    s.stereoMode     = static_cast<StereoMode> (juce::jlimit (0, 2, choice (params.stereoMode)));
+    s.stereoMode     = static_cast<StereoMode> (juce::jlimit (0, 3, choice (params.stereoMode)));
     s.emphasis       = params.emphasis->load() / params::emphasisRange;
     s.bias           = params.bias->load() / params::biasRange;
+    s.sideDriveDb    = params.sideDrive->load();
     return s;
 }
 
@@ -116,6 +117,7 @@ void UmberProcessor::setStateInformation (const void* data, int sizeInBytes)
         return;
 
     // Future: migrate older state versions here, based on state[sessionState::versionId].
+    // replaceState() loads a parameter the session lacks (one added since) at its default.
     myzel::plugin::sessionState::restore (apvts, state);
 
     // A restored session starts with a fresh history. Hosts may call this off the message

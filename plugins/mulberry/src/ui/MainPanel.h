@@ -83,12 +83,12 @@ private:
     std::array<std::unique_ptr<LampButton>, numMachines> machineKeys;
     std::unique_ptr<juce::ParameterAttachment> machineAttachment, holdAttachment;
     std::array<std::unique_ptr<juce::ParameterAttachment>, params::maxSteps> stepAttachments;
-    LampButton syncKey { "SYNC", LampButton::Shape::square };
+    LampButton syncKey { "SYNC", LampButton::Shape::square, LampButton::Role::toggle };
     std::unique_ptr<juce::ParameterAttachment> syncAttachment;
     LampButton tapKey { "TAP", LampButton::Shape::square };
-    LampButton holdKey { "HOLD", LampButton::Shape::square };
-    LampButton duckKey { "DUCK", LampButton::Shape::square };
-    LampButton wetKey { "WET", LampButton::Shape::square };
+    LampButton holdKey { "HOLD", LampButton::Shape::square, LampButton::Role::toggle };
+    LampButton duckKey { "DUCK", LampButton::Shape::square, LampButton::Role::toggle };
+    LampButton wetKey { "WET", LampButton::Shape::square, LampButton::Role::toggle };
     AdvancedTab advancedTab;
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> buttonAttachments;
     float tapFlash = 0.0f;

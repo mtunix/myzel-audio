@@ -1,17 +1,28 @@
 #include "common/ui/LampButton.h"
 
+#include "common/ui/ToggleAccessibility.h"
+
+#include <melatonin_blur/melatonin_blur.h>
+
 namespace myzel::ui
 {
 
 namespace
 {
     constexpr float corner = 5.0f;
+    constexpr float lampDiameter = 9.0f, lampGap = 5.0f;
+
+    // Short keys (under 36 px, the small label) have little room beside the label: a smaller lamp, closer.
+    bool isShort (juce::Rectangle<float> key) noexcept { return key.getHeight() < 36.0f; }
+    float lampSizeFor (juce::Rectangle<float> key) noexcept { return isShort (key) ? 8.0f : lampDiameter; }
+    float lampGapFor (juce::Rectangle<float> key) noexcept { return isShort (key) ? 4.0f : lampGap; }
 }
 
-LampButton::LampButton (const juce::String& labelText, Shape s)
+LampButton::LampButton (const juce::String& labelText, Shape s, Role r)
     : juce::Button (labelText),
       label (labelText),
-      shape (s)
+      shape (s),
+      role (r)
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     setWantsKeyboardFocus (true);
@@ -102,6 +113,7 @@ void LampButton::snapLamp()
 void LampButton::resized()
 {
     keyLayer.invalidate();
+    pressedLayer.invalidate();
 }
 
 juce::Rectangle<float> LampButton::keyArea() const
@@ -144,6 +156,40 @@ juce::Rectangle<float> LampButton::ledArea (juce::Rectangle<float> key) const
     return juce::Rectangle<float> (w, 3.0f).withCentre ({ key.getCentreX(), key.getY() + y });
 }
 
+juce::Font LampButton::labelFont (juce::Rectangle<float> key) const
+{
+    auto font = drawing::tracked (fonts->legend (shape == Shape::wide ? 13.0f : (isShort (key) ? 9.5f : metrics::keyLabelSize)),
+                                  shape == Shape::wide ? 0.22f : 0.10f);
+
+    if (role != Role::toggle || shape != Shape::square)
+        return font;
+
+    // Beside the lamp, a long label (Umber's WEIGHT) gives up its tracking, then size, to keep 4 px from the edges.
+    const auto room = key.getWidth() - 8.0f - lampSizeFor (key) - lampGapFor (key);
+    auto width = [this] (const juce::Font& f) { return juce::GlyphArrangement::getStringWidth (f, label); };
+
+    if (width (font) > room)
+        font = font.withExtraKerningFactor (0.0f);
+
+    if (const auto w = width (font); w > room)
+        font = font.withHeight (font.getHeight() * room / w);
+
+    return font;
+}
+
+juce::Rectangle<float> LampButton::lampArea (juce::Rectangle<float> key) const
+{
+    const auto d = lampSizeFor (key);
+    const auto lamp = juce::Rectangle<float> (d, d);
+
+    if (shape != Shape::square)
+        return lamp.withCentre (ledArea (key).getCentre());
+
+    // Lamp and label centred together on the label's line.
+    const auto pair = d + lampGapFor (key) + juce::GlyphArrangement::getStringWidth (labelFont (key), label);
+    return lamp.withCentre ({ key.getCentreX() - pair * 0.5f + d * 0.5f, labelArea (key).getCentreY() });
+}
+
 juce::Rectangle<float> LampButton::labelArea (juce::Rectangle<float> key) const
 {
     if (shape == Shape::wide)
@@ -165,17 +211,18 @@ void LampButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     const auto& pal = Theme::palette();
     const auto key = keyArea();
     const auto lit = juce::jlimit (0.0f, 1.0f, level * (dimmed ? 0.28f : 1.0f));
+    const auto pressedIn = role == Role::toggle && getToggleState();
 
     juce::Path face;
     face.addRoundedRectangle (key, corner);
 
     {
         juce::Graphics::ScopedSaveState pressed (g);
-        g.addTransform (juce::AffineTransform::translation (0.0f, down ? 1.0f : 0.0f));
+        g.addTransform (juce::AffineTransform::translation (0.0f, down || pressedIn ? 1.0f : 0.0f));
 
-        keyLayer.draw (g, getLocalBounds().toFloat(), [this] (juce::Graphics& lg, juce::Rectangle<float>, float)
+        (pressedIn ? pressedLayer : keyLayer).draw (g, getLocalBounds().toFloat(), [this, pressedIn] (juce::Graphics& lg, juce::Rectangle<float>, float)
         {
-            renderKey (lg, keyArea());
+            renderKey (lg, keyArea(), pressedIn);
         });
 
         if (highlighted || down)
@@ -184,18 +231,28 @@ void LampButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
             g.fillPath (face);
         }
 
-        drawLed (g, key, face, lit);
+        auto area = labelArea (key);
+
+        if (role == Role::toggle)
+        {
+            const auto lamp = lampArea (key);
+            drawLamp (g, lamp, face, lit);
+
+            if (shape == Shape::square)
+                area = area.withLeft (lamp.getRight() + lampGapFor (key)).withRight (key.getRight() - 2.0f);
+        }
+        else
+        {
+            drawLed (g, key, face, lit);
+        }
 
         // Label, printed on the key: brightens slightly when on.
-        const auto font = drawing::tracked (fonts->legend (shape == Shape::wide ? 13.0f
-                                                                                  : (key.getHeight() < 36.0f ? 9.5f : metrics::keyLabelSize)),
-                                            shape == Shape::wide ? 0.22f : 0.10f);
-        const auto area = labelArea (key);
-        g.setFont (font);
+        const auto just = role == Role::toggle && shape == Shape::square ? juce::Justification::centredLeft : juce::Justification::centred;
+        g.setFont (labelFont (key));
         g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.drawText (label, area.translated (0.0f, -0.7f), juce::Justification::centred, false);
+        g.drawText (label, area.translated (0.0f, -0.7f), just, false);
         g.setColour (pal.keyText.interpolatedWith (pal.keyTextActive, lit).withMultipliedAlpha (dimmed ? 0.55f : 1.0f));
-        g.drawText (label, area, juce::Justification::centred, false);
+        g.drawText (label, area, just, false);
     }
 
     if (hasKeyboardFocus (false))
@@ -236,12 +293,59 @@ void LampButton::drawLed (juce::Graphics& g, juce::Rectangle<float> key, const j
     g.fillRoundedRectangle (led.reduced (wide ? 0.8f : 3.0f, wide ? 3.0f : 0.8f), 1.0f);
 }
 
-void LampButton::renderKey (juce::Graphics& g, juce::Rectangle<float> key) const
+void LampButton::drawLamp (juce::Graphics& g, juce::Rectangle<float> lamp, const juce::Path& face, float lit) const
+{
+    const auto& pal = Theme::palette();
+
+    // The lens set into the key: dark, with a rim and a faint reflection, when off.
+    g.setColour (pal.lensOffRim);
+    g.fillEllipse (lamp.expanded (1.0f));
+    g.setColour (pal.lensOff);
+    g.fillEllipse (lamp);
+    g.setColour (juce::Colours::white.withAlpha (0.10f * (1.0f - lit)));
+    g.fillEllipse (lamp.reduced (lamp.getWidth() * 0.3f).translated (-lamp.getWidth() * 0.14f, -lamp.getHeight() * 0.14f));
+
+    if (lit <= 0.01f)
+        return;
+
+    {
+        juce::Graphics::ScopedSaveState s (g);
+        g.reduceClipRegion (face);
+        drawing::fillGlow (g, lamp.getCentre(), lamp.getWidth() * 1.9f, pal.accent, 0.30f * lit);
+    }
+
+    g.setColour (pal.accent.withAlpha (lit));
+    g.fillEllipse (lamp);
+    g.setColour (pal.accentCore.withAlpha (0.75f * lit));
+    g.fillEllipse (lamp.reduced (lamp.getWidth() * 0.2f).translated (-0.3f, -0.3f));
+}
+
+void LampButton::renderKey (juce::Graphics& g, juce::Rectangle<float> key, bool pressedIn) const
 {
     const auto& pal = Theme::palette();
 
     juce::Path face;
     face.addRoundedRectangle (key, corner);
+
+    if (pressedIn)
+    {
+        // Pressed in: no shadow under it, the top darker, the cap's edge shading the face from above.
+        g.setGradientFill (juce::ColourGradient (pal.keyBottom.darker (0.35f), key.getX(), key.getY(),
+                                                 pal.keyBottom, key.getX() + key.getWidth() * 0.2f, key.getBottom(), false));
+        g.fillPath (face);
+
+        melatonin::InnerShadow inner (juce::Colours::black.withAlpha (0.7f), 5,
+                                      { juce::roundToInt (2.0f * metrics::shadowDx), juce::roundToInt (2.0f * metrics::shadowDy) });
+        inner.render (g, face);
+
+        juce::Path edge;
+        edge.addRoundedRectangle (key.reduced (0.5f), corner - 0.5f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0x00ffffff), key.getRight() - 18.0f, key.getBottom() - 18.0f,
+                                                 juce::Colour (0x28ffffff), key.getRight(), key.getBottom(), false));
+        g.strokePath (edge, juce::PathStrokeType (1.0f));
+        return;
+    }
+
     drawing::drawContactShadow (g, face, 3.5f);
 
     // Face: matte black-anodised cap, lit from the top-left.
@@ -263,6 +367,15 @@ void LampButton::renderKey (juce::Graphics& g, juce::Rectangle<float> key) const
     g.setGradientFill (juce::ColourGradient (juce::Colour (0x00000000), key.getRight() - 18.0f, key.getBottom() - 18.0f,
                                              juce::Colour (0xb0000000), key.getRight(), key.getBottom(), false));
     g.strokePath (edge, juce::PathStrokeType (1.2f));
+}
+
+std::unique_ptr<juce::AccessibilityHandler> LampButton::createAccessibilityHandler()
+{
+    if (role != Role::toggle)
+        return juce::Button::createAccessibilityHandler();
+
+    // Press and toggle both click, so a momentary key still toggles from a screen reader.
+    return std::make_unique<ToggleAccessibilityHandler> (*this);
 }
 
 } // namespace myzel::ui

@@ -16,9 +16,12 @@ Nothing on it is decorative. There is no logo, no emblem and no glow effect.
   is the same knob, just larger.
 - **Accent:** one amber, used only for things that are *on*: key LEDs, the selected A/B slot, the
   peak lamp, focus rings and text selection. Everything else is a shade of brown.
-- **Keys:** console-style keys (model, Slam, Weight, Auto). Each has a thin LED bar set into
-  the cap: horizontal above the label on square keys, vertical left of the label on Slam. Off, the
-  bar is a dark slot; on, it lights amber with a little light on the cap around it.
+- **Keys:** console-style keys in the kit's two roles (`common/DESIGN.md`). The five circuit
+  keys pick one: a thin LED bar above the label, a dark slot when off, amber with a little light
+  on the cap when on. SLAM (wide), WEIGHT, DELTA and AUTO turn something on and off: toggle keys
+  with a round lamp (left of the label, or in the bar's place on SLAM), a dark lens off, amber
+  on, and pressed in while on. WEIGHT is the longest label beside a lamp and is set a little
+  smaller to fit.
 - **Name:** "UMBER" set plainly in the header, small, tracked caps. No mark, no effects.
 - **Meter:** a classic cream VU face, the one light surface on the dark brown panel.
 

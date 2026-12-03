@@ -100,13 +100,35 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 | `Drawing` | cached layers, the 4-unit grid snap, legends, screws, recesses, grooves, shadows, grain, glow |
 | `PanelArtwork` | the static front panel from a spec (knob scales, wells, grooves, legends) |
 | `Knob` | rotary control: drag/fine/wheel/keys/typed entry, re-bindable, accessibility; takes the mouse down to just above its printed title (`getHitBounds`: the title's centre less 8 px), so the title's row is the panel's |
-| `LampButton` | console key with an LED bar (square, wide, compact; latching or momentary); Space or Return clicks it; takes the mouse on the key and 4 px around it (`getHitBounds`), not on the rest of its margin (shadow, focus ring) |
+| `LampButton` | console key, a select key (LED bar) or a toggle key (round lamp, pressed in while on); square, wide, compact; latching or momentary; Space or Return clicks it; takes the mouse on the key and 4 px around it (`getHitBounds`), not on the rest of its margin (shadow, focus ring) |
 | `ValueBubble` | the value read-out while hovering or dragging (above large knobs) |
 | `HeaderButton`, `PresetDisplay`, `HeaderBar` | the header rail (`HeaderConfig` per plugin) |
 | `InlineDialog` | in-editor prompts (save, rename, delete) |
 | `KitLookAndFeel` | popup menus, tooltips, text fields |
 | `LockBadge` | the mix lock's padlock after Mix: dim while off, lit while on; a click, Space or Return toggles the lock; takes clicks only in the hit area its placement gives it |
-| `ToggleAccessibility` | what screen readers get from an on/off button (`LockBadge`): a toggle button, checked while on, with JUCE's stock value (On / Off), title and help |
+| `ToggleAccessibility` | what screen readers get from an on/off button (`LockBadge`, toggle keys): a toggle button, checked while on, with JUCE's stock value (On / Off), title and help |
+
+**Keys have a role** (`LampButton::Role`, a constructor argument; *select* by default):
+
+- **Select**, a key that picks one of a set (algorithm, machine, circuit) or runs an action
+  (TAP): the thin LED bar, horizontal above the label on `square`, vertical left of it on `wide`
+  and `compact`; the key always raised.
+- **Toggle**, a key bound to an on/off parameter or UI bool (Sync, Freeze, Hold, Duck, Wet,
+  Trails, Slam, Weight, …), momentary-capable ones included: a round lamp of 9 px (8 px on keys
+  under 36 px high) in place of the bar. On `square` it sits left of the label and the two are
+  centred together on the label's line (a label too long for the room beside the lamp drops its
+  tracking, then shrinks, keeping 4 px from the edges); on `wide` and `compact` it takes the
+  bar's place. Off, a dark lens (`lensOff`) with its rim (`lensOffRim`) and a faint reflection;
+  on, `accent` with an `accentCore` centre and a glow on the face, fading with the LED level
+  (80 ms) and dimmed to 28 % like the bar. While on, the key is pressed in: no drop shadow, a
+  darker top, an inner shadow from the top left, a faint lit lower-right edge, 1 px lower.
+  Screen readers get a toggle button that reports its state and JUCE's value, On or Off
+  (`ToggleAccessibility`; press and toggle both click, so a momentary key still toggles). Space
+  switches it, as Return does.
+
+The key face is a cached layer per state: the raised face, and the pressed face of a toggle key
+that is on. The lamp and the label are drawn per frame; the face switches with the toggle state,
+the lamp fades.
 
 The header is the same in every plugin, and the editor shows one header over both views: name
 and version, preset browser (SAVE appears in the field with unsaved changes), Bypass, A/B,
@@ -190,7 +212,7 @@ Each plugin's `tools/ui_snapshot` is a snapshot renderer and an editor self-test
 | `UiTestKit` | `check`, mouse events and drags, gesture recorder, parameter helpers, `saveSnapshot` |
 | `ScratchSession` | redirects every file written for the user (user presets, the default-view setting) to a fresh temp folder, and deletes it afterwards. Create it before any processor: the `PresetManager` scans its folder when it is built |
 | `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, all in a scratch session. The plugin brings its scenes, meter seeding and self-test |
-| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), and the two views (switching, header keys, session and default view, following a restored session) |
+| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), and the two views (switching, header keys, session and default view, following a restored session) |
 
 Checks of a plugin's own UI stay in its `SelfTest.cpp`. CI runs every self-test on Linux (a plugin
 still on the generic editor has no snapshot tool, and CI skips the step for it). Inkcap's glass

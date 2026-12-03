@@ -206,7 +206,7 @@ AdvancedDrawer::AdvancedDrawer (CeruleanProcessor& p, ValueBubble& bubble)
         auto cell = std::make_unique<Cell>();
         cell->id = id;
         cell->centre = { x, rowTop + knobDy };
-        cell->key = std::make_unique<LampButton> (label, LampButton::Shape::square);
+        cell->key = std::make_unique<LampButton> (label, LampButton::Shape::square, LampButton::Role::toggle);
         cell->key->setKeyBounds (juce::Rectangle<float> (keyWidth, keyHeight).withCentre (cell->centre));
         cell->key->setClickingTogglesState (true);
         cell->key->setTooltip (tip);

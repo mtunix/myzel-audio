@@ -46,6 +46,10 @@ legends and readouts change to say what they do now.
 
 ## Controls
 
+Keys that switch something on and off (Freeze, Duck, Wet, the Sync keys, and Layer and Trails in
+the Advanced deck) have a round lamp and stay pressed in while on. The algorithm keys, which pick
+one of ten, have a bar lamp instead.
+
 ### Decay and Freeze (centre)
 
 - **Decay** (0.1 s – 60 s): how long the reverb takes to die away by 60 dB, measured in the mids.

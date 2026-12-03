@@ -3,6 +3,7 @@
 #include "common/plugin/UiState.h"
 #include "common/testing/ScratchSession.h"
 #include "common/testing/UiTestKit.h"
+#include "common/ui/LampButton.h"
 #include "common/ui/PluginEditor.h"
 
 namespace myzel::testing
@@ -336,6 +337,59 @@ inline void checkMixLockPadlock (ui::PluginEditor& editor)
     editor.setView (ViewMode::panel);
 }
 
+/** The panel's keys: toggle keys are accessible toggles that report their state and switch on Space, and every lamp's fade settles. */
+inline void checkLampKeys (ui::PluginEditor& editor)
+{
+    std::printf ("Lamp keys\n");
+    std::vector<ui::LampButton*> keys;
+    std::function<void (juce::Component&)> collect = [&] (juce::Component& c)
+    {
+        if (auto* k = dynamic_cast<ui::LampButton*> (&c))
+            keys.push_back (k);
+
+        for (auto* child : c.getChildren())
+            collect (*child);
+    };
+    collect (editor.getView());
+
+    auto toggles = 0, accessible = 0, spaced = 0, settled = 0;
+
+    for (auto* k : keys)
+    {
+        const auto handler = k->createAccessibilityHandler();
+        const auto wasOn = k->getToggleState();
+
+        if (k->getRole() == ui::LampButton::Role::toggle)
+        {
+            ++toggles;
+            const auto checkedMatches = handler->getCurrentState().isChecked() == wasOn;
+            const auto* value = handler->getValueInterface();
+            const auto valueMatches = value != nullptr && value->getCurrentValueAsString() == (wasOn ? "On" : "Off");
+            accessible += handler->getRole() == juce::AccessibilityRole::toggleButton && handler->getCurrentState().isCheckable()
+                          && checkedMatches && valueMatches ? 1 : 0;
+
+            // Space flips the key and flips it back, as Return does.
+            detail::press (*k, juce::KeyPress::spaceKey);
+            const auto flipped = k->getToggleState() != wasOn;
+            detail::press (*k, juce::KeyPress::spaceKey);
+            spaced += flipped && k->getToggleState() == wasOn ? 1 : 0;
+        }
+
+        // Flip the state behind the key's back, then let the fade run: it must stop asking for frames.
+        k->setToggleState (! wasOn, juce::dontSendNotification);
+        auto frames = 0;
+        while (k->tick (1.0f / 60.0f) && frames < 120)
+            ++frames;
+        settled += frames < 30 && ! k->tick (1.0f / 60.0f) ? 1 : 0;
+        k->setToggleState (wasOn, juce::dontSendNotification);
+        k->snapLamp();
+    }
+
+    check (toggles > 0 && accessible == toggles, "toggle keys are accessible toggles with their state and value (On / Off)");
+    check (spaced == toggles, "Space switches every toggle key");
+    check (! keys.empty() && settled == (int) keys.size(), "every key's lamp fade settles within half a second");
+}
+
 /**
     The two views: synchronous and header switching, the header keys, the session's view, the
     default view for new instances, and following a restored session. Starts and ends in the panel.
@@ -408,6 +462,7 @@ void runEditorChecks (Processor& processor, Editor& editor, const ScratchSession
     checkAbCompare (processor, editor, spec);
     checkMixLock (processor, editor, spec);
     checkMixLockPadlock (editor);
+    checkLampKeys (editor);
     checkTwoViews (processor, editor, spec);
 }
 

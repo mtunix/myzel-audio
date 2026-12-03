@@ -75,10 +75,10 @@ private:
 
     std::array<std::unique_ptr<LampButton>, 5> modelKeys;
     std::unique_ptr<juce::ParameterAttachment> modelAttachment;
-    LampButton slamKey { "SLAM", LampButton::Shape::wide };
-    LampButton weightKey { "WEIGHT", LampButton::Shape::square };
-    LampButton autoKey { "AUTO", LampButton::Shape::square };
-    LampButton deltaKey { "DELTA", LampButton::Shape::square };
+    LampButton slamKey { "SLAM", LampButton::Shape::wide, LampButton::Role::toggle };
+    LampButton weightKey { "WEIGHT", LampButton::Shape::square, LampButton::Role::toggle };
+    LampButton autoKey { "AUTO", LampButton::Shape::square, LampButton::Role::toggle };
+    LampButton deltaKey { "DELTA", LampButton::Shape::square, LampButton::Role::toggle };
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> buttonAttachments;
 
     PanelArtworkSpec artwork, midSideArtwork;

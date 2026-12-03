@@ -25,8 +25,12 @@ is the sky:
 - **Caution:** one **amber** (`caution`), used only for Bypass: the lit BYPASS key and the
   BYPASSED stamp on the tail display. It never means "on", so a bypassed plugin can't be
   mistaken for a selected key.
-- **Keys:** dark slate console keys in deep navy recessed wells, each with a thin LED bar. Off, the bar is a
-  dark slot; on, it lights ice blue with a little light on the cap around it.
+- **Keys:** dark slate console keys in deep navy recessed wells, in the kit's two roles
+  (`common/DESIGN.md`). The algorithm keys pick one of ten: a thin LED bar, a dark slot when off,
+  ice blue with a little light on the cap when on. Every on/off key is a toggle key: a round
+  lamp (dark lens off, ice blue on) and pressed in while on. Toggle keys: FREEZE (wide; also
+  momentary), DUCK, WET, the two compact SYNC keys (Pre-delay, Echo), and the deck's LAYER and
+  TRAILS.
 - **Header:** the family's dark rail, tinted navy. "CERULEAN" set plainly, small, tracked caps,
   with the version dimmed after it. No mark, no effects.
 - **Tail display:** smoked glass over a deep night-blue screen, the darkest window on the blue

@@ -217,7 +217,7 @@ void checkLayout (HaliteProcessor& p, HaliteEditor& editor)
 
     const std::vector<std::pair<int, int>> sizes {
         { 720, 420 }, { 760, 480 }, { 860, 600 }, { 899, 620 }, { 900, 600 }, { 960, 576 }, { 999, 700 }, { 1000, 700 },
-        { 1017, 640 }, { 1200, 720 }, { 1440, 864 }, { 1680, 1008 }, { 900, 1100 }, { 2560, 1440 }, { 3840, 2400 }
+        { 1041, 640 }, { 1200, 720 }, { 1440, 864 }, { 1680, 1008 }, { 900, 1100 }, { 2560, 1440 }, { 3840, 2400 }
     };
 
     for (const auto& [w, h] : sizes)
@@ -307,6 +307,10 @@ void checkLayout (HaliteProcessor& p, HaliteEditor& editor)
                                          &bar.getRange (Band::harsh), &bar.getHarshSpeed() })
                             labelsFit = labelsFit && k->labelWidth() <= (float) k->getWidth();
                         inv.expect ("every knob's label fits under it", labelsFit, where);
+                        inv.expect ("the band pills hold their dot, name, switch and solo",
+                                    bar.getEssPill().getWidth() >= bar.getEssPill().idealWidth()
+                                        && bar.getHarshPill().getWidth() >= bar.getHarshPill().idealWidth(),
+                                    where);
                     }
 
     inv.report();
@@ -504,6 +508,67 @@ void checkAttachments (HaliteProcessor& p, HaliteEditor& editor)
     check (! c.getUndoManager().canUndo(), "Listen is not an undo step");
     bar.chooseListen (ui::ControlBar::listenItemBase);
 
+    // The solos drive Listen alone, and light whenever Listen plays their band's trigger.
+    {
+        auto& essSolo = bar.getEssPill().getSolo();
+        auto& harshSolo = bar.getHarshPill().getSolo();
+        const auto band = c.getBand();
+        auto listenIs = [&] (Listen l) { return c.choice (params::listen) == (int) l; };
+
+        setParam (p, params::harshOn, 0.0f);
+        frames (editor, 1);
+        check (! essSolo.isLit() && ! harshSolo.isLit() && harshSolo.isDimmed() && ! essSolo.isDimmed(),
+               "on Output neither solo is lit; Harsh's is dimmed while Harsh is off");
+        click (essSolo);
+        frames (editor, 1);
+        check (listenIs (Listen::essTrigger) && essSolo.isLit() && ! harshSolo.isLit() && bar.getListen().getText() == "Listen: Ess trigger"
+                   && c.getBand() == band,
+               "Ess S sets Listen to Ess trigger and lights, the band selection as it was");
+        click (harshSolo);
+        frames (editor, 1);
+        check (listenIs (Listen::harshTrigger) && harshSolo.isLit() && ! essSolo.isLit(),
+               "Harsh S while Ess is soloed moves to Harsh trigger: one solo lit (Harsh off: still clickable)");
+        click (harshSolo);
+        frames (editor, 1);
+        check (listenIs (Listen::output) && ! harshSolo.isLit() && ! essSolo.isLit(), "Harsh S again returns to Output");
+        click (essSolo);
+        click (essSolo);
+        frames (editor, 1);
+        check (listenIs (Listen::output) && ! essSolo.isLit(), "Ess S again returns to Output");
+
+        bar.chooseListen (ui::ControlBar::listenItemBase + (int) Listen::harshTrigger);
+        frames (editor, 1);
+        check (harshSolo.isLit() && ! essSolo.isLit(), "Harsh trigger chosen from the Listen menu lights Harsh S");
+        setParam (p, params::listen, (float) Listen::essTrigger);
+        frames (editor, 1);
+        check (essSolo.isLit() && ! harshSolo.isLit(), "Listen set by the host (automation) lights Ess S");
+        bar.chooseListen (ui::ControlBar::listenItemBase + (int) Listen::removed);
+        frames (editor, 1);
+        check (! essSolo.isLit() && ! harshSolo.isLit(), "any other Listen choice lights neither");
+
+        static_cast<juce::Component&> (essSolo).keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+        pump (20);
+        frames (editor, 1);
+        check (listenIs (Listen::essTrigger) && essSolo.isLit(), "Return on a solo in keyboard focus toggles it");
+        if (const auto handler = static_cast<juce::Component&> (harshSolo).createAccessibilityHandler())
+        {
+            check (handler->getRole() == juce::AccessibilityRole::toggleButton && handler->getTitle() == "Harsh solo"
+                       && ! handler->getCurrentState().isChecked(),
+                   "a solo is an accessible toggle named with its band");
+            handler->getActions().invoke (juce::AccessibilityActionType::press);
+            pump (20);
+            frames (editor, 1);
+            check (listenIs (Listen::harshTrigger) && harshSolo.isLit() && handler->getCurrentState().isChecked(),
+                   "its press action solos the band, and it reads checked");
+        }
+        else
+        {
+            check (false, "a solo is an accessible toggle named with its band");
+        }
+        check (! c.getUndoManager().canUndo(), "a solo is no undo step (Listen)");
+        bar.chooseListen (ui::ControlBar::listenItemBase);
+    }
+
     c.setAdvancedOpen (false);
     resetParams (p);
     frames (editor, 1);
@@ -692,6 +757,17 @@ void checkFocusAndAccessibility (HaliteProcessor& p, HaliteEditor& editor)
            "segments are named with their group");
     check (bar.getHarshPill().getSwitch()->getTitle() == "Harsh on" && editor.getHeader().getBypass().getTitle() == "Bypass",
            "switches say what they switch");
+    check (bar.getEssPill().getSolo().getTitle() == "Ess solo" && bar.getHarshPill().getSolo().getTitle() == "Harsh solo"
+               && bar.getEssPill().getSolo().getDescription() == ui::helpFor ("soloEss").text,
+           "the solos are named with their band and carry their help");
+    {
+        const auto essSolo = indexOf (bar.getEssPill().getSolo());
+        const auto harshSwitch = indexOf (*bar.getHarshPill().getSwitch());
+        const auto harshSolo = indexOf (bar.getHarshPill().getSolo());
+        check (essPill < essSolo && essSolo < indexOf (bar.getHarshPill()) && indexOf (bar.getHarshPill()) < harshSwitch && harshSwitch < harshSolo
+                   && harshSolo < threshold,
+               "Tab reaches each pill's solo after the pill (Harsh's after its switch), before the knobs");
+    }
 
     auto& k = bar.getThreshold (Band::ess);
     k.focusGained (juce::Component::focusChangedByTabKey);

@@ -386,7 +386,34 @@ public:
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
 };
 
-/** A band pill: the band's dot (hollow, filled when selected), the name; Harsh's carries its Switch. */
+/**
+    A band's solo, the "S" at the right end of its pill: lit while Listen plays that band's trigger,
+    whichever way Listen got there. The owner sets Listen in onClick and lights it from Listen in update.
+*/
+class SoloButton final : public HelpedButton
+{
+public:
+    explicit SoloButton (const juce::String& name);
+
+    std::function<juce::Colour()> ink;          // the band's line colour
+    void setLit (bool lit) { if (getToggleState() != lit) setToggleState (lit, juce::dontSendNotification); }
+    bool isLit() const noexcept { return getToggleState(); }
+
+    /** While its band is off: drawn quieter (hollow when lit), still clickable (DESIGN.md, Dimmed, still editable). */
+    void setDimmed (bool d) { if (dimmed != d) { dimmed = d; repaint(); } }
+    bool isDimmed() const noexcept { return dimmed; }
+
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
+
+    static constexpr int hitSize = 22;
+    static constexpr float diameter = 16.0f;
+
+private:
+    bool dimmed = false;
+};
+
+/** A band pill: the band's dot (hollow, filled when selected), the name, its solo at the right end; Harsh's carries its Switch beside it. */
 class BandPill final : public HelpedButton
 {
 public:
@@ -397,14 +424,20 @@ public:
     bool isSelected() const noexcept { return selected; }
 
     Switch* getSwitch() noexcept { return toggle.get(); }
+    SoloButton& getSolo() noexcept { return solo; }
+
+    /** The width that holds the dot, the name in SemiBold (as selected), the switch and the solo. */
+    int idealWidth() const;
 
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
     void resized() override;
 
     static constexpr float height = 30.0f;
+    static constexpr int soloWidth = 28, switchWidth = 24, nameLeft = 26, nameGap = 4;
 
 private:
     bool selected = false;
+    SoloButton solo;
     std::unique_ptr<Switch> toggle;
 };
 

@@ -52,7 +52,7 @@ last pass of polish, performance and these docs (*Rendering*, *Performance*).
 | panel | #111623 | #f7f8fb | meters, events sidebar |
 | text | #e8eaf0 | #141a2b | names, values, the knob's notch |
 | secondary | #99a1b4 | #525a6f | labels, axis read-outs, unselected segments, the Harsh switch's knob off |
-| faint | #586078 | #a2a9ba | inactive only: disabled buttons, a dimmed value arc, a segment that does nothing now; never the label of a control that can still be edited |
+| faint | #586078 | #a2a9ba | inactive only: disabled buttons, a dimmed value arc, a segment that does nothing now, the "S" of a dimmed solo that is off; never the label of a control that can still be edited |
 | signal | #5c6684 | #7d87a3 | the waveform's peak, the histogram's bars under the threshold, an ess left alone in the Cloud |
 | signalCore | #8f97ad | #4f5872 | the waveform's RMS core, inside the peak |
 | signalFill | #1a2132 | #e3e7f0 | the spectrum's input fill |
@@ -73,14 +73,15 @@ last pass of polish, performance and these docs (*Rendering*, *Performance*).
 ### Contrast
 
 The self-test computes the WCAG ratio of every text and read-out pairing the editor draws, from the
-table above (`theme::contrastPairs`): 49 pairs in Dark and 50 in Light (the removed part's edge on the
+table above (`theme::contrastPairs`): 53 pairs in Dark and 54 in Light (the removed part's edge on the
 background, where `removedEdge` is opaque), text and values at 4.5:1 or more, focus rings, the accent's lines
 and the display's lines and bars at 3:1 or more. Closest: Dark, the histogram's bars under the threshold on the
 panel 3.17:1, the waveform on the background 3.29:1 and text on the Harsh fill (chips) 4.77:1; Light, the
 waveform on the background 3.26:1, the RMS bar on its track 3.81:1, the accent's ink on a track 4.94:1 and
 caution on its tint 5.01:1. The RMS core against the peak is printed, not gated (1.95:1 Dark, 1.97:1 Light):
 the core is a tone inside the peak, not a mark on its own. `faint` makes no claim: only inactive things use it (a
-disabled button, a dimmed value arc, the Spectral segment in Live, which the mode summary explains); a dimmed
+disabled button, a dimmed value arc, the Spectral segment in Live, which the mode summary explains, and the "S" of a
+dimmed solo that is off, whose name the status line gives); a dimmed
 control that can still be edited keeps its label in `secondary`; the Harsh threshold chip, dimmed while Harsh is off,
 takes `text` (6.4:1 in Dark, where `onAccent` read 2.45:1; *Settled* 161). The accent's fill in Light (#f2b44a) reads
 1.7:1 on the background and 1.6:1 on the canvas, so no mark relies on it: lines, arcs, handles, dots, the Harsh switch
@@ -133,14 +134,15 @@ display, plots keep their axes outside the data: the spectrum's levels in a 40 p
 | Width or height | What happens |
 |---|---|
 | width < 1000 | the events sidebar no longer docks; the toolbar's toggle opens it as an **overlay** over the display's right side (below the toolbar). The overlay is a passing look, not stored; `eventsShown` comes back as it was when the window grows to 1000 again |
-| width < the control bar's wide arrangement (1018 px at regular height) | the bar's **medium** arrangement: Shape and Detection labels above their wells, gaps 12 instead of 18, the Learn column 112 |
-| width < the medium arrangement (872 px) | the bar **wraps** into two rows: the band group (pills, knobs, fields) above; Shape, Detection, Learn, Listen, More (as a word) below |
+| width < the control bar's wide arrangement (1042 px at regular height) | the bar's **medium** arrangement: Shape and Detection labels above their wells, gaps 12 instead of 18, the Learn column 112 |
+| width < the medium arrangement (896 px) | the bar **wraps** into two rows: the band group (pills, knobs, fields) above; Shape, Detection, Learn, Listen, More (as a word) below |
 | width < about 1050 | the Advanced row's six items flow into a second row |
 | width < 900 | the header drops the version number |
 | height < 600 | **compact** rails: knobs 60 / 46 px instead of 76 / 56 (read-out line 14 instead of 16), header 40, toolbar 30, status 26 |
 
 The control bar's breakpoints come from its content (`ControlBar::widthFor`), so a font or label change
-moves them with it; the bar wraps at 872 px, not at a fixed 900. The toolbar's legend gives way before anything
+moves them with it (the band pills are as wide as Harsh's dot, name, switch and solo need: 116 px); the bar wraps at
+896 px, not at a fixed 900. The toolbar's legend gives way before anything
 else when the toolbar is narrow.
 
 ### Window sizes
@@ -170,7 +172,7 @@ session.
 - **Main view, spectrum, meters** (`MainView`, `SpectrumView`, `MeterStrip`): *Display* below.
 - **Events sidebar** (`DisplayParts`): totals, the event list and the Learn histogram (*Events sidebar*
   below).
-- **Control bar** (`ControlBar`): the band pills (Ess; Harsh with its switch, `harshOn`), the selected
+- **Control bar** (`ControlBar`): the band pills (Ess; Harsh with its switch, `harshOn`; each with its solo), the selected
   band's controls, Shape and Detection, Learn and Listen, More. Ess: Threshold (the large disc knob),
   Range, Vowel Guard (`focus`), Detect Low / High as fields. Harsh: Threshold, Range, Speed, Freq / Width. The pills' tint
   and the band's controls follow `selectedBand`.
@@ -192,7 +194,8 @@ session.
 | **Disc knob** (`RingKnob`, *Settled* 150–151) | a 2 px 270° track in `line` (`zeroLine` under the pointer), the value arc over it in the band's ink; inside, a disc in `raised` with a 1 px `zeroLine` rim (the band's ink while dragged) and a 2 px notch in `text` from 30 % of its radius to its edge; under the disc the read-out in mono (the large knob short, in the band's ink; the small ones with their unit where it fits, in `text`), the label under that. Ring 76 / 56 px (compact 60 / 46), the knob 100 / 80 px tall (81 / 67); typed entry opens over the read-out, centred like it | drag up or right (240 px is the whole travel; Shift a fifth); wheel one step a notch (Shift a fifth); **double-click resets**; Alt, Ctrl or Cmd-click types a value; right-click: Type a value…, Reset to default | arrows step (Shift a fifth), Page Up / Down ten steps, Home / End the ends, Delete or Backspace the default, Return or a digit opens typed entry |
 | **Typed field** (`ValueField`) | label left, the value right-aligned in a raised box (5 px corners); dimmed, the value turns `secondary` and the label stays as it is | as the knob, but **double-click opens typed entry** | as the knob |
 | **Segmented** (`Segmented`) | a `track` well, no outline, with the chosen segment in `trackActive` (4 px corners inside 2 px of well), its text `text`, the rest `secondary`; a segment that does nothing now (Spectral in Live) is faint, and if chosen its text is secondary | click; a right-click opens its menu where it has one (A/B) and chooses nothing | Left / Right move the choice; each segment is a button for Tab |
-| **Band pill** (`BandPill`) | fully round, `raised`, a hollow dot in the band's ink; selected: `selectedTint`, a 1 px border, SemiBold text and a filled dot in the band's ink (*Settled* 153) | click selects the band | Space / Return |
+| **Band pill** (`BandPill`) | fully round, `raised`, a hollow dot in the band's ink; selected: `selectedTint`, a 1 px border, SemiBold text and a filled dot in the band's ink (*Settled* 153); from the left: dot, name, Harsh's switch, the solo in the pill's round end | click selects the band | Space / Return |
+| **Solo** (`SoloButton`, the "S" in each band pill) | a 16 px disc centred in the pill's round end (a 22 × 22 px hit area): off, a `track` well with a `line` rim (`zeroLine` under the pointer) and "S" in `secondary` (`text` under the pointer), SemiBold 10; lit, the band's ink with the "S" in `surface`. Dimmed while its band is off (Harsh's), a step quieter: off, a `lineSoft` rim and "S" in `faint` (`line` and `secondary` under the pointer); lit, the well with a rim and "S" in the band's ink | click sets Listen to the band's trigger, or back to Output when it already is; it lights whenever Listen is that trigger (the menu, automation); it never selects the band | Return; an accessible toggle (press and toggle click it) |
 | **Switch** (`Switch`) | 18 × 10; off: a `track` well with a `line` rim and a `secondary` knob; on: the band's ink with a `surface` knob | click toggles | Space / Return |
 | **Tool button** (`ToolButton`) | bordered and `raised` (*Settled* 152), icon or word; "on" in `trackActive` (`track` in Light, where `trackActive` is the raised white); a latched one (freeze) on: the accent's border and ink on `selectedTint`, and its own icon; Bypass engaged in caution | click | Space / Return |
 | **Menu button** (`MenuButton`) | bordered and `raised`, text and a caret; Listen's text turns to the accent when it is not Output | click opens the menu | Space / Return |
@@ -208,7 +211,7 @@ session.
   count. A part closed mid-drag (the editor shut with the button held) ends the drag's gesture, or the host
   and the undo recorder would hold the parameter as touched for good. Typed entry, a reset, a segment, a
   switch: one step each. Bypass and
-  Listen are host gestures but no undo steps (monitoring, not sound). UI state never is.
+  Listen (its menu and the solos) are host gestures but no undo steps (monitoring, not sound). UI state never is.
 - **Threshold follows Detection:** the band's Threshold edits `threshold` / `harshThreshold` in Voice and
   `thresholdAbs` / `harshThresholdAbs` in Allround (the value in dBFS); a gesture stays on the parameter it
   began on.
@@ -216,8 +219,10 @@ session.
   the rest the fixed release on its own log scale. Turning up from Auto with the wheel or keys goes to
   the release as it was left; a drag runs through from the shortest. Typed `auto` or a time (`40 ms`).
   Default Auto. Ess speed is a field in the Advanced row, Harsh speed a knob (mock E).
-- **Dimmed, still editable:** Vowel Guard in Allround (it is Voice's), the Harsh band's controls while Harsh is
-  off, Look-ahead in Live, Spectral's segment in Live.
+- **Dimmed, still editable:** Vowel Guard in Allround (it is Voice's), the Harsh band's controls and its solo while
+  Harsh is off, Look-ahead in Live, Spectral's segment in Live. A dimmed solo sits a step quieter, as Spectral's segment
+  in Live: off, its rim in `lineSoft` and its "S" in `faint` (`line` and `secondary` under the pointer); lit, it goes
+  hollow, rim and "S" in the band's ink.
 - **Shortcuts** (anywhere in the editor): Ctrl / Cmd + Z undo, + Shift (or Ctrl + Y) redo, Escape closes
   a dialog or the overlay sidebar.
 - **Learn:** a click starts an 8 s capture (`LearnControl::start`), again restarts it. When it ends the
@@ -257,10 +262,12 @@ message thread through an `AsyncUpdater`, so no component or display-model code 
 ## Accessibility and focus
 
 Every control is in the accessibility tree with a title naming its band where two would read alike
-("Ess threshold", "Harsh threshold", "Shape: Spectral", "A/B: B", "Harsh on") and its help sentence as the
-description. Knobs and fields are sliders with a value interface (their read-out, settable by text).
+("Ess threshold", "Harsh threshold", "Shape: Spectral", "A/B: B", "Harsh on", "Ess solo") and its help sentence as the
+description. Knobs and fields are sliders with a value interface (their read-out, settable by text); the solos are
+toggle buttons, checked while lit.
 Tab order runs header (left to right), toolbar, events sidebar (list, histogram), Advanced row, control
-bar (left to right, by explicit order: the default would run top to bottom across the bar's columns).
+bar (left to right, by explicit order: the default would run top to bottom across the bar's columns; each pill's
+switch and solo follow it).
 Focus rings (`focus`, 1.5 px) show only for keyboard focus: a click never takes focus. Every focusable
 control carries its help as its accessible description; a segment carries its group's. The event list is
 an accessible list whose value reads the marked row ("1:12.34, peak −9.8 dB, cut 7.2 dB"); the histogram
@@ -581,8 +588,8 @@ of graded strength centred in the sibilance band, /ʃ/-like esses lower, pauses;
 opens, then a second of audio and frames together), both themes, minimum, S, M, XL and tall sizes, both
 bands, both views (the Cloud with Harsh selected), Spectral with its target, a frozen scroll-back to a
 selected event, the Advanced row, the sidebar docked, collapsed and as an overlay (also at the minimum
-size), Live with Allround, Bypass with Listen, the dialogs, typed entry and hover help, the host playing
-from 0:42 (song positions in the list), Learn listening, learned and with too few esses; then the timing in
+size), Live with Allround, Bypass with Listen, each band soloed (Ess with Harsh off, Harsh on and selected), the
+dialogs, typed entry and hover help, the host playing from 0:42 (song positions in the list), Learn listening, learned and with too few esses; then the timing in
 *Performance* (`HALITE_TIMING_ONLY=1` runs the timing alone, `HALITE_TIMING_ONLY=window` the real window's
 alone; the window timing runs only on a screen of 2560 × 1600 or more, the documented setup, and is skipped on
 any other, so a plain `xvfb-run -a` never prints a window figure; it prints the message thread's cycles, its
@@ -592,7 +599,9 @@ from the token table in both themes; the layout at 15 sizes × Advanced × sideb
 parts tile the window without overlap, the spectrum and main-view minimums, the breakpoints, every
 control inside its part with none overlapping, the preset field clear of its neighbours); every one of
 the 25 parameters attached, each value control moving its parameters by its drag in one gesture and one
-undo step; segments, pills, the switch, Bypass and Listen (not undoable); wheel, Shift, double-click,
+undo step; segments, pills, the switch, Bypass and Listen (not undoable); the solos (each to its trigger and back, one
+lit at a time, lit by the menu and by automation, Harsh's dimmed while Harsh is off, Return and the accessible press,
+named and in Tab order after their pill); every knob's label and every pill's contents fitting; wheel, Shift, double-click,
 typed entry, arrow keys, Delete, Home, Speed's Auto, Delete inside an arrow burst (Up, Delete, Up: the
 default and one step); the focus order and accessible names and values; the
 six UI state keys by name, through a session in a new instance and restored into an open one, also from

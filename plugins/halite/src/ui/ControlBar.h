@@ -100,7 +100,10 @@ private:
     Band shownBand = Band::ess;
     std::vector<juce::Rectangle<int>> dividers;
 
-    static constexpr int pillsWidth = 92, fieldsWidth = 120, fieldLabelWidth = 40, fieldBoxWidth = 72;
+    int pillsWidth() const { return std::max (essPill.idealWidth(), harshPill.idealWidth()); }
+    void toggleSolo (Band);
+
+    static constexpr int fieldsWidth = 120, fieldLabelWidth = 40, fieldBoxWidth = 72;
 };
 
 /**

@@ -43,6 +43,8 @@ namespace
             { "learn",           { "Learn", "Listens to the next 8 seconds and sets Threshold from the esses it heard (and Harsh threshold with Harsh on)." } },
             { "bandEss",         { "Ess band", "Shows the Ess band's controls; its cut and handles are in the accent." } },
             { "bandHarsh",       { "Harsh band", "Shows the Harsh band's controls; the switch turns the band on or off." } },
+            { "soloEss",         { "Ess solo", "Plays what the Ess detector hears (Listen: Ess trigger); click again to hear the output." } },
+            { "soloHarsh",       { "Harsh solo", "Plays what the Harsh detector hears (Listen: Harsh trigger); click again to hear the output." } },
             { "more",            { "More", "Opens the Advanced row: Ess speed, look-ahead, stereo, key, key high-pass and output." } },
             { "preset",          { "Preset", "Click to choose, save or rename a preset; the dot means it has unsaved changes." } },
             { "presetPrev",      { "Previous preset", "Steps to the preset before this one." } },

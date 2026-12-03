@@ -1,11 +1,14 @@
 name: CI
 
-# Every push to main or dev runs Linux, Windows and macOS (standard runners, free on a public repo).
+# Every push to main or dev runs Linux, Windows and macOS (standard runners, free on a public repo);
+# a push that only touches the website does not.
 on:
   push:
     branches: [main, dev]
+    paths-ignore: ['site/**', 'tools/site.sh', '.github/workflows/pages.yml']
   pull_request:
     branches: [main]
+    paths-ignore: ['site/**', 'tools/site.sh', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 # A newer push to the same branch cancels the running build, except on main.

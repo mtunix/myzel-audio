@@ -44,6 +44,11 @@ are embedded unmodified, with their own copyright and licence metadata; they are
 their own. The installers and the release tarballs carry these licences in LICENSES.txt, beside
 this notice and the AGPL.
 
+The website (site/) serves fonts under the same licence, each with its licence beside it in
+site/fonts: Archivo, Copyright 2020 The Archivo Project Authors, and EB Garamond, Copyright 2017
+The EB Garamond Project Authors, both subset to Latin, and IBM Plex Mono, Copyright 2017 IBM
+Corp., unmodified.
+
 Names
 
 Hardware, model and company names appear only in the developer notes (the NOTES.md files), and

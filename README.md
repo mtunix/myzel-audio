@@ -3,6 +3,8 @@
 Open-source audio plugins for Linux, Windows and macOS: VST3, CLAP, Standalone, plus LV2 on Linux
 and AU on macOS. One installer per system, unsigned (see [Installing](#installing)).
 
+Website: [mtunix.github.io/myzel-audio](https://mtunix.github.io/myzel-audio/).
+
 | | |
 |---|---|
 | [![Cerulean](plugins/cerulean/docs/screenshots/01-default.png)](plugins/cerulean) | **[Cerulean](plugins/cerulean)**: a creative reverb. Ten algorithms, from honest rooms and plates to huge modulated clouds, shimmering halos, swells, blooms, voices and tape echoes. [Manual](plugins/cerulean/docs/MANUAL.md) |
@@ -109,7 +111,8 @@ CMakeLists.txt      builds every plugin; dependencies (CPM) and shared compile s
 plugins/<name>/     one directory per plugin: source, tests, tools, docs, presets
 common/             code shared by every plugin: UI kit, two-view editor, presets, DSP blocks (see common/DESIGN.md)
 installer/          the per-system installers: plan, plugin list, Linux/Windows/macOS sources (see installer/PLAN.md)
-tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots)
+tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), site.sh (website)
+site/               the website (GitHub Pages, .github/workflows/pages.yml); preview: tools/site.sh build-site
 cmake/              CPM and myzel_add_plugin() (MyzelPlugin.cmake)
 ```
 

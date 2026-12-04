@@ -184,7 +184,7 @@ TEST_CASE ("Snapshot: edits during playback", "[snapshot]")
 TEST_CASE ("Snapshot: a key-switch edit resets the latched switch to the new default; other edits keep it", "[snapshot]")
 {
     Instrument i;
-    i.voice.keySwitch = KeySwitchRange { 24, 25, 24 };
+    i.voice.keySwitch = KeySwitchRange { 24, 25, 24, {} };
     i.groups.push_back (makeGroup ({ makeZone (36, 96) }));
     i.groups.push_back (makeGroup ({ makeZone (36, 96) }));
     i.groups[0].rules.keySwitch = KeySwitchRule { 24, 24, KeySwitchMode::last };
@@ -204,6 +204,64 @@ TEST_CASE ("Snapshot: a key-switch edit resets the latched switch to the new def
     rig.load (i);
     rig.run ({ on (128, 61) }, 64);
     CHECK (rig.log.of (Kind::start).back().group == 0);
+}
+
+TEST_CASE ("Snapshot: a new key-switch epoch latches the saved switch; edits keep the latch; reset returns to the loaded one", "[snapshot]")
+{
+    Instrument i;
+    i.voice.keySwitch = KeySwitchRange { 24, 26, 24, 26 };
+    for (int key = 24; key <= 26; ++key)
+    {
+        i.groups.push_back (makeGroup ({ makeZone (36, 96) }));
+        i.groups.back().rules.keySwitch = KeySwitchRule { key, key, KeySwitchMode::last };
+    }
+
+    Rig rig;
+    rig.resolved = { makeSample ("s1") };
+    const auto publish = [&] (std::uint32_t epoch)
+    {
+        auto s = rig.engine.buildSnapshot (i, rig.resolved);
+        s->keySwitchEpoch = epoch;
+        rig.engine.publish (std::move (s));
+    };
+
+    // The group a note plays after `keySwitch` (−1: none pressed), and what the telemetry says is latched.
+    const auto groupAfter = [&] (int keySwitch)
+    {
+        const auto t = (std::int32_t) rig.engine.time();
+        const auto events = keySwitch >= 0 ? std::vector<Event> { on (t, keySwitch), off (t + 1, keySwitch), on (t + 8, 60), off (t + 16, 60) }
+                                           : std::vector<Event> { on (t + 8, 60), off (t + 16, 60) };
+        rig.run (events, 64);
+        return rig.log.of (Kind::start).back().group;
+    };
+    const auto published = [&] { return rig.engine.telemetry().keySwitch.load(); };
+
+    publish (1);
+    CHECK (groupAfter (-1) == 2);                       // the saved latch, not the default
+    CHECK (published() == EngineTelemetry::packKeySwitch (1, 26));
+
+    CHECK (groupAfter (25) == 1);
+    CHECK (published() == EngineTelemetry::packKeySwitch (1, 25));
+
+    i.groups[0].levelDb = -3.0f;
+    publish (1);
+    CHECK (groupAfter (-1) == 1);                       // an edit within the epoch keeps it
+
+    rig.engine.reset();
+    CHECK (groupAfter (-1) == 2);                       // reset returns to the switch in force after loading
+    CHECK (groupAfter (25) == 1);
+
+    publish (2);
+    CHECK (groupAfter (-1) == 2);                       // a new epoch: a load restores its saved latch
+    CHECK (published() == EngineTelemetry::packKeySwitch (2, 26));
+
+    CHECK (groupAfter (25) == 1);
+    i.voice.keySwitch->hi = 27;
+    publish (2);
+    CHECK (groupAfter (-1) == 0);                       // new keys within the epoch: the new default
+    CHECK (published() == EngineTelemetry::packKeySwitch (2, 24));
+    rig.engine.reset();
+    CHECK (groupAfter (-1) == 0);
 }
 
 //==============================================================================

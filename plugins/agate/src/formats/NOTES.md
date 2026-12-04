@@ -157,7 +157,7 @@ first filter's cutoff), clamped to the parameter's range and reported when clamp
 | `envelopes` | `env1` (amplitude), `env2`, `env3`, each `{ "delay", "attack", "hold", "decay", "sustain", "release", "attackCurve", "decayCurve", "releaseCurve", "velocity" }`: times in s, `sustain` a linear level 0–1, curves −1 … +1 (defaults 0, 1, 1), `velocity` the sensitivity 0–1. `env1` has no `attack`, `decay`, `sustain`, `release`: they are `globals` |
 | `lfos` | `lfo1` … `lfo4`, each `{ "wave", "rate", "sync", "syncRate", "mode", "delay", "fade", "phase", "randomPhase" }`: `wave` ∈ `sine triangle sawUp sawDown square sampleHold smoothRandom`, `rate` Hz, `syncRate` a note value string (`"1/4"`, `"1/8T"`, `"1/16D"`), `mode` ∈ `poly mono`, `delay` and `fade` s, `phase` 0–1 |
 | `velocityCurve` | amplitude response to velocity: `{ "preset": "square" }` (the default) or `{ "points": [[1, 0.1], [64, 0.4], [127, 1]] }` (breakpoints, velocity → linear gain, interpolated linearly between points). Presets: `square` (gain = (v/127)², SFZ `amp_veltrack=100`, **source**: `amp_veltrack` page), `linear` (gain = v/127), `sf2Concave` (SF2 velocity-to-attenuation default modulator, 960 cB concave, §8.4.1) |
-| `keySwitch` | `{ "lo": 24, "hi": 35, "default": 24 }` or null: the keys that act as switches (they never sound) and the switch active after loading |
+| `keySwitch` | `{ "lo": 24, "hi": 35, "default": 24, "latched": 30 }` or null: the keys that act as switches (they never sound) and the switch active after loading. `latched` is the switch latched (mode `last`) when the instrument was saved, in force after loading instead of `default`; absent when none was pressed since loading or it is the default, so a document without it (written before the field) loads with `default`. Additive: no new `version` or `minReaderVersion`, an older reader keeps it as an unknown key and plays `default` |
 
 ### Samples
 
@@ -442,6 +442,12 @@ siblings' shared session code stay as they are):
 - **LV2 paths (`PLAN.md`, *Open* 6):** JUCE 9.0.5's LV2 wrapper never calls `state:mapPath`
   (**source**: no `mapPath` in the client), so LV2 sessions carry absolute paths like the other
   formats and the fingerprint relink covers moved sessions. *Open* 6 is answered: no `mapPath`.
+- **The latched key switch** (`voice.keySwitch.latched`) is saved with the instrument: a save
+  (`getStateInformation`, an `.agate` file) writes the switch the engine plays, read lock-free from
+  the engine, into the document it writes. The session's `Instrument` child itself is not rewritten
+  when a key switch is pressed; `getStateInformation` writes the latch into the copy it returns
+  (`../plugin/NOTES.md`, *State*). Restoring hands it to the engine with the snapshot
+  (`../dsp/engine/NOTES.md`, *The latch across loads*).
 - **Versions:** `stateVersion` covers the `PARAM` children only; the document carries its own
   `version` and `minReaderVersion` (*Compatibility*), so a session from a newer Agate re-saved by an
   older one keeps its document verbatim and the newer reader still sees the document's version.
@@ -923,7 +929,8 @@ helpers are `../dsp/engine/Instrument.h` and `InstrumentModel.{h,cpp}`), tested 
   the parsed tree beside the struct (two truths to reconcile on every edit).
 - **Optional members.** The writer emits every member of the tables above except those absent when
   unused (`container`, `info`, `offsets` at 0, `xfade` at 0, a zone's `roundRobin` at 0, `random`
-  at 0–1, `flex`, `slice`, each rule at its default); a stand-in keeps an absent object present.
+  at 0–1, `flex`, `slice`, each rule at its default, `keySwitch.latched` when none); a stand-in
+  keeps an absent object present.
 - **Clamping and repair** is the instrument area's `engine::validate`: the ranges of the engine's
   tables; `lo > hi` swapped; a zone's points ordered `start ≤ anchor < end`, fades and the loop
   crossfade within their segments; empty or duplicate IDs re-drawn; more than 512 groups, 24 slots,

@@ -69,7 +69,7 @@ TEST_CASE ("Engine: a note on the one zone starts one voice at its sample", "[se
 TEST_CASE ("Engine: key switch, last mode latches and starts at the default", "[select]")
 {
     auto i = withRule ({});
-    i.voice.keySwitch = KeySwitchRange { 24, 26, 25 };
+    i.voice.keySwitch = KeySwitchRange { 24, 26, 25, {} };
     i.groups[0].rules.keySwitch = KeySwitchRule { 24, 24, KeySwitchMode::last };
     i.groups[1].rules.keySwitch = KeySwitchRule { 25, 26, KeySwitchMode::last };
 
@@ -92,7 +92,7 @@ TEST_CASE ("Engine: key switch, last mode latches and starts at the default", "[
 TEST_CASE ("Engine: key switch, down, up and previous modes", "[select]")
 {
     auto i = withRule ({});
-    i.voice.keySwitch = KeySwitchRange { 24, 31, 24 };
+    i.voice.keySwitch = KeySwitchRange { 24, 31, 24, {} };
 
     SECTION ("down: a key of the range is held now")
     {

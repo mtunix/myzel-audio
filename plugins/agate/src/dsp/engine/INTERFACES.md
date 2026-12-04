@@ -17,7 +17,7 @@ only by agreement, reported with the change; private members and helpers are the
 | `engine/voice/Voice.h` | `VoiceProcessor`, `InstrumentModulation` (mono LFOs), `VoiceFactory` (matrix compile, note-on evaluation), `VoiceControl`, `VoiceStart` | voice DSP | factory: message; voice: audio |
 | `engine/Events.h` | `Event`, `Expression`, `HostParameters`, `Transport`, `BlockContext`, `OutputBuses`, `NoteEnd` | header-only | audio |
 | `engine/EngineSnapshot.h` | `EngineSnapshot`, its zones and groups, `ResolvedSample` | layout: engine control | built and deleted on message, read on audio |
-| `engine/Telemetry.h` | `EngineTelemetry`: per pool voice its zone and playhead, counts, underruns, memory | header-only | audio writes, any reads |
+| `engine/Telemetry.h` | `EngineTelemetry`: per pool voice its zone and playhead, counts, underruns, memory, the latched key switch | header-only | audio writes, any reads |
 | `engine/Engine.h` | `Engine` (pimpl), `EngineParts`, `makeEngineParts()` | engine control; `makeEngineParts()` at integration in `src/dsp/EngineParts.cpp` | as marked |
 | `formats/AgateDocument.h` | `readDocument`, `writeDocument`, `LoadReport` | instrument area | message or background |
 | `plugin/InstrumentHost.h` | `InstrumentHost`: instrument data → located, loaded samples → snapshot → engine; the editor's load, edit and save calls | integration (`src/plugin`) | message, its worker thread |
@@ -39,11 +39,12 @@ Headers are shared, so a contract header must compile after every edit. `AgateDs
 
 - **Snapshot** (message): resolve samples (`planResidency`, `SampleStore::request`), then
   `Engine::buildSnapshot` (it calls `VoiceFactory::compileMatrix` and, when a sample streams,
-  `StreamPort::makeRingPool`), then `Engine::publish`. The audio thread swaps at a block start;
-  retired snapshots go back through the engine's release queue to `collectGarbage()`, which deletes
-  them after `StreamPort::syncWithLoader()`. The ring pool (`polyphony + 32 + stream::spareRings`
-  rings) is shared by the snapshots while the cap and the ring length stay (`../stream/NOTES.md`,
-  *Rings*). The message thread runs this, or, while the host renders offline, the render thread
+  `StreamPort::makeRingPool`), stamps its `keySwitchEpoch` (the host's, new for each load and each
+  edit of the key-switch keys: `NOTES.md`, *The latch across loads*), then `Engine::publish`. The
+  audio thread swaps at a block start; retired snapshots go back through the engine's release queue
+  to `collectGarbage()`, which deletes them after `StreamPort::syncWithLoader()`. The ring pool
+  (`polyphony + 32 + stream::spareRings` rings) is shared by the snapshots while the cap and the
+  ring length stay (`../stream/NOTES.md`, *Rings*). The message thread runs this, or, while the host renders offline, the render thread
   inside `InstrumentHost::settle()`, one caller at a time under the host's lock
   (`../../plugin/NOTES.md`, *Offline render*).
 - **Each tick** (audio, absolute 16-sample grid): the engine writes `InstrumentSources`, calls

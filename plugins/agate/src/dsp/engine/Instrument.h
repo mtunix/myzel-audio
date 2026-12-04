@@ -262,7 +262,15 @@ struct VelocityCurve
 struct KeySwitchRange
 {
     int lo = 0, hi = 0;
-    int defaultKey = 0;             // the switch in force after loading
+    int defaultKey = 0;             // the switch in force after loading when none was latched
+    std::optional<int> latched;     // the switch latched when the instrument was saved (NOTES.md, Instrument)
+
+    /** The switch in force after loading: the latched one, else the default. */
+    int loadedKey() const noexcept { return latched.has_value() && *latched >= lo && *latched <= hi ? *latched : defaultKey; }
+
+    /** The same keys and default; the latch aside. */
+    bool sameKeys (const KeySwitchRange& o) const noexcept { return lo == o.lo && hi == o.hi && defaultKey == o.defaultKey; }
+
     bool operator== (const KeySwitchRange&) const = default;
 };
 

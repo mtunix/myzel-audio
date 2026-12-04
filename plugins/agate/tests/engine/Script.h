@@ -34,7 +34,7 @@ inline Script makeScript (std::uint32_t seed, std::int64_t frames = 96000, Scrip
 
     auto& i = s.instrument;
     i.voice.polyphony = 24;
-    i.voice.keySwitch = KeySwitchRange { 22, 23, 22 };
+    i.voice.keySwitch = KeySwitchRange { 22, 23, 22, {} };
     i.voice.mpe = flavour == ScriptFlavour::mpe ? MpeMode::lower : MpeMode::off;
     i.voice.articulationCc = 32;
 

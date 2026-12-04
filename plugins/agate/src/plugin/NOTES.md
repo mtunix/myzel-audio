@@ -228,6 +228,22 @@ AgateState  stateVersion=1
   `[integration][state]`). Edits and file loads rewrite the child: the parameters' values are
   written into the document's `globals` and its generator stamp is set, and only then is it
   serialised (`formats::session::store`).
+- **Key-switch latch:** the key switch latched in mode *last* is saved with the instrument
+  (`../formats/NOTES.md`, `voice.keySwitch.latched`). The audio thread publishes it, with the
+  key-switch epoch of the snapshot it belongs to, in one atomic (`EngineTelemetry::keySwitch`) at
+  each change; the instrument host reads it there, under its own lock, never the audio thread's.
+  Until the engine has taken a snapshot of the host's current epoch, the latch is the one that
+  snapshot sets (the document's, else its default). `getStateInformation` writes it into the copy of
+  the `Instrument` child it returns when it differs from the document's, and only when that document
+  is the host's current instrument: the processor keeps the host's data revision the child was
+  written from, so a load still being read, or a refused one, is never overwritten. The live child
+  stays as it is, so a reloaded session saves the same bytes. Saving an `.agate` file and every edit
+  (`InstrumentHost::asEdit`) carry the played latch; an edit that changes the key-switch keys drops
+  it (the engine takes the new default). Each load (session, file) starts a new epoch, so the engine
+  latches the document's switch at its next block start, and `reset()` keeps it
+  (`../dsp/engine/NOTES.md`, *The latch across loads*). Rejected: rewriting the live child when a key
+  switch arrives (the audio thread cannot, and a message-thread poll leaves a window in which a
+  save misses the latch). Tested: `[integration][state]`.
 
 ## What each format delivers
 

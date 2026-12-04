@@ -299,6 +299,8 @@ private:
             k.lo = integer (0, 127);
             k.hi = integer (k.lo, 127);
             k.defaultKey = integer (k.lo, k.hi);
+            if (coin())
+                k.latched = integer (k.lo, k.hi);
             v.keySwitch = k;
         }
 

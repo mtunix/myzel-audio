@@ -393,14 +393,17 @@ bool AgateProcessor::voiceInfoGet (clap_voice_info* info)
 }
 
 //==============================================================================
+engine::Instrument AgateProcessor::withGlobals (engine::Instrument instrument) const
+{
+    for (const auto& id : formats::globalIds())
+        formats::setGlobalValue (instrument.globals, id, apvts.getRawParameterValue (id)->load());
+    formats::stampGenerator (instrument);
+    return instrument;
+}
+
 void AgateProcessor::storeInstrumentInState (const engine::Instrument& instrument, const juce::File& documentFile)
 {
-    auto copy = instrument;
-    for (const auto& id : formats::globalIds())
-        formats::setGlobalValue (copy.globals, id, apvts.getRawParameterValue (id)->load());
-    formats::stampGenerator (copy);
-
-    const auto stored = formats::session::store (copy, documentFile);
+    const auto stored = formats::session::store (withGlobals (instrument), documentFile);
     auto child = getInstrument();
     child.setProperty (formats::session::documentProperty, stored.document, nullptr);
     child.setProperty (formats::session::documentPathProperty, stored.documentPath, nullptr);
@@ -408,16 +411,15 @@ void AgateProcessor::storeInstrumentInState (const engine::Instrument& instrumen
 
 void AgateProcessor::setInstrumentData (engine::Instrument instrument, const juce::File& documentFile)
 {
+    instrument = host->asEdit (std::move (instrument));
+    documentRevision.store (changingDocument);
     storeInstrumentInState (instrument, documentFile);
-    host->setInstrument (std::move (instrument), documentFile);
+    documentRevision.store (host->setInstrument (std::move (instrument), documentFile));
 }
 
 juce::Result AgateProcessor::saveInstrumentFile (const juce::File& file)
 {
-    auto copy = host->instrument();
-    for (const auto& id : formats::globalIds())
-        formats::setGlobalValue (copy.globals, id, apvts.getRawParameterValue (id)->load());
-    formats::stampGenerator (copy);
+    auto copy = withGlobals (host->instrumentAsPlayed().instrument);
     formats::rebaseSamplePaths (copy, host->sampleLocations(), file);
 
     const auto result = formats::writeDocumentFile (copy, file);
@@ -434,9 +436,9 @@ void AgateProcessor::instrumentApplied (InstrumentHost::Source source, const juc
     // A file is a preset: its globals set the parameters, one gesture each, and it becomes the session's document.
     if (source == InstrumentHost::Source::file)
     {
-        const auto& instrument = host->instrument();
+        const auto played = host->instrumentAsPlayed();
         for (const auto& id : formats::globalIds())
-            if (const auto value = formats::globalValue (instrument.globals, id))
+            if (const auto value = formats::globalValue (played.instrument.globals, id))
                 if (auto* p = apvts.getParameter (id))
                 {
                     p->beginChangeGesture();
@@ -444,7 +446,9 @@ void AgateProcessor::instrumentApplied (InstrumentHost::Source source, const juc
                     p->endChangeGesture();
                 }
 
-        storeInstrumentInState (instrument, host->documentFile());
+        documentRevision.store (changingDocument);
+        storeInstrumentInState (played.instrument, played.documentFile);
+        documentRevision.store (played.dataRevision);
     }
 
     voiceInfoChanged();
@@ -458,7 +462,18 @@ juce::AudioProcessorEditor* AgateProcessor::createEditor()
 
 void AgateProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    const auto revision = documentRevision.load();
     auto state = apvts.copyState();
+
+    // A key switch latched since the document was written goes into the copy; the session's child stays as it is.
+    if (revision != changingDocument && host->latchMoved (revision) && documentRevision.load() == revision)
+    {
+        if (const auto played = host->instrumentAsPlayed(); played.latchMoved && played.dataRevision == revision)
+        {
+            const auto stored = formats::session::store (withGlobals (played.instrument), played.documentFile);
+            state.getChildWithName (stateKeys::instrument).setProperty (formats::session::documentProperty, stored.document, nullptr);
+        }
+    }
 
     // A restored tree carries the version already; re-added last, a reloaded session saves the same bytes.
     state.removeProperty (myzel::plugin::sessionState::versionId, nullptr);
@@ -487,10 +502,11 @@ void AgateProcessor::setStateInformation (const void* data, int sizeInBytes)
     const auto document = child[formats::session::documentProperty].toString();
     const auto documentPath = child[formats::session::documentPathProperty].toString();
 
+    documentRevision.store (changingDocument);
     myzel::plugin::sessionState::restore (apvts, state);
 
     // The parameters keep the session's values; the document's globals are for files and presets.
-    host->loadSessionDocument (document, documentPath);
+    documentRevision.store (host->loadSessionDocument (document, documentPath));
 }
 
 } // namespace agate

@@ -471,6 +471,7 @@ namespace
                 k.add ("lo", Node::integer (v.keySwitch->lo));
                 k.add ("hi", Node::integer (v.keySwitch->hi));
                 k.add ("default", Node::integer (v.keySwitch->defaultKey));
+                k.add ("latched", Node::integer (v.keySwitch->latched.value_or (0)), v.keySwitch->latched.has_value());
                 o.add ("keySwitch", k.finish());
             }
             else
@@ -1704,6 +1705,12 @@ namespace
                                 if (kk == "lo") readInt (o, kk, k.lo);
                                 else if (kk == "hi") readInt (o, kk, k.hi);
                                 else if (kk == "default") hasDefault = readInt (o, kk, k.defaultKey);
+                                else if (kk == "latched")
+                                {
+                                    int latched = 0;
+                                    if (readInt (o, kk, latched))
+                                        k.latched = latched;
+                                }
                                 else return false;
                                 return true;
                             }))

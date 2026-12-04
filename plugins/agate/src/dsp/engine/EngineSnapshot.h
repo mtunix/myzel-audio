@@ -98,6 +98,9 @@ struct EngineSnapshot
     std::uint64_t chainSignature = 0;       // the chains' names in order, lengths and modes: counters reset at a swap when it changes
     bool hasReleaseGroups = false;
 
+    /** Set by the publisher: a swap to a new epoch latches the instrument's loaded key switch (NOTES.md, The latch across loads). */
+    std::uint32_t keySwitchEpoch = 0;
+
     VoiceSettings voice;
     std::array<float, numKeys> velocityCurve {};    // the instrument's amplitude curve per MIDI velocity, before ENV 1's sensitivity
     std::shared_ptr<const voice::CompiledMatrix> matrix;

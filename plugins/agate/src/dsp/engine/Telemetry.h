@@ -7,10 +7,10 @@
 #include <atomic>
 #include <cstdint>
 
-// What the engine publishes for the UI and AgateMeasure (PLAN.md, UI: zones light while they play,
-// the voice and memory read-out, the Wave view's playheads, the status line's underruns): plain
-// atomics, written by the audio thread once per block (memoryBytes by the message thread), read
-// anywhere without a lock.
+// What the engine publishes for the UI, AgateMeasure and the saved state (PLAN.md, UI: zones light
+// while they play, the voice and memory read-out, the Wave view's playheads, the status line's
+// underruns; the latched key switch): plain atomics, written by the audio thread once per block
+// (memoryBytes by the message thread, keySwitch as it changes), read anywhere without a lock.
 
 namespace agate::engine
 {
@@ -43,6 +43,17 @@ struct EngineTelemetry
     std::atomic<std::uint32_t> steals { 0 };
     std::atomic<std::uint32_t> forcedCuts { 0 };        // a fading voice cut because the whole pool was busy
     std::atomic<std::int64_t> memoryBytes { 0 };        // regions, rings and Flex slots of the current snapshot
+
+    /** The latched key switch (mode last), −1 none, with the keySwitchEpoch of the snapshot it belongs to, packed so a reader never sees one epoch's key with another's. */
+    std::atomic<std::uint64_t> keySwitch { packKeySwitch (0, -1) };
+
+    static constexpr std::uint64_t packKeySwitch (std::uint32_t epoch, int key) noexcept
+    {
+        return (std::uint64_t) epoch << 32 | (std::uint32_t) (std::clamp (key, -1, numKeys - 1) + 1);
+    }
+
+    static constexpr std::uint32_t epochOf (std::uint64_t packed) noexcept { return (std::uint32_t) (packed >> 32); }
+    static constexpr int keyOf (std::uint64_t packed) noexcept { return (int) (packed & 0xffffffffu) - 1; }
 
     /** Voices on a zone now (the Map lights it while this is not 0); any thread. */
     int voicesOn (Handle zone) const noexcept

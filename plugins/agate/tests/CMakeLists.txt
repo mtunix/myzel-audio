@@ -6,10 +6,11 @@
 set(AGATE_TEST_DEFINITIONS JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0)
 
 # Tests tagged [paced] keep time with the wall clock and run alone: beside the other suites on a
-# runner with few cores (macOS: three) they underrun. Only for executables that have such tests.
+# runner with few cores (macOS: three) they underrun. The label lets CI run them apart (ci.yml).
+# Only for executables that have such tests.
 function(agate_discover_paced_tests target)
     catch_discover_tests(${target} TEST_SPEC "~[paced]" ${ARGN})
-    catch_discover_tests(${target} TEST_SPEC "[paced]" ${ARGN} PROPERTIES RUN_SERIAL TRUE)
+    catch_discover_tests(${target} TEST_SPEC "[paced]" ${ARGN} PROPERTIES RUN_SERIAL TRUE LABELS paced)
 endfunction()
 
 # Whole-plugin tests: tests/*.cpp, with the helpers in support/.

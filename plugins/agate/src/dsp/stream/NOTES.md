@@ -582,7 +582,11 @@ underrun for reasons outside the code, and the row's lateness and worst block ar
 They are tagged `[paced]` (with the fault reader's timing case and Gates 1 and 6 in `AgateTests`),
 and ctest runs them alone (`RUN_SERIAL`, `tests/CMakeLists.txt`): on the three-core macOS runner,
 beside the determinism gate under `ctest -j 4`, the nominal row underran 84 times with the audio
-thread 35 ms late, and one jittered read took 62 ms.
+thread 35 ms late, and one jittered read took 62 ms. Run alone they still failed there (2026-12-04:
+27 underruns in the nominal row, a 10 ms jittered sleep on the test's own thread took 65 ms, the
+paced audio thread 38 ms late): the runner's VM stalls threads, whatever the code does. ctest labels
+them `paced`; macOS CI runs them in a step of their own, up to three tries, that reports without
+failing the job (`.github/workflows/ci.yml`). Linux and Windows CI gate on them.
 
 ## Proposed changes to PLAN.md
 

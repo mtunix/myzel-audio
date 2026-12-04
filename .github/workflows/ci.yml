@@ -124,7 +124,12 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
       - name: Tests
-        run: ctest --test-dir build -C Release --output-on-failure -j 4
+        run: ctest --test-dir build -C Release --output-on-failure -j 4 -LE paced
+      # Tests labelled paced keep wall-clock time; the macOS VM stalls threads for tens of ms (a 10 ms
+      # sleep took 65 ms), so here they report without gating. Linux and Windows gate on them.
+      - name: Paced tests (advisory)
+        continue-on-error: true
+        run: ctest --test-dir build -C Release --output-on-failure -L paced --repeat until-pass:3
       # auval finds components only in a scanned folder; restarting the registrar makes it rescan. An
       # instrument (myzel_add_plugin's INSTRUMENT) registers as aumu, an effect as aufx.
       - name: auval

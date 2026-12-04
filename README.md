@@ -5,6 +5,9 @@ and AU on macOS. One installer per system, unsigned (see [Installing](#installin
 
 Website: [mtunix.github.io/myzel-audio](https://mtunix.github.io/myzel-audio/).
 
+The plugins are free. If they end up in your music and you'd like to give something back, you can
+[buy me a coffee on Ko-fi](https://ko-fi.com/mtunix).
+
 **Everything here is in beta.** Until a plugin reaches version 1.0, nothing is guaranteed: its
 parameters, presets and sound may change or be renamed from one release to the next, and a saved
 session or its automation may not come back the same. Don't rely on them in projects you need to

@@ -238,7 +238,7 @@ The core's rows apply (`../../dynamics/NOTES.md`, *Gate table*), with these FET 
 | Gate | FET |
 |---|---|
 | Identity | Ratio 1; or input below T_eff − W/2 (All: below T − W/2); Range 0. Bit-identical as the core, both latencies, with and without All's key lag |
-| Static curve | 1 kHz sine and the carrier, T − 20 … T + 30 dB in 1 dB steps, R 1.5, 2, 4, 8, 12, 20 and All, W 0, 6, 24, Range 40 and 10, Attack 10 ms, Release 1 s: steady reduction within ±0.25 dB of `min(x − G(x; T_eff), Range)`. 100 Hz and 50 Hz reported (h ≤ 1 ms leaves the gain moving within the cycle) |
+| Static curve | 1 kHz sine and the carrier, T − 20 … T + 30 dB in 1 dB steps, R 1.5, 2, 4, 8, 12, 20 and All, W 0, 6, 24, Range 40 and 10, Attack 10 ms, Release 1 s: steady reduction within ±0.25 dB of `min(x − G(x; T_eff), Range)`. 100 Hz and 50 Hz reported (h ≤ 1 ms leaves the gain moving within the cycle; `PLAN.md`, Settled 80) |
 | Threshold coupling | hard knee, carrier on a 0.01 dB level sweep: the knee, found by extrapolating the reduction above it linearly to 0 dB, at T + 0, + 4, + 5, + 6 dB (±0.05) for Ratio 4, 8, 12, 20; at Ratio 5.66 (between 4 and 8 on log2) at T + 2 dB; at All at T |
 | Ballistics | the core's definition, Knee 0, Attack 0.02, 0.05, 0.2, 0.8, 10, 100, 300 ms × Release 5, 50, 300 ms, 1.1, 5 s, R 4, 20 and All: ±10 % (All measured from the end of the lag) |
 | All's lag | carrier step from silence to 10 dB of reduction: the reduction stays below 0.1 dB for the first L (1 ms ± 1 sample), then reaches 63 % of the settled value Attack later ±10 % |
@@ -334,8 +334,9 @@ Where this file left a choice open, or the code found it incomplete (**Basalt's 
   100 Hz −0.005, −0.009, −0.025, −0.038, −0.043, −0.048, −0.057 dB for 1.5, 2, 4, 8, 12, 20:1 and
   All; at the gate's **Attack 10 ms −0.041, −0.078, −0.198, −0.290, −0.326, −0.355, −0.409 dB**.
   50 Hz: −0.012 … −0.111 dB at 0.8 ms, **−0.085 … −0.601 dB** at 10 ms. `PLAN.md`'s Static row
-  gates feedback models at 100 Hz; with FET's 1 ms hold (Settled 38) 8:1 and above at Attack 10 ms
-  would fail it (*Proposed changes*, 7). The figures read low: the in-cycle partial release, *1.
+  gates the other feedback models at 100 Hz; with FET's 1 ms hold (Settled 38) 8:1 and above at
+  Attack 10 ms would fail it, so FET's 100 Hz is reported and its gate runs at 1 kHz (*Proposed
+  changes*, 7, applied; Settled 80). The figures read low: the in-cycle partial release, *1.
   Detector*.
 - **Knee region** (Knee 12, R 4, T −30, Release 300 ms; attack measured/set for steps from
   silence ending at T − 4, −2, 0, +2, +4, +6, +10 dB): **3.52, 2.97, 2.36, 1.60, 1.07, 1.00, 1.00 ×**
@@ -385,9 +386,13 @@ Where this file left a choice open, or the code found it incomplete (**Basalt's 
 
 - **Identity:** 226 rows bit-identical.
 - **Static:** the 1 kHz and carrier grid (R 1.5 … 20 and All) passes, worst 0.0003 dB; the
-  coupling knees at T + 0, 4, 5, 6 dB and 2.003 dB at 5.66:1 within 0.0001 dB. **100 Hz fails 42
-  of 126 rows** that PLAN.md gates for feedback models: −0.26 to −0.41 dB from 8:1 up at Attack
-  10 ms (−0.409 at All), as *Measured in M2* says; proposed change 7 stands for the user.
+  coupling knees at T + 0, 4, 5, 6 dB and 2.003 dB at 5.66:1 within 0.0001 dB. **100 Hz failed 42
+  of 126 rows** that PLAN.md gated for feedback models: −0.26 to −0.41 dB from 8:1 up at Attack
+  10 ms (−0.409 at All), as *Measured in M2* says. Since 2026-12-04 (proposed change 7 applied)
+  FET's static gate runs at 1 kHz and on the carrier and 100 Hz is reported (`BasaltMeasure static
+  --model fet`): 259 pass, worst 0.0003 dB (T −30, All, Knee 24); 126 rows at 100 Hz reported,
+  −0.040 to −0.409 dB (−0.040, −0.077, −0.197, −0.289, −0.325, −0.355, −0.409 dB at 1.5, 2, 4, 8,
+  12, 20:1 and All); 8 at 50 Hz, −0.155 to −0.600 dB; every gated row passes.
 - **Ballistics:** the grid (Attack 0.02 … 300 ms × Release 5 ms … 5 s × R 4, 20, All) within
   0.9999–1.021 × the knob, All's measured from the end of its lag; the lag itself: no 0.1 dB
   before sample 48 and the first reduction at 48 at Attack 0.02, 0.2 and 10 ms; a demand past
@@ -415,11 +420,13 @@ Where this file left a choice open, or the code found it incomplete (**Basalt's 
    their NOTES keep it" → FET keeps it: first reduction at T + 0, 4, 5, 6 dB for 4, 8, 12, 20:1.
 6. ***References*, FET:** the 1176LN manual is read in full including Figure 5's partial schematic;
    add the 2-1176 manual (P/N 65-00047) and the 1178's specification figures (*References* below).
-7. **(M2) *Measurement and quality gates*, Static curve:** "the feedback models up to their cap and
-   also at 100 Hz (50 Hz reported)" → "… also at 100 Hz (FET: reported, its 1 ms pre-hold keeps
-   the in-cycle modulation, Settled 38; 50 Hz reported)". Measured: 100 Hz at the gate's Attack
-   10 ms reads −0.29 … −0.41 dB from 8:1 up (*Measured in M2*). The alternative, the core's 5 ms
-   hold, would make 100 Hz exact and take away the modulation the reference is kept for.
+7. **(M2) *Measurement and quality gates*, Static curve** (applied 2026-12-04, #2; Settled 80):
+   "the feedback models up to their cap and also at 100 Hz (50 Hz reported)" → "… also at 100 Hz
+   (FET: reported, its 1 ms pre-hold keeps the in-cycle modulation, Settled 38; 50 Hz reported)".
+   Measured: 100 Hz at the gate's Attack 10 ms reads −0.29 … −0.41 dB from 8:1 up (*Measured in
+   M2*). The alternative, the core's 5 ms hold, would make 100 Hz exact and take away the
+   modulation the reference is kept for. Decided: FET's gate runs at 1 kHz and on the carrier,
+   100 Hz and 50 Hz are reported; the hold stays.
 8. **(M2) *Measurement and quality gates*, Distortion:** FET's 1 kHz row at 48 kHz cannot move
    (48 samples a period inside a 49-sample hold); report 997 Hz beside it, as `BasaltMeasure`'s
    44.1 kHz row already does.

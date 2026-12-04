@@ -152,7 +152,8 @@ namespace
 
         // FET (fet/NOTES.md, Gate table): the loop on eq. 4 at T + ΔT(R), capped at 20, All at the 4:1 threshold with a key lag.
         auto& fet = specs[(size_t) Model::fet];
-        fet.feedback = fet.lowFrequencyGated = true;
+        fet.feedback = true;
+        fet.lowFrequency = LowFrequency::gridReported;
         fet.budgetPercent = 0.5;
         fet.staticFull = { { -60.0, -30.0, -10.0 }, { 1.5, 2.0, 4.0, 8.0, 12.0, 20.0, inf }, { 0.0, 6.0, 24.0 }, { 40.0, 10.0 } };
         fet.staticQuick = { { -30.0 }, { 1.5, 8.0, inf }, { 0.0, 24.0 }, { 40.0, 10.0 } };
@@ -222,7 +223,8 @@ namespace
 
         // Vari-mu (varimu/NOTES.md, Gate table): eq. 4 plus the rise to 20:1, the loop's attack calibrated.
         auto& mu = specs[(size_t) Model::variMu];
-        mu.feedback = mu.lowFrequencyGated = mu.gateOvershoot = true;
+        mu.feedback = mu.gateOvershoot = true;
+        mu.lowFrequency = LowFrequency::gated;
         mu.budgetPercent = 0.5;
         mu.staticFull = { { -60.0, -30.0, -10.0 }, { 1.5, 2.0, 4.0, 6.0, 10.0, 20.0, inf }, { 0.0, 6.0, 12.0, 24.0 }, { 40.0, 10.0 } };
         mu.staticQuick = { { -30.0 }, { 1.5, 4.0, inf }, { 0.0, 12.0 }, { 40.0, 10.0 } };

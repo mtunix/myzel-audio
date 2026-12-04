@@ -88,9 +88,11 @@ namespace
 
         const auto group = curveGroup (model, c);
         const auto item = curveItem (spec, c);
-        const auto note = format ("largest error at T %+g dB: measured %.3f, specified %.3f dB", worstLevel - c.threshold, worstMeasured, worstSpecified);
+        auto note = format ("largest error at T %+g dB: measured %.3f, specified %.3f dB", worstLevel - c.threshold, worstMeasured, worstSpecified);
         if (c.gate)
             return gated ("static", group, item, worst, 0.0, -staticTolerance, staticTolerance, "dB", note);
+        if (spec.lowFrequency == LowFrequency::gridReported && c.signal == Signal::sine && c.hz < 1000.0)
+            note += "; reported: the short pre-hold moves the gain within the cycle (Settled 80)";
         return reported ("static", group, item, worst, 0.0, "dB", note);
     }
 
@@ -247,18 +249,20 @@ std::vector<Row> staticCurve (const Options& o)
                                 for (const auto floor : grid.floors)
                                     curves.push_back ({ t, r, w, range, floor, attack, signal, 1000.0, true, detector });
 
-        // 100 Hz is gated for the feedback models (PLAN.md, Static curve), 50 Hz reported for every model.
+        // 100 Hz runs the whole grid for the feedback models, gated but for FET (PLAN.md, Static curve;
+        // Settled 80); 50 Hz is reported for every model.
         if (! o.quick)
             for (const auto hz : { 100.0, 50.0 })
                 for (const auto attack : spec.staticAttacksMs)
                 {
-                    if (spec.lowFrequencyGated && hz >= 100.0)
+                    if (spec.lowFrequency != LowFrequency::reported && hz >= 100.0)
                     {
+                        const auto gate = spec.lowFrequency == LowFrequency::gated;
                         for (const auto t : grid.thresholds)
                             for (const auto r : grid.ratios)
                                 for (const auto w : grid.knees)
                                     for (const auto range : grid.ranges)
-                                        curves.push_back ({ t, r, w, range, grid.floors.front(), attack, Signal::sine, hz, true, detector });
+                                        curves.push_back ({ t, r, w, range, grid.floors.front(), attack, Signal::sine, hz, gate, detector });
                         continue;
                     }
                     for (const auto r : { 2.0, 4.0, 20.0, infiniteRatio })

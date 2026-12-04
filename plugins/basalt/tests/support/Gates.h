@@ -61,6 +61,14 @@ struct StaticGrid
     std::vector<double> floors { -70.0 };   // Upward
 };
 
+/** How the static gate runs 100 Hz (PLAN.md, Static curve); 50 Hz is reported on a few curves for every model. */
+enum class LowFrequency
+{
+    reported,       // on a few curves, as 50 Hz
+    gated,          // on the whole grid: the feedback models
+    gridReported    // on the whole grid, reported: FET, whose 1 ms pre-hold moves the gain within the cycle (Settled 80)
+};
+
 /** One step response of the Ballistics gate. */
 struct StepCase
 {
@@ -79,7 +87,7 @@ struct ModelSpec
 {
     Model model = Model::clean;
     bool feedback = false;
-    bool lowFrequencyGated = false;     // feedback models also gate 100 Hz (PLAN.md, Static curve)
+    LowFrequency lowFrequency = LowFrequency::reported;
     bool lifts = false;                 // Upward: the reduction is a lift, negative
     bool detectorSwitch = false;        // VCA: the gates run each detector
     bool linksLevels = false;           // Opto: Link blends the levels in dB before the cell, not the reductions

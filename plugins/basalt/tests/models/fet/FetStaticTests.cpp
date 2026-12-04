@@ -106,8 +106,8 @@ TEST_CASE ("FET: 100 and 50 Hz reported, M0's figures repeated", "[fet][static]"
     // leaves the held level falling within a 100 Hz half-cycle, the closed loop releases towards
     // it R times faster than the knob (a partial release), and the attack wins it back at the
     // knob's speed: the steady reduction reads low, more so at slower Attack and higher Ratio
-    // (NOTES.md, Measured in M2). PLAN.md's Static row gates feedback models at 100 Hz; FET's
-    // NOTES set that aside with the hold, and this row says by how much.
+    // (NOTES.md, Measured in M2). PLAN.md's Static row gates FET at 1 kHz and reports 100 Hz
+    // (Settled 80); this row says by how much.
     for (const auto hz : { 100.0, 50.0 })
         for (const auto attackMs : { 0.8, ref::staticAttackMs })
         {

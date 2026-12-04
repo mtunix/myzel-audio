@@ -54,7 +54,7 @@ TEST_CASE ("Ratio: a voice started off the grid holds its start ratio until its 
     CHECK (v.player.increment() == player::toPos (1.6));
 }
 
-TEST_CASE ("Ratio: the path switch at rx crossfades one tick and returns only below rx · 2^(−1/12)", "[ratio]")
+TEST_CASE ("Ratio: the path switch at rx crossfades one tick and returns only below rx * 2^(-1/12)", "[ratio]")
 {
     const auto& k = kernelsFor (48000.0);
     TestSample file ({ slowSine (200000) }, 48000.0);

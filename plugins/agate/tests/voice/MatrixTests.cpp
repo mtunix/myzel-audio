@@ -102,7 +102,7 @@ TEST_CASE ("Matrix: one slot's m is curve, inversion, then the amount scaled by 
     }
 }
 
-TEST_CASE ("Matrix: breakpoints read MIDI-scaled sources on 0…127, bipolar ones on −1…+1", "[matrix]")
+TEST_CASE ("Matrix: breakpoints read MIDI-scaled sources on 0..127, bipolar ones on -1..+1", "[matrix]")
 {
     agate::engine::MatrixSlot slot;
     slot.source.source = ModSource::cc;

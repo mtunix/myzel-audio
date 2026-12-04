@@ -245,7 +245,7 @@ TEST_CASE ("Envelope: ENV 1's output passes two 0.5 ms one-poles that start at i
     REQUIRE (rig.voice.ended());
 }
 
-TEST_CASE ("Envelope: velocity scales ENV 1's source by the engine's gain, ENV 2 by 1 − s·(1 − v)", "[envelope][matrix]")
+TEST_CASE ("Envelope: velocity scales ENV 1's source by the engine's gain, ENV 2 by 1 - s*(1 - v)", "[envelope][matrix]")
 {
     VoiceRig rig;
     rig.instrument.voice.env[1].velocity = 0.5f;

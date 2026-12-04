@@ -92,12 +92,12 @@ struct Node
     static Node object();
     static Node array();
     static Node raw (std::string jsonText);
-    static Node null() { return raw ("null"); }
-    static Node boolean (bool b) { return raw (b ? "true" : "false"); }
+    static Node null();
+    static Node boolean (bool);
     static Node string (const juce::String&);
     static Node string (std::string_view utf8);
-    static Node string (const std::string& utf8) { return string (std::string_view (utf8)); }
-    static Node string (const char* utf8) { return string (std::string_view (utf8)); }
+    static Node string (const std::string& utf8);
+    static Node string (const char* utf8);
     static Node integer (std::int64_t);
     static Node number (float);
     static Node number (double);
@@ -113,10 +113,14 @@ struct Node::Member
     Node value;
 };
 
-// Defined once Member is complete: libc++ instantiates the vector's destructor in a body that makes a Node.
+// Every body that returns a Node comes after Member: libc++ instantiates the vector's destructor there.
 inline Node Node::object() { Node n; n.kind = Kind::object; return n; }
 inline Node Node::array() { Node n; n.kind = Kind::array; return n; }
 inline Node Node::raw (std::string jsonText) { Node n; n.text = std::move (jsonText); return n; }
+inline Node Node::null() { return raw ("null"); }
+inline Node Node::boolean (bool b) { return raw (b ? "true" : "false"); }
+inline Node Node::string (const std::string& utf8) { return string (std::string_view (utf8)); }
+inline Node Node::string (const char* utf8) { return string (std::string_view (utf8)); }
 
 /**
     The documents' layout: two-space indentation, `\n` line ends, a final newline; an object of at

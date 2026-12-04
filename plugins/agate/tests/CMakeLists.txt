@@ -1,4 +1,5 @@
 # Catch2 and include(Catch) come from the root CMakeLists.txt.
+# Test names stay ASCII: on Windows ctest hands them to the executable through the ANSI code page.
 
 # Non-plugin JUCE executables: no JucePlugin_* defines exist here, which keeps
 # the processor/DSP code honest about not depending on them.

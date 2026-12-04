@@ -973,7 +973,10 @@ helpers are `../dsp/engine/Instrument.h` and `InstrumentModel.{h,cpp}`), tested 
   100,000 keys, 20,000 zones, a 1 MB string, a 100,000-digit number, broken escapes with truncated
   UTF-8, alternating stand-ins). No crash and no read outside the input; every accepted copy is
   stable after one save (load → save → load → save gives the same text). The fault pages need
-  POSIX `mmap`; on Windows the same copies run without them.
+  POSIX `mmap`; on Windows the same copies run without them. A zone `start` lie at the 2⁴⁰ cap
+  once left the loop range empty and `std::clamp` undefined, which MSVC resolved differently
+  (unstable copies on Windows CI only); validation caps `start` at 2⁴⁰ − 1 and clamps without
+  `std::clamp`.
 - The whole `AgateTests_formats` suite also ran once built with `-fsanitize=address,undefined`
   (GCC 13, `-fno-sanitize-recover=undefined`, leak checking on): 43 test cases passed, no sanitizer
   report (the fuzz cases took 138 s, 18 s and 11 s there).

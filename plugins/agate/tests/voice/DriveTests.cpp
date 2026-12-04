@@ -108,7 +108,7 @@ namespace
     }
 } // namespace
 
-TEST_CASE ("Drive: the curve tends to x as d → 0 and keeps full scale at full scale", "[drive]")
+TEST_CASE ("Drive: the curve tends to x as d -> 0 and keeps full scale at full scale", "[drive]")
 {
     for (auto x : { -1.0, -0.5, -1.0e-3, 0.0, 1.0e-6, 0.3, 0.9 })
     {

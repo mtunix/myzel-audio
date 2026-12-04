@@ -359,7 +359,7 @@ TEST_CASE ("Crossfade: complementary overlaps sum to 1 in gain or power", "[cros
     CHECK (juce::exactlyEqual (zoneCrossfade (upper, CrossfadeCurve::linearDb, (float) (lower.keyHi + 1), 127.0f, false), 1.0f));
 }
 
-TEST_CASE ("Crossfade: the linear dB curve is a straight line from −60 dB", "[crossfade]")
+TEST_CASE ("Crossfade: the linear dB curve is a straight line from -60 dB", "[crossfade]")
 {
     CHECK (juce::exactlyEqual (crossfadeGain (CrossfadeCurve::linearDb, 0.0f), 0.0f));
     CHECK (juce::exactlyEqual (crossfadeGain (CrossfadeCurve::linearDb, 1.0f), 1.0f));

@@ -601,7 +601,7 @@ on block boundaries). All of them are in the M1 code and its tests.
 | Tag | Tests |
 |---|---|
 | `[position]` | 32.32 arithmetic: n steps equal one multiply; loop wrap and reflection exact; ratio clamp |
-| `[kernels]` | the 2× table's phase 0 is a unit impulse; SSE equals scalar bit for bit (2× sinc) and within 2.4e-7 (scaled, as measured); `LinearPhaseHalfBand<47>(135.7)` equals the prototype's half-band; per-host-rate table selection |
+| `[kernels]` | the 2× table's phase 0 is a unit impulse; SSE equals scalar bit for bit (2× sinc); the scaled kernel within 6e-7 of its double design; `LinearPhaseHalfBand<47>(135.7)` equals the prototype's half-band; per-host-rate table selection |
 | `[identity]` | Gate 1's player rows, with FTZ and DAZ on |
 | `[alias]`, `[passband]` | Gates 2 and 3 on a reduced grid (48 kHz host, 8 sines; the r = 1.02 and 1.09 rows at 44.1 and 48 kHz); the full grid under `[.slow]` (`[alias-full]`, `[passband-full]`, 51 s) and in `AgateMeasure aliasing` and `passband` |
 | `[loops]` | the periodic-material seams; latch at the pass; crossfade bounds; reverse zones with each loop mode; alternate turning frames played once |
@@ -660,8 +660,9 @@ Built and tested 2026-12-03 (`AgateTests_player`: 36 test cases and 639 assertio
 - **Gate 7:** identical at blocks 1, 7, 64, 512, every tier.
 - **Gate 12:** the table in *Performance budget*; every 48 kHz row inside its budget.
 - **Kernels:** the native lanes equal `ScalarLanes` bit for bit on 2× and scaled reads; the scaled
-  kernel is within 3.1e-7…4.5e-7 of its double-precision design (signal ±0.5; M0's 2.4e-7 compared
-  SSE with a float scalar version, not with the design); P = 400 covers every kernel's reach at the
+  kernel is within 3.1e-7…4.5e-7 of its double-precision design (signal ±0.5; MSVC on CI 4.84e-7,
+  so the test bound is 6e-7; M0's 2.4e-7 compared SSE with a float scalar version, not with the
+  design); P = 400 covers every kernel's reach at the
   cap; rx per host rate as *Tiers* states (88.2 kHz: 1.4149, M0 wrote 1.4147).
 
 ## Proposed changes to PLAN.md

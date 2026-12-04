@@ -119,7 +119,7 @@ TEST_CASE ("LFO: synced rates at the host tempo: straight, dotted, triplet", "[l
     REQUIRE (worst < 1.0e-6);
 }
 
-TEST_CASE ("LFO: the rate target multiplies by 2^m, clamped to 0.01…100 Hz", "[lfo][matrix]")
+TEST_CASE ("LFO: the rate target multiplies by 2^m, clamped to 0.01..100 Hz", "[lfo][matrix]")
 {
     const auto octaves = GENERATE (1.0f, -2.0f, 5.0f);
     auto rig = lfoRig();
@@ -135,7 +135,7 @@ TEST_CASE ("LFO: the rate target multiplies by 2^m, clamped to 0.01…100 Hz", "
     REQUIRE (worst < 1.0e-5);
 }
 
-TEST_CASE ("LFO: the depth target scales the output, clamped to 0…2", "[lfo][matrix]")
+TEST_CASE ("LFO: the depth target scales the output, clamped to 0..2", "[lfo][matrix]")
 {
     const auto amount = GENERATE (-0.5f, 0.75f, 3.0f, -2.0f);
     auto rig = lfoRig();

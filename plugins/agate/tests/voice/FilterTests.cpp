@@ -143,7 +143,7 @@ TEST_CASE ("Filters: an SVF section is common/dsp's TptSvf to the bit", "[filter
     }
 }
 
-TEST_CASE ("Filters: every type matches its bilinear design within 0.01 dB to 0.45·fs", "[filter]")
+TEST_CASE ("Filters: every type matches its bilinear design within 0.01 dB to 0.45*fs", "[filter]")
 {
     const auto rate = GENERATE (44100.0, 48000.0, 96000.0);
     const auto r = GENERATE (0.0, 0.5, 1.0);
@@ -170,7 +170,7 @@ TEST_CASE ("Filters: every type matches its bilinear design within 0.01 dB to 0.
     }
 }
 
-TEST_CASE ("Filters: the passband matches the analogue prototype within 0.1 dB to 0.4·Nyquist, cutoffs to 4 kHz", "[filter]")
+TEST_CASE ("Filters: the passband matches the analogue prototype within 0.1 dB to 0.4*Nyquist, cutoffs to 4 kHz", "[filter]")
 {
     // PLAN.md, Engine, Filters: where the prototype is above −3 dB, f ≤ 0.2·fs, r = 0; the ladder
     // at a small level (its tanh is the identity there).

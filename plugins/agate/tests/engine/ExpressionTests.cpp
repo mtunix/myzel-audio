@@ -173,7 +173,7 @@ TEST_CASE ("Expression: an MPE layout change mid-note moves a held note's bend t
     CHECK_THAT (rig.player (slot).ratio, WithinRel (1.0, 1.0e-6));
 }
 
-TEST_CASE ("Expression: channel bend up to ±96 semitones, up and down ranges apart", "[expression]")
+TEST_CASE ("Expression: channel bend up to +/-96 semitones, up and down ranges apart", "[expression]")
 {
     auto i = flatVelocity();
     i.voice.bendUp = 96;

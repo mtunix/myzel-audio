@@ -55,7 +55,7 @@ namespace
     }
 }
 
-TEST_CASE ("Kernels: the 2× table's phase 0 is a unit impulse and every phase sums to one", "[kernels]")
+TEST_CASE ("Kernels: the 2x table's phase 0 is a unit impulse and every phase sums to one", "[kernels]")
 {
     player::TwoXTable t;
     t.build();
@@ -153,7 +153,8 @@ TEST_CASE ("Kernels: the scaled kernel follows the double-precision windowed sin
                 }
             }
             std::printf ("  host %5.1f kHz %-8s (%3d taps): %.3g\n", host / 1000.0, tierName (tier), scaled.taps(), worst);
-            CHECK (worst < 2.4e-7 * 2.0);
+            // Linux measures up to 4.5e-7, MSVC 4.84e-7 (44.1 kHz Render): a few float ulps at ±0.5.
+            CHECK (worst < 6.0e-7);
         }
     }
 }

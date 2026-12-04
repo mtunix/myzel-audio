@@ -95,7 +95,7 @@ namespace
             {
                 if (! std::isfinite (value))
                 {
-                    const auto fixed = std::clamp (T (0), lo, hi);
+                    const auto fixed = std::max (lo, std::min (T (0), hi));
                     report ("clamped", field, "not a finite number; set to " + juce::String (fixed));
                     value = fixed;
                     return;
@@ -104,7 +104,8 @@ namespace
 
             if (value < lo || value > hi)
             {
-                const auto fixed = std::clamp (value, lo, hi);
+                // Not std::clamp: a reversed range is undefined there, and libstdc++ and MSVC disagree on it.
+                const auto fixed = value < lo ? lo : hi;
                 report ("clamped", field, juce::String (value) + " is outside " + juce::String (lo) + " … " + juce::String (hi)
                                               + "; set to " + juce::String (fixed));
                 value = fixed;
@@ -401,7 +402,8 @@ namespace
                 clamp (z.velFadeOut, 0, 127, "out");
             }
 
-            clamp (z.start, std::int64_t (0), maxFrame, "start");
+            // One frame below the cap, so the anchor and loop ranges after it are never empty.
+            clamp (z.start, std::int64_t (0), maxFrame - 1, "start");
 
             if (z.end != endOfSample)
             {

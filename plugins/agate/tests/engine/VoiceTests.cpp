@@ -361,7 +361,7 @@ TEST_CASE ("Release: release groups fire at the release, after the pedal", "[rel
     }
 }
 
-TEST_CASE ("Release: decay in dB per second held, and the −96 dB floor", "[release]")
+TEST_CASE ("Release: decay in dB per second held, and the -96 dB floor", "[release]")
 {
     auto i = withReleaseGroup();
     i.groups[1].rules.releaseDecay = 10.0f;

@@ -234,7 +234,7 @@ juce::String PanelController::modeDescription (Mode m)
         case Mode::single:   return "Single: each side echoes itself; Width sets the stereo image (0 = mono echo).";
         case Mode::dual:     return "Dual: two delays, left at Time and right at Right time, with Cross-feed between them (Advanced).";
         case Mode::pingPong: return "Ping-Pong: the input bounces left, right, left at Time; Width sets how far.";
-        case Mode::pattern:  return "Pattern: up to 16 steps over Time, each with its level (drag them in the echo map); Pan rule and Groove in Advanced.";
+        case Mode::pattern:  return "Pattern: up to 16 steps over Time, each with its level (drag them in the echo map); Step Pan and Groove in Advanced.";
     }
     return {};
 }

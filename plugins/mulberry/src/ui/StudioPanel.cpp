@@ -362,7 +362,7 @@ void StudioPanel::buildControls()
 
     addSlider (params::width, "WIDTH", paramRow (2, 0), "Width: how far the echoes spread; 0 is a mono echo.");
     addSlider (params::crossFeed, "CROSS-FEED", paramRow (2, 1), "Cross-feed (Dual): how much of each side's feedback goes into the other.");
-    addSlider (params::panRule, "PANS", paramRow (2, 2), "Pan rule (Pattern): centre, alternate, sweep or scatter.").setSteps (numPanRules);
+    addSlider (params::panRule, "PAN", paramRow (2, 2), "Step Pan (Pattern): centre, alternate, sweep or scatter.").setSteps (numPanRules);
     addSlider (params::steps, "STEPS", paramRow (2, 3), "Steps (Pattern): 1 to 16, evenly over Time.").setSteps (params::maxSteps);
 
     addSlider (params::groove, "GROOVE", paramRow (3, 0), "Groove: swing, 50 % (straight) to 75 %.");

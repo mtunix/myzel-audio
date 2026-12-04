@@ -60,10 +60,10 @@ keep the block's 292 px, so the well is unchanged; at 67 px the bottom keys stil
 A 132 px lower section under the panel; the window grows by it, nothing is covered. One row of
 Ø36 knobs (cell 70 px) in labelled groups, each value printed underneath:
 
-TIME: Groove, Feel · STEREO: Width, X-Feed, Pan rule · MOTION: Rate, Shape · MACHINE: Noise,
+TIME: Groove, Feel · STEREO: Width, X-Feed, Step Pan · MOTION: Rate, Shape · MACHINE: Noise,
 Trails (key) · DUCK: Amount, Threshold, Release · TEMPO: BPM · HOLD: Mode.
 
-X-Feed dims outside Dual, Pan rule outside Pattern, BPM while the host gives the tempo.
+X-Feed dims outside Dual, Step Pan outside Pattern, BPM while the host gives the tempo.
 
 ## Controls and interaction rules
 
@@ -135,12 +135,15 @@ A/B, meanings, value texts, the echo shape, Tap). Same parameters in both.
 | Machine card (12, 62, 184 × 228) | the seven machines with taglines, numbered and ordered as on the panel, rows at a 28 px pitch (keyboard: Up/Down) |
 | Mode card (12, 302, 184 × 266) | the four modes; TRAILS switch; HOLD LATCH / PRESS |
 | Echo card (208, 62, 640 × 228) | Time and Right as headline values (typed: "375 ms", "0.25 s", "1/8D"); SYNC, TAP chips; HOLD block; the echo graph, flat, with draggable Pattern steps |
-| Five cards (208…, 302, 118 × 266) | LOOP: Feedback, Drive, Wobble, Rate, Shape · MACHINE: A, B, Diffuse, Low Cut, High Cut · STEREO: Width, Cross-feed, Pans, Steps · TIME: Groove, Feel, Noise, Tempo · DUCK (switch in the title): Amount, Thresh, Release |
+| Five cards (208…, 302, 118 × 266) | LOOP: Feedback, Drive, Wobble, Rate, Shape · MACHINE: A, B, Diffuse, Low Cut, High Cut · STEREO: Width, Cross-feed, Pan (Step Pan), Steps · TIME: Groove, Feel, Noise, Tempo · DUCK (switch in the title): Amount, Thresh, Release |
 | Output card (860, 62, 216 × 506) | IN / WET / OUT meters and DUCK reduction; Mix, Output, WET ONLY |
 
 Synced times show the note with its length under the bar. Controls that do nothing in the
-current mode dim (Right outside Dual, Cross-feed outside Dual, Pans and Steps outside Pattern,
+current mode dim (Right outside Dual, Cross-feed outside Dual, Step Pan and Steps outside Pattern,
 Duck controls with Duck off, Tempo with host tempo).
+
+Step Pan is labelled PAN in the studio: STEP PAN does not fit beside its longest value
+(Alternate) in a card's 102 px row, and the label would be cut short. Its tooltip names it in full.
 
 ## Rendering and caching
 

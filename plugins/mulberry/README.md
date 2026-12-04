@@ -31,7 +31,7 @@ saturation) · **Drive** · **Wobble** · **Diffuse** · **Low Cut / High Cut** 
 **Param A / B** (relabelled per machine) · **Mode** (Single, Dual, Ping-Pong, Pattern) with
 its own knob (Width, Right time or Steps) · **Mix** (pedal law) · **Output** · **Duck** · **Wet**
 · the echo map (the repeats of a click, a beat grid, the Pattern step editor) · **ADVANCED**:
-Groove, Feel, Width, Cross-feed, Pan rule, Wobble rate and shape, Noise, Trails, Duck settings,
+Groove, Feel, Width, Cross-feed, Step Pan, Wobble rate and shape, Noise, Trails, Duck settings,
 BPM, Hold mode. Header: presets (47 factory), Bypass (with trails), A/B, undo/redo, the view
 switch and ⚙ (mix lock, window size). A studio view shows every control at once with exact
 typed values and meters.

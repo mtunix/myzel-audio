@@ -99,7 +99,7 @@ again. **Hold Mode** in the Advanced deck makes the key momentary (held while yo
 | **Pattern** | Up to 16 steps spread evenly over Time, each with its own level and place in the stereo field | **Steps** (1 – 16) |
 
 In Pattern mode, drag the steps' bars in the echo map up or down to set their levels;
-double-click one to reset it to full. **Pan rule** and **Groove** (Advanced) place and swing
+double-click one to reset it to full. **Step Pan** and **Groove** (Advanced) place and swing
 them. With the Loop or Drum machine in Pattern mode, the pattern replaces the heads (the Drum's
 Swell still works).
 
@@ -138,7 +138,7 @@ covered.
 | **Feel** (−30 … +30 ms) | Pushes every echo early or drags it late. When synced, its range is a 1/64 note. Sticks at the beat |
 | **Width** | The stereo spread of the echoes (also on Ⓜ in Single and Ping-Pong) |
 | **X-Feed** (Dual) | How much of each side's feedback goes into the other |
-| **Pan rule** (Pattern) | Where the steps sit: centre, alternate, sweep or scatter, times Width |
+| **Step Pan** (Pattern) | Where the steps sit: centre, alternate, sweep or scatter, times Width |
 | **Rate** (0.25× – 4×) | The machine's own wobble rates. Sticks at 1× |
 | **Shape** | Periodic (capstan, drum, LFO) … random (drift, scrape). 50 % is the machine's own mix |
 | **Noise** | The machine's constant floor. 50 % is its spec; 0 (the default) is silent |
@@ -161,7 +161,8 @@ any time.
   **SYNC**, **TAP** and **HOLD**. A synced time shows the note, with its length under it. In
   Pattern mode, drag the steps in the graph.
 - **Loop**, **Machine**, **Stereo**, **Time** and **Duck** cards with the remaining controls.
-  The Machine card names the machine; A and B show what they do on it.
+  The Machine card names the machine; A and B show what they do on it. **Pan** on the Stereo
+  card is Step Pan.
 - **Output**: input, wet and output meters and the ducker's gain reduction, then Mix, Output
   and Wet only.
 

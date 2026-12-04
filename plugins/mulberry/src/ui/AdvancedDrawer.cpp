@@ -224,7 +224,7 @@ AdvancedDrawer::AdvancedDrawer (MulberryProcessor& p, ValueBubble& bubble)
     // STEREO
     addKnob (cellX (2, 1), params::width, "WIDTH", "Width: how far the echoes spread (Single, Ping-Pong, Pattern pans). 0 is a mono echo.");
     addKnob (cellX (3, 1), params::crossFeed, "X-FEED", "Cross-feed (Dual): how much of each side's feedback goes into the other.");
-    addKnob (cellX (4, 1), params::panRule, "PAN RULE", "Pan rule (Pattern): centre, alternate, sweep or scatter, times Width.", numPanRules);
+    addKnob (cellX (4, 1), params::panRule, "STEP PAN", "Step Pan (Pattern): centre, alternate, sweep or scatter, times Width.", numPanRules);
     group ("STEREO", 2, 4, 1);
 
     // MOTION

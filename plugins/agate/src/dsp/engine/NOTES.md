@@ -945,7 +945,9 @@ layers, samples resident and streaming. *(M1b)* As built (`tests/support/GateDet
 generated in code from a fixed seed rather than committed, run through the processor on all nine
 buses; the 41 targets need two instruments of 24 slots (variants A and B); four passes (Poly, MPE,
 Mono with glide, Legato with glide), the Poly Mode parameter static within a render, since a change
-lands on a block boundary and block plans differ.
+lands on a block boundary and block plans differ. The script draws with libstdc++'s uniform
+distributions written out in the test: the standard leaves their algorithms to the library, and
+libc++ drew another script from the same seed (macOS CI missed every golden by +4 dB).
 
 ### Measured in M1b (2026-12-03, `AgateMeasure`)
 

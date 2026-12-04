@@ -30,8 +30,8 @@ Switching circuits crossfades, so it never clicks.
 
 ## Controls
 
-Keys that switch something on and off (Slam, Weight, Delta, Auto) have a round lamp and stay
-pressed in while on. The circuit keys, which pick one of five, have a bar lamp instead.
+Keys that switch something on and off (Slam, Weight, Delta, Auto) have a round lamp that
+lights while on. The circuit keys, which pick one of five, have a bar lamp instead.
 
 ### Drive section (centre)
 

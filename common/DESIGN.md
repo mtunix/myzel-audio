@@ -100,7 +100,7 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 | `Drawing` | cached layers, the 4-unit grid snap, legends, screws, recesses, grooves, shadows, grain, glow |
 | `PanelArtwork` | the static front panel from a spec (knob scales, wells, grooves, legends) |
 | `Knob` | rotary control: drag/fine/wheel/keys/typed entry, re-bindable, accessibility; takes the mouse down to just above its printed title (`getHitBounds`: the title's centre less 8 px), so the title's row is the panel's |
-| `LampButton` | console key, a select key (LED bar) or a toggle key (round lamp, pressed in while on); square, wide, compact; latching or momentary; Space or Return clicks it; takes the mouse on the key and 4 px around it (`getHitBounds`), not on the rest of its margin (shadow, focus ring) |
+| `LampButton` | console key, a select key (LED bar) or a toggle key (round lamp); square, wide, compact; latching or momentary; Space or Return clicks it; takes the mouse on the key and 4 px around it (`getHitBounds`), not on the rest of its margin (shadow, focus ring) |
 | `ValueBubble` | the value read-out while hovering or dragging (above large knobs) |
 | `HeaderButton`, `PresetDisplay`, `HeaderBar` | the header rail (`HeaderConfig` per plugin) |
 | `InlineDialog` | in-editor prompts (save, rename, delete) |
@@ -112,23 +112,18 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 
 - **Select**, a key that picks one of a set (algorithm, machine, circuit) or runs an action
   (TAP): the thin LED bar, horizontal above the label on `square`, vertical left of it on `wide`
-  and `compact`; the key always raised.
+  and `compact`.
 - **Toggle**, a key bound to an on/off parameter or UI bool (Sync, Freeze, Hold, Duck, Wet,
   Trails, Slam, Weight, …), momentary-capable ones included: a round lamp of 9 px (8 px on keys
-  under 36 px high) in place of the bar. On `square` it sits left of the label and the two are
-  centred together on the label's line (a label too long for the room beside the lamp drops its
-  tracking, then shrinks, keeping 4 px from the edges); on `wide` and `compact` it takes the
-  bar's place. Off, a dark lens (`lensOff`) with its rim (`lensOffRim`) and a faint reflection;
+  under 36 px high) centred where the bar would be: above the label on `square`, left of it on
+  `wide` and `compact`. Off, a dark lens (`lensOff`) with its rim (`lensOffRim`) and a faint reflection;
   on, `accent` with an `accentCore` centre and a glow on the face, fading with the LED level
-  (80 ms) and dimmed to 28 % like the bar. While on, the key is pressed in: no drop shadow, a
-  darker top, an inner shadow from the top left, a faint lit lower-right edge, 1 px lower.
-  Screen readers get a toggle button that reports its state and JUCE's value, On or Off
+  (80 ms) and dimmed to 28 % like the bar. Only the lamp shows the state: the key face is the
+  same raised cap as a select key's, on or off. Screen readers get a toggle button that reports its state and JUCE's value, On or Off
   (`ToggleAccessibility`; press and toggle both click, so a momentary key still toggles). Space
   switches it, as Return does.
 
-The key face is a cached layer per state: the raised face, and the pressed face of a toggle key
-that is on. The lamp and the label are drawn per frame; the face switches with the toggle state,
-the lamp fades.
+The key face is one cached layer; the lamp and the label are drawn per frame, and the lamp fades.
 
 The header is the same in every plugin, and the editor shows one header over both views: name
 and version, preset browser (SAVE appears in the field with unsaved changes), Bypass, A/B,

@@ -97,7 +97,7 @@ Mulberry's additions:
 - **Machine keys** are a radio group; a change is one undo step.
 - **Key roles** (`common/DESIGN.md`): the machine keys and TAP (an action) are select keys with
   the LED bar; SYNC, HOLD (also momentary), DUCK, WET and the deck's TRAILS are toggle keys, a
-  round leaf-green lamp left of the label and pressed in while on.
+  round leaf-green lamp in the bar's place.
 - **Pattern steps** are edited in the echo map: drag a step's bar up or down (one gesture per
   drag), double-click resets it to 100 %.
 - **The padlock after MIX** (both views, the editor's `LockBadge`): the mix lock (Mix and Wet),

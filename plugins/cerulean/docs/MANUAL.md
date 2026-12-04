@@ -47,7 +47,7 @@ legends and readouts change to say what they do now.
 ## Controls
 
 Keys that switch something on and off (Freeze, Duck, Wet, the Sync keys, and Layer and Trails in
-the Advanced deck) have a round lamp and stay pressed in while on. The algorithm keys, which pick
+the Advanced deck) have a round lamp that lights while on. The algorithm keys, which pick
 one of ten, have a bar lamp instead.
 
 ### Decay and Freeze (centre)

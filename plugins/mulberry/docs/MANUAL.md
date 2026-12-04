@@ -48,7 +48,7 @@ floor (hiss, clock noise) by **Noise** in the Advanced deck. Both default to the
 ## Controls
 
 Keys that switch something on and off (SYNC, HOLD, DUCK, WET, and Trails in the Advanced deck)
-have a round lamp and stay pressed in while on. The machine keys, which pick one of seven, and
+have a round lamp that lights while on. The machine keys, which pick one of seven, and
 TAP have a bar lamp instead.
 
 ### Time (centre)

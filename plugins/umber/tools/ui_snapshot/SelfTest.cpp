@@ -99,6 +99,38 @@ int runUiSelfTest (const ScratchSession& scratch)
             check (drive->getTitle() == "Drive", "Drive is announced as Drive");
             check (indexIn (focusOrder(), sideDrive) == (int) focusOrder().size(), "and Side Drive is out of the focus order");
 
+            // Column by column: the left block, the centre, the right column, each in reading order.
+            auto expectedOrder = [&panel, drive, sideDrive] (bool ms)
+            {
+                auto key = [&panel] (const juce::String& title) -> juce::Component*
+                {
+                    for (auto* c : panel.getChildren())
+                        if (dynamic_cast<juce::Button*> (c) != nullptr && c->getTitle() == title)
+                            return c;
+
+                    return nullptr;
+                };
+
+                std::vector<juce::Component*> order { panel.findKnob (params::stereoMode), panel.findKnob (params::emphasis), panel.findKnob (params::bias),
+                                                      panel.findKnob (params::lowCut), panel.findKnob (params::highCut), panel.findKnob (params::tone),
+                                                      key ("WEIGHT"), drive };
+                if (ms)
+                    order.push_back (sideDrive);
+
+                order.push_back (&panel.getSlamKey());
+
+                for (const auto& name : params::modelNames())
+                    order.push_back (key (name + " model"));
+
+                for (auto* c : std::initializer_list<juce::Component*> { &panel.getMeter(), panel.findKnob (params::mix), panel.findKnob (params::output),
+                                                                         key ("DELTA"), key ("AUTO") })
+                    order.push_back (c);
+
+                return order;
+            };
+
+            check (focusOrder() == expectedOrder (false), "focus runs column by column: left block and WEIGHT, Drive and SLAM and the circuits, meter to AUTO");
+
             setParam (processor, params::stereoMode, 2.0f);
             const auto c = stereo->getLocalBounds().toFloat().getCentre();
             juce::MouseWheelDetails wheel { 0.0f, 0.1f, false, false, false };
@@ -116,8 +148,9 @@ int runUiSelfTest (const ScratchSession& scratch)
             check (drive->getTooltip().contains ("drives the sides too"), "MID's tooltip says it drives the sides too");
 
             const auto order = focusOrder();
-            check (indexIn (order, drive) + 1 == indexIn (order, sideDrive) && indexIn (order, sideDrive) < indexIn (order, &panel.getSlamKey())
-                       && indexIn (order, &panel.getSlamKey()) < (int) order.size(), "focus order MID -> SIDE -> SLAM");
+            check (indexIn (order, drive) + 1 == indexIn (order, sideDrive) && indexIn (order, sideDrive) + 1 == indexIn (order, &panel.getSlamKey())
+                       && indexIn (order, &panel.getSlamKey()) < (int) order.size(), "focus order MID -> SIDE -> SLAM, in a row");
+            check (order == expectedOrder (true), "and the rest of the order as outside M/S");
 
             check (panel.isCrossfading(), "the centre crossfades to the new layout");
             frames (*editor, 13);

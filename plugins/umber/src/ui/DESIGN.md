@@ -20,7 +20,7 @@ Nothing on it is decorative. There is no logo, no emblem and no glow effect.
   keys pick one: a thin LED bar above the label, a dark slot when off, amber with a little light
   on the cap when on. SLAM (wide), WEIGHT, DELTA and AUTO turn something on and off: toggle keys
   with a round lamp in the bar's place (above the label, left of it on SLAM), a dark lens off,
-  amber on.
+  amber on. Lamp and label sit centred on the key as a group.
 - **Name:** "UMBER" set plainly in the header, small, tracked caps. No mark, no effects.
 - **Meter:** a classic cream VU face, the one light surface on the dark brown panel.
 
@@ -52,7 +52,8 @@ All tokens live in `Theme.h`:
   Inter Display Black (the VU legend only). They are shared through `SharedResourcePointer`.
 
 Type: legends are SemiBold caps, 12 px, with +0.14 tracking. Scale numerals are 9.5 px (small
-knobs), 12.5 px (Drive) or 11 px (MID and SIDE in M/S). Key labels are 10.5 px. The Drive title is 14 px with +0.30 tracking.
+knobs), 12.5 px (Drive) or 11 px (MID and SIDE in M/S). Key labels are 10.5 px on every square key,
+WEIGHT included (40 px of ink in the 54 px label box; CLASS A takes 43); SLAM's is 13 px. The Drive title is 14 px with +0.30 tracking.
 The header name is 12.5 px with +0.26 tracking. Values and menus use Medium 12.5–15 px.
 
 ## Layout grid (base 1088 × 580)
@@ -103,6 +104,11 @@ The header name is 12.5 px with +0.26 tracking. Values and menus use Medium 12.5
   ![The centre in M/S](../../docs/screenshots/14-ms.png)
 - Each toggle key sits directly under the knob it modifies: Weight under Low Cut, Delta under
   Mix, Auto under Output. All keys share one rail baseline.
+- Inside the 58 × 58 keys the LED (bar or lamp) is centred 19.5 below the key's top and the label
+  41 (`look.keyLedY`, `keyLabelY`). On a toggle key the lamp, rim included, and the label's caps
+  are centred as a group, 14 above and below, and the lamp lands on whole pixels at 100 % and 200 %;
+  a circuit key's thinner bar leaves its group 1.5 lower. SLAM's lamp and label sit on the key's
+  centre line.
 - Stereo is a 4-position rotary switch (`KnobStyle::steps`): L/R, MID, SIDE, M/S, in the order
   of the parameter's indices (M/S was appended, so stored sessions keep their positions). Drag
   snaps, and the wheel and arrow keys move one position at a time.
@@ -134,8 +140,10 @@ The header name is 12.5 px with +0.26 tracking. Values and menus use Medium 12.5
   (toggle or radio role) with titles. The meter is a button ("switch Output/Drive"). Drive is
   announced as "Drive", in M/S as "Mid drive"; SIDE as "Side drive", with its tooltip as the
   description.
-- Focus follows the layout (top to bottom, left to right). In M/S, MID is directly followed by
-  SIDE, and SIDE comes before SLAM.
+- Focus runs column by column, each in reading order (explicit, `MainPanel`): Stereo, Emphasis,
+  Bias, Low Cut, High Cut, Tone, Weight; Drive, Slam, the five circuits; the meter, Mix (then
+  the padlock), Output, Delta, Auto. Slam directly follows Drive; in M/S it is MID, SIDE, SLAM.
+  The order is the same in both layouts, and screen readers follow it too.
 - Tooltips (0.9 s delay) explain each control and model, the same text in both views
   (`Texts.h`). SIDE's says it is an offset from Drive in dB (0 drives Side as hard as Mid); in
   M/S, MID's says it drives the sides too, through that offset.
@@ -240,8 +248,10 @@ value and accepts typed values; nothing is hidden.
 - In Stereo M/S the Drive card's headline splits as the panel's centre does: MID (Drive) and,
   40 to its right, SIDE (Side Drive, the offset in dB, `studio::sideHero()`). Outside M/S, SIDE
   is hidden and the head reads DRIVE, as before M/S existed. The switch follows Stereo on the
-  next frame, waits like the panel's while Drive or Side Drive is being edited or typed, and needs no
-  fade: only a label changes and one value appears. The view opens in its final state (head
+  next frame, waits like the panel's while Drive or Side Drive is being edited or typed, and is
+  instant, as the studio view's other changes of meaning are (the circuit note on a new circuit,
+  Weight's greying): only a label changes and one value appears. The panel crossfades because its
+  whole centre is redrawn; the studio view relabels without fades. The view opens in its final state (head
   and Weight's greying are set in the constructor).
 - Weight is a small key at the end of the Low Cut bar, greyed out while Low Cut is off.
 - The meters show the input, the level hitting the circuit (after Drive and Slam) and the
@@ -281,7 +291,7 @@ text fields), `ViewMode`, and for the two views `PluginEditor`, `EditorControlle
 ```
 cmake --build build-ui --target UmberUiSnapshot
 xvfb-run -a -s "-screen 0 3000x2000x24" build-ui/plugins/umber/tools/UmberUiSnapshot_artefacts/Release/UmberUiSnapshot plugins/umber/docs/screenshots
-… UmberUiSnapshot --selftest              # drag/fine/reset/wheel/detent/a11y/undo/presets/A-B/mix lock/scale/studio view/M/S layout checks
+… UmberUiSnapshot --selftest              # drag/fine/reset/wheel/detent/a11y/undo/presets/A-B/mix lock/scale/focus order/studio view/M/S layout checks
 … UmberUiSnapshot --leakcheck             # open/close the editor 8× (use a Debug build for the leak detector)
 ```
 

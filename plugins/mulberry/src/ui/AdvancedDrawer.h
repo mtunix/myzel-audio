@@ -23,7 +23,7 @@ namespace mulberry::ui
 
     One row of small knobs and a key in labelled groups, each with its value printed underneath:
 
-        TIME: Groove, Feel | STEREO: Width, Cross-feed, Pan rule | MOTION: Wobble rate, shape |
+        TIME: Groove, Feel | STEREO: Width, Cross-feed, Step Pan | MOTION: Wobble rate, shape |
         MACHINE: Noise, Trails | DUCK: Amount, Threshold, Release | TEMPO: BPM | HOLD: Mode
 
     Sync, Tap and Hold are on the panel itself (under Time).

@@ -355,7 +355,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     percent (crossFeed, "Cross-feed", 0.0f);
     layout.add (std::make_unique<AudioParameterChoice> (
-        pid (panRule), "Pan Rule", panRuleNames(), static_cast<int> (PanRule::alternate)));
+        pid (panRule), "Step Pan", panRuleNames(), static_cast<int> (PanRule::alternate)));
 
     {
         NormalisableRange<float> range { wobbleRateMin, wobbleRateMax };

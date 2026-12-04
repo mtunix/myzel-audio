@@ -28,7 +28,7 @@ is the sky:
 - **Keys:** dark slate console keys in deep navy recessed wells, in the kit's two roles
   (`common/DESIGN.md`). The algorithm keys pick one of ten: a thin LED bar, a dark slot when off,
   ice blue with a little light on the cap when on. Every on/off key is a toggle key: a round
-  lamp (dark lens off, ice blue on) and pressed in while on. Toggle keys: FREEZE (wide; also
+  lamp in the bar's place (dark lens off, ice blue on). Toggle keys: FREEZE (wide; also
   momentary), DUCK, WET, the two compact SYNC keys (Pre-delay, Echo), and the deck's LAYER and
   TRAILS.
 - **Header:** the family's dark rail, tinted navy. "CERULEAN" set plainly, small, tracked caps,

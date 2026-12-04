@@ -7,12 +7,10 @@ namespace myzel::ui
 
 /**
     A console-style key with a lamp in the accent colour. A select key (one of a set, or an
-    action) has a thin LED bar; a toggle key (on and off) has a round lamp and is pressed in
-    while on.
+    action) has a thin LED bar; a toggle key (on and off) has a round lamp in the bar's place.
 
     The lamp fades towards the toggle state (~80 ms) when tick() is called by the editor's
-    frame clock. The key face is cached (raised, and pressed for a toggle key); only the lamp
-    and the label are drawn per frame.
+    frame clock. The key face is cached; only the lamp and the label are drawn per frame.
 */
 class LampButton final : public juce::Button
 {
@@ -28,8 +26,7 @@ public:
     enum class Role
     {
         select,     // picks one of a set, or an action: the LED bar
-        toggle      // turns something on and off: a round lamp left of the label (square) or in the bar's
-                    // place (wide, compact), and the key stays pressed in while on
+        toggle      // turns something on and off: a round lamp in the bar's place
     };
 
     LampButton (const juce::String& label, Shape shape, Role role = Role::select);
@@ -78,7 +75,7 @@ public:
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
 private:
-    void renderKey (juce::Graphics& g, juce::Rectangle<float> key, bool pressedIn) const;
+    void renderKey (juce::Graphics& g, juce::Rectangle<float> key) const;
     void drawLed (juce::Graphics& g, juce::Rectangle<float> key, const juce::Path& face, float lit) const;
     void drawLamp (juce::Graphics& g, juce::Rectangle<float> lamp, const juce::Path& face, float lit) const;
     juce::Font labelFont (juce::Rectangle<float> key) const;
@@ -97,7 +94,7 @@ private:
     float level = 0.0f;      // smoothed LED level 0..1
     float shownLevel = -1.0f;
 
-    drawing::CachedLayer keyLayer, pressedLayer;   // raised; pressed in (a toggle key while on)
+    drawing::CachedLayer keyLayer;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LampButton)
 };

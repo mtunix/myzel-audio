@@ -5,6 +5,11 @@ and AU on macOS. One installer per system, unsigned (see [Installing](#installin
 
 Website: [mtunix.github.io/myzel-audio](https://mtunix.github.io/myzel-audio/).
 
+**Everything here is in beta.** Until a plugin reaches version 1.0, nothing is guaranteed: its
+parameters, presets and sound may change or be renamed from one release to the next, and a saved
+session or its automation may not come back the same. Don't rely on them in projects you need to
+reopen exactly.
+
 | | |
 |---|---|
 | [![Cerulean](plugins/cerulean/docs/screenshots/01-default.png)](plugins/cerulean) | **[Cerulean Reverb](plugins/cerulean)**: a creative reverb. Ten algorithms, from honest rooms and plates to huge modulated clouds, shimmering halos, swells, blooms, voices and tape echoes. [Manual](plugins/cerulean/docs/MANUAL.md) |

@@ -601,7 +601,7 @@ namespace
         return { held, timeTo (r, starts[2], fraction * held, false, o.rate) };
     }
 
-    /** The history row: full release (to 10 %) after 0.5 s and after 10 s at 10 dB, Auto on, against the transcription; their ratio ≥ 2. */
+    /** The history row: full release (to 10 %) after 0.5 s and after 10 s at 10 dB, Auto on, against the transcription; their ratio ≥ 2 from Ratio 2.5, reported below. */
     std::vector<Row> optoHistoryRows (const Options& o, double ratio, double releaseMs)
     {
         auto s = measurementBase (Model::opto);
@@ -628,9 +628,15 @@ namespace
             rows.push_back (timeRow ("ballistics", group, format ("after %g s at 10 dB: full release (to 10 %%)", holds[k]), release, expected, o.rate,
                                      format ("held %.3f dB", held) + m0));
         }
-        rows.push_back (gated ("ballistics", group, "full release after 10 s / after 0.5 s (\"depending upon the amount of previous reduction\")",
-                               measured[1] / measured[0], optoRef::historyRatioFloor, optoRef::historyRatioFloor, std::numeric_limits<double>::infinity(), "x",
-                               format ("the transcription's %.3f x", optoRef::fullReleaseS (ref, 10.0) / optoRef::fullReleaseS (ref, 0.5))));
+        const auto item = std::string ("full release after 10 s / after 0.5 s (\"depending upon the amount of previous reduction\")");
+        const auto note = format ("the transcription's %.3f x", optoRef::fullReleaseS (ref, 10.0) / optoRef::fullReleaseS (ref, 0.5));
+        if (ratio < optoRef::historyGatedFromRatio)
+            rows.push_back (reported ("ballistics", group, item, measured[1] / measured[0], optoRef::historyRatioFloor, "x",
+                                      note + format ("; reported: gated from R %g, deep light at a low ratio charges the memory even in 0.5 s",
+                                                     optoRef::historyGatedFromRatio)));
+        else
+            rows.push_back (gated ("ballistics", group, item, measured[1] / measured[0], optoRef::historyRatioFloor, optoRef::historyRatioFloor,
+                                   std::numeric_limits<double>::infinity(), "x", note));
         return rows;
     }
 
@@ -939,7 +945,7 @@ std::vector<Job> kit::modelBallisticsJobs (const Options& o, Model model)
             break;
 
         case Model::opto:
-            for (const auto ratio : o.quick ? std::vector<double> { 4.0 } : std::vector<double> { 2.0, 4.0, 10.0, 20.0 })
+            for (const auto ratio : o.quick ? std::vector<double> { 4.0 } : std::vector<double> { 2.0, 2.5, 4.0, 10.0, 20.0 })
                 for (const auto release : o.quick ? std::vector<double> { 60.0 } : std::vector<double> { 30.0, 60.0, 150.0, 500.0, 1000.0 })
                     jobs.push_back ([&o, ratio, release] { return optoHistoryRows (o, ratio, release); });
             jobs.push_back ([&o] { return std::vector<Row> { optoDepthRow (o) }; });

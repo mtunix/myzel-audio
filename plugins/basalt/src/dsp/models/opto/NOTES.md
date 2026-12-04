@@ -262,7 +262,7 @@ knob); the memory's charging time stays 3 s at every Release.
 | Static curve | 1 kHz sine and the carrier (its level on the mean-square reading, 3.01 dB above its amplitude; core *Conventions*), T − 20 … T + 30 dB in 1 dB steps, T −60, −30, −10, R 1.5, 2, 4, 10, 20, ∞, Knee 0, 6, 24, Range 40 and 10, Attack 50 ms, Release 1 s, Auto off: steady reduction within ±0.25 dB of r_s. 100 Hz reported (the 5 ms light ripples at 200 Hz) |
 | Ballistics, attack | carrier, silence → 10 dB, Knee 0 and 6, R 2, 4, 20: 63 % time = Attack ±10 % for Attack 2, 5, 10, 30, 100, 300 ms; below 2 ms it reads 2 ms ±10 % |
 | Ballistics, release | Auto off, 10 dB then silence: t50 = Release ±10 % for Release 30, 60, 150 ms, 0.5, 2, 5 s, at R 2, 4, 20 and Knee 0, 6, 24 |
-| Ballistics, history (`PLAN.md`'s Opto row) | Auto on, R 4, Knee 6, Release 60 ms: full release (to 10 %) after 0.5 s and after 10 s at 10 dB within ±10 % of `BasaltMeasure`'s double-precision transcription of these equations (with the Δ correction) on the same stimulus, and their ratio ≥ 2 at every Release 30 ms … 1 s and R 2 … 20. M0's 0.55 s and 2.31 s (a variant without Δ, levels fed at a 2 kHz control rate) are the expected values, reported beside the measurement, not targets |
+| Ballistics, history (`PLAN.md`'s Opto row) | Auto on, R 4, Knee 6, Release 60 ms: full release (to 10 %) after 0.5 s and after 10 s at 10 dB within ±10 % of `BasaltMeasure`'s double-precision transcription of these equations (with the Δ correction) on the same stimulus, and their ratio ≥ 2 at every Release 30 ms … 1 s and R 2.5 … 20; at R 2 the ratio is reported (deep light charges the memory even in 0.5 s; `PLAN.md`, Settled 79). M0's 0.55 s and 2.31 s (a variant without Δ, levels fed at a 2 kHz control rate) are the expected values, reported beside the measurement, not targets |
 | Ballistics, depth | Auto off, Release 60 ms, R 4, Knee 6: t50 after 20 dB / t50 after 10 dB within ±10 % of the transcription's ratio (expected about 1.84, the log law, simulated before the Δ correction) |
 | Distortion | reported: THD+N of a 1 kHz sine at 6 dB reduction, Attack 2, 10, 50 ms, Release 60 ms, 0.5 s |
 | Clicks | the core's list; Ratio and Knee jumps re-solve τ_on and τ_ff without moving F or S |
@@ -338,7 +338,7 @@ the transcription is `tests/models/opto/Reference.h`, written from this file:
 | Depth, Auto off, Release 60 ms, R 4, Knee 6 | t50 60.29 ms after 10 dB, 110.58 ms after 20 dB: **1.834**, the transcription's 1.834 (M0 1.838 without Δ) | *depth slows the release …* |
 | History, Auto on, R 4, Knee 6, Release 60 ms | full release **0.550 s** after 0.5 s and **2.313 s** after 10 s (× 4.21); transcription 0.550 / 2.313 s; M0 expected 0.55 / 2.31 s | *the cell's memory lengthens …* |
 | History ratio, Release 30 ms … 1 s | R 2.5: 2.37 … 2.41; R 3: 2.92 … 2.98; R 4: 4.13 … 4.30; R 10: 9.08 … 9.55; R 20: 9.12 … 9.75; each within 10⁻³ of the transcription | same |
-| **History ratio at R 2 (the gate's ≥ 2, not met)** | **1.86 … 1.88** at every Release, engine and transcription alike: 10 dB at 2:1 and Knee 6 takes 20 dB of light over Threshold, so 0.5 s already charges the memory to 3.4 dB and the full release after it is 2.0 s at Release 60 ms. Knee 0 misses up to R 4 (1.40 at R 2, 1.87 at R 4); Knee 24 passes everywhere (4.3 … 10.2) | *at Ratio 2 the memory's history ratio stays under 2* (`[!shouldfail]`) |
+| **History ratio at R 2 (reported; the gate runs from R 2.5)** | **1.86 … 1.88** at every Release, engine and transcription alike: 10 dB at 2:1 and Knee 6 takes 20 dB of light over Threshold, so 0.5 s already charges the memory to 3.4 dB and the full release after it is 2.0 s at Release 60 ms. Knee 0 stays under 2 up to R 4 (1.40 at R 2, 1.87 at R 4); Knee 24 is over it everywhere (4.3 … 10.2) | *at Ratio 2 the memory's history ratio is reported …* |
 | Auto table (R 4, Knee 6, Release 60 ms; M0 without Δ) | t50 63.0 / 93.8 / 150.3 / 1685.8 ms, full 0.550 / 2.313 / 3.596 / 5.359 s for 10 dB 0.5 s / 10 dB 10 s / 20 dB 0.5 s / 20 dB 10 s (M0: 67.0 / 99.4 / 159 / 1690 ms, 0.55 / 2.31 / 3.60 / 5.36 s; the t50s 4 ms shorter by Δ, as M0 said) | *the release table of NOTES' Auto release* |
 | Bigger steps attack faster (R 4, Knee 6) | Attack 10 ms: 16.1 / 10.0 / 4.30 / 2.05 ms for 5 / 10 / 20 / 30 dB; Attack 100 ms: 205 / 100 / 26.3 / 9.4 ms | *bigger steps attack faster, reported* |
 | Identity: Ratio 1, Range 0, a key 0.25 dB (sine) or 0.01 dB (carrier) under T − 6w, linked, look-ahead 5 ms, Auto on and off | exactly 0 every sample, gain exactly 1 | *idle is exactly 0* |
@@ -366,7 +366,8 @@ the transcription is `tests/models/opto/Reference.h`, written from this file:
   below the level), `expectedAttackMs` (Attack floored at 2 ms), `expectedReleaseMs` (Release
   floored at Δ + 1 ms, as t50), `releaseAfterHold`, `fullReleaseS` and `depthRatio` (the history
   and depth rows on the transcription's cell, τ_on from `solveAttackConstantMs` or the engine's
-  table), `historyRatioFloor` with M0's expected values, and `stepSettleS`.
+  table), `historyRatioFloor` and `historyGatedFromRatio` (the ratio gated from 2.5) with M0's
+  expected values, and `stepSettleS`.
 
 ## Through the processor (M2)
 
@@ -379,8 +380,11 @@ the transcription is `tests/models/opto/Reference.h`, written from this file:
 - **Ballistics:** attack 0.991–1.000 × max(Attack, 2 ms) over R 2, 4, 20 × Knee 0, 6, held eight
   τ_on so D_final has settled; release t50 1.000–1.080 × the expectation (Knee 24, R 2, 30 ms the
   worst, as predicted); history equal to the transcription (R 4, Release 60 ms: 0.550 and 2.313 s,
-  × 4.21); depth 1.834 against 1.834. **The history ratio fails at Ratio 2** (1.863–1.880 over
-  Release 30 ms … 1 s, ≥ 2 gated), equal to the transcription; proposed change 10 stands.
+  × 4.21); depth 1.834 against 1.834. **The history ratio failed at Ratio 2** (1.863–1.880 over
+  Release 30 ms … 1 s, ≥ 2 gated), equal to the transcription. Since 2026-12-04 (proposed change 10
+  applied) Ratio 2 is reported (1.863–1.880) and the gate runs from Ratio 2.5 (`BasaltMeasure
+  ballistics --model opto`, R 2.5, 4, 10, 20): 2.370–9.751, the lowest 2.370 at R 2.5, Release
+  30 ms; every row passes.
 - **Clicks:** every model switch (−77.1 dB) and no-swell row pass; Key Bell Gain at Attack 10 ms
   reads −59.98 dB against −60 (a 36 dB key jump through τ_on), the one failing row with Live's.
 - **Stereo:** Link blends the levels before the cells, so Link 50 % puts the quiet channel's cell
@@ -415,11 +419,11 @@ the transcription is `tests/models/opto/Reference.h`, written from this file:
    curves (Fig. 7)".
 9. **(M2) *The reference behaviour*, Opto row, attack:** "the light's constant shortens to
    1.5 × Attack below 10/3 ms, so the 2 ms floor holds at every Ratio and Knee".
-10. **(M2) *Measurement and quality gates*, Ballistics, Opto:** the history ratio ≥ 2 holds from
-    Ratio 2.5 at Knee 6 (2.37 … 9.75 measured) but not at Ratio 2 (1.86 … 1.88), by the specified
-    equations themselves. To decide: accept it (deep light at low ratios charges the memory even
-    in half a second: the "how bright" half of the manual's dependence) and gate from 2.5, or
-    change the memory's law. Not decided here; the gate stands and the row is recorded as failing.
+10. **(M2) *Measurement and quality gates*, Ballistics, Opto** (applied 2026-12-04, #3; Settled
+    79): the history ratio ≥ 2 holds from Ratio 2.5 at Knee 6 (2.37 … 9.75 measured) but not at
+    Ratio 2 (1.86 … 1.88), by the specified equations themselves. Decided: accept it (deep light at
+    low ratios charges the memory even in half a second: the "how bright" half of the manual's
+    dependence), gate from Ratio 2.5 and report Ratio 2; the memory's law stays.
 
 ## Not verified
 

@@ -167,7 +167,7 @@ namespace
         v.lfo[3].rateHz = 1.3f;
         v.lfo[0].delay = 0.05f;
         v.lfo[0].fade = 0.1f;
-        v.keySwitch = engine::KeySwitchRange { 12, 13, 12 };
+        v.keySwitch = engine::KeySwitchRange { 12, 13, 12, {} };
 
         // Layers: two velocity layers with a crossfade, looped.
         auto& layers = in.groups[0];

@@ -506,7 +506,7 @@ TEST_CASE ("Legato: a key switch mid-line hands over to the group it selects, ne
 {
     // Review M1b: group 0 still has a zone on the new key but no longer selects; group 1's zone takes the line.
     Instrument i;
-    i.voice.keySwitch = KeySwitchRange { 24, 25, 24 };
+    i.voice.keySwitch = KeySwitchRange { 24, 25, 24, {} };
     i.groups.push_back (makeGroup ({ makeZone (36, 61), makeZone (62, 96) }));
     i.groups.push_back (makeGroup ({ makeZone (62, 96) }));
     i.groups[0].rules.keySwitch = KeySwitchRule { 24, 24, KeySwitchMode::last };
@@ -526,7 +526,7 @@ TEST_CASE ("Legato: a key switch mid-line hands over to the group it selects, ne
 TEST_CASE ("Legato: a move no selected group can take keeps the line on its voice", "[mono]")
 {
     Instrument i;
-    i.voice.keySwitch = KeySwitchRange { 24, 25, 24 };
+    i.voice.keySwitch = KeySwitchRange { 24, 25, 24, {} };
     i.groups.push_back (makeGroup ({ makeZone (36, 61) }));
     i.groups[0].rules.keySwitch = KeySwitchRule { 24, 24, KeySwitchMode::last };
     Rig rig;
@@ -601,7 +601,7 @@ TEST_CASE ("Note choke: a choked note with no note-off counts as up", "[choke][e
 TEST_CASE ("Note end: a key-switch note and a note-on with nothing to play end at their note-off", "[expression]")
 {
     Instrument i;
-    i.voice.keySwitch = KeySwitchRange { 24, 25, 24 };
+    i.voice.keySwitch = KeySwitchRange { 24, 25, 24, {} };
     i.groups.push_back (makeGroup ({ makeZone (36, 96) }));
     Rig rig;
     rig.load (i);

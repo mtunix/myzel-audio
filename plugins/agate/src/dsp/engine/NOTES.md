@@ -90,7 +90,8 @@ model; the audio thread sees only an immutable **engine snapshot** built from it
 | `glideMode` | enum time, rate | | time | *Mono, legato, glide* |
 | `velocityCurve` | preset or breakpoints | | `square` | *Envelopes*, velocity |
 | `keySwitchLo`, `keySwitchHi` | int | 0…127, or none | none | keys that act as switches and never sound |
-| `keySwitchDefault` | int | in the range | `keySwitchLo` | the switch in force after loading |
+| `keySwitchDefault` | int | in the range | `keySwitchLo` | the switch in force after loading when none is latched |
+| `keySwitchLatched` | int | in the range, or none | none | the switch latched (mode *last*) when the instrument was saved; in force after loading instead of `keySwitchDefault` (*Implementation*, *The latch across loads*) |
 | `bendUp`, `bendDown` | int st | 0…96 | 2, 2 | channel bend |
 | `mpe` | enum off, lower, upper, both | | off | *Expression*; an incoming RPN 6 overrides it for the session |
 | `mpeBend` | int st | 0…96 | 48 | member-channel bend range |
@@ -257,7 +258,7 @@ All optional, all combinable (AND), evaluated at the note-on (release groups: at
 
 | Rule | Fields | Passes when |
 |---|---|---|
-| Key switch | `lo`, `hi` 0…127; `mode` last, down, up, previous | last: the last key-switch key pressed is in [lo, hi] (it latches; `keySwitchDefault` until one is pressed; saved with the instrument). Down: a key in [lo, hi] is held now. Up: none is. Previous: the previous note-on's key is in [lo, hi]. The four are SFZ's `sw_last`, `sw_down`, `sw_up`, `sw_previous` |
+| Key switch | `lo`, `hi` 0…127; `mode` last, down, up, previous | last: the last key-switch key pressed is in [lo, hi] (it latches; saved with the instrument as `keySwitchLatched`; until one is pressed, the saved one, else `keySwitchDefault`). Down: a key in [lo, hi] is held now. Up: none is. Previous: the previous note-on's key is in [lo, hi]. The four are SFZ's `sw_last`, `sw_down`, `sw_up`, `sw_previous` |
 | CC range | `cc` 0…127, `lo`, `hi` 0…127; up to 4 per group | the CC's current value (7-bit) is in [lo, hi] |
 | Articulation | `lo`, `hi` 0…127 | the note's articulation ID is in [lo, hi]. The ID is the per-note articulation the processor delivers (`../../plugin/NOTES.md`), else the value of `articulationCc` at the note-on, else 0 |
 | MIDI channel | `lo`, `hi` 1…16 | the note's channel is in [lo, hi]. With MPE on, a member channel counts as its zone's master channel (1 lower, 16 upper): member channels carry allocation, not meaning (inference) |
@@ -1064,6 +1065,17 @@ throughout, each with the alternative not taken.
   hashed only the names) resets their counters; zone counters move to their group's new index by
   handle, without allocating (a spare table swapped in). A key-switch range edit resets the latched
   switch to the new default; other edits keep both.
+- **The latch across loads.** The publisher stamps each snapshot with a key-switch epoch
+  (`EngineSnapshot::keySwitchEpoch`); the instrument host starts a new one for every load (session,
+  file) and every edit of the key-switch keys. A swap to a new epoch latches the snapshot's
+  `keySwitchLatched` (else its default); within an epoch the rule above holds. `reset()` returns to
+  the switch the last load or key-switch edit set, not to `keySwitchDefault`: hosts reset after
+  restoring a session (prepare, a transport stop), and the saved articulation must survive it. The
+  engine publishes the latch with its epoch in one atomic (`EngineTelemetry::keySwitch`) at each
+  change; a save reads it there (`../../plugin/NOTES.md`, *State*). Rejected: a message-thread
+  write into the engine's latch (it races the audio thread's key switches and the snapshot swap),
+  and comparing the latch field alone at the swap (restoring the same session twice would keep a
+  latch pressed in between).
 - **Legato's hand-over** (*Mono, legato, glide*): the selection's first pass hands each voice to a
   zone of its own group; zones the key selects whose group has no voice wait, and a second pass
   gives them the voices nothing took. A voice taken by nobody stays on the line unless a voice
@@ -1074,8 +1086,8 @@ throughout, each with the alternative not taken.
 - **Not prepared, or no Main bus:** the block is silent and the clock does not move, so the grid
   stays absolute when processing resumes.
 
-Not built in part a: the Flex voices' own cap (M2), the latched key switch in the saved state,
-an end-to-end run with the real player, voice DSP and stream (the processor's integration).
+Not built in part a: the Flex voices' own cap (M2), an end-to-end run with the real player, voice
+DSP and stream (the processor's integration).
 
 **The instrument data model** (`Instrument.h`, `InstrumentModel.{h,cpp}`) was built in M1 part a
 with the `.agate` document and builds with it (`AgateTests_formats`, `../../formats/NOTES.md`,
@@ -1103,7 +1115,7 @@ folder), `AgateTests_player`, `AgateTests_stream`, and `AgateTests` (processor, 
 | Tag | Unit tests in `AgateTests_engine` |
 |---|---|
 | `[model]` | document IDs stable across save and load; merge and paste re-draw colliding IDs; run-time handles never reused (these in `AgateTests_formats`, which builds `Instrument*.cpp`); snapshot build (per-key tables, handle maps) |
-| `[snapshot]` | swap at block start; the draining list holds an old snapshot while a voice uses it and releases it after; a full list defers the swap; the latest pending wins; *Edits during playback* rows (level edit glides, sample replace kills, delete kills) |
+| `[snapshot]` | swap at block start; the draining list holds an old snapshot while a voice uses it and releases it after; a full list defers the swap; the latest pending wins; *Edits during playback* rows (level edit glides, sample replace kills, delete kills); a key-switch edit takes the new default, a new key-switch epoch the saved latch, and `reset()` returns to it |
 | `[select]` | each rule alone and combined; key switch last, down, up, previous, the default switch; key-switch keys play nothing; CC range edges; articulation from CC and from the note; channel range with MPE; bend range; tempo range; legato only, first only |
 | `[roundrobin]` | chain cycle per (chain, key), shared positions play together, a chain no group reaches does not advance; random never repeats for length ≥ 2 and covers all positions (χ² over 10 000 draws); zone round robin per (group, key); random ranges share one draw; sequences reproducible from the seed |
 | `[crossfade]` | complementary pairs sum to 1 (linear), power 1 (equal power) on every overlap key; linear dB curve; CC source starts every layer and follows the CC |

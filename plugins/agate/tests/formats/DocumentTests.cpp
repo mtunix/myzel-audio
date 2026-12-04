@@ -359,6 +359,38 @@ TEST_CASE ("Document: the spellings of nullable and special values", "[formats][
     CHECK (resaveIsStable (r));
 }
 
+TEST_CASE ("Document: the latched key switch is written when set; an older document loads with the default in force", "[formats][document]")
+{
+    // A document from before the field: the default is in force after loading, and nothing is added on a save.
+    const auto older = read (document ("\"voice\": { \"keySwitch\": { \"lo\": 24, \"hi\": 35, \"default\": 26 } }"));
+    REQUIRE (older.result.wasOk());
+    CHECK (older.report.items.empty());
+    REQUIRE (older.instrument.voice.keySwitch.has_value());
+    CHECK_FALSE (older.instrument.voice.keySwitch->latched.has_value());
+    CHECK (older.instrument.voice.keySwitch->loadedKey() == 26);
+    CHECK (writeDocumentUtf8 (older.instrument).find ("latched") == std::string::npos);
+
+    const auto latched = read (document ("\"voice\": { \"keySwitch\": { \"lo\": 24, \"hi\": 35, \"default\": 26, \"latched\": 30 } }"));
+    REQUIRE (latched.result.wasOk());
+    CHECK (latched.report.items.empty());
+    REQUIRE (latched.instrument.voice.keySwitch.has_value());
+    CHECK (latched.instrument.voice.keySwitch->latched == 30);
+    CHECK (latched.instrument.voice.keySwitch->loadedKey() == 30);
+    CHECK (writeDocumentUtf8 (latched.instrument).find ("\"latched\": 30") != std::string::npos);
+    CHECK (resaveIsStable (latched));
+
+    const auto outside = read (document ("\"voice\": { \"keySwitch\": { \"lo\": 24, \"hi\": 35, \"latched\": 60 } }"));
+    REQUIRE (outside.result.wasOk());
+    CHECK (outside.instrument.voice.keySwitch->latched == 35);
+    CHECK (outside.report.find ("clamped", "voice.keySwitch.latched") != nullptr);
+    CHECK (resaveIsStable (outside));
+
+    const auto wrongType = read (document ("\"voice\": { \"keySwitch\": { \"lo\": 24, \"hi\": 35, \"latched\": \"C1\" } }"));
+    REQUIRE (wrongType.result.wasOk());
+    CHECK_FALSE (wrongType.instrument.voice.keySwitch->latched.has_value());
+    CHECK (writeDocumentUtf8 (wrongType.instrument).find ("\"latched\": \"C1\"") != std::string::npos);
+}
+
 TEST_CASE ("Document: files are written whole or not at all, and read back", "[formats][document]")
 {
     auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)

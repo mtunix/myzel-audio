@@ -40,6 +40,43 @@ namespace
         return instrument;
     }
 
+    /** Key switches 24 and 25 (mode last, default 24): group A on 24 plays fileA, group B on 25 fileB, both at root 60. */
+    engine::Instrument keySwitched (const juce::File& fileA, const juce::File& fileB)
+    {
+        auto instrument = oneZone (fileA, 60);
+        instrument.voice.keySwitch = engine::KeySwitchRange { 24, 25, 24, {} };
+        instrument.groups[0].rules.keySwitch = engine::KeySwitchRule { 24, 24, engine::KeySwitchMode::last };
+
+        engine::Group b;
+        b.id = "g00000002";
+        b.name = "B";
+        b.rules.keySwitch = engine::KeySwitchRule { 25, 25, engine::KeySwitchMode::last };
+        b.zones.push_back (zoneOf ("z00000002", "s00000002", 60));
+        instrument.groups.push_back (b);
+        instrument.samples.push_back (sampleRef ("s00000002", fileB));
+
+        engine::assignHandles (instrument);
+        return instrument;
+    }
+
+    /** Whether note 60 at full velocity plays `expected` to the bit from its first sample. */
+    bool playsFile (AgateProcessor& p, const juce::AudioBuffer<float>& expected)
+    {
+        juce::MidiBuffer midi;
+        midi.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 127), 0);
+        const auto out = render (p, midi, 4000, 256);
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < 4000; ++i)
+                if (! juce::exactlyEqual (out.getSample (c, i), expected.getSample (c, i)))
+                    return false;
+        return true;
+    }
+
+    juce::String documentIn (const juce::MemoryBlock& state)
+    {
+        return treeOf (state).getChildWithName (stateKeys::instrument)[formats::session::documentProperty].toString();
+    }
+
     void setStreaming (AgateProcessor& p, bool streaming)
     {
         stream::StreamSettings s;
@@ -197,6 +234,127 @@ TEST_CASE ("Integration: the session's document loads the instrument, and a relo
     const auto out = render (q, midi, 4000, 256);
     for (int i = 0; i < 4000; ++i)
         REQUIRE (juce::exactlyEqual (out.getSample (0, i), decoded.getSample (0, i)));
+}
+
+TEST_CASE ("Integration: the latched key switch is saved with the instrument and plays after a restore", "[integration][state]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const TempFolder temp;
+
+    const auto fileA = temp.dir.getChildFile ("a.wav");
+    const auto fileB = temp.dir.getChildFile ("b.wav");
+    REQUIRE (writeWav (fileA, testSignal (20000, 6u), hostRate, 24));
+    REQUIRE (writeWav (fileB, testSignal (20000, 7u), hostRate, 24));
+    const auto decodedA = readAudio (fileA);
+    const auto decodedB = readAudio (fileB);
+    const auto document = temp.dir.getChildFile ("Switched.agate");
+
+    juce::MemoryBlock saved;
+    {
+        AgateProcessor p;
+        p.prepareToPlay (hostRate, 256);
+        p.setInstrumentData (keySwitched (fileA, fileB), {});
+        REQUIRE (waitUntilSettled (p));
+        CHECK_FALSE (documentIn (stateOf (p)).contains ("latched"));
+
+        juce::MidiBuffer midi;
+        midi.addEvent (juce::MidiMessage::noteOn (1, 25, (juce::uint8) 100), 0);
+        midi.addEvent (juce::MidiMessage::noteOff (1, 25), 10);
+        render (p, midi, 512, 256);
+
+        saved = stateOf (p);
+        CHECK (documentIn (saved).contains ("\"latched\": 25"));
+        CHECK (stateOf (p) == saved);
+        REQUIRE (p.saveInstrumentFile (document).wasOk());
+        CHECK (document.loadFileAsString().contains ("\"latched\": 25"));
+    }
+
+    SECTION ("the session")
+    {
+        AgateProcessor q;
+        q.prepareToPlay (hostRate, 256);
+        restore (q, saved);
+        REQUIRE (waitUntilSettled (q));
+        CHECK (stateOf (q) == saved);
+
+        // A host's reset after the restore keeps the articulation.
+        q.reset();
+        CHECK (playsFile (q, decodedB));
+        CHECK (stateOf (q) == saved);
+    }
+
+    SECTION ("the document")
+    {
+        AgateProcessor q;
+        q.prepareToPlay (hostRate, 256);
+        q.loadInstrumentFile (document);
+        REQUIRE (waitUntilSettled (q));
+        CHECK (playsFile (q, decodedB));
+        CHECK (documentIn (stateOf (q)).contains ("\"latched\": 25"));
+    }
+
+    SECTION ("a key switch pressed after the restore is the one saved next")
+    {
+        AgateProcessor q;
+        q.prepareToPlay (hostRate, 256);
+        restore (q, saved);
+        REQUIRE (waitUntilSettled (q));
+
+        juce::MidiBuffer midi;
+        midi.addEvent (juce::MidiMessage::noteOn (1, 24, (juce::uint8) 100), 0);
+        render (q, midi, 512, 256);
+        CHECK_FALSE (documentIn (stateOf (q)).contains ("latched"));
+
+        AgateProcessor r;
+        r.prepareToPlay (hostRate, 256);
+        restore (r, stateOf (q));
+        REQUIRE (waitUntilSettled (r));
+        CHECK (playsFile (r, decodedA));
+    }
+}
+
+TEST_CASE ("Integration: a state saved before the latch was saved loads with keySwitchDefault", "[integration][state]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const TempFolder temp;
+
+    const auto fileA = temp.dir.getChildFile ("a.wav");
+    const auto fileB = temp.dir.getChildFile ("b.wav");
+    REQUIRE (writeWav (fileA, testSignal (20000, 8u), hostRate, 24));
+    REQUIRE (writeWav (fileB, testSignal (20000, 9u), hostRate, 24));
+    const auto decodedA = readAudio (fileA);
+
+    // B latched when the session was saved; a build before this change wrote the same document without the latch.
+    auto state = [&]
+    {
+        AgateProcessor p;
+        p.prepareToPlay (hostRate, 256);
+        p.setInstrumentData (keySwitched (fileA, fileB), {});
+        REQUIRE (waitUntilSettled (p));
+
+        juce::MidiBuffer midi;
+        midi.addEvent (juce::MidiMessage::noteOn (1, 25, (juce::uint8) 100), 0);
+        render (p, midi, 512, 256);
+        return treeOf (stateOf (p));
+    }();
+
+    auto child = state.getChildWithName (stateKeys::instrument);
+    auto read = formats::readDocument (child[formats::session::documentProperty].toString());
+    REQUIRE (read.result.wasOk());
+    REQUIRE (read.instrument.voice.keySwitch.has_value());
+    CHECK (read.instrument.voice.keySwitch->latched == 25);
+    read.instrument.voice.keySwitch->latched.reset();
+    const auto older = formats::writeDocument (read.instrument);
+    REQUIRE_FALSE (older.contains ("latched"));
+    child.setProperty (formats::session::documentProperty, older, nullptr);
+    const auto olderState = save (state);
+
+    AgateProcessor q;
+    q.prepareToPlay (hostRate, 256);
+    restore (q, olderState);
+    REQUIRE (waitUntilSettled (q));
+    CHECK (stateOf (q) == olderState);
+    CHECK (playsFile (q, decodedA));
 }
 
 TEST_CASE ("Integration: an .agate file opens, sets the parameters from its globals and plays", "[integration][state]")

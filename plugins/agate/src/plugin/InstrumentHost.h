@@ -50,14 +50,21 @@ public:
     InstrumentHost (engine::Engine&, std::mutex& engineLock, Listener&);
     ~InstrumentHost() override;
 
-    /** Any thread: the session's Instrument child, read on the worker; an empty document clears the instrument. */
-    void loadSessionDocument (const juce::String& document, const juce::String& documentPath);
+    /** Any thread: the session's Instrument child, read on the worker; an empty document clears the instrument. Returns its data revision. */
+    std::uint64_t loadSessionDocument (const juce::String& document, const juce::String& documentPath);
 
     /** Message thread: reads an .agate file on the worker. */
     void loadFile (const juce::File&);
 
-    /** Message thread: an edit; the whole value, so undo keeps values and calls this again. */
-    void setInstrument (engine::Instrument, const juce::File& documentFile);
+    /** Message thread: an edit; the whole value, so undo keeps values and calls this again. Returns its data revision. */
+    std::uint64_t setInstrument (engine::Instrument, const juce::File& documentFile);
+
+    /**
+        Message thread: an edit as it applies. An edit never moves the latched key switch: it carries
+        the one the engine plays, or none when it changes the key-switch keys (the engine then takes
+        the new default).
+    */
+    engine::Instrument asEdit (engine::Instrument) const;
 
     /** Message thread: the user's streaming settings (UserSettings); rebuilds what is loaded. */
     void setStreamSettings (const stream::StreamSettings&);
@@ -82,6 +89,21 @@ public:
     std::vector<formats::SampleLocation> sampleLocations() const;
     std::uint64_t revision() const;
 
+    /** The current instrument with its key switch latched as the engine plays it (NOTES.md, Key-switch latch). */
+    struct Played
+    {
+        engine::Instrument instrument;
+        juce::File documentFile;
+        std::uint64_t dataRevision = 0;     // the post whose data it is; a rebuild of the same data keeps it
+        bool latchMoved = false;            // the engine plays another key switch than the data says
+    };
+
+    /** Any thread but the audio thread; one lock. */
+    Played instrumentAsPlayed() const;
+
+    /** Any thread but the audio thread, without copying the instrument: instrumentAsPlayed().latchMoved when dataRevision is current. */
+    bool latchMoved (std::uint64_t dataRevision) const;
+
     /** Any thread: the current instrument's voice cap and the longest ENV 1 release it can add to Amp Release (s). */
     int polyphony() const noexcept { return voiceCap.load (std::memory_order_relaxed); }
     float longestReleaseOffset() const noexcept { return releaseOffset.load (std::memory_order_relaxed); }
@@ -90,6 +112,7 @@ private:
     struct Job
     {
         std::uint64_t revision = 0;
+        std::uint64_t dataRevision = 0;
         Source source = Source::session;
         juce::String document, documentPath;
         juce::File file;
@@ -100,6 +123,7 @@ private:
     struct Prepared
     {
         std::uint64_t revision = 0;
+        std::uint64_t dataRevision = 0;
         Source source = Source::session;
         juce::Result result = juce::Result::ok();
         engine::Instrument instrument;
@@ -126,6 +150,7 @@ private:
     void timerCallback() override { service(); }
 
     void post (Job);
+    std::uint64_t postEdit (engine::Instrument, const juce::File& documentFile, std::uint64_t dataRevision);
     Prepared prepare (Job);                 // worker thread, or the message thread for an edit whose samples are known
     std::optional<std::vector<Located>> cached (const engine::Instrument&, const juce::File&) const;
     void locate (Prepared&);
@@ -137,6 +162,7 @@ private:
     void rebuild();
     void forgetOtherSamples();              // the sample cache keeps the current instrument's references only
     bool allSamplesSettled() const;
+    int playedKeySwitch() const;            // −1 without key switches
 
     /** Message thread, outside hostLock: tells the listener what was applied. */
     void deliverNotices();
@@ -166,6 +192,8 @@ private:
     std::vector<engine::ResolvedSample> resolved;
     stream::StreamSettings streamSettings;
     std::uint64_t appliedRevision = 0;
+    std::uint64_t currentDataRevision = 0;
+    std::uint32_t keySwitchEpoch = 0;       // stamped on each snapshot: bumped by a load and a key-switch edit
     bool snapshotComplete = true;           // the last snapshot was built with every sample ready, failed or missing (none at first)
     std::vector<Notice> notices;
 

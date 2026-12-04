@@ -257,6 +257,8 @@ namespace
                 clamp (k.hi, 0, 127, "hi");
                 order (k.lo, k.hi, "lo");
                 clamp (k.defaultKey, k.lo, k.hi, "default");
+                if (k.latched.has_value())
+                    clamp (*k.latched, k.lo, k.hi, "latched");
             }
         }
 

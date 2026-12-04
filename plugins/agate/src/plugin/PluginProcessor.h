@@ -10,6 +10,7 @@
 
 #include <array>
 #include <atomic>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -132,6 +133,9 @@ private:
     void pushDirect (const engine::Event&) noexcept;
     int mergeEvents (const juce::MidiBuffer&, int numSamples) noexcept;
 
+    /** The instrument with the parameters as its globals and this build's generator stamp, as every save writes it. */
+    engine::Instrument withGlobals (engine::Instrument) const;
+
     /** Message thread: the Instrument child's document and path from the current instrument and parameters. */
     void storeInstrumentInState (const engine::Instrument&, const juce::File& documentFile);
 
@@ -143,6 +147,10 @@ private:
     std::unique_ptr<engine::Engine> engine;
     std::unique_ptr<InstrumentHost> host;
     bool prepared = false;
+
+    // The host's data revision the Instrument child's document was written from; changingDocument while it is rewritten.
+    static constexpr std::uint64_t changingDocument = std::numeric_limits<std::uint64_t>::max();
+    std::atomic<std::uint64_t> documentRevision { 0 };
 
     engine::MidiDecoder midiDecoder;
     std::vector<engine::Event> events;                          // the merged block, capacity maxEventsPerBlock

@@ -46,6 +46,18 @@ namespace
                 longest = std::max (longest, g.offsets.envTime[0][release] + z.offsets.envTime[0][release]);
         return longest;
     }
+
+    bool sameKeySwitchKeys (const std::optional<engine::KeySwitchRange>& a, const std::optional<engine::KeySwitchRange>& b)
+    {
+        return a.has_value() == b.has_value() && (! a.has_value() || a->sameKeys (*b));
+    }
+
+    /** Records `key` as latched, unless it is already the one in force after loading. */
+    void setLatch (engine::KeySwitchRange& ks, int key)
+    {
+        if (key != ks.loadedKey())
+            ks.latched = key == ks.defaultKey ? std::nullopt : std::optional<int> (key);
+    }
 } // namespace
 
 //==============================================================================
@@ -122,31 +134,53 @@ void InstrumentHost::post (Job job)
     worker->notify();
 }
 
-void InstrumentHost::loadSessionDocument (const juce::String& document, const juce::String& documentPath)
+std::uint64_t InstrumentHost::loadSessionDocument (const juce::String& document, const juce::String& documentPath)
 {
     Job job;
-    job.revision = ++postedRevision;
+    job.revision = job.dataRevision = ++postedRevision;
     job.source = Source::session;
     job.document = document;
     job.documentPath = documentPath;
+    const auto revision = job.revision;
     post (std::move (job));
+    return revision;
 }
 
 void InstrumentHost::loadFile (const juce::File& file)
 {
     Job job;
-    job.revision = ++postedRevision;
+    job.revision = job.dataRevision = ++postedRevision;
     job.source = Source::file;
     job.file = file;
     post (std::move (job));
 }
 
-void InstrumentHost::setInstrument (engine::Instrument instrument, const juce::File& documentFile)
+std::uint64_t InstrumentHost::setInstrument (engine::Instrument instrument, const juce::File& documentFile)
+{
+    return postEdit (std::move (instrument), documentFile, 0);
+}
+
+engine::Instrument InstrumentHost::asEdit (engine::Instrument edit) const
+{
+    const std::lock_guard<std::mutex> guard (hostLock);
+    if (auto& ks = edit.voice.keySwitch)
+    {
+        if (sameKeySwitchKeys (ks, current.voice.keySwitch))
+            setLatch (*ks, playedKeySwitch());
+        else
+            ks->latched.reset();
+    }
+    return edit;
+}
+
+std::uint64_t InstrumentHost::postEdit (engine::Instrument instrument, const juce::File& documentFile, std::uint64_t dataRevision)
 {
     Job job;
     job.revision = ++postedRevision;
+    job.dataRevision = dataRevision != 0 ? dataRevision : job.revision;
     job.source = Source::edit;
     job.documentFile = documentFile;
+    const auto result = job.dataRevision;
 
     // An edit whose samples are all known is applied at once; a new sample is found on the worker.
     if (cached (instrument, documentFile).has_value())
@@ -158,17 +192,19 @@ void InstrumentHost::setInstrument (engine::Instrument instrument, const juce::F
             apply (std::move (prepared));
         }
         deliverNotices();
-        return;
+        return result;
     }
 
     job.instrument = std::move (instrument);
     post (std::move (job));
+    return result;
 }
 
 void InstrumentHost::setStreamSettings (const stream::StreamSettings& settings)
 {
     std::optional<engine::Instrument> again;
     juce::File file;
+    std::uint64_t dataRevision = 0;
     {
         const std::lock_guard<std::mutex> guard (hostLock);
         streamSettings = settings;
@@ -176,11 +212,13 @@ void InstrumentHost::setStreamSettings (const stream::StreamSettings& settings)
         {
             again = current;
             file = currentDocumentFile;
+            dataRevision = currentDataRevision;
         }
     }
 
+    // The same data, rebuilt: the session's document still describes it.
     if (again.has_value())
-        setInstrument (std::move (*again), file);
+        postEdit (std::move (*again), file, dataRevision);
 }
 
 engine::Instrument InstrumentHost::instrument() const
@@ -211,6 +249,42 @@ std::uint64_t InstrumentHost::revision() const
 {
     const std::lock_guard<std::mutex> guard (hostLock);
     return appliedRevision;
+}
+
+InstrumentHost::Played InstrumentHost::instrumentAsPlayed() const
+{
+    const std::lock_guard<std::mutex> guard (hostLock);
+    Played p { current, currentDocumentFile, currentDataRevision, false };
+    if (auto& ks = p.instrument.voice.keySwitch)
+    {
+        const auto key = playedKeySwitch();
+        p.latchMoved = key != ks->loadedKey();
+        setLatch (*ks, key);
+    }
+    return p;
+}
+
+bool InstrumentHost::latchMoved (std::uint64_t dataRevision) const
+{
+    const std::lock_guard<std::mutex> guard (hostLock);
+    return dataRevision == currentDataRevision && current.voice.keySwitch.has_value()
+        && playedKeySwitch() != current.voice.keySwitch->loadedKey();
+}
+
+int InstrumentHost::playedKeySwitch() const
+{
+    if (! current.voice.keySwitch.has_value())
+        return -1;
+
+    const auto& ks = *current.voice.keySwitch;
+    const auto packed = engine.telemetry().keySwitch.load (std::memory_order_relaxed);
+    const auto key = engine::EngineTelemetry::keyOf (packed);
+
+    // Until the engine takes a snapshot of this epoch, the key it will latch then.
+    if (engine::EngineTelemetry::epochOf (packed) != keySwitchEpoch || key < ks.lo || key > ks.hi)
+        return ks.loadedKey();
+
+    return key;
 }
 
 //==============================================================================
@@ -289,6 +363,7 @@ InstrumentHost::Prepared InstrumentHost::prepare (Job job)
 {
     Prepared p;
     p.revision = job.revision;
+    p.dataRevision = job.dataRevision;
     p.source = job.source;
 
     switch (job.source)
@@ -412,8 +487,16 @@ void InstrumentHost::apply (Prepared p)
         return;
     }
 
+    // A load restores its saved latch; an edit keeps the engine's, unless it changes the keys.
+    const auto newKeys = ! sameKeySwitchKeys (p.instrument.voice.keySwitch, current.voice.keySwitch);
+    if (p.source != Source::edit || newKeys)
+        ++keySwitchEpoch;
+    if (p.source == Source::edit && newKeys && p.instrument.voice.keySwitch.has_value())
+        p.instrument.voice.keySwitch->latched.reset();
+
     current = std::move (p.instrument);
     currentDocumentFile = p.documentFile;
+    currentDataRevision = p.dataRevision;
     report = std::move (p.report);
     locations = std::move (p.locations);
 
@@ -472,7 +555,9 @@ void InstrumentHost::rebuild()
     snapshotComplete = allSamplesSettled();
 
     const std::lock_guard<std::mutex> guard (engineLock);
-    engine.publish (engine.buildSnapshot (current, resolved));
+    auto snapshot = engine.buildSnapshot (current, resolved);
+    snapshot->keySwitchEpoch = keySwitchEpoch;
+    engine.publish (std::move (snapshot));
 
     voiceCap.store (current.voice.polyphony, std::memory_order_relaxed);
     releaseOffset.store (longestAmpReleaseOffset (current), std::memory_order_relaxed);

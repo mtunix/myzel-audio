@@ -283,7 +283,8 @@ struct Engine::Impl
         keysDown.fill (0);
         playableDown = 0;
         previousKey = -1;
-        lastKeySwitch = current != nullptr && current->voice.keySwitch ? current->voice.keySwitch->defaultKey : -1;
+        lastKeySwitch = loadedKeySwitch;
+        publishKeySwitch();
 
         for (auto& n : notes)
             n = {};
@@ -437,11 +438,14 @@ struct Engine::Impl
         if (old != nullptr)
             draining[(size_t) numDraining++] = old;
 
+        // A new epoch is a load: its saved latch. A key-switch edit within one: the new default.
         const auto& ks = next->voice.keySwitch;
         const auto& oldKs = old != nullptr ? old->voice.keySwitch : std::optional<KeySwitchRange> {};
-        if (old == nullptr || ks.has_value() != oldKs.has_value()
-            || (ks && (ks->lo != oldKs->lo || ks->hi != oldKs->hi || ks->defaultKey != oldKs->defaultKey)))
-            lastKeySwitch = ks ? ks->defaultKey : -1;
+        if (old == nullptr || next->keySwitchEpoch != old->keySwitchEpoch)
+            lastKeySwitch = loadedKeySwitch = ks ? ks->loadedKey() : -1;
+        else if (ks.has_value() != oldKs.has_value() || (ks && ! ks->sameKeys (*oldKs)))
+            lastKeySwitch = loadedKeySwitch = ks ? ks->defaultKey : -1;
+        publishKeySwitch();
 
         if (old == nullptr || old->chainSignature != next->chainSignature)
         {
@@ -1164,6 +1168,7 @@ struct Engine::Impl
         {
             lastKeySwitch = key;
             previousKey = key;
+            publishKeySwitch();
             return;
         }
 
@@ -2109,6 +2114,12 @@ struct Engine::Impl
         observer->voiceEvent (e);
     }
 
+    void publishKeySwitch() noexcept
+    {
+        const auto epoch = current != nullptr ? current->keySwitchEpoch : 0u;
+        telemetry.keySwitch.store (EngineTelemetry::packKeySwitch (epoch, lastKeySwitch), std::memory_order_relaxed);
+    }
+
     void publishTelemetry() noexcept
     {
         int count = 0;
@@ -2180,6 +2191,7 @@ struct Engine::Impl
     std::array<std::uint8_t, numKeys> keysDown {};
     int playableDown = 0;
     int lastKeySwitch = -1, previousKey = -1;
+    int loadedKeySwitch = -1;               // what reset() returns to: set at the last load or key-switch edit
 
     std::array<Note, maxNotes> notes {};
     std::array<int, maxNotes> liveNotes {}, freeNotes {}, stack {};

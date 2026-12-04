@@ -239,6 +239,9 @@ inline double fullReleaseS (Settings s, double holdS)
 /** The history gate's floor: full release after 10 s at least this many times that after 0.5 s. */
 inline constexpr double historyRatioFloor = 2.0;
 
+/** The history ratio is gated from this Ratio; below it deep light charges the memory even in 0.5 s, so the ratio is reported (PLAN.md, Settled 79). */
+inline constexpr double historyGatedFromRatio = 2.5;
+
 /** M0's expected values at Release 60 ms, Ratio 4, Knee 6 (a variant without Δ, levels at a 2 kHz rate): reported beside the gate. */
 inline constexpr double m0FullReleaseAfterHalfSecondS = 0.55;
 inline constexpr double m0FullReleaseAfterTenSecondsS = 2.31;

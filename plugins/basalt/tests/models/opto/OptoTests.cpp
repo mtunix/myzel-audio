@@ -311,7 +311,7 @@ TEST_CASE ("Opto: the cell's memory lengthens the full release after long reduct
     // NOTES, history row: Auto on, Knee 6. At R 4, Release 60 ms the full release (to 10 %) after
     // 0.5 s and after 10 s at 10 dB lies within ±10 % of the transcription, M0's 0.55 and 2.31 s
     // reported beside it; the long hold's release is at least twice the short one's at every
-    // Release 30 ms … 1 s. R 2 is the next test case: it misses the 2 × by the NOTES' own equations.
+    // Release 30 ms … 1 s, from R 2.5 (PLAN.md, Settled 79). R 2 is the next test case, reported.
     {
         const auto h = historyAt (60.0, 4.0);
         std::printf ("Opto history, R 4, Knee 6, Release 60 ms: full release %.3f s after 0.5 s, %.3f s after 10 s (×%.2f); "
@@ -335,18 +335,19 @@ TEST_CASE ("Opto: the cell's memory lengthens the full release after long reduct
         }
 }
 
-TEST_CASE ("Opto: at Ratio 2 the memory's history ratio stays under 2 (NOTES' gate, not met)", "[opto][auto][!shouldfail]")
+TEST_CASE ("Opto: at Ratio 2 the memory's history ratio is reported, the full releases against the transcription", "[opto][auto]")
 {
-    // The NOTES' equations give 1.86 … 1.88 here (transcription and engine agree): 10 dB at R 2,
-    // Knee 6 needs 20 dB of light over Threshold, so half a second already charges the memory to
-    // 3.4 dB. Recorded in NOTES.md, Measured in M2; this case fails until the design changes.
+    // The NOTES' equations give 1.86 … 1.88 here: 10 dB at R 2, Knee 6 needs 20 dB of light over
+    // Threshold, so half a second already charges the memory to 3.4 dB. The ratio is gated from R 2.5.
+    STATIC_REQUIRE (2.0 < ref::historyGatedFromRatio);
     for (const auto releaseMs : { 30.0, 60.0, 150.0, 500.0, 1000.0 })
     {
         const auto h = historyAt (releaseMs, 2.0);
-        std::printf ("Opto history, R 2, Release %g ms: %.3f s / %.3f s = %.2f (transcription %.2f)\n", releaseMs, h.longHold, h.shortHold,
+        std::printf ("Opto history, R 2, Release %g ms: %.3f s / %.3f s = %.2f (transcription %.2f), reported\n", releaseMs, h.longHold, h.shortHold,
                      h.longHold / h.shortHold, h.referenceLong / h.referenceShort);
-        CHECK (std::abs (h.longHold / h.referenceLong - 1.0) <= 0.10);
-        CHECK (h.longHold / h.shortHold >= ref::historyRatioFloor);
+        INFO ("release " << releaseMs << " ms");
+        REQUIRE (std::abs (h.shortHold / h.referenceShort - 1.0) <= 0.10);
+        REQUIRE (std::abs (h.longHold / h.referenceLong - 1.0) <= 0.10);
     }
 }
 

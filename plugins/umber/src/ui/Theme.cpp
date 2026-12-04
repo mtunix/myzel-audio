@@ -149,8 +149,9 @@ namespace
         l.tickShadowMinor  = 1.2f;
         l.hoverRing        = 0.16f;
         l.hoverRingDrag    = 0.30f;
-        l.keyLedY          = 16.0f;   // tall (58 px) keys: the label sits low, under a gap
-        l.keyLabelY        = 38.0f;
+        // Tall (58 px) keys: a toggle key's lamp and label caps centred as a group, the lamp on whole pixels.
+        l.keyLedY          = 19.5f;
+        l.keyLabelY        = 41.0f;
         return l;
     }
 }

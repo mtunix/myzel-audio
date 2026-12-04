@@ -72,6 +72,16 @@ MainPanel::MainPanel (EditorController& c, UmberProcessor& p)
     addAndMakeVisible (meter);
     addChildComponent (bubble);
 
+    // Tab runs column by column, each in reading order, so SLAM follows Drive (in M/S: MID, SIDE, SLAM);
+    // the default order (top to bottom first) would jump between the columns.
+    auto order = 1;
+    for (auto* comp : std::initializer_list<juce::Component*> { findKnob (params::stereoMode), findKnob (params::emphasis), findKnob (params::bias),
+                                                                findKnob (params::lowCut), findKnob (params::highCut), findKnob (params::tone), &weightKey,
+                                                                driveKnob, sideDriveKnob, &slamKey,
+                                                                modelKeys[0].get(), modelKeys[1].get(), modelKeys[2].get(), modelKeys[3].get(), modelKeys[4].get(),
+                                                                &meter, findKnob (params::mix), findKnob (params::output), &deltaKey, &autoKey })
+        comp->setExplicitFocusOrder (order++);
+
     // Mix lock: the padlock goes after the MIX legend.
     if (auto* mix = findKnob (params::mix))
     {

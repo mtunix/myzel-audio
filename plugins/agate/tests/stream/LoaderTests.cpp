@@ -219,7 +219,7 @@ TEST_CASE ("Loader: every format seeks to the frame", "[loader]")
     CHECK (bad == 0);
 }
 
-TEST_CASE ("Fault reader: delay, jitter, stall, hold, short reads, failure and the instant reader", "[fault]")
+TEST_CASE ("Fault reader: delay, jitter, stall, hold, short reads, failure and the instant reader", "[fault][paced]")
 {
     auto f = makeTestFile ("faults", 100000, 2, 70u);
     auto reader = openReader (f);

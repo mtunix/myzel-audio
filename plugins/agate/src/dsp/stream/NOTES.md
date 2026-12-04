@@ -579,6 +579,10 @@ build (no Clang ≥ 20). Gate 1's and Gate 7's stream shares through the engine 
 the click crest of the underrun fade and `AgateMeasure stream` were built in M1 part b (*Gate 6
 through the engine*, below). The paced rows depend on the machine keeping up in real time; on a loaded CI runner they can
 underrun for reasons outside the code, and the row's lateness and worst block are printed with it.
+They are tagged `[paced]` (with the fault reader's timing case and Gates 1 and 6 in `AgateTests`),
+and ctest runs them alone (`RUN_SERIAL`, `tests/CMakeLists.txt`): on the three-core macOS runner,
+beside the determinism gate under `ctest -j 4`, the nominal row underran 84 times with the audio
+thread 35 ms late, and one jittered read took 62 ms.
 
 ## Proposed changes to PLAN.md
 

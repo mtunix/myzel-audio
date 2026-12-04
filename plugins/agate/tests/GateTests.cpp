@@ -54,7 +54,7 @@ namespace
 
 }
 
-TEST_CASE ("Gates: identity, engine and processor, every tier, resident and streaming", "[gates][identity]") { checkGate (identity); }
+TEST_CASE ("Gates: identity, engine and processor, every tier, resident and streaming", "[gates][identity][paced]") { checkGate (identity); }
 TEST_CASE ("Gates: aliasing, worst spur per tier and ratio class", "[gates][aliasing]") { checkGate (aliasing); }
 TEST_CASE ("Gates: passband per tier", "[gates][passband]") { checkGate (passband); }
 TEST_CASE ("Gates: clicks at every voice event", "[gates][clicks]") { checkGate (clicks); }
@@ -73,7 +73,7 @@ TEST_CASE ("Gates: loop seams, the crossfade under modulation", "[gates][seams][
     check (seams (ci (true, Options::SeamSet::modulated)));
 }
 
-TEST_CASE ("Gates: streaming, nominal, stalled and failing, paced in real time", "[gates][stream]") { checkGate (streaming); }
+TEST_CASE ("Gates: streaming, nominal, stalled and failing, paced in real time", "[gates][stream][paced]") { checkGate (streaming); }
 TEST_CASE ("Gates: determinism across block sizes, every channel", "[gates][determinism]") { checkGate (determinism); }
 
 TEST_CASE ("Gates: the goldens per tier", "[golden]")

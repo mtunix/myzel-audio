@@ -207,7 +207,7 @@ namespace
     int anyFile (int, double, Random& random) { return (int) (random.uniform() * 8.0); }
 } // namespace
 
-TEST_CASE ("Gate 6: 64 voices stream with no underrun at nominal settings", "[gate6]")
+TEST_CASE ("Gate 6: 64 voices stream with no underrun at nominal settings", "[gate6][paced]")
 {
     Config config;
     const auto r = run (config, anyFile);
@@ -232,7 +232,7 @@ TEST_CASE ("Gate 6: 64 voices for 60 s with no underrun at nominal settings", "[
     CHECK (r.allocations == 0);
 }
 
-TEST_CASE ("Gate 6: a file stalled for 3 s fades each of its 16 voices once; the others and later notes play on", "[gate6]")
+TEST_CASE ("Gate 6: a file stalled for 3 s fades each of its 16 voices once; the others and later notes play on", "[gate6][paced]")
 {
     Config config;
     config.seconds = 10.0;
@@ -295,7 +295,7 @@ TEST_CASE ("Gate 6: a file stalled for 3 s fades each of its 16 voices once; the
     CHECK (r.allocations == 0);
 }
 
-TEST_CASE ("Gate 6: a file that fails mid-stream fades its voices and the instrument plays on", "[gate6]")
+TEST_CASE ("Gate 6: a file that fails mid-stream fades its voices and the instrument plays on", "[gate6][paced]")
 {
     Config config;
     config.seconds = 6.0;

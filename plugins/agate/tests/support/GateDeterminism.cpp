@@ -23,6 +23,7 @@
 #include "support/ProcessorRig.h"
 
 #include <algorithm>
+#include <cmath>
 #include <numbers>
 #include <random>
 
@@ -288,6 +289,36 @@ namespace
         return names[(int) p];
     }
 
+    // The standard leaves std::uniform_*_distribution's algorithms to the library (libc++ draws other
+    // scripts from the same seed), so the script spells out libstdc++'s, which the goldens were recorded with.
+
+    /** libstdc++'s uniform_real_distribution<double> on mt19937: generate_canonical from two draws. */
+    double uniformReal (std::mt19937& rng, double lo, double hi)
+    {
+        auto sum = (double) rng();
+        sum += (double) rng() * 4294967296.0;
+        auto u = sum / 18446744073709551616.0;
+        if (u >= 1.0)
+            u = std::nextafter (1.0, 0.0);
+        // Two statements, so no compiler fuses them into an FMA.
+        const auto scaled = u * (hi - lo);
+        return scaled + lo;
+    }
+
+    /** libstdc++'s uniform_int_distribution<int> on mt19937: Lemire's nearly divisionless method. */
+    int uniformInt (std::mt19937& rng, int lo, int hi)
+    {
+        const auto range = (std::uint32_t) (hi - lo) + 1u;
+        auto product = (std::uint64_t) (std::uint32_t) rng() * range;
+        if ((std::uint32_t) product < range)
+        {
+            const auto threshold = (0u - range) % range;
+            while ((std::uint32_t) product < threshold)
+                product = (std::uint64_t) (std::uint32_t) rng() * range;
+        }
+        return lo + (int) (product >> 32);
+    }
+
     /** The seeded script as timed MIDI: (sample, message). */
     std::vector<std::pair<std::int64_t, juce::MidiMessage>> script (double seconds, int notes, Pass pass)
     {
@@ -295,8 +326,11 @@ namespace
         std::mt19937 rng (0x41474154u);
         const auto total = (std::int64_t) (seconds * hostRate);
         const auto at = [&] (double s) { return std::min (total - 1, (std::int64_t) (s * hostRate)); };
-        std::uniform_real_distribution<double> when (0.05, seconds - 0.1), length (0.03, 1.5), unit (0.0, 1.0);
-        std::uniform_int_distribution<int> keys (24, 108), velocities (1, 127);
+        const auto when = [&] { return uniformReal (rng, 0.05, seconds - 0.1); };
+        const auto length = [&] { return uniformReal (rng, 0.03, 1.5); };
+        const auto unit = [&] { return uniformReal (rng, 0.0, 1.0); };
+        const auto keys = [&] { return uniformInt (rng, 24, 108); };
+        const auto velocities = [&] { return uniformInt (rng, 1, 127); };
 
         if (pass == Pass::mpe)
             for (const auto& m : juce::MPEMessages::setLowerZone (7, 48, 2))
@@ -304,13 +338,13 @@ namespace
 
         for (int i = 0; i < notes; ++i)
         {
-            const auto t = when (rng), len = length (rng);
-            const auto key = keys (rng), vel = velocities (rng);
+            const auto t = when(), len = length();
+            const auto key = keys(), vel = velocities();
             const auto channel = pass == Pass::mpe ? 2 + i % 7 : 1;
             out.emplace_back (at (t), juce::MidiMessage::noteOn (channel, key, (juce::uint8) vel));
-            out.emplace_back (at (t + len), juce::MidiMessage::noteOff (channel, key, (juce::uint8) velocities (rng)));
+            out.emplace_back (at (t + len), juce::MidiMessage::noteOff (channel, key, (juce::uint8) velocities()));
             if (i % 9 == 0)
-                out.emplace_back (at (t + 0.3 * len), juce::MidiMessage::aftertouchChange (channel, key, (int) (127 * unit (rng))));
+                out.emplace_back (at (t + 0.3 * len), juce::MidiMessage::aftertouchChange (channel, key, (int) (127 * unit())));
             if (pass == Pass::mpe)
             {
                 for (int k = 1; k <= 4; ++k)

@@ -5,6 +5,13 @@
 # the processor/DSP code honest about not depending on them.
 set(AGATE_TEST_DEFINITIONS JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0)
 
+# Tests tagged [paced] keep time with the wall clock and run alone: beside the other suites on a
+# runner with few cores (macOS: three) they underrun. Only for executables that have such tests.
+function(agate_discover_paced_tests target)
+    catch_discover_tests(${target} TEST_SPEC "~[paced]" ${ARGN})
+    catch_discover_tests(${target} TEST_SPEC "[paced]" ${ARGN} PROPERTIES RUN_SERIAL TRUE)
+endfunction()
+
 # Whole-plugin tests: tests/*.cpp, with the helpers in support/.
 file(GLOB AGATE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
 file(GLOB AGATE_SUPPORT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/support/*.cpp)
@@ -15,7 +22,7 @@ target_link_libraries(AgateTests PRIVATE AgateShared Catch2::Catch2WithMain)
 target_compile_definitions(AgateTests PRIVATE
     ${AGATE_TEST_DEFINITIONS}
     AGATE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-catch_discover_tests(AgateTests)
+agate_discover_paced_tests(AgateTests)
 
 # Per-area tests: tests/<area>/*.cpp against that area's own .cpp files only, without the processor.
 # Areas meet through header-only contracts and interfaces (src/dsp/engine/INTERFACES.md), so no area
@@ -66,5 +73,9 @@ foreach(area IN LISTS AGATE_AREAS)
     if(area STREQUAL "flex")
         target_link_libraries(AgateTests_flex PRIVATE AgateBungee)
     endif()
-    catch_discover_tests(AgateTests_${area} TEST_PREFIX "${area}: ")
+    if(area STREQUAL "stream")
+        agate_discover_paced_tests(AgateTests_${area} TEST_PREFIX "${area}: ")
+    else()
+        catch_discover_tests(AgateTests_${area} TEST_PREFIX "${area}: ")
+    endif()
 endforeach()

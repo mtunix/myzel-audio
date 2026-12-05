@@ -201,8 +201,8 @@ void MainPanel::buildControls()
     std::vector<Def> defs;
     auto& timeP = controller.parameter (params::time);
 
-    defs.push_back ({ &timeP, layout::timeCentre(), timeStyle (timeP),
-                      tips::withHint (tips::time, tips::timePanel), true });
+    // Time, Param A / B and the mode knob describe what they do now (updateMeanings).
+    defs.push_back ({ &timeP, layout::timeCentre(), timeStyle (timeP), {}, true });
     {
         auto s = smallKnob ("FEEDBACK");
         auto& p = controller.parameter (params::feedback);
@@ -245,7 +245,6 @@ void MainPanel::buildControls()
         s.marks = { { 0.0f, "1K", true }, { norm (p, 5000.0f), "5K", false }, { 1.0f, "OFF", true } };
         defs.push_back ({ &p, layout::highCutCentre(), s, tips::highCut });
     }
-    // Param A / B and the mode knob describe what they do now (updateMeanings).
     defs.push_back ({ &controller.parameter (params::paramA), layout::paramACentre(), characterStyle (Machine::reel, false), {}, true });
     defs.push_back ({ &controller.parameter (params::paramB), layout::paramBCentre(), characterStyle (Machine::reel, true), {}, true });
     {
@@ -465,6 +464,9 @@ void MainPanel::updateMeanings (bool animate)
 
     // Loop's and Drum's own heads step back in Pattern mode (the pattern replaces them).
     paramAKnob->setAlpha ((m.machine == Machine::loop || m.machine == Machine::drum) && m.mode == Mode::pattern ? 0.45f : 1.0f);
+
+    if (first || m.mode != previous.mode)
+        timeKnob->setTooltip (tips::withHint (PanelController::timeDescription (m.mode), tips::timePanel));
 
     if (first || m.mode != previous.mode || m.synced != previous.synced)
     {

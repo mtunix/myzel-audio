@@ -1,11 +1,10 @@
 # Mulberry Delay manual
 
-Mulberry is an echo with seven delay machines inside: an ideal digital memory, an early rack
-unit, a bucket-brigade chip, an oil-can drum, a magnetic drum, a tape loop and a studio tape
-deck. Each one is
-modelled from how it works, so each one repeats, darkens, wobbles, changes time and runs away
-in its own way. Nothing clicks while you move a control, and when you change machine or preset
-the old echoes ring out.
+Mulberry is an echo with seven machines inside. A machine is the kind of delay device being
+modelled: an ideal digital memory, an early rack unit, a bucket-brigade chip, an oil-can drum, a
+magnetic drum, a tape loop and a studio tape deck. Each one is built from how it works, so each
+one repeats, darkens, wobbles, changes time and runs away in its own way. Nothing clicks while
+you move a control, and when you change machine or preset the old echoes ring out.
 
 ![Mulberry](screenshots/01-default.png)
 
@@ -30,8 +29,8 @@ On a send/return bus, press **WET**: Mulberry then outputs only the echoes, what
 | Machine | What it is | Param A | Param B | Changing Time |
 |---|---|---|---|---|
 | **Clean** | Ideal memory: every repeat exact | **Glide**: Time changes crossfade (left) … glide like tape (right) | **Shift**: each repeat climbs or falls by an interval, −12 … +12 semitones | crossfades or glides, by Glide |
-| **Rack** | An early rack digital delay: a gain-ranging converter at the unit's own clock | **Bits**: 8 … 16 bits of grain | **Rate**: bandwidth 6 … 20 kHz | jumps, with a short crossfade |
-| **Bucket** | A bucket-brigade chip with its filters and compander | **Chip**: 1024, 2048, 4096 or 8192 stages. Long times on a short chip clock low: darker, grittier | **Compander**: off … full. Full breathes and pumps a little, as the real ones do | the clock moves: a pitch glide |
+| **Rack** | An early rack digital delay: a gain-ranging converter at the unit's own clock | **Bits**: 8 … 16 bits of grain | **Rate**: the unit's clock, set as its bandwidth: how much top end the echoes keep (6 … 20 kHz) | no pitch glide: the old and new echo crossfade |
+| **Bucket** | A bucket-brigade chip with its filters and compander | **Chip**: 1024, 2048, 4096 or 8192 stages. Long times on a short chip clock low: darker, grittier | **Compander**: the chip's noise reduction, off … full. Full breathes and pumps a little, as the real ones do | the clock moves: a pitch glide |
 | **Oil Can** | An electrostatic drum spinning in oil | **Brushes**: one pickup (1) … a smeared cluster of five (5) | **Oil**: new … old: softer, leakier, more belt slip | the belt slips the drum to speed |
 | **Drum** | A magnetic drum with four playback heads, at a quarter, half, three quarters and all of Time | **Heads**: which heads play, from one (1, 2, 3, 4) to all four (ALL), 15 combinations | **Swell**: off … full. Off: the playing heads feed the echoes back. Full: all four do, so the repeats pile up into a dense, swelling sustain | the heavy drum slowly changes speed: every echo bends |
 | **Loop** | A tape loop with three playback heads | **Heads**: which heads play (1, 2, 3, 1·2, 2·3, 1·3, 1·2·3) at Time, 2× and 3× Time | **Wear**: new … worn tape: dropouts, ghosts of old passes, more wow | the motor changes speed: every echo bends |
@@ -47,6 +46,9 @@ floor (hiss, clock noise) by **Noise** in the Advanced deck. Both default to the
 
 ## Controls
 
+Hover over a control for a short description of what it does. Those of A, B, Ⓜ and Time follow
+the machine and the mode.
+
 Keys that switch something on and off (SYNC, HOLD, DUCK, WET, and Trails in the Advanced deck)
 have a round lamp that lights while on. The machine keys, which pick one of seven, and
 TAP have a bar lamp instead.
@@ -54,6 +56,8 @@ TAP have a bar lamp instead.
 ### Time (centre)
 
 **Time** is 1 ms to 4 s, or with **SYNC** a note value from 1/64 triplet to a dotted whole note.
+In Dual mode it is the left echo's time (Ⓜ sets the right one), in Pattern mode the pattern's
+length.
 The read-out shows the note and its length ("1/8D  375 ms"). A note longer than 4 s at a slow
 tempo plays an octave shorter (twice as fast) and says "folded".
 
@@ -74,8 +78,8 @@ again. **Hold Mode** in the Advanced deck makes the key momentary (held while yo
 
 | Control | What it does |
 |---|---|
-| **Feedback** (0 – 120 %) | How much of each echo comes round again. Up to 100 % every trail fades out. Above 100 %, on the hatched **RUN** zone, the loop gains on each pass and runs away into the machine's own saturation: tape squashes, the bucket chip grits up, the rack converter clips. Pull it back below 100 % and it dies away |
-| **Drive** (−12 … +24 dB) | Record level into the machine. Its playback makes up for it, so Drive changes the colour, not the echo level |
+| **Feedback** (0 – 120 %) | How many repeats you hear. Up to 100 % every trail fades out. Above 100 %, on the hatched **RUN** zone, the echoes keep growing until the machine distorts and holds them there: tape squashes, the bucket chip grits up, the rack converter clips. Pull it back below 100 % and they die away |
+| **Drive** (−12 … +24 dB) | How hot you record into the machine: more Drive, more saturation and colour. Its playback makes up the level, so the echoes stay at the same volume |
 | **Wobble** | The machine's instability. 0 is perfect, the middle (it sticks there) is the machine's spec, the top is worn out |
 | **Diffuse** | A smear inside the loop: each repeat blurs more than the last, until the trail is a wash. It never moves the echo time |
 
@@ -85,16 +89,17 @@ again. **Hold Mode** in the Advanced deck makes the key momentary (held while yo
 |---|---|
 | **Low Cut** (Off, 20 Hz … 1 kHz) | Inside the loop: every repeat gets thinner. Far left is off |
 | **High Cut** (1 kHz … 20 kHz, Off) | Inside the loop: every repeat gets darker. Far right is off |
-| **A**, **B** | The machine's two character controls (table above). Their names change with the machine |
+| **A**, **B** | The machine's two character controls (table above). Their names and tooltips change with the machine |
 
 ### Mode and output (right)
 
-**Mode** chooses how the echoes are laid out. The knob next to it (Ⓜ) changes with the mode:
+**Mode** chooses how the echoes are laid out. The knob next to it (Ⓜ) changes with the mode, and
+so does its tooltip:
 
 | Mode | What it does | Ⓜ |
 |---|---|---|
 | **Single** | Each side echoes itself | **Width**: 0 is a mono echo |
-| **Dual** | Two delays, left at Time and right at its own time, with Cross-feed between them (Advanced) | **Right time** (or right note with SYNC) |
+| **Dual** | Two separate echoes: Time sets the left one and Ⓜ the right one. Cross-feed (Advanced) feeds each side's repeats into the other | **Right time**: the right echo's time (or note with SYNC) |
 | **Ping-Pong** | The input bounces left, right, left at Time | **Width**: how far it bounces |
 | **Pattern** | Up to 16 steps spread evenly over Time, each with its own level and place in the stereo field | **Steps** (1 – 16) |
 
@@ -157,9 +162,9 @@ any time.
 
 - **Machine** and **Mode** lists on the left (click, or arrow keys). Under the modes: **Trails**
   and Hold's mode (**Latch** / **Press**).
-- **Time** and **Right** as large values over the echo graph (Right is used in Dual), with
-  **SYNC**, **TAP** and **HOLD**. A synced time shows the note, with its length under it. In
-  Pattern mode, drag the steps in the graph.
+- **Time** and **Right** as large values over the echo graph, with **SYNC**, **TAP** and
+  **HOLD**. In Dual, Time sets the left echo and Right the right one. A synced time shows the
+  note, with its length under it. In Pattern mode, drag the steps in the graph.
 - **Loop**, **Machine**, **Stereo**, **Time** and **Duck** cards with the remaining controls.
   The Machine card names the machine; A and B show what they do on it. **Pan** on the Stereo
   card is Step Pan.

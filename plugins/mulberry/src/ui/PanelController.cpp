@@ -215,17 +215,23 @@ double PanelController::syncTempo() const
 
 juce::String PanelController::machineDescription (Machine m)
 {
-    switch (m)
+    const auto sentence = [m]() -> const char*
     {
-        case Machine::clean:  return "A perfect digital delay: every repeat exactly like the first.";
-        case Machine::rack:   return "An early digital rack delay: grainy, with a limited top end.";
-        case Machine::bucket: return "An analogue bucket-brigade delay. Longer times sound darker and grittier; changing Time bends the pitch.";
-        case Machine::oilCan: return "An oil-can echo: warbly and smeared, softer at longer times.";
-        case Machine::loop:   return "A tape loop with three playback heads. Changing Time changes the motor speed, so every echo bends.";
-        case Machine::reel:   return "A studio tape deck. Changing Time bends the pitch, but the tone stays the same.";
-        case Machine::drum:   return "A magnetic drum with four heads spread across Time, for rhythmic multi-tap echoes.";
-    }
-    return {};
+        switch (m)
+        {
+            case Machine::clean:  return "Clean is a perfect digital delay: every repeat exactly like the first.";
+            case Machine::rack:   return "Rack is an early digital rack delay: grainy, with a limited top end. "
+                                         "Turning Time makes no pitch glide; the old and new echo crossfade.";
+            case Machine::bucket: return "Bucket is an analogue bucket-brigade delay. Longer times sound darker and grittier; "
+                                         "changing Time bends the pitch.";
+            case Machine::oilCan: return "Oil Can is an oil-can echo: warbly and smeared, softer at longer times.";
+            case Machine::loop:   return "Loop is a tape loop with three playback heads. Changing Time changes the motor speed, so every echo bends.";
+            case Machine::reel:   return "Reel is a studio tape deck. Changing Time bends the pitch, but the tone stays the same.";
+            case Machine::drum:   return "Drum is a magnetic drum with four heads spread across Time, for rhythmic multi-tap echoes.";
+        }
+        return "";
+    };
+    return juce::String (tips::machine) + " " + sentence();
 }
 
 juce::String PanelController::modeDescription (Mode m)
@@ -233,10 +239,10 @@ juce::String PanelController::modeDescription (Mode m)
     switch (m)
     {
         case Mode::single:   return "Each side echoes itself. Width sets the spread; 0 is a mono echo.";
-        case Mode::dual:     return "Separate echo times for left and right. Cross-feed is under Advanced.";
-        case Mode::pingPong: return "Echoes bounce between left and right.";
-        case Mode::pattern:  return "A rhythm of up to 16 echoes across Time, each with its own level. "
-                                    "Drag the steps in the echo map; Step pan and Groove are under Advanced.";
+        case Mode::dual:     return "Two separate echoes: Time sets the left one and Right the right one. Cross-feed is on the Stereo card.";
+        case Mode::pingPong: return "Echoes bounce between left and right; Width sets how far.";
+        case Mode::pattern:  return "A rhythm of up to 16 echoes across Time, each with its own level: drag the steps in the echo graph. "
+                                    "Steps and Pan are on the Stereo card, Groove on the Time card.";
     }
     return {};
 }
@@ -247,18 +253,30 @@ juce::String PanelController::characterDescription (Machine m, bool isParamB)
     {
         case Machine::clean:  return isParamB ? "Shift: each repeat climbs or falls in pitch, up to an octave."
                                               : "Glide: what a Time change sounds like, from a clean crossfade to a tape-style pitch glide.";
-        case Machine::rack:   return isParamB ? "Rate: how much top end the converter keeps."
+        case Machine::rack:   return isParamB ? "Rate: the unit's clock, shown as its bandwidth: how much top end the echoes keep."
                                               : "Bits: from 8-bit grain to clean 16-bit.";
-        case Machine::bucket: return isParamB ? "Compander: at full it breathes and pumps a little, like the real ones."
+        case Machine::bucket: return isParamB ? "Compander: the chip's noise reduction. At full it breathes and pumps a little, like the real ones."
                                               : "Chip: a shorter chip sounds darker and grittier at long times.";
         case Machine::oilCan: return isParamB ? "Oil: from new to old. Old oil is softer and leakier, with more belt slip."
                                               : "Brushes: one clean pickup, or a smeared cluster of five.";
         case Machine::loop:   return isParamB ? "Wear: from new to worn tape, with dropouts, ghosts of old passes and more wow."
                                               : "Heads: which playback heads play, at Time, 2x and 3x Time.";
-        case Machine::reel:   return isParamB ? "Bias: under-biased is brighter and distorts early; over-biased is duller and cleaner."
+        case Machine::reel:   return isParamB ? "Bias: how the tape is recorded. Under is brighter and distorts early; over is duller and cleaner."
                                               : "Speed: 7.5 ips is darker and fatter, 30 ips brighter and cleaner.";
         case Machine::drum:   return isParamB ? "Swell: every head feeds back, so the repeats pile up into a dense, swelling sustain."
                                               : "Heads: which of the four heads play. With Sync on, this picks a rhythm.";
+    }
+    return {};
+}
+
+juce::String PanelController::timeDescription (Mode m)
+{
+    switch (m)
+    {
+        case Mode::single:
+        case Mode::pingPong: return tips::time;
+        case Mode::dual:     return tips::timeDual;
+        case Mode::pattern:  return tips::timePattern;
     }
     return {};
 }

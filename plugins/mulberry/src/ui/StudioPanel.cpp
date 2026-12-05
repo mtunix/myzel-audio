@@ -302,7 +302,8 @@ void StudioPanel::buildControls()
     }, um);
     modeAttachment->sendInitialUpdate();
 
-    timeSlider = &addSlider (params::time, "TIME", timeHero(), tips::withHint (tips::time, tips::timeStudio));
+    // Time and Param A / B describe what they do in the shown mode and machine (updateMeanings).
+    timeSlider = &addSlider (params::time, "TIME", timeHero(), {});
     timeSlider->setLook (StudioSlider::Look::hero);
     rightSlider = &addSlider (params::timeRight, "RIGHT", rightTimeHero(), tips::rightTime);
     rightSlider->setLook (StudioSlider::Look::hero);
@@ -355,7 +356,6 @@ void StudioPanel::buildControls()
     addSlider (params::wobbleRate, "RATE", paramRow (0, 3), tips::wobbleRate).setBipolar (true);
     addSlider (params::wobbleShape, "SHAPE", paramRow (0, 4), tips::wobbleShape).setBipolar (true);
 
-    // Param A / B describe what they do on the shown machine (updateMeanings).
     paramASlider = &addSlider (params::paramA, "A", paramRow (1, 0), {});
     paramBSlider = &addSlider (params::paramB, "B", paramRow (1, 1), {});
     addSlider (params::diffuse, "DIFFUSE", paramRow (1, 2), tips::diffuse);
@@ -451,6 +451,8 @@ void StudioPanel::updateMeanings()
     }
 
     rightSlider->setDimmed (m.mode != Mode::dual);
+    if (first || m.mode != previous.mode)
+        timeSlider->setTooltip (tips::withHint (PanelController::timeDescription (m.mode), tips::timeStudio));
 
     if (first || m.machine != previous.machine)
     {

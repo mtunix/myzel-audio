@@ -92,10 +92,15 @@ public:
     /** The tempo synced times follow: the host's, or the BPM parameter without one. */
     double syncTempo() const;
 
-    /** What a machine sounds like (tooltips). */
+    /** A machine key's tooltip, in both views: what a machine is, then what this one sounds like. */
     static juce::String machineDescription (Machine m);
     static juce::String machineTagline (Machine m) { return info (m).tagline; }
+
+    /** What a mode does, in the studio's words (its mode list is the only place that shows it). */
     static juce::String modeDescription (Mode m);
+
+    /** What Time does in a mode: the time between echoes, the left echo's time (Dual) or the pattern length. */
+    static juce::String timeDescription (Mode m);
 
     /** What Param A / B does on a machine (their tooltips, which follow the machine). */
     static juce::String characterDescription (Machine m, bool isParamB);

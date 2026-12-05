@@ -5,24 +5,28 @@
 /** Tooltips, one description per control for both views; a view adds its own hint on how to operate it. */
 namespace mulberry::ui::tips
 {
-    inline juce::String withHint (const char* text, const char* hint) { return juce::String (text) + " " + hint; }
+    inline juce::String withHint (const juce::String& text, const char* hint) { return text + " " + hint; }
 
     inline constexpr auto time           = "The time between echoes. With Sync on, a note value at the song tempo.";
+    inline constexpr auto timeDual       = "The left echo's time; Right time sets the right one. With Sync on, a note value at the song tempo.";
+    inline constexpr auto timePattern    = "The length of the pattern; its steps spread evenly across it. With Sync on, a note value at the song tempo.";
     inline constexpr auto timePanel      = "Drag, Shift-drag for fine, double-click to reset.";
     inline constexpr auto timeStudio     = "Click the value to type one, like 375 ms or 1/8D.";
-    inline constexpr auto rightTime      = "Dual mode: the right side's echo time.";
+    inline constexpr auto rightTime      = "Right time, for Dual mode: the right echo's time. Time sets the left one.";
     inline constexpr auto sync           = "Lock Time to the song tempo, as a note value. Turning Sync off keeps the same time.";
     inline constexpr auto tap            = "Tap in time, twice or more, to set the echo time. Turns Sync off; pause 2 s to start over.";
-    inline constexpr auto feedback       = "How many repeats you hear. In the RUN zone above 100 % the echoes build up instead of fading; "
-                                           "turn it back down to let them die away.";
-    inline constexpr auto drive          = "How hard you hit the machine. Changes the colour, not the volume of the echoes.";
+    inline constexpr auto feedback       = "How many repeats you hear. Above 100 %, in the RUN zone, the echoes keep growing until the machine "
+                                           "distorts and holds them there; turn it back below 100 % and they die away.";
+    inline constexpr auto drive          = "How hot you record into the machine: more Drive, more saturation and colour. The echoes stay at the same volume.";
     inline constexpr auto wobble         = "How unsteady the machine runs. 0 is perfect, the middle is a healthy machine, the top is worn out.";
     inline constexpr auto diffuse        = "Blurs each repeat more than the last, until the trail turns into a wash.";
     inline constexpr auto lowCut         = "Each repeat gets thinner than the last. All the way left is off.";
     inline constexpr auto highCut        = "Each repeat gets darker than the last. All the way right is off.";
-    inline constexpr auto mode           = "How the echoes are laid out in stereo. The knob next to it changes with the mode.";
-    inline constexpr auto width          = "How wide the echoes spread. 0 is a mono echo.";
-    inline constexpr auto steps          = "Pattern mode: how many steps, spread evenly across Time.";
+    inline constexpr auto machine        = "Machine: the kind of delay device being modelled.";
+    inline constexpr auto mode           = "How the echoes are laid out in stereo; the knob next to it changes with the mode. "
+                                           "In Dual, Time sets the left echo and that knob the right one; Cross-feed is under Advanced.";
+    inline constexpr auto width          = "Width: how wide the echoes spread. 0 is a mono echo.";
+    inline constexpr auto steps          = "Steps, for Pattern mode: how many echoes, spread evenly across Time.";
     inline constexpr auto mix            = "How loud the echoes are. Up to 50 %, only the echoes get louder; past 50 %, your dry sound fades out.";
     inline constexpr auto output         = "Output level.";
     inline constexpr auto duck           = "Turns the echoes down while you play and brings them back when you stop, so they don't crowd you.";
@@ -40,7 +44,7 @@ namespace mulberry::ui::tips
     inline constexpr auto feel           = "Pushes every echo ahead of the beat or drags it behind.";
     inline constexpr auto crossFeed      = "Cross-feed, for Dual mode: feeds each side's repeats into the other, so the echoes cross over.";
     inline constexpr auto stepPan        = "Step pan, for Pattern mode: where the steps sit in stereo, centred, alternating, sweeping or scattered.";
-    inline constexpr auto wobbleRate     = "How fast the wobble moves, relative to the machine's own speed.";
+    inline constexpr auto wobbleRate     = "How fast the wobble moves, from a quarter to four times the machine's own rate.";
     inline constexpr auto wobbleShape    = "Regular wobble or random drift. The middle is the machine's own mix.";
     inline constexpr auto noise          = "The machine's own hiss and noise. 0 is silent; the middle is as noisy as the real thing.";
     inline constexpr auto trails         = "Let the old echoes ring out when you bypass or change machine or preset. Off cuts them right away.";

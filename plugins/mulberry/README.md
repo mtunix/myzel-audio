@@ -26,8 +26,9 @@ Licence: AGPLv3. Sibling of [Umber](../umber) and [Cerulean](../cerulean).
 ## Controls
 
 **Time** (ms, or a note value with **Sync**) with **Tap** and **Hold** · machine keys ·
-**Feedback** (0–120 %: above 100 % the hatched RUN zone, where the machine runs away into its own
-saturation) · **Drive** · **Wobble** · **Diffuse** · **Low Cut / High Cut** (in the loop) ·
+**Feedback** (0–120 %: above 100 %, in the hatched RUN zone, the echoes keep growing until the
+machine distorts and holds them) · **Drive** · **Wobble** · **Diffuse** · **Low Cut / High Cut**
+(in the loop) ·
 **Param A / B** (relabelled per machine) · **Mode** (Single, Dual, Ping-Pong, Pattern) with
 its own knob (Width, Right time or Steps) · **Mix** (pedal law) · **Output** · **Duck** · **Wet**
 · the echo map (the repeats of a click, a beat grid, the Pattern step editor) · **ADVANCED**:

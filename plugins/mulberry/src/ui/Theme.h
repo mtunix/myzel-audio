@@ -26,6 +26,9 @@ struct Extras
 
     // Advanced deck
     juce::Colour drawerValue;
+
+    // Duck's reduction strip beside its key
+    juce::Colour reduction;
 };
 
 struct StudioExtras;
@@ -112,6 +115,8 @@ namespace layout
     inline R keyUnder (P knob) { return { knob.x - keyWidth * 0.5f, 496.0f, keyWidth, keyHeight }; }
     inline R duckKey() { return keyUnder (mixCentre()); }
     inline R wetKey()  { return keyUnder (outputCentre()); }
+    // Duck's reduction strip: a 4 x 40 window 15 right of DUCK's face (7 clear of its well), centred on it.
+    inline R duckStrip() { const auto k = duckKey(); return { k.getRight() + 15.0f, k.getY() + 4.0f, 4.0f, k.getHeight() - 8.0f }; }
 
     // Advanced deck: a lower section of the instrument; ADVANCED sits on the bottom edge.
     inline constexpr float deckHeight = 132.0f;

@@ -111,6 +111,7 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 | `KitLookAndFeel` | popup menus, tooltips, text fields |
 | `LockBadge` | the mix lock's padlock after Mix: dim while off, lit while on; a click, Space or Return toggles the lock; takes clicks only in the hit area its placement gives it |
 | `ToggleAccessibility` | what screen readers get from an on/off button (`LockBadge`, toggle keys): a toggle button, checked while on, with JUCE's stock value (On / Off), title and help |
+| `ReductionStrip` | a panel's gain-reduction strip (Cerulean's and Mulberry's Duck): a slim LED window set into the panel (a key LED's rim and lens), lit from the top down in the plugin's colour by the value, scale and cut-off of the studio meter's reduction bar (`StudioMeters::reductionDbForGain`, 0–24 dB, `minimumShownDb`); dimmed to 40 % and unlit while inactive. The owner calls `tick (active)` from the frame clock; it repaints its own bounds only when the lit length moves a device pixel (at the scale last painted) or the state changes. No mouse, focus or accessibility of its own. `getPaintCount` lets self-tests count real paints |
 
 **Keys have a role** (`LampButton::Role`, a constructor argument; *select* by default):
 
@@ -180,7 +181,8 @@ its view (`uistate::view`); a new session opens in the view chosen last (`ViewMo
 The studio view is built from `StudioControls` (`StudioSlider` rows with typed entry, taking
 the mouse everywhere but the empty stretch of the name line, `getNameLineGap`; `StudioToggle`
 chips/switches/blocks/segments; `SelectorRow` lists), `StudioMeters` (level bars
-plus an optional gain-reduction bar, configured per plugin) and `studio::drawCard`. Card layout
+plus an optional gain-reduction bar, configured per plugin; `reductionDbForGain` and
+`minimumShownDb` are the bar's conversion and cut-off, which the panels' `ReductionStrip` shares) and `studio::drawCard`. Card layout
 is the plugin's; the grid (12 px gutters, selector column left, output column right) is shared.
 
 ## Presets, A/B, session
@@ -208,7 +210,7 @@ Each plugin's `tools/ui_snapshot` is a snapshot renderer and an editor self-test
 
 | File | Role |
 |---|---|
-| `UiTestKit` | `check`, mouse events and drags, gesture recorder, parameter helpers, `saveSnapshot`, `brightRows` (where a lit key's LED and label caps sit, for placement checks) |
+| `UiTestKit` | `check`, mouse events and drags, gesture recorder, parameter helpers, `saveSnapshot`, `brightRows` (where a lit key's LED and label caps sit, for placement checks), `stripPixels` (what a `ReductionStrip` draws in its parent's render: the lit run, anything lit outside its window, the unlit window's brightness) |
 | `ScratchSession` | redirects every file written for the user (user presets, the default-view setting) to a fresh temp folder, and deletes it afterwards. Create it before any processor: the `PresetManager` scans its folder when it is built |
 | `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, all in a scratch session. The plugin brings its scenes, meter seeding and self-test |
 | `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), and the two views (switching, header keys, session and default view, following a restored session) |

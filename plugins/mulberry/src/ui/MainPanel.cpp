@@ -148,6 +148,7 @@ namespace
 MainPanel::MainPanel (PanelController& c)
     : controller (c),
       processor (c.getProcessor()),
+      duckStrip ([&m = c.getProcessor().getMeters()] { return m.duckGain.load (std::memory_order_relaxed); }, Theme::extras().reduction),
       drawer (processor, bubble)
 {
     setOpaque (true);
@@ -183,6 +184,7 @@ MainPanel::MainPanel (PanelController& c)
         k->snapLamp();
     for (auto* k : { &syncKey, &tapKey, &holdKey, &duckKey, &wetKey })
         k->snapLamp();
+    duckStrip.tick (duckKey.getToggleState());
 }
 
 void MainPanel::buildControls()
@@ -347,6 +349,8 @@ void MainPanel::buildControls()
 
     bindToggle (duckKey, params::duck, layout::duckKey(), tips::withHint (tips::duck, tips::duckHint));
     bindToggle (wetKey, params::wetOnly, layout::wetKey(), tips::wet);
+    duckStrip.setSlot (layout::duckStrip());
+    addAndMakeVisible (duckStrip);
 
     // Tap: a UI action. Two or more taps set Time (free) and turn Sync off.
     tapKey.setKeyBounds (layout::tapKey());
@@ -523,6 +527,7 @@ void MainPanel::animateFrame (float dt)
         key->tick (dt);
     for (auto* k : { &syncKey, &tapKey, &holdKey, &duckKey, &wetKey })
         k->tick (dt);
+    duckStrip.tick (duckKey.getToggleState());
 
     if (tapFlash > 0.0f && (tapFlash -= dt) <= 0.0f)
         tapKey.setToggleState (false, juce::dontSendNotification);

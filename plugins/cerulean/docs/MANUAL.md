@@ -93,7 +93,10 @@ one of ten, have a bar lamp instead.
   both at full level. 50–100 %: the reverb stays at full and the dry fades out.
 - **Output** (±24 dB): final level.
 - **Duck**: the reverb ducks under your playing (−3 dB by default) and blooms back when you stop.
-  Amount, threshold and release are in the Advanced deck.
+  Amount, threshold and release are in the Advanced deck. The slim ice-blue strip right of the key
+  shows how far Duck is turning the reverb down right now: it fills from the top (the whole strip
+  is 24 dB, the scale of the studio view's DUCK meter) and stays empty while nothing is ducked.
+  While Duck is off it is dimmed.
 - **Wet**: kill dry. 100 % reverb whatever Mix says, for send/return use.
 
 ### Header

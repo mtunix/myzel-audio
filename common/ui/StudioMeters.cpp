@@ -30,6 +30,11 @@ StudioMeters::StudioMeters (std::vector<Channel> channels, std::optional<Reducti
     setTooltip (tooltip);
 }
 
+float StudioMeters::reductionDbForGain (float gain) noexcept
+{
+    return juce::jlimit (0.0f, reductionRangeDb, -juce::Decibels::gainToDecibels (juce::jlimit (1.0e-6f, 1.0f, gain)));
+}
+
 void StudioMeters::setReductionEnabled (bool enabled)
 {
     if (reductionEnabled != enabled)
@@ -97,10 +102,7 @@ void StudioMeters::tick (float dt)
     }
 
     if (reduction.has_value() && reduction->gain != nullptr)
-    {
-        const auto gain = juce::jlimit (1.0e-6f, 1.0f, reduction->gain());
-        reductionDb = juce::jlimit (0.0f, reductionRangeDb, -juce::Decibels::gainToDecibels (gain));
-    }
+        reductionDb = reductionDbForGain (reduction->gain());
 
     auto changed = reduction.has_value() && std::abs (reductionDb - shownReduction) > 0.2f;
 
@@ -272,7 +274,7 @@ void StudioMeters::paint (juce::Graphics& g)
         g.setColour (p.meterBack);
         g.fillRoundedRectangle (bar, 2.0f);
 
-        if (reductionEnabled && reductionDb > 0.05f)
+        if (reductionEnabled && reductionDb > minimumShownDb)
         {
             const auto h = bar.getHeight() * reductionDb / reductionRangeDb;
             g.setColour (p.reduction);
@@ -280,7 +282,7 @@ void StudioMeters::paint (juce::Graphics& g)
         }
 
         g.setColour (p.text.withMultipliedAlpha (alpha));
-        g.drawText (reductionEnabled ? (reductionDb > 0.05f ? juce::String::fromUTF8 ("\xe2\x88\x92") + juce::String (reductionDb, 1) : juce::String ("0.0"))
+        g.drawText (reductionEnabled ? (reductionDb > minimumShownDb ? juce::String::fromUTF8 ("\xe2\x88\x92") + juce::String (reductionDb, 1) : juce::String ("0.0"))
                                 : juce::String ("OFF"),
                     juce::Rectangle<float> (bar.getCentreX() - 22.0f, 0.0f, 44.0f, readoutHeight), juce::Justification::centred, false);
         shownReduction = reductionDb;

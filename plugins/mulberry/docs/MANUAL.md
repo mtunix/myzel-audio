@@ -126,7 +126,10 @@ Swell still works).
 
 **Mix**: pedal law. Up to 50 % the dry stays at full level while the echoes come up; past 50 %
 the dry fades out. **Output**: −24 … +24 dB after the mix. **DUCK**: the echoes dip while you
-play (−3 dB by default) and bloom back when you stop. **WET**: no dry signal at all.
+play (−3 dB by default) and bloom back when you stop. The slim green strip right of the key shows
+how far Duck is turning the echoes down right now: it fills from the top (the whole strip is
+24 dB, the scale of the studio view's DUCK meter) and stays empty while nothing is ducked; while
+Duck is off it is dimmed. **WET**: no dry signal at all.
 
 ### Echo map
 

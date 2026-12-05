@@ -113,6 +113,7 @@ namespace
 MainPanel::MainPanel (PanelController& c)
     : controller (c),
       processor (c.getProcessor()),
+      duckStrip ([&m = c.getProcessor().getMeters()] { return m.duckGain.load (std::memory_order_relaxed); }, Theme::extras().reduction),
       drawer (processor, bubble)
 {
     setOpaque (true);
@@ -154,6 +155,7 @@ MainPanel::MainPanel (PanelController& c)
     wetKey.snapLamp();
     preSyncKey.snapLamp();
     echoSyncKey.snapLamp();
+    duckStrip.tick (duckKey.getToggleState());
 }
 
 void MainPanel::buildControls()
@@ -332,6 +334,8 @@ void MainPanel::buildControls()
 
     bindToggle (duckKey, params::duck, layout::duckKey(), tips::withHint (tips::duck, tips::duckHint));
     bindToggle (wetKey, params::wetOnly, layout::wetKey(), tips::wet);
+    duckStrip.setSlot (layout::duckStrip());
+    addAndMakeVisible (duckStrip);
 
     tail.setBounds (drawing::snapped (layout::tailDisplay()));
 
@@ -500,6 +504,7 @@ void MainPanel::animateFrame (float dt)
     wetKey.tick (dt);
     preSyncKey.tick (dt);
     echoSyncKey.tick (dt);
+    duckStrip.tick (duckKey.getToggleState());
 
     preDelayScale.tick (dt);
     paramAScale.tick (dt);

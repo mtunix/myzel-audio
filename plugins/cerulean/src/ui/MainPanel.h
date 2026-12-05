@@ -6,6 +6,7 @@
 #include "ui/KnobScale.h"
 #include "common/ui/LampButton.h"
 #include "common/ui/PanelArtwork.h"
+#include "common/ui/ReductionStrip.h"
 #include "ui/PanelController.h"
 #include "ui/TailDisplay.h"
 #include "common/ui/ValueBubble.h"
@@ -50,6 +51,7 @@ public:
     LampButton& getFreezeKey() noexcept { return freezeKey; }
     LampButton& getDuckKey() noexcept { return duckKey; }
     LampButton& getWetKey() noexcept { return wetKey; }
+    ReductionStrip& getDuckStrip() noexcept { return duckStrip; }
     AdvancedTab& getAdvancedTab() noexcept { return advancedTab; }
     LampButton& getSyncKey (bool echo) noexcept { return echo ? echoSyncKey : preSyncKey; }
     LampButton& getAlgorithmKey (int index) noexcept { return *algorithmKeys[(size_t) index]; }
@@ -85,6 +87,7 @@ private:
     std::unique_ptr<juce::ParameterAttachment> freezeAttachment;
     LampButton duckKey { "DUCK", LampButton::Shape::square, LampButton::Role::toggle };
     LampButton wetKey { "WET", LampButton::Shape::square, LampButton::Role::toggle };
+    ReductionStrip duckStrip;
     LampButton preSyncKey { "SYNC", LampButton::Shape::compact, LampButton::Role::toggle };
     LampButton echoSyncKey { "SYNC", LampButton::Shape::compact, LampButton::Role::toggle };
     std::unique_ptr<juce::ParameterAttachment> preSyncAttachment;

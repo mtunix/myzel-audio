@@ -67,6 +67,10 @@ struct PanelLook
     // Square keys: centre of the LED and of the label, from the key's top. 0 follows the key's
     // height (LED at 27 %, label right under it), which suits short keys; tall keys set both.
     float keyLedY = 0.0f, keyLabelY = 0.0f;
+
+    // The key height keyLedY / keyLabelY are for (base units, ±0.5); other square keys keep the
+    // height-following layout. 0 applies them to every square key.
+    float keyLookHeight = 0.0f;
 };
 
 /** Dimensions shared by every plugin, in base (100 %) editor coordinates. */

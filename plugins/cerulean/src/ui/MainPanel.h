@@ -48,6 +48,8 @@ public:
     // Test hooks for the snapshot tool.
     Knob* findKnob (const juce::String& parameterId) const;
     LampButton& getFreezeKey() noexcept { return freezeKey; }
+    LampButton& getDuckKey() noexcept { return duckKey; }
+    LampButton& getWetKey() noexcept { return wetKey; }
     AdvancedTab& getAdvancedTab() noexcept { return advancedTab; }
     LampButton& getSyncKey (bool echo) noexcept { return echo ? echoSyncKey : preSyncKey; }
     LampButton& getAlgorithmKey (int index) noexcept { return *algorithmKeys[(size_t) index]; }

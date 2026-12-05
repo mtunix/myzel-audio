@@ -283,6 +283,63 @@ int runUiSelfTest (const ScratchSession& scratch)
         presets.load (0);
     }
 
+    std::printf ("Keys\n");
+    {
+        auto keyArea = [] (ui::LampButton& k) { return k.getBounds().reduced ((int) ui::LampButton::margin); };
+
+        // Lamp (rim included) and label caps centred as a group, the lamp on whole pixels.
+        auto checkPlacement = [&] (ui::LampButton& k, const char* name)
+        {
+            for (const auto scale : { 1.0f, 2.0f })
+            {
+                const auto rows = brightRows (k, scale);
+                const auto at = juce::String (name) + (scale > 1.5f ? " at 200 %: " : " at 100 %: ");
+
+                check (rows.size() == 2, (at + "a lamp and a label").toRawUTF8());
+
+                if (rows.size() != 2)
+                    continue;
+
+                const auto lamp = rows[0], caps = rows[1];
+                const auto above = lamp.getStart() - 1.0f, below = (float) keyArea (k).getHeight() - caps.getEnd();
+                check (std::abs (lamp.getLength() - 9.0f) < 0.01f && std::abs (lamp.getStart() - std::round (lamp.getStart())) < 0.01f,
+                       (at + "the lamp is 9 whole pixels").toRawUTF8());
+                check (std::abs (above - below) <= 0.5f, (at + "lamp and caps centred on the key").toRawUTF8());
+                check (caps.getStart() - lamp.getEnd() >= 7.0f && caps.getStart() - lamp.getEnd() <= 8.0f,
+                       (at + "7-8 px between the lamp and the caps").toRawUTF8());
+            }
+        };
+
+        checkPlacement (panel.getDuckKey(), "DUCK");
+        checkPlacement (panel.getWetKey(), "WET");
+
+        const auto rail = keyArea (panel.getAlgorithmKey (0));
+        check (rail.getWidth() == 58 && rail.getHeight() == 48, "the algorithm keys are 58 x 48");
+        check (keyArea (panel.getDuckKey()).getWidth() == rail.getWidth() && keyArea (panel.getDuckKey()).getHeight() == rail.getHeight()
+                   && keyArea (panel.getWetKey()).getWidth() == rail.getWidth() && keyArea (panel.getWetKey()).getHeight() == rail.getHeight(),
+               "DUCK and WET are the algorithm keys' size");
+
+        const auto bar = brightRows (panel.getAlgorithmKey (0), 1.0f), duck = brightRows (panel.getDuckKey(), 1.0f);
+        check (bar.size() == 2 && duck.size() == 2 && std::abs (bar[0].getStart() + bar[0].getEnd() - duck[0].getStart() - duck[0].getEnd()) < 0.01f
+                   && bar[1] == duck[1],
+               "an algorithm key's bar and label line up with DUCK's lamp and label");
+
+        auto litKeys = 0;
+
+        for (int i = 0; i < 10; ++i)
+            litKeys += panel.getAlgorithmKey (i).getToggleState() ? 1 : 0;
+
+        check (litKeys == 1 && panel.getAlgorithmKey (juce::roundToInt (valueOf (processor, params::algorithm))).getToggleState(),
+               "measuring a key leaves the selected algorithm's key lit, and only it");
+
+        panel.setAdvancedOpen (true);
+        auto* trails = panel.getDrawer().findKey (params::trails);
+        const auto deck = trails != nullptr ? brightRows (*trails, 1.0f) : std::vector<juce::Range<float>> {};
+        check (! deck.empty() && std::abs (deck[0].getStart() + deck[0].getEnd() - 18.0f) < 0.01f,
+               "the deck's 28 px keys keep the height-following layout (lamp at 9)");
+        panel.setAdvancedOpen (false);
+    }
+
     std::printf ("Scale\n");
     {
         editor->setScale (1.5f);

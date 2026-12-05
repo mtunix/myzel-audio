@@ -113,6 +113,10 @@ namespace
         l.tickShadowMinor  = 1.0f;
         l.hoverRing        = 0.22f;
         l.hoverRingDrag    = 0.40f;
+        // DUCK and WET (48 px, as Cerulean's): lamp and label caps centred as a group, the lamp on whole pixels.
+        l.keyLookHeight    = layout::keyHeight;
+        l.keyLedY          = 17.5f;
+        l.keyLabelY        = 33.0f;
         return l;
     }
 

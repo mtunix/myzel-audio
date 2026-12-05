@@ -49,6 +49,8 @@ public:
     Knob& getTimeKnob() noexcept { return *timeKnob; }
     Knob& getModeAmountKnob() noexcept { return *modeAmountKnob; }
     LampButton& getHoldKey() noexcept { return holdKey; }
+    LampButton& getDuckKey() noexcept { return duckKey; }
+    LampButton& getWetKey() noexcept { return wetKey; }
     LampButton& getTapKey() noexcept { return tapKey; }
     LampButton& getSyncKey() noexcept { return syncKey; }
     LampButton& getMachineKey (int index) noexcept { return *machineKeys[(size_t) index]; }

@@ -109,6 +109,10 @@ namespace
         l.tickShadowMinor  = 1.0f;
         l.hoverRing        = 0.22f;
         l.hoverRingDrag    = 0.40f;
+        // The 48 px keys (rail, DUCK, WET): lamp and label caps centred as a group, the lamp on whole pixels.
+        l.keyLookHeight    = layout::keyHeight;
+        l.keyLedY          = 17.5f;
+        l.keyLabelY        = 33.0f;
         return l;
     }
 }

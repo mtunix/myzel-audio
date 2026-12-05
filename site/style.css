@@ -118,6 +118,20 @@ nav a {
 
 nav a:hover { color: var(--rust); }
 
+nav .kofi {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: -0.3rem 0;
+    padding: 0.3rem 0.8rem 0.3rem 0.6rem;
+    border: 1.5px solid var(--rust);
+    border-radius: 999px;
+    color: var(--rust);
+    transition: background-color 0.15s, color 0.15s;
+}
+
+nav .kofi:hover { background: var(--rust); color: var(--paper); }
+
 /* Hero */
 
 .hero {
@@ -218,6 +232,32 @@ h1 span {
 .btn.solid { background: var(--ink); color: var(--paper); }
 
 .btn.solid:hover { background: var(--rust); border-color: var(--rust); }
+
+.btn:has(.icon) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding-left: 1.3rem;
+}
+
+.icon { width: 1.35em; height: 1.35em; flex: none; fill: currentColor; }
+
+.btn.kofi {
+    border-color: var(--rust);
+    background: var(--paper-light);
+    color: var(--rust);
+}
+
+.btn.kofi:hover { background: var(--rust); color: var(--paper); }
+
+/* Ko-fi's cup: the body takes the text colour, the heart is cut out of it in the background colour. */
+.cup .handle { fill: none; stroke: currentColor; stroke-width: 2; }
+
+.cup .heart { fill: var(--paper-light); transition: fill 0.15s; }
+
+nav .cup .heart { fill: var(--paper); }
+
+.kofi:hover .cup .heart { fill: var(--rust); }
 
 /* Sections */
 
@@ -501,7 +541,12 @@ h3 {
     .top { padding-top: 1.6rem; }
 }
 
+/* Four nav links overflow a phone; the hero buttons keep the Ko-fi link. */
+@media (max-width: 480px) {
+    nav .kofi { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .system { transition: none; }
+    .system, .btn, nav .kofi, .cup .heart { transition: none; }
 }

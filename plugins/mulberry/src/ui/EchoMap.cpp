@@ -1,4 +1,5 @@
 #include "ui/EchoMap.h"
+#include "ui/Texts.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <melatonin_blur/melatonin_blur.h>
@@ -22,8 +23,7 @@ EchoMap::EchoMap()
     setOpaque (false);
     history.assign ((size_t) historySize, floorDb);
     setTitle ("Echo map");
-    setTooltip ("The echoes of a click, from your settings: left output on top, right below, over a beat grid "
-                "when synced, with the live wet level behind. In Pattern mode, drag the steps to set their levels.");
+    setTooltip (tips::echoMap);
 }
 
 void EchoMap::setShape (const EchoShape& s)

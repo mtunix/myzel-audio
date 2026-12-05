@@ -23,12 +23,16 @@ public:
     /** The help's sentence shows whole beside the summary, not cut short with an ellipsis. */
     bool helpFits() const;
 
+    /** Whether another help would show whole here, beside the current summary. */
+    bool fits (const HelpText&) const;
+
 private:
     struct Areas
     {
         juce::Rectangle<float> summary, title, text;
     };
     Areas areas() const;
+    Areas areasFor (const HelpText&) const;
 
     HaliteController& controller;
     juce::SharedResourcePointer<Fonts> fonts;

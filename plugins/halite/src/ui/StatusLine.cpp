@@ -28,12 +28,17 @@ void StatusLine::update()
 
 StatusLine::Areas StatusLine::areas() const
 {
+    return areasFor (help);
+}
+
+StatusLine::Areas StatusLine::areasFor (const HelpText& h) const
+{
     // Right: the mode summary, clear of the corner resizer. It yields to the help when space is short.
     Areas a;
     auto area = getLocalBounds().toFloat().reduced (14.0f, 0.0f).withTrimmedRight (6.0f);
     a.summary = area.removeFromRight (std::min (textWidth (fonts->mono (type::label), summary) + 2.0f, area.getWidth() * 0.5f));
     area.removeFromRight (16.0f);
-    a.title = area.removeFromLeft (std::min (textWidth (fonts->sansSemiBold (type::control), help.title) + 2.0f, area.getWidth()));
+    a.title = area.removeFromLeft (std::min (textWidth (fonts->sansSemiBold (type::control), h.title) + 2.0f, area.getWidth()));
     area.removeFromLeft (10.0f);
     a.text = area;
     return a;
@@ -41,7 +46,12 @@ StatusLine::Areas StatusLine::areas() const
 
 bool StatusLine::helpFits() const
 {
-    return textWidth (fonts->sans (type::control), help.text) <= areas().text.getWidth();
+    return fits (help);
+}
+
+bool StatusLine::fits (const HelpText& h) const
+{
+    return textWidth (fonts->sans (type::control), h.text) <= areasFor (h).text.getWidth();
 }
 
 void StatusLine::paint (juce::Graphics& g)

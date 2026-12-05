@@ -2,6 +2,7 @@
 
 #include "common/ui/LockBadge.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/Texts.h"
 
 namespace cerulean::ui
 {
@@ -47,8 +48,7 @@ StudioPanel::StudioPanel (PanelController& c)
                 { "OUT", [&m = processor.getMeters()] { return m.outputRms.load (std::memory_order_relaxed); },
                          [&m = processor.getMeters()] { return m.outputPeak.exchange (0.0f, std::memory_order_relaxed); } } },
               StudioMeters::Reduction { "DUCK", [&m = processor.getMeters()] { return m.duckGain.load (std::memory_order_relaxed); } },
-              "Input, wet and output level (bar: RMS, line: peak hold, number: peak) and the ducker's gain reduction. "
-              "Click to reset the peaks.")
+              tips::meters)
 {
     setOpaque (true);
     setSize (metrics::baseWidth, metrics::baseHeight);
@@ -131,34 +131,34 @@ void StudioPanel::buildControls()
     algorithmAttachment->sendInitialUpdate();
 
     // DECAY: the tail card's headline value (drag it, or the handle on the graph).
-    addSlider (params::decay, "DECAY", decayHero(), "Decay: reverb time (RT60 of the mids), 0.1 s to 60 s. Drag the value, "
-                                                    "or the handle where the mid line meets the floor. Click the value to type one.")
+    addSlider (params::decay, "DECAY", decayHero(), tips::withHint (tips::decay, tips::decayStudio))
         .setLook (StudioSlider::Look::hero);
 
     // SPACE
     preDelaySlider = &addSlider (params::preDelay, "PRE-DELAY", paramRow (0, 0),
-                                 "Pre-delay: the gap before the reverb starts, 0-500 ms, or a note value with SYNC.");
-    addSlider (params::size, "SIZE", paramRow (0, 1), "Size: scales the whole space (0.3x - 2x), independent of Decay. Moving it glides the pitch, like tape.");
-    addSlider (params::diffusion, "DIFFUSION", paramRow (0, 2), "Diffusion: how quickly the tail smears into a dense wash. Low is more grainy and echoey.");
-    addSlider (params::width, "WIDTH", paramRow (0, 3), "Width: stereo width of the tail, 0 % (mono) to 150 %.");
+                                 tips::preDelay);
+    addSlider (params::size, "SIZE", paramRow (0, 1), tips::size);
+    addSlider (params::diffusion, "DIFFUSION", paramRow (0, 2), tips::diffusion);
+    addSlider (params::width, "WIDTH", paramRow (0, 3), tips::width);
 
     // CHARACTER
-    paramASlider = &addSlider (params::paramA, "A", paramRow (1, 0), "Param A: the algorithm's first character control. Its name changes with the algorithm.");
-    paramBSlider = &addSlider (params::paramB, "B", paramRow (1, 1), "Param B: the algorithm's second character control. Its name changes with the algorithm.");
-    addSlider (params::mod, "MOD", paramRow (1, 2), "Mod: depth of the tank modulation. 0 is static, high is chorused and detuned.");
-    addSlider (params::modRate, "MOD RATE", paramRow (1, 3), "Mod Rate: speed of the tank modulation relative to the algorithm's own rate (0.25x - 4x).")
+    // Param A / B describe what they do on the shown algorithm (updateMeanings).
+    paramASlider = &addSlider (params::paramA, "A", paramRow (1, 0), {});
+    paramBSlider = &addSlider (params::paramB, "B", paramRow (1, 1), {});
+    addSlider (params::mod, "MOD", paramRow (1, 2), tips::mod);
+    addSlider (params::modRate, "MOD RATE", paramRow (1, 3), tips::modRate)
         .setBipolar (true);
 
     // TONE
-    addSlider (params::tone, "TONE", paramRow (2, 0), "Tone: darker or brighter tail (damping in the loop plus a gentle tilt).").setBipolar (true);
-    addSlider (params::lowEnd, "LOW END", paramRow (2, 1), "Low End: decay time of the lows relative to Decay (0.5x - 2x).").setBipolar (true);
-    addSlider (params::inLowCut, "LOW CUT", paramRow (2, 2), "Input Low Cut: high-pass in front of the reverb, so lows stay out of the tail. Far left is off.");
-    addSlider (params::inHighCut, "HIGH CUT", paramRow (2, 3), "Input High Cut: low-pass in front of the reverb. Far right is off.")
+    addSlider (params::tone, "TONE", paramRow (2, 0), tips::tone).setBipolar (true);
+    addSlider (params::lowEnd, "LOW END", paramRow (2, 1), tips::lowEnd).setBipolar (true);
+    addSlider (params::inLowCut, "LOW CUT", paramRow (2, 2), tips::lowCut);
+    addSlider (params::inHighCut, "HIGH CUT", paramRow (2, 3), tips::highCut)
         .setFillFromRight (true);   // the fill is what is cut: Off is empty, as on Low Cut
 
     // DUCK
     {
-        auto& amount = addSlider (params::duckAmount, "AMOUNT", paramRow (3, 0), "Duck Amount: how far the wet dips while you play (with Duck on).");
+        auto& amount = addSlider (params::duckAmount, "AMOUNT", paramRow (3, 0), tips::duckAmount);
         auto& amountParam = controller.parameter (params::duckAmount);
         amount.setTextToValue ([&amountParam] (const juce::String& text)
         {
@@ -168,16 +168,15 @@ void StudioPanel::buildControls()
             return amountParam.convertTo0to1 (std::abs (text.getFloatValue()));
         });
     }
-    addSlider (params::duckThreshold, "THRESHOLD", paramRow (3, 1), "Duck Threshold: the playing level where ducking starts. The detector adapts to your level.");
-    addSlider (params::duckRelease, "RELEASE", paramRow (3, 2), "Duck Release: how fast the tail blooms back when you stop playing.")
+    addSlider (params::duckThreshold, "THRESHOLD", paramRow (3, 1), tips::duckThreshold);
+    addSlider (params::duckRelease, "RELEASE", paramRow (3, 2), tips::duckRelease)
         .setTextToValue (millisecondsFromText (controller.parameter (params::duckRelease)));
-    addToggle (duckKey, params::duck, titleChip (paramCard (3), 56.0f),
-               "Duck: the reverb dips while you play and blooms back when you stop.");
+    addToggle (duckKey, params::duck, titleChip (paramCard (3), 56.0f), tips::duck);
 
     // OUTPUT
-    addSlider (params::mix, "MIX", outputRow (0), "Mix: pedal law. Up to 50 % the dry stays at full level while the reverb comes up; past 50 % the dry fades out.");
-    addSlider (params::output, "OUTPUT", outputRow (1), "Output: level after the mix, -24 to +24 dB.").setBipolar (true);
-    addToggle (wetKey, params::wetOnly, wetButton (), "Wet only: kills the dry signal (100 % wet, whatever Mix says), for send/return use.");
+    addSlider (params::mix, "MIX", outputRow (0), tips::mix);
+    addSlider (params::output, "OUTPUT", outputRow (1), tips::output).setBipolar (true);
+    addToggle (wetKey, params::wetOnly, wetButton (), tips::wet);
 
     // Sync keys sit at the right end of their slider's bar.
     constexpr float chipWidth = 40.0f;
@@ -188,7 +187,7 @@ void StudioPanel::buildControls()
     // Pre-delay's Sync: the controller sets it, since turning it off also keeps the pre-delay.
     preSyncKey.setBounds (chipFor (paramRow (0, 0)).toNearestInt());
     preSyncKey.setClickingTogglesState (true);
-    preSyncKey.setTooltip ("Pre-delay Sync: pre-delay as a note value at the host tempo (or Tempo). The Pre-delay value then picks the note; turning Sync off keeps the note's length (up to 500 ms).");
+    preSyncKey.setTooltip (tips::preDelaySync);
     addAndMakeVisible (preSyncKey);
     preSyncAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::preDelaySync), [this] (float v)
     {
@@ -201,8 +200,7 @@ void StudioPanel::buildControls()
         preSyncKey.setToggleState (controller.flag (params::preDelaySync), juce::dontSendNotification);
     };
     toggles.push_back ({ params::preDelaySync, &preSyncKey });
-    addToggle (echoSyncKey, params::echoSync, chipFor (paramRow (1, 0)),
-               "Echo Sync: Echo's repeat time as a note value. Param A then picks the note.");
+    addToggle (echoSyncKey, params::echoSync, chipFor (paramRow (1, 0)), tips::echoSync);
 
     // FREEZE: in the tail card's head, next to the decay it holds.
     freezeKey.setBounds (freezeButton().toNearestInt());
@@ -242,8 +240,8 @@ void StudioPanel::buildControls()
     latchKey.setBounds (freezeModeLatch().toNearestInt());
     momentaryKey.setBounds (freezeModeMomentary().toNearestInt());
     // BEHAVIOUR: set-and-forget settings.
-    latchKey.setTooltip ("Freeze Mode Latch: each press of Freeze toggles it.");
-    momentaryKey.setTooltip ("Freeze Mode Hold (momentary): Freeze holds only while the key is held.");
+    latchKey.setTooltip (tips::latch);
+    momentaryKey.setTooltip (tips::momentary);
     latchKey.setTitle ("Freeze Mode Latch");
     momentaryKey.setTitle ("Freeze Mode Momentary");
     addAndMakeVisible (latchKey);
@@ -259,13 +257,10 @@ void StudioPanel::buildControls()
     latchKey.onClick = [this] { freezeModeAttachment->setValueAsCompleteGesture ((float) FreezeMode::latch); };
     momentaryKey.onClick = [this] { freezeModeAttachment->setValueAsCompleteGesture ((float) FreezeMode::momentary); };
 
-    addToggle (trailsKey, params::trails, trailsSwitch(),
-               "Trails: on Bypass, algorithm and preset changes the old tail rings out instead of being cut.");
-    addToggle (layerKey, params::freezeLayer, layerSwitch(),
-               "Freeze Layer: while frozen, what you play adds onto the held sound instead of being shut out. "
-               "The pad holds its level: older layers make room for new ones.");
+    addToggle (trailsKey, params::trails, trailsSwitch(), tips::trails);
+    addToggle (layerKey, params::freezeLayer, layerSwitch(), tips::layer);
 
-    bpmSlider = &addSlider (params::bpm, "TEMPO", tempoRow(), "Tempo for synced times when the host gives none (e.g. Standalone). Shows the host's tempo when it has one.");
+    bpmSlider = &addSlider (params::bpm, "TEMPO", tempoRow(), tips::withHint (tips::bpm, tips::bpmStudio));
     bpmSlider->setValueToText ([this] (float v01)
     {
         if (controller.hostHasTempo())
@@ -346,6 +341,8 @@ void StudioPanel::updateMeanings()
 
         paramASlider->setLabel (PanelController::characterLegend (a, false));
         paramBSlider->setLabel (PanelController::characterLegend (a, true));
+        paramASlider->setTooltip (PanelController::characterDescription (a, false));
+        paramBSlider->setTooltip (PanelController::characterDescription (a, true));
         paramASlider->setBadge ("A");
         paramBSlider->setBadge ("B");
         paramASlider->setSteps (m.echoNoteOnParamA ? numNoteValues : PanelController::characterSteps (a, false));
@@ -385,8 +382,7 @@ void StudioPanel::updateMeanings()
         const auto momentary = m.freezeMode == FreezeMode::momentary;
         freezeKey.setMomentary (momentary);
         freezeKey.setLabel (momentary ? "FREEZE (HOLD)" : "FREEZE");
-        freezeKey.setTooltip (momentary ? "Freeze (momentary): holds the tail while you hold the key. Dry keeps playing over it."
-                                        : "Freeze: holds the tail indefinitely; new input does not add to it. Dry keeps playing over it.");
+        freezeKey.setTooltip (momentary ? tips::freezeMomentary : tips::freeze);
     }
 }
 

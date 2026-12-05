@@ -1,4 +1,5 @@
 #include "ui/StudioTail.h"
+#include "ui/Texts.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -81,8 +82,7 @@ StudioTail::StudioTail()
     setOpaque (false);
     setInterceptsMouseClicks (true, false);
     setTitle ("Tail graph");
-    setTooltip ("The decay of the low, mid and high bands as set by Decay, Low End and Tone (target RT60 per band), "
-                "with the pre-delay, the early reflections (Echo: the repeats) and the live wet level.");
+    setTooltip (tips::tailGraph);
 }
 
 void StudioTail::attachHandles (juce::RangedAudioParameter& decay, juce::RangedAudioParameter& preDelay, juce::UndoManager* um)

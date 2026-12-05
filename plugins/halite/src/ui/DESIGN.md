@@ -182,7 +182,8 @@ session.
   the control under the pointer, else the one in keyboard focus, else a short message for 3 s (what Learn
   set, a preset saved); on the right the mode summary in mono: Detection · Shape · Stereo · `look-ahead
   5 ms` (`Live, no look-ahead` in Live; `Split (Spectral needs Normal latency)` when Live runs Split for a
-  chosen Spectral; `· side-chain key` with an external key). The help texts are in `Help.cpp`.
+  chosen Spectral; `· side-chain key` with an external key). The help texts are in `Help.cpp`: what the control does to
+  the sound, then which way to turn it or what each choice suits, and how to act on it (PLAN.md 166).
 - **Dialog** (`Dialog`, in `StatusLine.h`): a card over a dim (save, rename, delete, replace, help),
   360 px wide (less in a narrow window), as tall as its message needs (a `TextLayout` of the card's width,
   never taller than the window less 32 px); Return confirms, Escape or a click beside it cancels.
@@ -651,7 +652,8 @@ freeze, Learn's capture and result, the session and the undo history unchanged, 
 while playing and a block's dropout not; the Harsh line: none with Harsh off, the totals growing by it with Harsh on,
 its figures against the window's records computed apart, its accessible text, emptied by a reset and filling again;
 collapsed and overlay); the help
-texts one sentence each and every focusable control described; the factory presets (the categories, the
+texts one sentence each, each whole in the status line at the default size (the display's hints included), and every
+focusable control described; the factory presets (the categories, the
 count, one loaded from the menu leaving Listen, Bypass and the latency, one undo step); the status line,
 Learn, Live.
 

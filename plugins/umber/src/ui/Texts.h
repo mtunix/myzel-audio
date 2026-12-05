@@ -5,35 +5,38 @@
 namespace umber::ui
 {
 
-/** What a circuit (model) sounds like, in a sentence (tooltips, the studio view). */
+/** What a circuit (model) sounds like and what it is good on (tooltips, the studio view's note). */
 juce::String circuitDescription (int model);
 
 /** A word or two on a circuit (the studio view's circuit list). */
 juce::String circuitTagline (int model);
 
-/** Tooltips, the same in both views. */
+/** Tooltips, the same in both views; `toneDetent` is the panel's only, where the knob catches. */
 namespace tips
 {
-    inline constexpr auto drive    = "Drive: how hard the circuit is pushed (-6 dB to +36 dB). Drag, Shift-drag for fine, double-click to reset.";
-    inline constexpr auto slam     = "Slam: +20 dB extra drive into the circuit.";
-    inline constexpr auto tone     = "Tone: tilt EQ around 800 Hz, darker or brighter. Sticks at Flat.";
-    inline constexpr auto lowCut   = "Low Cut: 12 dB/oct high-pass before the circuit.";
-    inline constexpr auto weight   = "Weight: resonant bump at the Low Cut frequency (needs Low Cut on).";
-    inline constexpr auto highCut  = "High Cut: 12 dB/oct low-pass after the circuit.";
-    inline constexpr auto mix      = "Mix: blend of the dry (latency-aligned) and saturated signal.";
-    inline constexpr auto output   = "Output: level trim after the circuit.";
-    inline constexpr auto autoGain = "Auto: output compensation that keeps the loudness steady as you drive.";
-    inline constexpr auto delta    = "Delta: listen to only what the circuit adds (the processed signal minus the dry).";
-    inline constexpr auto stereo   = "Stereo: L/R saturates left and right. Mid saturates only the centre, Side only the sides; "
-                                     "the other half stays clean. M/S saturates the centre and the sides, each through its own circuit.";
-    inline constexpr auto midDrive = "Mid drive: how hard the centre is pushed (-6 dB to +36 dB). It drives the sides too, "
-                                     "through the Side offset. Drag, Shift-drag for fine, double-click to reset.";
-    inline constexpr auto sideDrive = "Side drive: offset from Drive in dB (-12 to +12). 0 drives Side as hard as Mid; "
-                                      "+6 drives it 6 dB harder. Double-click to reset to 0.";
-    inline constexpr auto emphasis = "Emphasis: tilts the signal into the circuit and back out again (up to 6 dB per side around 1 kHz). "
-                                     "The tone stays the same; it only changes which frequencies saturate first.";
-    inline constexpr auto bias     = "Bias: moves the circuit's operating point, like turning its bias trim. Each circuit answers in its own way: "
-                                     "the balance of even and odd harmonics changes, and so does how early and how hard it clips.";
+    inline constexpr auto drive    = "How hard you push the circuit. Around 3 is subtle, 6 obvious, 10 heavy. "
+                                     "Drag, Shift-drag for fine, double-click to reset.";
+    inline constexpr auto slam     = "20 dB more drive, for destruction.";
+    inline constexpr auto tone     = "A gentle tilt after the circuit, darker or brighter.";
+    inline constexpr auto toneDetent = "Catches at Flat.";
+    inline constexpr auto lowCut   = "Cut lows before the circuit, so they don't drive it.";
+    inline constexpr auto weight   = "Add a resonant bump at the Low Cut frequency. Only works with Low Cut on.";
+    inline constexpr auto highCut  = "Cut highs after the circuit, to tame fizz.";
+    inline constexpr auto mix      = "Blend clean and saturated, for parallel saturation. No phasing at any setting.";
+    inline constexpr auto output   = "Output level.";
+    inline constexpr auto autoGain = "Keeps the loudness steady as you drive, so you judge the colour, not the level. "
+                                     "Turn it off to let it get louder.";
+    inline constexpr auto delta    = "Hear only what the circuit adds. Handy for setting Drive and Bias by ear.";
+    inline constexpr auto stereo   = "What gets saturated. L/R: everything. Mid: only the centre, so the stereo image stays steady. "
+                                     "Side: only the sides, for width. M/S: both, each with its own drive.";
+    inline constexpr auto midDrive = "How hard you push the centre; it drives the sides too, adjusted by Side. "
+                                     "Drag, Shift-drag for fine, double-click to reset.";
+    inline constexpr auto sideDrive = "An offset from Drive in dB: drive the sides harder than the centre for a denser, wider image, "
+                                      "or softer to keep them clean. 0 drives both the same; double-click to reset to 0.";
+    inline constexpr auto emphasis = "Choose what saturates first, without changing the tone. "
+                                     "Highs: bite without muddy lows. Lows: a thick bottom with a clean top.";
+    inline constexpr auto bias     = "Like the bias trim on real hardware: changes the harmonics and how early it clips. "
+                                     "Each circuit reacts differently; 0 is the circuit as designed.";
 }
 
 } // namespace umber::ui

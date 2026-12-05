@@ -505,15 +505,15 @@ Strip::Strip (InkcapController& c)
         addAndMakeVisible (*keys[(size_t) i]);
     }
 
-    lock.setTooltip ("Lock the seed: presets and A/B keep it");
-    reroll.setTooltip ("A new seed: new chaos, the same settings");
+    lock.setTooltip ("Keep this seed when you change presets or switch A/B.");
+    reroll.setTooltip ("Roll a new seed: different glitches and wobble, same settings. Earlier seeds stay in the seed menu.");
     lock.onClick = [this] { controller.setSeedLocked (! controller.isSeedLocked()); update(); };
     reroll.onClick = [this] { controller.rerollSeed(); };
 
     const auto& glass = Theme::glass();
     mixLock.setInks ({ glass.inkDim, glass.ink, glass.focusOnBody });
     mixLock.setGlyphSize (7, 9);   // the 11 px strip labels
-    mixLock.setTooltips ("Lock Mix: presets and A/B keep it", "Mix is locked: presets and A/B keep it. Click to unlock");
+    mixLock.setTooltips ("Keep Mix where it is when you change presets or switch A/B.", "Mix is locked: presets and A/B won't change it. Click to unlock.");
     mixLock.onClick = [this] { controller.setMixLocked (! controller.isMixLocked()); update(); };
 
     // Mix's text field opens over the padlock's hit area: the padlock steps aside while it is open.

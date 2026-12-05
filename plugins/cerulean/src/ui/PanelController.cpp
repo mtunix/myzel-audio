@@ -170,16 +170,45 @@ juce::String PanelController::algorithmDescription (Algorithm a)
 {
     switch (a)
     {
-        case Algorithm::room:   return "Room: small to medium rooms, early-reflection heavy and natural. A: Early/Late balance, B: Walls (soft to hard).";
-        case Algorithm::hall:   return "Hall: big, smooth, slightly modulated concert hall. A: Early reflections, B: Build.";
-        case Algorithm::plate:  return "Plate: bright, dense, instantly diffuse plate. A: Density, B: Metal.";
-        case Algorithm::spring: return "Spring: guitar-amp spring tank with drip and chirp. A: number of Springs, B: Drip.";
-        case Algorithm::nimbus: return "Nimbus: huge, dark, endlessly diffuse ambient cloud. A: Density, B: Distance.";
-        case Algorithm::halo:   return "Halo: shimmer, octaves rising in the tail. A: Interval, B: Amount of shifted signal.";
-        case Algorithm::rise:   return "Rise: volume swell, notes fade in with no attack. A: Rise time, B: Blend (wet only or both).";
-        case Algorithm::billow: return "Billow: a reverb that keeps building after the note. A: Bloom length, B: Feedback.";
-        case Algorithm::choir:  return "Choir: vowel-like voices emerging from the tail. A: Vowel, B: number of Voices.";
-        case Algorithm::echo:   return "Echo: tape echo into a plate. A: Echo time (or note value with Echo Sync), B: Repeats.";
+        case Algorithm::room:   return "Natural small and medium rooms. Good for drums, vocals, or making a DI track sound like it was recorded in a room.";
+        case Algorithm::hall:   return "A big, smooth concert hall with gentle movement. The all-rounder.";
+        case Algorithm::plate:  return "A bright steel plate, dense from the first moment. Good for vocals, snare and clean guitar.";
+        case Algorithm::spring: return "An amp's spring tank, with drip and splash. Good for surf, twang and dub.";
+        case Algorithm::nimbus: return "A huge, dark cloud of reverb. Good for pads, drones and ambient guitar.";
+        case Algorithm::halo:   return "Shimmer: a pitch-shifted copy rises through the tail. Good for swells, pads and soaring leads.";
+        case Algorithm::rise:   return "Every note swells in without its attack, then rings out in a hall. Good for violin-like guitar and ambient textures.";
+        case Algorithm::billow: return "A reverb that keeps growing after you stop playing, then fades. Good for post-rock and cinematic swells.";
+        case Algorithm::choir:  return "Eerie vowel-like voices rise out of the tail. Good for pads and sound design.";
+        case Algorithm::echo:   return "A wobbly tape echo melting into a plate. Good for lead lines, dub and rhythmic ambience.";
+    }
+
+    return {};
+}
+
+juce::String PanelController::characterDescription (Algorithm a, bool isParamB)
+{
+    switch (a)
+    {
+        case Algorithm::room:   return isParamB ? "Walls: soft walls sound dark and absorbent, hard walls bright and lively."
+                                                : "Early/Late: more early reflections for a tight room, more late tail for a bigger one.";
+        case Algorithm::hall:   return isParamB ? "Build: a dense wall of reverb at once, or a hall that swells in slowly."
+                                                : "Early: how loud the first reflections are.";
+        case Algorithm::plate:  return isParamB ? "Metal: how much of the plate's bright metallic ring you hear."
+                                                : "Density: grainy or smooth.";
+        case Algorithm::spring: return isParamB ? "Drip: from a subtle drip to full surf splash."
+                                                : "Springs: how many springs are in the tank, one to three.";
+        case Algorithm::nimbus: return isParamB ? "Distance: close, or far away with a slower, softer start."
+                                                : "Density: a sparse cloud of echoes, or thick fog.";
+        case Algorithm::halo:   return isParamB ? "Amount: from plain reverb to full shimmer."
+                                                : "Interval: how far the shimmer is pitched, in semitones.";
+        case Algorithm::rise:   return isParamB ? "Blend: swell only the reverb, or your dry note too."
+                                                : "Rise time: how slowly each note swells in.";
+        case Algorithm::billow: return isParamB ? "Feedback: from a subtle swell to a huge build."
+                                                : "Bloom: how long the reverb keeps growing after the note.";
+        case Algorithm::choir:  return isParamB ? "Voices: from one voice to a choir of four."
+                                                : "Vowel: which vowel the voices sing, morphing from A to U.";
+        case Algorithm::echo:   return isParamB ? "Repeats: from a single echo to near-endless."
+                                                : "Echo time: the time between repeats. With Sync on, a note value.";
     }
 
     return {};

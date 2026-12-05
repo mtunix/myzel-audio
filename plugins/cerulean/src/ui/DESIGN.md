@@ -181,7 +181,12 @@ value printed underneath:
 - Accessibility: knobs are sliders with a ranged value interface and read the same text as the
   read-out ("+12", "1/8D  375 ms", "3.00 s"); screen readers can type values. Keys are JUCE
   buttons with titles. The tail display describes itself ("Hall, decay 3.00 s, pre-delay 20 ms").
-- Tooltips (0.9 s delay) explain each control and algorithm.
+- Tooltips (0.9 s delay) say what each control does to the sound, one text per control in both
+  views (`Texts.h`). A view adds how to work it where the views differ: the panel where a knob
+  catches (Tone, Output, Low End, Mod Rate) and Decay's drag, the studio typing a value and the
+  graph's handles. An algorithm's tooltip says what it sounds like and what it is good for;
+  Param A/B's follow the algorithm with what they do on it
+  (`PanelController::characterDescription`).
 
 ## Tail display
 
@@ -293,7 +298,8 @@ UI state keys (`UiState.h`, never rename): `scale`, `advancedOpen`, `presetName`
 | `AdvancedDrawer`, `AdvancedTab` | the Advanced deck below the panel, and ADVANCED on the bottom edge |
 | `Header` | Cerulean's header: name and texts; the rail itself is the shared `HeaderBar` |
 | `FactoryPresets` | the factory presets and Cerulean's preset format (`presetFormat()`); the preset and A/B logic is shared (`common/plugin/`: `PresetManager`, `AbCompare`) |
-| `PanelController` | Cerulean's editor model (an `EditorController`): parameter meanings (`Meanings`), value texts, tail shape |
+| `PanelController` | Cerulean's editor model (an `EditorController`): parameter meanings (`Meanings`), value texts, tail shape, the algorithm and Param A/B descriptions |
+| `Texts` | tooltips, one per control for both views, and the hints each view adds |
 | `MainPanel` | the panel view: composition, per-frame animation, meaning changes |
 | `StudioTheme` | the tail graph's studio colours and the studio layout grid |
 | `StudioTail` | the studio tail graph (per-band curves, RT60 read-outs, live level) |

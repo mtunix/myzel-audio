@@ -27,8 +27,7 @@ StudioPanel::StudioPanel (EditorController& c, UmberProcessor& p)
                 { "OUT",   [&m = p.getMeters()] { return m.outputRms.load (std::memory_order_relaxed); },
                            [&m = p.getMeters()] { return m.outputPeak.exchange (0.0f, std::memory_order_relaxed); } } },
               std::nullopt,
-              "Input level, the level hitting the circuit (after Drive and Slam) and the output level "
-              "(bar: RMS, line: peak hold, number: peak). Click to reset the peaks."),
+              "Input, the level hitting the circuit, and output. Click to reset the peaks."),
       midSide (p.getState())
 {
     setOpaque (true);
@@ -214,16 +213,12 @@ void StudioPanel::paint (juce::Graphics& g)
     // The selected circuit, in a sentence, under the controls that drive it.
     const auto& p = Theme::studio();
     const auto note = studio::circuitNote();
-    const auto description = circuitDescription (shownCircuit);
-    const auto colon = description.indexOfChar (':');
     g.setFont (drawing::tracked (fonts->legend (studio::labelSize), studio::labelTracking));
     g.setColour (p.accent);
-    g.drawText (description.substring (0, colon).toUpperCase(), note.withHeight (16.0f), juce::Justification::centredLeft, false);
+    g.drawText (params::modelNames()[shownCircuit].toUpperCase(), note.withHeight (16.0f), juce::Justification::centredLeft, false);
     g.setFont (fonts->label (studio::valueSize - 1.0f));
     g.setColour (p.textDim);
-    auto sentence = description.substring (colon + 1).trim();
-    sentence = sentence.substring (0, 1).toUpperCase() + sentence.substring (1);
-    g.drawFittedText (sentence, note.withTrimmedTop (20.0f).toNearestInt(),
+    g.drawFittedText (circuitDescription (shownCircuit), note.withTrimmedTop (20.0f).toNearestInt(),
                       juce::Justification::topLeft, 2, 1.0f);
 }
 

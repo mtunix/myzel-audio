@@ -19,7 +19,7 @@ struct HeaderConfig
     juce::String bypassId = "bypass";
     juce::String bypassTooltip;
     juce::String bypassedText, activeText;      // the bypass state, for screen readers
-    juce::String settingsTooltip = "Settings: mix lock, window size";
+    juce::String settingsTooltip = "Mix lock and window size.";
     juce::String mixLockLabel = "Lock Mix";
     juce::String mixLockOffTooltip, mixLockOnTooltip;   // on the padlock after Mix, per state
     bool hasViews = false;              // show the PANEL | STUDIO switch

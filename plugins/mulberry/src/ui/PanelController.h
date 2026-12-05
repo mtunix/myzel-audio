@@ -92,9 +92,16 @@ public:
     /** The tempo synced times follow: the host's, or the BPM parameter without one. */
     double syncTempo() const;
 
+    /** What a machine sounds like (tooltips). */
     static juce::String machineDescription (Machine m);
     static juce::String machineTagline (Machine m) { return info (m).tagline; }
     static juce::String modeDescription (Mode m);
+
+    /** What Param A / B does on a machine (their tooltips, which follow the machine). */
+    static juce::String characterDescription (Machine m, bool isParamB);
+
+    /** What the knob beside Mode does in a mode: Width, Right time or Steps (its tooltip). */
+    static juce::String modeAmountDescription (Mode m);
 
 private:
     MulberryProcessor& processor;

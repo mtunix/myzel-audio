@@ -144,9 +144,11 @@ The header name is 12.5 px with +0.26 tracking. Values and menus use Medium 12.5
   Bias, Low Cut, High Cut, Tone, Weight; Drive, Slam, the five circuits; the meter, Mix (then
   the padlock), Output, Delta, Auto. Slam directly follows Drive; in M/S it is MID, SIDE, SLAM.
   The order is the same in both layouts, and screen readers follow it too.
-- Tooltips (0.9 s delay) explain each control and model, the same text in both views
-  (`Texts.h`). SIDE's says it is an offset from Drive in dB (0 drives Side as hard as Mid); in
-  M/S, MID's says it drives the sides too, through that offset.
+- Tooltips (0.9 s delay) say what each control does to the sound and how to work it, the same
+  text in both views (`Texts.h`); only the panel's Tone adds where it catches (Flat), since studio
+  sliders have no detent. A circuit's says what it sounds like and what it is good on. SIDE's
+  says it is an offset from Drive in dB (0 drives both the same); in M/S, MID's says it drives the
+  sides too, adjusted by Side.
 - Weight's LED dims to 28 % when Low Cut is Off, because Weight has no effect then.
 
 ## Animation
@@ -243,7 +245,8 @@ value and accepts typed values; nothing is hidden.
 ```
 
 - The circuit list replaces the five keys: a row per circuit with a word on its character; the
-  Drive card says what the selected circuit is in a sentence.
+  Drive card names the selected circuit and says what it sounds like and what it is good on (its
+  tooltip's text).
 - Drive is the Drive card's headline value (drag it, or click to type). Slam sits next to it.
 - In Stereo M/S the Drive card's headline splits as the panel's centre does: MID (Drive) and,
   40 to its right, SIDE (Side Drive, the offset in dB, `studio::sideHero()`). Outside M/S, SIDE
@@ -273,7 +276,7 @@ towards DELTA on the panel, and is the empty stretch of Mix's name line in the s
 | `NeedleMeter`, `VuBallistics` | VU meter |
 | `Header` | Umber's header: name, texts and its settings entries (quality); the rail itself is the shared `HeaderBar` |
 | `FactoryPresets` | the factory presets and Umber's preset format (`presetFormat()`); the preset and A/B logic is shared (`common/plugin/`: `PresetManager`, `AbCompare`) |
-| `Texts` | circuit descriptions and taglines, tooltips (the same in both views) |
+| `Texts` | circuit descriptions (tooltips and the studio's circuit note) and taglines, tooltips (the same in both views) |
 | `MainPanel` | the panel view: composition, lamps and meter per frame |
 | `StudioLayout` | the studio view's layout grid |
 | `StudioPanel` | the studio view: composition, meters per frame |

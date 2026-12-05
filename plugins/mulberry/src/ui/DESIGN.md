@@ -95,6 +95,10 @@ Mulberry's additions:
 - **HOLD** latches, or with Hold Mode Momentary is held while pressed (the shared LampButton
   momentary mode). Hold is a performance switch: not undoable, not in presets.
 - **Machine keys** are a radio group; a change is one undo step.
+- **Tooltips** say what each control does to the sound, one text per control in both views
+  (`Texts.h`); the panel adds where a knob catches (Wobble, Output, Feel, Rate) and Time's drag,
+  the studio typing a time. A machine's says what it sounds like; Param A/B's follow the machine
+  and Ⓜ's the mode (`PanelController::characterDescription`, `modeAmountDescription`).
 - **Key roles** (`common/DESIGN.md`): the machine keys and TAP (an action) are select keys with
   the LED bar; SYNC, HOLD (also momentary), DUCK, WET and the deck's TRAILS are toggle keys, a
   round leaf-green lamp in the bar's place.
@@ -173,6 +177,7 @@ values, the studio view) and the shared editor checks.
 | `EchoMap.{h,cpp}` | the panel's echo map and Pattern editor |
 | `KnobScale.{h,cpp}` | printed scales that crossfade with a control's meaning |
 | `PanelController.{h,cpp}` | the model shared by both views: meanings, texts, Tap |
+| `Texts.h` | tooltips, one per control for both views, and the hints each view adds |
 | `MainPanel.{h,cpp}` | the panel view |
 | `AdvancedDrawer.{h,cpp}` | the Advanced deck and its tab |
 | `StudioPanel.{h,cpp}` | the studio view and its echo graph |

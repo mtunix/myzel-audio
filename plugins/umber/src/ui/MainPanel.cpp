@@ -165,7 +165,7 @@ void MainPanel::buildControls()
         s.diameter = layout::smallKnobDiameter;
         s.centreDetent = true;
         s.marks = { { 0.0f, "DARK", true }, { 0.5f, "FLAT", false }, { 1.0f, "BRIGHT", true } };
-        defs.push_back ({ &toneP, layout::toneCentre(), s, tips::tone });
+        defs.push_back ({ &toneP, layout::toneCentre(), s, juce::String (tips::tone) + " " + tips::toneDetent });
     }
     {
         KnobStyle s;

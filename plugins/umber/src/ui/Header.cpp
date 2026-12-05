@@ -45,13 +45,13 @@ myzel::ui::HeaderConfig headerConfig (UmberProcessor& processor)
     c.version = UMBER_VERSION_STRING;
    #endif
     c.bypassId = params::bypass;
-    c.bypassTooltip = "Bypass: the dry signal, latency-aligned, with a short crossfade";
+    c.bypassTooltip = "Bypass the saturation. With Auto on, the comparison is level-matched.";
     c.bypassedText = "Bypassed: the saturation is off";
     c.activeText = "Saturation on";
-    c.settingsTooltip = "Settings: oversampling, mix lock, window size";
+    c.settingsTooltip = "Oversampling quality, Mix lock and window size.";
     c.mixLockLabel = "Lock Mix";
-    c.mixLockOffTooltip = "Mix lock is off: presets and A/B set Mix. Click to lock it.";
-    c.mixLockOnTooltip = "Mix lock is on: presets and A/B keep Mix as it is. Click to unlock.";
+    c.mixLockOffTooltip = "Keep Mix where it is when you change presets or switch A/B.";
+    c.mixLockOnTooltip = "Mix is locked: presets and A/B won't change it. Click to unlock.";
     c.hasViews = true;
 
     c.addSettings = [&processor] (juce::PopupMenu& menu)

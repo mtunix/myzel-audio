@@ -14,13 +14,13 @@ myzel::ui::HeaderConfig headerConfig (CeruleanProcessor&)
     c.version = CERULEAN_VERSION_STRING;
    #endif
     c.bypassId = params::bypass;
-    c.bypassTooltip = "Bypass: the dry signal passes untouched. With Trails on (Advanced), the reverb keeps ringing out.";
+    c.bypassTooltip = "Bypass the reverb. With Trails on, the tail rings out naturally.";
     c.bypassedText = "Bypassed: the reverb is off";
     c.activeText = "Reverb on";
-    c.settingsTooltip = "Settings: mix lock, window size";
+    c.settingsTooltip = "Mix lock and window size.";
     c.mixLockLabel = "Lock Mix and Wet";
-    c.mixLockOffTooltip = "Mix lock is off: presets and A/B set Mix and Wet. Click to lock them.";
-    c.mixLockOnTooltip = "Mix lock is on: presets and A/B keep Mix and Wet as they are. Click to unlock.";
+    c.mixLockOffTooltip = "Keep Mix and Wet as they are when you change presets or switch A/B. Useful on a send.";
+    c.mixLockOnTooltip = "Mix and Wet are locked: presets and A/B won't change them. Click to unlock.";
     c.hasViews = true;
     return c;
 }

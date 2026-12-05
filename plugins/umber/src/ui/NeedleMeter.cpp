@@ -47,7 +47,7 @@ NeedleMeter::NeedleMeter()
     setMouseClickGrabsKeyboardFocus (false);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     setTitle ("Level meter");
-    setTooltip ("VU meter. Click to switch between Output level and Drive (the level hitting the circuit).");
+    setTooltip ("Click to switch between the output level and the level hitting the circuit.");
     setMode (Mode::output);
 }
 

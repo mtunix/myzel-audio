@@ -2,6 +2,7 @@
 
 #include "plugin/PluginProcessor.h"
 #include "common/ui/PanelArtwork.h"
+#include "ui/Texts.h"
 #include "ui/Theme.h"
 
 namespace cerulean::ui
@@ -187,7 +188,7 @@ AdvancedDrawer::AdvancedDrawer (CeruleanProcessor& p, ValueBubble& bubble)
         return s;
     };
 
-    auto addKnob = [&] (float x, const char* id, const juce::String& title, const char* tip, int steps = 0, bool detent = false)
+    auto addKnob = [&] (float x, const char* id, const juce::String& title, const juce::String& tip, int steps = 0, bool detent = false)
     {
         auto cell = std::make_unique<Cell>();
         cell->id = id;
@@ -201,7 +202,7 @@ AdvancedDrawer::AdvancedDrawer (CeruleanProcessor& p, ValueBubble& bubble)
         t.cells.push_back (std::move (cell));
     };
 
-    auto addKey = [&] (float x, const char* id, const juce::String& label, const char* tip)
+    auto addKey = [&] (float x, const char* id, const juce::String& label, const juce::String& tip)
     {
         auto cell = std::make_unique<Cell>();
         cell->id = id;
@@ -222,31 +223,30 @@ AdvancedDrawer::AdvancedDrawer (CeruleanProcessor& p, ValueBubble& bubble)
     };
 
     // TANK
-    addKnob (cellX (0, 0), params::lowEnd, "LOW END", "Low End: decay time of the lows relative to Decay (0.5x - 2x). Sticks at 1x.", 0, true);
-    addKnob (cellX (1, 0), params::diffusion, "DIFFUSION", "Diffusion: how quickly the tail smears into a dense wash. Low is more grainy and echoey.");
-    addKnob (cellX (2, 0), params::modRate, "MOD RATE", "Mod Rate: speed of the tank modulation relative to the algorithm's own rate (0.25x - 4x). Sticks at 1x.", 0, true);
-    addKnob (cellX (3, 0), params::width, "WIDTH", "Width: stereo width of the tail, 0 % (mono) to 150 %.");
+    addKnob (cellX (0, 0), params::lowEnd, "LOW END", tips::withHint (tips::lowEnd, tips::catchesAt1x), 0, true);
+    addKnob (cellX (1, 0), params::diffusion, "DIFFUSION", tips::diffusion);
+    addKnob (cellX (2, 0), params::modRate, "MOD RATE", tips::withHint (tips::modRate, tips::catchesAt1x), 0, true);
+    addKnob (cellX (3, 0), params::width, "WIDTH", tips::width);
     group ("TANK", 0, 3, 0);
 
     // INPUT
-    addKnob (cellX (4, 1), params::inLowCut, "LOW CUT", "Input Low Cut: high-pass in front of the reverb, so lows stay out of the tail. Far left is off.");
-    addKnob (cellX (5, 1), params::inHighCut, "HIGH CUT", "Input High Cut: low-pass in front of the reverb. Far right is off.");
+    addKnob (cellX (4, 1), params::inLowCut, "LOW CUT", tips::lowCut);
+    addKnob (cellX (5, 1), params::inHighCut, "HIGH CUT", tips::highCut);
     group ("INPUT", 4, 5, 1);
 
     // DUCK
-    addKnob (cellX (6, 2), params::duckAmount, "AMOUNT", "Duck Amount: how far the wet dips while you play (with Duck on).");
-    addKnob (cellX (7, 2), params::duckThreshold, "THRESHOLD", "Duck Threshold: the playing level where ducking starts. The detector adapts to your level.");
-    addKnob (cellX (8, 2), params::duckRelease, "RELEASE", "Duck Release: how fast the tail blooms back when you stop playing.");
+    addKnob (cellX (6, 2), params::duckAmount, "AMOUNT", tips::duckAmount);
+    addKnob (cellX (7, 2), params::duckThreshold, "THRESHOLD", tips::duckThreshold);
+    addKnob (cellX (8, 2), params::duckRelease, "RELEASE", tips::duckRelease);
     group ("DUCK", 6, 8, 2);
 
     // TEMPO, FREEZE, TAILS
-    addKnob (cellX (9, 3), params::bpm, "BPM", "BPM: the tempo for synced times when the host gives none (e.g. Standalone).");
+    addKnob (cellX (9, 3), params::bpm, "BPM", tips::bpm);
     group ("TEMPO", 9, 9, 3);
-    addKnob (cellX (10, 4), params::freezeMode, "MODE", "Freeze Mode: Latch toggles Freeze on each press; Momentary holds it only while the key is held.", 2);
-    addKey (cellX (11, 4), params::freezeLayer, "LAYER", "Freeze Layer: while frozen, what you play adds onto the held sound instead of being "
-                                                       "shut out. The pad holds its level: older layers make room for new ones.");
+    addKnob (cellX (10, 4), params::freezeMode, "MODE", tips::freezeMode, 2);
+    addKey (cellX (11, 4), params::freezeLayer, "LAYER", tips::layer);
     group ("FREEZE", 10, 11, 4);
-    addKey (cellX (12, 5), params::trails, "TRAILS", "Trails: on Bypass, algorithm and preset changes the old tail rings out instead of being cut.");
+    addKey (cellX (12, 5), params::trails, "TRAILS", tips::trails);
     group ("TAILS", 12, 12, 5);
 
     refreshValues (true);
@@ -370,8 +370,7 @@ AdvancedTab::AdvancedTab()
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
-    setTooltip ("Advanced: low end, diffusion, mod rate, width, input filters, duck, tempo, freeze mode and layering, trails, "
-                "on a deck below the panel. The window grows while it is open.");
+    setTooltip (tips::advanced);
 }
 
 void AdvancedTab::setOpenState (bool isOpen)

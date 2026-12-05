@@ -1,4 +1,5 @@
 #include "ui/TailDisplay.h"
+#include "ui/Texts.h"
 
 #include "plugin/Parameters.h"
 
@@ -46,8 +47,7 @@ TailDisplay::TailDisplay()
 {
     setInterceptsMouseClicks (true, false);
     setTitle ("Tail display");
-    setTooltip ("Tail: the decay drawn from the settings (pre-delay gap, early reflections, low/mid/high band decay). "
-                "The live wet level runs across it. Flat while frozen.");
+    setTooltip (tips::tailDisplay);
     span = tail::spanSeconds (shape);
     updateDescription();
 }

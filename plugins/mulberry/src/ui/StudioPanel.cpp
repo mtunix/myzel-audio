@@ -3,6 +3,7 @@
 #include "common/ui/LockBadge.h"
 #include "dsp/NoteValues.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/Texts.h"
 
 namespace mulberry::ui
 {
@@ -36,7 +37,7 @@ namespace
 StudioEcho::StudioEcho()
 {
     setTitle ("Echo graph");
-    setTooltip ("The echoes of a click, from your settings: left output on top, right below. In Pattern mode, drag the steps.");
+    setTooltip (tips::echoMap);
 }
 
 void StudioEcho::setShape (const EchoShape& s)
@@ -199,7 +200,7 @@ StudioPanel::StudioPanel (PanelController& c)
                 { "OUT", [&m = processor.getMeters()] { return m.outputRms.load (std::memory_order_relaxed); },
                          [&m = processor.getMeters()] { return m.outputPeak.exchange (0.0f, std::memory_order_relaxed); } } },
               StudioMeters::Reduction { "DUCK", [&m = processor.getMeters()] { return m.duckGain.load (std::memory_order_relaxed); } },
-              "Input, wet and output level (bar: RMS, line: peak hold, number: peak) and the ducker's gain reduction. Click to reset the peaks.")
+              tips::meters)
 {
     setOpaque (true);
     setSize (metrics::baseWidth, metrics::baseHeight);
@@ -301,15 +302,15 @@ void StudioPanel::buildControls()
     }, um);
     modeAttachment->sendInitialUpdate();
 
-    timeSlider = &addSlider (params::time, "TIME", timeHero(), "Time: the echo time, 1 ms to 4 s, or a note value with SYNC. Click the value to type one (\"375 ms\", \"1/8D\").");
+    timeSlider = &addSlider (params::time, "TIME", timeHero(), tips::withHint (tips::time, tips::timeStudio));
     timeSlider->setLook (StudioSlider::Look::hero);
-    rightSlider = &addSlider (params::timeRight, "RIGHT", rightTimeHero(), "Right time (Dual): the right side's echo time, or its note value with SYNC.");
+    rightSlider = &addSlider (params::timeRight, "RIGHT", rightTimeHero(), tips::rightTime);
     rightSlider->setLook (StudioSlider::Look::hero);
 
     // Sync: the controller sets it, since turning it off also keeps the echo time.
     syncKey.setBounds (syncChip().toNearestInt());
     syncKey.setClickingTogglesState (true);
-    syncKey.setTooltip ("Sync: Time as a note value at the host tempo (or BPM). Turning it off keeps the note's length.");
+    syncKey.setTooltip (tips::sync);
     addAndMakeVisible (syncKey);
     syncAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::sync), [this] (float v)
     {
@@ -323,7 +324,7 @@ void StudioPanel::buildControls()
     };
     tapKey.setBounds (tapChip().toNearestInt());
     tapKey.setClickingTogglesState (false);
-    tapKey.setTooltip ("Tap: tap twice or more to set Time (free; Sync turns off). The average of the last four taps.");
+    tapKey.setTooltip (tips::tap);
     tapKey.onClick = [this] { controller.tap (juce::Time::getMillisecondCounterHiRes() * 0.001); };
     addAndMakeVisible (tapKey);
 
@@ -348,39 +349,40 @@ void StudioPanel::buildControls()
         else      { holdAttachment->setValueAsPartOfGesture (0.0f); holdAttachment->endGesture(); }
     };
 
-    addSlider (params::feedback, "FEEDBACK", paramRow (0, 0), "Feedback: up to 100 % trails fade; above, the machine runs away into its own saturation.");
-    addSlider (params::drive, "DRIVE", paramRow (0, 1), "Drive: record level into the machine (colour, not echo level).").setBipolar (true);
-    addSlider (params::wobble, "WOBBLE", paramRow (0, 2), "Wobble: transport or clock instability; the middle is the machine's spec.");
-    addSlider (params::wobbleRate, "RATE", paramRow (0, 3), "Wobble Rate: the machine's own rates, 0.25x - 4x.").setBipolar (true);
-    addSlider (params::wobbleShape, "SHAPE", paramRow (0, 4), "Wobble Shape: periodic against random; 50 % is the machine's own mix.").setBipolar (true);
+    addSlider (params::feedback, "FEEDBACK", paramRow (0, 0), tips::feedback);
+    addSlider (params::drive, "DRIVE", paramRow (0, 1), tips::drive).setBipolar (true);
+    addSlider (params::wobble, "WOBBLE", paramRow (0, 2), tips::wobble);
+    addSlider (params::wobbleRate, "RATE", paramRow (0, 3), tips::wobbleRate).setBipolar (true);
+    addSlider (params::wobbleShape, "SHAPE", paramRow (0, 4), tips::wobbleShape).setBipolar (true);
 
-    paramASlider = &addSlider (params::paramA, "A", paramRow (1, 0), "Param A: the machine's first character control.");
-    paramBSlider = &addSlider (params::paramB, "B", paramRow (1, 1), "Param B: the machine's second character control.");
-    addSlider (params::diffuse, "DIFFUSE", paramRow (1, 2), "Diffuse: an allpass smear inside the loop: each repeat blurs more.");
-    addSlider (params::lowCut, "LOW CUT", paramRow (1, 3), "Low Cut: in the loop; every repeat thins out more. Far left is off.");
-    addSlider (params::highCut, "HIGH CUT", paramRow (1, 4), "High Cut: in the loop; every repeat darkens more. Far right is off.").setFillFromRight (true);
+    // Param A / B describe what they do on the shown machine (updateMeanings).
+    paramASlider = &addSlider (params::paramA, "A", paramRow (1, 0), {});
+    paramBSlider = &addSlider (params::paramB, "B", paramRow (1, 1), {});
+    addSlider (params::diffuse, "DIFFUSE", paramRow (1, 2), tips::diffuse);
+    addSlider (params::lowCut, "LOW CUT", paramRow (1, 3), tips::lowCut);
+    addSlider (params::highCut, "HIGH CUT", paramRow (1, 4), tips::highCut).setFillFromRight (true);
 
-    addSlider (params::width, "WIDTH", paramRow (2, 0), "Width: how far the echoes spread; 0 is a mono echo.");
-    addSlider (params::crossFeed, "CROSS-FEED", paramRow (2, 1), "Cross-feed (Dual): how much of each side's feedback goes into the other.");
-    addSlider (params::panRule, "PAN", paramRow (2, 2), "Step Pan (Pattern): centre, alternate, sweep or scatter.").setSteps (numPanRules);
-    addSlider (params::steps, "STEPS", paramRow (2, 3), "Steps (Pattern): 1 to 16, evenly over Time.").setSteps (params::maxSteps);
+    addSlider (params::width, "WIDTH", paramRow (2, 0), tips::width);
+    addSlider (params::crossFeed, "CROSS-FEED", paramRow (2, 1), tips::crossFeed);
+    addSlider (params::panRule, "PAN", paramRow (2, 2), tips::stepPan).setSteps (numPanRules);
+    addSlider (params::steps, "STEPS", paramRow (2, 3), tips::steps).setSteps (params::maxSteps);
 
-    addSlider (params::groove, "GROOVE", paramRow (3, 0), "Groove: swing, 50 % (straight) to 75 %.");
-    addSlider (params::feel, "FEEL", paramRow (3, 1), "Feel: pushes or drags every echo, up to 30 ms (a 1/64 note when synced).").setBipolar (true);
-    addSlider (params::noise, "NOISE", paramRow (3, 2), "Noise: the machine's constant floor; 50 % is its spec, 0 is silent.");
-    addSlider (params::bpm, "TEMPO", paramRow (3, 3), "BPM: the tempo for synced times when the host gives none.");
+    addSlider (params::groove, "GROOVE", paramRow (3, 0), tips::groove);
+    addSlider (params::feel, "FEEL", paramRow (3, 1), tips::feel).setBipolar (true);
+    addSlider (params::noise, "NOISE", paramRow (3, 2), tips::noise);
+    addSlider (params::bpm, "TEMPO", paramRow (3, 3), tips::bpm);
 
-    addSlider (params::duckAmount, "AMOUNT", paramRow (4, 0), "Duck Amount: how far the echoes dip while you play.");
-    addSlider (params::duckThreshold, "THRESH", paramRow (4, 1), "Duck Threshold: the playing level where ducking starts.");
-    addSlider (params::duckRelease, "RELEASE", paramRow (4, 2), "Duck Release: how fast the echoes bloom back.")
+    addSlider (params::duckAmount, "AMOUNT", paramRow (4, 0), tips::duckAmount);
+    addSlider (params::duckThreshold, "THRESH", paramRow (4, 1), tips::duckThreshold);
+    addSlider (params::duckRelease, "RELEASE", paramRow (4, 2), tips::duckRelease)
         .setTextToValue (millisecondsFromText (controller.parameter (params::duckRelease)));
-    addToggle (duckKey, params::duck, titleChip (paramCard (4), 44.0f), "Duck: the echoes dip while you play and bloom back when you stop.");
+    addToggle (duckKey, params::duck, titleChip (paramCard (4), 44.0f), tips::duck);
 
-    addSlider (params::mix, "MIX", outputRow (0), "Mix: pedal law. Up to 50 % the dry stays at full level; past 50 % it fades.");
-    addSlider (params::output, "OUTPUT", outputRow (1), "Output: level after the mix, -24 to +24 dB.").setBipolar (true);
-    addToggle (wetKey, params::wetOnly, wetButton(), "Wet only: kills the dry signal, for send/return use.");
+    addSlider (params::mix, "MIX", outputRow (0), tips::mix);
+    addSlider (params::output, "OUTPUT", outputRow (1), tips::output).setBipolar (true);
+    addToggle (wetKey, params::wetOnly, wetButton(), tips::wet);
 
-    addToggle (trailsKey, params::trails, trailsSwitch(), "Trails: on Bypass, machine and preset changes the old echoes ring out.");
+    addToggle (trailsKey, params::trails, trailsSwitch(), tips::trails);
     for (auto* k : { &latchKey, &momentaryKey })
     {
         addAndMakeVisible (*k);
@@ -388,8 +390,8 @@ void StudioPanel::buildControls()
     }
     latchKey.setBounds (holdModeLatch().toNearestInt());
     momentaryKey.setBounds (holdModeMomentary().toNearestInt());
-    latchKey.setTooltip ("Hold latches on each press.");
-    momentaryKey.setTooltip ("Hold lasts while the key is held.");
+    latchKey.setTooltip (tips::latch);
+    momentaryKey.setTooltip (tips::momentary);
     holdModeAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::holdMode), [this] (float v)
     {
         latchKey.setToggleState (v < 0.5f, juce::dontSendNotification);
@@ -454,6 +456,8 @@ void StudioPanel::updateMeanings()
     {
         paramASlider->setLabel (PanelController::characterLegend (m.machine, false));
         paramBSlider->setLabel (PanelController::characterLegend (m.machine, true));
+        paramASlider->setTooltip (PanelController::characterDescription (m.machine, false));
+        paramBSlider->setTooltip (PanelController::characterDescription (m.machine, true));
         paramASlider->setBadge ("A");
         paramBSlider->setBadge ("B");
         paramASlider->setSteps (PanelController::characterSteps (m.machine, false));
@@ -477,7 +481,7 @@ void StudioPanel::updateMeanings()
     {
         const auto momentary = m.holdMode == HoldMode::momentary;
         holdKey.setMomentary (momentary);
-        holdKey.setTooltip (momentary ? "Hold (Press): the current loop plays on while you hold the key." : "Hold: the current loop plays on, losslessly, while you play over it.");
+        holdKey.setTooltip (momentary ? tips::holdMomentary : tips::hold);
     }
 }
 

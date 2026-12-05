@@ -2,6 +2,7 @@
 
 #include "common/ui/LockBadge.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/Texts.h"
 #include "ui/UiState.h"
 
 namespace cerulean::ui
@@ -174,7 +175,7 @@ void MainPanel::buildControls()
         juce::RangedAudioParameter* param;
         juce::Point<float> centre;
         KnobStyle style;
-        const char* tip;
+        juce::String tip;
         bool dynamicScale = false;
     };
 
@@ -200,44 +201,43 @@ void MainPanel::buildControls()
             s.tickPositions.push_back (norm (decayP, seconds));
 
         defs.push_back ({ &decayP, layout::decayCentre(), s,
-                          "Decay: reverb time (RT60 of the mids), 0.1 s to 60 s. Drag, Shift-drag for fine, double-click to reset." });
+                          tips::withHint (tips::decay, tips::decayPanel) });
     }
 
     defs.push_back ({ &preDelayP, layout::preDelayCentre(), preDelayStyle (preDelayP),
-                      "Pre-delay: the gap before the reverb starts, 0-500 ms. With Sync on (Advanced) it is a note value.", true });
+                      tips::preDelay, true });
     {
         auto s = smallKnob ("SIZE");
         s.marks = { { 0.0f, "SMALL", true }, { 0.5f, "1" + times(), false }, { 1.0f, "HUGE", true } };
         defs.push_back ({ &sizeP, layout::sizeCentre(), s,
-                          "Size: scales the whole space (0.3x - 2x), independent of Decay. Moving it glides the pitch, like tape." });
+                          tips::size });
     }
     {
         auto s = smallKnob ("MOD");
         s.marks = { { 0.0f, "OFF", true }, { 1.0f, "DEEP", true } };
-        defs.push_back ({ &modP, layout::modCentre(), s, "Mod: depth of the tank modulation. 0 is static, high is chorused and detuned. Rate is in Advanced." });
+        defs.push_back ({ &modP, layout::modCentre(), s, tips::withHint (tips::mod, tips::modRateHint) });
     }
     {
         auto s = smallKnob ("TONE");
         s.centreDetent = true;
         s.marks = { { 0.0f, "DARK", true }, { 0.5f, "FLAT", false }, { 1.0f, "BRIGHT", true } };
-        defs.push_back ({ &toneP, layout::toneCentre(), s, "Tone: darker or brighter tail (damping in the loop plus a gentle tilt). Sticks at Flat." });
+        defs.push_back ({ &toneP, layout::toneCentre(), s, tips::withHint (tips::tone, tips::catchesAtFlat) });
     }
 
-    defs.push_back ({ &paramAP, layout::paramACentre(), characterStyle (Algorithm::hall, false),
-                      "Param A: the algorithm's first character control. Its legend changes with the algorithm.", true });
-    defs.push_back ({ &paramBP, layout::paramBCentre(), characterStyle (Algorithm::hall, true),
-                      "Param B: the algorithm's second character control. Its legend changes with the algorithm.", true });
+    // Param A / B describe what they do on the shown algorithm (updateMeanings).
+    defs.push_back ({ &paramAP, layout::paramACentre(), characterStyle (Algorithm::hall, false), {}, true });
+    defs.push_back ({ &paramBP, layout::paramBCentre(), characterStyle (Algorithm::hall, true), {}, true });
     {
         auto s = smallKnob ("MIX");
         s.marks = { { 0.0f, "DRY", true }, { 0.5f, "50", false }, { 1.0f, "WET", true } };
         defs.push_back ({ &mixP, layout::mixCentre(), s,
-                          "Mix: pedal law. Up to 50 % the dry stays at full level while the reverb comes up; past 50 % the dry fades out." });
+                          tips::mix });
     }
     {
         auto s = smallKnob ("OUTPUT");
         s.centreDetent = true;
         s.marks = { { 0.0f, minus() + "24", true }, { 0.5f, "0", false }, { 1.0f, "+24", true } };
-        defs.push_back ({ &outputP, layout::outputCentre(), s, "Output: level after the mix, -24 to +24 dB. Sticks at 0 dB." });
+        defs.push_back ({ &outputP, layout::outputCentre(), s, tips::withHint (tips::output, tips::catchesAt0dB) });
     }
 
     artwork.knobs.clear();
@@ -321,7 +321,7 @@ void MainPanel::buildControls()
         }
     };
 
-    auto bindToggle = [this, um] (LampButton& b, const char* id, juce::Rectangle<float> key, const char* tip)
+    auto bindToggle = [this, um] (LampButton& b, const char* id, juce::Rectangle<float> key, const juce::String& tip)
     {
         b.setKeyBounds (key);
         b.setClickingTogglesState (true);
@@ -330,9 +330,8 @@ void MainPanel::buildControls()
         buttonAttachments.push_back (std::make_unique<juce::ButtonParameterAttachment> (controller.parameter (id), b, um));
     };
 
-    bindToggle (duckKey, params::duck, layout::duckKey(),
-                "Duck: the reverb dips while you play and blooms back when you stop. Amount, threshold and release are in Advanced.");
-    bindToggle (wetKey, params::wetOnly, layout::wetKey(), "Wet: kills the dry signal (100 % wet, whatever Mix says), for send/return use.");
+    bindToggle (duckKey, params::duck, layout::duckKey(), tips::withHint (tips::duck, tips::duckHint));
+    bindToggle (wetKey, params::wetOnly, layout::wetKey(), tips::wet);
 
     tail.setBounds (drawing::snapped (layout::tailDisplay()));
 
@@ -346,7 +345,7 @@ void MainPanel::buildControls()
     // Pre-delay's Sync: the controller sets it, since turning it off also keeps the pre-delay.
     preSyncKey.setKeyBounds (layout::preDelaySyncKey());
     preSyncKey.setClickingTogglesState (true);
-    preSyncKey.setTooltip ("Sync: Pre-delay as a note value at the host tempo (or the BPM in Advanced). The Pre-delay knob then picks the note; turning Sync off keeps the note's length (up to 500 ms).");
+    preSyncKey.setTooltip (tips::preDelaySync);
     addAndMakeVisible (preSyncKey);
     preSyncAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::preDelaySync), [this] (float v)
     {
@@ -358,8 +357,7 @@ void MainPanel::buildControls()
         controller.setPreDelaySynced (preSyncKey.getToggleState());
         preSyncKey.setToggleState (controller.flag (params::preDelaySync), juce::dontSendNotification);
     };
-    bindToggle (echoSyncKey, params::echoSync, layout::echoSyncKey(),
-                "Sync: Echo's repeat time as a note value. The Echo Time knob then picks the note.");
+    bindToggle (echoSyncKey, params::echoSync, layout::echoSyncKey(), tips::echoSync);
     echoSyncKey.setVisible (false);   // only with Echo selected (updateMeanings)
 
     artwork.grooves.clear();
@@ -433,6 +431,9 @@ void MainPanel::updateMeanings (bool animate)
         paramAKnob->setValueToText ([this] (float v01) { return controller.characterText (shown, false, v01); });
         paramBKnob->setValueToText ([this] (float v01) { return controller.characterText (shown, true, v01); });
 
+        paramAKnob->setTooltip (PanelController::characterDescription (algorithm, false));
+        paramBKnob->setTooltip (PanelController::characterDescription (algorithm, true));
+
         paramAScale.setStyle (styleA, fade);
         paramBScale.setStyle (styleB, fade);
     }
@@ -452,9 +453,7 @@ void MainPanel::updateMeanings (bool animate)
     {
         const auto momentary = m.freezeMode == FreezeMode::momentary;
         freezeKey.setMomentary (momentary);
-        freezeKey.setTooltip (momentary ? "Freeze (momentary): holds the tail while you hold the key. Dry keeps playing over it."
-                                        : "Freeze: holds the tail indefinitely; new input does not add to it. Dry keeps playing over it. "
-                                          "Momentary mode is in Advanced.");
+        freezeKey.setTooltip (momentary ? juce::String (tips::freezeMomentary) : tips::withHint (tips::freeze, tips::freezeModeHint));
     }
 }
 

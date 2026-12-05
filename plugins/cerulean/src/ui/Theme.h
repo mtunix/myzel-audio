@@ -22,6 +22,9 @@ struct Extras
 
     // Advanced drawer
     juce::Colour drawerValue;
+
+    // Duck's reduction strip beside its key
+    juce::Colour reduction;
 };
 
 struct StudioExtras;
@@ -96,6 +99,8 @@ namespace layout
     inline R railKeyUnder (juce::Point<float> knob) { return { knob.x - keyWidth * 0.5f, railTopY + keyHeight + keyGap, keyWidth, keyHeight }; }
     inline R duckKey()        { return railKeyUnder (mixCentre()); }
     inline R wetKey()         { return railKeyUnder (outputCentre()); }
+    // Duck's reduction strip: a 4 x 40 window 15 right of DUCK's face (7 clear of its well), centred on it.
+    inline R duckStrip()      { const auto k = duckKey(); return { k.getRight() + 15.0f, k.getY() + 4.0f, 4.0f, k.getHeight() - 8.0f }; }
 
     // Sync keys: under the legend of the control they change (Pre-delay; Param A while Echo is selected).
     inline R syncKeyUnder (juce::Point<float> knob) { return { knob.x - 30.0f, knob.y + 76.0f, 60.0f, 24.0f }; }

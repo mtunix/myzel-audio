@@ -93,6 +93,8 @@ namespace
         p.liveLine        = C (0xff9fd8ff);
 
         p.drawerValue     = C (0xfff4f9fc);
+        // Duck's strip: the live-level ink, never caution (amber is Bypass's, and a bypassed plugin still ducks).
+        p.reduction       = p.liveLine.withAlpha (1.0f);
         return p;
     }
 

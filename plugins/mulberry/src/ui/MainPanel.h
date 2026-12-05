@@ -4,6 +4,7 @@
 #include "common/ui/Knob.h"
 #include "common/ui/LampButton.h"
 #include "common/ui/PanelArtwork.h"
+#include "common/ui/ReductionStrip.h"
 #include "common/ui/ValueBubble.h"
 #include "ui/AdvancedDrawer.h"
 #include "ui/EchoMap.h"
@@ -51,6 +52,7 @@ public:
     LampButton& getHoldKey() noexcept { return holdKey; }
     LampButton& getDuckKey() noexcept { return duckKey; }
     LampButton& getWetKey() noexcept { return wetKey; }
+    ReductionStrip& getDuckStrip() noexcept { return duckStrip; }
     LampButton& getTapKey() noexcept { return tapKey; }
     LampButton& getSyncKey() noexcept { return syncKey; }
     LampButton& getMachineKey (int index) noexcept { return *machineKeys[(size_t) index]; }
@@ -91,6 +93,7 @@ private:
     LampButton holdKey { "HOLD", LampButton::Shape::square, LampButton::Role::toggle };
     LampButton duckKey { "DUCK", LampButton::Shape::square, LampButton::Role::toggle };
     LampButton wetKey { "WET", LampButton::Shape::square, LampButton::Role::toggle };
+    ReductionStrip duckStrip;
     AdvancedTab advancedTab;
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> buttonAttachments;
     float tapFlash = 0.0f;

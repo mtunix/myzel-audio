@@ -1,6 +1,7 @@
 #include "SelfTest.h"
 
 #include "common/testing/EditorSelfTest.h"
+#include "common/ui/StudioMeters.h"
 
 #include "dsp/NoteValues.h"
 #include "plugin/PluginProcessor.h"
@@ -482,6 +483,147 @@ int runUiSelfTest (const ScratchSession& scratch)
         const auto machine = brightRows (panel.getMachineKey (0), 1.0f);
         check (! machine.empty() && std::abs ((machine[0].getStart() + machine[0].getEnd()) * 0.5f - 44.0f * 0.27f) < 1.0f,
                "the 44 px machine keys keep the height-following layout (bar at 27 %)");
+    }
+
+    std::printf ("Duck reduction strip\n");
+    {
+        auto& strip = panel.getDuckStrip();
+        const auto fill = ui::Theme::extras().reduction;
+        const auto window = strip.getSlot();
+        auto setReduction = [&] (float db) { processor.getMeters().duckGain.store (juce::Decibels::decibelsToGain (-db)); };
+        auto reduce = [&] (float db)
+        {
+            setReduction (db);
+            frames (*editor, 1);
+        };
+
+        setParam (processor, params::duck, 1.0f);
+        reduce (0.0f);
+        const auto idle = stripPixels (strip, fill, 1.0f);
+        check (strip.isActive() && idle.litStart < 0.0f && ! idle.litOutside, "Duck on, nothing ducked: the strip is empty");
+
+        for (const auto scale : { 0.75f, 1.0f, 2.0f })
+        {
+            const auto at = juce::String (scale < 0.9f ? "at 75 %: " : scale > 1.5f ? "at 200 %: " : "at 100 %: ");
+            const auto tolerance = 1.0f / scale + 0.01f;
+
+            reduce (6.0f);
+            const auto part = stripPixels (strip, fill, scale);
+            check (std::abs (part.litLength - window.getHeight() * 6.0f / 24.0f) <= tolerance && std::abs (part.litStart) <= tolerance
+                       && ! part.litOutside,
+                   (at + "6 dB lights the window's top quarter").toRawUTF8());
+
+            reduce (24.0f);
+            const auto full = stripPixels (strip, fill, scale);
+            check (std::abs (full.litLength - window.getHeight()) <= tolerance && ! full.litOutside, (at + "24 dB, the scale's end, fills it").toRawUTF8());
+        }
+
+        reduce (30.0f);
+        check (std::abs (strip.getLitLength() - window.getHeight()) < 0.01f, "past the scale's end it stays full");
+
+        reduce (6.0f);
+        check (std::abs (strip.getReductionDb() - ui::StudioMeters::reductionDbForGain (processor.getMeters().duckGain.load())) < 1.0e-5f,
+               "it shows the studio DUCK meter's value");
+
+        // The pixel steps at 100 %: painted there last, the strip quantises at that scale (6 dB = 10 px).
+        juce::ignoreUnused (stripPixels (strip, fill, 1.0f));
+        frames (*editor, 1);
+        check (! strip.tick (true) && ! strip.tick (true), "no repaint while the reduction holds");
+        setReduction (6.2f);
+        check (! strip.tick (true), "at 100 %: no repaint for a change under a pixel (10.3 px)");
+        setReduction (7.0f);
+        check (strip.tick (true), "at 100 %: a repaint once it moves a pixel (11.7 px)");
+
+        // On screen, counting real paints: idle frames paint nothing.
+        {
+            auto* mm = juce::MessageManager::getInstance();
+            auto pump = [&] (int n)
+            {
+                for (int i = 0; i < n; ++i)
+                {
+                    frames (*editor, 1);
+                    mm->runDispatchLoopUntil (5);
+                }
+            };
+            auto idlePaints = [&]
+            {
+                pump (10);
+                const auto before = strip.getPaintCount();
+                pump (30);
+                return strip.getPaintCount() - before;
+            };
+
+            editor->addToDesktop (0);
+            editor->setVisible (true);
+
+            reduce (0.0f);
+            check (idlePaints() == 0, "on screen, Duck on, nothing ducked: 30 frames paint the strip 0 times");
+
+            const auto beforeMove = strip.getPaintCount();
+            setReduction (6.0f);
+            pump (5);
+            check (strip.getPaintCount() > beforeMove, "on screen, a new reduction paints the strip");
+            check (idlePaints() == 0, "on screen, a held reduction: 30 frames paint the strip 0 times");
+
+            const auto beforeOff = strip.getPaintCount();
+            setParam (processor, params::duck, 0.0f);
+            pump (5);
+            check (strip.getPaintCount() > beforeOff, "on screen, Duck off paints the strip dimmed");
+            check (idlePaints() == 0, "on screen, Duck off: 30 frames paint the strip 0 times");
+
+            editor->removeFromDesktop();
+        }
+
+        reduce (0.0f);
+        setParam (processor, params::duck, 1.0f);
+        frames (*editor, 1);
+        const auto unlitOn = stripPixels (strip, fill, 1.0f);
+        reduce (6.0f);
+        setParam (processor, params::duck, 0.0f);
+        frames (*editor, 1);
+        const auto off = stripPixels (strip, fill, 1.0f);
+        check (! strip.isActive() && off.litStart < 0.0f && ! off.litOutside, "Duck off: unlit, whatever the meter holds");
+        check (off.windowLuma > unlitOn.windowLuma + 4.0f, "Duck off: the window is dimmed");
+        check (! strip.tick (false) && ! strip.tick (false), "Duck off: no repaints");
+
+        // 75 -> 200 %: the window repaints at the new scale, and the strip's next tick repaints it at its pixels there.
+        setParam (processor, params::duck, 1.0f);
+        reduce (9.0f);
+        editor->setScale (0.75f);
+        juce::ignoreUnused (editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f));
+        frames (*editor, 1);
+        check (! strip.tick (true), "at 75 %: settled");
+        editor->setScale (2.0f);
+        juce::ignoreUnused (editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f));
+        check (strip.tick (true), "75 -> 200 %: the first tick after the change repaints");
+        const auto big = stripPixels (strip, fill, 2.0f);
+        check (std::abs (big.litLength - window.getHeight() * 9.0f / 24.0f) <= 0.51f && ! big.litOutside, "75 -> 200 %: it draws 9 dB's length");
+        editor->setScale (1.0f);
+        juce::ignoreUnused (editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f));
+        frames (*editor, 1);
+
+        const auto bounds = strip.getBounds();
+        auto takesClicks = true, childrenTakeClicks = true;
+        strip.getInterceptsMouseClicks (takesClicks, childrenTakeClicks);
+        check (! takesClicks && ! strip.getWantsKeyboardFocus(), "the strip takes no mouse and no focus");
+        check (! bounds.intersects (panel.getDuckKey().getHitBounds()) && ! bounds.intersects (panel.getWetKey().getBounds()),
+               "clear of DUCK's hit area and of WET");
+        check (! bounds.toFloat().intersects (ui::layout::duckKey().expanded (8.0f + 2.0f)) && ! bounds.toFloat().intersects (ui::layout::wetKey().expanded (8.0f + 2.0f)),
+               "clear of the wells' edges");
+
+        const auto lock = panel.getMixLockPlacement();
+        check (lock.has_value() && ! bounds.intersects (lock->hitArea), "clear of the padlock's hit area");
+
+        for (const auto* id : { params::mix, params::output })
+        {
+            auto* knob = panel.findKnob (id);
+            const auto legend = knob != nullptr ? juce::Rectangle<float> (96.0f, 16.0f).withCentre (knob->getLegendAnchor()) : juce::Rectangle<float>();
+            check (knob != nullptr && ! bounds.toFloat().intersects (legend), "clear of the MIX and OUTPUT legends");
+        }
+
+        setParam (processor, params::duck, 0.0f);
+        processor.getMeters().duckGain.store (1.0f);
+        frames (*editor, 1);
     }
 
     std::printf ("Scale\n");

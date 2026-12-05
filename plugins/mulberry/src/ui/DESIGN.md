@@ -26,12 +26,14 @@ the centre, a glass window top right, the same knobs, keys, header rail, type an
 
 Against the panel (both gradient ends): `legend` 12.1–13.5:1, `legendDim` 7.6–8.5:1, `focus`
 10.1–11.3:1, `accent` 8.9–9.9:1, `caution` 7.5–8.3:1. Screen text on the echo map 12.2:1.
-Studio text 14.8:1, dim studio text 7.5:1.
+Studio text 14.8:1, dim studio text 7.5:1. Duck's strip, lit (`extras().reduction`, #b6e690):
+9.6–10.7:1 against the panel, 12.7:1 against its own lens (`lensOff`).
 
 ## Tokens
 
 `Theme.h` / `Theme.cpp`: `Palette` (the shared panel tokens), `Extras` (bezel, screen, grid, beat
-grid, spike colours, live fill, step fill and edge, `runHatch`, drawer values), `StudioPalette`
+grid, spike colours, live fill, step fill and edge, `runHatch`, drawer values, Duck's strip
+`reduction`), `StudioPalette`
 and `StudioExtras` (`lineLeft`, `lineRight`, `step`). Drawing code uses these only; no colour
 literals except neutral black/white shading alphas.
 
@@ -50,6 +52,19 @@ centred 17.5 below the key's top, the label 33 (`look.keyLedY`, `keyLabelY`, for
 only: `keyLookHeight`), lamp and caps centred as a group with 7.5 between them, the lamp on whole
 pixels at 100 % and 200 %. The other keys (SYNC / TAP / HOLD 32 high, the machine keys 44, the
 deck's TRAILS 28) keep the kit's height-following layout.
+
+**Duck's reduction strip** (`ReductionStrip`, `layout::duckStrip()`), as Cerulean's (its
+`DESIGN.md`): a 4 × 40 LED window set into the panel right of DUCK's well, 15 from the key's
+face (7 clear of the well), centred on the key (x 918–922, y 500–540). It lights from the top
+down with the ducker's live gain reduction, on the studio DUCK meter's scale (0–24 dB, the
+window's full length) and from the same value (`MeterValues::duckGain`,
+`StudioMeters::reductionDbForGain`; the ducker's own attack and release are the ballistics), in
+`extras().reduction`: the echo map's live-level ink (`liveLine` at full alpha, leaf #b6e690), a
+level as the live trace is, and never amber, which is Bypass's (a bypassed Mulberry keeps
+ducking, so the two show together).
+Empty when nothing is ducked; with Duck off dimmed to 40 % and unlit, as the studio greys its
+meter out. The lamp keeps showing only on/off. It takes no mouse, focus or tooltip, and is clear
+of the padlock's hit area, the MIX and OUTPUT legends, WET and both wells at every scale.
 
 **The 4 × 2 grid (PLAN.md "Open" 1), decided:** kept. Diffuse stays on the panel, since it is a
 sound control people ride. At the first draft's 100 px column pitch the end labels of
@@ -163,7 +178,7 @@ parameters in both.
 | Mode card (12, 302, 184 × 266) | the four modes; TRAILS switch; HOLD LATCH / PRESS |
 | Echo card (208, 62, 640 × 228) | Time and Right as headline values (typed: "375 ms", "0.25 s", "1/8D"); SYNC, TAP chips; HOLD block; the echo graph, flat, with draggable Pattern steps |
 | Five cards (208…, 302, 118 × 266) | LOOP: Feedback, Drive, Wobble, Rate, Shape · MACHINE: A, B, Diffuse, Low Cut, High Cut · STEREO: Width, Cross-feed, Pan (Step Pan), Steps · TIME: Groove, Feel, Noise, Tempo · DUCK (switch in the title): Amount, Thresh, Release |
-| Output card (860, 62, 216 × 506) | IN / WET / OUT meters and DUCK reduction; Mix, Output, WET ONLY |
+| Output card (860, 62, 216 × 506) | IN / WET / OUT meters and DUCK reduction (the panel's Duck strip shows the same value on the same scale); Mix, Output, WET ONLY |
 
 Synced times show the note with its length under the bar. Controls that do nothing in the
 current mode dim (Right outside Dual, Cross-feed outside Dual, Step Pan and Steps outside Pattern,
@@ -176,8 +191,13 @@ Step Pan is labelled PAN in the studio: STEP PAN does not fit beside its longest
 
 Panel artwork (grain, grooves, wells, the static knob scales, the RUN hatch) is one cached
 layer per physical scale. Knob scales that change meaning are their own cached layers
-(`KnobScale`, two during a crossfade). Repaint timings (`MulberryUiSnapshot --time`): about 2.3
-ms per warm full repaint at 1x, 4.5 ms at 2x; `animateFrame` 0.002 ms.
+(`KnobScale`, two during a crossfade). Duck's reduction strip reads `duckGain` each frame while
+Duck is on and repaints its own 8 × 44 bounds only when the lit length moves by a device pixel
+or Duck switches; with Duck off, or nothing ducked, a frame repaints nothing. Repaint timings
+(`MulberryUiSnapshot <dir>` prints them after the scenes; 2026-12, the same before and after the
+strip): a warm full repaint of the panel about 3.9 ms at 1x and 12 ms at 2x, of the studio view
+about 2.5 ms and 4.7 ms; the strip about 0.01 ms. `animateFrame` about 0.002 ms; the strip adds
+nothing measurable to it, with the reduction moving every frame or not.
 
 ## UI state keys
 
@@ -185,12 +205,17 @@ Shared keys (`common/plugin/UiState.h`: scale, view) plus `advancedOpen` (`UiSta
 
 ## Snapshot tool
 
-`MulberryUiSnapshot <dir>` renders the scenes into `docs/screenshots/` (panel 01–16, studio
-20–29; 16 and 29 are the Drum with Swell); `--selftest` runs the interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
+`MulberryUiSnapshot <dir>` renders the scenes into `docs/screenshots/` (panel 01–18, studio
+20–29; 16 and 29 are the Drum with Swell, 17 and 18 Duck's strip at 9 dB of reduction, at 100 %
+with @2x and at 75 %); `--selftest` runs the interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
 detent, machine keys and legends, machine changes that set A and B (every pair, both views,
 undo, the machine in use, automation, presets, A/B), Sync binding, the Ⓜ knob per mode, tooltips
 that follow machine and mode (by key, automation and preset, in both views), Tap, Hold latch and
-momentary, Pattern step drags, the deck, the DUCK and WET keys' size and lamp placement, Bypass,
+momentary, Pattern step drags, the deck, the DUCK and WET keys' size and lamp placement, Duck's
+reduction strip (as Cerulean's: it follows a set `duckGain` in drawn pixels at 75, 100 and 200 %,
+repaints only on a pixel's move, paints nothing over idle frames on screen, follows a 75 → 200 %
+change, dims with Duck off, keeps clear of the padlock, legends, WET and
+wells), Bypass,
 undo, presets and A/B, scale, typed character
 values, the studio view) and the shared editor checks.
 

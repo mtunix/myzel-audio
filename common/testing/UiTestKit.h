@@ -3,6 +3,7 @@
 #include "common/plugin/PresetManager.h"
 #include "common/ui/Knob.h"
 #include "common/ui/LampButton.h"
+#include "common/ui/ReductionStrip.h"
 #include "common/ui/StudioControls.h"
 
 #include <cstdio>
@@ -140,6 +141,76 @@ inline std::vector<juce::Range<float>> brightRows (ui::LampButton& key, float sc
     }
 
     return rows;
+}
+
+/** What a ReductionStrip draws, measured in the pixels of its parent's render (stripPixels). */
+struct StripPixels
+{
+    float litLength = 0.0f;        // base units of the window lit in the fill colour, from its top
+    float litStart = -1.0f;        // where the lit run starts, base units from the window's top (-1: none)
+    bool litOutside = false;       // a pixel in the fill colour outside the window
+    float windowLuma = 0.0f;       // mean brightness (0-255) of the window's unlit pixels
+};
+
+/**
+    Renders the strip's parent around the strip at the given scale and finds the pixels in the
+    fill colour (the lit run, and any outside the window) and how bright the unlit window is.
+*/
+inline StripPixels stripPixels (ui::ReductionStrip& strip, juce::Colour fill, float scale)
+{
+    auto* parent = strip.getParentComponent();
+    const auto area = strip.getBounds().expanded (6);
+    const auto image = parent->createComponentSnapshot (area, true, scale);
+    const juce::Image::BitmapData px (image, juce::Image::BitmapData::readOnly);
+
+    // The window in image pixels, inset by one so its anti-aliased edge counts as neither.
+    const auto window = strip.getSlot().translated ((float) -area.getX(), (float) -area.getY()) * scale;
+    const auto inner = window.reduced (1.0f);
+
+    auto isFill = [&] (juce::Colour c)
+    {
+        return std::abs (c.getRed() - fill.getRed()) <= 48 && std::abs (c.getGreen() - fill.getGreen()) <= 48
+               && std::abs (c.getBlue() - fill.getBlue()) <= 48;
+    };
+
+    StripPixels result;
+    int first = -1, last = -1, unlit = 0;
+    double luma = 0.0;
+
+    for (int y = 0; y < image.getHeight(); ++y)
+    {
+        for (int x = 0; x < image.getWidth(); ++x)
+        {
+            const auto c = px.getPixelColour (x, y);
+            const auto centre = juce::Point<float> ((float) x + 0.5f, (float) y + 0.5f);
+
+            if (isFill (c))
+            {
+                if (! window.expanded (1.0f).contains (centre))
+                {
+                    result.litOutside = true;
+                    continue;
+                }
+
+                first = first < 0 ? y : first;
+                last = y;
+            }
+            else if (inner.contains (centre))
+            {
+                luma += c.getPerceivedBrightness() * 255.0;
+                ++unlit;
+            }
+        }
+    }
+
+    if (first >= 0)
+    {
+        result.litStart = ((float) first - window.getY()) / scale;
+        result.litLength = (float) (last + 1 - first) / scale;
+    }
+
+    result.windowLuma = unlit > 0 ? (float) (luma / unlit) : 0.0f;
+    return result;
 }
 
 } // namespace myzel::testing

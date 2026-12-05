@@ -60,6 +60,12 @@ public:
 
     static constexpr float topDb = 6.0f, floorDb = -60.0f, reductionRangeDb = 24.0f;
 
+    /** Less reduction than this (dB) shows as none, here and on the panels' ReductionStrip. */
+    static constexpr float minimumShownDb = 0.05f;
+
+    /** The reduction a gain shows (dB, 0 to reductionRangeDb); the panels' ReductionStrip shows the same. */
+    static float reductionDbForGain (float gain) noexcept;
+
 private:
     struct Level
     {

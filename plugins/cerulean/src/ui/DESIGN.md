@@ -44,7 +44,9 @@ existing product.
 On the blue panel, `legend` (#eef5fa) is at least 7.4:1 against the panel, `legendDim` (#b4cde0)
 at least 4.9:1 (WCAG AA for small text). Deck legends are at least 5.5:1 and values at least
 9.8:1 against the deck. Keyboard focus rings on the panel use a light ice (#9edcff, at least 5:1
-against the panel); on dark surfaces (header, keys, dialogs) they use `focusOnDark`.
+against the panel); on dark surfaces (header, keys, dialogs) they use `focusOnDark`. Duck's
+strip, lit (`extras().reduction`, #9fd8ff), is 5.3:1 against `panelTop` and 6.5:1 against
+`panelBottom`, and 11.4:1 against its own lens (`lensOff`).
 
 ## Lighting
 
@@ -116,6 +118,19 @@ least 7.5 device pixels.
   between the lamp and the caps, and the lamp lands on whole pixels at 100 % and 200 %; an
   algorithm key's thinner bar leaves its group 1.5 lower. The deck's 28 px LAYER and TRAILS
   keep the kit's height-following layout (SYNC is a compact key).
+- **Duck's reduction strip** (`ReductionStrip`, `layout::duckStrip()`): a 4 × 40 LED window set
+  into the panel right of DUCK's well, 15 from the key's face (7 clear of the well), centred on
+  the key (x 904–908, y 492–532). It lights from the top down with the ducker's live gain
+  reduction, on the studio DUCK meter's scale (0–24 dB, the window's full length) and from the same
+  value (`MeterValues::duckGain`, `StudioMeters::reductionDbForGain`; the ducker's own attack and
+  release are the ballistics, as in the studio), in `extras().reduction`: the tail display's
+  live-level ink (`liveLine` at full alpha, ice #9fd8ff), a level as the live trace is, and never
+  amber, which is Bypass's (a bypassed Cerulean keeps ducking, so the two show together). Empty when nothing is
+  ducked; with Duck off it is dimmed to 40 % and unlit, as the studio greys its meter out
+  (dimmed, not hidden, so the panel does not change shape with the key). The lamp keeps showing
+  only on/off. It takes no mouse, focus or tooltip: DUCK's tooltip and its hit area stay the
+  key's, and the strip is clear of the padlock's hit area, the MIX and OUTPUT legends, WET and
+  both wells at every scale.
 - Param A and B carry a small boxed **A** / **B** before their legend, so the manual's names
   ("Param A") stay findable while the legend says what it does on this algorithm.
 - Component bounds are snapped to a 4-unit grid, so at every menu scale (75–200 %) they land on
@@ -228,7 +243,10 @@ shown view each frame with the clamped frame time. On the panel, each frame (≈
 3. **Legend crossfades** (Pre-delay, Param A, Param B) advance; each is two cached images.
 4. **Tail display**: shape (cheap equality test) and live history.
 5. **Drawer**: slide (ease-out cubic) and its value read-outs (repainted only when the text changes).
-6. Every 6 frames the editor refreshes the header: preset modified flag (dot and SAVE), undo/redo
+6. **Duck's reduction strip** reads `duckGain` while Duck is on (the DUCK key's state) and
+   repaints its own bounds only when the lit length moves by a device pixel (at the scale it was
+   last painted at) or Duck switches; with Duck off, or nothing ducked, a frame repaints nothing.
+7. Every 6 frames the editor refreshes the header: preset modified flag (dot and SAVE), undo/redo
    availability.
 
 The audio thread is only ever touched through atomics (`MeterValues`, raw parameter values,
@@ -242,9 +260,12 @@ display scale) and re-renders only when that scale or the size changes. Cached: 
 legends, the display's bezel, screen grid, envelope and glass, the Advanced deck, the header rail
 and the preset window. Images are drawn with an explicit opacity.
 
-Measured with the snapshot tool (Release): a full warm repaint takes about 3.5 ms at 1× and
-11 ms at 2×; a cold one (building every cache, only on open or resize) about 33 ms and 115 ms.
-A live tail-display repaint costs about 0.3 ms.
+Measured with the snapshot tool (Release, 2026-12): a full warm repaint takes about 3.8 ms at 1×
+and 11.5 ms at 2×; a cold one (building every cache, only on open or resize) about 33 ms and 115 ms.
+A live tail-display repaint costs about 0.3 ms, a repaint of Duck's reduction strip (its 8 × 44
+bounds: the panel cache behind it and the strip) about 0.01 ms. The strip adds nothing measurable
+to `animateFrame` (about 0.001 ms with Duck off, and with Duck on and the reduction moving every
+frame).
 
 ## Mix lock
 
@@ -299,7 +320,7 @@ UI state keys (`UiState.h`, never rename): `scale`, `advancedOpen`, `presetName`
 
 | File | Role |
 |---|---|
-| `Theme` | Cerulean's colours (kit palette, tail display and drawer extras, studio palette), panel finish, layout grid |
+| `Theme` | Cerulean's colours (kit palette, tail display and drawer extras, Duck's strip `reduction`, studio palette), panel finish, layout grid |
 | `KnobScale` | crossfading legend for knobs whose meaning changes (Pre-delay, Param A/B) |
 | `TailModel`, `TailDisplay` | the decay picture and the live wet level |
 | `AdvancedDrawer`, `AdvancedTab` | the Advanced deck below the panel, and ADVANCED on the bottom edge |
@@ -317,7 +338,8 @@ From the shared kit (`common/ui/`): `Drawing` (cached layers, legends, screws, r
 shadows, grain, glow), `PanelArtwork` (the static front panel, knob scales and titles), `Knob`
 (re-bindable, custom read-out), `LampButton` (incl. momentary keys), `ValueBubble`, `HeaderButton`,
 `PresetDisplay`, `InlineDialog`, `HeaderBar`, `KitLookAndFeel` (popup menus, tooltips, text fields),
-`ViewMode` (`panel` / `studio`, and the default-view preference in `Cerulean.settings`), and for the
+`ViewMode` (`panel` / `studio`, and the default-view preference in `Cerulean.settings`), `ReductionStrip`
+(Duck's reduction strip on the panel), and for the
 two views: `PluginEditor` (scaling host, swaps the views; owns the header, dialog, mix-lock
 padlock and frame clock), `EditorController` (presets, A/B, the stored view), `EditorView`,
 `StudioTheme` (studio palette), `StudioControls` (`StudioSlider`, `StudioToggle`, `SelectorRow` for
@@ -466,27 +488,35 @@ bar; it takes the same gestures.
 `StudioMeters` (`MeterValues`): IN, WET, OUT bars from +6 to −60 dBFS. Each has an RMS bar (instant
 attack, 300 ms release; ice, amber above −6, red above 0), a 2-px peak-hold line (1.5 s hold,
 then 15 dB/s fall) and the peak above it in dBFS. A peak over 0 dBFS turns the number red until the
-meters are clicked. DUCK shows gain reduction (0 to 24 dB, amber, growing down), or "OFF". The
-scale is cached; the bars repaint only when a value moves by 0.25 dB.
+meters are clicked. DUCK shows gain reduction (0 to 24 dB, amber, growing down), or "OFF"; the
+panel's Duck strip shows the same value on the same scale. The scale is cached; the bars repaint
+only when a value moves by 0.25 dB.
 
 ### Frame clock
 
 The editor's frame clock calls `StudioPanel::animateFrame` (≈0.001 ms of logic per frame): the
 meanings (via `PanelController::readMeanings()`), tail shape and live level, and meters every
-frame; Tempo and Duck dimming every 6 frames, when the editor also refreshes the header. Full repaint: about 2.8 ms at 1× and 7.9 ms
-at 2× (the panel: 3.6 / 11.4 ms).
+frame; Tempo and Duck dimming every 6 frames, when the editor also refreshes the header. Full repaint (2026-12): about 3.0 ms at 1× and 8.0 ms
+at 2× (the panel: 3.8 / 11.5 ms).
 
 ## Snapshot tool
 
 ```
 cmake --build build-ui --target CeruleanUiSnapshot
 xvfb-run -a -s "-screen 0 3000x2000x24" build-ui/plugins/cerulean/tools/CeruleanUiSnapshot_artefacts/Release/CeruleanUiSnapshot plugins/cerulean/docs/screenshots
-… CeruleanUiSnapshot --selftest    # panel: drag/fine/reset/wheel/detent/a11y/relabel/sync/freeze/deck/undo/presets/A-B/key sizes and lamp placement/mix lock/scale;
+… CeruleanUiSnapshot --selftest    # panel: drag/fine/reset/wheel/detent/a11y/relabel/sync/freeze/deck/undo/presets/A-B/key sizes and lamp placement/duck strip/mix lock/scale;
                                  # studio: switching/persistence/default view, sliders, typed values, relabel/sync, freeze, tempo, meters
 … CeruleanUiSnapshot --leakcheck   # open/close the editor 8× (use a Debug build for the leak detector)
 ```
 
-Scenes 01–14 are the panel, 20–29 the studio view. The xvfb screen must be larger than the editor. On the default 640 × 480 screen, JUCE constrains
+Scenes 01–16 are the panel (15 and 16: Duck's strip at 9 dB of reduction, at 100 % with @2x and at
+75 %), 20–29 the studio view. The self-test's duck strip checks set `duckGain` and measure the
+drawn pixels at 75, 100 and 200 %: empty at 0 dB, the top quarter at 6 dB, full at 24 dB and
+past it, the studio meter's value, no repaint while the value holds or moves under a pixel at
+100 %, no paint at all over 30 idle frames on screen (counted, with Duck on at 0 dB, with a held
+reduction, and with Duck off), a repaint at the right length on the first tick after 75 → 200 %,
+dimmed and unlit with Duck off, nothing lit outside the window, and clear of the padlock's hit
+area, DUCK's hit area, WET, the wells and the MIX / OUTPUT legends. The xvfb screen must be larger than the editor. On the default 640 × 480 screen, JUCE constrains
 the window and the snapshots come out at 75 %. The tool writes user presets and the default-view
 setting to a scratch folder only, never to the real ones (`ScratchSession`). CI runs the
 self-test on Linux.

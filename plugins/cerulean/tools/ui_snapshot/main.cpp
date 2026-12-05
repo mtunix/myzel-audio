@@ -39,7 +39,7 @@ struct Scene
     std::function<void (CeruleanEditor&)> after;
     bool alsoRetina = false;
     bool studio = false;
-    float inDb = -18.0f, outDb = -14.0f, reductionDb = 0.0f;   // studio meters
+    float inDb = -18.0f, outDb = -14.0f, reductionDb = 0.0f;   // studio meters; reductionDb also the panel's duck strip
 };
 
 void runScene (const Scene& scene, const juce::File& dir)
@@ -51,6 +51,9 @@ void runScene (const Scene& scene, const juce::File& dir)
 
     if (scene.setup != nullptr)
         scene.setup (processor);
+
+    if (! scene.studio && scene.reductionDb > 0.0f)
+        processor.getMeters().duckGain.store (juce::Decibels::decibelsToGain (-scene.reductionDb));
 
     auto editor = std::make_unique<CeruleanEditor> (processor);
     editor->setVisible (true);
@@ -204,6 +207,24 @@ const std::vector<Scene> scenes {
       },
       -24.0f, 1.0f, nullptr },
 
+    { "15-duck-reduction", [] (CeruleanProcessor& p)
+      {
+          algorithm (p, A::plate);
+          setParam (p, params::decay, 2.4f);
+          setParam (p, params::duck, 1.0f);
+          setParam (p, params::duckAmount, 12.0f);
+      },
+      -12.0f, 1.0f, nullptr, true, false, -18.0f, -14.0f, 9.0f },
+
+    { "16-duck-reduction-75", [] (CeruleanProcessor& p)
+      {
+          algorithm (p, A::plate);
+          setParam (p, params::decay, 2.4f);
+          setParam (p, params::duck, 1.0f);
+          setParam (p, params::duckAmount, 12.0f);
+      },
+      -12.0f, 0.75f, nullptr, false, false, -18.0f, -14.0f, 9.0f },
+
     { "13-save-dialog", nullptr, -15.0f, 1.0f,
       [] (CeruleanEditor& e)
       {
@@ -336,6 +357,23 @@ void timeRendering (ViewMode view)
             juce::ignoreUnused (tail.createComponentSnapshot (tail.getLocalBounds(), true, 1.0f));
 
         std::printf ("tail display (live): %.2f ms per repaint\n", (juce::Time::getMillisecondCounterHiRes() - start) / 20.0);
+
+        // The duck strip's region, lit, as its repaint draws it: the panel behind it and the strip.
+        setParam (processor, params::duck, 1.0f);
+        processor.getMeters().duckGain.store (juce::Decibels::decibelsToGain (-9.0f));
+        editor->animateFrame (0.0);
+        auto& strip = editor->getMainPanel().getDuckStrip();
+        const auto region = strip.getBounds();
+        juce::ignoreUnused (editor->getMainPanel().createComponentSnapshot (region, true, 1.0f));   // the panel's cache at 1x
+        const auto stripStart = juce::Time::getMillisecondCounterHiRes();
+
+        for (int i = 0; i < 20; ++i)
+            juce::ignoreUnused (editor->getMainPanel().createComponentSnapshot (region, true, 1.0f));
+
+        std::printf ("duck strip (ducking): %.3f ms per repaint\n", (juce::Time::getMillisecondCounterHiRes() - stripStart) / 20.0);
+        setParam (processor, params::duck, 0.0f);
+        processor.getMeters().duckGain.store (1.0f);
+        editor->animateFrame (0.0);
     }
 
     auto& meters = processor.getMeters();
@@ -344,6 +382,18 @@ void timeRendering (ViewMode view)
         meters.wetRms.store (0.1f + 0.08f * std::sin ((float) i * 0.1f));
         editor->animateFrame ((double) i / 60.0);
     });
+
+    if (view == ViewMode::panel)
+    {
+        // Ducking: the strip follows a moving reduction on every frame.
+        setParam (processor, params::duck, 1.0f);
+        std::printf ("Duck on, ducking (0-12 dB):\n");
+        timeFrames ([&] (int i)
+        {
+            meters.duckGain.store (juce::Decibels::decibelsToGain (-6.0f - 6.0f * std::sin ((float) i * 0.1f)));
+            editor->animateFrame ((double) (600 + i) / 60.0);
+        });
+    }
 }
 
 } // namespace

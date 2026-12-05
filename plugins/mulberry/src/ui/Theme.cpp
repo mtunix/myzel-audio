@@ -97,6 +97,8 @@ namespace
 
         p.runHatch        = C (0xffd6b9c9);
         p.drawerValue     = C (0xfffaf4f7);
+        // Duck's strip: the live-level ink, never caution (amber is Bypass's, and a bypassed plugin still ducks).
+        p.reduction       = p.liveLine.withAlpha (1.0f);
         return p;
     }
 

@@ -22,7 +22,10 @@ namespace mulberry::ui::tips
     inline constexpr auto diffuse        = "Blurs each repeat more than the last, until the trail turns into a wash.";
     inline constexpr auto lowCut         = "Each repeat gets thinner than the last. All the way left is off.";
     inline constexpr auto highCut        = "Each repeat gets darker than the last. All the way right is off.";
-    inline constexpr auto machine        = "Machine: the kind of delay device being modelled.";
+    inline constexpr auto machine        = "Machine: the delay device being modelled.";
+    inline constexpr auto electronic     = "Electronic: a circuit holds the sound, and Wobble is a regular modulation.";
+    inline constexpr auto mechanical     = "Mechanical: a moving medium holds it. Time bends the pitch with inertia; "
+                                           "Wobble comes from the mechanics.";
     inline constexpr auto mode           = "How the echoes are laid out in stereo; the knob next to it changes with the mode. "
                                            "In Dual, Time sets the left echo and that knob the right one; Cross-feed is under Advanced.";
     inline constexpr auto width          = "Width: how wide the echoes spread. 0 is a mono echo.";

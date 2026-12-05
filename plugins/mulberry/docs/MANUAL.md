@@ -15,7 +15,7 @@ To install it, use the Myzel Audio installer for your system: [Installing](../..
 1. Insert Mulberry on a track (mono or stereo in; the output is stereo, or mono on a mono
    track).
 2. Pick a **machine** with the seven keys in the middle: the electronic ones on top, the
-   spinning and running media below.
+   mechanical ones (spinning and running media) below.
 3. Set **Time**. With **SYNC** lit (the default) the big knob picks a note value at the host's
    tempo; turn SYNC off for milliseconds, or tap **TAP** twice or more in time.
 4. Set **Feedback** for how many repeats you hear, and **Mix** for how loud they are. Up to
@@ -26,15 +26,23 @@ On a send/return bus, press **WET**: Mulberry then outputs only the echoes, what
 
 ## The machines
 
-| Machine | What it is | Param A | Param B | Changing Time |
-|---|---|---|---|---|
-| **Clean** | Ideal memory: every repeat exact | **Glide**: Time changes crossfade (left) … glide like tape (right) | **Shift**: each repeat climbs or falls by an interval, −12 … +12 semitones | crossfades or glides, by Glide |
-| **Rack** | An early rack digital delay: a gain-ranging converter at the unit's own clock | **Bits**: 8 … 16 bits of grain | **Rate**: the unit's clock, set as its bandwidth: how much top end the echoes keep (6 … 20 kHz) | no pitch glide: the old and new echo crossfade |
-| **Bucket** | A bucket-brigade chip with its filters and compander | **Chip**: 1024, 2048, 4096 or 8192 stages. Long times on a short chip clock low: darker, grittier | **Compander**: the chip's noise reduction, off … full. Full breathes and pumps a little, as the real ones do | the clock moves: a pitch glide |
-| **Oil Can** | An electrostatic drum spinning in oil | **Brushes**: one pickup (1) … a smeared cluster of five (5) | **Oil**: new … old: softer, leakier, more belt slip | the belt slips the drum to speed |
-| **Drum** | A magnetic drum with four playback heads, at a quarter, half, three quarters and all of Time | **Heads**: which heads play, from one (1, 2, 3, 4) to all four (ALL), 15 combinations | **Swell**: off … full. Off: the playing heads feed the echoes back. Full: all four do, so the repeats pile up into a dense, swelling sustain | the heavy drum slowly changes speed: every echo bends |
-| **Loop** | A tape loop with three playback heads | **Heads**: which heads play (1, 2, 3, 1·2, 2·3, 1·3, 1·2·3) at Time, 2× and 3× Time | **Wear**: new … worn tape: dropouts, ghosts of old passes, more wow | the motor changes speed: every echo bends |
-| **Reel** | A studio tape deck with a movable head | **Speed**: 7.5, 15 or 30 ips (darker and fatter … brighter and cleaner) | **Bias**: under (brighter, distorts early) … nominal … over (duller, cleaner) | the head slides: the tone stays put while the pitch bends |
+The machines come in two kinds, and the keys show them in two rows:
+
+- **Electronic** (Clean, Rack, Bucket; the top row): a circuit holds the sound and nothing
+  moves. A Time change moves a clock or a read position, and Wobble is a regular modulation.
+- **Mechanical** (Oil Can, Drum, Loop, Reel; the bottom row): a moving medium holds the sound.
+  A Time change bends the pitch with inertia (the medium changes speed, or on the Reel the head
+  slides), and Wobble comes from the mechanics.
+
+| Machine | Type | What it is | Param A | Param B | Changing Time |
+|---|---|---|---|---|---|
+| **Clean** | Electronic | Ideal memory: every repeat exact | **Glide**: Time changes crossfade (left) … glide like tape (right) | **Shift**: each repeat climbs or falls by an interval, −12 … +12 semitones | crossfades or glides, by Glide |
+| **Rack** | Electronic | An early rack digital delay: a gain-ranging converter at the unit's own clock | **Bits**: 8 … 16 bits of grain | **Rate**: the unit's clock, set as its bandwidth: how much top end the echoes keep (6 … 20 kHz) | no pitch glide: the old and new echo crossfade |
+| **Bucket** | Electronic | A bucket-brigade chip with its filters and compander | **Chip**: 1024, 2048, 4096 or 8192 stages. Long times on a short chip clock low: darker, grittier | **Compander**: the chip's noise reduction, off … full. Full breathes and pumps a little, as the real ones do | the clock moves: a pitch glide |
+| **Oil Can** | Mechanical | An electrostatic drum spinning in oil | **Brushes**: one pickup (1) … a smeared cluster of five (5) | **Oil**: new … old: softer, leakier, more belt slip | the belt slips the drum to speed |
+| **Drum** | Mechanical | A magnetic drum with four playback heads, at a quarter, half, three quarters and all of Time | **Heads**: which heads play, from one (1, 2, 3, 4) to all four (ALL), 15 combinations | **Swell**: off … full. Off: the playing heads feed the echoes back. Full: all four do, so the repeats pile up into a dense, swelling sustain | the heavy drum slowly changes speed: every echo bends |
+| **Loop** | Mechanical | A tape loop with three playback heads | **Heads**: which heads play (1, 2, 3, 1·2, 2·3, 1·3, 1·2·3) at Time, 2× and 3× Time | **Wear**: new … worn tape: dropouts, ghosts of old passes, more wow | the motor changes speed: every echo bends |
+| **Reel** | Mechanical | A studio tape deck with a movable head | **Speed**: 7.5, 15 or 30 ips (darker and fatter … brighter and cleaner) | **Bias**: under (brighter, distorts early) … nominal … over (duller, cleaner) | the head slides: the tone stays put while the pitch bends |
 
 With SYNC, the Drum's heads fall on the note's subdivisions: at Time 1/2 they play eighth notes,
 so Heads picks a rhythm (1+3+4 gallops). Its tone darkens as Time gets longer: the drum turns

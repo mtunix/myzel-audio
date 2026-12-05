@@ -2,6 +2,7 @@
 
 #include "common/testing/ScratchSession.h"
 #include "common/testing/UiTestKit.h"
+#include "common/ui/KitLookAndFeel.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -16,7 +17,71 @@ struct SnapshotToolSpec
     std::function<int (const ScratchSession&)> runSelfTest;                 // --selftest, returns the failures
     std::function<void (const juce::File& outDir)> renderScenes;
     std::function<void()> timeRendering;
+    std::function<std::vector<ui::Tip>()> tipSheet = nullptr;             // --tips: representative tooltips
 };
+
+/**
+    Renders tooltips as the kit's tooltip window draws them (KitLookAndFeel), three to a row on the
+    header's dark ground: <name>.png at 1x and <name>@2x.png.
+*/
+inline void saveTipSheet (const juce::File& dir, const char* name, const std::vector<ui::Tip>& tips)
+{
+    constexpr int margin = 24, gap = 20, columns = 3, cell = 310;
+    ui::KitLookAndFeel lookAndFeel;
+    juce::Component owner;
+    const juce::Rectangle<int> anywhere (-10000, -10000, 20000, 20000);
+
+    std::vector<juce::Rectangle<int>> boxes;
+    std::vector<juce::String> texts;
+    int y = margin, rowHeight = 0, width = 0;
+
+    for (size_t i = 0; i < tips.size(); ++i)
+    {
+        const auto column = (int) (i % columns);
+
+        if (column == 0 && i > 0)
+        {
+            y += rowHeight + gap;
+            rowHeight = 0;
+        }
+
+        texts.push_back (ui::TipWindow::markupFor (owner, tips[i]));
+        const auto bounds = lookAndFeel.getTooltipBounds (texts.back(), {}, anywhere);
+        boxes.push_back ({ margin + column * (cell + gap), y, bounds.getWidth(), bounds.getHeight() });
+        rowHeight = std::max (rowHeight, bounds.getHeight());
+        width = std::max (width, boxes.back().getRight());
+    }
+
+    const auto height = y + rowHeight + margin;
+    width += margin;
+
+    for (const auto scale : { 1, 2 })
+    {
+        juce::Image image (juce::Image::ARGB, width * scale, height * scale, true);
+        {
+            juce::Graphics g (image);
+            g.addTransform (juce::AffineTransform::scale ((float) scale));
+            g.fillAll (ui::Theme::palette().headerBottom);
+
+            for (size_t i = 0; i < boxes.size(); ++i)
+            {
+                juce::Graphics::ScopedSaveState state (g);
+                g.setOrigin (boxes[i].getPosition());
+                lookAndFeel.drawTooltip (g, texts[i], boxes[i].getWidth(), boxes[i].getHeight());
+            }
+        }
+
+        const auto file = dir.getChildFile (juce::String (name) + (scale == 2 ? "@2x.png" : ".png"));
+        file.deleteFile();
+        juce::FileOutputStream out (file);
+
+        if (out.openedOk())
+        {
+            juce::PNGImageFormat().writeImageToStream (image, out);
+            std::printf ("wrote %s (%dx%d)\n", file.getFullPathName().toRawUTF8(), image.getWidth(), image.getHeight());
+        }
+    }
+}
 
 /**
     The snapshot tool's main(). Usage: <tool> [<output dir>] [--leakcheck] [--selftest]
@@ -30,7 +95,7 @@ inline int runSnapshotTool (int argc, char* argv[], const SnapshotToolSpec& spec
     const ScratchSession scratch (spec.pluginName);
 
     juce::File outDir = juce::File::getCurrentWorkingDirectory().getChildFile ("ui-snapshots");
-    bool leakCheck = false;
+    bool leakCheck = false, tips = false;
 
     for (int i = 1; i < argc; ++i)
         if (juce::String (argv[i]) == "--selftest")
@@ -42,6 +107,8 @@ inline int runSnapshotTool (int argc, char* argv[], const SnapshotToolSpec& spec
 
         if (arg == "--leakcheck")
             leakCheck = true;
+        else if (arg == "--tips")
+            tips = true;
         else
             outDir = juce::File::getCurrentWorkingDirectory().getChildFile (arg);
     }
@@ -63,6 +130,14 @@ inline int runSnapshotTool (int argc, char* argv[], const SnapshotToolSpec& spec
         }
 
         std::printf ("leak check: opened and closed the editor 8 times\n");
+        return 0;
+    }
+
+    if (tips)
+    {
+        if (spec.tipSheet != nullptr)
+            saveTipSheet (outDir, "tooltips", spec.tipSheet());
+
         return 0;
     }
 

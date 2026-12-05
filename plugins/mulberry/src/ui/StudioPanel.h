@@ -77,8 +77,8 @@ public:
     void paint (juce::Graphics& g) override;
 
 private:
-    StudioSlider& addSlider (const char* id, const juce::String& label, juce::Rectangle<float> bounds, const juce::String& tip);
-    void addToggle (StudioToggle& toggle, const char* id, juce::Rectangle<float> bounds, const juce::String& tip);
+    StudioSlider& addSlider (const char* id, const juce::String& label, juce::Rectangle<float> bounds, const Tip& tip);
+    void addToggle (StudioToggle& toggle, const char* id, juce::Rectangle<float> bounds, const Tip& tip);
     void buildControls();
     void updateMeanings();
 

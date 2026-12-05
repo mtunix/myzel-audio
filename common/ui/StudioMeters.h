@@ -2,6 +2,7 @@
 
 #include "common/ui/Drawing.h"
 #include "common/ui/StudioTheme.h"
+#include "common/ui/Tip.h"
 
 #include <optional>
 #include <vector>
@@ -35,7 +36,7 @@ public:
         std::function<float()> gain;          // linear gain, 1 = no reduction
     };
 
-    StudioMeters (std::vector<Channel> channels, std::optional<Reduction> reduction, const juce::String& tooltip);
+    StudioMeters (std::vector<Channel> channels, std::optional<Reduction> reduction, const Tip& tooltip);
 
     /** Reads the processor's levels and advances the ballistics. */
     void tick (float dtSeconds);

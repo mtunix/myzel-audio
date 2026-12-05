@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/EditorController.h"
+#include "common/ui/Tip.h"
 #include "plugin/Parameters.h"
 #include "ui/EchoModel.h"
 #include "ui/FactoryPresets.h"
@@ -100,21 +101,21 @@ public:
     /** The tempo synced times follow: the host's, or the BPM parameter without one. */
     double syncTempo() const;
 
-    /** A machine key's tooltip, in both views: what a machine is, this one's kind, then what it sounds like. */
-    static juce::String machineDescription (Machine m);
+    /** A machine key's (and studio row's) tip: the machine, its kind as the tag, what that kind means as context. */
+    static myzel::ui::Tip machineTip (Machine m);
     static juce::String machineTagline (Machine m) { return info (m).tagline; }
 
     /** What a mode does, in the studio's words (its mode list is the only place that shows it). */
-    static juce::String modeDescription (Mode m);
+    static myzel::ui::Tip modeTip (Mode m);
 
     /** What Time does in a mode: the time between echoes, the left echo's time (Dual) or the pattern length. */
-    static juce::String timeDescription (Mode m);
+    static myzel::ui::Tip timeTip (Mode m);
 
-    /** What Param A / B does on a machine (their tooltips, which follow the machine). */
-    static juce::String characterDescription (Machine m, bool isParamB);
+    /** What Param A / B does on a machine, titled with its legend (their tips follow the machine). */
+    static myzel::ui::Tip characterTip (Machine m, bool isParamB);
 
-    /** What the knob beside Mode does in a mode: Width, Right time or Steps (its tooltip). */
-    static juce::String modeAmountDescription (Mode m);
+    /** What the knob beside Mode does in a mode: Width, Right time or Steps. */
+    static myzel::ui::Tip modeAmountTip (Mode m);
 
 private:
     MulberryProcessor& processor;

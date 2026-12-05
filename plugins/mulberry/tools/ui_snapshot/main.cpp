@@ -7,6 +7,8 @@
 #include "plugin/PluginProcessor.h"
 #include "ui/FactoryPresets.h"
 #include "ui/MulberryEditor.h"
+#include "ui/PanelController.h"
+#include "ui/Texts.h"
 #include "ui/UiState.h"
 
 #include "SelfTest.h"
@@ -298,6 +300,43 @@ void timeRendering (ViewMode view)
     }
 }
 
+/** The tooltip sheet: Mulberry's kinds of tip as the kit draws them, then two kit patterns Mulberry does not use. */
+std::vector<myzel::ui::Tip> tipSheet()
+{
+    namespace tips = mulberry::ui::tips;
+    using mulberry::ui::PanelController;
+    using myzel::ui::Tip;
+
+    return {
+        PanelController::machineTip (M::rack),
+        tips::panelDrag (PanelController::timeTip (Mode::dual)),
+        tips::catchesAt (tips::output(), tips::catchesAt0dB),
+        tips::duck().withGesture (Tip::Gesture::advanced, tips::duckHint).withState (Tip::State::on),
+        tips::feedback(),
+        tips::hold().withGesture (Tip::Gesture::advanced, tips::holdModeHint).withState (Tip::State::off),
+        PanelController::machineTip (M::reel),
+        tips::studioTyping (PanelController::timeTip (Mode::single)),
+        PanelController::characterTip (M::clean, false),
+        tips::mode(),
+        tips::holdMode(),
+        tips::bypass().withState (Tip::State::off),
+        Tip ("Save your changes.").withTitle ("Save").withContext ("Factory presets can't be overwritten, so you'll be asked for a new name."),
+        Tip ("Bypass the echo. With Trails on, the echoes ring out naturally."),
+        Tip ("Previous preset"),
+        Tip().withTag ("Dual mode"),
+        Tip().withTitle ("Wobble").withState (Tip::State::on),
+        Tip ("A title that is longer than the room the tag leaves it.").withTitle ("Cross-feed between the left and right echoes")
+            .withTag ("Dual mode, Ping-Pong mode", Tip::Icon::chip),
+        Tip ("A bright steel plate, dense from the first moment.").withTitle ("Plate").withTag ("Algorithm")
+            .withGoodFor ({ "Vocals", "Snare", "Clean guitar" }),
+        Tip ("What gets saturated.").withTitle ("Stereo")
+            .withChoice ("L/R", "Everything.")
+            .withChoice ("Mid", "Only the centre; the image stays steady.")
+            .withChoice ("Side", "Only the sides, for width.")
+            .withChoice ("M/S", "Both, each with its own drive."),
+    };
+}
+
 } // namespace
 
 int main (int argc, char* argv[])
@@ -316,5 +355,6 @@ int main (int argc, char* argv[])
             timeRendering (ViewMode::panel);
             timeRendering (ViewMode::studio);
         },
+        .tipSheet = tipSheet,
     });
 }

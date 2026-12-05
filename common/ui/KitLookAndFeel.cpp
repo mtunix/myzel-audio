@@ -3,11 +3,19 @@
 #include "common/ui/Drawing.h"
 #include "common/ui/Theme.h"
 
+#include <optional>
+
 namespace myzel::ui
 {
 
 namespace
 {
+    constexpr float maxTextWidth = 280.0f, padX = 11.0f, padY = 7.0f;
+    constexpr float titleGap = 4.5f, tagGap = 16.0f, sectionGap = 6.0f;
+    constexpr float iconSize = 12.0f, iconGap = 4.0f, itemGap = 12.0f, rowGap = 4.0f;
+    constexpr float keycapHeight = 13.0f, keycapPad = 3.0f, columnGap = 8.0f, choiceGap = 4.0f;
+    constexpr float iconStroke = 1.3f;
+
     juce::TextLayout layoutTooltip (const juce::String& text, const Fonts& fonts)
     {
         const auto& pal = Theme::palette();
@@ -16,10 +24,504 @@ namespace
         s.append (text, fonts.label (12.5f), pal.headerLegend);
 
         juce::TextLayout tl;
-        tl.createLayoutWithBalancedLineLengths (s, 280.0f);
+        tl.createLayoutWithBalancedLineLengths (s, maxTextWidth);
         return tl;
     }
+
+    juce::AttributedString attributed (const juce::String& text, const juce::Font& font, juce::Colour colour)
+    {
+        juce::AttributedString s;
+        s.setJustification (juce::Justification::topLeft);
+        s.append (text, font, colour);
+        return s;
+    }
+
+    juce::TextLayout wrapped (const juce::String& text, const juce::Font& font, juce::Colour colour, float width)
+    {
+        juce::TextLayout tl;
+        tl.createLayout (attributed (text, font, colour), width);
+        return tl;
+    }
+
+    /** Wrapped at the widest width up to maxWidth whose last line is not a word left alone (at
+        least 40 % of the longest); JUCE's balancing accepts one. */
+    juce::TextLayout withoutOrphan (const juce::String& text, const juce::Font& font, juce::Colour colour, float maxWidth)
+    {
+        for (auto w = maxWidth; w > maxWidth * 0.5f; w -= 4.0f)
+        {
+            auto tl = wrapped (text, font, colour, w);
+            const auto lines = tl.getNumLines();
+
+            if (lines < 2)
+                return tl;
+
+            auto longest = 0.0f;
+            for (int i = 0; i < lines; ++i)
+                longest = std::max (longest, tl.getLine (i).getLineBoundsX().getLength());
+
+            if (tl.getLine (lines - 1).getLineBoundsX().getLength() >= 0.4f * longest)
+                return tl;
+        }
+
+        return wrapped (text, font, colour, maxWidth);
+    }
+
+    juce::TextLayout oneLine (const juce::String& text, const juce::Font& font, juce::Colour colour)
+    {
+        return wrapped (text, font, colour, 1.0e5f);
+    }
+
+    float firstAscent (const juce::TextLayout& tl)
+    {
+        return tl.getNumLines() > 0 ? tl.getLine (0).ascent : 0.0f;
+    }
+
+    enum class Glyph { chip, reel, drag, reset, catches, advanced, type, shift };
+
+    /** The kit's 12-unit stroke icons (the mocks' SVGs), drawn into a box of iconSize. */
+    juce::Path glyphPath (Glyph glyph)
+    {
+        juce::Path p;
+        auto line = [&p] (float x0, float y0, float x1, float y1)
+        {
+            p.startNewSubPath (x0, y0);
+            p.lineTo (x1, y1);
+        };
+
+        switch (glyph)
+        {
+            case Glyph::chip:
+                p.addRoundedRectangle (3.0f, 3.0f, 6.0f, 6.0f, 1.0f);
+                for (const auto a : { 5.0f, 7.0f })
+                {
+                    line (a, 1.0f, a, 3.0f);
+                    line (a, 9.0f, a, 11.0f);
+                    line (1.0f, a, 3.0f, a);
+                    line (9.0f, a, 11.0f, a);
+                }
+                break;
+            case Glyph::reel:
+                p.addEllipse (1.4f, 1.4f, 9.2f, 9.2f);
+                p.addEllipse (4.6f, 4.6f, 2.8f, 2.8f);
+                line (6.0f, 10.6f, 11.0f, 10.6f);
+                break;
+            case Glyph::drag:
+                line (6.0f, 1.5f, 6.0f, 10.5f);
+                p.startNewSubPath (3.5f, 4.0f);
+                p.lineTo (6.0f, 1.5f);
+                p.lineTo (8.5f, 4.0f);
+                p.startNewSubPath (3.5f, 8.0f);
+                p.lineTo (6.0f, 10.5f);
+                p.lineTo (8.5f, 8.0f);
+                break;
+            case Glyph::reset:
+                p.addEllipse (4.2f, 4.2f, 3.6f, 3.6f);
+                break;
+            case Glyph::catches:
+                line (1.5f, 6.0f, 10.5f, 6.0f);
+                line (6.0f, 3.0f, 6.0f, 9.0f);
+                break;
+            case Glyph::advanced:
+                line (2.0f, 3.0f, 10.0f, 3.0f);
+                line (2.0f, 6.0f, 10.0f, 6.0f);
+                line (2.0f, 9.0f, 7.0f, 9.0f);
+                break;
+            case Glyph::type:
+                line (4.0f, 1.5f, 8.0f, 1.5f);
+                line (4.0f, 10.5f, 8.0f, 10.5f);
+                line (6.0f, 1.5f, 6.0f, 10.5f);
+                break;
+            case Glyph::shift:
+                // The Shift key's hollow arrow, in an 8-unit box.
+                p.startNewSubPath (4.0f, 0.5f);
+                p.lineTo (7.5f, 4.2f);
+                p.lineTo (5.6f, 4.2f);
+                p.lineTo (5.6f, 7.5f);
+                p.lineTo (2.4f, 7.5f);
+                p.lineTo (2.4f, 4.2f);
+                p.lineTo (0.5f, 4.2f);
+                p.closeSubPath();
+                break;
+        }
+
+        return p;
+    }
+
+    void drawGlyph (juce::Graphics& g, Glyph glyph, juce::Point<float> topLeft, juce::Colour colour)
+    {
+        const juce::PathStrokeType stroke (glyph == Glyph::shift ? 1.0f : iconStroke, juce::PathStrokeType::curved,
+                                           juce::PathStrokeType::rounded);
+        const auto at = juce::AffineTransform::translation (topLeft);
+        g.setColour (colour);
+        g.strokePath (glyphPath (glyph), stroke, at);
+
+        if (glyph == Glyph::reset)
+        {
+            // The double-click ring: dashed, round the dot.
+            juce::Path ring, dashed;
+            ring.addEllipse (1.4f, 1.4f, 9.2f, 9.2f);
+            const float dashes[] = { 2.0f, 1.6f };
+            juce::PathStrokeType (iconStroke).createDashedStroke (dashed, ring, dashes, 2, at);
+            g.fillPath (dashed);
+        }
+    }
+
+    Glyph glyphFor (Tip::Gesture gesture)
+    {
+        switch (gesture)
+        {
+            case Tip::Gesture::drag:     return Glyph::drag;
+            case Tip::Gesture::fine:     return Glyph::shift;
+            case Tip::Gesture::reset:    return Glyph::reset;
+            case Tip::Gesture::catches:  return Glyph::catches;
+            case Tip::Gesture::advanced: return Glyph::advanced;
+            case Tip::Gesture::type:     return Glyph::type;
+        }
+
+        return Glyph::drag;
+    }
+
+    juce::String gestureLabel (const Tip::GestureItem& item)
+    {
+        switch (item.gesture)
+        {
+            case Tip::Gesture::drag:     return "Drag";
+            case Tip::Gesture::fine:     return "Fine";
+            case Tip::Gesture::reset:    return "Double-click resets";
+            case Tip::Gesture::catches:  return "Catches at " + item.label;
+            case Tip::Gesture::advanced: return item.label + " under Advanced";
+            case Tip::Gesture::type:     return "Type " + item.label;
+        }
+
+        return {};
+    }
 }
+
+/**
+    One tooltip laid out: the bubble's size and what to draw where, in the bubble's coordinates.
+    A plain string (no Tip markup) lays out exactly as the kit's single-paragraph bubble.
+*/
+class KitLookAndFeel::TipLayout
+{
+public:
+    TipLayout (const juce::String& textIn, const Fonts& fonts)
+        : text (textIn)
+    {
+        if (! Tip::isMarkup (text))
+        {
+            auto tl = layoutTooltip (text, fonts);
+            size = { (int) std::ceil (tl.getWidth() + 22.0f), (int) std::ceil (tl.getHeight() + 14.0f) };
+            texts.push_back ({ std::move (tl), {} });
+            plain = true;
+            return;
+        }
+
+        layOut (Tip::fromMarkup (text), fonts);
+    }
+
+    const juce::String text;
+    juce::Point<int> size;
+
+    /** Draws the bubble at the size the tooltip window has (its bounds may have been constrained). */
+    void draw (juce::Graphics& g, int width, int height) const
+    {
+        const auto& pal = Theme::palette();
+        const auto area = juce::Rectangle<float> ((float) width, (float) height);
+
+        g.setColour (pal.bubbleFill);
+        g.fillRoundedRectangle (area, 5.0f);
+        g.setColour (pal.bubbleEdge.withMultipliedAlpha (0.8f));
+        g.drawRoundedRectangle (area.reduced (0.5f), 5.0f, 1.0f);
+
+        g.setColour (juce::Colours::white.withAlpha (0.11f));
+        for (const auto& h : hairlines)
+            g.fillRect (h);
+
+        for (const auto& k : keycaps)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.28f));
+            g.drawRoundedRectangle (k.reduced (0.5f), 3.0f, 1.0f);
+        }
+
+        for (const auto& i : icons)
+            drawGlyph (g, i.glyph, i.topLeft, pal.headerLegendDim);
+
+        for (const auto& t : texts)
+            t.layout.draw (g, plain ? area.reduced (padX, padY) : t.area);
+    }
+
+private:
+    struct PlacedText
+    {
+        juce::TextLayout layout;
+        juce::Rectangle<float> area;
+    };
+
+    struct PlacedIcon
+    {
+        Glyph glyph;
+        juce::Point<float> topLeft;
+    };
+
+    /** One item of a flowing row: an icon or keycap, then a label. */
+    struct RowItem
+    {
+        std::optional<Glyph> icon;
+        std::optional<juce::TextLayout> keycapText;   // a keycap holding text (good-for tags)
+        bool shiftKeycap = false;
+        std::optional<juce::TextLayout> label;
+
+        float width() const
+        {
+            auto w = 0.0f;
+            if (icon.has_value())
+                w += shiftKeycap ? shiftKeycapWidth : iconSize;
+            if (keycapText.has_value())
+                w += std::ceil (keycapText->getWidth() + 2.0f * keycapPad + 2.0f);
+            if (label.has_value())
+                w += (w > 0.0f ? iconGap : 0.0f) + label->getWidth();
+            return w;
+        }
+
+        static constexpr float shiftKeycapWidth = 15.0f;
+    };
+
+    void layOut (const Tip& tip, const Fonts& fonts)
+    {
+        const auto& pal = Theme::palette();
+        const auto ink = pal.headerLegend, dim = pal.headerLegendDim;
+
+        std::optional<juce::TextLayout> title, tag;
+        if (tip.title.isNotEmpty())
+            title = oneLine (tip.title, fonts.legend (13.0f), ink);
+        if (tip.tagText().isNotEmpty())
+            tag = oneLine (tip.tagText().toUpperCase(), drawing::tracked (fonts.legend (9.5f), 0.08f), dim);
+
+        const auto hasIcon = tip.icon != Tip::Icon::none && tag.has_value();
+        const auto tagWidth = tag.has_value() ? tag->getWidth() + (hasIcon ? iconSize + iconGap : 0.0f) : 0.0f;
+        const auto headerWidth = (title.has_value() ? title->getWidth() : 0.0f)
+                                 + (title.has_value() && tag.has_value() ? tagGap : 0.0f) + tagWidth;
+
+        std::optional<juce::TextLayout> description;
+        if (tip.description.isNotEmpty())
+            description = layoutTooltip (tip.description, fonts);
+
+        const auto contextFont = fonts.label (11.5f), rowFont = fonts.label (11.0f);
+        const auto keycapFont = fonts.label (9.5f);
+
+        std::vector<RowItem> gestureRow, goodForRow;
+        for (const auto& g : tip.gestures)
+        {
+            RowItem item;
+            item.icon = glyphFor (g.gesture);
+            item.shiftKeycap = g.gesture == Tip::Gesture::fine;
+            item.label = oneLine (gestureLabel (g), rowFont, dim);
+            gestureRow.push_back (std::move (item));
+        }
+
+        if (! tip.goodFor.isEmpty())
+        {
+            RowItem lead;
+            lead.label = oneLine ("Good for", rowFont, dim);
+            goodForRow.push_back (std::move (lead));
+
+            for (const auto& t : tip.goodFor)
+            {
+                RowItem item;
+                item.keycapText = oneLine (t, keycapFont, ink);
+                goodForRow.push_back (std::move (item));
+            }
+        }
+
+        auto rowWidth = [] (const std::vector<RowItem>& row)
+        {
+            auto w = 0.0f;
+            for (const auto& item : row)
+                w += (w > 0.0f ? itemGap : 0.0f) + item.width();
+            return w;
+        };
+
+        const auto choiceNameFont = fonts.legend (11.5f);
+        std::vector<juce::TextLayout> choiceNames;
+        auto nameColumn = 0.0f, longestChoice = 0.0f;
+        for (const auto& c : tip.choices)
+        {
+            choiceNames.push_back (oneLine (c.name, choiceNameFont, ink));
+            nameColumn = std::max (nameColumn, choiceNames.back().getWidth());
+        }
+        for (const auto& c : tip.choices)
+            longestChoice = std::max (longestChoice, nameColumn + columnGap + oneLine (c.meaning, contextFont, dim).getWidth());
+
+        // As wide as the widest section, up to the kit's 280: a wrapping one at its balanced width.
+        auto width = std::max ({ headerWidth, description.has_value() ? description->getWidth() : 0.0f,
+                                 rowWidth (gestureRow), rowWidth (goodForRow), longestChoice });
+        if (tip.context.isNotEmpty())
+            width = std::max (width, withoutOrphan (tip.context, contextFont, dim, maxTextWidth).getWidth());
+        width = std::ceil (std::min (width, maxTextWidth));
+
+        auto y = padY;
+
+        // A title that would run into the tag wraps in the room left of it.
+        const auto titleRoom = width - (tag.has_value() ? tagGap + tagWidth : 0.0f);
+        if (title.has_value() && title->getWidth() > titleRoom)
+            title = wrapped (tip.title, fonts.legend (13.0f), ink, std::max (titleRoom, 40.0f));
+
+        if (title.has_value() || tag.has_value())
+        {
+            const auto titleAscent = title.has_value() ? firstAscent (*title) : 0.0f;
+            const auto baseline = y + std::max (titleAscent, tag.has_value() ? firstAscent (*tag) : 0.0f);
+
+            if (title.has_value())
+            {
+                const auto area = juce::Rectangle<float> (padX, baseline - titleAscent, title->getWidth() + 1.0f, title->getHeight());
+                texts.push_back ({ std::move (*title), area });
+            }
+
+            if (tag.has_value())
+            {
+                const auto tagTop = baseline - firstAscent (*tag);
+                const auto x = padX + width - tag->getWidth();
+
+                // The icon centres on the caps, which sit on the baseline.
+                if (hasIcon)
+                    icons.push_back ({ tip.icon == Tip::Icon::chip ? Glyph::chip : Glyph::reel,
+                                       { x - iconGap - iconSize, baseline - 0.36f * 9.5f - iconSize * 0.5f } });
+
+                const auto area = juce::Rectangle<float> (x, tagTop, tag->getWidth() + 1.0f, tag->getHeight());
+                texts.push_back ({ std::move (*tag), area });
+            }
+
+            for (const auto& t : texts)
+                y = std::max (y, t.area.getBottom());
+
+            if (description.has_value() || tip.context.isNotEmpty() || ! gestureRow.empty() || ! goodForRow.empty() || ! tip.choices.empty())
+                y += titleGap;
+        }
+
+        if (description.has_value())
+        {
+            const auto h = description->getHeight();
+            texts.push_back ({ std::move (*description), { padX, y, width, h } });
+            y += h;
+        }
+
+        auto hairline = [&]
+        {
+            y += sectionGap;
+            hairlines.push_back ({ padX, std::round (y), width, 1.0f });
+            y = std::round (y) + 1.0f + sectionGap;
+        };
+
+        if (tip.context.isNotEmpty())
+        {
+            hairline();
+            auto tl = withoutOrphan (tip.context, contextFont, dim, width);
+            const auto h = tl.getHeight();
+            texts.push_back ({ std::move (tl), { padX, y, width, h } });
+            y += h;
+        }
+
+        for (auto* row : { &gestureRow, &goodForRow })
+        {
+            if (row->empty())
+                continue;
+
+            hairline();
+            y = flow (*row, y, width);
+        }
+
+        if (! tip.choices.empty())
+        {
+            hairline();
+
+            for (size_t i = 0; i < tip.choices.size(); ++i)
+            {
+                auto meaning = wrapped (tip.choices[i].meaning, contextFont, dim, width - nameColumn - columnGap);
+                const auto h = std::max (meaning.getHeight(), choiceNames[i].getHeight());
+                const auto nameHeight = choiceNames[i].getHeight();
+                texts.push_back ({ std::move (choiceNames[i]), { padX, y, nameColumn + 1.0f, nameHeight } });
+                const auto meaningHeight = meaning.getHeight();
+                texts.push_back ({ std::move (meaning), { padX + nameColumn + columnGap, y, width - nameColumn - columnGap, meaningHeight } });
+                y += h + (i + 1 < tip.choices.size() ? choiceGap : 0.0f);
+            }
+        }
+
+        size = { (int) (width + 2.0f * padX), (int) std::ceil (y + padY) };
+    }
+
+    /** Lays a row out left to right, wrapping at the width; returns the bottom. */
+    float flow (std::vector<RowItem>& row, float top, float width)
+    {
+        auto lineHeight = iconSize;
+        for (const auto& item : row)
+            if (item.label.has_value())
+                lineHeight = std::max (lineHeight, item.label->getHeight());
+
+        auto x = 0.0f, y = top;
+        for (auto& item : row)
+        {
+            const auto w = item.width();
+            if (x > 0.0f && x + itemGap + w > width)
+            {
+                x = 0.0f;
+                y += lineHeight + rowGap;
+            }
+
+            if (x > 0.0f)
+                x += itemGap;
+
+            const auto centreY = y + lineHeight * 0.5f;
+            auto left = padX + x;
+
+            if (item.icon.has_value())
+            {
+                if (item.shiftKeycap)
+                {
+                    const auto cap = juce::Rectangle<float> (RowItem::shiftKeycapWidth, keycapHeight)
+                                         .withPosition (std::round (left), std::round (centreY - keycapHeight * 0.5f));
+                    keycaps.push_back (cap);
+                    icons.push_back ({ Glyph::shift, cap.getCentre() - juce::Point<float> (4.0f, 4.0f) });
+                    left = cap.getRight();
+                }
+                else
+                {
+                    icons.push_back ({ *item.icon, { left, centreY - iconSize * 0.5f } });
+                    left += iconSize;
+                }
+            }
+
+            if (item.keycapText.has_value())
+            {
+                const auto tw = item.keycapText->getWidth(), th = item.keycapText->getHeight();
+                const auto cap = juce::Rectangle<float> (std::ceil (tw + 2.0f * keycapPad + 2.0f), keycapHeight)
+                                     .withPosition (std::round (left), std::round (centreY - keycapHeight * 0.5f));
+                keycaps.push_back (cap);
+                texts.push_back ({ std::move (*item.keycapText), { cap.getX() + keycapPad + 1.0f, centreY - th * 0.5f, tw + 1.0f, th } });
+                left = cap.getRight();
+            }
+
+            if (item.label.has_value())
+            {
+                if (left > padX + x)
+                    left += iconGap;
+
+                const auto tw = item.label->getWidth(), th = item.label->getHeight();
+                texts.push_back ({ std::move (*item.label), { left, centreY - th * 0.5f, tw + 1.0f, th } });
+            }
+
+            x += w;
+        }
+
+        return y + lineHeight;
+    }
+
+    bool plain = false;
+    std::vector<PlacedText> texts;
+    std::vector<PlacedIcon> icons;
+    std::vector<juce::Rectangle<float>> hairlines, keycaps;
+};
+
+KitLookAndFeel::~KitLookAndFeel() = default;
 
 KitLookAndFeel::KitLookAndFeel()
 {
@@ -159,12 +661,19 @@ void KitLookAndFeel::drawPopupMenuSectionHeader (juce::Graphics& g, const juce::
                 juce::Justification::centredLeft, true);
 }
 
+const KitLookAndFeel::TipLayout& KitLookAndFeel::tipLayout (const juce::String& text)
+{
+    if (lastTip == nullptr || lastTip->text != text)
+        lastTip = std::make_unique<TipLayout> (text, *fonts);
+
+    return *lastTip;
+}
+
 juce::Rectangle<int> KitLookAndFeel::getTooltipBounds (const juce::String& tipText, juce::Point<int> screenPos,
                                                             juce::Rectangle<int> parentArea)
 {
-    const auto tl = layoutTooltip (tipText, *fonts);
-    const auto w = (int) std::ceil (tl.getWidth() + 22.0f);
-    const auto h = (int) std::ceil (tl.getHeight() + 14.0f);
+    const auto size = tipLayout (tipText).size;
+    const auto w = size.x, h = size.y;
 
     return juce::Rectangle<int> (screenPos.x > parentArea.getCentreX() ? screenPos.x - (w + 12) : screenPos.x + 24,
                                  screenPos.y > parentArea.getCentreY() ? screenPos.y - (h + 6) : screenPos.y + 6,
@@ -174,15 +683,7 @@ juce::Rectangle<int> KitLookAndFeel::getTooltipBounds (const juce::String& tipTe
 
 void KitLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int width, int height)
 {
-    const auto& pal = Theme::palette();
-    const auto area = juce::Rectangle<float> ((float) width, (float) height);
-
-    g.setColour (pal.bubbleFill);
-    g.fillRoundedRectangle (area, 5.0f);
-    g.setColour (pal.bubbleEdge.withMultipliedAlpha (0.8f));
-    g.drawRoundedRectangle (area.reduced (0.5f), 5.0f, 1.0f);
-
-    layoutTooltip (text, *fonts).draw (g, area.reduced (11.0f, 7.0f));
+    tipLayout (text).draw (g, width, height);
 }
 
 void KitLookAndFeel::fillTextEditorBackground (juce::Graphics& g, int width, int height, juce::TextEditor& editor)

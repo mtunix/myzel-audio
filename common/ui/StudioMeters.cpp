@@ -20,14 +20,14 @@ namespace
     }
 }
 
-StudioMeters::StudioMeters (std::vector<Channel> channels, std::optional<Reduction> r, const juce::String& tooltip)
+StudioMeters::StudioMeters (std::vector<Channel> channels, std::optional<Reduction> r, const Tip& tooltip)
     : reduction (std::move (r))
 {
     for (auto& c : channels)
         levels.push_back ({ std::move (c) });
 
     setTitle ("Meters");
-    setTooltip (tooltip);
+    setTip (*this, tooltip);
 }
 
 float StudioMeters::reductionDbForGain (float gain) noexcept

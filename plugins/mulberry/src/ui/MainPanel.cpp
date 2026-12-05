@@ -196,7 +196,7 @@ void MainPanel::buildControls()
         juce::RangedAudioParameter* param;
         juce::Point<float> centre;
         KnobStyle style;
-        juce::String tip;
+        Tip tip;
         bool dynamicScale = false;
     };
 
@@ -213,39 +213,36 @@ void MainPanel::buildControls()
         s.ticks = 0;
         for (int k = 0; k <= 12; ++k)
             s.tickPositions.push_back (norm (p, 10.0f * (float) k));
-        defs.push_back ({ &p, layout::feedbackCentre(), s,
-                          tips::feedback });
+        defs.push_back ({ &p, layout::feedbackCentre(), s, tips::feedback() });
     }
     {
         auto s = smallKnob ("DRIVE");
         s.marks = { { 0.0f, minus() + "12", true }, { norm (controller.parameter (params::drive), 0.0f), "0", false }, { 1.0f, "+24", true } };
-        defs.push_back ({ &controller.parameter (params::drive), layout::driveCentre(), s,
-                          tips::drive });
+        defs.push_back ({ &controller.parameter (params::drive), layout::driveCentre(), s, tips::drive() });
     }
     {
         auto s = smallKnob ("WOBBLE");
         s.centreDetent = true;
         s.marks = { { 0.0f, "OFF", true }, { 0.5f, "NOM", false }, { 1.0f, "WORN", true } };
         defs.push_back ({ &controller.parameter (params::wobble), layout::wobbleCentre(), s,
-                          tips::withHint (tips::wobble, tips::catchesAtMiddle) });
+                          tips::catchesAt (tips::wobble(), tips::catchesAtMiddle) });
     }
     {
         auto s = smallKnob ("DIFFUSE");
         s.marks = { { 0.0f, "OFF", true }, { 1.0f, "WASH", true } };
-        defs.push_back ({ &controller.parameter (params::diffuse), layout::diffuseCentre(), s,
-                          tips::diffuse });
+        defs.push_back ({ &controller.parameter (params::diffuse), layout::diffuseCentre(), s, tips::diffuse() });
     }
     {
         auto s = smallKnob ("LOW CUT");
         auto& p = controller.parameter (params::lowCut);
         s.marks = { { 0.0f, "OFF", true }, { norm (p, 150.0f), "150", false }, { 1.0f, "1K", true } };
-        defs.push_back ({ &p, layout::lowCutCentre(), s, tips::lowCut });
+        defs.push_back ({ &p, layout::lowCutCentre(), s, tips::lowCut() });
     }
     {
         auto s = smallKnob ("HIGH CUT");
         auto& p = controller.parameter (params::highCut);
         s.marks = { { 0.0f, "1K", true }, { norm (p, 5000.0f), "5K", false }, { 1.0f, "OFF", true } };
-        defs.push_back ({ &p, layout::highCutCentre(), s, tips::highCut });
+        defs.push_back ({ &p, layout::highCutCentre(), s, tips::highCut() });
     }
     defs.push_back ({ &controller.parameter (params::paramA), layout::paramACentre(), characterStyle (Machine::reel, false), {}, true });
     defs.push_back ({ &controller.parameter (params::paramB), layout::paramBCentre(), characterStyle (Machine::reel, true), {}, true });
@@ -255,8 +252,7 @@ void MainPanel::buildControls()
         s.ticks = numModes;
         s.dragPixelsForFullRange = 16.0f * (float) numModes;
         s.marks = { { 0.0f, "SINGLE", true }, { 1.0f / 3.0f, "DUAL", false }, { 2.0f / 3.0f, "PING", false }, { 1.0f, "PATTERN", true } };
-        defs.push_back ({ &controller.parameter (params::mode), layout::modeCentre(), s,
-                          tips::mode });
+        defs.push_back ({ &controller.parameter (params::mode), layout::modeCentre(), s, tips::mode() });
     }
     defs.push_back ({ &controller.parameter (params::width), layout::modeAmountCentre(),
                       modeAmountStyle (Mode::single, true, controller.parameter (params::width)),
@@ -264,14 +260,13 @@ void MainPanel::buildControls()
     {
         auto s = smallKnob ("MIX");
         s.marks = { { 0.0f, "DRY", true }, { 0.5f, "50", false }, { 1.0f, "WET", true } };
-        defs.push_back ({ &controller.parameter (params::mix), layout::mixCentre(), s,
-                          tips::mix });
+        defs.push_back ({ &controller.parameter (params::mix), layout::mixCentre(), s, tips::mix() });
     }
     {
         auto s = smallKnob ("OUTPUT");
         s.centreDetent = true;
         s.marks = { { 0.0f, minus() + "24", true }, { 0.5f, "0", false }, { 1.0f, "+24", true } };
-        defs.push_back ({ &controller.parameter (params::output), layout::outputCentre(), s, tips::withHint (tips::output, tips::catchesAt0dB) });
+        defs.push_back ({ &controller.parameter (params::output), layout::outputCentre(), s, tips::catchesAt (tips::output(), tips::catchesAt0dB) });
     }
 
     artwork.knobs.clear();
@@ -282,7 +277,7 @@ void MainPanel::buildControls()
 
         auto knob = std::make_unique<Knob> (*d.param, um, d.style);
         knob->setValueBubble (&bubble);
-        knob->setTooltip (d.tip);
+        setTip (*knob, d.tip);
         knob->setBounds (drawing::snapped (layout::knobBounds (d.centre, d.style.diameter)));
         addAndMakeVisible (*knob);
 
@@ -306,7 +301,7 @@ void MainPanel::buildControls()
         const auto i = (int) m;
         auto key = std::make_unique<LampButton> (juce::String (info (m).name).toUpperCase(), LampButton::Shape::square);
         key->setKeyBounds (layout::machineKey (slot));
-        key->setTooltip (PanelController::machineDescription (m));
+        setTip (*key, PanelController::machineTip (m));
         key->setTitle (juce::String (info (m).name) + " machine");
         key->setRadioGroupId (1, juce::dontSendNotification);
         key->setClickingTogglesState (false);
@@ -322,11 +317,11 @@ void MainPanel::buildControls()
     }, nullptr);
     machineAttachment->sendInitialUpdate();
 
-    auto bindToggle = [this, um] (LampButton& b, const char* id, juce::Rectangle<float> key, const juce::String& tip)
+    auto bindToggle = [this, um] (LampButton& b, const char* id, juce::Rectangle<float> key, const Tip& tip)
     {
         b.setKeyBounds (key);
         b.setClickingTogglesState (true);
-        b.setTooltip (tip);
+        setTip (b, tip);
         addAndMakeVisible (b);
         buttonAttachments.push_back (std::make_unique<juce::ButtonParameterAttachment> (controller.parameter (id), b, um));
     };
@@ -334,7 +329,7 @@ void MainPanel::buildControls()
     // Sync: the controller sets it, since turning it off also keeps the echo time.
     syncKey.setKeyBounds (layout::syncKey());
     syncKey.setClickingTogglesState (true);
-    syncKey.setTooltip (tips::sync);
+    setTip (syncKey, tips::sync());
     addAndMakeVisible (syncKey);
     syncAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::sync), [this] (float v)
     {
@@ -347,8 +342,8 @@ void MainPanel::buildControls()
         syncKey.setToggleState (controller.flag (params::sync), juce::dontSendNotification);
     };
 
-    bindToggle (duckKey, params::duck, layout::duckKey(), tips::withHint (tips::duck, tips::duckHint));
-    bindToggle (wetKey, params::wetOnly, layout::wetKey(), tips::wet);
+    bindToggle (duckKey, params::duck, layout::duckKey(), tips::duck().withGesture (Tip::Gesture::advanced, tips::duckHint));
+    bindToggle (wetKey, params::wetOnly, layout::wetKey(), tips::wet());
     duckStrip.setSlot (layout::duckStrip());
     addAndMakeVisible (duckStrip);
 
@@ -356,7 +351,7 @@ void MainPanel::buildControls()
     tapKey.setKeyBounds (layout::tapKey());
     tapKey.setClickingTogglesState (false);
     tapKey.setTitle ("Tap tempo");
-    tapKey.setTooltip (tips::tap);
+    setTip (tapKey, tips::tap());
     tapKey.onClick = [this]
     {
         controller.tap (juce::Time::getMillisecondCounterHiRes() * 0.001);
@@ -461,8 +456,8 @@ void MainPanel::updateMeanings (bool animate)
         paramBKnob->setStyle (b);
         paramAKnob->setValueToText ([this] (float v01) { return controller.characterText (shown, false, v01); });
         paramBKnob->setValueToText ([this] (float v01) { return controller.characterText (shown, true, v01); });
-        paramAKnob->setTooltip (PanelController::characterDescription (m.machine, false));
-        paramBKnob->setTooltip (PanelController::characterDescription (m.machine, true));
+        setTip (*paramAKnob, PanelController::characterTip (m.machine, false));
+        setTip (*paramBKnob, PanelController::characterTip (m.machine, true));
         paramAScale.setStyle (a, fade);
         paramBScale.setStyle (b, fade);
     }
@@ -471,7 +466,7 @@ void MainPanel::updateMeanings (bool animate)
     paramAKnob->setAlpha ((m.machine == Machine::loop || m.machine == Machine::drum) && m.mode == Mode::pattern ? 0.45f : 1.0f);
 
     if (first || m.mode != previous.mode)
-        timeKnob->setTooltip (tips::withHint (PanelController::timeDescription (m.mode), tips::timePanel));
+        setTip (*timeKnob, tips::panelDrag (PanelController::timeTip (m.mode)));
 
     if (first || m.mode != previous.mode || m.synced != previous.synced)
     {
@@ -482,7 +477,7 @@ void MainPanel::updateMeanings (bool animate)
             modeAmountKnob->setValueToText ([this] (float v01) { return controller.noteText (juce::roundToInt (v01 * (float) (notes::count - 1))); });
         else
             modeAmountKnob->setValueToText (nullptr);
-        modeAmountKnob->setTooltip (PanelController::modeAmountDescription (m.mode));
+        setTip (*modeAmountKnob, PanelController::modeAmountTip (m.mode));
         modeAmountScale.setStyle (style, fade);
     }
 
@@ -490,7 +485,8 @@ void MainPanel::updateMeanings (bool animate)
     {
         const auto momentary = m.holdMode == HoldMode::momentary;
         holdKey.setMomentary (momentary);
-        holdKey.setTooltip (momentary ? juce::String (tips::holdMomentary) : tips::withHint (tips::hold, tips::holdModeHint));
+        setTip (holdKey, momentary ? tips::holdMomentary().withGesture (Tip::Gesture::advanced, tips::latchModeHint)
+                                   : tips::hold().withGesture (Tip::Gesture::advanced, tips::holdModeHint));
     }
 }
 

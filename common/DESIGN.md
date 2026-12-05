@@ -108,7 +108,8 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 | `ValueBubble` | the value read-out while hovering or dragging (above large knobs) |
 | `HeaderButton`, `PresetDisplay`, `HeaderBar` | the header rail (`HeaderConfig` per plugin) |
 | `InlineDialog` | in-editor prompts (save, rename, delete) |
-| `KitLookAndFeel` | popup menus, tooltips, text fields |
+| `KitLookAndFeel` | popup menus, tooltips (in sections, below), text fields |
+| `Tip` | a tooltip in sections, its plain text and markup; `setTip`, `TipWindow` (below) |
 | `LockBadge` | the mix lock's padlock after Mix: dim while off, lit while on; a click, Space or Return toggles the lock; takes clicks only in the hit area its placement gives it |
 | `ToggleAccessibility` | what screen readers get from an on/off button (`LockBadge`, toggle keys): a toggle button, checked while on, with JUCE's stock value (On / Off), title and help |
 | `ReductionStrip` | a panel's gain-reduction strip (Cerulean's and Mulberry's Duck): a slim LED window set into the panel (a key LED's rim and lens), lit from the top down in the plugin's colour by the value, scale and cut-off of the studio meter's reduction bar (`StudioMeters::reductionDbForGain`, 0–24 dB, `minimumShownDb`); dimmed to 40 % and unlit while inactive. The owner calls `tick (active)` from the frame clock; it repaints its own bounds only when the lit length moves a device pixel (at the scale last painted) or the state changes. No mouse, focus or accessibility of its own. `getPaintCount` lets self-tests count real paints |
@@ -138,6 +139,55 @@ action only if it has an ID), the mix lock and the window size. `HeaderConfig` a
 mix lock's texts (menu label, the padlock's tooltip while off and while on).
 `HeaderBar::settingsMenu()` builds the menu and `performSettingsItem()` runs an item, so the
 self-test reaches both without opening it.
+
+## Tooltips
+
+A tooltip is a `Tip` (`ui/Tip.h`), drawn by `KitLookAndFeel` in sections, top to bottom:
+
+- **Title** (the control's name; Inter SemiBold 13, `headerLegend`; it wraps rather than run into
+  the tag) and, right of it on the same baseline, the **tag**: the section and kind, the mode or the state ("Electronic machine", "Dual
+  mode", "On"). SemiBold 9.5, capitals, tracked, `headerLegendDim`, with an optional 12 px icon
+  (`chip`, `reel`). A tag of `State::button` follows the component's toggle state when shown.
+- **Description**: what the control does to the sound. Medium 12.5, `headerLegend`, lines balanced
+  up to 280 px, exactly the plain bubble's paragraph.
+- **Context**: the section's or kind's shared explanation. 11.5, `headerLegendDim`, wrapped at the
+  widest width that leaves no word alone on its last line.
+- **Gesture row**: 12 px stroke icons (1.3 px, round caps) with short labels, 11, `headerLegendDim`:
+  drag (↕), Shift as a keycap for fine, double-click resets (a dot in a dashed ring), catches at
+  (a detent cross), "… under Advanced" (≡), type a value (an I-beam). Wraps at the width.
+- **Good for**: keycap tags after "Good for".
+- **Choices**: name (SemiBold 11.5, `headerLegend`) and meaning (`headerLegendDim`) in two columns,
+  4 px between rows. Keycaps sit on whole pixels.
+
+Every section but the description is optional. Each one after the description sits under a
+hairline (white at 11 %, inset to the text, 6 px either side); an empty section leaves its
+hairline out. The bubble is as wide as its widest section, at most 280 px of text (a wrapping
+section counts at its balanced width); fill, edge, 5 px corner and placement are the plain
+bubble's, and the editor's 0.9 s delay stays. One layout gives the bounds and the drawing (the
+last one is kept). Icons are paths drawn in the kit; colours come from the palette, with white
+alphas for the hairlines and keycap edges.
+
+**Accessibility: `getTooltip()` stays plain sentences.** JUCE's Slider, Label and ComboBox
+handlers and `ToggleAccessibility` return it as the accessible help, the Slider copies it to its
+value box, and the self-tests read it. `setTip (component, tip)` sets the tooltip to
+`toPlainText()` and stores `toMarkup()` (a `[tip]` line, then a `key: value` line per field, line
+breaks, tabs and backslashes escaped) in a component property; `TipWindow`, the tooltip window of `PluginEditor` and Inkcap's face, shows the
+stored markup while it is still the one the tooltip was made from, else the plain tooltip (only
+an on/off tag is filled in on each look; nothing is parsed). A plain
+string is a description-only tip: nothing is stored and it draws as one paragraph, as before.
+The plain text, in order: the tag as a sentence ("Dual mode.", a state left out since a toggle
+reports it), description, context, the gestures as one sentence ("Drag, Shift-drag for fine,
+double-click to reset."), "Good for a, b and c.", the choices ("L/R: everything."). The title is
+left out: it is the control's accessible name.
+
+**Composing tips.** A plugin's `Texts.h` gives one tip per control for both views; a view adds
+the gestures it offers (the panel's drag and detents, the studio's typing, "under Advanced" on a
+key whose settings are in the deck). Tips that change with a meaning are set again where the
+view relabels (machine, mode, Hold Mode); an on/off tag needs nothing (`State::button`). The
+shared keys are tips too: the header's (A, B, copy, Save and the view switch with context; preset
+arrows and undo/redo stay one line), the preset field, the padlock, the studio meters.
+`HeaderConfig`'s tooltips, `LockBadge::setTooltips` and `StudioMeters` take a `Tip`, which a plain
+string converts to.
 
 ## Two views
 
@@ -212,14 +262,18 @@ Each plugin's `tools/ui_snapshot` is a snapshot renderer and an editor self-test
 |---|---|
 | `UiTestKit` | `check`, mouse events and drags, gesture recorder, parameter helpers, `saveSnapshot`, `brightRows` (where a lit key's LED and label caps sit, for placement checks), `stripPixels` (what a `ReductionStrip` draws in its parent's render: the lit run, anything lit outside its window, the unlit window's brightness) |
 | `ScratchSession` | redirects every file written for the user (user presets, the default-view setting) to a fresh temp folder, and deletes it afterwards. Create it before any processor: the `PresetManager` scans its folder when it is built |
-| `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, all in a scratch session. The plugin brings its scenes, meter seeding and self-test |
-| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), and the two views (switching, header keys, session and default view, following a restored session) |
+| `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, `--tips` (only the tooltip sheet: `saveTipSheet` draws the plugin's representative tips with the real `KitLookAndFeel` into `tooltips.png` and `tooltips@2x.png`), all in a scratch session. The plugin brings its scenes, meter seeding, self-test and tips |
+| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), tooltips (`checkPlainTooltips`, both views: no tooltip, accessible help or title holds the markup, every stored tip matches its tooltip, and the editor's `TipWindow` shows a tip in sections), and the two views (switching, header keys, session and default view, following a restored session) |
 
-Checks of a plugin's own UI stay in its `SelfTest.cpp`. CI runs every self-test on Linux (a plugin
-still on the generic editor has no snapshot tool, and CI skips the step for it). Inkcap's glass
-face is not a `PluginEditor` (it uses `EditorController`, `InlineDialog`, `KitLookAndFeel`,
-`LockBadge` and `SnapshotTool`), so its self-test checks presets, A/B, undo and the mix lock
-itself instead of calling `runEditorChecks`.
+`Tip` has unit tests in Mulberry's suite (`plugins/mulberry/tests/TipTests.cpp`, `[tips]`: markup
+round trip, plain text, a plain string as description only, setTip and the window's choice), the
+kit having none of its own.
+
+Checks of a plugin's own UI stay in its `SelfTest.cpp`. CI runs every self-test on Linux (a
+plugin still on the generic editor has no snapshot tool, and CI skips the step for it). Inkcap's
+glass face is not a `PluginEditor` (it uses `EditorController`, `InlineDialog`, `KitLookAndFeel`,
+`TipWindow`, `LockBadge` and `SnapshotTool`), so its self-test checks presets, A/B, undo and the
+mix lock itself instead of calling `runEditorChecks` (and `checkPlainTooltips` on its face).
 `testing/PortableRandom.h` gives seeded uniform and Gaussian test noise that is the same on every
 platform. The std distributions differ between libstdc++, libc++ and MSVC; this one follows
 libstdc++ draw for draw, so a test signal measured on Linux is the one Windows and macOS see. A

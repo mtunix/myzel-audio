@@ -43,7 +43,7 @@ HeaderBar::HeaderBar (plugin::PresetHost& h, plugin::PresetManager& pm, plugin::
 
     addChildComponent (saveButton);   // over the right end of the preset field, only with unsaved changes
 
-    bypassButton.setTooltip (config.bypassTooltip);
+    setTip (bypassButton, config.bypassTooltip);
     bypassButton.setTitle ("Bypass");
     bypassButton.setClickingTogglesState (false);
 
@@ -60,23 +60,27 @@ HeaderBar::HeaderBar (plugin::PresetHost& h, plugin::PresetManager& pm, plugin::
     bypassAttachment->sendInitialUpdate();
     bypassButton.onClick = [this] { bypassAttachment->setValueAsCompleteGesture (bypassButton.isLit() ? 0.0f : 1.0f); };
 
-    prevButton.setTooltip ("Previous preset");
-    nextButton.setTooltip ("Next preset");
-    slotA.setTooltip ("Switch to A. A and B hold two versions of your sound to compare.");
-    slotB.setTooltip ("Switch to B. A and B hold two versions of your sound to compare.");
-    copyButton.setTooltip ("Copy the version you're hearing to the other slot.");
-    undoButton.setTooltip ("Undo");
-    redoButton.setTooltip ("Redo");
-    settingsButton.setTooltip (config.settingsTooltip);
+    const auto compare = juce::String ("A and B hold two versions of your sound to compare.");
+    setTip (prevButton, "Previous preset");
+    setTip (nextButton, "Next preset");
+    setTip (slotA, Tip ("Switch to A.").withTitle ("A").withContext (compare));
+    setTip (slotB, Tip ("Switch to B.").withTitle ("B").withContext (compare));
+    setTip (copyButton, Tip ("Copy the version you're hearing to the other slot.").withTitle ("Copy").withContext (compare));
+    setTip (undoButton, "Undo");
+    setTip (redoButton, "Redo");
+    setTip (settingsButton, config.settingsTooltip);
     settingsButton.setTitle ("Settings");
-    saveButton.setTooltip ("Save your changes. Factory presets can't be overwritten, so you'll be asked for a new name.");
+    setTip (saveButton, Tip ("Save your changes.").withTitle ("Save")
+                            .withContext ("Factory presets can't be overwritten, so you'll be asked for a new name."));
     saveButton.setTitle ("Save preset");
     saveButton.setLit (true);
     panelViewButton.setSegment (HeaderButton::Segment::left);
     studioViewButton.setSegment (HeaderButton::Segment::right);
-    panelViewButton.setTooltip ("Switch to the hardware-style panel. New instances open in the view you used last.");
-    studioViewButton.setTooltip ("Switch to the studio view: every control on one screen, with exact values and meters. "
-                                 "New instances open in the view you used last.");
+    const auto lastUsed = juce::String ("New instances open in the view you used last.");
+    setTip (panelViewButton, Tip ("Switch to the hardware-style panel.").withTitle ("Panel view").withContext (lastUsed));
+    setTip (studioViewButton, Tip ("Switch to the studio view: every control on one screen, with exact values and meters.")
+                                  .withTitle ("Studio view")
+                                  .withContext (lastUsed));
     panelViewButton.setTitle ("Panel view");
     studioViewButton.setTitle ("Studio view");
     slotA.setTitle ("Compare slot A");

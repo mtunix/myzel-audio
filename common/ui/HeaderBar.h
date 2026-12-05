@@ -5,6 +5,7 @@
 #include "common/ui/HeaderButton.h"
 #include "common/ui/InlineDialog.h"
 #include "common/ui/PresetDisplay.h"
+#include "common/ui/Tip.h"
 #include "common/ui/ViewMode.h"
 
 namespace myzel::ui
@@ -17,11 +18,11 @@ struct HeaderConfig
     juce::String productName;           // e.g. "Umber", for the settings menu
     juce::String version;               // e.g. "0.1.0"
     juce::String bypassId = "bypass";
-    juce::String bypassTooltip;
+    Tip bypassTooltip;
     juce::String bypassedText, activeText;      // the bypass state, for screen readers
-    juce::String settingsTooltip = "Mix lock and window size.";
+    Tip settingsTooltip = Tip ("Mix lock and window size.").withTitle ("Settings");
     juce::String mixLockLabel = "Lock Mix";
-    juce::String mixLockOffTooltip, mixLockOnTooltip;   // on the padlock after Mix, per state
+    Tip mixLockOffTooltip, mixLockOnTooltip;   // on the padlock after Mix, per state
     bool hasViews = false;              // show the PANEL | STUDIO switch
 
     /** Adds the plugin's own entries at the top of the settings menu. Each item carries its own

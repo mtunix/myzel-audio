@@ -454,6 +454,71 @@ void checkTwoViews (Processor& processor, Editor& editor, const EditorCheckSpec&
     check (ui::viewPreference::getDefault (spec.pluginName) == ViewMode::panel, "and the panel is the default again");
 }
 
+/**
+    Tooltips are plain sentences wherever something reads them as text (getTooltip(), a screen
+    reader's help); the structure lives only in the stored tip, which matches the tooltip. Walks
+    every component under root, hidden ones (a closed drawer) included.
+*/
+inline void checkPlainTooltips (juce::Component& root, const char* where)
+{
+    int tooltips = 0, structured = 0;
+    bool plain = true, helpPlain = true, current = true;
+    const juce::String header (ui::Tip::markupHeader);
+
+    std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+    {
+        if (auto* client = dynamic_cast<juce::TooltipClient*> (&c); client != nullptr && client->getTooltip().isNotEmpty())
+        {
+            ++tooltips;
+            plain = plain && ! client->getTooltip().contains (header);
+            current = current && ui::tipIsCurrent (c);
+            structured += ui::tipOf (c).isPlain() ? 0 : 1;
+        }
+
+        if (auto* handler = c.getAccessibilityHandler())
+            helpPlain = helpPlain && ! handler->getHelp().contains (header) && ! handler->getTitle().contains (header);
+
+        for (auto* child : c.getChildren())
+            walk (*child);
+    };
+
+    walk (root);
+    std::printf ("Tooltips (%s): %d, %d with sections\n", where, tooltips, structured);
+    check (tooltips > 0, "there are tooltips");
+    check (plain, "no tooltip text holds the markup");
+    check (helpPlain, "no accessible help or title holds the markup");
+    check (current, "every stored tip is the one the tooltip was made from");
+}
+
+/** checkPlainTooltips in both views, and the editor's tooltip window showing a tip in sections. Starts and ends in the panel view. */
+inline void checkPlainTooltipsInViews (ui::PluginEditor& editor)
+{
+    ui::TipWindow* window = nullptr;
+    juce::Component* sectioned = nullptr;
+    std::function<void (juce::Component&)> find = [&] (juce::Component& c)
+    {
+        if (auto* w = dynamic_cast<ui::TipWindow*> (&c))
+            window = w;
+        else if (sectioned == nullptr && ! ui::tipOf (c).isPlain())
+            sectioned = &c;
+
+        for (auto* child : c.getChildren())
+            find (*child);
+    };
+    find (editor);
+    check (window != nullptr, "the editor's tooltip window is the kit's");
+    const auto shown = sectioned != nullptr ? ui::TipWindow::textFor (*sectioned, dynamic_cast<juce::TooltipClient&> (*sectioned).getTooltip())
+                                            : juce::String();
+    check (ui::Tip::isMarkup (shown) && ui::Tip::fromMarkup (shown).title == ui::tipOf (*sectioned).title
+               && ui::Tip::fromMarkup (shown).description == ui::tipOf (*sectioned).description,
+           "and shows a tip in sections");
+
+    checkPlainTooltips (editor, "panel");
+    editor.setView (ui::ViewMode::studio);
+    checkPlainTooltips (editor, "studio");
+    editor.setView (ui::ViewMode::panel);
+}
+
 /** Every check of the shared editor code, in order. Starts and ends in the panel view. */
 template <typename Processor, typename Editor>
 void runEditorChecks (Processor& processor, Editor& editor, const ScratchSession& scratch, const EditorCheckSpec& spec)
@@ -463,6 +528,7 @@ void runEditorChecks (Processor& processor, Editor& editor, const ScratchSession
     checkMixLock (processor, editor, spec);
     checkMixLockPadlock (editor);
     checkLampKeys (editor);
+    checkPlainTooltipsInViews (editor);
     checkTwoViews (processor, editor, spec);
 }
 

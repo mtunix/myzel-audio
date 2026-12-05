@@ -296,7 +296,8 @@ void MainPanel::buildControls()
     paramBScale.setKnobCentre (layout::paramBCentre(), layout::smallKnobDiameter);
     modeAmountScale.setKnobCentre (layout::modeAmountCentre(), layout::smallKnobDiameter);
 
-    // Machine keys in panel order (3 over 4); each stays indexed by its Machine value.
+    // Machine keys in panel order (3 over 4); each stays indexed by its Machine value. The
+    // controller sets the machine, since a key also sets A and B to the machine's defaults.
     for (int slot = 0; slot < numMachines; ++slot)
     {
         const auto m = machineOrder[(size_t) slot];
@@ -307,7 +308,7 @@ void MainPanel::buildControls()
         key->setTitle (juce::String (info (m).name) + " machine");
         key->setRadioGroupId (1, juce::dontSendNotification);
         key->setClickingTogglesState (false);
-        key->onClick = [this, i] { machineAttachment->setValueAsCompleteGesture ((float) i); };
+        key->onClick = [this, m] { controller.setMachine (m); };
         addAndMakeVisible (*key);
         machineKeys[(size_t) i] = std::move (key);
     }
@@ -316,7 +317,7 @@ void MainPanel::buildControls()
         const auto index = juce::roundToInt (v);
         for (int i = 0; i < numMachines; ++i)
             machineKeys[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
-    }, um);
+    }, nullptr);
     machineAttachment->sendInitialUpdate();
 
     auto bindToggle = [this, um] (LampButton& b, const char* id, juce::Rectangle<float> key, const juce::String& tip)

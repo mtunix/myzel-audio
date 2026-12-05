@@ -81,8 +81,9 @@ Mulberry's additions:
 - **Controls that change meaning** re-bind or re-style and crossfade their printed scale
   (`KnobScale`, sized per knob):
   - Param A / B relabel per machine (GLIDE / SHIFT, BITS / RATE, CHIP / COMPANDER, BRUSHES /
-    OIL, HEADS / SWELL, HEADS / WEAR, SPEED / BIAS). Stepped A's (Bits 9, Chip 4, Drum's Heads
-    15, Loop's Heads 7, Speed 3) step one position per wheel notch or arrow; dragging stays
+    OIL, HEADS / SWELL, HEADS / WEAR, SPEED / BIAS) and keep their values when the machine
+    changes, except from the editor's machine keys (below). Stepped A's (Bits 9, Chip 4, Drum's
+    Heads 15, Loop's Heads 7, Speed 3) step one position per wheel notch or arrow; dragging stays
     continuous. Drum's Heads prints 1, 4 and ALL (head 1, the last single head, all four). Clean's Shift and Reel's Bias
     have a centre detent.
   - Time is ms (log scale, 1 ms – 4 s) or, with SYNC, the 21-position note switch whose
@@ -101,7 +102,13 @@ Mulberry's additions:
   last four intervals) and turn SYNC off; a 2 s pause starts over. The key flashes on each tap.
 - **HOLD** latches, or with Hold Mode Momentary is held while pressed (the shared LampButton
   momentary mode). Hold is a performance switch: not undoable, not in presets.
-- **Machine keys** are a radio group; a change is one undo step.
+- **Machine keys** (and the studio's machine list: click, Up/Down) are a radio group. Choosing
+  another machine (`PanelController::setMachine`, both views) sets it, then Param A and B to
+  that machine's defaults (`MachineInfo::defaultA` / `defaultB`), one gesture each and one undo
+  step, as SYNC off does; the keys are not attachments that write the parameter. The machine in
+  use does nothing (no gesture, no undo step). Automation, a preset, A/B or a host program set
+  the machine alone and leave A and B as stored; undo and redo replay the key's step as a whole
+  (PLAN.md, Controls and Parameter IDs).
 - **Tooltips** say what each control does to the sound, one text per control in both views
   (`Texts.h`); the panel adds where a knob catches (Wobble, Output, Feel, Rate) and Time's drag,
   the studio typing a time. A machine key's (and the studio row's) opens with what a machine is,
@@ -145,7 +152,8 @@ pixel.
 ## Two views
 
 The panel (`MainPanel`) and the studio view (`StudioPanel`) share `PanelController` (presets,
-A/B, meanings, value texts, the echo shape, Tap). Same parameters in both.
+A/B, meanings, value texts, the echo shape, Tap, and the machine and SYNC actions). Same
+parameters in both.
 
 ### Studio view (base 1088 × 580)
 
@@ -179,8 +187,9 @@ Shared keys (`common/plugin/UiState.h`: scale, view) plus `advancedOpen` (`UiSta
 
 `MulberryUiSnapshot <dir>` renders the scenes into `docs/screenshots/` (panel 01–16, studio
 20–29; 16 and 29 are the Drum with Swell); `--selftest` runs the interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
-detent, machine keys and legends, Sync binding, the Ⓜ knob per mode, tooltips that follow machine
-and mode (by key, automation and preset, in both views), Tap, Hold latch and
+detent, machine keys and legends, machine changes that set A and B (every pair, both views,
+undo, the machine in use, automation, presets, A/B), Sync binding, the Ⓜ knob per mode, tooltips
+that follow machine and mode (by key, automation and preset, in both views), Tap, Hold latch and
 momentary, Pattern step drags, the deck, the DUCK and WET keys' size and lamp placement, Bypass,
 undo, presets and A/B, scale, typed character
 values, the studio view) and the shared editor checks.
@@ -193,7 +202,7 @@ values, the studio view) and the shared editor checks.
 | `EchoModel.h` | the echo shape and events (pure) |
 | `EchoMap.{h,cpp}` | the panel's echo map and Pattern editor |
 | `KnobScale.{h,cpp}` | printed scales that crossfade with a control's meaning |
-| `PanelController.{h,cpp}` | the model shared by both views: meanings, texts, Tap |
+| `PanelController.{h,cpp}` | the model shared by both views: meanings, texts, Tap, the machine and SYNC actions |
 | `Texts.h` | tooltips, one per control for both views, and the hints each view adds |
 | `MainPanel.{h,cpp}` | the panel view |
 | `AdvancedDrawer.{h,cpp}` | the Advanced deck and its tab |

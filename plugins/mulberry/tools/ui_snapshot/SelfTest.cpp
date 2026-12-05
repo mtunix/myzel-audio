@@ -10,6 +10,8 @@
 #include "ui/Theme.h"
 #include "ui/UiState.h"
 
+#include <functional>
+
 namespace
 {
 using namespace myzel::testing;
@@ -140,6 +142,101 @@ int runUiSelfTest (const ScratchSession& scratch)
                "Drum sits in the lower row, with the moving media");
         setParam (processor, params::machine, (float) (int) Machine::reel);
         setParam (processor, params::paramA, 50.0f);
+        frames (*editor, 1);
+    }
+
+    // A machine change from the editor (either view): A and B at the new machine's defaults, one undo step.
+    auto& um = processor.getUndoManager();
+    const auto near = [&] (const char* id, float value) { return std::abs (valueOf (processor, id) - value) < 0.006f; };
+    const auto setOld = [&] (Machine m)
+    {
+        setParam (processor, params::machine, (float) (int) m);
+        setParam (processor, params::paramA, 37.0f);
+        setParam (processor, params::paramB, 63.0f);
+        um.clearUndoHistory();
+    };
+    const auto atDefaults = [&] (Machine m)
+    {
+        return roundedValue (processor, params::machine) == (int) m && near (params::paramA, 100.0f * info (m).defaultA)
+               && near (params::paramB, 100.0f * info (m).defaultB);
+    };
+    // One undo brings back the machine, A and B, and leaves nothing to undo.
+    const auto undoneTo = [&] (Machine m)
+    {
+        um.undo();
+        return roundedValue (processor, params::machine) == (int) m && near (params::paramA, 37.0f) && near (params::paramB, 63.0f) && ! um.canUndo();
+    };
+    // Every machine change from every other machine.
+    const auto everyPair = [&] (const std::function<void (Machine)>& choose, bool& sets, bool& undoes)
+    {
+        sets = undoes = true;
+        for (int from = 0; from < numMachines; ++from)
+            for (int to = 0; to < numMachines; ++to)
+            {
+                if (from == to)
+                    continue;
+                setOld (static_cast<Machine> (from));
+                choose (static_cast<Machine> (to));
+                sets = sets && atDefaults (static_cast<Machine> (to));
+                undoes = undoes && undoneTo (static_cast<Machine> (from));
+            }
+    };
+    GestureRecorder machineGestures;
+    const auto listenToMachine = [&] (bool on)
+    {
+        for (const auto* id : { params::machine, params::paramA, params::paramB })
+            on ? processor.getState().getParameter (id)->addListener (&machineGestures)
+               : processor.getState().getParameter (id)->removeListener (&machineGestures);
+    };
+    // Choosing the machine in use: no gesture, no value, no undo step.
+    const auto writesNothing = [&] (Machine m, const std::function<void()>& choose)
+    {
+        setOld (m);
+        machineGestures.begins = machineGestures.changes = 0;
+        listenToMachine (true);
+        choose();
+        listenToMachine (false);
+        return machineGestures.begins == 0 && machineGestures.changes == 0 && roundedValue (processor, params::machine) == (int) m
+               && near (params::paramA, 37.0f) && near (params::paramB, 63.0f) && ! um.canUndo();
+    };
+
+    std::printf ("Machine keys set A and B to the machine's defaults\n");
+    {
+        auto sets = false, undoes = false;
+        everyPair ([&] (Machine m) { panel.getMachineKey ((int) m).onClick(); }, sets, undoes);
+        check (sets, "every machine key, from every other machine: A and B at the new machine's defaults");
+        check (undoes, "and one undo restores the machine, A and B together");
+        check (writesNothing (Machine::drum, [&] { panel.getMachineKey ((int) Machine::drum).onClick(); }),
+               "the key of the machine in use writes nothing: no gesture, no undo step");
+
+        setOld (Machine::clean);
+        setParam (processor, params::machine, (float) (int) Machine::rack);
+        frames (*editor, 1);
+        check (roundedValue (processor, params::machine) == (int) Machine::rack && near (params::paramA, 37.0f) && near (params::paramB, 63.0f),
+               "a machine change by automation leaves A and B as they are");
+
+        auto& presets = panel.getPresets();
+        for (size_t i = 0; i < presets.getEntries().size(); ++i)
+            if (presets.getEntries()[i].name == "Three Heads")
+                presets.load ((int) i);
+        check (roundedValue (processor, params::machine) == (int) Machine::loop && near (params::paramA, 92.9f) && near (params::paramB, 40.0f),
+               "a preset sets its own A and B, not the machine's defaults");
+
+        auto& ab = panel.getAb();
+        setOld (Machine::clean);
+        ab.selectSlot (1);
+        setParam (processor, params::machine, (float) (int) Machine::bucket);
+        setParam (processor, params::paramA, 21.0f);
+        setParam (processor, params::paramB, 79.0f);
+        ab.selectSlot (0);
+        const auto slotA = roundedValue (processor, params::machine) == (int) Machine::clean && near (params::paramA, 37.0f) && near (params::paramB, 63.0f);
+        ab.selectSlot (1);
+        const auto slotB = roundedValue (processor, params::machine) == (int) Machine::bucket && near (params::paramA, 21.0f) && near (params::paramB, 79.0f);
+        check (slotA && slotB, "A/B compare brings back each slot's machine with its own A and B");
+        ab.selectSlot (0);
+
+        presets.load (0);
+        um.clearUndoHistory();
         frames (*editor, 1);
     }
 
@@ -307,7 +404,6 @@ int runUiSelfTest (const ScratchSession& scratch)
 
     std::printf ("Undo\n");
     {
-        auto& um = processor.getUndoManager();
         um.clearUndoHistory();
         const auto before = valueOf (processor, params::drive);
         panel.findKnob (params::drive)->setNormalisedValueAsGesture (0.9f);
@@ -482,6 +578,31 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (rowsNameTheirKind, "and its kind");
         check (studioByRow, "the studio's A/B tooltips name each machine's controls");
         check (studioByAutomation, "and follow a machine change by automation");
+
+        auto sets = false, undoes = false;
+        everyPair ([&] (Machine m) { studio.getMachineRow ((int) m).onClick(); }, sets, undoes);
+        check (sets, "every machine row, from every other machine: A and B at the new machine's defaults");
+        check (undoes, "and one undo restores the machine, A and B together");
+        auto arrowsSet = true;
+        for (size_t slot = 0; slot + 1 < machineOrder.size(); ++slot)
+        {
+            const auto upper = machineOrder[slot], lower = machineOrder[slot + 1];
+            setOld (upper);
+            studio.getMachineRow ((int) upper).keyPressed (juce::KeyPress (juce::KeyPress::downKey));
+            arrowsSet = arrowsSet && atDefaults (lower) && undoneTo (upper);
+            setOld (lower);
+            studio.getMachineRow ((int) lower).keyPressed (juce::KeyPress (juce::KeyPress::upKey));
+            arrowsSet = arrowsSet && atDefaults (upper) && undoneTo (lower);
+        }
+        check (arrowsSet, "and the list's Up/Down keys, one undo step each");
+        const auto first = machineOrder.front(), last = machineOrder.back();
+        check (writesNothing (first, [&] { studio.getMachineRow ((int) first).onClick(); })
+                   && writesNothing (first, [&] { studio.getMachineRow ((int) first).keyPressed (juce::KeyPress (juce::KeyPress::upKey)); })
+                   && writesNothing (last, [&] { studio.getMachineRow ((int) last).keyPressed (juce::KeyPress (juce::KeyPress::downKey)); }),
+               "the row of the machine in use, or an arrow past either end, writes nothing");
+        setParam (processor, params::paramA, 50.0f);
+        setParam (processor, params::paramB, 50.0f);
+        um.clearUndoHistory();
         setParam (processor, params::machine, (float) (int) Machine::clean);
         frames (*editor, 1);
 
@@ -528,7 +649,6 @@ int runUiSelfTest (const ScratchSession& scratch)
         key.onClick();
         check (valueOf (processor, params::hold) < 0.5f, "and releases");
 
-        auto& um = processor.getUndoManager();
         um.clearUndoHistory();
         const auto mixValue = valueOf (processor, params::diffuse);
         studio.findSlider (params::diffuse)->setNormalisedValueAsGesture (0.9f);

@@ -44,6 +44,14 @@ The machines come in two kinds, and the keys show them in two rows:
 | **Loop** | Mechanical | A tape loop with three playback heads | **Heads**: which heads play (1, 2, 3, 1·2, 2·3, 1·3, 1·2·3) at Time, 2× and 3× Time | **Wear**: new … worn tape: dropouts, ghosts of old passes, more wow | the motor changes speed: every echo bends |
 | **Reel** | Mechanical | A studio tape deck with a movable head | **Speed**: 7.5, 15 or 30 ips (darker and fatter … brighter and cleaner) | **Bias**: under (brighter, distorts early) … nominal … over (duller, cleaner) | the head slides: the tone stays put while the pitch bends |
 
+Choosing a machine with its key (or in the studio's list) also sets **A** and **B** to that
+machine's starting point, so a setting that was mild on one machine never lands as the extreme
+of the next: Clean Glide halfway and no shift, Rack 16 bits at 11 kHz, Bucket 8192 stages without
+the compander, Oil Can one pickup and Oil halfway, Drum head 4 alone without swell, Loop head 1
+on new tape, Reel 15 ips at nominal bias. One undo brings back the old machine with its A and B.
+Automation, a preset or A/B switch the machine alone: A and B stay where they are (a preset's or
+slot's own).
+
 With SYNC, the Drum's heads fall on the note's subdivisions: at Time 1/2 they play eighth notes,
 so Heads picks a rhythm (1+3+4 gallops). Its tone darkens as Time gets longer: the drum turns
 slower under heads that never touch it.
@@ -97,7 +105,7 @@ again. **Hold Mode** in the Advanced deck makes the key momentary (held while yo
 |---|---|
 | **Low Cut** (Off, 20 Hz … 1 kHz) | Inside the loop: every repeat gets thinner. Far left is off |
 | **High Cut** (1 kHz … 20 kHz, Off) | Inside the loop: every repeat gets darker. Far right is off |
-| **A**, **B** | The machine's two character controls (table above). Their names and tooltips change with the machine |
+| **A**, **B** | The machine's two character controls (table above). Their names and tooltips change with the machine. Choosing a machine in the editor sets them to its starting point; automation and presets don't |
 
 ### Mode and output (right)
 

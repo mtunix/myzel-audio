@@ -10,6 +10,15 @@
 namespace mulberry
 {
 
+namespace character
+{
+    /** The normalised value at the centre of a step (what a stepped knob snaps to). */
+    constexpr float stepCentre (int index, int steps) noexcept
+    {
+        return ((float) std::clamp (index, 0, steps - 1) + 0.5f) / (float) steps;
+    }
+}
+
 /** Electronic: a circuit holds the sound. Mechanical: a moving medium does (PLAN.md, The machines). */
 enum class MachineKind
 {
@@ -33,16 +42,26 @@ struct MachineInfo
     int paramBSteps = 0;
     float cpuBudgetPercent = 2.0f;  // PLAN.md, 48 kHz stereo, Single mode
     MachineKind kind = MachineKind::electronic;
+    float defaultA = 0.5f;          // Param A / B (0..1) where an editor machine change sets them
+    float defaultB = 0.5f;
 };
 
 inline constexpr std::array<MachineInfo, numMachines> machineInfos { {
-    { Machine::clean,  "Clean",   "clean",  "Ideal memory",  "GLIDE",   "SHIFT",     0, 25, 2.0f, MachineKind::electronic },
-    { Machine::rack,   "Rack",    "rack",   "Early digital", "BITS",    "RATE",      9, 0,  3.0f, MachineKind::electronic },
-    { Machine::bucket, "Bucket",  "bucket", "BBD chip",      "CHIP",    "COMPANDER", 4, 0,  4.0f, MachineKind::electronic },
-    { Machine::oilCan, "Oil Can", "oilcan", "Oil drum",      "BRUSHES", "OIL",       0, 0,  4.0f, MachineKind::mechanical },
-    { Machine::loop,   "Loop",    "loop",   "Tape loop",     "HEADS",   "WEAR",      7, 0,  5.0f, MachineKind::mechanical },
-    { Machine::reel,   "Reel",    "reel",   "Tape deck",     "SPEED",   "BIAS",      3, 0,  6.0f, MachineKind::mechanical },
-    { Machine::drum,   "Drum",    "drum",   "Magnetic drum", "HEADS",   "SWELL",    15, 0,  5.0f, MachineKind::mechanical },
+    // Defaults: the gates' settings (PLAN.md, Measured status), stepped controls on a position's centre.
+    { Machine::clean,  "Clean",   "clean",  "Ideal memory",  "GLIDE",   "SHIFT",     0, 25, 2.0f, MachineKind::electronic,
+      0.5f, character::stepCentre (12, 25) },                     // half glide, no shift
+    { Machine::rack,   "Rack",    "rack",   "Early digital", "BITS",    "RATE",      9, 0,  3.0f, MachineKind::electronic,
+      character::stepCentre (8, 9), 0.5f },                       // 16 bits, 11 kHz
+    { Machine::bucket, "Bucket",  "bucket", "BBD chip",      "CHIP",    "COMPANDER", 4, 0,  4.0f, MachineKind::electronic,
+      character::stepCentre (3, 4), 0.0f },                       // 8192 stages, no compander
+    { Machine::oilCan, "Oil Can", "oilcan", "Oil drum",      "BRUSHES", "OIL",       0, 0,  4.0f, MachineKind::mechanical,
+      0.0f, 0.5f },                                               // one pickup, oil half worn
+    { Machine::loop,   "Loop",    "loop",   "Tape loop",     "HEADS",   "WEAR",      7, 0,  5.0f, MachineKind::mechanical,
+      character::stepCentre (0, 7), 0.0f },                       // head 1, new tape
+    { Machine::reel,   "Reel",    "reel",   "Tape deck",     "SPEED",   "BIAS",      3, 0,  6.0f, MachineKind::mechanical,
+      character::stepCentre (1, 3), 0.5f },                       // 15 ips, nominal bias
+    { Machine::drum,   "Drum",    "drum",   "Magnetic drum", "HEADS",   "SWELL",    15, 0,  5.0f, MachineKind::mechanical,
+      character::stepCentre (3, 15), 0.0f },                      // head 4 alone, no swell
 } };
 
 /** The machines in panel and list order: the electronic machines, then the mechanical ones. */
@@ -86,12 +105,6 @@ namespace character
     inline int step (float x01, int steps) noexcept
     {
         return std::clamp ((int) std::floor (clamp01 (x01) * (float) steps), 0, steps - 1);
-    }
-
-    /** The normalised value at the centre of a step (what a stepped knob snaps to). */
-    inline float stepCentre (int index, int steps) noexcept
-    {
-        return ((float) std::clamp (index, 0, steps - 1) + 0.5f) / (float) steps;
     }
 
     // Clean

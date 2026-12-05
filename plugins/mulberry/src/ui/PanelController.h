@@ -83,6 +83,14 @@ public:
     */
     void setSynced (bool shouldBeSynced);
 
+    /**
+        A machine key or row, in both views: sets the machine, then A and B to its defaults
+        (MachineInfo), as one undo step with one gesture each. Choosing the machine in use does
+        nothing. Only the editor does this: automation, presets and A/B set the machine alone, and
+        undo and redo restore all three.
+    */
+    void setMachine (Machine m);
+
     /** The free time a note plays at: its length at the tempo, folded under 4 s, within Time's range. */
     static float freeTimeForNote (int noteIndex, double bpm) noexcept;
 

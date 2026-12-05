@@ -3,6 +3,7 @@
 #include "common/ui/LockBadge.h"
 #include "dsp/NoteValues.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/Texts.h"
 #include "ui/UiState.h"
 
 namespace mulberry::ui
@@ -193,7 +194,7 @@ void MainPanel::buildControls()
         juce::RangedAudioParameter* param;
         juce::Point<float> centre;
         KnobStyle style;
-        const char* tip;
+        juce::String tip;
         bool dynamicScale = false;
     };
 
@@ -201,7 +202,7 @@ void MainPanel::buildControls()
     auto& timeP = controller.parameter (params::time);
 
     defs.push_back ({ &timeP, layout::timeCentre(), timeStyle (timeP),
-                      "Time: the echo time, 1 ms to 4 s, or a note value with Sync. Each machine changes time its own way.", true });
+                      tips::withHint (tips::time, tips::timePanel), true });
     {
         auto s = smallKnob ("FEEDBACK");
         auto& p = controller.parameter (params::feedback);
@@ -211,43 +212,42 @@ void MainPanel::buildControls()
         for (int k = 0; k <= 12; ++k)
             s.tickPositions.push_back (norm (p, 10.0f * (float) k));
         defs.push_back ({ &p, layout::feedbackCentre(), s,
-                          "Feedback: how much of each echo comes round again. Up to 100 % trails always fade; above, RUN: the machine runs away into its own saturation." });
+                          tips::feedback });
     }
     {
         auto s = smallKnob ("DRIVE");
         s.marks = { { 0.0f, minus() + "12", true }, { norm (controller.parameter (params::drive), 0.0f), "0", false }, { 1.0f, "+24", true } };
         defs.push_back ({ &controller.parameter (params::drive), layout::driveCentre(), s,
-                          "Drive: record level into the machine. The playback makes up for it: Drive changes colour, not the echo level." });
+                          tips::drive });
     }
     {
         auto s = smallKnob ("WOBBLE");
         s.centreDetent = true;
         s.marks = { { 0.0f, "OFF", true }, { 0.5f, "NOM", false }, { 1.0f, "WORN", true } };
         defs.push_back ({ &controller.parameter (params::wobble), layout::wobbleCentre(), s,
-                          "Wobble: the machine's transport or clock instability. 0 is perfect, the middle its spec, the top worn out. Sticks at nominal." });
+                          tips::withHint (tips::wobble, tips::catchesAtMiddle) });
     }
     {
         auto s = smallKnob ("DIFFUSE");
         s.marks = { { 0.0f, "OFF", true }, { 1.0f, "WASH", true } };
         defs.push_back ({ &controller.parameter (params::diffuse), layout::diffuseCentre(), s,
-                          "Diffuse: an allpass smear inside the loop: each repeat blurs more, until the trail is a wash." });
+                          tips::diffuse });
     }
     {
         auto s = smallKnob ("LOW CUT");
         auto& p = controller.parameter (params::lowCut);
         s.marks = { { 0.0f, "OFF", true }, { norm (p, 150.0f), "150", false }, { 1.0f, "1K", true } };
-        defs.push_back ({ &p, layout::lowCutCentre(), s, "Low Cut: inside the loop: every repeat thins out more. Far left is off." });
+        defs.push_back ({ &p, layout::lowCutCentre(), s, tips::lowCut });
     }
     {
         auto s = smallKnob ("HIGH CUT");
         auto& p = controller.parameter (params::highCut);
         s.marks = { { 0.0f, "1K", true }, { norm (p, 5000.0f), "5K", false }, { 1.0f, "OFF", true } };
-        defs.push_back ({ &p, layout::highCutCentre(), s, "High Cut: inside the loop: every repeat darkens more. Far right is off." });
+        defs.push_back ({ &p, layout::highCutCentre(), s, tips::highCut });
     }
-    defs.push_back ({ &controller.parameter (params::paramA), layout::paramACentre(), characterStyle (Machine::reel, false),
-                      "Param A: the machine's first character control. Its legend changes with the machine.", true });
-    defs.push_back ({ &controller.parameter (params::paramB), layout::paramBCentre(), characterStyle (Machine::reel, true),
-                      "Param B: the machine's second character control. Its legend changes with the machine.", true });
+    // Param A / B and the mode knob describe what they do now (updateMeanings).
+    defs.push_back ({ &controller.parameter (params::paramA), layout::paramACentre(), characterStyle (Machine::reel, false), {}, true });
+    defs.push_back ({ &controller.parameter (params::paramB), layout::paramBCentre(), characterStyle (Machine::reel, true), {}, true });
     {
         auto s = smallKnob ("MODE");
         s.steps = numModes;
@@ -255,22 +255,22 @@ void MainPanel::buildControls()
         s.dragPixelsForFullRange = 16.0f * (float) numModes;
         s.marks = { { 0.0f, "SINGLE", true }, { 1.0f / 3.0f, "DUAL", false }, { 2.0f / 3.0f, "PING", false }, { 1.0f, "PATTERN", true } };
         defs.push_back ({ &controller.parameter (params::mode), layout::modeCentre(), s,
-                          "Mode: Single, Dual, Ping-Pong or Pattern. The knob to its right follows it (Width, Right time, Steps)." });
+                          tips::mode });
     }
     defs.push_back ({ &controller.parameter (params::width), layout::modeAmountCentre(),
                       modeAmountStyle (Mode::single, true, controller.parameter (params::width)),
-                      "Width (Single, Ping-Pong), Right time (Dual) or Steps (Pattern).", true });
+                      {}, true });
     {
         auto s = smallKnob ("MIX");
         s.marks = { { 0.0f, "DRY", true }, { 0.5f, "50", false }, { 1.0f, "WET", true } };
         defs.push_back ({ &controller.parameter (params::mix), layout::mixCentre(), s,
-                          "Mix: pedal law. Up to 50 % the dry stays at full level while the echoes come up; past 50 % the dry fades." });
+                          tips::mix });
     }
     {
         auto s = smallKnob ("OUTPUT");
         s.centreDetent = true;
         s.marks = { { 0.0f, minus() + "24", true }, { 0.5f, "0", false }, { 1.0f, "+24", true } };
-        defs.push_back ({ &controller.parameter (params::output), layout::outputCentre(), s, "Output: level after the mix, -24 to +24 dB. Sticks at 0 dB." });
+        defs.push_back ({ &controller.parameter (params::output), layout::outputCentre(), s, tips::withHint (tips::output, tips::catchesAt0dB) });
     }
 
     artwork.knobs.clear();
@@ -320,7 +320,7 @@ void MainPanel::buildControls()
     }, um);
     machineAttachment->sendInitialUpdate();
 
-    auto bindToggle = [this, um] (LampButton& b, const char* id, juce::Rectangle<float> key, const char* tip)
+    auto bindToggle = [this, um] (LampButton& b, const char* id, juce::Rectangle<float> key, const juce::String& tip)
     {
         b.setKeyBounds (key);
         b.setClickingTogglesState (true);
@@ -332,7 +332,7 @@ void MainPanel::buildControls()
     // Sync: the controller sets it, since turning it off also keeps the echo time.
     syncKey.setKeyBounds (layout::syncKey());
     syncKey.setClickingTogglesState (true);
-    syncKey.setTooltip ("Sync: Time as a note value at the host tempo (or the BPM in Advanced). Time then picks the note; turning Sync off keeps the note's length.");
+    syncKey.setTooltip (tips::sync);
     addAndMakeVisible (syncKey);
     syncAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::sync), [this] (float v)
     {
@@ -345,14 +345,14 @@ void MainPanel::buildControls()
         syncKey.setToggleState (controller.flag (params::sync), juce::dontSendNotification);
     };
 
-    bindToggle (duckKey, params::duck, layout::duckKey(), "Duck: the echoes dip while you play and bloom back when you stop. Amount, threshold and release are in Advanced.");
-    bindToggle (wetKey, params::wetOnly, layout::wetKey(), "Wet: kills the dry signal (100 % wet, whatever Mix says), for send/return use.");
+    bindToggle (duckKey, params::duck, layout::duckKey(), tips::withHint (tips::duck, tips::duckHint));
+    bindToggle (wetKey, params::wetOnly, layout::wetKey(), tips::wet);
 
     // Tap: a UI action. Two or more taps set Time (free) and turn Sync off.
     tapKey.setKeyBounds (layout::tapKey());
     tapKey.setClickingTogglesState (false);
     tapKey.setTitle ("Tap tempo");
-    tapKey.setTooltip ("Tap: tap twice or more to set Time (free, in ms; Sync turns off). The average of the last four taps; a 2 s pause starts over.");
+    tapKey.setTooltip (tips::tap);
     tapKey.onClick = [this]
     {
         controller.tap (juce::Time::getMillisecondCounterHiRes() * 0.001);
@@ -457,6 +457,8 @@ void MainPanel::updateMeanings (bool animate)
         paramBKnob->setStyle (b);
         paramAKnob->setValueToText ([this] (float v01) { return controller.characterText (shown, false, v01); });
         paramBKnob->setValueToText ([this] (float v01) { return controller.characterText (shown, true, v01); });
+        paramAKnob->setTooltip (PanelController::characterDescription (m.machine, false));
+        paramBKnob->setTooltip (PanelController::characterDescription (m.machine, true));
         paramAScale.setStyle (a, fade);
         paramBScale.setStyle (b, fade);
     }
@@ -473,6 +475,7 @@ void MainPanel::updateMeanings (bool animate)
             modeAmountKnob->setValueToText ([this] (float v01) { return controller.noteText (juce::roundToInt (v01 * (float) (notes::count - 1))); });
         else
             modeAmountKnob->setValueToText (nullptr);
+        modeAmountKnob->setTooltip (PanelController::modeAmountDescription (m.mode));
         modeAmountScale.setStyle (style, fade);
     }
 
@@ -480,8 +483,7 @@ void MainPanel::updateMeanings (bool animate)
     {
         const auto momentary = m.holdMode == HoldMode::momentary;
         holdKey.setMomentary (momentary);
-        holdKey.setTooltip (momentary ? "Hold (momentary): the current loop plays on while you hold the key; play over it."
-                                      : "Hold: the current loop plays on, losslessly, while you play over it. Momentary mode is in Advanced.");
+        holdKey.setTooltip (momentary ? juce::String (tips::holdMomentary) : tips::withHint (tips::hold, tips::holdModeHint));
     }
 }
 

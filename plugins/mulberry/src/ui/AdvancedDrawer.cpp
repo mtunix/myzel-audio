@@ -2,6 +2,7 @@
 
 #include "plugin/PluginProcessor.h"
 #include "common/ui/PanelArtwork.h"
+#include "ui/Texts.h"
 #include "ui/Theme.h"
 
 namespace mulberry::ui
@@ -182,7 +183,7 @@ AdvancedDrawer::AdvancedDrawer (MulberryProcessor& p, ValueBubble& bubble)
         return s;
     };
 
-    auto addKnob = [&] (float x, const char* id, const juce::String& title, const char* tip, int steps = 0, bool detent = false)
+    auto addKnob = [&] (float x, const char* id, const juce::String& title, const juce::String& tip, int steps = 0, bool detent = false)
     {
         auto cell = std::make_unique<Cell>();
         cell->id = id;
@@ -196,7 +197,7 @@ AdvancedDrawer::AdvancedDrawer (MulberryProcessor& p, ValueBubble& bubble)
         t.cells.push_back (std::move (cell));
     };
 
-    auto addKey = [&] (float x, const char* id, const juce::String& label, const char* tip)
+    auto addKey = [&] (float x, const char* id, const juce::String& label, const juce::String& tip)
     {
         auto cell = std::make_unique<Cell>();
         cell->id = id;
@@ -217,36 +218,36 @@ AdvancedDrawer::AdvancedDrawer (MulberryProcessor& p, ValueBubble& bubble)
     };
 
     // TIME
-    addKnob (cellX (0, 0), params::groove, "GROOVE", "Groove: swing, 50 % (straight) to 75 %. Odd echoes (Single, Ping-Pong) or even steps (Pattern) move late.");
-    addKnob (cellX (1, 0), params::feel, "FEEL", "Feel: pushes every echo early or drags it late, up to 30 ms (a 1/64 note when synced). Sticks at the beat.", 0, true);
+    addKnob (cellX (0, 0), params::groove, "GROOVE", tips::groove);
+    addKnob (cellX (1, 0), params::feel, "FEEL", tips::withHint (tips::feel, tips::catchesAtBeat), 0, true);
     group ("TIME", 0, 1, 0);
 
     // STEREO
-    addKnob (cellX (2, 1), params::width, "WIDTH", "Width: how far the echoes spread (Single, Ping-Pong, Pattern pans). 0 is a mono echo.");
-    addKnob (cellX (3, 1), params::crossFeed, "X-FEED", "Cross-feed (Dual): how much of each side's feedback goes into the other.");
-    addKnob (cellX (4, 1), params::panRule, "STEP PAN", "Step Pan (Pattern): centre, alternate, sweep or scatter, times Width.", numPanRules);
+    addKnob (cellX (2, 1), params::width, "WIDTH", tips::width);
+    addKnob (cellX (3, 1), params::crossFeed, "X-FEED", tips::crossFeed);
+    addKnob (cellX (4, 1), params::panRule, "STEP PAN", tips::stepPan, numPanRules);
     group ("STEREO", 2, 4, 1);
 
     // MOTION
-    addKnob (cellX (5, 2), params::wobbleRate, "RATE", "Wobble Rate: the machine's own instability rates, 0.25x - 4x. Sticks at 1x.", 0, true);
-    addKnob (cellX (6, 2), params::wobbleShape, "SHAPE", "Wobble Shape: periodic (capstan, drum, LFO) against random (drift, scrape). 50 % is the machine's own mix.", 0, true);
+    addKnob (cellX (5, 2), params::wobbleRate, "RATE", tips::withHint (tips::wobbleRate, tips::catchesAt1x), 0, true);
+    addKnob (cellX (6, 2), params::wobbleShape, "SHAPE", tips::wobbleShape, 0, true);
     group ("MOTION", 5, 6, 2);
 
     // MACHINE
-    addKnob (cellX (7, 3), params::noise, "NOISE", "Noise: the machine's constant floor (hiss, BBD noise, clock bleed). 50 % is its spec; 0 is silent.");
-    addKey (cellX (8, 3), params::trails, "TRAILS", "Trails: on Bypass, machine and preset changes the old echoes ring out instead of being cut.");
+    addKnob (cellX (7, 3), params::noise, "NOISE", tips::noise);
+    addKey (cellX (8, 3), params::trails, "TRAILS", tips::trails);
     group ("MACHINE", 7, 8, 3);
 
     // DUCK
-    addKnob (cellX (9, 4), params::duckAmount, "AMOUNT", "Duck Amount: how far the echoes dip while you play (with Duck on).");
-    addKnob (cellX (10, 4), params::duckThreshold, "THRESHOLD", "Duck Threshold: the playing level where ducking starts.");
-    addKnob (cellX (11, 4), params::duckRelease, "RELEASE", "Duck Release: how fast the echoes bloom back when you stop playing.");
+    addKnob (cellX (9, 4), params::duckAmount, "AMOUNT", tips::duckAmount);
+    addKnob (cellX (10, 4), params::duckThreshold, "THRESHOLD", tips::duckThreshold);
+    addKnob (cellX (11, 4), params::duckRelease, "RELEASE", tips::duckRelease);
     group ("DUCK", 9, 11, 4);
 
     // TEMPO, HOLD
-    addKnob (cellX (12, 5), params::bpm, "BPM", "BPM: the tempo for synced times when the host gives none (e.g. Standalone).");
+    addKnob (cellX (12, 5), params::bpm, "BPM", tips::bpm);
     group ("TEMPO", 12, 12, 5);
-    addKnob (cellX (13, 6), params::holdMode, "MODE", "Hold Mode: Latch toggles Hold on each press; Momentary holds only while the key is held.", 2);
+    addKnob (cellX (13, 6), params::holdMode, "MODE", tips::holdMode, 2);
     group ("HOLD", 13, 13, 6);
 
     refreshValues (true);
@@ -369,8 +370,7 @@ AdvancedTab::AdvancedTab()
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
-    setTooltip ("Advanced: groove and feel, stereo, wobble rate and shape, noise and trails, duck, tempo and hold mode, "
-                "on a deck below the panel. The window grows while it is open.");
+    setTooltip (tips::advanced);
 }
 
 void AdvancedTab::setOpenState (bool isOpen)

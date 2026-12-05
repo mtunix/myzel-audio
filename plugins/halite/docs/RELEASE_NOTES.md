@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Clearer help line:** the status line now says what each control does to the sound and which way
+  to turn it ("Lower it to catch more esses, raise it to catch fewer"), and what each Shape and
+  Detection is for.
 - **Vowel Guard** is the new name of the control that keeps bright vowels and sung notes from being
   cut (Focus in 0.1.0). Only the name and its help changed: presets and sessions load as before, and
   automation stays on the same parameter.

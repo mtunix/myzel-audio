@@ -470,7 +470,7 @@ void checkAttachments (HaliteProcessor& p, HaliteEditor& editor)
         guard.mouseEnter (makeEvent (guard, guard.getLocalBounds().toFloat().getCentre(), {}));
         frames (editor, 1);
         check (guard.getTitle() == "Vowel Guard" && guard.getLabel() == "Vowel Guard" && help.title == "Vowel Guard"
-                   && guard.getDescription() == help.text && help.text.startsWith ("Higher: bright vowels")
+                   && guard.getDescription() == help.text && help.text.startsWith ("Turn it up if bright vowels")
                    && editor.getStatusLine().shownHelp().title == "Vowel Guard" && editor.getStatusLine().shownHelp().text == help.text
                    && c.getProcessor().getState().getParameter (params::focus)->getName (64) == "Vowel Guard",
                "the focus parameter reads Vowel Guard: its label, accessible name, status line and host name, with the help by ear");
@@ -725,6 +725,30 @@ void checkFocusAndAccessibility (HaliteProcessor& p, HaliteEditor& editor)
     check (ui::helpIds().size() >= 40 && notOneSentence.isEmpty(),
            ("every help text is a name and one plain sentence (" + juce::String (ui::helpIds().size()) + " texts"
             + (notOneSentence.isEmpty() ? juce::String() : ", not: " + notOneSentence.joinIntoString (", ")) + ")").toRawUTF8());
+
+    {
+        // At the default size every help shows whole, the display's hints on how to act included.
+        const auto before = editor.getBounds();
+        editor.setSize (1200, 720);
+        frames (editor, 1);
+        juce::StringArray cut;
+        auto measure = [&] (const juce::String& name, const ui::HelpText& h)
+        {
+            if (! editor.getStatusLine().fits (h))
+                cut.add (name);
+        };
+        for (const auto& id : ui::helpIds())
+            measure (id, ui::helpFor (id));
+        for (const auto* id : { params::threshold, params::thresholdAbs, params::harshThreshold, params::harshThresholdAbs })
+            measure (juce::String (id) + " line", ui::withHint (ui::helpFor (id), "drag the line, or double-click to type"));
+        for (const auto* id : { params::detectLow, params::detectHigh, params::harshFreq })
+            measure (juce::String (id) + " handle", ui::withHint (ui::helpFor (id), "drag the handle sideways"));
+        measure ("harshWidth edge", ui::withHint (ui::helpFor (params::harshWidth), "drag an edge to change it"));
+        check (cut.isEmpty(), ("at the default size every help text shows whole" + (cut.isEmpty() ? juce::String()
+                                   : " (cut: " + cut.joinIntoString (", ") + ")")).toRawUTF8());
+        editor.setBounds (before);
+        frames (editor, 1);
+    }
 
     {
         auto& sidebar = editor.getSidebar();
@@ -1447,7 +1471,7 @@ void checkSidebarReset (HaliteProcessor& p, HaliteEditor& editor, Programme& pro
     const auto undoable = c.getUndoManager().canUndo();
     totals.mouseEnter (makeEvent (totals, totals.getLocalBounds().toFloat().getCentre(), {}));
     frames (editor, 1);
-    check (totals.isHovered() && editor.getStatusLine().shownHelp().title == "Totals" && editor.getStatusLine().shownHelp().text.startsWith ("Click to reset"),
+    check (totals.isHovered() && editor.getStatusLine().shownHelp().title == "Totals" && editor.getStatusLine().shownHelp().text.contains ("click to reset"),
            "under the pointer the totals show a frame and the status line says a click resets");
     const auto resetsBefore = model.sidebarResets();
     totals.mouseDown (makeEvent (totals, totals.getLocalBounds().toFloat().getCentre(), juce::ModifierKeys::rightButtonModifier));

@@ -94,6 +94,8 @@ int runUiSelfTest (const ScratchSession& scratch)
 
         auto* a = panel.findKnob (params::paramA);
         check (a != nullptr && a->getStyle().title == "INTERVAL", "Param A relabels to INTERVAL");
+        check (a != nullptr && a->getTooltip().startsWith ("Interval:") && panel.findKnob (params::paramB)->getTooltip().startsWith ("Amount:"),
+               "Param A and B tooltips say what they do on Halo");
         setParam (processor, params::paramA, 75.0f);
         check (a != nullptr && a->getValueText() == "+12", "Param A reads out the interval");
     }
@@ -392,6 +394,8 @@ int runUiSelfTest (const ScratchSession& scratch)
         frames (*editor, 1);
         auto* a = studio.findSlider (params::paramA);
         check (a != nullptr && a->getLabel().contains ("INTERVAL"), "Param A relabels to INTERVAL");
+        check (a != nullptr && a->getTooltip().startsWith ("Interval:") && studio.findSlider (params::paramB)->getTooltip().startsWith ("Amount:"),
+               "Param A and B tooltips say what they do on Halo");
         check (studio.getCharacterTitle().contains ("Halo"), "the Character card names the algorithm");
         check (a != nullptr && a->commitText ("+7") && a->getValueText() == "+7", "type an interval");
 

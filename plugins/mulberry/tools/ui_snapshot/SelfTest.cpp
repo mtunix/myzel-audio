@@ -68,6 +68,9 @@ int runUiSelfTest (const ScratchSession& scratch)
             check (roundedValue (processor, params::machine) == i, (juce::String ("key selects ") + info (m).name).toRawUTF8());
             check (panel.findKnob (params::paramA)->getStyle().title == info (m).paramA
                    && panel.findKnob (params::paramB)->getStyle().title == info (m).paramB, "Param A/B relabel");
+            const auto named = [] (const juce::String& tip, const char* legend) { return tip.upToFirstOccurrenceOf (":", false, false).toUpperCase() == legend; };
+            check (named (panel.findKnob (params::paramA)->getTooltip(), info (m).paramA) && named (panel.findKnob (params::paramB)->getTooltip(), info (m).paramB),
+                   "and their tooltips say what they do on this machine");
         }
         check (panel.getMachineKey (numMachines - 1).getToggleState() && ! panel.getMachineKey ((int) Machine::loop).getToggleState(),
                "only the selected key is lit");
@@ -120,6 +123,7 @@ int runUiSelfTest (const ScratchSession& scratch)
     {
         auto boundTo = [&] (const char* id) { return &panel.getModeAmountKnob().getParameter() == processor.getState().getParameter (id); };
         check (boundTo (params::width) && panel.getModeAmountKnob().getStyle().title == "WIDTH", "Single: Width");
+        check (panel.getModeAmountKnob().getTooltip().contains ("wide"), "and its tooltip is Width's");
         setParam (processor, params::mode, (float) (int) Mode::dual);
         frames (*editor, 1);
         check (boundTo (params::noteRight) && panel.getModeAmountKnob().getStyle().title == "RIGHT TIME", "Dual, synced: the right note");
@@ -129,6 +133,7 @@ int runUiSelfTest (const ScratchSession& scratch)
         setParam (processor, params::mode, (float) (int) Mode::pattern);
         frames (*editor, 1);
         check (boundTo (params::steps) && panel.getModeAmountKnob().getStyle().steps == params::maxSteps, "Pattern: Steps");
+        check (panel.getModeAmountKnob().getTooltip().contains ("steps"), "and its tooltip is Steps'");
         setParam (processor, params::mode, (float) (int) Mode::pingPong);
         frames (*editor, 1);
         check (boundTo (params::width), "Ping-Pong: Width");
@@ -349,6 +354,7 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (roundedValue (processor, params::machine) == (int) Machine::clean, "clicking Clean selects it");
         auto* b = studio.findSlider (params::paramB);
         check (b != nullptr && b->getLabel().contains ("SHIFT"), "Param B relabels to SHIFT");
+        check (b != nullptr && b->getTooltip().startsWith ("Shift:"), "and its tooltip says what Shift does");
         check (b != nullptr && b->commitText ("+7 st") && b->getValueText() == "+7 st", "type an interval");
         studio.getModeRow ((int) Mode::pattern).onClick();
         frames (*editor, 1);

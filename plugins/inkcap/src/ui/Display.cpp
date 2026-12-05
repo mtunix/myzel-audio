@@ -35,7 +35,8 @@ public:
     explicit SeedButton (StatusLine& s) : juce::Button ("seed"), line (s)
     {
         setTitle ("Seed");
-        setTooltip ("The seed of the chaos: click for copy, paste, a word, reroll, lock and the last seeds");
+        setTooltip ("The seed behind the chaos: the same seed gives the same glitches at the same bars on every play. "
+                    "Click to copy, paste, type a word or go back to an earlier seed.");
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
         setWantsKeyboardFocus (true);
     }
@@ -126,8 +127,8 @@ void StatusLine::update()
     {
         seedText = newSeed, message = newMessage, locked = newLocked, following = newFollowing, messageIsHint = isHint;
         seedButton->setDescription (seedText + (locked ? ", locked" : ""));
-        seedButton->setTooltip (juce::String (following ? "sync: Glitch and Warble follow the host's song position. "
-                                                        : "free: no song position from the host, so the clock runs on its own. ")
+        seedButton->setTooltip (juce::String (following ? "sync: following your song position, so the glitches land on the same bars every play. "
+                                                        : "free: the transport is stopped, or this is the Standalone, so the grid runs on its own. ")
                                 + "Click for the seed menu.");
         seedButton->repaint();
     }
@@ -202,7 +203,7 @@ public:
     explicit PresetButton (Display& d) : juce::Button ("preset"), display (d)
     {
         setTitle ("Preset");
-        setTooltip ("The preset: click to browse");
+        setTooltip ("Click to browse presets.");
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
         setWantsKeyboardFocus (true);
     }
@@ -262,11 +263,11 @@ Display::Display (InkcapController& c, myzel::ui::InlineDialog& d)
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (true);
 
-    presetsKey.setTooltip ("Presets: browse, save, rename, delete");
-    abKey.setTooltip ("Compare two settings: click to switch between a and b. Right-click: copy this setting to the other slot.");
-    undoKey.setTooltip ("Undo. Right-click: redo");
-    bypassKey.setTooltip ("Bypass: the dry signal, latency-aligned");
-    settingsKey.setTooltip ("Settings: level match, tempo, locks, seed, window size");
+    presetsKey.setTooltip ("Browse, save and manage presets.");
+    abKey.setTooltip ("Switch between two settings to compare them. Right-click to copy this one to the other.");
+    undoKey.setTooltip ("Undo. Right-click to redo.");
+    bypassKey.setTooltip ("Hear your dry sound, kept in time.");
+    settingsKey.setTooltip ("Loudness match, tempo, locks, the seed menu and window size.");
     bypassKey.setCaution (true);
 
     presetButton->onClick = [this] { setPresetsOpen (! controller.arePresetsOpen()); };

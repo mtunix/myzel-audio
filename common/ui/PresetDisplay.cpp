@@ -10,7 +10,7 @@ PresetDisplay::PresetDisplay()
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
     setTitle ("Preset");
-    setTooltip ("Presets: click for the preset menu (load, save, rename, delete).");
+    setTooltip ("Click to browse, save or manage presets.");
 }
 
 void PresetDisplay::setPreset (const juce::String& newName, const juce::String& newCategory, bool isModified)

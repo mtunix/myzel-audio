@@ -62,21 +62,21 @@ HeaderBar::HeaderBar (plugin::PresetHost& h, plugin::PresetManager& pm, plugin::
 
     prevButton.setTooltip ("Previous preset");
     nextButton.setTooltip ("Next preset");
-    slotA.setTooltip ("Compare: setting A");
-    slotB.setTooltip ("Compare: setting B");
-    copyButton.setTooltip ("Copy the current setting to the other compare slot");
+    slotA.setTooltip ("Switch to A. A and B hold two versions of your sound to compare.");
+    slotB.setTooltip ("Switch to B. A and B hold two versions of your sound to compare.");
+    copyButton.setTooltip ("Copy the version you're hearing to the other slot.");
     undoButton.setTooltip ("Undo");
     redoButton.setTooltip ("Redo");
     settingsButton.setTooltip (config.settingsTooltip);
     settingsButton.setTitle ("Settings");
-    saveButton.setTooltip ("Save the changes: overwrites a user preset, or asks for a name for a factory preset.");
+    saveButton.setTooltip ("Save your changes. Factory presets can't be overwritten, so you'll be asked for a new name.");
     saveButton.setTitle ("Save preset");
     saveButton.setLit (true);
     panelViewButton.setSegment (HeaderButton::Segment::left);
     studioViewButton.setSegment (HeaderButton::Segment::right);
-    panelViewButton.setTooltip ("Panel view: the instrument face, knobs and keys. New instances open in the view you chose last.");
-    studioViewButton.setTooltip ("Studio view: every control on one flat screen, with exact values, meters and a per-band tail graph. "
-                                 "New instances open in the view you chose last.");
+    panelViewButton.setTooltip ("Switch to the hardware-style panel. New instances open in the view you used last.");
+    studioViewButton.setTooltip ("Switch to the studio view: every control on one screen, with exact values and meters. "
+                                 "New instances open in the view you used last.");
     panelViewButton.setTitle ("Panel view");
     studioViewButton.setTitle ("Studio view");
     slotA.setTitle ("Compare slot A");

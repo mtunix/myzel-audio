@@ -97,8 +97,11 @@ public:
     /** The decay envelope the tail displays draw, from the current settings. */
     TailShape currentTailShape() const;
 
-    /** One-line description of an algorithm (tooltips). */
+    /** What an algorithm sounds like and what it is good for (tooltips). */
     static juce::String algorithmDescription (Algorithm a);
+
+    /** What Param A / B does on an algorithm (their tooltips, which follow the algorithm). */
+    static juce::String characterDescription (Algorithm a, bool isParamB);
 
     /** A few words on an algorithm's character (the studio view's algorithm list). */
     static juce::String algorithmTagline (Algorithm a);

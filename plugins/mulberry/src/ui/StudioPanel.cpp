@@ -37,7 +37,7 @@ namespace
 StudioEcho::StudioEcho()
 {
     setTitle ("Echo graph");
-    setTooltip (tips::echoMap);
+    setTip (*this, tips::echoMap ("Echo graph"));
 }
 
 void StudioEcho::setShape (const EchoShape& s)
@@ -200,7 +200,7 @@ StudioPanel::StudioPanel (PanelController& c)
                 { "OUT", [&m = processor.getMeters()] { return m.outputRms.load (std::memory_order_relaxed); },
                          [&m = processor.getMeters()] { return m.outputPeak.exchange (0.0f, std::memory_order_relaxed); } } },
               StudioMeters::Reduction { "DUCK", [&m = processor.getMeters()] { return m.duckGain.load (std::memory_order_relaxed); } },
-              tips::meters)
+              tips::meters())
 {
     setOpaque (true);
     setSize (metrics::baseWidth, metrics::baseHeight);
@@ -226,21 +226,21 @@ StudioPanel::StudioPanel (PanelController& c)
 
 StudioPanel::~StudioPanel() = default;
 
-StudioSlider& StudioPanel::addSlider (const char* id, const juce::String& label, juce::Rectangle<float> bounds, const juce::String& tip)
+StudioSlider& StudioPanel::addSlider (const char* id, const juce::String& label, juce::Rectangle<float> bounds, const Tip& tip)
 {
     auto slider = std::make_unique<StudioSlider> (controller.parameter (id), &controller.getUndoManager(), label);
     slider->setBounds (bounds.toNearestInt());
-    slider->setTooltip (tip);
+    setTip (*slider, tip);
     addAndMakeVisible (*slider);
     sliders.push_back (std::move (slider));
     return *sliders.back();
 }
 
-void StudioPanel::addToggle (StudioToggle& toggle, const char* id, juce::Rectangle<float> bounds, const juce::String& tip)
+void StudioPanel::addToggle (StudioToggle& toggle, const char* id, juce::Rectangle<float> bounds, const Tip& tip)
 {
     toggle.setBounds (bounds.toNearestInt());
     toggle.setClickingTogglesState (true);
-    toggle.setTooltip (tip);
+    setTip (toggle, tip);
     addAndMakeVisible (toggle);
     buttonAttachments.push_back (std::make_unique<juce::ButtonParameterAttachment> (controller.parameter (id), toggle, &controller.getUndoManager()));
 }
@@ -257,7 +257,7 @@ void StudioPanel::buildControls()
         const auto i = (int) m;
         auto row = std::make_unique<SelectorRow> (slot, info (m).name, info (m).tagline);
         row->setBounds (machineRow (slot).toNearestInt());
-        row->setTooltip (PanelController::machineDescription (m));
+        setTip (*row, PanelController::machineTip (m));
         row->setRadioGroupId (machineRadioGroup, juce::dontSendNotification);
         row->setClickingTogglesState (false);
         row->onClick = [this, m] { controller.setMachine (m); };
@@ -283,7 +283,7 @@ void StudioPanel::buildControls()
     {
         auto row = std::make_unique<SelectorRow> (i, modes[(size_t) i].first, modes[(size_t) i].second);
         row->setBounds (modeRow (i).toNearestInt());
-        row->setTooltip (PanelController::modeDescription (static_cast<Mode> (i)));
+        setTip (*row, PanelController::modeTip (static_cast<Mode> (i)));
         row->setRadioGroupId (modeRadioGroup, juce::dontSendNotification);
         row->setClickingTogglesState (false);
         row->onClick = [this, i] { modeAttachment->setValueAsCompleteGesture ((float) i); };
@@ -306,13 +306,13 @@ void StudioPanel::buildControls()
     // Time and Param A / B describe what they do in the shown mode and machine (updateMeanings).
     timeSlider = &addSlider (params::time, "TIME", timeHero(), {});
     timeSlider->setLook (StudioSlider::Look::hero);
-    rightSlider = &addSlider (params::timeRight, "RIGHT", rightTimeHero(), tips::rightTime);
+    rightSlider = &addSlider (params::timeRight, "RIGHT", rightTimeHero(), PanelController::modeAmountTip (Mode::dual));
     rightSlider->setLook (StudioSlider::Look::hero);
 
     // Sync: the controller sets it, since turning it off also keeps the echo time.
     syncKey.setBounds (syncChip().toNearestInt());
     syncKey.setClickingTogglesState (true);
-    syncKey.setTooltip (tips::sync);
+    setTip (syncKey, tips::sync());
     addAndMakeVisible (syncKey);
     syncAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::sync), [this] (float v)
     {
@@ -326,7 +326,7 @@ void StudioPanel::buildControls()
     };
     tapKey.setBounds (tapChip().toNearestInt());
     tapKey.setClickingTogglesState (false);
-    tapKey.setTooltip (tips::tap);
+    setTip (tapKey, tips::tap());
     tapKey.onClick = [this] { controller.tap (juce::Time::getMillisecondCounterHiRes() * 0.001); };
     addAndMakeVisible (tapKey);
 
@@ -351,39 +351,39 @@ void StudioPanel::buildControls()
         else      { holdAttachment->setValueAsPartOfGesture (0.0f); holdAttachment->endGesture(); }
     };
 
-    addSlider (params::feedback, "FEEDBACK", paramRow (0, 0), tips::feedback);
-    addSlider (params::drive, "DRIVE", paramRow (0, 1), tips::drive).setBipolar (true);
-    addSlider (params::wobble, "WOBBLE", paramRow (0, 2), tips::wobble);
-    addSlider (params::wobbleRate, "RATE", paramRow (0, 3), tips::wobbleRate).setBipolar (true);
-    addSlider (params::wobbleShape, "SHAPE", paramRow (0, 4), tips::wobbleShape).setBipolar (true);
+    addSlider (params::feedback, "FEEDBACK", paramRow (0, 0), tips::feedback());
+    addSlider (params::drive, "DRIVE", paramRow (0, 1), tips::drive()).setBipolar (true);
+    addSlider (params::wobble, "WOBBLE", paramRow (0, 2), tips::wobble());
+    addSlider (params::wobbleRate, "RATE", paramRow (0, 3), tips::wobbleRate()).setBipolar (true);
+    addSlider (params::wobbleShape, "SHAPE", paramRow (0, 4), tips::wobbleShape()).setBipolar (true);
 
     paramASlider = &addSlider (params::paramA, "A", paramRow (1, 0), {});
     paramBSlider = &addSlider (params::paramB, "B", paramRow (1, 1), {});
-    addSlider (params::diffuse, "DIFFUSE", paramRow (1, 2), tips::diffuse);
-    addSlider (params::lowCut, "LOW CUT", paramRow (1, 3), tips::lowCut);
-    addSlider (params::highCut, "HIGH CUT", paramRow (1, 4), tips::highCut).setFillFromRight (true);
+    addSlider (params::diffuse, "DIFFUSE", paramRow (1, 2), tips::diffuse());
+    addSlider (params::lowCut, "LOW CUT", paramRow (1, 3), tips::lowCut());
+    addSlider (params::highCut, "HIGH CUT", paramRow (1, 4), tips::highCut()).setFillFromRight (true);
 
-    addSlider (params::width, "WIDTH", paramRow (2, 0), tips::width);
-    addSlider (params::crossFeed, "CROSS-FEED", paramRow (2, 1), tips::crossFeed);
-    addSlider (params::panRule, "PAN", paramRow (2, 2), tips::stepPan).setSteps (numPanRules);
-    addSlider (params::steps, "STEPS", paramRow (2, 3), tips::steps).setSteps (params::maxSteps);
+    addSlider (params::width, "WIDTH", paramRow (2, 0), PanelController::modeAmountTip (Mode::single));
+    addSlider (params::crossFeed, "CROSS-FEED", paramRow (2, 1), tips::crossFeed());
+    addSlider (params::panRule, "PAN", paramRow (2, 2), tips::stepPan()).setSteps (numPanRules);
+    addSlider (params::steps, "STEPS", paramRow (2, 3), PanelController::modeAmountTip (Mode::pattern)).setSteps (params::maxSteps);
 
-    addSlider (params::groove, "GROOVE", paramRow (3, 0), tips::groove);
-    addSlider (params::feel, "FEEL", paramRow (3, 1), tips::feel).setBipolar (true);
-    addSlider (params::noise, "NOISE", paramRow (3, 2), tips::noise);
-    addSlider (params::bpm, "TEMPO", paramRow (3, 3), tips::bpm);
+    addSlider (params::groove, "GROOVE", paramRow (3, 0), tips::groove());
+    addSlider (params::feel, "FEEL", paramRow (3, 1), tips::feel()).setBipolar (true);
+    addSlider (params::noise, "NOISE", paramRow (3, 2), tips::noise());
+    addSlider (params::bpm, "TEMPO", paramRow (3, 3), tips::bpm());
 
-    addSlider (params::duckAmount, "AMOUNT", paramRow (4, 0), tips::duckAmount);
-    addSlider (params::duckThreshold, "THRESH", paramRow (4, 1), tips::duckThreshold);
-    addSlider (params::duckRelease, "RELEASE", paramRow (4, 2), tips::duckRelease)
+    addSlider (params::duckAmount, "AMOUNT", paramRow (4, 0), tips::duckAmount());
+    addSlider (params::duckThreshold, "THRESH", paramRow (4, 1), tips::duckThreshold());
+    addSlider (params::duckRelease, "RELEASE", paramRow (4, 2), tips::duckRelease())
         .setTextToValue (millisecondsFromText (controller.parameter (params::duckRelease)));
-    addToggle (duckKey, params::duck, titleChip (paramCard (4), 44.0f), tips::duck);
+    addToggle (duckKey, params::duck, titleChip (paramCard (4), 44.0f), tips::duck());
 
-    addSlider (params::mix, "MIX", outputRow (0), tips::mix);
-    addSlider (params::output, "OUTPUT", outputRow (1), tips::output).setBipolar (true);
-    addToggle (wetKey, params::wetOnly, wetButton(), tips::wet);
+    addSlider (params::mix, "MIX", outputRow (0), tips::mix());
+    addSlider (params::output, "OUTPUT", outputRow (1), tips::output()).setBipolar (true);
+    addToggle (wetKey, params::wetOnly, wetButton(), tips::wet());
 
-    addToggle (trailsKey, params::trails, trailsSwitch(), tips::trails);
+    addToggle (trailsKey, params::trails, trailsSwitch(), tips::trails());
     for (auto* k : { &latchKey, &momentaryKey })
     {
         addAndMakeVisible (*k);
@@ -391,8 +391,8 @@ void StudioPanel::buildControls()
     }
     latchKey.setBounds (holdModeLatch().toNearestInt());
     momentaryKey.setBounds (holdModeMomentary().toNearestInt());
-    latchKey.setTooltip (tips::latch);
-    momentaryKey.setTooltip (tips::momentary);
+    setTip (latchKey, tips::latch());
+    setTip (momentaryKey, tips::momentary());
     holdModeAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::holdMode), [this] (float v)
     {
         latchKey.setToggleState (v < 0.5f, juce::dontSendNotification);
@@ -453,14 +453,14 @@ void StudioPanel::updateMeanings()
 
     rightSlider->setDimmed (m.mode != Mode::dual);
     if (first || m.mode != previous.mode)
-        timeSlider->setTooltip (tips::withHint (PanelController::timeDescription (m.mode), tips::timeStudio));
+        setTip (*timeSlider, tips::studioTyping (PanelController::timeTip (m.mode)));
 
     if (first || m.machine != previous.machine)
     {
         paramASlider->setLabel (PanelController::characterLegend (m.machine, false));
         paramBSlider->setLabel (PanelController::characterLegend (m.machine, true));
-        paramASlider->setTooltip (PanelController::characterDescription (m.machine, false));
-        paramBSlider->setTooltip (PanelController::characterDescription (m.machine, true));
+        setTip (*paramASlider, PanelController::characterTip (m.machine, false));
+        setTip (*paramBSlider, PanelController::characterTip (m.machine, true));
         paramASlider->setBadge ("A");
         paramBSlider->setBadge ("B");
         paramASlider->setSteps (PanelController::characterSteps (m.machine, false));
@@ -484,7 +484,7 @@ void StudioPanel::updateMeanings()
     {
         const auto momentary = m.holdMode == HoldMode::momentary;
         holdKey.setMomentary (momentary);
-        holdKey.setTooltip (momentary ? tips::holdMomentary : tips::hold);
+        setTip (holdKey, momentary ? tips::holdMomentary() : tips::hold());
     }
 }
 

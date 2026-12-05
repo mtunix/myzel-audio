@@ -27,14 +27,55 @@ void frames (MulberryEditor& editor, int n)
 
 int roundedValue (MulberryProcessor& p, const char* id) { return juce::roundToInt (valueOf (p, id)); }
 
-// A character control's tooltip opens with its legend on that machine ("Shift: ...").
-bool namesLegend (const juce::String& tip, const char* legend) { return tip.upToFirstOccurrenceOf (":", false, false).toUpperCase() == legend; }
+using myzel::ui::tipOf;
 
-// A machine's tooltip names its kind, and only its kind.
-bool namesKind (const juce::String& tip, Machine m)
+// A character control's tip is titled with its legend on that machine ("Shift"), and its tooltip is that tip's plain text.
+bool namesLegend (juce::Component& c, const char* legend)
+{
+    const auto tip = tipOf (c);
+    return tip.title.toUpperCase() == legend && dynamic_cast<juce::TooltipClient&> (c).getTooltip() == tip.toPlainText();
+}
+
+// A machine's tip is tagged with its kind, and only its kind; the plain tooltip says it too.
+bool namesKind (juce::Component& c, Machine m)
 {
     const auto electronic = info (m).kind == MachineKind::electronic;
-    return tip.contains ("Electronic:") == electronic && tip.contains ("Mechanical:") != electronic;
+    const auto plain = dynamic_cast<juce::TooltipClient&> (c).getTooltip();
+    return tipOf (c).tag == (electronic ? ui::tips::electronicTag : ui::tips::mechanicalTag)
+           && plain.contains ("Electronic machine") == electronic && plain.contains ("Mechanical machine") != electronic;
+}
+
+// Every tooltip under root has sections, but the header's one-line keys; returns those without.
+juce::StringArray tooltipsWithoutSections (juce::Component& root)
+{
+    static const juce::StringArray oneLine { "Previous preset", "Next preset", "Undo", "Redo" };
+    juce::StringArray missing;
+    std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+    {
+        if (auto* client = dynamic_cast<juce::TooltipClient*> (&c))
+        {
+            const auto plain = client->getTooltip();
+            if (plain.isNotEmpty() && tipOf (c).isPlain() && ! oneLine.contains (plain))
+                missing.add (plain);
+        }
+
+        for (auto* child : c.getChildren())
+            walk (*child);
+    };
+    walk (root);
+
+    for (const auto& m : missing)
+        std::printf ("  no sections: %s\n", m.toRawUTF8());
+
+    return missing;
+}
+
+// A machine's tip is titled with its name and says what it sounds like, in the plain tooltip too.
+bool titledWithMachine (juce::Component& c, Machine m)
+{
+    const auto tip = tipOf (c);
+    return tip.title == info (m).name && tip.description.isNotEmpty()
+           && dynamic_cast<juce::TooltipClient&> (c).getTooltip().contains (tip.description);
 }
 }
 
@@ -82,8 +123,8 @@ int runUiSelfTest (const ScratchSession& scratch)
             check (roundedValue (processor, params::machine) == i, (juce::String ("key selects ") + info (m).name).toRawUTF8());
             check (panel.findKnob (params::paramA)->getStyle().title == info (m).paramA
                    && panel.findKnob (params::paramB)->getStyle().title == info (m).paramB, "Param A/B relabel");
-            check (namesLegend (panel.findKnob (params::paramA)->getTooltip(), info (m).paramA)
-                       && namesLegend (panel.findKnob (params::paramB)->getTooltip(), info (m).paramB),
+            check (namesLegend (*panel.findKnob (params::paramA), info (m).paramA)
+                       && namesLegend (*panel.findKnob (params::paramB), info (m).paramB),
                    "and their tooltips say what they do on this machine");
         }
         check (panel.getMachineKey (numMachines - 1).getToggleState() && ! panel.getMachineKey ((int) Machine::loop).getToggleState(),
@@ -95,32 +136,29 @@ int runUiSelfTest (const ScratchSession& scratch)
             setParam (processor, params::machine, (float) i);
             frames (*editor, 1);
             const auto& mi = info (static_cast<Machine> (i));
-            followsAutomation = followsAutomation && namesLegend (panel.findKnob (params::paramA)->getTooltip(), mi.paramA)
-                                && namesLegend (panel.findKnob (params::paramB)->getTooltip(), mi.paramB);
+            followsAutomation = followsAutomation && namesLegend (*panel.findKnob (params::paramA), mi.paramA)
+                                && namesLegend (*panel.findKnob (params::paramB), mi.paramB);
         }
         check (followsAutomation, "A/B tooltips follow a machine change by automation too");
         panel.getMachineKey ((int) Machine::rack).onClick();
         frames (*editor, 1);
-        check (namesLegend (panel.findKnob (params::paramA)->getTooltip(), "BITS"), "Rack's key: A's tooltip is Bits'");
+        check (namesLegend (*panel.findKnob (params::paramA), "BITS"), "Rack's key: A's tooltip is Bits'");
         processor.getUndoManager().undo();
         frames (*editor, 1);
-        check (roundedValue (processor, params::machine) == (int) Machine::clean && namesLegend (panel.findKnob (params::paramA)->getTooltip(), "GLIDE"),
+        check (roundedValue (processor, params::machine) == (int) Machine::clean && namesLegend (*panel.findKnob (params::paramA), "GLIDE"),
                "and undo brings back Glide's");
 
         auto keysSayWhatAMachineIs = true;
         for (int i = 0; i < numMachines; ++i)
-        {
-            const auto tip = panel.getMachineKey (i).getTooltip();
-            keysSayWhatAMachineIs = keysSayWhatAMachineIs && tip.startsWith (ui::tips::machine) && tip.contains (info (static_cast<Machine> (i)).name);
-        }
-        check (keysSayWhatAMachineIs, "every machine key's tooltip says what a machine is, then names its own");
+            keysSayWhatAMachineIs = keysSayWhatAMachineIs && titledWithMachine (panel.getMachineKey (i), static_cast<Machine> (i));
+        check (keysSayWhatAMachineIs, "every machine key's tip is titled with its machine and says what it sounds like");
 
         auto keysNameTheirKind = true;
         for (int i = 0; i < numMachines; ++i)
         {
             const auto m = static_cast<Machine> (i);
             const auto topRow = panel.getMachineKey (i).getBounds().getY() == panel.getMachineKey ((int) Machine::clean).getBounds().getY();
-            keysNameTheirKind = keysNameTheirKind && namesKind (panel.getMachineKey (i).getTooltip(), m)
+            keysNameTheirKind = keysNameTheirKind && namesKind (panel.getMachineKey (i), m)
                                 && topRow == (info (m).kind == MachineKind::electronic);
         }
         check (keysNameTheirKind, "every machine key's tooltip names its kind: electronic on top, mechanical below");
@@ -268,27 +306,29 @@ int runUiSelfTest (const ScratchSession& scratch)
     {
         auto boundTo = [&] (const char* id) { return &panel.getModeAmountKnob().getParameter() == processor.getState().getParameter (id); };
         check (boundTo (params::width) && panel.getModeAmountKnob().getStyle().title == "WIDTH", "Single: Width");
-        check (panel.getModeAmountKnob().getTooltip().startsWith ("Width:"), "and its tooltip is Width's");
+        check (tipOf (panel.getModeAmountKnob()).title == "Width", "and its tip is Width's");
         check (panel.getTimeKnob().getTooltip().startsWith (ui::tips::time), "Time is the time between echoes");
         check (panel.findKnob (params::mode)->getTooltip().contains ("Time sets the left echo and that knob the right one"),
                "Mode's tooltip says what Dual does with Time and the knob beside it");
         setParam (processor, params::mode, (float) (int) Mode::dual);
         frames (*editor, 1);
         check (boundTo (params::noteRight) && panel.getModeAmountKnob().getStyle().title == "RIGHT TIME", "Dual, synced: the right note");
-        check (panel.getModeAmountKnob().getTooltip().startsWith ("Right time") && panel.getModeAmountKnob().getTooltip().contains ("Time sets the left"),
+        check (tipOf (panel.getModeAmountKnob()).title == "Right time" && panel.getModeAmountKnob().getTooltip().contains ("Time sets the left"),
                "its tooltip: the right echo's time, Time the left one");
-        check (panel.getTimeKnob().getTooltip().startsWith ("The left echo's time"), "and Time's says it is the left echo's");
+        check (tipOf (panel.getTimeKnob()).tag == ui::tips::dualMode && panel.getTimeKnob().getTooltip().contains ("The left echo's time"),
+               "and Time's says it is the left echo's, tagged Dual mode");
         setParam (processor, params::sync, 0.0f);
         frames (*editor, 1);
         check (boundTo (params::timeRight), "Dual, free: the right time in ms");
         setParam (processor, params::mode, (float) (int) Mode::pattern);
         frames (*editor, 1);
         check (boundTo (params::steps) && panel.getModeAmountKnob().getStyle().steps == params::maxSteps, "Pattern: Steps");
-        check (panel.getModeAmountKnob().getTooltip().startsWith ("Steps"), "and its tooltip is Steps'");
-        check (panel.getTimeKnob().getTooltip().startsWith ("The length of the pattern"), "and Time's says it is the pattern's length");
+        check (tipOf (panel.getModeAmountKnob()).title == "Steps", "and its tip is Steps'");
+        check (tipOf (panel.getTimeKnob()).tag == ui::tips::patternMode && panel.getTimeKnob().getTooltip().contains ("The length of the pattern"),
+               "and Time's says it is the pattern's length, tagged Pattern mode");
         setParam (processor, params::mode, (float) (int) Mode::pingPong);
         frames (*editor, 1);
-        check (boundTo (params::width) && panel.getModeAmountKnob().getTooltip().startsWith ("Width:"), "Ping-Pong: Width, and its tooltip");
+        check (boundTo (params::width) && tipOf (panel.getModeAmountKnob()).title == "Width", "Ping-Pong: Width, and its tip");
         setParam (processor, params::mode, 0.0f);
         setParam (processor, params::sync, 1.0f);
         frames (*editor, 1);
@@ -321,9 +361,14 @@ int runUiSelfTest (const ScratchSession& scratch)
         key.onClick();
         check (valueOf (processor, params::hold) < 0.5f, "latching: a second click releases");
 
+        check (tipOf (key).state == myzel::ui::Tip::State::button && key.getTooltip().contains ("Momentary mode under Advanced"),
+               "latching: the tip has the On/Off tag and Momentary mode under Advanced");
+
         setParam (processor, params::holdMode, 1.0f);
         frames (*editor, 1);
         check (key.isMomentary(), "Hold Mode Momentary makes the key momentary");
+        check (tipOf (key).tag == "Momentary" && key.getTooltip().contains ("Latch mode under Advanced"),
+               "and its tip is tagged Momentary, with Latch mode under Advanced");
         const auto c = key.getLocalBounds().toFloat().getCentre();
         static_cast<juce::Component&> (key).mouseDown (makeEvent (key, c, juce::ModifierKeys::leftButtonModifier));
         check (valueOf (processor, params::hold) > 0.5f, "momentary: held while pressed");
@@ -331,6 +376,8 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (valueOf (processor, params::hold) < 0.5f, "momentary: released on mouse up");
         setParam (processor, params::holdMode, 0.0f);
         frames (*editor, 1);
+        check (tipOf (key) == ui::tips::hold().withGesture (myzel::ui::Tip::Gesture::advanced, ui::tips::holdModeHint),
+               "Latch again: the latching tip is back");
     }
 
     std::printf ("Pattern steps in the echo map\n");
@@ -429,7 +476,7 @@ int runUiSelfTest (const ScratchSession& scratch)
         presets.load (index);
         check (roundedValue (processor, params::machine) == (int) Machine::loop, "loading a preset sets the parameters");
         frames (*editor, 1);
-        check (namesLegend (panel.findKnob (params::paramA)->getTooltip(), "HEADS") && namesLegend (panel.findKnob (params::paramB)->getTooltip(), "WEAR"),
+        check (namesLegend (*panel.findKnob (params::paramA), "HEADS") && namesLegend (*panel.findKnob (params::paramB), "WEAR"),
                "and the A/B tooltips follow the preset's machine");
         check (processor.readSettings().presetGeneration != generation, "loading a preset starts a fresh engine (trails)");
         auto& ab = panel.getAb();
@@ -652,6 +699,11 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (textOf (Machine::reel, true, "loud") == "?", "nonsense is rejected");
     }
 
+    std::printf ("Tooltips have sections\n");
+    {
+        check (tooltipsWithoutSections (*editor).isEmpty(), "panel and deck: every tooltip has sections but the preset arrows, undo and redo");
+    }
+
     std::printf ("Studio view\n");
     {
         editor->setView (ui::ViewMode::studio);
@@ -692,31 +744,30 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (roundedValue (processor, params::machine) == (int) Machine::clean, "clicking Clean selects it");
         auto* b = studio.findSlider (params::paramB);
         check (b != nullptr && b->getLabel().contains ("SHIFT"), "Param B relabels to SHIFT");
-        check (b != nullptr && b->getTooltip().startsWith ("Shift:"), "and its tooltip says what Shift does");
+        check (b != nullptr && tipOf (*b).title == "Shift" && b->getTooltip().contains ("climbs or falls in pitch"), "and its tip says what Shift does");
 
         auto rowsSayWhatAMachineIs = true, studioByRow = true, studioByAutomation = true;
         for (int i = 0; i < numMachines; ++i)
         {
             const auto& mi = info (static_cast<Machine> (i));
-            const auto tip = studio.getMachineRow (i).getTooltip();
-            rowsSayWhatAMachineIs = rowsSayWhatAMachineIs && tip.startsWith (ui::tips::machine) && tip.contains (mi.name);
+            rowsSayWhatAMachineIs = rowsSayWhatAMachineIs && titledWithMachine (studio.getMachineRow (i), static_cast<Machine> (i));
             studio.getMachineRow (i).onClick();
             frames (*editor, 1);
-            studioByRow = studioByRow && namesLegend (studio.findSlider (params::paramA)->getTooltip(), mi.paramA)
-                          && namesLegend (studio.findSlider (params::paramB)->getTooltip(), mi.paramB);
+            studioByRow = studioByRow && namesLegend (*studio.findSlider (params::paramA), mi.paramA)
+                          && namesLegend (*studio.findSlider (params::paramB), mi.paramB);
         }
         for (int i = numMachines - 1; i >= 0; --i)
         {
             const auto& mi = info (static_cast<Machine> (i));
             setParam (processor, params::machine, (float) i);
             frames (*editor, 1);
-            studioByAutomation = studioByAutomation && namesLegend (studio.findSlider (params::paramA)->getTooltip(), mi.paramA)
-                                 && namesLegend (studio.findSlider (params::paramB)->getTooltip(), mi.paramB);
+            studioByAutomation = studioByAutomation && namesLegend (*studio.findSlider (params::paramA), mi.paramA)
+                                 && namesLegend (*studio.findSlider (params::paramB), mi.paramB);
         }
         check (rowsSayWhatAMachineIs, "every machine row's tooltip says what a machine is, then names its own");
         auto rowsNameTheirKind = true;
         for (int i = 0; i < numMachines; ++i)
-            rowsNameTheirKind = rowsNameTheirKind && namesKind (studio.getMachineRow (i).getTooltip(), static_cast<Machine> (i));
+            rowsNameTheirKind = rowsNameTheirKind && namesKind (studio.getMachineRow (i), static_cast<Machine> (i));
         check (rowsNameTheirKind, "and its kind");
         check (studioByRow, "the studio's A/B tooltips name each machine's controls");
         check (studioByAutomation, "and follow a machine change by automation");
@@ -751,19 +802,19 @@ int runUiSelfTest (const ScratchSession& scratch)
         auto* width = studio.findSlider (params::width);
         auto* right = studio.findSlider (params::noteRight);
         auto* steps = studio.findSlider (params::steps);
-        check (width != nullptr && width->getTooltip() == ui::PanelController::modeAmountDescription (Mode::single)
-                   && right != nullptr && right->getTooltip() == ui::PanelController::modeAmountDescription (Mode::dual)
-                   && steps != nullptr && steps->getTooltip() == ui::PanelController::modeAmountDescription (Mode::pattern),
+        check (width != nullptr && width->getTooltip() == ui::PanelController::modeAmountTip (Mode::single).toPlainText()
+                   && right != nullptr && right->getTooltip() == ui::PanelController::modeAmountTip (Mode::dual).toPlainText()
+                   && steps != nullptr && steps->getTooltip() == ui::PanelController::modeAmountTip (Mode::pattern).toPlainText(),
                "Width, Right and Steps share the mode knob's tooltips");
         check (studio.getModeRow ((int) Mode::dual).getTooltip().contains ("Time sets the left one and Right the right one"),
                "the Dual row says which time is which");
         check (studio.findSlider (params::note)->getTooltip().startsWith (ui::tips::time), "in Single, Time's tooltip is the time between echoes");
         setParam (processor, params::mode, (float) (int) Mode::dual);
         frames (*editor, 1);
-        check (studio.findSlider (params::note)->getTooltip().startsWith ("The left echo's time"), "in Dual, Time's tooltip says it is the left echo's");
+        check (studio.findSlider (params::note)->getTooltip().contains ("The left echo's time"), "in Dual, Time's tooltip says it is the left echo's");
         setParam (processor, params::mode, (float) (int) Mode::pattern);
         frames (*editor, 1);
-        check (studio.findSlider (params::note)->getTooltip().startsWith ("The length of the pattern"), "in Pattern, the pattern's length");
+        check (studio.findSlider (params::note)->getTooltip().contains ("The length of the pattern"), "in Pattern, the pattern's length");
         setParam (processor, params::mode, 0.0f);
         frames (*editor, 1);
 
@@ -773,8 +824,8 @@ int runUiSelfTest (const ScratchSession& scratch)
                 presets.load ((int) i);
         frames (*editor, 1);
         check (roundedValue (processor, params::machine) == (int) Machine::loop
-                   && namesLegend (studio.findSlider (params::paramA)->getTooltip(), "HEADS")
-                   && namesLegend (studio.findSlider (params::paramB)->getTooltip(), "WEAR"),
+                   && namesLegend (*studio.findSlider (params::paramA), "HEADS")
+                   && namesLegend (*studio.findSlider (params::paramB), "WEAR"),
                "a preset's machine changes the studio's A/B tooltips too");
         presets.load (0);
         setParam (processor, params::machine, (float) (int) Machine::clean);
@@ -797,6 +848,15 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (um.canUndo(), "studio edits are undoable");
         um.undo();
         check (std::abs (valueOf (processor, params::diffuse) - mixValue) < 0.05f, "undo restores the value");
+
+        setParam (processor, params::holdMode, 1.0f);
+        frames (*editor, 1);
+        check (tipOf (studio.getHoldBlock()) == ui::tips::holdMomentary(), "studio: HOLD's tip follows Hold Mode Momentary");
+        setParam (processor, params::holdMode, 0.0f);
+        frames (*editor, 1);
+        check (tipOf (studio.getHoldBlock()) == ui::tips::hold(), "and Latch");
+
+        check (tooltipsWithoutSections (*editor).isEmpty(), "studio: every tooltip has sections but the preset arrows, undo and redo");
 
         setParam (processor, params::mode, 0.0f);
         setParam (processor, params::machine, (float) (int) Machine::reel);

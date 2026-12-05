@@ -63,7 +63,7 @@ private:
     myzel::ui::KitLookAndFeel lookAndFeel;              // declared first: outlives every child
     std::unique_ptr<ui::InkcapController> controller;  // outlives the face
     Face face;
-    std::unique_ptr<juce::TooltipWindow> tooltips;
+    std::unique_ptr<myzel::ui::TipWindow> tooltips;
 
     float scale = 1.0f;
     juce::VBlankAttachment vblank;

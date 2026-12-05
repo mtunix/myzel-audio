@@ -23,7 +23,7 @@ EchoMap::EchoMap()
     setOpaque (false);
     history.assign ((size_t) historySize, floorDb);
     setTitle ("Echo map");
-    setTooltip (tips::echoMap);
+    setTip (*this, tips::echoMap ("Echo map"));
 }
 
 void EchoMap::setShape (const EchoShape& s)

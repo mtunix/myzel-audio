@@ -124,18 +124,26 @@ Mulberry's additions:
   use does nothing (no gesture, no undo step). Automation, a preset, A/B or a host program set
   the machine alone and leave A and B as stored; undo and redo replay the key's step as a whole
   (PLAN.md, Controls and Parameter IDs).
-- **Tooltips** say what each control does to the sound, one text per control in both views
-  (`Texts.h`); the panel adds where a knob catches (Wobble, Output, Feel, Rate) and Time's drag,
-  the studio typing a time. A machine key's (and the studio row's) opens with what a machine is,
-  the delay device being modelled, then names its kind (electronic or mechanical,
-  `MachineInfo::kind`) and says what this one sounds like, and what a Time change does where its
-  kind leaves that open (`machineDescription`). Tooltips follow their meaning whatever changed it (key,
-  automation, preset, undo), set where the views relabel (`updateMeanings`): Param A/B's name
-  the machine's control (`characterDescription`), Ⓜ's its mode's meaning
-  (`modeAmountDescription`, the same texts as the studio's Width, Right and Steps), and Time's
-  the mode (`timeDescription`: in Dual the left echo, in Pattern the pattern length). The
-  studio's mode rows (`modeDescription`) use the studio's names (Right, the Stereo and Time
-  cards).
+- **Tooltips** are tips in sections (`common/DESIGN.md`, Tooltips): one per control for both
+  views (`Texts.h`), titled with the control's name. The panel adds its gestures: Time's drag
+  (Drag, Shift for fine, double-click resets), where a knob catches (Wobble, Output, Feel, Rate)
+  with its double-click, "Fine-tune under Advanced" on DUCK and "Momentary mode under Advanced" on
+  a latching HOLD ("Latch mode" on a momentary one); the studio typing a time on Time. A machine
+  key's (and the studio row's) is titled with the machine and tagged with its kind, Electronic
+  machine (a chip icon) or Mechanical machine (a reel, `MachineInfo::kind`): the tag replaces the
+  sentence every key repeated. It says what this machine sounds like, and what a Time change does
+  where its kind leaves that open, with the kind's meaning as context (`machineTip`). Feedback's
+  RUN zone is its context; Mode lists the four modes as choices (Cross-feed under Advanced with
+  Dual), Hold Mode its two. The toggle keys and switches (SYNC, HOLD, DUCK, WET, TRAILS, Bypass, the
+  padlock) carry an On/Off tag that follows the key. Deck and card controls whose name alone is
+  ambiguous carry their group as the tag (Rate and Shape: Wobble; Amount, Threshold, Release:
+  Duck; Hold's Mode). Tips follow their meaning whatever changed it (key, automation, preset,
+  undo), set where the views relabel (`updateMeanings`): Param A/B's are titled with the machine's
+  control and tagged with the machine (`characterTip`), Ⓜ's with its mode's meaning
+  (`modeAmountTip`: Width; Right time tagged Dual mode, Steps tagged Pattern mode, the same tips
+  as the studio's Right and Steps), and Time's with the mode (`timeTip`: tagged Dual mode as the
+  left echo, Pattern mode as the pattern length). The studio's mode rows (`modeTip`) use the
+  studio's names (Right, the Stereo and Time cards).
 - **Key roles** (`common/DESIGN.md`): the machine keys and TAP (an action) are select keys with
   the LED bar; SYNC, HOLD (also momentary), DUCK, WET and the deck's TRAILS are toggle keys, a
   round leaf-green lamp in the bar's place.
@@ -209,15 +217,21 @@ Shared keys (`common/plugin/UiState.h`: scale, view) plus `advancedOpen` (`UiSta
 20–29; 16 and 29 are the Drum with Swell, 17 and 18 Duck's strip at 9 dB of reduction, at 100 %
 with @2x and at 75 %); `--selftest` runs the interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
 detent, machine keys and legends, machine changes that set A and B (every pair, both views,
-undo, the machine in use, automation, presets, A/B), Sync binding, the Ⓜ knob per mode, tooltips
-that follow machine and mode (by key, automation and preset, in both views), Tap, Hold latch and
-momentary, Pattern step drags, the deck, the DUCK and WET keys' size and lamp placement, Duck's
+undo, the machine in use, automation, presets, A/B), Sync binding, the Ⓜ knob per mode, tips
+that follow machine and mode (titles, kind and mode tags, and the plain text, by key, automation
+and preset, in both views), every tooltip in sections but the preset arrows, undo and redo (both
+views, the deck included), Tap, Hold latch and momentary (HOLD's tip following Hold Mode in both
+views), Pattern step drags, the deck, the DUCK and WET keys' size and lamp placement, Duck's
 reduction strip (as Cerulean's: it follows a set `duckGain` in drawn pixels at 75, 100 and 200 %,
 repaints only on a pixel's move, paints nothing over idle frames on screen, follows a 75 → 200 %
 change, dims with Duck off, keeps clear of the padlock, legends, WET and
 wells), Bypass,
 undo, presets and A/B, scale, typed character
-values, the studio view) and the shared editor checks.
+values, the studio view) and the shared editor checks. `--tips` renders the tooltip sheet
+(`tooltips.png`, `tooltips@2x.png`): a machine key of each kind, Time in Dual with the panel's
+drag, Output, Duck on, Feedback, Hold, the studio's Time, Param A, Mode and Hold Mode's choices,
+Bypass, the header's Save, two plain strings, a tag alone, a title with a state, a title too long
+for its tag, and the kit's good-for and choices patterns.
 
 ## Files
 
@@ -228,7 +242,7 @@ values, the studio view) and the shared editor checks.
 | `EchoMap.{h,cpp}` | the panel's echo map and Pattern editor |
 | `KnobScale.{h,cpp}` | printed scales that crossfade with a control's meaning |
 | `PanelController.{h,cpp}` | the model shared by both views: meanings, texts, Tap, the machine and SYNC actions |
-| `Texts.h` | tooltips, one per control for both views, and the hints each view adds |
+| `Texts.h` | tips, one per control for both views, and the gestures each view adds (`panelDrag`, `catchesAt`, `studioTyping`) |
 | `MainPanel.{h,cpp}` | the panel view |
 | `AdvancedDrawer.{h,cpp}` | the Advanced deck and its tab |
 | `StudioPanel.{h,cpp}` | the studio view and its echo graph |

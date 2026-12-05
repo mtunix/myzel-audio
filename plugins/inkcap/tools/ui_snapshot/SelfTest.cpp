@@ -1,6 +1,7 @@
 #include "SelfTest.h"
 
 #include "common/plugin/UiState.h"
+#include "common/testing/EditorSelfTest.h"
 #include "common/testing/UiTestKit.h"
 #include "dsp/common/SeedCode.h"
 #include "dsp/modules/glitch/GlitchPattern.h"
@@ -652,6 +653,7 @@ int runUiSelfTest (const ScratchSession& scratch)
     checkModules (p, *editor);
     checkPresets (p, *editor, scratch);
     checkSession (p, *editor);
+    checkPlainTooltips (*editor, "glass face");
 
     editor.reset();
     std::printf ("%s: %d failure%s\n", failures == 0 ? "PASS" : "FAIL", failures, failures == 1 ? "" : "s");

@@ -71,7 +71,7 @@ private:
     HeaderBar header;
     LockBadge mixLockBadge;
     std::unique_ptr<EditorView> view;
-    std::unique_ptr<juce::TooltipWindow> tooltips;
+    std::unique_ptr<TipWindow> tooltips;
 
     const int baseWidth;
     float scale = 1.0f;

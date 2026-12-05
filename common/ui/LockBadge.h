@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/Tip.h"
 #include "common/ui/ToggleAccessibility.h"
 
 namespace myzel::ui
@@ -37,17 +38,17 @@ public:
         }
     }
 
-    void setTooltips (const juce::String& whileOff, const juce::String& whileOn)
+    void setTooltips (const Tip& whileOff, const Tip& whileOn)
     {
         offTooltip = whileOff;
         onTooltip = whileOn;
-        setTooltip (isLocked() ? onTooltip : offTooltip);
+        setTip (*this, isLocked() ? onTooltip : offTooltip);
     }
 
     void setLocked (bool shouldShowLocked)
     {
         setToggleState (shouldShowLocked, juce::dontSendNotification);
-        setTooltip (shouldShowLocked ? onTooltip : offTooltip);
+        setTip (*this, shouldShowLocked ? onTooltip : offTooltip);
     }
 
     bool isLocked() const noexcept { return getToggleState(); }
@@ -135,7 +136,7 @@ private:
     juce::Point<int> glyphSize { width, height };
     juce::Point<int> glyphCentreLocal { hitSize / 2, hitSize / 2 };
     juce::Rectangle<int> hitAreaLocal { hitSize, hitSize };
-    juce::String offTooltip, onTooltip;
+    Tip offTooltip, onTooltip;
 };
 
 } // namespace myzel::ui

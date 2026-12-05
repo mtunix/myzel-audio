@@ -1,5 +1,7 @@
 #include "common/ui/PresetDisplay.h"
 
+#include "common/ui/Tip.h"
+
 namespace myzel::ui
 {
 
@@ -10,7 +12,7 @@ PresetDisplay::PresetDisplay()
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
     setTitle ("Preset");
-    setTooltip ("Click to browse, save or manage presets.");
+    setTip (*this, Tip ("Click to browse, save or manage presets.").withTitle ("Presets"));
 }
 
 void PresetDisplay::setPreset (const juce::String& newName, const juce::String& newCategory, bool isModified)

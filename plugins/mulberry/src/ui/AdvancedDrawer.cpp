@@ -2,6 +2,7 @@
 
 #include "plugin/PluginProcessor.h"
 #include "common/ui/PanelArtwork.h"
+#include "ui/PanelController.h"
 #include "ui/Texts.h"
 #include "ui/Theme.h"
 
@@ -183,7 +184,7 @@ AdvancedDrawer::AdvancedDrawer (MulberryProcessor& p, ValueBubble& bubble)
         return s;
     };
 
-    auto addKnob = [&] (float x, const char* id, const juce::String& title, const juce::String& tip, int steps = 0, bool detent = false)
+    auto addKnob = [&] (float x, const char* id, const juce::String& title, const Tip& tip, int steps = 0, bool detent = false)
     {
         auto cell = std::make_unique<Cell>();
         cell->id = id;
@@ -191,13 +192,13 @@ AdvancedDrawer::AdvancedDrawer (MulberryProcessor& p, ValueBubble& bubble)
         cell->centre = { x, rowTop + knobDy };
         cell->knob = std::make_unique<Knob> (parameter (processor, id), um, smallStyle (title, steps, detent));
         cell->knob->setValueBubble (&bubble);
-        cell->knob->setTooltip (tip);
+        setTip (*cell->knob, tip);
         cell->knob->setBounds (layout::knobBounds (cell->centre, knobDiameter).toNearestInt());
         t.addAndMakeVisible (*cell->knob);
         t.cells.push_back (std::move (cell));
     };
 
-    auto addKey = [&] (float x, const char* id, const juce::String& label, const juce::String& tip)
+    auto addKey = [&] (float x, const char* id, const juce::String& label, const Tip& tip)
     {
         auto cell = std::make_unique<Cell>();
         cell->id = id;
@@ -205,7 +206,7 @@ AdvancedDrawer::AdvancedDrawer (MulberryProcessor& p, ValueBubble& bubble)
         cell->key = std::make_unique<LampButton> (label, LampButton::Shape::square, LampButton::Role::toggle);
         cell->key->setKeyBounds (juce::Rectangle<float> (keyWidth, keyHeight).withCentre (cell->centre));
         cell->key->setClickingTogglesState (true);
-        cell->key->setTooltip (tip);
+        setTip (*cell->key, tip);
         t.addAndMakeVisible (*cell->key);
         cell->keyAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (processor, id), *cell->key, um);
         cell->key->snapLamp();
@@ -218,36 +219,36 @@ AdvancedDrawer::AdvancedDrawer (MulberryProcessor& p, ValueBubble& bubble)
     };
 
     // TIME
-    addKnob (cellX (0, 0), params::groove, "GROOVE", tips::groove);
-    addKnob (cellX (1, 0), params::feel, "FEEL", tips::withHint (tips::feel, tips::catchesAtBeat), 0, true);
+    addKnob (cellX (0, 0), params::groove, "GROOVE", tips::groove());
+    addKnob (cellX (1, 0), params::feel, "FEEL", tips::catchesAt (tips::feel(), tips::catchesAtBeat), 0, true);
     group ("TIME", 0, 1, 0);
 
     // STEREO
-    addKnob (cellX (2, 1), params::width, "WIDTH", tips::width);
-    addKnob (cellX (3, 1), params::crossFeed, "X-FEED", tips::crossFeed);
-    addKnob (cellX (4, 1), params::panRule, "STEP PAN", tips::stepPan, numPanRules);
+    addKnob (cellX (2, 1), params::width, "WIDTH", PanelController::modeAmountTip (Mode::single));
+    addKnob (cellX (3, 1), params::crossFeed, "X-FEED", tips::crossFeed());
+    addKnob (cellX (4, 1), params::panRule, "STEP PAN", tips::stepPan(), numPanRules);
     group ("STEREO", 2, 4, 1);
 
     // MOTION
-    addKnob (cellX (5, 2), params::wobbleRate, "RATE", tips::withHint (tips::wobbleRate, tips::catchesAt1x), 0, true);
-    addKnob (cellX (6, 2), params::wobbleShape, "SHAPE", tips::wobbleShape, 0, true);
+    addKnob (cellX (5, 2), params::wobbleRate, "RATE", tips::catchesAt (tips::wobbleRate(), tips::catchesAt1x), 0, true);
+    addKnob (cellX (6, 2), params::wobbleShape, "SHAPE", tips::wobbleShape(), 0, true);
     group ("MOTION", 5, 6, 2);
 
     // MACHINE
-    addKnob (cellX (7, 3), params::noise, "NOISE", tips::noise);
-    addKey (cellX (8, 3), params::trails, "TRAILS", tips::trails);
+    addKnob (cellX (7, 3), params::noise, "NOISE", tips::noise());
+    addKey (cellX (8, 3), params::trails, "TRAILS", tips::trails());
     group ("MACHINE", 7, 8, 3);
 
     // DUCK
-    addKnob (cellX (9, 4), params::duckAmount, "AMOUNT", tips::duckAmount);
-    addKnob (cellX (10, 4), params::duckThreshold, "THRESHOLD", tips::duckThreshold);
-    addKnob (cellX (11, 4), params::duckRelease, "RELEASE", tips::duckRelease);
+    addKnob (cellX (9, 4), params::duckAmount, "AMOUNT", tips::duckAmount());
+    addKnob (cellX (10, 4), params::duckThreshold, "THRESHOLD", tips::duckThreshold());
+    addKnob (cellX (11, 4), params::duckRelease, "RELEASE", tips::duckRelease());
     group ("DUCK", 9, 11, 4);
 
     // TEMPO, HOLD
-    addKnob (cellX (12, 5), params::bpm, "BPM", tips::bpm);
+    addKnob (cellX (12, 5), params::bpm, "BPM", tips::bpm());
     group ("TEMPO", 12, 12, 5);
-    addKnob (cellX (13, 6), params::holdMode, "MODE", tips::holdMode, 2);
+    addKnob (cellX (13, 6), params::holdMode, "MODE", tips::holdMode(), 2);
     group ("HOLD", 13, 13, 6);
 
     refreshValues (true);
@@ -370,7 +371,7 @@ AdvancedTab::AdvancedTab()
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
-    setTooltip (tips::advanced);
+    setTip (*this, tips::advanced());
 }
 
 void AdvancedTab::setOpenState (bool isOpen)

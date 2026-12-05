@@ -111,7 +111,7 @@ PluginEditor::PluginEditor (juce::AudioProcessor& p, std::unique_ptr<EditorContr
     content.addChildComponent (dialog);
     addAndMakeVisible (content);
 
-    tooltips = std::make_unique<juce::TooltipWindow> (&content, 900);
+    tooltips = std::make_unique<TipWindow> (&content, 900);
     tooltips->setOpaque (false);
 
     controller->getPresets().onChange = [this]

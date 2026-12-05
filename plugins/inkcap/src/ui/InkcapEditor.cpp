@@ -67,7 +67,7 @@ InkcapEditor::InkcapEditor (InkcapProcessor& p)
     setResizable (true, false);
     addAndMakeVisible (face);
 
-    tooltips = std::make_unique<juce::TooltipWindow> (&face, 900);
+    tooltips = std::make_unique<myzel::ui::TipWindow> (&face, 900);
     tooltips->setOpaque (false);
 
     auto& display = face.display;

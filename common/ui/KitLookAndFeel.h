@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/Theme.h"
+#include "common/ui/Tip.h"
 
 namespace myzel::ui
 {
@@ -10,6 +11,7 @@ class KitLookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
     KitLookAndFeel();
+    ~KitLookAndFeel() override;
 
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
 
@@ -25,7 +27,7 @@ public:
                                     int& idealWidth, int& idealHeight) override;
     int getPopupMenuBorderSize() override { return 5; }
 
-    // Tooltips
+    // Tooltips: plain text, or a Tip's markup (Tip.h), drawn in sections
     juce::Rectangle<int> getTooltipBounds (const juce::String& tipText, juce::Point<int> screenPos, juce::Rectangle<int> parentArea) override;
     void drawTooltip (juce::Graphics&, const juce::String& text, int width, int height) override;
 
@@ -33,8 +35,14 @@ public:
     void fillTextEditorBackground (juce::Graphics&, int width, int height, juce::TextEditor&) override;
     void drawTextEditorOutline (juce::Graphics&, int width, int height, juce::TextEditor&) override;
 
+    /** A tooltip's laid-out sections; getTooltipBounds and drawTooltip share the last one. */
+    class TipLayout;
+
 private:
+    const TipLayout& tipLayout (const juce::String& text);
+
     juce::SharedResourcePointer<Fonts> fonts;
+    std::unique_ptr<TipLayout> lastTip;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (KitLookAndFeel)
 };

@@ -97,8 +97,14 @@ Mulberry's additions:
 - **Machine keys** are a radio group; a change is one undo step.
 - **Tooltips** say what each control does to the sound, one text per control in both views
   (`Texts.h`); the panel adds where a knob catches (Wobble, Output, Feel, Rate) and Time's drag,
-  the studio typing a time. A machine's says what it sounds like; Param A/B's follow the machine
-  and Ⓜ's the mode (`PanelController::characterDescription`, `modeAmountDescription`).
+  the studio typing a time. A machine key's (and the studio row's) opens with what a machine is,
+  the kind of delay device being modelled, then says what this one sounds like
+  (`machineDescription`). Tooltips follow their meaning whatever changed it (key, automation,
+  preset, undo), set where the views relabel (`updateMeanings`): Param A/B's name the machine's
+  control (`characterDescription`), Ⓜ's its mode's meaning (`modeAmountDescription`, the same
+  texts as the studio's Width, Right and Steps), and Time's the mode (`timeDescription`: in Dual
+  the left echo, in Pattern the pattern length). The studio's mode rows (`modeDescription`) use
+  the studio's names (Right, the Stereo and Time cards).
 - **Key roles** (`common/DESIGN.md`): the machine keys and TAP (an action) are select keys with
   the LED bar; SYNC, HOLD (also momentary), DUCK, WET and the deck's TRAILS are toggle keys, a
   round leaf-green lamp in the bar's place.
@@ -164,7 +170,8 @@ Shared keys (`common/plugin/UiState.h`: scale, view) plus `advancedOpen` (`UiSta
 
 `MulberryUiSnapshot <dir>` renders the scenes into `docs/screenshots/` (panel 01–16, studio
 20–29; 16 and 29 are the Drum with Swell); `--selftest` runs the interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
-detent, machine keys and legends, Sync binding, the Ⓜ knob per mode, Tap, Hold latch and
+detent, machine keys and legends, Sync binding, the Ⓜ knob per mode, tooltips that follow machine
+and mode (by key, automation and preset, in both views), Tap, Hold latch and
 momentary, Pattern step drags, the deck, Bypass, undo, presets and A/B, scale, typed character
 values, the studio view) and the shared editor checks.
 

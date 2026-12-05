@@ -1,0 +1,862 @@
+# Clip: curves, ADAA, oversampling, safety clip
+
+The clip is Galena's whole sound (`PLAN.md`, *Modes*, *Signal flow*, *Latency*, *Gates*): four
+memoryless curves at the oversampled rate, antialiased, resampled, DC-blocked in Warm, then a
+safety clip at the Ceiling. This file is M0's specification of that path: the curves and their
+antiderivatives, which antialiasing runs at which factor and why, the oversampler and its exact
+settings, the latency per Filter, how far the resampled signal overshoots the Ceiling and what the
+safety clip then does, the aliasing that sets the gate, the DC blocker, Delta, Ceiling
+automation, CPU, a survey of open-source clippers, and the changes this asks of `PLAN.md`.
+
+Status: M0 specification. Nothing here is product code. Marks:
+
+- **measured (study)**: run in M0 through the study tool (*Measured in M0: the study*): JUCE 9.0.5's
+  `dsp::Oversampling<float>` (the product's class), the curves in double, the chain in 512-sample
+  blocks unless stated, `-O3 -ffp-contract=off`, x86-64 Linux, 48 kHz unless stated;
+- **derived**: closed form, checked numerically where stated;
+- **Galena's design**: a choice made here where no source decides it;
+- **source**: read in the cited paper, page or file; **not verified**: looked for and not read.
+
+## Summary
+
+| Topic | Recommendation | Key figures (measured unless marked) |
+|---|---|---|
+| Curves | PLAN's, unchanged; its table is right | Soft peak at the Ceiling −1.160 dB, Smooth −1.804 dB, knee ends +3.52 dB, +4.86 dB |
+| Antialiasing | **Off: the bare curve. 2×: first-order ADAA after an 8-tap droop pre-filter C8. 4× and up: second-order ADAA after the 5-tap pre-filter C5** | Off bit-identical when idle; passband ±0.0072 dB (2×), ±0.0019 (4×), ±0.0001 (8×–32×); worst aliasing before the safety clip, Hard, 48 kHz: −35.5 (2×), −80.3 (4×), −101.5 (8×), −114.0 dBc (16×) |
+| Oversampler | **JUCE `dsp::Oversampling<float>`, stages added one by one with Galena's specifications** (not the constructor's) | Linear: ±0.0001 dB to 20 kHz, ≥ 109.3 dB rejection at every factor; Minimum: ≥ 115.2 dB. The constructor's max-quality settings measure ±0.08–0.12 dB and −40.8 dB at 44.1 kHz |
+| Latency | Linear **94** samples at 44.1/48 kHz, 93 at 88.2/96, 91 at 176.4/192; Minimum **7** at every rate | 1.958 ms Linear, 0.146 ms Minimum at 48 kHz |
+| Safety clip | Keep it (Settled 5) but **gate aliasing before it** and report what it adds; the PLAN's "a little aliasing" is not what it measures | Overshoot after ↓OS up to +2.3 dB (Linear) and +4.6 dB (Minimum) on sines, +4.5 / +9.0 dB on white noise; with the clip, Hard at +12 dB measures −20.7 dBc at every factor from 2× (Linear, 48 kHz) |
+| Aliasing gate | Before the safety clip, per mode and factor (*Aliasing*, table) | Hard: Off −6, 2× −26, 4× −67, 8× −95, 16× −111, 32× −108 dBc; the other modes tighter |
+| DC blocker | First-order TPT high-pass at 5 Hz (`myzel::dsp::DcBlocker`), Warm only; a second one on the Delta path | −0.263 dB, +14.0° at 20 Hz; Warm's DC ≤ −34.4 dB re Ceiling on sines; its tilt of clipped bass takes Warm up to +2.54 dB past the Ceiling before the safety clip (20 Hz sine, +24 dB) |
+| Delta | L − y in the oversampled domain (the scheme's own linear part), down-sampled by a resampler of its own, DC-blocked in Warm, plus the safety residue | Exactly 0 below the knee; Output + Delta = L within −133 dB |
+| Ceiling automation | A host-rate multiplicative smoother; its value travels with the audio: to the curve delayed by the up-path, to the safety clip and Auto Gain by the engine delay | Sweep residue peak −19.7 dB re Ceiling aligned, −12.9 unaligned (Hard, 4×, Linear); Auto Gain on the undelayed Ceiling overshoots by up to +2.35 dB (Linear, derived) |
+| CPU (study code, stereo, 48 kHz, Warm) | Re-set the budget: 4× ≤ 1.5 %, 16× ≤ 4.5 % (Linear) | Linear 1.36 % (4×), 4.42 % (16×), 8.60 % (32×); Minimum 0.94, 3.29, 6.26 % |
+
+## Sources
+
+| Source | What the clip takes | Read |
+|---|---|---|
+| J. D. Parker, V. Zavalishin, E. Le Bivic, *Reducing the Aliasing of Nonlinear Waveshaping Using Continuous-Time Convolution*, DAFx-16, 2016 | first-order ADAA; its linear response (x[n] + x[n−1])/2 | per `../../../../basalt/src/dsp/character/NOTES.md` (read in full there in Basalt's M0); not re-read here |
+| S. Bilbao, F. Esqueda, J. D. Parker, V. Välimäki, *Antiderivative Antialiasing for Memoryless Nonlinearities*, IEEE SPL 24(7), 2017 | second-order ADAA in divided-difference form | **not verified** (Basalt's M0 read the abstract only). The formula used below was checked here against direct integration (*Antialiasing*, the self-test) |
+| F. Esqueda, S. Bilbao, V. Välimäki, *Aliasing Reduction in Clipped Signals*, IEEE TSP 64(20), 5255–5267, 2016, doi:10.1109/TSP.2016.2585091 | polyBLAMP: a correction only around the clipping points, linear region untouched, no overshoot beyond the clipping level (per the abstract) | abstract only (search result, 2026-12-04); not implemented here (*Rejected and deferred*) |
+| F. Esqueda, V. Välimäki, S. Bilbao, *Antialiased Soft Clipping Using a Polynomial Approximation of the Integrated Bandlimited Ramp Function*, EUSIPCO 2015 | the soft-clipper counterpart of polyBLAMP | title and record only, **not verified** |
+| JUCE 9.0.5, `modules/juce_dsp/processors/juce_Oversampling.{h,cpp}`, `filter_design/juce_FilterDesign.cpp` | the stage specifications of the constructor, the 16× limit of its assertion, the Thiran integer-latency delay, the FIR coefficients stored as float | read (the CPM cache) |
+| `../../../../umber/src/dsp/chain/SaturatorChain.{h,cpp}` | one engine per factor, crossfades, constant latency by integer pads | read |
+| `../../../../../common/dsp/Oversampler2x.h`, `common/dsp/OpAmpClip.h` | the shared half-band cascades (measured as alternatives), the exact-antiderivative style | read |
+| `../../../../basalt/src/dsp/character/NOTES.md` | second-order ADAA with C5, the ε study, the structure of this file | read; its C5 is reproduced here to all printed digits by an independent fit |
+
+## The curves
+
+**Domain** (`PLAN.md`, *Modes*, Settled 14). With the Ceiling c > 0 the curve acts on
+u = x / c. Each side is a function on a = |u| ≥ 0 with knee start t and knee end e = 2 − t:
+
+```
+g(a) = a                              a ≤ t
+g(a) = a − k (a − t)²,  k = 1/(2(e − t))   t < a < e
+g(a) = 1                              a ≥ e
+```
+
+and y = c · g(|u|) · sign(u). Hard is t = e = 1 (k = 0, no knee segment); Soft t = 0.5, k = 0.5;
+Smooth t = 0.25, k = 1/3; **Warm** uses Soft's side for u ≥ 0 and Smooth's for u < 0.
+
+- **Continuity** (derived, checked on a 10⁻⁴ grid over |u| ≤ 6): g is continuous and C¹ for Soft,
+  Smooth and Warm (slope 1 at t, 0 at e; at 0 Warm's two sides both have slope 1); Hard is C⁰ with
+  a corner at 1. Every curve has |g| ≤ 1 exactly, slope in [0, 1].
+- **PLAN's table is right** (derived; checked):
+
+| Mode | t | t in dB | e | e in dB | g(1) (a peak at the Ceiling) |
+|---|---|---|---|---|---|
+| Hard | 1 | 0 | 1 | 0 | 1 (0 dB) |
+| Soft | 0.5 | −6.021 | 1.5 | +3.522 | 0.875 (−1.160 dB) |
+| Smooth | 0.25 | −12.041 | 1.75 | +4.861 | 0.8125 (−1.804 dB) |
+
+  In general g(1) = 1 − (1 − t)/4. PLAN's "+4.9 dB" is +4.861 dB rounded; nothing to correct.
+- **The linear segment is computed on x, not on u** (Galena's design): y = x when |x| ≤ t·c, never
+  c·(x/c), which is not bit-exact in floating point. This is what makes Off bit-identical below
+  the knee (*Antialiasing*).
+
+### Antiderivatives
+
+First (G = ∫₀ g) and second (G2 = ∫₀ G) antiderivatives per side, a ≥ 0:
+
+```
+segment      G(a)                               G2(a)
+a ≤ t        a²/2                               a³/6
+t < a < e    a²/2 − k (a − t)³/3                a³/6 − k (a − t)⁴/12
+a ≥ e        Ge + (a − e)                       G2e + Ge (a − e) + (a − e)²/2
+             Ge  = e²/2 − k (e − t)³/3
+             G2e = e³/6 − k (e − t)⁴/12
+```
+
+| Mode side | Ge | G for a ≥ e | G2e |
+|---|---|---|---|
+| Hard | 1/2 | a − 1/2 | 1/6 = 0.1666667 |
+| Soft | 23/24 = 0.9583333 | a − 0.5416667 | 0.5208333 |
+| Smooth | 1.15625 | a − 0.59375 | 0.7526042 |
+
+Signed: g odd per side, so for u < 0 with the negative side's constants
+G(u) = G_neg(|u|) and G2(u) = −G2_neg(|u|). G agrees with adaptive quadrature of g to 8.9·10⁻¹⁶ at
+13 points in [−5.3, 4] per mode (`py/curves.py`); G2 is checked through ADAA2 (*Antialiasing*, the self-test).
+
+## Antialiasing
+
+### What the PLAN asked, and the tension
+
+`PLAN.md` asks for first-order ADAA at every factor including Off. First-order ADAA's response to a
+signal that stays in the linear segment is L1 = (x[n] + x[n−1])/2 at the oversampled rate: half an
+oversampled sample of delay and a two-tap low-pass (derived; measured through the chain, `passband`):
+
+| Host rate | Off | 2× | 4× | 8× | 16× | 32× |
+|---|---|---|---|---|---|---|
+| 44.1 kHz, at 20 kHz | −16.74 dB | −2.42 | −0.563 | −0.138 | −0.0345 | −0.0086 |
+| 48 kHz, at 20 kHz | −11.74 dB | −2.01 | −0.474 | −0.117 | −0.0291 | −0.0073 |
+| 96 kHz, at 20 kHz | −2.01 dB | −0.474 | −0.117 | −0.0291 | −0.0073 | (capped) |
+| delay, host samples | 0.5 | 0.25 | 0.125 | 0.0625 | 0.03125 | 0.015625 |
+
+At Off that is −3 dB at fs/4 (11.0 kHz at 44.1, 12.0 at 48), and Off is no longer bit-identical
+(measured: 102 400 of 102 400 idle samples differ). From 2× to 16× it fails the ±0.01 dB passband
+gate; 32× passes (−0.0086 dB at 44.1 kHz).
+
+### Candidates, measured
+
+All at 48 kHz, Hard (the worst mode), sines 1–15 kHz 12 dB over the Ceiling. "Aliasing" is the
+worst non-harmonic energy over the frequencies **before** the safety clip (*Aliasing* for the
+method); "peak" is the largest sample after ↓OS, dB re Ceiling. Off has no resampler, so its column
+does not depend on the filter.
+
+| Scheme | Idle at Off | Passband to 20 kHz (2× / 4× / 16×) | Aliasing Off / 2× / 4× / 8× / 16× / 32× (dBc) | Peak Off / 2× / 4× / 16× |
+|---|---|---|---|---|
+| bare curve, no ADAA | bit-identical | filters only (±0.0001 dB) | −9.0 / −20.9 / −35.6 / −44.7 / −59.9 / −68.3 ¹ | 0 / +2.6 / +2.1 / +2.0 ¹ |
+| (a) first-order ADAA everywhere, droop accepted | broken (−11.74 dB at 20 kHz) | −2.01 / −0.474 / −0.029 dB | −19.7 / −36.5 / −57.5 / −73.1 / −96.8 / −106.1 | 0 / +2.0 / +2.0 / +2.0 |
+| (a′) bare at Off, first-order ADAA after a pre-filter from 2× (C8 at 2×, C6 from 4×, *Pre-filters*) | bit-identical | ±0.0072 / 0.0008 / 0.0001 | −9.0 / −35.5 / −58.0 / −73.1 / −96.7 / −106.2 | 0 / +2.0 / +2.0 / +2.0 |
+| (b) ADAA on the residual r = u − g(u) only, linear part undelayed | bit-identical | filters only | −27.7 / −40.1 / −58.8 / −73.6 / −96.9 / −106.2 | **+10.6 / +7.1 / +4.0 / +2.2** |
+| (b′) the residual averaged over a centred window [n − ½, n + ½] (one sample of delay) | not measured (delayed one sample by design) | filters only | −21.3 / −35.2 / −62.2 / −74.7 / −97.9 / −110.0 ² | **+7.5** / (+4.6 / +4.4 / +4.3 with Minimum filters ²) |
+| (c) bare at Off, first-order ADAA from 2× (no pre-filter) | bit-identical | −2.01 / −0.474 / −0.029 dB | −9.0 / as (a) | as (a) |
+| **(e) recommended: bare at Off, ADAA1 + C8 at 2×, ADAA2 + C5 from 4×** | **bit-identical** | **±0.0072 / 0.0019 / 0.0001** | **−9.0 / −35.5 / −80.3 / −101.5 / −114.0 / −111.8** | 0 / +2.0 / +1.9 / +2.0 |
+| (e′) second-order ADAA everywhere, no pre-filter | broken (−5.95 dBc aliasing figure is mostly droop) | −7.3 dB at 2× (44.1 kHz) | −6.0 / −48.2 / −79.3 / −101.3 / −128.8 / −129.9 ² | — |
+
+¹ ran with a steeper linear-phase variant (stage 1 tw 0.0375, all stages −110 dB); ² with the
+Minimum design at −120 dB, hence the lower floor at 16× and 32×. Every other entry: the
+recommended Linear oversampler. Sources: `out/alias_schemes_hard*.csv` (¹, ²), `out/alias_rec1.csv`
+((a), (a′), (b)), `out/gridA.csv` ((e)), `out/passband.csv`.
+
+Findings:
+
+- **(b) cannot hold the Ceiling.** With the linear part undelayed and the residual half a sample
+  late, the clipped region outputs c·(1 + (u[n] − u[n−1])/2): the overshoot is half a sample's step
+  (derived). Measured after ↓OS it is +10.6 dB at Off and +7.1 dB at 2×; the safety clip then
+  hard-clips it back (aliasing with the clip −10.25 dBc at Off, no better than the bare curve's
+  −9.0). Any "exact linear part + smoothed residual" overshoots by (I − S)x, the part of the input
+  the smoothing S removes (derived), so (b′) only moves the term to second order (+7.5 dB at Off).
+- **(c) fixes idle but leaves 2×–16× outside the passband gate.**
+- **(a′) and (e) need a pre-filter**, and with it the passband gate holds everywhere. Placed
+  **before** the curve, the pre-filter cannot break the Ceiling: the curve is still the last stage
+  before ↓OS (Galena's design; a compensator after the curve, as Basalt's, would ring past it).
+- **Second order wins by 20–28 dB from 4×** at the same filters (Hard 4×: −80.3 against −58.0 dBc;
+  8×: −101.5 against −73.1; Soft 4×: −84.1 against −65.0) for ≈ 0.35 % of a core more at 4×
+  than plain first order (*CPU*). At 2× its droop (−7.3 dB at 20 kHz, 44.1 kHz) is too deep to pre-compensate
+  sensibly (C5 reaches only ±0.18 dB and boosts +16.8 dB near the oversampled Nyquist), so 2× keeps
+  first order.
+- **Off has no good antialiasing under a host-rate guarantee.** Every scheme that smooths at Off
+  either filters the passband (a) or overshoots and is clipped back by the safety clip (b, b′).
+  Off runs the bare curve; its aliasing is what Off costs.
+
+### The recommended scheme
+
+| Factor | Curve | Linear part L (small signals) | Delay of the curve stage |
+|---|---|---|---|
+| Off | bare: y = x below the knee, c·g(x/c) above | x | 0 |
+| 2× | C8, then first-order ADAA | (x̃[n] + x̃[n−1])/2, x̃ = C8 x | 4 oversampled samples (2 host) |
+| 4×, 8×, 16×, 32× | C5, then second-order ADAA | (x̃[n] + x̃[n−1] + x̃[n−2])/3, x̃ = C5 x | 3 oversampled samples (3/M host) |
+
+**First order** (Parker et al.), on the normalised path between the previous and the current
+pre-filtered sample, both normalised by the **current** Ceiling c[n]: a = x̃[n−1]/c[n],
+b = x̃[n]/c[n],
+
+```
+A1(a, b) = (G(b) − G(a)) / (b − a)                      the mean of g over [a, b]
+y[n] = c[n] · clamp (A1, −1, 1)
+```
+
+evaluated by segment so that only pairs straddling a segment boundary divide:
+
+- both in the linear segment: y = (x̃[n−1] + x̃[n])/2, computed on the un-normalised samples, the
+  same expression as L (so Delta is exactly 0, *Delta*);
+- both in one knee: A1 = (a + b)/2 − k ((a−t)² + (a−t)(b−t) + (b−t)²)/3 (for the negative knee,
+  with a, b → −a, −b: (a + b)/2 + k ((−a−t)² + (−a−t)(−b−t) + (−b−t)²)/3), no division;
+- both clipped on one side: ±1;
+- otherwise the quotient; if |b − a| < ε1 = 10⁻⁶, g((a + b)/2).
+
+**Second order**, twice the second divided difference of G2 over a = x̃[n−2]/c[n], b = x̃[n−1]/c[n],
+d = x̃[n]/c[n] (Basalt's form, `../../../../basalt/src/dsp/character/NOTES.md`, *Antialiasing*):
+
+```
+D(p, q) = (G2(p) − G2(q)) / (p − q)        (|p − q| < ε2: G((p + q)/2))
+A2      = 2 (D(d, b) − D(b, a)) / (d − a)
+if |d − a| < ε2:  m = (d + a)/2, δ = m − b,  A2 = (2/δ) (G(m) + (G2(b) − G2(m))/δ)   (|δ| < ε2: g((m + b)/2))
+y[n]    = c[n] · clamp (A2, −1, 1)
+```
+
+with the shortcuts: all three in the linear segment, y = (x̃[n] + x̃[n−1] + x̃[n−2])/3 on the
+un-normalised samples; all three clipped on one side, ±1. ε2 = 10⁻⁵ (Galena's design, double).
+
+**Ill-conditioning** (measured): the shortcuts leave a division only for samples that straddle a
+segment boundary. **Self-test** (study `selftest`), per mode, points uniform in [−3, 3]: A1
+against a 4000-point midpoint rule for the mean of g over [a, b], on 4000 pairs, a quarter of them
+with |b − a| ≤ 10⁻⁷; A2 against a 1500 × 1500 midpoint rule for the simplex average (below, in
+the coordinates λ₁ = s, λ₀ = (1 − s)w with density 2(1 − s)), on 1200 triples, 1000 of them with
+|d − a| ≤ 10⁻⁷ (the fallback). **Max error 4.0·10⁻⁸ (A1), 1.8·10⁻⁷ (A2 general), 3.3·10⁻⁷ (A2
+fallback)**, the quadratures' own resolution on those points. Against an exact reference the
+algorithm's own error is larger where samples sit next to a segment boundary (study `adaa2dump`,
+`py/adaa2_exact.py`: the double A2 with ε2 = 10⁻⁵ and the clamp against 2·G2[d, b, a] in mpmath at
+60 digits, 10 000 triples per mode and kind; near-boundary triples lie within 10⁻⁹ … 10⁻² of ±t or
+±e with spacings in the same range, the fallback kind with |d − a| in 10⁻¹² … 10⁻⁵): **max 4.4·10⁻⁶ (Smooth, near −e), 2.6·10⁻⁶ (Soft),
+3.4·10⁻⁶ (Warm), 1.9·10⁻⁶ (Hard)**; uniform triples in [−3, 3] stay ≤ 5.3·10⁻¹². It comes from
+rounding in the quotients at spacings just above ε2 (≈ ε_mach·|G2|/ε2²) and from the midpoint
+substitutes below it: about −107 dB re c on isolated samples, harmless for sound. M1's self-test
+compares against an exact reference with a tolerance of 10⁻⁵ and samples near t, e and ±1 with
+small spacings. No aliasing floor above the filters' stop band (−109.5 dB) appeared at any factor
+(*Aliasing*).
+
+**Bound by the Ceiling** (derived): A1 is the mean of g over an interval, and A2 equals the mean of
+g over the 2-simplex {λ₀d + λ₁b + λ₂a, λ ≥ 0, Σλ = 1} with uniform weight (Hermite–Genocchi:
+2·G2[d, b, a] = 2∫_Δ g(Σλᵢxᵢ) dλ, |Δ| = ½). Both are averages of values in [−1, 1], so
+|A1|, |A2| ≤ 1 in exact arithmetic and |y[n]| ≤ c[n]. The clamp removes rounding (an ulp or two in
+the knee shortcut; up to ≈ 10⁻⁷ in an ill-conditioned quotient). The pre-filter acts before the
+curve, so it changes what reaches the curve, never the bound.
+
+**A moving Ceiling** (Galena's design): every sample's average is taken of the **current** curve
+c[n]·g(·/c[n]) along the straight path between the stored un-normalised samples, each
+normalised by c[n]. The output is then bounded by c[n] whatever the Ceiling did, the stored state
+is the input only (no normalised history to rescale), and the linear-segment shortcut does not
+depend on c at all. The alternative (normalising each sample by its own c) also stays bounded, but
+averages two different curves.
+
+**Mode switch:** both curves read the same pre-filtered history x̃, so the incoming curve's ADAA
+needs no warm-up; the 20 ms crossfade of two values each bounded by c[n] is bounded by c[n].
+
+### Pre-filters
+
+Symmetric FIRs before the curve, at the oversampled rate, fitted minimax on |20 log₁₀ |L·C||
+over 0–20 kHz at 44.1 kHz·M (the narrowest case), sum of taps 1 (`py/precomp.py`). Even length
+for first order and odd for second, so L·C has an integer delay.
+
+```
+C8 (2×, first order)  = [ −0.021214722181, 0.121289615333, −0.366438455397, 0.766363562246,
+                          0.766363562246, −0.366438455397, 0.121289615333, −0.021214722181 ]
+C5 (second order)  4× = [ 0.14143573309, −0.894271950347, 2.505672434514, −0.894271950347, 0.14143573309 ]
+                   8× = [ 0.117890630443, −0.804629079507, 2.373476898128, −0.804629079507, 0.117890630443 ]
+                  16× = [ 0.11276120224, −0.784361939001, 2.343201473521, −0.784361939001, 0.11276120224 ]
+                  32× = [ 0.111520909194, −0.779415964561, 2.335790110735, −0.779415964561, 0.111520909194 ]
+```
+
+| Pre-filter | L·C flat to 20 kHz (44.1 / 48 / 96 kHz) | max |C| | Σ|c| |
+|---|---|---|---|
+| C8 at 2× | ±0.00717 / 0.00717 / 0.00717 dB | +4.08 dB at 0.333·M·fs | 2.55 |
+| C6 at 4× (first order, scheme (a′) only) | ±0.00072 dB | +2.16 dB at 0.277·M·fs | 1.94 |
+| C5 at 4× | ±0.00181 dB | +13.2 dB at the oversampled Nyquist | 4.58 |
+| C5 at 8× / 16× / 32× | ±0.000026 / < 10⁻⁶ / < 10⁻⁶ dB | +12.5 / +12.3 / +12.3 dB | 4.2 / 4.1 / 4.1 |
+
+The 4× C5 is Basalt's to all printed digits (an independent fit). Shorter fits fall short:
+C4 (first order) ±0.024 dB at 4×, C6 at 2× ±0.054 dB, C3 (second order) at 4× ±0.045 dB.
+(a′)'s C6 for 8×, 16×, 32× is in `py/precomp.py`'s output; (e) does not use it.
+C5's +13 dB lift near the oversampled Nyquist meets only the up-sampler's stop band (≤ −109 dB),
+so it lifts images to about −96 dB before the curve. **An input just under the knee can touch it
+after C** (C's gain below 20 kHz at 44.1 kHz reaches +2.41 dB for C8 at 2× and +1.53 dB for C5
+at 4×, computed; Σ|c| bounds a pathological sample peak): "idle" means nothing reaches the knee **after the pre-filter**; the gates use a small
+signal (*Gates*).
+
+**The pre-filter changes where high frequencies clip.** The curve sees C·x, so a component at f
+reaches the knee (in Hard, the Ceiling) at c/|C(f)|, not at c (derived; |C(f)| from the taps,
+`py/cgain.py`). Hard's clip onset in dB re Ceiling:
+
+| Pre-filter, rate | 5 kHz | 10 kHz | 12 kHz | 15 kHz | 18 kHz | 20 kHz |
+|---|---|---|---|---|---|---|
+| C8 at 2×, 44.1 kHz | −0.14 | −0.56 | −0.81 | −1.30 | −1.93 | −2.41 |
+| C8 at 2×, 48 kHz | −0.12 | −0.48 | −0.68 | −1.08 | −1.61 | −2.02 |
+| C5 at 4×, 44.1 kHz | −0.09 | −0.37 | −0.54 | −0.85 | −1.24 | −1.53 |
+| C5 at 4×, 48 kHz | −0.08 | −0.31 | −0.45 | −0.71 | −1.04 | −1.29 |
+| C5 at 8× / 16×, 44.1 kHz | −0.02 / −0.01 | −0.09 / −0.02 | −0.13 / −0.03 | −0.21 / −0.05 | −0.30 / −0.07 | −0.37 / −0.09 |
+
+So at 2× and 4× Hard is no longer clean right up to the Ceiling above about 10 kHz, and the onset
+of high content differs between Live 4× and Render 16× by up to 1.4 dB at 20 kHz (44.1 kHz). The
+Ceiling itself is untouched: the curve is still bounded by c.
+
+### Rejected and deferred
+
+- (a), (b), (b′), (c): measured above.
+- **polyBLAMP** (Esqueda et al. 2016) corrects only the samples around each clipping point, keeps
+  the linear region exact (so Off could stay idle-identical with a one- or two-sample delay) and is
+  stated not to overshoot the clipping level. It needs each crossing's fractional position and
+  slope, covers the hard corner only, and the soft knees (C¹, a jump in g″ at t and e) need the
+  integrated BLAMP of the EUSIPCO 2015 paper. **Not implemented, not measured**; the one candidate
+  left for antialiasing at Off, for 1.1.
+- **Higher than second order** (and IIR kernels): not tried; at 16× second order already sits at
+  the filters' floor.
+
+## Oversampling
+
+### JUCE's constructor falls short
+
+`dsp::Oversampling (channels, factorLog2, type, isMaxQuality = true)` builds stage n (0 = host
+↔ 2×) with transition 0.10·(½ at n = 0) up, 0.12·(½ at n = 0) down, and stop bands of
+**−90 + 10n dB up and −75 + 10n dB down** (`juce_Oversampling.cpp`): the inner stages get
+*weaker*, −45 dB on the way down at 16×. JUCE's half-band design passes to (0.5 − tw) of the stage's
+input rate, so the first stage passes to 0.45·fs up and 0.44·fs down: at 44.1 kHz, 20 kHz lies in
+its transition band. The study's 32× column extends the formula to a fifth stage by hand.
+Measured (study, `filters`: impulse responses through up and down; "rejection" is the worst
+response at any oversampled frequency that lands in 0–20 kHz, |F − k·fs| ≤ 20 kHz, k ≥ 1):
+
+| Filter (JUCE constructor, max quality) | Rate | 2× | 4× | 8× | 16× | 32× |
+|---|---|---|---|---|---|---|
+| FIR: passband deviation to 20 kHz | 44.1 kHz | 0.082 dB | 0.083 | 0.088 | 0.094 | 0.117 |
+| FIR: passband deviation | 48 kHz | 0.0016 | 0.0045 | 0.0088 | **0.042** | **0.060** |
+| FIR: alias rejection | 44.1 / 48 kHz | −40.8 / −75.6 dB | −40.8 / −71.2 | −40.8 / −64.1 | −40.8 / −49.6 | −40.8 / −55.4 |
+| FIR: image rejection | 48 kHz | −92.6 | −83.0 | −77.2 | −65.4 | −53.6 |
+| FIR: latency (host samples) | any | 49 | 59.5 | 64.25 | 66.125 | 66.875 |
+| IIR: alias rejection | 44.1 / 48 kHz | −51.5 / −85.3 | −51.5 / −76.1 | −51.5 / −57.8 | −51.5 / −57.9 | −49.9 / −50.6 |
+| IIR: low-frequency group delay | any | 3.137 | 4.433 | 4.951 | 5.211 | 5.308 |
+
+`isMaxQuality = false` is worse again (FIR −25.4 dB rejection at 44.1 kHz). The constructor also
+**asserts `isPositiveAndBelow (newFactor, 5)`** (16× at most), so 32× must be built stage by stage. `setUsingIntegerLatency (true)`
+adds a Thiran all-pass: measured on the FIR cascade it bends the phase by 15–76° near 20 kHz
+(64.97° at 4×, 48 kHz), so it is **not linear phase**; Galena keeps it off and pads itself.
+
+### The recommended oversampler
+
+`juce::dsp::Oversampling<float>` built with the default constructor, `clearOversamplingStages()`,
+then one `addOversamplingStage (type, twUp, dbUp, twDown, dbDown)` per stage, the same up and down:
+
+| Filter | Stage 1 (host ↔ 2×) | Stage n = 2 … 5 |
+|---|---|---|
+| **Linear** (`filterHalfBandFIREquiripple`) | tw 0.045, −110 dB | tw 0.25, −110 dB |
+| **Minimum** (`filterHalfBandPolyphaseIIR`) | tw 0.045, −110 dB | tw 0.9·(0.5 − 0.4535/2ⁿ⁻¹): 0.245925, 0.3479625, 0.39898125, 0.424490625; −110 dB |
+
+tw 0.045 puts stage 1's pass edge at 0.455·fs (20.07 kHz at 44.1 kHz) and its stop edge at
+0.545·fs, which folds to 20.07 kHz: nothing that lands under 20 kHz sits in the transition. An
+inner stage only has to pass what stage 1 passes (0.4535·fs), so its transition may widen to
+0.5 − 0.4535/2ⁿ⁻¹ (in JUCE's normalisation at that stage).
+
+Measured (study, `filters`, 44.1/48/96 kHz; identical at all three rates unless shown):
+
+| | 2× | 4× | 8× | 16× | 32× |
+|---|---|---|---|---|---|
+| **Linear**: delay (host samples, all frequencies) | 79 | 86.5 | 90.25 | 92.125 | 93.0625 |
+| Linear: passband deviation to 20 kHz | 0.00006 dB | 0.00009 | 0.00009 | 0.00009 | 0.00009 |
+| Linear: image / alias rejection (96 kHz: −110.2 from 4×) | −109.5 dB | −109.3 / −109.4 (44.1 kHz) | −109.5 | −109.5 | −109.5 |
+| Linear: L1 norm of the decimator (pre-clip peak bound) | +5.75 dB | +6.62 | +6.81 | +6.86 | +6.87 |
+| **Minimum**: group delay at 100 Hz / 20 kHz, 48 kHz | 4.087 / 13.00 | 5.438 / 14.59 | 5.988 / 15.17 | 6.267 / 15.45 | 6.367 / 15.55 |
+| Minimum: passband deviation | < 0.000005 dB | < 0.000005 | < 0.000005 | < 0.000005 | < 0.000005 |
+| Minimum: worst image / alias rejection | −115.5 dB | −115.2 | −115.2 | −115.2 | −115.2 |
+| Minimum: L1 norm of the decimator (pre-clip peak bound) | +11.74 dB | +11.92 | +11.94 | +11.95 | +11.95 |
+
+Inner FIR widths, measured at 44.1 kHz: fixed tw 0.10 / 0.15 / 0.20 / 0.25 give 113.69 / 102.44 /
+96.81 / 93.06 samples at 32×, all at −109.5 dB; tw 0.3 breaks JUCE's FIR design (−70.7 dB, ±0.005
+dB passband), and so does the rate-scaled width of the Minimum row (0.9·…: −84.3 dB at 16×). tw
+0.25 is the widest that met its specification. At −100 dB on every stage Linear costs 73 / 79.5 /
+82.75 / 84.375 / 85.1875 samples (T = 86) but rejects only −95.6 dB; at −120 dB stage 1 alone
+costs 87 samples. −110 dB keeps the resampler under the 16× curve aliasing (≈ −114 dBc).
+JUCE stores FIR taps as float, which plausibly sets the floor near the measured −109.5 dB (not
+checked against a double build).
+
+`common/dsp/Oversampler2x.h` was measured as the alternative (`LinearPhaseHalfBand<34, 6, 4, 3>`
+and `HalfBandPair<8>(0.04), <4>(0.22), <2>(0.3)`, per sample in double): Linear 68.5 / 74.75 /
+76.875 / 77.69 / 78.09 samples, rejection −92.5 … −104.2 dB (44.1 / 48 kHz); Minimum −99.3 dB to 4× but −72.8 dB
+from 8× with the light inner pairs (cascades beyond 8× do not exist there; built for the study).
+CPU 1.03 % at 4× Linear against JUCE's 0.63 %. **No shared-code change is needed**: JUCE with
+these stage settings meets every figure, so PLAN's fallback to `common/dsp` is not taken.
+
+**Rates and the cap** (Settled 27): 32× runs at 44.1 and 48 kHz (1.411 and 1.536 MHz), 16× at 88.2
+and 96, 8× at 176.4 and 192. The stage designs are normalised, so their delays in host samples are
+the same at every rate (measured identical at 44.1, 48 and 96 kHz).
+
+## Latency
+
+Every engine's small-signal path is the resampler plus the curve stage's linear part (*The
+recommended scheme*). Measured through the chain below the knee (`passband`, 44.1/48/96 kHz,
+identical):
+
+| Engine delay D(M), host samples | Off | 2× | 4× | 8× | 16× | 32× |
+|---|---|---|---|---|---|---|
+| Linear | 0 | 81 (79 + 2) | 87.25 (86.5 + 0.75) | 90.625 | 92.3125 | 93.15625 |
+| Minimum, group delay at 100 Hz | 0 | 6.087 | 6.188 | 6.363 | 6.454 | 6.461 |
+
+**Reported latency T = ⌈max D(M)⌉ over the factors the rate allows** (Galena's design), the same
+for Live and Render:
+
+| Host rate | Linear: T, ms | Minimum: T, ms |
+|---|---|---|
+| 44.1 kHz | 94, 2.132 ms | 7, 0.159 ms |
+| 48 kHz | 94, 1.958 ms | 7, 0.146 ms |
+| 88.2 kHz | 93, 1.054 ms | 7, 0.079 ms |
+| 96 kHz | 93, 0.969 ms | 7, 0.073 ms |
+| 176.4 / 192 kHz | 91, 0.516 / 0.474 ms (computed from the 8× delay; not run at those rates) | 7 (computed) |
+
+**Pads.** Every D(M) of the Linear chain is a multiple of 1/M (measured above), so T − D(M) is an
+exact delay of an integer number of oversampled samples (Galena's design): at 44.1/48 kHz the pad is
+94 host samples at Off, 13 at 2×, and **27 oversampled samples** at 4×, 8×, 16× and 32× (6.75,
+3.375, 1.6875, 0.84375 host samples). Place it before the curve (linear, so the bound is
+untouched) or split it into a host-rate part and an oversampled remainder. Then every Linear engine
+is the same pure delay of T to within its passband ripple, so a factor crossfade cannot comb, and
+Off at idle is the input delayed by T, bit for bit. Umber pads at the host rate only because its
+JUCE latencies are integers; Galena's are not.
+
+Minimum's delay is not constant over frequency. Pad each engine by round((7 − D(M))·M)
+oversampled samples: 2, 3, 5, 9, 17 at 2×…32×, leaving the low-frequency delay within 0.087
+samples of 7 (2×; ≤ 0.017 from 8×). At 20 kHz their group delays still differ, 15.00 (2×) to
+15.64 (32×) samples before the pads at 48 kHz (whole chain, `passband`), 15.91 to 16.18 after:
+how far a factor crossfade dips near 20 kHz with Minimum was **not measured** (M1's clicks
+gate). PLAN's "rounded, remainder not reported" would report 6 and run 0.46 samples late; ⌈⌉ with
+pads reports what Off delivers.
+
+**Bypass**: the dry path is the input delayed by the integer T (one delay line per channel), the
+crossfade as Umber's. Off is that same delay plus the curve, so below the knee Bypass and Off
+cross-fade between identical samples.
+
+**Filter change** reports a new T (Linear 94 ↔ Minimum 7 at 48 kHz) with PLAN's fade-out, switch,
+fade-in.
+
+## Overshoot after down-sampling, and the safety clip
+
+The curve is bounded by c in the oversampled domain; the down-sampler is a linear filter, so its
+output is bounded by c·Σ|h|, h the decimator's equivalent impulse response normalised to unity DC
+gain, and exceeds c by at most c·(Σ|h| − 1) (derived). Two quantities follow, per factor and
+filter: **the pre-clip peak** is bounded by 20·log₁₀ Σ|h| re Ceiling, and **the safety-clip
+residue** (what it removes, pre − post) by 20·log₁₀ (Σ|h| − 1). In Warm the 5 Hz blocker follows
+the decimator, so the bound is the L1 norm K of the two in series (decimator, then the blocker at
+the host rate; study `l1warm`, `out/l1warm.csv`; at Off the blocker alone, Σ|h| = 1.9993). The
+decimator's figures are the same at every rate; Warm's are at 48 kHz (44.1 kHz within 0.01 dB,
+96 kHz up to 0.08 dB higher: Minimum 16× +13.83 / +11.86):
+
+| Bound, dB re Ceiling | Off | 2× | 4× | 8× | 16× | 32× |
+|---|---|---|---|---|---|---|
+| Linear: pre-clip peak / residue | 0 / none | +5.75 / −0.56 | +6.62 / +1.15 | +6.81 / +1.52 | +6.86 / +1.61 | +6.87 / +1.63 |
+| Minimum: pre-clip peak / residue | 0 / none | +11.74 / +9.14 | +11.92 / +9.38 | +11.94 / +9.41 | +11.95 / +9.42 | +11.95 / +9.42 |
+| Warm, Linear: pre-clip peak / residue | +6.02 / −0.01 | +9.33 / +5.70 | +9.90 / +6.55 | +10.03 / +6.75 | +10.06 / +6.79 | +10.07 / +6.80 |
+| Warm, Minimum: pre-clip peak / residue | +6.02 / −0.01 | +13.63 / +11.61 | +13.75 / +11.76 | +13.77 / +11.78 | +13.77 / +11.78 | +13.77 / +11.78 |
+
+These are hard bounds, reached only by a pathological input; the measured figures below sit well
+under them.
+
+Measured: the largest sample before the safety clip, dB re Ceiling, Ceiling −6 dBFS, mono, 1 s
+per signal with the first 0.4 s skipped; sines 1–15 kHz in 1 kHz steps, naive host-rate squares at 100 Hz,
+1 kHz, 3 kHz, uniform white noise, each with its peak at +6, +12 and +24 dB over the Ceiling; the
+worst of the three levels (`overshoot`, `out/gridC.csv`):
+
+| Filter, rate | Signal | Off | 2× | 4× | 8× | 16× | 32× |
+|---|---|---|---|---|---|---|---|
+| Linear, 44.1 kHz | sines / squares / noise | 0.00 / 0.00 / 0.00 | 2.28 / 0.36 / 3.87 | 2.03 / 1.38 / 3.99 | 2.08 / 1.74 / 4.53 | 2.09 / 1.62 / 4.26 | 2.09 / 1.07 / 4.29 |
+| Linear, 48 kHz | | 0.00 / 0.00 / 0.00 | 2.24 / 0.35 / 3.87 | 2.00 / 1.30 / 3.99 | 2.07 / 1.59 / 4.53 | 2.09 / 1.52 / 4.26 | 2.09 / 1.00 / 4.29 |
+| Linear, 96 kHz | | 0.00 / 0.00 / 0.00 | 1.48 / 0.29 / 4.11 | 1.50 / 1.09 / 3.89 | 1.55 / 1.38 / 4.38 | 1.56 / 1.28 / 4.30 | — |
+| Minimum, 44.1 kHz | | 0.00 / 0.00 / 0.00 | 4.11 / 2.40 / 8.00 | 4.22 / 2.62 / 8.33 | 4.30 / 3.51 / 8.94 | 4.32 / 3.77 / 8.97 | 4.32 / 3.78 / 8.98 |
+| Minimum, 48 kHz | | 0.00 / 0.00 / 0.00 | 4.46 / 2.42 / 8.52 | 4.46 / 3.04 / 8.33 | 4.51 / 3.79 / 8.94 | 4.57 / 3.98 / 8.97 | 4.57 / 3.99 / 8.98 |
+| Minimum, 96 kHz | | 0.00 / 0.00 / 0.00 | 4.46 / 1.97 / 8.75 | 4.46 / 2.28 / 8.97 | 4.51 / 3.00 / 8.81 | 4.57 / 3.22 / 8.99 | — |
+
+These are Hard; Soft and Smooth are within 0.03 dB of it at every entry (at +24 dB every mode is
+nearly square). Warm adds its DC blocker's tilt: squares +0.1 … +0.6 dB, noise up to +0.15 dB,
+and at Off 0.11 / 0.67 / 0.44 dB where the other modes read 0; on low frequencies far more, up to
++2.54 dB on a 20 Hz sine and +2.76 dB on low-passed noise (*DC blocker*). The
+largest figures come from the highest level; at 1 kHz the Linear overshoot is 0.054 / 0.090 / 0.75
+dB (4×, +6 / +12 / +24 dB), Minimum 0.25 / 0.69 / 2.53 dB. Pink noise (Kellet's filter on uniform
+noise, then two first-order 20 Hz high-passes; peaks +11.6 / +17.6 / +29.6 dB over the Ceiling; 48
+kHz, 4× and 16×, every mode): Linear 1.79–4.63 dB, Minimum 5.16–8.09 dB (`out/gridC_pink.csv`).
+
+- **Why sines reach +2 dB:** a sine above 6.7 kHz clipped to a near-square keeps only its
+  fundamental under 20 kHz after ↓OS, a sine of 4/π times the Ceiling (+2.1 dB); the 2.24–2.28 dB
+  at 2× is the 20–24 kHz transition adding a little. Minimum phase misaligns the harmonics that
+  remain below 20 kHz (fundamentals under 6.7 kHz) and reaches 4.1–4.6 dB on sines. **PLAN's "typically 0.1–1 dB" holds only for low
+  fundamentals at moderate drive.**
+- **What the safety clip removes** (noise, 48 kHz, Linear 4×, +6 / +12 / +24 dB): peak −8.1 /
+  −5.5 / −4.7 dB re Ceiling, RMS −23.3 / −20.2 / −19.0 dB; Minimum: peak +3.1 / +3.7 / +4.1 dB, RMS
+  −16.2 / −13.4 / −12.2 dB. Per mode, factor and filter in `out/gridC.csv`.
+
+### What the safety clip does to aliasing
+
+The safety clip is a hard clip at the host rate, so whatever it removes aliases like an
+un-oversampled clipper. Measured with the aliasing method (*Aliasing*), Hard, +12 dB, Linear,
+48 kHz, non-harmonic energy **before / after** the safety clip:
+
+| Fundamental | 1 kHz | 3 kHz | 5 kHz | 7 kHz | 9 kHz | 11 kHz | 13 kHz | 15 kHz |
+|---|---|---|---|---|---|---|---|---|
+| 4× | −117 / −56 | −104 / −39 | −100 / −31 | −96 / −25 | −87 / −29 | −81 / −21 | −83 / −21 | −81 / −22 |
+| 16× | −139 / −55 | −145 / −38 | −124 / −30 | −120 / −25 | −139 / −29 | −117 / −21 | −115 / −21 | −133 / −21 |
+| Soft 4× | −143 / −75 | −126 / −41 | −114 / −31 | −113 / −26 | −103 / −29 | −88 / −21 | −89 / −21 | −84 / −22 |
+
+**After the safety clip every factor from 2× measures about the same, worst −20.7 to −21.5 dBc
+(Linear) and −17.4 to −18.4 dBc (Minimum, worst at fundamentals whose harmonics overshoot most),
+for every mode, at 44.1 and 48 kHz; at 96 kHz −30.2 to −32.4 (Linear) and −25.1 to −27.0 dBc
+(Minimum)** (`out/gridA.csv`). Above 9 kHz (no harmonic left under 20 kHz) both filters give the
+same figures, before and after the clip. On high, heavily clipped content the safety clip,
+not the oversampling, sets the aliasing. This contradicts PLAN's "adding a little aliasing on the
+residue only" and is the main finding of this study (*Proposed changes*, 1).
+
+A look-ahead safety limiter was measured as the alternative that keeps the exact sample-peak
+guarantee (gain = the minimum over H samples of min(1, c/|v|), then two box filters with spans
+B1 + B2 − 1 = H, applied to v delayed by H − 1; Galena's design for the study; 48 kHz, Linear,
+fundamentals 1–15 kHz in 2 kHz steps; `out/alias_lim*.csv`, `out/alias_safety1.csv`): worst after
+it over 4× and 16×, Hard / Soft: **H = 8: −38.7 / −39.5 dBc; H = 32 (0.67 ms): −39.2 / −42.6;
+H = 128: −42.0 / −46.8; H = 480 (10 ms): −58.9 / −59.2**, against −20.7 / −20.8 with the clip.
+Better by 18–38 dB, never near the pre-clip figures: the gain the limiter must apply on a high
+sine depends on where its peaks fall between samples, which modulates it (an explanation, not
+measured separately). It costs H − 1 samples of latency and is a limiter (gain riding) on
+programme.
+
+## Aliasing
+
+**Method** (for `GalenaMeasure`): Ceiling −6 dBFS (c = 0.5); a sine of amplitude 4c (+12.04 dB
+over the Ceiling) on bin k of N = 16384 at the host rate, k the odd integer nearest to f·N/fs, so
+the run is periodic in N and every alias lands on its own bin; f from 1 to 15 kHz in 500 Hz steps;
+processed in 512-sample blocks from reset for (P + 1)·N samples, P = 1 (P = 3 in Warm, so the 5 Hz
+blocker has settled: its initial transient is e^−21 down after 0.68 s), the last N analysed by an
+unwindowed FFT. Harmonic bins h·k ≤ N/2 (h ≥ 1) are excluded; **non-harmonic energy** is the sum
+of |X[b]|² over the remaining bins b in ⌈20·N/fs⌉ … ⌊20000·N/fs⌋ (DC excluded), in dB re
+|X[k]|². The worst single bin is reported too. The figures below are **before the safety clip**
+(after ↓OS and the DC blocker); after it, *What the safety clip does to aliasing*.
+
+Worst over 1–15 kHz, recommended scheme, Linear (`out/gridA.csv`; Minimum is identical up to 4×
+and 0–4.5 dB lower from 8×, where its deeper stop band shows):
+
+| Rate | Mode | Off | 2× | 4× | 8× | 16× | 32× |
+|---|---|---|---|---|---|---|---|
+| 44.1 kHz | Hard | −9.0 | −29.3 | −70.6 | −98.4 | −114.0 | −111.9 |
+| | Soft | −9.4 | −30.0 | −74.1 | −112.5 | −114.3 | −112.0 |
+| | Smooth | −9.8 | −30.9 | −79.6 | −110.7 | −114.5 | −112.2 |
+| | Warm | −9.6 | −30.4 | −76.2 | −112.5 | −114.4 | −112.1 |
+| 48 kHz | Hard | −9.0 | −35.5 | −80.3 | −101.5 | −114.0 | −111.8 |
+| | Soft | −9.4 | −36.8 | −84.1 | −113.7 | −114.3 | −111.9 |
+| | Smooth | −9.8 | −38.3 | −88.9 | −113.4 | −114.5 | −112.1 |
+| | Warm | −9.6 | −37.6 | −83.5 | −113.5 | −114.4 | −112.0 |
+| 96 kHz | Hard | −20.9 | −58.0 | −101.4 | −120.3 | −121.0 | — |
+| | Soft | −22.3 | −65.0 | −115.8 | −122.3 | −122.0 | — |
+| | Smooth | −24.1 | −77.8 | −117.6 | −123.3 | −123.3 | — |
+| | Warm | −23.1 | −65.5 | −117.3 | −122.8 | −122.6 | — |
+
+Hard is the worst mode everywhere, as PLAN assumed. At 44.1 kHz 4× the worst fundamental is
+15.0 kHz (−70.6; −71.9 at 14.5 kHz; ≤ −79.0 below 14.2 kHz). From 16× the Linear figure is
+the resampler's floor (−109.5 dB stop band), not the curve: 32× reads 2 dB *higher* than 16×.
+
+**Proposed gate limits** (before the safety clip, per mode and factor, every rate and filter: each
+mode's measured worst over 44.1, 48 and 96 kHz and both filters, `out/gridA.csv`, plus 3 dB,
+rounded up to the whole dB):
+
+| Mode | Off | 2× | 4× | 8× | 16× | 32× |
+|---|---|---|---|---|---|---|
+| Hard (worst measured) | −6 (−9.03) | −26 (−29.32) | −67 (−70.64) | −95 (−98.42) | −111 (−114.04) | −108 (−111.76) |
+| Soft | −6 (−9.37) | −27 (−30.00) | −71 (−74.10) | −109 (−112.45) | −111 (−114.29) | −108 (−111.92) |
+| Smooth | −6 (−9.77) | −27 (−30.91) | −76 (−79.61) | −107 (−110.73) | −111 (−114.52) | −109 (−112.12) |
+| Warm | −6 (−9.57) | −27 (−30.44) | −73 (−76.23) | −109 (−112.54) | −111 (−114.40) | −109 (−112.01) |
+
+Per mode, so a regression of the antialiasing in Soft, Smooth or Warm is caught too (one set of
+Hard limits would leave those modes 7–13 dB of slack at 4×: Soft −74.1, Smooth −79.6 against −67). The 16× and 32× entries, and Soft,
+Smooth and Warm from 8×, sit on the resampler's stop band (−109.5 dB), not on the curve: if M1's
+resampler differs from the study's, they move with it. The method's 500 Hz grid can miss a worse
+fundamental between its steps: a 100 Hz grid from 13 to 16 kHz at 44.1 kHz, 4×, Linear
+(`out/alias_fine_44_4.csv`) finds every mode's worst at 15.1 kHz, Hard −70.51, Soft −74.00, Smooth
+−79.56, Warm −76.19 dBc, within 0.13 dB of the 500 Hz grid's worst and inside the limits above.
+
+PLAN's planning targets: −70 dBc at 4× passes at 44.1 kHz, but only by 0.6 dB (−70.64; 0.5 dB on
+the finer grid), too thin to gate on, and by 10 dB at 48 kHz; −90 dBc at 16× is 24 dB slack. These
+limits are regression guards at the measured level, not audibility claims: whether −67 dBc at
+15 kHz is audible was not assessed (no ANMR, as Basalt's, was computed). A gate after the safety
+clip can only pin today's figures (−20.7 dBc Hard, Linear; per frequency in `out/gridA.csv`):
+propose it as a reported figure, not a limit, unless *Proposed changes* 1 is decided otherwise.
+
+## DC blocker
+
+Warm only (Settled 26), after ↓OS and before the safety clip (Settled 19):
+`myzel::dsp::DcBlocker` (`common/dsp/Filters.h`), a first-order TPT high-pass, 5 Hz (Galena's
+design: the baseline, kept). Computed (`py/dc.py`, 48 kHz):
+
+| High-pass | 10 Hz | 20 Hz | 50 Hz | Step response to −60 dB |
+|---|---|---|---|---|
+| **1st order, 5 Hz** | −0.969 dB, +26.6° | **−0.263 dB, +14.0°** | −0.043 dB, +5.7° | 220 ms, no undershoot |
+| 1st order, 3 Hz | −0.374, +16.7° | −0.097, +8.5° | −0.016, +3.4° | 366 ms |
+| 2nd-order Butterworth, 5 Hz | −0.263, +43.3° | −0.017, +20.7° | 0.000, +8.1° | 295 ms, undershoot −0.21 |
+
+PLAN's −0.26 dB and 14° at 20 Hz are confirmed. Second order is flatter in level but turns the
+phase more and rings; no reason to change.
+
+**How much DC Warm makes** (derived from the curve, `py/curves.py`, `py/dc.py`; dB re Ceiling):
+sines peaking at −6 / −3 / 0 / +3 / +6 / +12 / +24 dB re Ceiling give −48.8 / −39.2 / −34.7 /
+**−34.4** / −40.1 / −47.3 / −59.6 dB of DC; Gaussian noise (8th-order Butterworth low-pass at
+20 kHz, 4 s at 48 kHz) peaking at 0 / +6 / +12 / +24 dB gives −74.6 / −45.7 / −39.8 / −53.1 dB.
+The maximum lies between the knees' ranges (peaks 0 to +3 dB), where the two sides differ most.
+
+**It pushes Warm past the Ceiling, mostly on bass.** Two effects add up. Removing Warm's DC
+lowers the negative flat tops below −c by the DC (a steady 1 kHz sine at +6 dB: −1.0099c,
++0.086 dB, derived). Far larger is the high-pass's **tilt of clipped low frequencies**: a clipped
+waveform holds ±c for a large part of each half period, and a 5 Hz first-order high-pass (τ =
+31.8 ms) lets that flat top sag and overshoot at the next edge, the more the lower the frequency
+(a square of period P peaks at 2/(1 + e^(−P/2τ)) of its level, +2.76 dB at 20 Hz, derived). The
+safety clip takes it off. Measured at Off (study `overshootlf`, `out/overshoot_lf.csv`: 2 s per
+signal, the first second skipped; dB re Ceiling, pre-clip peak / what the safety clip removes; sines
+at 44.1 kHz, their pre-clip peaks at 48 and 96 kHz within 0.01 dB):
+
+| Warm at Off, input over the Ceiling | 20 Hz | 31.5 Hz | 50 Hz | 100 Hz | 250 Hz | 1 kHz | noise low-passed at 100 Hz |
+|---|---|---|---|---|---|---|---|
+| +6 dB | +1.01 / −18.2 | +0.71 / −21.4 | +0.48 / −24.9 | +0.29 / −29.3 | +0.17 / −34.0 | +0.11 / −38.1 | +0.59 … +0.78 / −20.5 … −23.0 |
+| +12 dB | +1.91 / −12.2 | +1.34 / −15.6 | +0.91 / −19.2 | +0.50 / −24.6 | +0.23 / −31.6 | +0.09 / −40.1 | +1.51 … +1.63 / −13.7 … −14.4 |
+| +24 dB | **+2.54 / −9.4** | +1.76 / −13.0 | +1.17 / −16.8 | +0.61 / −22.7 | +0.26 / −30.4 | +0.07 / −41.7 | **+2.56 … +2.75 / −8.6 … −9.3** |
+
+The noise is white noise through two first-order 20 Hz high-passes and two first-order low-passes
+at 100 Hz, normalised to its peak (the range is over 44.1, 48 and 96 kHz). With oversampling the
+Warm figures are the same within 0.02 dB (Linear) and reach +2.76 dB with Minimum (noise, 48 kHz,
+4×); Hard, Soft and Smooth on the same signals stay ≤ +0.28 dB (Linear) and ≤ +0.89 dB (Minimum)
+on the noise, ≤ +0.98 dB (Linear) and ≤ +2.75 dB (Minimum) on the sines. The earlier sines (1–15 kHz) and 100 Hz
+squares never reached this region. Settled 19's "removing DC can never push a peak past the
+Ceiling" is true of the order (the clip comes after) but not of the blocker itself: **in Warm the
+safety clip hard-clips bass**, removing up to 0.34c (−9.4 dB re c) on a 20 Hz sine at +24 dB, at
+every factor including Off (*Proposed changes*, 9). A lower cutoff shrinks the tilt (2 Hz: +1.26 dB
+for the 20 Hz square, derived) at the cost of a slower settle and of Warm's DC passing longer after
+a mode switch; not measured.
+
+**Mode switch** (PLAN, *Modes*): the blocker runs on the chain's output in every mode and its output
+is crossfaded in over the same 20 ms as the curves: out = v + w·(HP(v) − v), w the Warm ramp. Its
+state then holds the current mode's (zero) DC, so on entering Warm, Warm's DC (≤ −34.4 dB re
+Ceiling) passes and decays with τ = 31.8 ms: a step of at most 0.019c through a 5 Hz high-pass
+(derived). On leaving Warm, the blocker is settled on Warm's DC and fades out with the curve.
+
+## Delta
+
+Settled 15: Delta is what the clip removes, at the main output's gain. Exact formulation
+(Galena's design):
+
+1. In the oversampled domain, per sample: **D = L − y**, L the scheme's linear part (Off: x; 2×:
+   (x̃[n] + x̃[n−1])/2; 4× and up: (x̃[n] + x̃[n−1] + x̃[n−2])/3) and y the curve's output.
+   Below the knee y is computed by the very expression of L (*The recommended scheme*), so
+   **D is exactly 0** (measured: 0 non-zero samples in 102 400·M idle samples, every scheme and
+   factor). This replaces PLAN's x − f(x), which equals it only at Off.
+2. D goes through a down-sampler of its own with the engine's design, and in Warm through a second
+   DC blocker with the same crossfade weight w. JUCE's `dsp::Oversampling` has no down-only path:
+   `processSamplesDown` reads the stage buffers `processSamplesUp` fills, and `OversamplingStage`
+   is private (`juce_Oversampling.cpp`, `processSamplesDown`; `juce_Oversampling.h`). So Delta
+   needs a second instance (or the engine built with two more channels) whose up-path output is
+   overwritten with D before `processSamplesDown`, a full up and down pass with its own state, or a
+   hand-written decimator on JUCE's coefficients. Since ↓OS is linear and time-invariant, two
+   identical decimators started together give down(y) + down(D) = down(L) (the measurement below
+   used three separate resamplers). If the Delta decimator runs only while Delta is on or fading,
+   its first ≈ T samples after it starts lie inside the 20 ms switch crossfade.
+3. Plus the safety clip's residue at the host rate, pre − post.
+4. × Auto Gain × Output, as the main output.
+
+Then Output + Delta = (Warm: HP of) the down-sampled L, which is the latency-aligned input through
+the resampler and the pre-filter, a pure delay of T within the passband ripple (Linear). Measured
+without the DC blocker and safety clip (they are linear and exact by construction): max
+|down(y) + down(D) − down(L)| ≤ **−133.6 dB re max |down(L)|** (worst, Minimum, 2×; Linear
+−135.1 … −137.6 dB; Off ≤ −162.6 dB), every mode, Off, 2×, 4× and 16× (8× and 32× not run),
+uniform noise of ±4c, 51 200 samples, 48 kHz (`delta`, `out/delta.csv`). "0 below the knee" was
+measured from reset, on noise of ±0.24c at Off and ±0.072c with oversampling (Smooth, the lowest
+knee); after clipping stops, Delta's tail through the down-sampler was not examined.
+
+## Ceiling automation
+
+- **The smoother** (Galena's design): `juce::SmoothedValue<…, Multiplicative>` at the host rate,
+  20 ms, on the linear Ceiling (a straight line in dB); c[n] is computed once per host sample.
+- **The Ceiling travels with the audio.** Within an oversampled block the curve uses c of the host
+  sample its input came from: delay the c stream by the path up to the curve, round(D_up), D_up =
+  (D(M) − d_curve)/2 + d_curve (the up and down stages have equal specifications, d_curve the
+  curve stage's own delay, 2 (2×) or 3/M host samples), hold it for the M oversampled samples. The
+  safety clip uses c delayed by the engine's full delay, round(D(M)) (= T − pad when the pad
+  follows the curve; with all pads in front, T). Both bounds then refer to the same audio.
+- **Auto Gain uses the same delayed value** as the safety clip, 1/c[n − round(D(M))] (or T with
+  all pads in front), and so does Delta's gain. Driven by the undelayed c[n], as PLAN's "exactly
+  −Ceiling dB … smoothed (20 ms)" invites, the gain moves T samples ahead of the audio it scales,
+  and on a downward Ceiling move the peak-matched output rises above its 0 dB reference by
+  c[n − T]/c[n] (derived): the 20 ms multiplicative smoother moves 24 dB in 960 samples at 48 kHz,
+  0.025 dB per sample, so a 0 → −24 dB step overshoots by +2.35 dB with Linear (T = 94) and
+  +0.18 dB with Minimum (T = 7); a 6 dB step by +0.59 dB (Linear).
+- Measured (`sweep`, 48 kHz, mono, 256-sample blocks, Ceiling stepping 0 ↔ −24 dB every 0.25 s
+  through the smoother, input peaking at 0 dBFS, 2 s, the first 2048 samples skipped): what the
+  safety clip removes, dB re the safety clip's c, aligned / not aligned (not aligned: curve and
+  safety clip both read the undelayed c[n]):
+
+| Linear | Hard 997 Hz sine | Soft sine | Warm sine | Hard noise |
+|---|---|---|---|---|
+| 4×, residue peak dB re c | −19.7 / −12.9 | −20.9 / −13.6 | −12.0 / −8.4 | −4.2 / −3.5 |
+| 4×, largest overshoot | 0.85 / 1.77 dB | 0.75 / 1.65 | 1.94 / 2.80 | 4.18 / 4.46 |
+| 16×, residue peak | −19.2 / −12.2 | −20.3 / −13.0 | −12.0 / −8.1 | −3.3 / −2.7 |
+
+  The aligned sweep stays close to the static figure (a 1 kHz sine at +24 dB, 4×: 0.75 dB). With
+  Minimum the overshoot (2.5–2.6 dB static at 1 kHz) dominates and alignment changed the residue by
+  ≤ 0.31 dB. At Off Hard and Soft leave no residue; Warm leaves −14.6 dB re c (overshoot 1.48 dB),
+  aligned or not: Warm's DC scales with c, so each Ceiling ramp is a DC step the 5 Hz blocker
+  passes (inferred from Hard and Soft leaving none). **The guarantee itself holds either way** (the safety clip uses the c it is given);
+  alignment decides how much hard clipping a sweep adds.
+
+## CPU
+
+Study code (unoptimised: per-sample double, scalar, a switch per sample, a ring-buffer FIR),
+stereo, 48 kHz, 512-sample blocks, 10 s of uniform noise peaking +6 dB over a −6 dBFS Ceiling,
+minimum of 3 runs, % of one core (load average 1.5–2.0 on 24 cores; `cpu`, `out/cpu_chain.csv`):
+
+| | Off | 2× | 4× | 8× | 16× | 32× |
+|---|---|---|---|---|---|---|
+| Linear, resampler only | 0.04 | 0.40 | 0.63 | 1.14 | 2.08 | 3.97 |
+| **Linear, whole chain, Hard / Warm** | 0.08 / 0.10 | 0.65 / 0.72 | **1.18 / 1.36** | 1.97 / 2.44 | **3.46 / 4.42** | 6.96 / 8.60 |
+| Minimum, resampler only | 0.04 | 0.11 | 0.24 | 0.51 | 1.01 | 2.05 |
+| **Minimum, whole chain, Hard / Warm** | 0.08 / 0.10 | 0.36 / 0.42 | **0.75 / 0.94** | 1.30 / 1.76 | **2.40 / 3.29** | 4.55 / 6.26 |
+| first-order ADAA everywhere (Linear, Hard) | 0.11 | 0.54 | 0.83 | 1.41 | 2.48 | 4.53 |
+| JUCE constructor max quality, FIR / IIR, resampler only | — | 0.31 / 0.11 | 0.61 / 0.24 | 1.20 / 0.50 | 2.25 / 1.02 | 4.14 / 2.04 |
+
+Warm costs more (the cause was not profiled; its DC blocker alone is ≈ 0.02 %). The resampler
+alone at 16× Linear (2.08 %) already exceeds PLAN's provisional 2 %; the curve costs 0.55 % (4×)
+to 2.3 % (16×, Warm) in this scalar form, which M1 can cut by processing both channels together
+and by the knee shortcuts for second order. Not counted: the Delta resampler, the dry delay,
+meters, and an engine crossfade (two engines for 20 ms, ≤ 2× the factor's figure). Built as a
+second JUCE instance (*Delta*), Delta adds a full up and down pass while it is on or fading: the
+resampler-only row above, 0.63 % (4×), 2.08 % (16×), 3.97 % (32×) Linear and 0.24, 1.01, 2.05 %
+Minimum; a down-only decimator would cost less (not measured).
+
+## Survey: open-source clippers (read 2026-12-04)
+
+| Plugin | Licence | Formats | Clip | Oversampling | ADAA | Ceiling / true peak | Delta | Other |
+|---|---|---|---|---|---|---|---|---|
+| **OpenClip Multiband**, https://github.com/MistaMin/OpenClipMultiband | source MIT, binaries proprietary freeware | VST3, CLAP, LV2 (Windows, Linux, macOS); AU, AAX (macOS) | six algorithms (Honey, Flint, Ghost, Ember, Magnet, Volt), up to 6 bands | 1×–64× ("32x and 64x are for offline renders"), filter not named | yes: "fitted-slope Hann-B1 ADAA (default), adaptive moving-slope ADAA or none" | output ceiling "true-peak safe, −1.0 dB by default" | yes ("silent when nothing clips") | latency at 48 kHz 125–126 samples at 1×, 151 from 4×; "about 5 % of one core at 1×, 19 % at 4×, 56 % at 16×" (6 bands, conditions not stated) |
+| **IronClip**, https://github.com/BTFLV/IronClip | MIT | VST3, CLAP (Windows, macOS), AU (macOS) | symmetric hard clip, "no hidden saturation or soft knee" | Off, 2×, 4×, 8×; cascaded linear-phase half-band FIRs (Parks–McClellan), flat "to 0.45 × the sample rate", ≥ 104 dB per stage | not mentioned | ceiling −30…0 dBFS | yes, time-aligned, at output gain | auto gain (0.4 s), clip meter, transfer curve, latency-matched bypass; latencies 63 / 69 / 71 samples |
+| **PeakEater**, https://github.com/vvvar/PeakEater | GPL-3.0 | VST3, AU; LV2, CLAP and Linux "experimental" | Hard, Quintic, Cubic, Tangent, Algebraic, Arctangent | Off, 2×–32×, filter not stated | not mentioned | ceiling | not mentioned | input/output gain link, level meters, an analyser of what was "eaten" |
+| **LSP Clipper**, https://lsp-plug.in/?page=manuals&section=clipper_stereo, https://github.com/lsp-plugins/lsp-plugins-clipper | LGPL-3.0 / GPL-3.0 (repository files) | CLAP, LADSPA, LV2, VST2, VST3 | "multiple sigmoid functions", Clip DC offset, DC Compensate | not mentioned on the manual page | not mentioned | LUFS limiter; overdrive protection (a compressor) | not mentioned | gain-reduction and loudness graphs, dither |
+| **Airwindows ClipOnly2**, https://www.airwindows.com/cliponly2/, and **ADClip8**, https://www.airwindows.com/adclip8/ | MIT | AU (Mac), VST (Mac, Windows, Linux) | ClipOnly2: fixed clip at about −0.2 dB, "interpolates between the last unclipped sample and the clipped stuff", unclipped samples "totally untouched"; ADClip8: eight modes, stacked ClipOnly2 stages, a ceiling | not stated | no | ClipOnly2 fixed; ADClip8 ceiling control | no | ClipOnly2 has no controls |
+| **ClipperClaw**, https://github.com/SpeakingColors/ClipperClaw | AGPL-3.0-or-later | VST3 planned (Linux, Windows, macOS); "There is no plugin yet" | Hard, Smooth (default), Warm; In, Out, Ceiling, Knee, Dry, Wet | Off, 2×, 4×, 8× | "ADAA plus oversampling" (default, not described) | scope with a draggable ceiling line | not mentioned (level-matched A/B) | design mock-up only |
+
+Not found: SoftClipBtw (a search snippet named it; its repository returned 404 on 2026-12-04).
+Commercial references stay in `PLAN.md` (elphnt CLIP, Slate Digital Bus Clipper).
+
+**What the release text may honestly claim** (if M1's gates confirm the figures): four memoryless
+modes, every one ending exactly at the Ceiling; a sample-peak guarantee at every oversampling
+factor and filter; oversampling Off to 32× (capped at 1.6 MHz), separately for playing and
+rendering, linear or minimum phase, with antiderivative antialiasing at every factor from 2×;
+bit-transparent at Off below the knee; Delta at the output's gain; AGPLv3, Linux first, VST3,
+CLAP, LV2, Standalone. **Not**: "first" anything; "the only" open clipper with ADAA (OpenClip),
+with Delta (IronClip, OpenClip), with 32× (PeakEater; OpenClip 64×), or with linear phase
+(IronClip); no true-peak claim (OpenClip has one, Galena does not).
+
+## Gates: what M1's `GalenaMeasure` should run
+
+- **Ceiling:** compare every output sample before Auto Gain and Output with the float c the safety
+  clip used for that sample (zero exceptions); signals and levels as PLAN, plus the sweep above.
+- **Safety clip residue:** report peak and RMS per mode, factor, filter, rate (*Overshoot after down-sampling*); gate
+  the residue peak (pre − post) against the bound of that factor and filter, 20·log₁₀ (Σ|h| − 1):
+  Linear −0.56 (2×) … +1.63 dB (32×), Minimum +9.14 … +9.42 dB, none at Off; in Warm against the
+  bound of decimator and blocker in series, computed per rate: at 48 kHz −0.01 dB at Off, Linear
+  +5.70 … +6.80 dB, Minimum +11.61 … +11.78 dB (*Overshoot after down-sampling*, table). Signals include PLAN's sweeps from
+  20 Hz and low-passed noise, which set Warm's figures (measured residue up to −8.6 dB re c).
+- **Aliasing:** the method and limits of *Aliasing*, before the safety clip; after it reported.
+- **Passband / idle:** a signal below every knee **after the pre-filter** (the study used an
+  impulse of 0.02c, and uniform noise of ±0.24c at Off and ±0.072c with oversampling, in Smooth,
+  200 blocks of 512): Off bit-identical to the input
+  delayed by T (Hard, Soft, Smooth); with oversampling, magnitude within ±0.01 dB to 20 kHz
+  (measured worst ±0.0072 dB, 2×) for both filters; Linear's phase a pure delay of T (0.0000°
+  measured); Minimum's group delay as tabled.
+- **Delta:** as *Delta*, from reset; Output + Delta within −100 dB (measured ≤ −133.6 dB).
+- **Latency:** the measured delay of every Linear engine is T exactly; Minimum's at 100 Hz within
+  0.1 samples of T.
+- **Auto Gain under automation:** during the Ceiling sweep the output before Output never exceeds
+  the Auto-Gain reference (the input's 0 dB peak) beyond float rounding.
+- **ADAA self-test:** A1 and A2 against an exact reference, ≤ 10⁻⁵, with triples near t, e and ±1
+  at small spacings (*Antialiasing*).
+
+## Measured in M0: the study
+
+Everything ran from `/tmp/claude-1000/s/555459883660/scratchpad/galena/study/` (scratch, not
+kept). M1's measure tool reproduces the figures from the methods above; the pieces:
+
+- `src/main.cpp`, `CMakeLists.txt`: a JUCE console app on `juce::juce_dsp` from the CPM cache
+  (9.0.5), `-O3 -ffp-contract=off`. Commands: `selftest`, `filters` (impulse through up and down;
+  the decimator's equivalent filter from M impulses, one per oversampled phase; rejection over the
+  bins with |F − k·fs| ≤ 20 kHz), `alias`, `overshoot`, `passband`, `delta`, `cpu`, `sweep`.
+  Resampler names in the CSVs: `jfirc_0.045_110_110_-0.25` = Linear and `jiirc_0.045_110_110_0.9`
+  = Minimum as recommended; `jfir`/`jiir` the constructor at max quality; `clin`/`cmin` the
+  `common/dsp` cascades. Scheme `recA` = the recommended one. Added after the M0 reviews:
+  `overshootlf` (sines 20 Hz – 1 kHz and low-passed noise), `l1warm` (the L1 bounds of the
+  decimator and of decimator plus blocker), `adaa2dump` (A2 on near-boundary triples for
+  `py/adaa2_exact.py`).
+- `py/curves.py` (curves, antiderivatives, Warm's DC on sines, ADAA droop), `py/precomp.py` (C3 …
+  C6 fits), `py/precomp8.py` (C8), `py/dc.py` (DC blocker responses, Warm's DC on noise),
+  `py/summ.py` (worst case per configuration from an `alias` CSV), `py/cgain.py` (|C(f)|, the
+  residue bounds), `py/adaa2_exact.py` (A2's exact reference, mpmath 1.2.1); NumPy 1.26.4, SciPy
+  1.11.4.
+- Results: `out/*.csv`, `out/*.txt`.
+
+**Not measured in M0:** 176.4 and 192 kHz (computed from the normalised designs); real programme
+(no corpus yet): the overshoot figures use sines, squares, white, pink and low-passed noise; an audibility
+measure (ANMR) for the aliasing limits; polyBLAMP; product-quality CPU (the study code is
+scalar); a down-only Delta decimator's cost; clicks of switches and crossfades (M1's clicks gate);
+Warm's bass tilt at other blocker cutoffs (only derived); A1 against an exact reference near the
+boundaries (A2 only).
+
+## Proposed changes to PLAN.md
+
+Decided 2026-12-05: all thirteen taken as recommended (PLAN.md, Settled 29–40); the two-pass
+re-clip study added for M1 (Settled 41).
+
+1. **Safety clip and aliasing (Settled 5, *Signal flow*, *Gates*).** Measured: the host-rate
+   safety clip limits Hard at +12 dB to −20.7 dBc (Linear) / −17.4 dBc (Minimum) at *every*
+   factor from 2× (48 kHz), against −80 dBc (4×) and −114 dBc (16×) before it; on a 1 kHz sine −56 against −117
+   dBc. **Recommended: keep the clip (Settled 5 is the user's decision), change PLAN's wording from
+   "a little aliasing" to the measured figures, gate aliasing before the safety clip and report it
+   after.** Alternatives: (b) a look-ahead safety limiter with the same exact guarantee: −39 dBc
+   at 0.67 ms, −59 dBc at 10 ms of look-ahead (Hard), plus that latency and gain riding; (c) dropping the
+   sample-peak guarantee for an overshoot allowance: reverses Settled 5. Either alternative needs
+   the user.
+2. **ADAA per factor (*Decisions* DSP approach, *Signal flow*).** Recommended: Off the bare curve;
+   2× first-order ADAA after C8; 4× and up second-order ADAA after C5 (pre-filters before the
+   curve). Costs: idle is redefined (11), and at 2× and 4× high frequencies clip below the
+   Ceiling, Hard by up to 2.41 dB (2×) and 1.53 dB (4×) at 20 kHz, 1.30 / 0.85 dB at 15 kHz
+   (44.1 kHz), under 0.4 dB from 8× (*Pre-filters*). Alternatives: (a) first-order everywhere:
+   breaks Off's identity (−11.74 dB at 20 kHz, 48 kHz) and the passband gate to 16×; (a′) first
+   order with pre-filters: 20–28 dB more aliasing from 4×; (b) residual ADAA: overshoots by up to
+   +10.6 dB before the safety clip; (c) first order from 2× without pre-filters: fails the
+   passband gate. Evidence: *Antialiasing*.
+3. ***Modes*: "so is ADAA's output (an average of curve values over an interval)"** → "an average
+   of curve values over an interval (first order) or a simplex (second order)". The table's
+   figures stand (−1.160, −1.804 dB; +3.52, +4.86 dB).
+4. **Oversampler (*Shared infrastructure*, *Signal flow*).** JUCE `dsp::Oversampling<float>` with
+   stages added by hand (*The recommended oversampler*), not the constructor (±0.08–0.12 dB
+   passband and −40.8 dB alias rejection at 44.1 kHz, inner stages weaker, 16× at most), integer
+   latency off. No `common/dsp` change; the fallback sentence can go. Alternative: `common/dsp`
+   cascades extended (−92.5 … −104.2 dB, 1.6× the CPU at 4×).
+5. **Latency (*Latency*).** Linear: 94 samples at 44.1/48 kHz (1.958 ms at 48), 93 at 88.2/96, 91
+   at 176.4/192; Minimum: 7 at every rate (⌈⌉ of the longest factor's 100 Hz group delay, every
+   engine padded in oversampled samples), replacing "rounded, remainder not reported". The header's
+   placeholder 1.3 ms becomes 2.0 ms (Linear, 48 kHz). "The FIR cascade's integer delay" is not
+   integer (79 … 93.0625 samples): pads in oversampled samples make it constant. Alternative: −100
+   dB on every stage (T = 86 at 44.1/48 kHz, but −95.6 dB rejection).
+6. **Safety clip residue gate (*Gates*).** "The curve's own overshoot bound found in M0" = per
+   factor and filter, 20·log₁₀ (Σ|h| − 1) on the residue: Linear −0.56 … +1.63 dB, Minimum
+   +9.14 … +9.42 dB re Ceiling; in Warm the bound of decimator and blocker in series, −0.01 dB at
+   Off, Linear up to +6.80, Minimum up to +11.78 dB at 48 kHz (the pre-clip peak's bounds are 20·log₁₀ Σ|h|:
+   Linear +5.75 … +6.87, Minimum +11.74 … +11.95 dB). Measured pre-clip worst +4.53 dB and
+   +8.99 dB (white noise). Replace "typically 0.1–1 dB" by the measured ranges (*Overshoot after
+   down-sampling*). Note in the Filter's description that Minimum phase overshoots about twice as
+   far (sines 4.6 against 2.3 dB, white noise 9.0 against 4.5 dB).
+7. **Aliasing gate limits (*Gates*, Settled 22).** Before the safety clip, per mode (*Aliasing*,
+   table), every rate and filter; Hard: Off −6, 2× −26, 4× −67, 8× −95, 16× −111, 32× −108 dBc
+   (PLAN's −70 at 4× passes at 44.1 kHz by only 0.6 dB; −90 at 16× is 24 dB slack). Alternatives:
+   one set of Hard limits for every mode (catches no regression in Soft, Smooth or Warm at 4×);
+   separate limits per rate (48 kHz, Hard: 4× −77, 8× −98).
+8. **Delta (*Signal flow*, *Gates*).** "x − f(x)" → "L − y, the scheme's linear part minus the
+   curve's output", down-sampled by a second down-sampler, through a second DC blocker in Warm,
+   plus the safety residue. The gate's reference is the down-sampled L (DC-blocked in Warm).
+9. **DC blocker (Settled 19, 26).** Keep first order at 5 Hz (−0.263 dB, 14.0° at 20 Hz). Correct
+   "removing DC can never push a peak past the Ceiling": the high-pass tilts clipped bass, so Warm
+   reaches +2.54 dB past the Ceiling on a 20 Hz sine at +24 dB and +2.76 dB on low-passed noise
+   (+1.01 dB on a 20 Hz sine at +6 dB, +0.11 dB on a 1 kHz sine), at every factor, and the safety
+   clip hard-clips that (0.34c removed on the 20 Hz sine, 0.37c on the noise): in Warm the safety
+   clip shapes bass. Alternatives for the user: accept it (recommended: the guarantee holds, Warm
+   is the coloured mode); a lower cutoff (2 Hz: +1.26 dB for a 20 Hz square, derived; slower
+   settle, not measured); a second-order 5 Hz high-pass rings (−0.21 undershoot).
+10. **Ceiling automation (*Signal flow*).** "The curve stays bounded by the smoothed Ceiling, and
+    the safety clip by the same value" → the same value *delayed with the audio*: to the curve by the
+    up-path, to the safety clip and to Auto Gain (and so Delta's gain) by the engine's delay (sweep
+    residue −19.7 dB re c aligned against −12.9 unaligned, Hard 4× Linear; Auto Gain on the
+    undelayed value overshoots the peak-matched reference by up to +2.35 dB, Linear, derived). Add
+    to *Gates*: during the sweep the output before Output stays at or under the Auto-Gain reference.
+11. **Idle (*The lane, applied*, *Gates*).** Idle is "nothing reaches the knee after the
+    pre-filter" (below 20 kHz at 44.1 kHz C lifts up to +1.53 dB at 4× and +2.41 dB at 2×).
+12. **Performance budget (Open 3).** Measured (study code): Linear 1.18–1.36 % at 4×, 3.46–4.42 % at
+    16×, 6.96–8.60 % at 32×; Minimum 0.75–0.94, 2.40–3.29, 4.55–6.26 %. Proposed: Live 4× ≤ 1.5 %,
+    16× ≤ 4.5 % (Linear, Warm, the worst case) with Delta off, to be tightened from M1's optimised
+    code; Delta on reported, not gated (a second resampler: up to +0.63 % at 4×, +2.08 % at 16×,
+    Linear); PLAN's 0.5 % / 2 % are below the resampler alone at 16× (2.08 %).
+13. **References.** Add Esqueda, Bilbao, Välimäki 2016 (polyBLAMP, for Off in 1.1) and this survey;
+    keep Bilbao et al. 2017 marked "formula checked numerically, paper not read".

@@ -328,7 +328,7 @@ std::vector<myzel::ui::Tip> tipSheet()
         Tip ("A title that is longer than the room the tag leaves it.").withTitle ("Cross-feed between the left and right echoes")
             .withTag ("Dual mode, Ping-Pong mode", Tip::Icon::chip),
         Tip ("A bright steel plate, dense from the first moment.").withTitle ("Plate").withTag ("Algorithm")
-            .withGoodFor ({ "Vocals", "Snare", "Clean guitar" }),
+            .withGoodFor ({ "vocals", "snare", "clean guitar" }),
         Tip ("What gets saturated.").withTitle ("Stereo")
             .withChoice ("L/R", "Everything.")
             .withChoice ("Mid", "Only the centre; the image stays steady.")

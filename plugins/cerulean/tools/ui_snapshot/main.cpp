@@ -7,6 +7,8 @@
 #include "plugin/PluginProcessor.h"
 #include "ui/CeruleanEditor.h"
 #include "ui/FactoryPresets.h"
+#include "ui/PanelController.h"
+#include "ui/Texts.h"
 #include "ui/UiState.h"
 
 #include "SelfTest.h"
@@ -396,6 +398,53 @@ void timeRendering (ViewMode view)
     }
 }
 
+/** The tooltip sheet: every algorithm, then one of each kind of Cerulean's tips, as the kit draws them. */
+std::vector<myzel::ui::Tip> tipSheet()
+{
+    namespace tips = cerulean::ui::tips;
+    using cerulean::Algorithm;
+    using cerulean::ui::PanelController;
+    using myzel::ui::Tip;
+
+    std::vector<Tip> sheet;
+
+    for (int i = 0; i < cerulean::numAlgorithms; ++i)
+        sheet.push_back (PanelController::algorithmTip (static_cast<Algorithm> (i)));
+
+    for (const auto& tip : {
+             PanelController::characterTip (Algorithm::halo, false),
+             tips::catchesAt (PanelController::characterTip (Algorithm::room, false), tips::catchesAtEven),
+             PanelController::characterTip (Algorithm::billow, true),
+             tips::panelDrag (tips::decay()),
+             tips::studioTyping (tips::decay().withContext (tips::decayHandle).withGesture (Tip::Gesture::drag)),
+             tips::catchesAt (tips::tone(), tips::catchesAtFlat),
+             tips::freeze().withGesture (Tip::Gesture::advanced, tips::freezeModeHint).withState (Tip::State::off),
+             tips::freezeMomentary().withGesture (Tip::Gesture::advanced, tips::latchModeHint),
+             tips::duck().withGesture (Tip::Gesture::advanced, tips::duckHint).withState (Tip::State::on),
+             tips::mod().withGesture (Tip::Gesture::advanced, tips::modRateHint),
+             tips::size(),
+             tips::preDelaySync().withState (Tip::State::off),
+             tips::echoSync().withState (Tip::State::on),
+             tips::freezeMode(),
+             tips::latch(),
+             tips::layer().withState (Tip::State::on),
+             tips::catchesAt (tips::lowEnd(), tips::catchesAt1x),
+             tips::lowCut(),
+             tips::duckRelease(),
+             tips::bpm(),
+             tips::tailDisplay(),
+             tips::tailGraph(),
+             tips::meters(),
+             tips::wet().withState (Tip::State::off),
+             tips::bypass().withState (Tip::State::on),
+             tips::mixLockOff().withState (Tip::State::off),
+             Tip ("Previous preset"),
+         })
+        sheet.push_back (tip);
+
+    return sheet;
+}
+
 } // namespace
 
 int main (int argc, char* argv[])
@@ -414,5 +463,6 @@ int main (int argc, char* argv[])
             timeRendering (ViewMode::panel);
             timeRendering (ViewMode::studio);
         },
+        .tipSheet = tipSheet,
     });
 }

@@ -4,9 +4,9 @@ Inkcap is the first plugin of the second lane, and its face is not the family's 
 grey appliance with one dark glass display and a thin strip of physical keys (PLAN.md, *UI: the
 glass face*, *Settled* 3, 4 and 9). Everything is drawn in code in `src/ui`; the bundled assets
 are JetBrains Mono (`assets/fonts`, SIL OFL 1.1, `OFL.txt`) and the kit's Inter. Read
-`common/DESIGN.md` first: Inkcap borrows the kit's `EditorController`, `InlineDialog` and
-`KitLookAndFeel` (menus, tooltips, text fields) and the mix lock's `LockBadge`, and changes
-nothing in `common/ui/`.
+`common/DESIGN.md` first: Inkcap borrows the kit's `EditorController`, `InlineDialog`,
+`KitLookAndFeel` (menus, tooltips, text fields), its tips (`Tip`, `TipWindow`) and the mix lock's
+`LockBadge`, and changes nothing in `common/ui/`.
 
 The design follows the chosen mock (*M4 · Glass face*, 960 × 600 artboard; the face is its inner
 928 × 568) to the pixel on the main page; the module page and the preset browser are designed
@@ -137,6 +137,14 @@ parameter's own parser reads it, and text it does not understand changes nothing
   padlock steps aside while the field is open. In the strip's Tab order it comes right after Mix
   (the strip's controls go left to right).
 - **Lock** (latching, LED) keeps the seed through presets and A/B; **Reroll** draws a new seed.
+- **Tooltips** are the kit's tips in sections (`common/DESIGN.md`, Tooltips), one per control
+  (`Texts.h`), titled with its name: the soft keys, the preset's name, the seed line, Lock,
+  Reroll and the padlock after MIX. The display's pages and the strip's keys and knobs carry
+  none: the glass explains them (the read-outs on the seed line, the module page's caption). A
+  key's second action is its context (right-click on *a/b* and *undo*, "Click to unlock" on the
+  locked padlock); *bypass*, Lock and the padlock carry an On/Off tag that follows the key. The
+  seed line's tip is tagged with its clock, Sync or Free, with what that means as context, and
+  is set again where the line follows the host (`StatusLine::update`).
 - **Soft keys:** *presets* (lit while the browser is open), *a/b* (switches; the active letter is
   amber; right-click copies the slot in use to the other), *undo* (dimmed with nothing to undo;
   right-click redoes), *bypass* (caution while on), ⚙.
@@ -226,8 +234,13 @@ text, undo and redo, Ctrl/Cmd+C and +V, a typed word, Reroll, the history, Lock 
 loads); module rows, pages, tabs, typed and dragged rows, the stepped rate, the switch row, the
 event view against `eventAt`; the strip's keys and knobs; the wear matrix; the browser (save
 as, the user category, search, save, rename, a click that loads, delete, Escape); a restored
-session's page. It replaces the shared `runEditorChecks`, which assume the shared header
-(PLAN.md, *Shared infrastructure*).
+session's page; the tooltips (each control's tip and its plain text, every tooltip in sections
+on the main page, each module page and the browser, the On/Off tags following *bypass*, Lock and
+the mix lock, the seed line's Sync and Free with a host playing and stopped, the face's
+`TipWindow` showing a tip in sections, and the kit's `checkPlainTooltips`). It replaces the
+shared `runEditorChecks`, which assume the shared header (PLAN.md, *Shared infrastructure*).
+`--tips` renders the tooltip sheet (`tooltips.png`, `tooltips@2x.png`): every tip of the face on
+the glass, the seed line's in both clocks and the padlock's locked and unlocked.
 
 ## Files
 
@@ -235,6 +248,7 @@ session's page. It replaces the shared `runEditorChecks`, which assume the share
 |---|---|
 | `Theme.{h,cpp}` | `Glass`, `GlassFonts`, metrics and the layout grid; the kit's palette for dialogs and menus |
 | `GlassWidgets.{h,cpp}` | `SoftKey`, `TypedEntry`, glyphs (padlock, gear, chevron), fitted text, focus ring |
+| `Texts.h` | the tooltips: one tip per control |
 | `InkcapController.{h,cpp}` | the model the pages share: values in display terms, edits, seed actions, pages, messages |
 | `InkcapEditor.{h,cpp}` | the editor: the face, scale, frame clock, session listener, dialog, look-and-feel |
 | `Display.{h,cpp}` | the glass: header, status and seed line, pages, the seed and ⚙ menus, shortcuts |

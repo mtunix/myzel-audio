@@ -27,7 +27,7 @@ StudioPanel::StudioPanel (EditorController& c, UmberProcessor& p)
                 { "OUT",   [&m = p.getMeters()] { return m.outputRms.load (std::memory_order_relaxed); },
                            [&m = p.getMeters()] { return m.outputPeak.exchange (0.0f, std::memory_order_relaxed); } } },
               std::nullopt,
-              "Input, the level hitting the circuit, and output. Click to reset the peaks."),
+              tips::meters()),
       midSide (p.getState())
 {
     setOpaque (true);
@@ -53,21 +53,21 @@ StudioPanel::StudioPanel (EditorController& c, UmberProcessor& p)
 }
 
 //==============================================================================
-StudioSlider& StudioPanel::addSlider (const char* id, const juce::String& label, juce::Rectangle<float> bounds, const juce::String& tip)
+StudioSlider& StudioPanel::addSlider (const char* id, const juce::String& label, juce::Rectangle<float> bounds, const Tip& tip)
 {
     auto slider = std::make_unique<StudioSlider> (controller.parameter (id), &controller.getUndoManager(), label);
     slider->setBounds (bounds.toNearestInt());
-    slider->setTooltip (tip);
+    setTip (*slider, tip);
     addAndMakeVisible (*slider);
     sliders.push_back (std::move (slider));
     return *sliders.back();
 }
 
-StudioToggle& StudioPanel::addToggle (StudioToggle& toggle, const char* id, juce::Rectangle<float> bounds, const juce::String& tip)
+StudioToggle& StudioPanel::addToggle (StudioToggle& toggle, const char* id, juce::Rectangle<float> bounds, const Tip& tip)
 {
     toggle.setBounds (bounds.toNearestInt());
     toggle.setClickingTogglesState (true);
-    toggle.setTooltip (tip);
+    setTip (toggle, tip);
     addAndMakeVisible (toggle);
     buttonAttachments.push_back (std::make_unique<juce::ButtonParameterAttachment> (controller.parameter (id), toggle, &controller.getUndoManager()));
     toggles.push_back ({ id, &toggle });
@@ -85,7 +85,7 @@ void StudioPanel::buildControls()
     {
         auto row = std::make_unique<SelectorRow> (i, names[i], circuitTagline (i));
         row->setBounds (circuitRow (i).toNearestInt());
-        row->setTooltip (circuitDescription (i));
+        setTip (*row, circuitTip (i));
         row->setTitle (names[i] + " circuit");
         row->setRadioGroupId (circuitRadioGroup, juce::dontSendNotification);
         row->setClickingTogglesState (false);
@@ -116,37 +116,38 @@ void StudioPanel::buildControls()
     circuitAttachment->sendInitialUpdate();
 
     // DRIVE: the card's headline value, Slam next to it, then how the circuit is driven.
-    driveSlider = &addSlider (params::drive, "DRIVE", driveHero(), tips::drive);
+    driveSlider = &addSlider (params::drive, "DRIVE", driveHero(), tips::drive());
     driveSlider->setLook (StudioSlider::Look::hero);
-    sideDriveSlider = &addSlider (params::sideDrive, "SIDE", sideHero(), tips::sideDrive);
+    const auto sideTip = tips::sideDrive().withGesture (Tip::Gesture::reset);
+    sideDriveSlider = &addSlider (params::sideDrive, "SIDE", sideHero(), sideTip);
     sideDriveSlider->setLook (StudioSlider::Look::hero);
     sideDriveSlider->setTitle ("Side drive");
-    sideDriveSlider->setDescription (tips::sideDrive);
-    addToggle (slamKey, params::slam, slamButton(), tips::slam);
-    addSlider (params::bias, "BIAS", driveRow (0), tips::bias).setBipolar (true);
-    addSlider (params::emphasis, "EMPHASIS", driveRow (1), tips::emphasis).setBipolar (true);
+    sideDriveSlider->setDescription (sideTip.toPlainText());
+    addToggle (slamKey, params::slam, slamButton(), tips::slam());
+    addSlider (params::bias, "BIAS", driveRow (0), tips::bias()).setBipolar (true);
+    addSlider (params::emphasis, "EMPHASIS", driveRow (1), tips::emphasis()).setBipolar (true);
 
     // INPUT
-    addSlider (params::stereoMode, "STEREO", cardRow (inputCard(), 0), tips::stereo).setSteps (4);
-    auto& lowCut = addSlider (params::lowCut, "LOW CUT", cardRow (inputCard(), 1), tips::lowCut);
+    addSlider (params::stereoMode, "STEREO", cardRow (inputCard(), 0), tips::stereo()).setSteps (4);
+    auto& lowCut = addSlider (params::lowCut, "LOW CUT", cardRow (inputCard(), 1), tips::lowCut());
     lowCut.setTrailingSpace (chipWidth + 8.0f);
     weightKey.setTitle ("Weight");
-    addToggle (weightKey, params::weight, rowChip (cardRow (inputCard(), 1)), tips::weight);
+    addToggle (weightKey, params::weight, rowChip (cardRow (inputCard(), 1)), tips::weight());
 
     // TONE
-    addSlider (params::highCut, "HIGH CUT", cardRow (toneCard(), 0), tips::highCut).setFillFromRight (true);
-    addSlider (params::tone, "TONE", cardRow (toneCard(), 1), tips::tone).setBipolar (true);
+    addSlider (params::highCut, "HIGH CUT", cardRow (toneCard(), 0), tips::highCut()).setFillFromRight (true);
+    addSlider (params::tone, "TONE", cardRow (toneCard(), 1), tips::tone()).setBipolar (true);
 
     // LISTEN
     autoKey.setTitle ("Auto gain");
     deltaKey.setTitle ("Delta");
-    addToggle (autoKey, params::autoGain, listenSwitch (0), tips::autoGain);
-    addToggle (deltaKey, params::delta, listenSwitch (1), tips::delta);
+    addToggle (autoKey, params::autoGain, listenSwitch (0), tips::autoGain());
+    addToggle (deltaKey, params::delta, listenSwitch (1), tips::delta());
 
     // OUTPUT
     meters.setBounds (studio::meters().toNearestInt());
-    addSlider (params::mix, "MIX", outputRow (0), tips::mix);
-    addSlider (params::output, "OUTPUT", outputRow (1), tips::output).setBipolar (true);
+    addSlider (params::mix, "MIX", outputRow (0), tips::mix());
+    addSlider (params::output, "OUTPUT", outputRow (1), tips::output()).setBipolar (true);
 }
 
 StudioSlider* StudioPanel::findSlider (const juce::String& id) const
@@ -193,7 +194,7 @@ void StudioPanel::showHead (bool ms)
     showingMidSide = ms;
     driveSlider->setLabel (ms ? "MID" : "DRIVE");
     driveSlider->setTitle (ms ? "Mid drive" : "Drive");
-    driveSlider->setTooltip (ms ? tips::midDrive : tips::drive);
+    setTip (*driveSlider, ms ? tips::midDrive() : tips::drive());
     sideDriveSlider->setVisible (ms);
 }
 

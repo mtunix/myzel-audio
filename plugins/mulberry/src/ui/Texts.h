@@ -47,8 +47,9 @@ namespace mulberry::ui::tips
 
     inline Tip titled (const char* title, const char* text) { return Tip (text).withTitle (title); }
 
-    inline Tip sync()           { return titled ("Sync", "Lock Time to the song tempo, as a note value. Turning Sync off keeps the same time.")
-                                         .withState (Tip::State::button); }
+    inline Tip sync()           { return titled ("Sync", "Lock Time to the song tempo, as a note value.")
+                                         .withState (Tip::State::button)
+                                         .withContext ("Turning Sync off keeps the same time."); }
     inline Tip tap()            { return titled ("Tap", "Tap in time, twice or more, to set the echo time. Turns Sync off; pause 2 s to start over."); }
     inline Tip feedback()       { return titled ("Feedback", "How many repeats you hear.")
                                          .withContext ("Above 100 %, in the RUN zone, the echoes keep growing until the machine distorts "

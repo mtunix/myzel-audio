@@ -1,6 +1,7 @@
 #include "ui/Header.h"
 
 #include "plugin/PluginProcessor.h"
+#include "ui/Texts.h"
 
 namespace umber::ui
 {
@@ -45,13 +46,13 @@ myzel::ui::HeaderConfig headerConfig (UmberProcessor& processor)
     c.version = UMBER_VERSION_STRING;
    #endif
     c.bypassId = params::bypass;
-    c.bypassTooltip = "Bypass the saturation. With Auto on, the comparison is level-matched.";
+    c.bypassTooltip = tips::bypass();
     c.bypassedText = "Bypassed: the saturation is off";
     c.activeText = "Saturation on";
-    c.settingsTooltip = "Oversampling quality, Mix lock and window size.";
+    c.settingsTooltip = tips::settings();
     c.mixLockLabel = "Lock Mix";
-    c.mixLockOffTooltip = "Keep Mix where it is when you change presets or switch A/B.";
-    c.mixLockOnTooltip = "Mix is locked: presets and A/B won't change it. Click to unlock.";
+    c.mixLockOffTooltip = tips::mixLockOff();
+    c.mixLockOnTooltip = tips::mixLockOn();
     c.hasViews = true;
 
     c.addSettings = [&processor] (juce::PopupMenu& menu)

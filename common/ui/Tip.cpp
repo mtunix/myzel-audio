@@ -56,12 +56,6 @@ namespace
         return (upper ? first.toUpperCase() : first.toLowerCase()) + s.substring (1);
     }
 
-    // Lower-cases the first letter of a word, not of an abbreviation ("Mid" -> "mid", "L/R" stays).
-    juce::String sentenceMiddle (const juce::String& s)
-    {
-        return s.length() > 1 && juce::CharacterFunctions::isLowerCase (s[1]) ? withFirst (s, false) : s;
-    }
-
     juce::String sentence (const juce::String& s)
     {
         const auto t = s.trim();
@@ -76,7 +70,7 @@ namespace
             case Tip::Gesture::fine:     return "Shift-drag for fine";
             case Tip::Gesture::reset:    return "double-click to reset";
             case Tip::Gesture::catches:  return "catches at " + g.label;
-            case Tip::Gesture::advanced: return sentenceMiddle (g.label) + " under Advanced";
+            case Tip::Gesture::advanced: return g.label + " under Advanced";
             case Tip::Gesture::type:     return "click the value to type one, like " + g.label;
         }
 
@@ -195,7 +189,7 @@ juce::String Tip::toPlainText() const
     }
 
     for (const auto& c : choices)
-        parts.add (c.name + ": " + sentenceMiddle (c.meaning.trim()));
+        parts.add (c.name + ": " + c.meaning.trim());
 
     parts.removeEmptyStrings();
     return parts.joinIntoString (" ");

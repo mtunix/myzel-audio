@@ -2,11 +2,12 @@
     InkcapUiSnapshot: renders the glass face to PNG files for visual review, and runs the editor
     self-test (headless with xvfb-run).
 
-    Usage: InkcapUiSnapshot <output dir> [--leakcheck] [--selftest]
+    Usage: InkcapUiSnapshot <output dir> [--leakcheck] [--selftest] [--tips]
 */
 
 #include "plugin/PluginProcessor.h"
 #include "ui/InkcapEditor.h"
+#include "ui/Texts.h"
 #include "ui/UiState.h"
 
 #include "SelfTest.h"
@@ -234,6 +235,28 @@ void timeRendering()
     timeFrames ([&] (int i) { editor->animateFrame ((double) i / 60.0); });
 }
 
+/** The tooltip sheet: every tip of the face, in the glass's palette, each state tag as the tooltip window shows it. */
+std::vector<myzel::ui::Tip> tipSheet()
+{
+    namespace tips = inkcap::ui::tips;
+    using State = myzel::ui::Tip::State;
+
+    return {
+        tips::seed (true),
+        tips::seed (false),
+        tips::preset(),
+        tips::presets(),
+        tips::ab(),
+        tips::undo(),
+        tips::bypass().withState (State::on),
+        tips::settings(),
+        tips::lock().withState (State::off),
+        tips::reroll(),
+        tips::mixLockOff().withState (State::off),
+        tips::mixLockOn().withState (State::on),
+    };
+}
+
 } // namespace
 
 int main (int argc, char* argv[])
@@ -248,5 +271,6 @@ int main (int argc, char* argv[])
                 runScene (scene, dir);
         },
         .timeRendering = timeRendering,
+        .tipSheet = tipSheet,
     });
 }

@@ -82,7 +82,7 @@ StudioTail::StudioTail()
     setOpaque (false);
     setInterceptsMouseClicks (true, false);
     setTitle ("Tail graph");
-    setTooltip (tips::tailGraph);
+    setTip (*this, tips::tailGraph());
 }
 
 void StudioTail::attachHandles (juce::RangedAudioParameter& decay, juce::RangedAudioParameter& preDelay, juce::UndoManager* um)

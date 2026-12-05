@@ -25,7 +25,7 @@ namespace
             .withGesture (Gesture::catches, "0 dB")
             .withGesture (Gesture::advanced, "Fine-tune")
             .withGesture (Gesture::type, "375 ms or 1/8D")
-            .withGoodFor ({ "Vocals", "Snare", "Clean guitar" })
+            .withGoodFor ({ "vocals", "snare", "clean guitar" })
             .withChoice ("L/R", "Everything.")
             .withChoice ("M/S", "Both, each with its own drive.");
     }
@@ -68,6 +68,16 @@ TEST_CASE ("Tip: a plain string is a description-only tip", "[tips]")
     CHECK (Tip::fromMarkup ({}).isPlain());
 }
 
+TEST_CASE ("Tip: plain text keeps the case of labels and choice meanings", "[tips]")
+{
+    CHECK (everySection().toPlainText()
+           == "Electronic machine. What gets saturated.\nA second line; a tab\there, a backslash \\ and \"quotes\". "
+              "The image stays steady. Drag, Shift-drag for fine, double-click to reset, catches at 0 dB, Fine-tune under Advanced, "
+              "click the value to type one, like 375 ms or 1/8D. Good for vocals, snare and clean guitar. "
+              "L/R: Everything. M/S: Both, each with its own drive.");
+    CHECK (Tip ("A key.").withChoice ("Dual", "Time sets the left echo.").toPlainText() == "A key. Dual: Time sets the left echo.");
+}
+
 TEST_CASE ("Tip: plain text reads as sentences, without the markup", "[tips]")
 {
     namespace tips = mulberry::ui::tips;
@@ -87,10 +97,10 @@ TEST_CASE ("Tip: plain text reads as sentences, without the markup", "[tips]")
               "A circuit holds the sound, and Wobble is a regular modulation.");
 
     const auto stereo = Tip ("What gets saturated.").withChoice ("L/R", "Everything.").withChoice ("Mid", "Only the centre.");
-    CHECK (stereo.toPlainText() == "What gets saturated. L/R: everything. Mid: only the centre.");
+    CHECK (stereo.toPlainText() == "What gets saturated. L/R: Everything. Mid: Only the centre.");
 
-    const auto plate = Tip ("A bright steel plate.").withTitle ("Plate").withGoodFor ({ "Vocals", "Snare", "Clean guitar" });
-    CHECK (plate.toPlainText() == "A bright steel plate. Good for Vocals, Snare and Clean guitar.");
+    const auto plate = Tip ("A bright steel plate.").withTitle ("Plate").withGoodFor ({ "vocals", "snare", "clean guitar" });
+    CHECK (plate.toPlainText() == "A bright steel plate. Good for vocals, snare and clean guitar.");
 
     const auto plain = everySection().toPlainText();
     CHECK_FALSE (plain.contains (Tip::markupHeader));

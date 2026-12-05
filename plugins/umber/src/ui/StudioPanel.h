@@ -49,8 +49,8 @@ public:
 
 private:
     void buildControls();
-    StudioSlider& addSlider (const char* parameterId, const juce::String& label, juce::Rectangle<float> bounds, const juce::String& tip);
-    StudioToggle& addToggle (StudioToggle& toggle, const char* parameterId, juce::Rectangle<float> bounds, const juce::String& tip);
+    StudioSlider& addSlider (const char* parameterId, const juce::String& label, juce::Rectangle<float> bounds, const Tip& tip);
+    StudioToggle& addToggle (StudioToggle& toggle, const char* parameterId, juce::Rectangle<float> bounds, const Tip& tip);
     void renderBackground (juce::Graphics& g, juce::Rectangle<float> area) const;
     void updateDimming();
     void showHead (bool midSide);

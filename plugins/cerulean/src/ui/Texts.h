@@ -1,59 +1,118 @@
 #pragma once
 
-#include <juce_core/juce_core.h>
+#include "common/ui/Tip.h"
 
-/** Tooltips, one description per control for both views; a view adds its own hint on how to operate it. */
+/**
+    Tooltips, one tip per control for both views (common/DESIGN.md, Tooltips); a view adds the
+    gestures it offers (panelDrag, catchesAt, studioTyping, the "under Advanced" hints). Tips
+    that follow the algorithm are PanelController's.
+*/
 namespace cerulean::ui::tips
 {
-    inline juce::String withHint (const char* text, const char* hint) { return juce::String (text) + " " + hint; }
+    using myzel::ui::Tip;
+    using Gesture = Tip::Gesture;
 
-    inline constexpr auto decay          = "How long the reverb rings. About 1 to 2 s for a room or plate, 3 to 6 s for a hall, 10 s and up for ambient.";
-    inline constexpr auto decayPanel     = "Drag, Shift-drag for fine, double-click to reset.";
-    inline constexpr auto decayStudio    = "Drag the value or the solid handle in the graph, or click the value to type one.";
-    inline constexpr auto preDelay       = "A gap between your note and the reverb. 10 to 30 ms keeps the attack clear; longer separates the reverb from the note.";
-    inline constexpr auto preDelaySync   = "Lock pre-delay to the song tempo, as a note value. Turning Sync off keeps the same time.";
-    inline constexpr auto size           = "The size of the space, separate from Decay: a small room with a long tail, or a huge space with a short one. "
-                                           "Moving it while the tail rings bends the pitch.";
-    inline constexpr auto mod            = "How much the tail moves. 0 is still and crystalline; turn it up to chorus and detune the tail.";
-    inline constexpr auto modRateHint    = "The rate is under Advanced.";
-    inline constexpr auto modRate        = "How fast the tail moves, relative to the algorithm's own speed.";
-    inline constexpr auto tone           = "Makes the reverb darker or brighter.";
-    inline constexpr auto echoSync       = "Lock the echo time to the song tempo, as a note value. Turning Sync off keeps the same time.";
-    inline constexpr auto freeze         = "Hold the current tail forever and play over it. Click again to release it.";
-    inline constexpr auto freezeModeHint = "Momentary mode is under Advanced.";
-    inline constexpr auto freezeMomentary = "Hold the current tail while you hold this key, and play over it.";
-    inline constexpr auto mix            = "How much reverb. Up to 50 %, only the reverb gets louder; past 50 %, your dry sound fades out.";
-    inline constexpr auto output         = "Output level.";
-    inline constexpr auto duck           = "Turns the reverb down while you play and lets it bloom when you stop, so it doesn't crowd you.";
-    inline constexpr auto duckHint       = "Fine-tune it under Advanced.";
-    inline constexpr auto wet            = "Reverb only, no dry signal, whatever Mix is set to. Use it when Cerulean is on a send.";
-    inline constexpr auto tailDisplay    = "The shape of your reverb: the pre-delay gap, the early reflections, and how the lows, mids and highs die away. "
-                                           "The live reverb level runs across it.";
-    inline constexpr auto tailGraph      = "How long the lows, mids and highs ring. Drag the solid handle to set Decay, the open one to set Pre-delay.";
-    inline constexpr auto meters         = "Input, reverb and output levels, and how far Duck is turning the reverb down. Click to reset the peaks.";
+    inline constexpr auto algorithmTag   = "Algorithm";
+    inline constexpr auto momentaryTag   = "Momentary";
+    inline constexpr auto decayHandle    = "The solid handle in the graph sets it too.";
 
-    inline constexpr auto advanced       = "More controls: low end, diffusion, width, input filters, Duck settings, tempo, Freeze and Trails.";
-    inline constexpr auto lowEnd         = "How long the lows ring compared with the mids. Up for a warmer, bigger tail; down for a tighter, clearer one.";
-    inline constexpr auto diffusion      = "How fast the reverb thickens from separate echoes into a smooth wash. Turn it down for more definition on drums.";
-    inline constexpr auto width          = "Stereo width of the reverb, from mono to wider than natural.";
-    inline constexpr auto lowCut         = "Cut bass before it reaches the reverb, to keep mud out of the tail. Your dry sound is untouched. "
-                                           "All the way left is off.";
-    inline constexpr auto highCut        = "Cut highs before they reach the reverb, to keep pick noise and fizz out of the tail. Your dry sound is untouched. "
-                                           "All the way right is off.";
-    inline constexpr auto duckAmount     = "How far the reverb drops while you play.";
-    inline constexpr auto duckThreshold  = "How loud you play before the reverb drops.";
-    inline constexpr auto duckRelease    = "How quickly the reverb blooms back when you stop.";
-    inline constexpr auto bpm            = "The tempo for synced settings when the host doesn't send one, as in the Standalone app.";
-    inline constexpr auto bpmStudio      = "While the host sends a tempo, it shows that.";
-    inline constexpr auto freezeMode     = "Latch: click Freeze on, click again for off. Momentary: frozen only while you hold the key.";
-    inline constexpr auto latch          = "Click Freeze on, click again for off.";
-    inline constexpr auto momentary      = "Frozen only while you hold the key.";
-    inline constexpr auto layer          = "While frozen, what you play adds to the held sound, so you can build a chord note by note. "
-                                           "Older layers make room for new ones.";
-    inline constexpr auto trails         = "Let the old tail ring out when you bypass or change algorithm or preset. Off cuts it right away.";
+    // Where the panel's knobs catch (the studio's sliders do not).
+    inline constexpr auto catchesAtFlat  = "Flat";
+    inline constexpr auto catchesAt0dB   = "0 dB";
+    inline constexpr auto catchesAt1x    = "1x";
+    inline constexpr auto catchesAtEven  = "Even";
 
-    // The panel's knobs catch at their centre; the studio's sliders do not.
-    inline constexpr auto catchesAtFlat = "Catches at Flat.";
-    inline constexpr auto catchesAt0dB  = "Catches at 0 dB.";
-    inline constexpr auto catchesAt1x   = "Catches at 1x.";
+    // What the panel keeps under Advanced.
+    inline constexpr auto duckHint       = "Fine-tune";
+    inline constexpr auto modRateHint    = "Mod Rate";
+    inline constexpr auto freezeModeHint = "Momentary mode";
+    inline constexpr auto latchModeHint  = "Latch mode";
+
+    /** The panel's knob drag: Drag, Shift for fine, double-click resets. */
+    inline Tip panelDrag (const Tip& t) { return t.withDragGestures(); }
+
+    /** A panel knob with a detent: where it catches, and the double-click. */
+    inline Tip catchesAt (const Tip& t, const char* where) { return t.withGesture (Gesture::catches, where).withGesture (Gesture::reset); }
+
+    /** A studio value that takes a typed time. */
+    inline Tip studioTyping (const Tip& t) { return t.withGesture (Gesture::type, "4.2 s or 800 ms"); }
+
+    inline Tip titled (const char* title, const char* text) { return Tip (text).withTitle (title); }
+
+    inline Tip decay()          { return titled ("Decay", "How long the reverb rings. About 1 to 2 s for a room or plate, 3 to 6 s for a hall, "
+                                                          "10 s and up for ambient."); }
+    inline Tip preDelay()       { return titled ("Pre-delay", "A gap between your note and the reverb. 10 to 30 ms keeps the attack clear; "
+                                                              "longer separates the reverb from the note."); }
+    inline Tip preDelaySync()   { return titled ("Sync", "Lock pre-delay to the song tempo, as a note value.")
+                                         .withState (Tip::State::button)
+                                         .withContext ("Turning Sync off keeps the same time."); }
+    inline Tip size()           { return titled ("Size", "The size of the space, separate from Decay: a small room with a long tail, "
+                                                         "or a huge space with a short one.")
+                                         .withContext ("Moving it while the tail rings bends the pitch."); }
+    inline Tip mod()            { return titled ("Mod", "How much the tail moves. 0 is still and crystalline; turn it up to chorus and detune the tail."); }
+    inline Tip tone()           { return titled ("Tone", "Makes the reverb darker or brighter."); }
+    inline Tip echoSync()       { return titled ("Sync", "Lock the echo time to the song tempo, as a note value.")
+                                         .withState (Tip::State::button)
+                                         .withContext ("Turning Sync off goes back to the echo time the knob is set to."); }
+    inline Tip freeze()         { return titled ("Freeze", "Hold the current tail forever and play over it. Click again to release it.")
+                                         .withState (Tip::State::button); }
+    inline Tip freezeMomentary() { return titled ("Freeze", "Hold the current tail while you hold this key, and play over it.").withTag (momentaryTag); }
+    inline Tip mix()            { return titled ("Mix", "How much reverb. Up to 50 %, only the reverb gets louder; past 50 %, "
+                                                        "your dry sound fades out."); }
+    inline Tip output()         { return titled ("Output", "Output level."); }
+    inline Tip duck()           { return titled ("Duck", "Turns the reverb down while you play and lets it bloom when you stop, "
+                                                         "so it doesn't crowd you.")
+                                         .withState (Tip::State::button); }
+    inline Tip wet()            { return titled ("Wet", "Reverb only, no dry signal, whatever Mix is set to. Use it when Cerulean is on a send.")
+                                         .withState (Tip::State::button); }
+    inline Tip tailDisplay()    { return titled ("Tail display", "The shape of your reverb: the pre-delay gap, the early reflections, "
+                                                                 "and how the lows, mids and highs die away.")
+                                         .withContext ("The live reverb level runs across it."); }
+    inline Tip tailGraph()      { return titled ("Tail graph", "How long the lows, mids and highs ring.")
+                                         .withContext ("The solid handle sets Decay, the open one Pre-delay.")
+                                         .withDragGestures(); }
+    inline Tip meters()         { return titled ("Meters", "Input, reverb and output levels, and how far Duck is turning the reverb down.")
+                                         .withContext ("Click to reset the peaks."); }
+
+    inline Tip advanced()       { return titled ("Advanced", "More controls: low end, diffusion, width, input filters, Duck settings, tempo, "
+                                                             "Freeze and Trails."); }
+    inline Tip lowEnd()         { return titled ("Low End", "How long the lows ring compared with the mids. Up for a warmer, bigger tail; "
+                                                            "down for a tighter, clearer one."); }
+    inline Tip diffusion()      { return titled ("Diffusion", "How fast the reverb thickens from separate echoes into a smooth wash. "
+                                                              "Turn it down for more definition on drums."); }
+    inline Tip modRate()        { return titled ("Mod Rate", "How fast the tail moves, relative to the algorithm's own speed."); }
+    inline Tip width()          { return titled ("Width", "Stereo width of the reverb, from mono to wider than natural."); }
+    inline Tip lowCut()         { return titled ("Low Cut", "Cut bass before it reaches the reverb, to keep mud out of the tail. "
+                                                            "All the way left is off.")
+                                         .withContext ("Your dry sound is untouched."); }
+    inline Tip highCut()        { return titled ("High Cut", "Cut highs before they reach the reverb, to keep pick noise and fizz out of the tail. "
+                                                             "All the way right is off.")
+                                         .withContext ("Your dry sound is untouched."); }
+    inline Tip duckAmount()     { return titled ("Amount", "How far the reverb drops while you play.").withTag ("Duck"); }
+    inline Tip duckThreshold()  { return titled ("Threshold", "How loud you play before the reverb drops.").withTag ("Duck"); }
+    inline Tip duckRelease()    { return titled ("Release", "How quickly the reverb blooms back when you stop.").withTag ("Duck"); }
+    inline Tip bpm()            { return titled ("Tempo", "The tempo for synced settings when the host doesn't send one, as in the Standalone app.")
+                                         .withContext ("While the host sends a tempo, it shows that."); }
+    inline Tip freezeMode()     { return titled ("Mode", "How the Freeze key works.")
+                                         .withTag ("Freeze")
+                                         .withChoice ("Latch", "Click Freeze on, click again for off.")
+                                         .withChoice ("Momentary", "Frozen only while you hold the key."); }
+    inline Tip latch()          { return titled ("Latch", "Click Freeze on, click again for off.").withTag ("Freeze mode"); }
+    inline Tip momentary()      { return titled ("Hold", "Frozen only while you hold the key.").withTag ("Freeze mode"); }
+    inline Tip layer()          { return titled ("Layer", "While frozen, what you play adds to the held sound, so you can build a chord note by note.")
+                                         .withState (Tip::State::button)
+                                         .withContext ("Older layers make room for new ones."); }
+    inline Tip trails()         { return titled ("Trails", "Let the old tail ring out when you bypass or change algorithm or preset. "
+                                                           "Off cuts it right away.")
+                                         .withState (Tip::State::button); }
+
+    inline Tip bypass()         { return titled ("Bypass", "Bypass the reverb.")
+                                         .withState (Tip::State::button)
+                                         .withContext ("With Trails on, the tail rings out naturally."); }
+    inline Tip settings()       { return titled ("Settings", "Mix lock and window size."); }
+    inline Tip mixLockOff()     { return titled ("Mix lock", "Keep Mix and Wet as they are when you change presets or switch A/B.")
+                                         .withState (Tip::State::button)
+                                         .withContext ("Useful on a send."); }
+    inline Tip mixLockOn()      { return titled ("Mix lock", "Mix and Wet are locked: presets and A/B won't change them. Click to unlock.")
+                                         .withState (Tip::State::button); }
 }

@@ -144,11 +144,23 @@ The header name is 12.5 px with +0.26 tracking. Values and menus use Medium 12.5
   Bias, Low Cut, High Cut, Tone, Weight; Drive, Slam, the five circuits; the meter, Mix (then
   the padlock), Output, Delta, Auto. Slam directly follows Drive; in M/S it is MID, SIDE, SLAM.
   The order is the same in both layouts, and screen readers follow it too.
-- Tooltips (0.9 s delay) say what each control does to the sound and how to work it, the same
-  text in both views (`Texts.h`); only the panel's Tone adds where it catches (Flat), since studio
-  sliders have no detent. A circuit's says what it sounds like and what it is good on. SIDE's
-  says it is an offset from Drive in dB (0 drives both the same); in M/S, MID's says it drives the
-  sides too, adjusted by Side.
+- **Tooltips** (0.9 s delay) are tips in sections (`common/DESIGN.md`, Tooltips): one per control
+  for both views (`Texts.h`), titled with the control's name, saying what it does to the sound and
+  how to work it. Drive and MID carry the drag (Drag, Shift for fine, double-click resets) in both
+  views; the panel adds where a knob catches with its double-click on Tone and Emphasis (Flat),
+  Bias (0) and SIDE (0 dB), since studio sliders have no detent, and the studio's SIDE keeps the
+  double-click. A circuit key's
+  (and the studio row's) is titled with the circuit and tagged Circuit: what it sounds like, and what
+  it is good on as "Good for" tags (`circuitTip`, from the table the studio's circuit note is
+  composed of, so the note reads as before). Stereo lists its four positions as choices; Emphasis's
+  ends, Bias's per-circuit caveat, Weight's dependence on Low Cut, Auto's off state and Delta's use
+  are context. In M/S, MID is titled Mid drive (it drives the sides too, adjusted by Side) and SIDE
+  Side drive (an offset from Drive in dB; 0 drives both the same), both tagged Stereo M/S; the tip
+  is set again where the view swaps its centre or head (`showCentre`, `showHead`), so it follows
+  Stereo whatever changed it. SIDE's accessible description is its tooltip. The toggle keys and
+  switches (SLAM, WEIGHT, AUTO, DELTA, Bypass, the padlock) carry an On/Off tag that follows the
+  key. The VU meter's says what it shows and that a click switches; the studio meters' that a
+  click resets the peaks.
 - Weight's LED dims to 28 % when Low Cut is Off, because Weight has no effect then.
 
 ## Animation
@@ -276,7 +288,7 @@ towards DELTA on the panel, and is the empty stretch of Mix's name line in the s
 | `NeedleMeter`, `VuBallistics` | VU meter |
 | `Header` | Umber's header: name, texts and its settings entries (quality); the rail itself is the shared `HeaderBar` |
 | `FactoryPresets` | the factory presets and Umber's preset format (`presetFormat()`); the preset and A/B logic is shared (`common/plugin/`: `PresetManager`, `AbCompare`) |
-| `Texts` | circuit descriptions (tooltips and the studio's circuit note) and taglines, tooltips (the same in both views) |
+| `Texts` | the circuit table (the studio's circuit note, the circuit tips with their good-for tags) and taglines; tips, one per control for both views, and the panel's detents (`catchesAt`) |
 | `MainPanel` | the panel view: composition, lamps and meter per frame |
 | `StudioLayout` | the studio view's layout grid |
 | `StudioPanel` | the studio view: composition, meters per frame |
@@ -286,7 +298,7 @@ towards DELTA on the panel, and is the empty stretch of Mix's name line in the s
 From the shared kit (`common/ui/`): `Drawing` (cached layers, legends, screws, recesses, shadows,
 grain, glow), `PanelArtwork` (the static front panel), `Knob`, `LampButton`, `ValueBubble`,
 `HeaderButton`, `PresetDisplay`, `InlineDialog`, `HeaderBar`, `KitLookAndFeel` (popup menus, tooltips,
-text fields), `ViewMode`, and for the two views `PluginEditor`, `EditorController`, `EditorView`,
+text fields), `Tip` (tooltips in sections), `ViewMode`, and for the two views `PluginEditor`, `EditorController`, `EditorView`,
 `StudioTheme`, `StudioControls`, `StudioMeters`, `LockBadge`.
 
 ## Snapshot tool
@@ -294,9 +306,21 @@ text fields), `ViewMode`, and for the two views `PluginEditor`, `EditorControlle
 ```
 cmake --build build-ui --target UmberUiSnapshot
 xvfb-run -a -s "-screen 0 3000x2000x24" build-ui/plugins/umber/tools/UmberUiSnapshot_artefacts/Release/UmberUiSnapshot plugins/umber/docs/screenshots
-… UmberUiSnapshot --selftest              # drag/fine/reset/wheel/detent/a11y/undo/presets/A-B/mix lock/scale/focus order/studio view/M/S layout checks
+… UmberUiSnapshot --selftest              # drag/fine/reset/wheel/detent/a11y/undo/presets/A-B/mix lock/scale/focus order/studio view/M/S layout/tooltip checks
 … UmberUiSnapshot --leakcheck             # open/close the editor 8× (use a Debug build for the leak detector)
+… UmberUiSnapshot <dir> --tips            # the tooltip sheet only: tooltips.png, tooltips@2x.png
 ```
+
+The self-test's tooltip checks: every tooltip has sections but the preset arrows, undo and redo
+(both views, and both again in M/S); the circuit keys and rows are titled with their circuit and
+tagged Circuit, with good-for tags; MID and SIDE are titled and tagged Stereo M/S in M/S, their
+plain text too, and Drive's tip comes back outside M/S, whether Stereo changed by automation or
+with a gesture waiting; Tone catches at Flat on the panel only; Stereo lists its choices; the
+toggle keys' On/Off tag follows the key and stays out of the plain text; and the shared checks
+(`checkPlainTooltips`, also in M/S). `--tips` draws every circuit's tip, Drive, MID, SIDE on the
+panel and in the studio, Stereo's choices, Tone's detent, Emphasis, Bias, the toggles on and off,
+the VU meter, the studio meters, Bypass, the mix lock, the settings and a plain string. Scene 17
+(SIDE hovered) shows the tip in sections, as the editor's tooltip window does.
 
 The xvfb screen must be larger than the editor. On the default 640 × 480 screen, JUCE constrains
 the window and the snapshots come out at 75 %. The tool writes user presets and the default-view

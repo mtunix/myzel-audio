@@ -47,7 +47,7 @@ TailDisplay::TailDisplay()
 {
     setInterceptsMouseClicks (true, false);
     setTitle ("Tail display");
-    setTooltip (tips::tailDisplay);
+    setTip (*this, tips::tailDisplay());
     span = tail::spanSeconds (shape);
     updateDescription();
 }

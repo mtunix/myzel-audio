@@ -134,7 +134,7 @@ void MainPanel::buildControls()
         juce::RangedAudioParameter* param;
         juce::Point<float> centre;
         KnobStyle style;
-        juce::String tip;
+        Tip tip;
     };
 
     std::vector<Def> defs;
@@ -150,8 +150,7 @@ void MainPanel::buildControls()
         for (int i = 0; i <= 10; ++i)
             s.marks.push_back ({ norm (driveP, (float) i), juce::String (i), true });
 
-        defs.push_back ({ &driveP, layout::driveCentre(), s,
-                          tips::drive });
+        defs.push_back ({ &driveP, layout::driveCentre(), s, tips::drive() });
         driveStyle = s;
 
         midStyle = s;
@@ -165,35 +164,35 @@ void MainPanel::buildControls()
         s.diameter = layout::smallKnobDiameter;
         s.centreDetent = true;
         s.marks = { { 0.0f, "DARK", true }, { 0.5f, "FLAT", false }, { 1.0f, "BRIGHT", true } };
-        defs.push_back ({ &toneP, layout::toneCentre(), s, juce::String (tips::tone) + " " + tips::toneDetent });
+        defs.push_back ({ &toneP, layout::toneCentre(), s, tips::catchesAt (tips::tone(), tips::catchesAtFlat) });
     }
     {
         KnobStyle s;
         s.title = "LOW CUT";
         s.diameter = layout::smallKnobDiameter;
         s.marks = { { 0.0f, "OFF", true }, { norm (lowCutP, 100.0f), "100", false }, { 1.0f, "500", true } };
-        defs.push_back ({ &lowCutP, layout::lowCutCentre(), s, tips::lowCut });
+        defs.push_back ({ &lowCutP, layout::lowCutCentre(), s, tips::lowCut() });
     }
     {
         KnobStyle s;
         s.title = "HIGH CUT";
         s.diameter = layout::smallKnobDiameter;
         s.marks = { { 0.0f, "2k", true }, { norm (highCutP, 6000.0f), "6k", false }, { 1.0f, "OFF", true } };
-        defs.push_back ({ &highCutP, layout::highCutCentre(), s, tips::highCut });
+        defs.push_back ({ &highCutP, layout::highCutCentre(), s, tips::highCut() });
     }
     {
         KnobStyle s;
         s.title = "MIX";
         s.diameter = layout::smallKnobDiameter;
         s.marks = { { 0.0f, "DRY", true }, { 0.5f, "50", false }, { 1.0f, "WET", true } };
-        defs.push_back ({ &mixP, layout::mixCentre(), s, tips::mix });
+        defs.push_back ({ &mixP, layout::mixCentre(), s, tips::mix() });
     }
     {
         KnobStyle s;
         s.title = "OUTPUT";
         s.diameter = layout::smallKnobDiameter;
         s.marks = { { 0.0f, minus + "24", true }, { 0.5f, "0", false }, { 1.0f, "+24", true } };
-        defs.push_back ({ &outputP, layout::outputCentre(), s, tips::output });
+        defs.push_back ({ &outputP, layout::outputCentre(), s, tips::output() });
     }
     {
         KnobStyle s;
@@ -203,8 +202,7 @@ void MainPanel::buildControls()
         s.ticks = 4;
         s.dragPixelsForFullRange = 160.0f;
         s.marks = { { 0.0f, "L/R", true }, { 1.0f / 3.0f, "MID", true }, { 2.0f / 3.0f, "SIDE", true }, { 1.0f, "M/S", true } };
-        defs.push_back ({ &stereoP, layout::stereoCentre(), s,
-                          tips::stereo });
+        defs.push_back ({ &stereoP, layout::stereoCentre(), s, tips::stereo() });
     }
     {
         KnobStyle s;
@@ -212,8 +210,7 @@ void MainPanel::buildControls()
         s.diameter = layout::smallKnobDiameter;
         s.centreDetent = true;
         s.marks = { { 0.0f, "LOWS", true }, { 0.5f, "FLAT", false }, { 1.0f, "HIGHS", true } };
-        defs.push_back ({ &emphP, layout::emphasisCentre(), s,
-                          tips::emphasis });
+        defs.push_back ({ &emphP, layout::emphasisCentre(), s, tips::catchesAt (tips::emphasis(), tips::catchesAtFlat) });
     }
     {
         KnobStyle s;
@@ -221,8 +218,7 @@ void MainPanel::buildControls()
         s.diameter = layout::smallKnobDiameter;
         s.centreDetent = true;
         s.marks = { { 0.0f, "COLD", true }, { 0.5f, "0", false }, { 1.0f, "HOT", true } };
-        defs.push_back ({ &biasP, layout::biasCentre(), s,
-                          tips::bias });
+        defs.push_back ({ &biasP, layout::biasCentre(), s, tips::catchesAt (tips::bias(), tips::catchesAt0) });
     }
 
     artwork.knobs.clear();
@@ -233,7 +229,7 @@ void MainPanel::buildControls()
 
         auto knob = std::make_unique<Knob> (*d.param, um, d.style);
         knob->setValueBubble (&bubble);
-        knob->setTooltip (d.tip);
+        setTip (*knob, d.tip);
         knob->setBounds (drawing::snapped (layout::knobBounds (d.centre, d.style.diameter)));
         addAndMakeVisible (*knob);
 
@@ -253,9 +249,10 @@ void MainPanel::buildControls()
 
         auto knob = std::make_unique<Knob> (sideDriveP, um, s);
         knob->setValueBubble (&bubble);
-        knob->setTooltip (tips::sideDrive);
+        const auto tip = tips::catchesAt (tips::sideDrive(), tips::catchesAt0dB);
+        setTip (*knob, tip);
         knob->setTitle ("Side drive");
-        knob->setDescription (tips::sideDrive);
+        knob->setDescription (tip.toPlainText());
         knob->setBounds (drawing::snapped (layout::knobBounds (layout::sideCentre(), s.diameter)));
         addChildComponent (*knob);
         sideDriveKnob = knob.get();
@@ -270,7 +267,7 @@ void MainPanel::buildControls()
     {
         auto key = std::make_unique<LampButton> (names[i].toUpperCase(), LampButton::Shape::square);
         key->setKeyBounds (layout::modelKey (i));
-        key->setTooltip (circuitDescription (i));
+        setTip (*key, circuitTip (i));
         key->setTitle (names[i] + " model");
         key->setRadioGroupId (1, juce::dontSendNotification);
         key->setClickingTogglesState (false);
@@ -289,19 +286,19 @@ void MainPanel::buildControls()
     modelAttachment->sendInitialUpdate();
 
     // Toggles.
-    auto bindToggle = [this, um] (LampButton& b, const char* id, juce::Rectangle<float> key, const juce::String& tip)
+    auto bindToggle = [this, um] (LampButton& b, const char* id, juce::Rectangle<float> key, const Tip& tip)
     {
         b.setKeyBounds (key);
         b.setClickingTogglesState (true);
-        b.setTooltip (tip);
+        setTip (b, tip);
         addAndMakeVisible (b);
         buttonAttachments.push_back (std::make_unique<juce::ButtonParameterAttachment> (controller.parameter (id), b, um));
     };
 
-    bindToggle (slamKey, params::slam, layout::slam(), tips::slam);
-    bindToggle (weightKey, params::weight, layout::weightKey(), tips::weight);
-    bindToggle (autoKey, params::autoGain, layout::autoKey(), tips::autoGain);
-    bindToggle (deltaKey, params::delta, layout::deltaKey(), tips::delta);
+    bindToggle (slamKey, params::slam, layout::slam(), tips::slam());
+    bindToggle (weightKey, params::weight, layout::weightKey(), tips::weight());
+    bindToggle (autoKey, params::autoGain, layout::autoKey(), tips::autoGain());
+    bindToggle (deltaKey, params::delta, layout::deltaKey(), tips::delta());
 
     meter.setBounds (drawing::snapped (layout::meter()));
 
@@ -345,7 +342,7 @@ void MainPanel::showCentre (bool ms, bool crossfade)
     driveKnob->setBounds (drawing::snapped (layout::knobBounds (ms ? layout::midCentre() : layout::driveCentre(),
                                                                 ms ? layout::twinDiameter : layout::driveDiameter)));
     driveKnob->setTitle (ms ? "Mid drive" : "Drive");
-    driveKnob->setTooltip (ms ? tips::midDrive : tips::drive);
+    setTip (*driveKnob, ms ? tips::midDrive() : tips::drive());
     sideDriveKnob->setVisible (ms);
 
     repaint (area.toNearestInt());

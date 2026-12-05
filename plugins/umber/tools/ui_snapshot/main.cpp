@@ -1,10 +1,11 @@
 /*
     UmberUiSnapshot: renders the editor to PNG files for visual review (headless with xvfb-run).
 
-    Usage: UmberUiSnapshot <output dir> [--leakcheck] [--selftest]
+    Usage: UmberUiSnapshot <output dir> [--leakcheck] [--selftest] [--tips]
 */
 
 #include "plugin/PluginProcessor.h"
+#include "ui/Texts.h"
 #include "ui/UmberEditor.h"
 #include "ui/UiState.h"
 
@@ -50,7 +51,7 @@ void midSide (UmberProcessor& p)
     setParam (p, params::sideDrive, 4.0f);
 }
 
-/** Opens the editor's tooltip for a control, as a hover would after the delay (offset from its centre). */
+/** Opens the editor's tooltip for a control as a hover would after the delay (offset from its centre), in sections. */
 void showTooltip (UmberEditor& e, juce::Component& target, juce::Point<float> offset)
 {
     std::function<juce::TooltipWindow* (juce::Component&)> find = [&find] (juce::Component& c) -> juce::TooltipWindow*
@@ -69,7 +70,7 @@ void showTooltip (UmberEditor& e, juce::Component& target, juce::Point<float> of
 
     if (auto* tw = find (e))
         if (auto* client = dynamic_cast<juce::TooltipClient*> (&target))
-            tw->displayTip (e.getLocalPoint (&target, target.getLocalBounds().toFloat().getCentre() + offset).roundToInt(), client->getTooltip());
+            tw->displayTip (e.getLocalPoint (&target, target.getLocalBounds().toFloat().getCentre() + offset).roundToInt(), myzel::ui::TipWindow::textFor (target, client->getTooltip()));
 }
 
 struct Scene
@@ -248,6 +249,42 @@ void timeRendering()
         editor->animateFrame ((double) i / 60.0);
     });
 }
+
+/** The tooltip sheet: every circuit, then Umber's other kinds of tip as the kit draws them. */
+std::vector<myzel::ui::Tip> tipSheet()
+{
+    namespace tips = umber::ui::tips;
+    using myzel::ui::Tip;
+    using State = Tip::State;
+
+    std::vector<Tip> sheet;
+
+    for (int i = 0; i < 5; ++i)
+        sheet.push_back (umber::ui::circuitTip (i));
+
+    for (const auto& t : { tips::drive(),
+                           tips::midDrive(),
+                           tips::catchesAt (tips::sideDrive(), tips::catchesAt0dB),
+                           tips::sideDrive().withGesture (Tip::Gesture::reset),
+                           tips::stereo(),
+                           tips::catchesAt (tips::tone(), tips::catchesAtFlat),
+                           tips::emphasis(),
+                           tips::bias(),
+                           tips::slam().withState (State::on),
+                           tips::weight().withState (State::off),
+                           tips::autoGain().withState (State::on),
+                           tips::delta().withState (State::off),
+                           tips::meter(),
+                           tips::meters(),
+                           tips::bypass().withState (State::off),
+                           tips::mixLockOff().withState (State::off),
+                           tips::settings(),
+                           Tip ("Previous preset") })
+        sheet.push_back (t);
+
+    return sheet;
+}
+
 } // namespace
 
 int main (int argc, char* argv[])
@@ -262,5 +299,6 @@ int main (int argc, char* argv[])
                 runScene (scene, dir);
         },
         .timeRendering = timeRendering,
+        .tipSheet = tipSheet,
     });
 }

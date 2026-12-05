@@ -188,7 +188,7 @@ AdvancedDrawer::AdvancedDrawer (CeruleanProcessor& p, ValueBubble& bubble)
         return s;
     };
 
-    auto addKnob = [&] (float x, const char* id, const juce::String& title, const juce::String& tip, int steps = 0, bool detent = false)
+    auto addKnob = [&] (float x, const char* id, const juce::String& title, const Tip& tip, int steps = 0, bool detent = false)
     {
         auto cell = std::make_unique<Cell>();
         cell->id = id;
@@ -196,13 +196,13 @@ AdvancedDrawer::AdvancedDrawer (CeruleanProcessor& p, ValueBubble& bubble)
         cell->centre = { x, rowTop + knobDy };
         cell->knob = std::make_unique<Knob> (parameter (processor, id), um, smallStyle (title, steps, detent));
         cell->knob->setValueBubble (&bubble);
-        cell->knob->setTooltip (tip);
+        setTip (*cell->knob, tip);
         cell->knob->setBounds (layout::knobBounds (cell->centre, knobDiameter).toNearestInt());
         t.addAndMakeVisible (*cell->knob);
         t.cells.push_back (std::move (cell));
     };
 
-    auto addKey = [&] (float x, const char* id, const juce::String& label, const juce::String& tip)
+    auto addKey = [&] (float x, const char* id, const juce::String& label, const Tip& tip)
     {
         auto cell = std::make_unique<Cell>();
         cell->id = id;
@@ -210,7 +210,7 @@ AdvancedDrawer::AdvancedDrawer (CeruleanProcessor& p, ValueBubble& bubble)
         cell->key = std::make_unique<LampButton> (label, LampButton::Shape::square, LampButton::Role::toggle);
         cell->key->setKeyBounds (juce::Rectangle<float> (keyWidth, keyHeight).withCentre (cell->centre));
         cell->key->setClickingTogglesState (true);
-        cell->key->setTooltip (tip);
+        setTip (*cell->key, tip);
         t.addAndMakeVisible (*cell->key);
         cell->keyAttachment = std::make_unique<juce::ButtonParameterAttachment> (parameter (processor, id), *cell->key, um);
         cell->key->snapLamp();
@@ -223,30 +223,30 @@ AdvancedDrawer::AdvancedDrawer (CeruleanProcessor& p, ValueBubble& bubble)
     };
 
     // TANK
-    addKnob (cellX (0, 0), params::lowEnd, "LOW END", tips::withHint (tips::lowEnd, tips::catchesAt1x), 0, true);
-    addKnob (cellX (1, 0), params::diffusion, "DIFFUSION", tips::diffusion);
-    addKnob (cellX (2, 0), params::modRate, "MOD RATE", tips::withHint (tips::modRate, tips::catchesAt1x), 0, true);
-    addKnob (cellX (3, 0), params::width, "WIDTH", tips::width);
+    addKnob (cellX (0, 0), params::lowEnd, "LOW END", tips::catchesAt (tips::lowEnd(), tips::catchesAt1x), 0, true);
+    addKnob (cellX (1, 0), params::diffusion, "DIFFUSION", tips::diffusion());
+    addKnob (cellX (2, 0), params::modRate, "MOD RATE", tips::catchesAt (tips::modRate(), tips::catchesAt1x), 0, true);
+    addKnob (cellX (3, 0), params::width, "WIDTH", tips::width());
     group ("TANK", 0, 3, 0);
 
     // INPUT
-    addKnob (cellX (4, 1), params::inLowCut, "LOW CUT", tips::lowCut);
-    addKnob (cellX (5, 1), params::inHighCut, "HIGH CUT", tips::highCut);
+    addKnob (cellX (4, 1), params::inLowCut, "LOW CUT", tips::lowCut());
+    addKnob (cellX (5, 1), params::inHighCut, "HIGH CUT", tips::highCut());
     group ("INPUT", 4, 5, 1);
 
     // DUCK
-    addKnob (cellX (6, 2), params::duckAmount, "AMOUNT", tips::duckAmount);
-    addKnob (cellX (7, 2), params::duckThreshold, "THRESHOLD", tips::duckThreshold);
-    addKnob (cellX (8, 2), params::duckRelease, "RELEASE", tips::duckRelease);
+    addKnob (cellX (6, 2), params::duckAmount, "AMOUNT", tips::duckAmount());
+    addKnob (cellX (7, 2), params::duckThreshold, "THRESHOLD", tips::duckThreshold());
+    addKnob (cellX (8, 2), params::duckRelease, "RELEASE", tips::duckRelease());
     group ("DUCK", 6, 8, 2);
 
     // TEMPO, FREEZE, TAILS
-    addKnob (cellX (9, 3), params::bpm, "BPM", tips::bpm);
+    addKnob (cellX (9, 3), params::bpm, "BPM", tips::bpm());
     group ("TEMPO", 9, 9, 3);
-    addKnob (cellX (10, 4), params::freezeMode, "MODE", tips::freezeMode, 2);
-    addKey (cellX (11, 4), params::freezeLayer, "LAYER", tips::layer);
+    addKnob (cellX (10, 4), params::freezeMode, "MODE", tips::freezeMode(), 2);
+    addKey (cellX (11, 4), params::freezeLayer, "LAYER", tips::layer());
     group ("FREEZE", 10, 11, 4);
-    addKey (cellX (12, 5), params::trails, "TRAILS", tips::trails);
+    addKey (cellX (12, 5), params::trails, "TRAILS", tips::trails());
     group ("TAILS", 12, 12, 5);
 
     refreshValues (true);
@@ -370,7 +370,7 @@ AdvancedTab::AdvancedTab()
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
-    setTooltip (tips::advanced);
+    setTip (*this, tips::advanced());
 }
 
 void AdvancedTab::setOpenState (bool isOpen)

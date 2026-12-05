@@ -155,7 +155,8 @@ A tooltip is a `Tip` (`ui/Tip.h`), drawn by `KitLookAndFeel` in sections, top to
 - **Gesture row**: 12 px stroke icons (1.3 px, round caps) with short labels, 11, `headerLegendDim`:
   drag (↕), Shift as a keycap for fine, double-click resets (a dot in a dashed ring), catches at
   (a detent cross), "… under Advanced" (≡), type a value (an I-beam). Wraps at the width.
-- **Good for**: keycap tags after "Good for".
+- **Good for**: keycap tags after "Good for", written lower case as in a sentence ("clean guitar");
+  a keycap starts with a capital.
 - **Choices**: name (SemiBold 11.5, `headerLegend`) and meaning (`headerLegendDim`) in two columns,
   4 px between rows. Keycaps sit on whole pixels.
 
@@ -177,8 +178,9 @@ an on/off tag is filled in on each look; nothing is parsed). A plain
 string is a description-only tip: nothing is stored and it draws as one paragraph, as before.
 The plain text, in order: the tag as a sentence ("Dual mode.", a state left out since a toggle
 reports it), description, context, the gestures as one sentence ("Drag, Shift-drag for fine,
-double-click to reset."), "Good for a, b and c.", the choices ("L/R: everything."). The title is
-left out: it is the control's accessible name.
+double-click to reset."), "Good for a, b and c.", the choices ("L/R: Everything."). Labels and
+meanings keep their case as written, since they name controls. The title is left out: it is the
+control's accessible name.
 
 **Composing tips.** A plugin's `Texts.h` gives one tip per control for both views; a view adds
 the gestures it offers (the panel's drag and detents, the studio's typing, "under Advanced" on a

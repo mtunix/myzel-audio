@@ -219,19 +219,22 @@ juce::String PanelController::machineDescription (Machine m)
     {
         switch (m)
         {
-            case Machine::clean:  return "Clean is a perfect digital delay: every repeat exactly like the first.";
-            case Machine::rack:   return "Rack is an early digital rack delay: grainy, with a limited top end. "
-                                         "Turning Time makes no pitch glide; the old and new echo crossfade.";
-            case Machine::bucket: return "Bucket is an analogue bucket-brigade delay. Longer times sound darker and grittier; "
-                                         "changing Time bends the pitch.";
-            case Machine::oilCan: return "Oil Can is an oil-can echo: warbly and smeared, softer at longer times.";
-            case Machine::loop:   return "Loop is a tape loop with three playback heads. Changing Time changes the motor speed, so every echo bends.";
-            case Machine::reel:   return "Reel is a studio tape deck. Changing Time bends the pitch, but the tone stays the same.";
-            case Machine::drum:   return "Drum is a magnetic drum with four heads spread across Time, for rhythmic multi-tap echoes.";
+            case Machine::clean:  return "Clean: a perfect digital memory, every repeat exactly like the first. "
+                                         "Glide sets what a Time change does.";
+            case Machine::rack:   return "Rack: an early digital rack delay, grainy, with a limited top end. "
+                                         "A Time change crossfades, with no pitch glide.";
+            case Machine::bucket: return "Bucket: an analogue bucket-brigade chip, darker at long times. "
+                                         "Its clock follows Time, so the pitch glides.";
+            case Machine::oilCan: return "Oil Can: a drum spinning in oil, warbly and smeared, softer at longer times.";
+            case Machine::loop:   return "Loop: a tape loop with three playback heads; a Time change bends every echo on the tape.";
+            case Machine::reel:   return "Reel: a studio tape deck. Time slides the head, so the tone stays the same.";
+            case Machine::drum:   return "Drum: a magnetic drum with four heads spread across Time, for multi-tap rhythms.";
         }
         return "";
     };
-    return juce::String (tips::machine) + " " + sentence();
+
+    const auto kind = info (m).kind == MachineKind::electronic ? tips::electronic : tips::mechanical;
+    return juce::String (tips::machine) + " " + kind + " " + sentence();
 }
 
 juce::String PanelController::modeDescription (Mode m)

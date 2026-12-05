@@ -92,7 +92,7 @@ public:
     /** The tempo synced times follow: the host's, or the BPM parameter without one. */
     double syncTempo() const;
 
-    /** A machine key's tooltip, in both views: what a machine is, then what this one sounds like. */
+    /** A machine key's tooltip, in both views: what a machine is, this one's kind, then what it sounds like. */
     static juce::String machineDescription (Machine m);
     static juce::String machineTagline (Machine m) { return info (m).tagline; }
 

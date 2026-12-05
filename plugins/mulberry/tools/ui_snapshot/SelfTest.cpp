@@ -26,6 +26,13 @@ int roundedValue (MulberryProcessor& p, const char* id) { return juce::roundToIn
 
 // A character control's tooltip opens with its legend on that machine ("Shift: ...").
 bool namesLegend (const juce::String& tip, const char* legend) { return tip.upToFirstOccurrenceOf (":", false, false).toUpperCase() == legend; }
+
+// A machine's tooltip names its kind, and only its kind.
+bool namesKind (const juce::String& tip, Machine m)
+{
+    const auto electronic = info (m).kind == MachineKind::electronic;
+    return tip.contains ("Electronic:") == electronic && tip.contains ("Mechanical:") != electronic;
+}
 }
 
 int runUiSelfTest (const ScratchSession& scratch)
@@ -104,6 +111,16 @@ int runUiSelfTest (const ScratchSession& scratch)
             keysSayWhatAMachineIs = keysSayWhatAMachineIs && tip.startsWith (ui::tips::machine) && tip.contains (info (static_cast<Machine> (i)).name);
         }
         check (keysSayWhatAMachineIs, "every machine key's tooltip says what a machine is, then names its own");
+
+        auto keysNameTheirKind = true;
+        for (int i = 0; i < numMachines; ++i)
+        {
+            const auto m = static_cast<Machine> (i);
+            const auto topRow = panel.getMachineKey (i).getBounds().getY() == panel.getMachineKey ((int) Machine::clean).getBounds().getY();
+            keysNameTheirKind = keysNameTheirKind && namesKind (panel.getMachineKey (i).getTooltip(), m)
+                                && topRow == (info (m).kind == MachineKind::electronic);
+        }
+        check (keysNameTheirKind, "every machine key's tooltip names its kind: electronic on top, mechanical below");
 
         setParam (processor, params::machine, (float) (int) Machine::loop);
         setParam (processor, params::paramA, 92.9f);
@@ -416,6 +433,10 @@ int runUiSelfTest (const ScratchSession& scratch)
                                  && namesLegend (studio.findSlider (params::paramB)->getTooltip(), mi.paramB);
         }
         check (rowsSayWhatAMachineIs, "every machine row's tooltip says what a machine is, then names its own");
+        auto rowsNameTheirKind = true;
+        for (int i = 0; i < numMachines; ++i)
+            rowsNameTheirKind = rowsNameTheirKind && namesKind (studio.getMachineRow (i).getTooltip(), static_cast<Machine> (i));
+        check (rowsNameTheirKind, "and its kind");
         check (studioByRow, "the studio's A/B tooltips name each machine's controls");
         check (studioByAutomation, "and follow a machine change by automation");
         setParam (processor, params::machine, (float) (int) Machine::clean);

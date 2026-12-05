@@ -51,9 +51,10 @@ neighbours met ("WORNOFF"); the left column grew to 112 px pitch by narrowing th
 (machine keys 96 → 92 px) and the hero to Ø160, and end labels were kept short (Oil Can's
 Brushes reads 1 … 5, Oil NEW … OLD).
 
-**Seven machine keys** (the Drum, M5): the electronic memories in the top row, the moving media
-below, in `machineOrder` (`MachineInfo.h`); each key stays indexed by its Machine value. Both rows
-keep the block's 292 px, so the well is unchanged; at 67 px the bottom keys still fit OIL CAN.
+**Seven machine keys** (the Drum, M5): the electronic machines in the top row, the mechanical
+ones (moving media) below, in `machineOrder` (`MachineInfo.h`, each with its `kind`); each key
+stays indexed by its Machine value. Both rows keep the block's 292 px, so the well is unchanged;
+at 67 px the bottom keys still fit OIL CAN.
 
 ### Advanced deck
 
@@ -98,13 +99,15 @@ Mulberry's additions:
 - **Tooltips** say what each control does to the sound, one text per control in both views
   (`Texts.h`); the panel adds where a knob catches (Wobble, Output, Feel, Rate) and Time's drag,
   the studio typing a time. A machine key's (and the studio row's) opens with what a machine is,
-  the kind of delay device being modelled, then says what this one sounds like
-  (`machineDescription`). Tooltips follow their meaning whatever changed it (key, automation,
-  preset, undo), set where the views relabel (`updateMeanings`): Param A/B's name the machine's
-  control (`characterDescription`), Ⓜ's its mode's meaning (`modeAmountDescription`, the same
-  texts as the studio's Width, Right and Steps), and Time's the mode (`timeDescription`: in Dual
-  the left echo, in Pattern the pattern length). The studio's mode rows (`modeDescription`) use
-  the studio's names (Right, the Stereo and Time cards).
+  the delay device being modelled, then names its kind (electronic or mechanical,
+  `MachineInfo::kind`) and says what this one sounds like, and what a Time change does where its
+  kind leaves that open (`machineDescription`). Tooltips follow their meaning whatever changed it (key,
+  automation, preset, undo), set where the views relabel (`updateMeanings`): Param A/B's name
+  the machine's control (`characterDescription`), Ⓜ's its mode's meaning
+  (`modeAmountDescription`, the same texts as the studio's Width, Right and Steps), and Time's
+  the mode (`timeDescription`: in Dual the left echo, in Pattern the pattern length). The
+  studio's mode rows (`modeDescription`) use the studio's names (Right, the Stereo and Time
+  cards).
 - **Key roles** (`common/DESIGN.md`): the machine keys and TAP (an action) are select keys with
   the LED bar; SYNC, HOLD (also momentary), DUCK, WET and the deck's TRAILS are toggle keys, a
   round leaf-green lamp in the bar's place.

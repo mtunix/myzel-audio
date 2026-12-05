@@ -10,6 +10,13 @@
 namespace mulberry
 {
 
+/** Electronic: a circuit holds the sound. Mechanical: a moving medium does (PLAN.md, The machines). */
+enum class MachineKind
+{
+    electronic,
+    mechanical
+};
+
 /**
     What a machine is, for everything outside its DSP: parameter text, the UI, the processor and
     the tests. Header-only and JUCE-free.
@@ -25,21 +32,45 @@ struct MachineInfo
     int paramASteps = 0;            // > 0: Param A is a switch with this many positions
     int paramBSteps = 0;
     float cpuBudgetPercent = 2.0f;  // PLAN.md, 48 kHz stereo, Single mode
+    MachineKind kind = MachineKind::electronic;
 };
 
 inline constexpr std::array<MachineInfo, numMachines> machineInfos { {
-    { Machine::clean,  "Clean",   "clean",  "Ideal memory",  "GLIDE",   "SHIFT",     0, 25, 2.0f },
-    { Machine::rack,   "Rack",    "rack",   "Early digital", "BITS",    "RATE",      9, 0,  3.0f },
-    { Machine::bucket, "Bucket",  "bucket", "BBD chip",      "CHIP",    "COMPANDER", 4, 0,  4.0f },
-    { Machine::oilCan, "Oil Can", "oilcan", "Oil drum",      "BRUSHES", "OIL",       0, 0,  4.0f },
-    { Machine::loop,   "Loop",    "loop",   "Tape loop",     "HEADS",   "WEAR",      7, 0,  5.0f },
-    { Machine::reel,   "Reel",    "reel",   "Tape deck",     "SPEED",   "BIAS",      3, 0,  6.0f },
-    { Machine::drum,   "Drum",    "drum",   "Magnetic drum", "HEADS",   "SWELL",    15, 0,  5.0f },
+    { Machine::clean,  "Clean",   "clean",  "Ideal memory",  "GLIDE",   "SHIFT",     0, 25, 2.0f, MachineKind::electronic },
+    { Machine::rack,   "Rack",    "rack",   "Early digital", "BITS",    "RATE",      9, 0,  3.0f, MachineKind::electronic },
+    { Machine::bucket, "Bucket",  "bucket", "BBD chip",      "CHIP",    "COMPANDER", 4, 0,  4.0f, MachineKind::electronic },
+    { Machine::oilCan, "Oil Can", "oilcan", "Oil drum",      "BRUSHES", "OIL",       0, 0,  4.0f, MachineKind::mechanical },
+    { Machine::loop,   "Loop",    "loop",   "Tape loop",     "HEADS",   "WEAR",      7, 0,  5.0f, MachineKind::mechanical },
+    { Machine::reel,   "Reel",    "reel",   "Tape deck",     "SPEED",   "BIAS",      3, 0,  6.0f, MachineKind::mechanical },
+    { Machine::drum,   "Drum",    "drum",   "Magnetic drum", "HEADS",   "SWELL",    15, 0,  5.0f, MachineKind::mechanical },
 } };
 
-/** The machines in panel and list order: the electronic memories, then the moving media. */
+/** The machines in panel and list order: the electronic machines, then the mechanical ones. */
 inline constexpr std::array<Machine, numMachines> machineOrder { Machine::clean, Machine::rack, Machine::bucket,
                                                                  Machine::oilCan, Machine::drum, Machine::loop, Machine::reel };
+
+namespace detail
+{
+    constexpr int countElectronic() noexcept
+    {
+        int n = 0;
+        for (const auto& m : machineInfos)
+            n += m.kind == MachineKind::electronic ? 1 : 0;
+        return n;
+    }
+
+    constexpr bool electronicFirst() noexcept
+    {
+        for (int i = 0; i < numMachines; ++i)
+            if ((machineInfos[(size_t) machineOrder[(size_t) i]].kind == MachineKind::electronic) != (i < countElectronic()))
+                return false;
+        return true;
+    }
+}
+
+// The panel's top row holds the electronic machines, three keys wide (src/ui/DESIGN.md).
+static_assert (detail::countElectronic() == 3, "the panel's top row has three keys: exactly three electronic machines");
+static_assert (detail::electronicFirst(), "machineOrder lists every electronic machine before every mechanical one");
 
 inline const MachineInfo& info (Machine m) noexcept
 {

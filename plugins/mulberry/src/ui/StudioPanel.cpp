@@ -250,6 +250,7 @@ void StudioPanel::buildControls()
     using namespace studio;
     auto* um = &controller.getUndoManager();
 
+    // The controller sets the machine, since a row also sets A and B to the machine's defaults.
     for (int slot = 0; slot < numMachines; ++slot)
     {
         const auto m = machineOrder[(size_t) slot];
@@ -259,11 +260,11 @@ void StudioPanel::buildControls()
         row->setTooltip (PanelController::machineDescription (m));
         row->setRadioGroupId (machineRadioGroup, juce::dontSendNotification);
         row->setClickingTogglesState (false);
-        row->onClick = [this, i] { machineAttachment->setValueAsCompleteGesture ((float) i); };
+        row->onClick = [this, m] { controller.setMachine (m); };
         row->onStep = [this, slot] (int delta)
         {
-            const auto next = (int) machineOrder[(size_t) juce::jlimit (0, numMachines - 1, slot + delta)];
-            machineAttachment->setValueAsCompleteGesture ((float) next);
+            const auto next = machineOrder[(size_t) juce::jlimit (0, numMachines - 1, slot + delta)];
+            controller.setMachine (next);
             machineRows[(size_t) next]->grabKeyboardFocus();
         };
         addAndMakeVisible (*row);
@@ -273,7 +274,7 @@ void StudioPanel::buildControls()
     {
         for (int i = 0; i < numMachines; ++i)
             machineRows[(size_t) i]->setToggleState (i == juce::roundToInt (v), juce::dontSendNotification);
-    }, um);
+    }, nullptr);
     machineAttachment->sendInitialUpdate();
 
     const std::array<std::pair<const char*, const char*>, numModes> modes { { { "Single", "Each side itself" }, { "Dual", "Two times" },

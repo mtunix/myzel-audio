@@ -127,6 +127,25 @@ public:
     /** Like a pedal: the new sound starts in a fresh slot and the old echoes ring out (Trails). */
     void presetApplied() override { notifyPresetLoaded(); }
 
+    /** Brackets an editor machine change and its undo and redo: the audio thread keeps the last
+        Machine, A and B it read together (PLAN.md, Signal flow). Message thread only. */
+    void beginMachineChange() noexcept { machineChange.fetch_add (1); }
+    void endMachineChange() noexcept { machineChange.fetch_add (1); }
+
+    /** The Machine, A and B the last block played; forced: a change left open past 100 ms. */
+    struct MachineInUse
+    {
+        Machine machine = Machine::reel;
+        float paramA = 0.5f, paramB = 0.5f;
+        bool forced = false;
+    };
+
+    /** Tests, on the thread that calls processBlock. */
+    MachineInUse machineInUse() const noexcept
+    {
+        return { lastMachine.machine, lastMachine.paramA, lastMachine.paramB, machineHeldSamples >= machineHoldLimit };
+    }
+
     /** The current chain settings as the audio thread would read them (tests, tools). */
     dsp::ChainSettings readSettings (double hostBpm = 0.0) const noexcept;
 
@@ -157,6 +176,17 @@ private:
     std::vector<float> monoScratch;     // the second chain channel for a mono output
     MeterValues meters;
     std::atomic<uint32_t> presetGeneration { 0 };
+    std::atomic<uint32_t> machineChange { 0 };      // odd while an editor machine change is being written
+
+    struct MachineTogether
+    {
+        Machine machine = Machine::reel;
+        float paramA = 0.5f, paramB = 0.5f;
+        bool valid = false;
+    };
+    MachineTogether lastMachine;                    // audio thread only
+    int machineHeldSamples = 0;                     // rejected reads in a row, in samples
+    int machineHoldLimit = 4800;                    // 100 ms: a change left open never freezes the machine
 
     std::unique_ptr<myzel::plugin::PresetManager> presets;
     std::vector<Program> programs;              // fixed at construction (read from any thread)

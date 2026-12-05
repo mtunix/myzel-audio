@@ -63,6 +63,10 @@ MulberryProcessor::MulberryProcessor()
 void MulberryProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
 {
     chain.prepare (sampleRate, maximumBlockSize);
+    // A fresh start takes Machine, A and B as they are now, not as they were before.
+    lastMachine.valid = false;
+    machineHeldSamples = 0;
+    machineHoldLimit = std::max (1, juce::roundToInt (0.1 * sampleRate));
     monoScratch.assign ((size_t) std::max (maximumBlockSize, 1) * 2, 0.0f);
     setLatencySamples (0);
 }
@@ -176,7 +180,29 @@ void MulberryProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 
     // The chain is stereo: a mono input feeds both sides, a mono output takes the sum.
     const auto monoInput = inputs < 2;
-    const auto settings = readSettings (hostBpm);
+    const auto changeBefore = machineChange.load();
+    auto settings = readSettings (hostBpm);
+    // Keeps the parameter loads above before the second counter load, whatever their ordering.
+    std::atomic_thread_fence (std::memory_order_acquire);
+    const auto together = (changeBefore & 1u) == 0 && machineChange.load() == changeBefore;
+
+    // A seqlock: take Machine, A and B only from a read no editor machine change overlapped, but
+    // never hold them longer than the bound, so a change left open cannot freeze them.
+    if (together)
+        machineHeldSamples = 0;
+
+    if (! together && lastMachine.valid && machineHeldSamples < machineHoldLimit)
+    {
+        machineHeldSamples += numSamples;
+        settings.machine = lastMachine.machine;
+        settings.paramA = lastMachine.paramA;
+        settings.paramB = lastMachine.paramB;
+    }
+    else
+    {
+        lastMachine = { settings.machine, settings.paramA, settings.paramB, true };
+    }
+
     dsp::ChainMeters m;
 
     if (outputs >= 2 && buffer.getNumChannels() >= 2)

@@ -7,6 +7,33 @@
 namespace mulberry::ui
 {
 
+namespace
+{
+    /** One end of a machine change in the undo history: undo and redo write Machine, A and B bracketed too. */
+    class MachineChangeBracket final : public juce::UndoableAction
+    {
+    public:
+        MachineChangeBracket (MulberryProcessor& p, bool opens) : processor (p), opening (opens) {}
+
+        bool perform() override { mark (opening); return true; }
+        bool undo() override { mark (! opening); return true; }
+        int getSizeInUnits() override { return (int) sizeof (*this); }
+
+    private:
+        void mark (bool begin) { begin ? processor.beginMachineChange() : processor.endMachineChange(); }
+
+        MulberryProcessor& processor;
+        const bool opening;
+    };
+
+    void setAsGesture (juce::RangedAudioParameter& p, float value01)
+    {
+        p.beginChangeGesture();
+        p.setValueNotifyingHost (value01);
+        p.endChangeGesture();
+    }
+}
+
 PanelController::PanelController (MulberryProcessor& p)
     : EditorController (p, p.getPresets()),
       processor (p)
@@ -190,6 +217,25 @@ void PanelController::setSynced (bool shouldBeSynced)
     sync.beginChangeGesture();
     sync.setValueNotifyingHost (shouldBeSynced ? 1.0f : 0.0f);
     sync.endChangeGesture();
+}
+
+void PanelController::setMachine (Machine m)
+{
+    if (choice (params::machine) == (int) m)
+        return;
+
+    auto& um = getUndoManager();
+    um.beginNewTransaction();
+    um.perform (new MachineChangeBracket (processor, true));
+
+    auto& machine = parameter (params::machine);
+    auto& a = parameter (params::paramA);
+    auto& b = parameter (params::paramB);
+    setAsGesture (machine, machine.convertTo0to1 ((float) (int) m));
+    setAsGesture (a, a.convertTo0to1 (100.0f * info (m).defaultA));
+    setAsGesture (b, b.convertTo0to1 (100.0f * info (m).defaultB));
+
+    um.perform (new MachineChangeBracket (processor, false));
 }
 
 float PanelController::freeTimeForNote (int noteIndex, double bpm) noexcept

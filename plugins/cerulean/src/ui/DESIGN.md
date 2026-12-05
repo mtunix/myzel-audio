@@ -203,12 +203,25 @@ value printed underneath:
 - Accessibility: knobs are sliders with a ranged value interface and read the same text as the
   read-out ("+12", "1/8D  375 ms", "3.00 s"); screen readers can type values. Keys are JUCE
   buttons with titles. The tail display describes itself ("Hall, decay 3.00 s, pre-delay 20 ms").
-- Tooltips (0.9 s delay) say what each control does to the sound, one text per control in both
-  views (`Texts.h`). A view adds how to work it where the views differ: the panel where a knob
-  catches (Tone, Output, Low End, Mod Rate) and Decay's drag, the studio typing a value and the
-  graph's handles. An algorithm's tooltip says what it sounds like and what it is good for;
-  Param A/B's follow the algorithm with what they do on it
-  (`PanelController::characterDescription`).
+- **Tooltips** (0.9 s delay) are tips in sections (`common/DESIGN.md`, Tooltips): one per
+  control for both views (`Texts.h`), titled with the control's name. The panel adds its
+  gestures: Decay's drag (Drag, Shift for fine, double-click resets), where a knob catches (Tone,
+  Output, Low End, Mod Rate, Room's Early/Late) with its double-click, "Fine-tune under Advanced"
+  on DUCK, "Mod Rate under Advanced" on Mod and "Momentary mode under Advanced" on a latching
+  FREEZE ("Latch mode" on a momentary one, tagged Momentary); the studio adds Decay's drag and a
+  typed value, with the graph's handle as context. An algorithm key's (and the studio row's) is
+  titled with the algorithm and tagged Algorithm: it says what the algorithm sounds like, and what
+  it is good for as "good for" keycaps (`algorithmTip`). Size's pitch bend, the input filters'
+  untouched dry sound, Layer's older layers, Tempo's host tempo and the Sync keys' "Turning Sync
+  off" are context; Freeze's Mode lists Latch and Momentary as choices. The toggle keys and
+  switches (FREEZE, the SYNC keys, DUCK, WET, LAYER, TRAILS, Bypass, the padlock) carry an On/Off
+  tag that follows the key. Deck and card controls whose name alone is ambiguous carry their group
+  as the tag (Amount, Threshold, Release: Duck; Freeze's Mode; LATCH and HOLD: Freeze mode). Tips
+  follow their meaning whatever changed it (key, automation, preset, undo), set where the views
+  relabel (`updateMeanings`): Param A/B's are titled with the algorithm's control and tagged with
+  the algorithm (`characterTip`), and FREEZE's with Freeze Mode. The tail display, the studio's
+  tail graph (its handles as context, with their drag gestures) and the studio meters have tips
+  too.
 
 ## Tail display
 
@@ -326,8 +339,8 @@ UI state keys (`UiState.h`, never rename): `scale`, `advancedOpen`, `presetName`
 | `AdvancedDrawer`, `AdvancedTab` | the Advanced deck below the panel, and ADVANCED on the bottom edge |
 | `Header` | Cerulean's header: name and texts; the rail itself is the shared `HeaderBar` |
 | `FactoryPresets` | the factory presets and Cerulean's preset format (`presetFormat()`); the preset and A/B logic is shared (`common/plugin/`: `PresetManager`, `AbCompare`) |
-| `PanelController` | Cerulean's editor model (an `EditorController`): parameter meanings (`Meanings`), value texts, tail shape, the algorithm and Param A/B descriptions |
-| `Texts` | tooltips, one per control for both views, and the hints each view adds |
+| `PanelController` | Cerulean's editor model (an `EditorController`): parameter meanings (`Meanings`), value texts, tail shape, the algorithm and Param A/B tips |
+| `Texts` | tips, one per control for both views, and the gestures each view adds (`panelDrag`, `catchesAt`, `studioTyping`) |
 | `MainPanel` | the panel view: composition, per-frame animation, meaning changes |
 | `StudioTheme` | the tail graph's studio colours and the studio layout grid |
 | `StudioTail` | the studio tail graph (per-band curves, RT60 read-outs, live level) |
@@ -504,8 +517,9 @@ at 2× (the panel: 3.8 / 11.5 ms).
 ```
 cmake --build build-ui --target CeruleanUiSnapshot
 xvfb-run -a -s "-screen 0 3000x2000x24" build-ui/plugins/cerulean/tools/CeruleanUiSnapshot_artefacts/Release/CeruleanUiSnapshot plugins/cerulean/docs/screenshots
-… CeruleanUiSnapshot --selftest    # panel: drag/fine/reset/wheel/detent/a11y/relabel/sync/freeze/deck/undo/presets/A-B/key sizes and lamp placement/duck strip/mix lock/scale;
-                                 # studio: switching/persistence/default view, sliders, typed values, relabel/sync, freeze, tempo, meters
+… CeruleanUiSnapshot --selftest    # panel: drag/fine/reset/wheel/detent/a11y/relabel/sync/freeze/deck/undo/presets/A-B/key sizes and lamp placement/duck strip/mix lock/scale/tips;
+                                 # studio: switching/persistence/default view, sliders, typed values, relabel/sync, freeze, tempo, meters, tips
+… CeruleanUiSnapshot <dir> --tips  # the tooltip sheet: tooltips.png, tooltips@2x.png
 … CeruleanUiSnapshot --leakcheck   # open/close the editor 8× (use a Debug build for the leak detector)
 ```
 
@@ -516,7 +530,16 @@ past it, the studio meter's value, no repaint while the value holds or moves und
 100 %, no paint at all over 30 idle frames on screen (counted, with Duck on at 0 dB, with a held
 reduction, and with Duck off), a repaint at the right length on the first tick after 75 → 200 %,
 dimmed and unlit with Duck off, nothing lit outside the window, and clear of the padlock's hit
-area, DUCK's hit area, WET, the wells and the MIX / OUTPUT legends. The xvfb screen must be larger than the editor. On the default 640 × 480 screen, JUCE constrains
+area, DUCK's hit area, WET, the wells and the MIX / OUTPUT legends. The tip checks: every
+algorithm key and row titled, tagged Algorithm and with its good-for tags; Param A/B's titles and
+algorithm tags, and their plain text, following the algorithm by key, automation, undo and preset
+in both views; Room's Early/Late catching on the panel only; FREEZE's tip following Freeze Mode in
+both views; the On/Off tags following each toggle; and every tooltip in sections but the preset
+arrows, undo and redo (both views, the deck included). `--tips` renders the tooltip sheet: the
+ten algorithms, then one tip of each kind (Param A/B, Decay on the panel and in the studio, a
+detent, Freeze latching and momentary, Duck, Mod, Size, the Sync keys, Freeze's Mode, LATCH,
+Layer, Low End, Low Cut, Release, Tempo, the tail display and graph, the meters, Wet, Bypass, the
+padlock and a plain string). The xvfb screen must be larger than the editor. On the default 640 × 480 screen, JUCE constrains
 the window and the snapshots come out at 75 %. The tool writes user presets and the default-view
 setting to a scratch folder only, never to the real ones (`ScratchSession`). CI runs the
 self-test on Linux.

@@ -1,5 +1,7 @@
 #include "ui/NeedleMeter.h"
 
+#include "ui/Texts.h"
+
 #include <melatonin_blur/melatonin_blur.h>
 
 namespace umber::ui
@@ -47,7 +49,7 @@ NeedleMeter::NeedleMeter()
     setMouseClickGrabsKeyboardFocus (false);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     setTitle ("Level meter");
-    setTooltip ("Click to switch between the output level and the level hitting the circuit.");
+    setTip (*this, tips::meter());
     setMode (Mode::output);
 }
 

@@ -2,6 +2,7 @@
 
 #include "dsp/common/SeedCode.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/Texts.h"
 
 namespace inkcap::ui
 {
@@ -35,8 +36,6 @@ public:
     explicit SeedButton (StatusLine& s) : juce::Button ("seed"), line (s)
     {
         setTitle ("Seed");
-        setTooltip ("The seed behind the chaos: the same seed gives the same glitches at the same bars on every play. "
-                    "Click to copy, paste, type a word or go back to an earlier seed.");
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
         setWantsKeyboardFocus (true);
     }
@@ -127,9 +126,7 @@ void StatusLine::update()
     {
         seedText = newSeed, message = newMessage, locked = newLocked, following = newFollowing, messageIsHint = isHint;
         seedButton->setDescription (seedText + (locked ? ", locked" : ""));
-        seedButton->setTooltip (juce::String (following ? "sync: following your song position, so the glitches land on the same bars every play. "
-                                                        : "free: the transport is stopped, or this is the Standalone, so the grid runs on its own. ")
-                                + "Click for the seed menu.");
+        setTip (*seedButton, tips::seed (following));
         seedButton->repaint();
     }
 }
@@ -203,7 +200,7 @@ public:
     explicit PresetButton (Display& d) : juce::Button ("preset"), display (d)
     {
         setTitle ("Preset");
-        setTooltip ("Click to browse presets.");
+        setTip (*this, tips::preset());
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
         setWantsKeyboardFocus (true);
     }
@@ -263,11 +260,11 @@ Display::Display (InkcapController& c, myzel::ui::InlineDialog& d)
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (true);
 
-    presetsKey.setTooltip ("Browse, save and manage presets.");
-    abKey.setTooltip ("Switch between two settings to compare them. Right-click to copy this one to the other.");
-    undoKey.setTooltip ("Undo. Right-click to redo.");
-    bypassKey.setTooltip ("Hear your dry sound, kept in time.");
-    settingsKey.setTooltip ("Loudness match, tempo, locks, the seed menu and window size.");
+    setTip (presetsKey, tips::presets());
+    setTip (abKey, tips::ab());
+    setTip (undoKey, tips::undo());
+    setTip (bypassKey, tips::bypass());
+    setTip (settingsKey, tips::settings());
     bypassKey.setCaution (true);
 
     presetButton->onClick = [this] { setPresetsOpen (! controller.arePresetsOpen()); };

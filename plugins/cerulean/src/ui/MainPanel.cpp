@@ -177,7 +177,7 @@ void MainPanel::buildControls()
         juce::RangedAudioParameter* param;
         juce::Point<float> centre;
         KnobStyle style;
-        juce::String tip;
+        Tip tip;
         bool dynamicScale = false;
     };
 
@@ -202,28 +202,25 @@ void MainPanel::buildControls()
         for (const auto seconds : { 0.15f, 0.3f, 0.7f, 1.5f, 3.0f, 7.0f, 15.0f, 35.0f })
             s.tickPositions.push_back (norm (decayP, seconds));
 
-        defs.push_back ({ &decayP, layout::decayCentre(), s,
-                          tips::withHint (tips::decay, tips::decayPanel) });
+        defs.push_back ({ &decayP, layout::decayCentre(), s, tips::panelDrag (tips::decay()) });
     }
 
-    defs.push_back ({ &preDelayP, layout::preDelayCentre(), preDelayStyle (preDelayP),
-                      tips::preDelay, true });
+    defs.push_back ({ &preDelayP, layout::preDelayCentre(), preDelayStyle (preDelayP), tips::preDelay(), true });
     {
         auto s = smallKnob ("SIZE");
         s.marks = { { 0.0f, "SMALL", true }, { 0.5f, "1" + times(), false }, { 1.0f, "HUGE", true } };
-        defs.push_back ({ &sizeP, layout::sizeCentre(), s,
-                          tips::size });
+        defs.push_back ({ &sizeP, layout::sizeCentre(), s, tips::size() });
     }
     {
         auto s = smallKnob ("MOD");
         s.marks = { { 0.0f, "OFF", true }, { 1.0f, "DEEP", true } };
-        defs.push_back ({ &modP, layout::modCentre(), s, tips::withHint (tips::mod, tips::modRateHint) });
+        defs.push_back ({ &modP, layout::modCentre(), s, tips::mod().withGesture (Tip::Gesture::advanced, tips::modRateHint) });
     }
     {
         auto s = smallKnob ("TONE");
         s.centreDetent = true;
         s.marks = { { 0.0f, "DARK", true }, { 0.5f, "FLAT", false }, { 1.0f, "BRIGHT", true } };
-        defs.push_back ({ &toneP, layout::toneCentre(), s, tips::withHint (tips::tone, tips::catchesAtFlat) });
+        defs.push_back ({ &toneP, layout::toneCentre(), s, tips::catchesAt (tips::tone(), tips::catchesAtFlat) });
     }
 
     // Param A / B describe what they do on the shown algorithm (updateMeanings).
@@ -232,14 +229,13 @@ void MainPanel::buildControls()
     {
         auto s = smallKnob ("MIX");
         s.marks = { { 0.0f, "DRY", true }, { 0.5f, "50", false }, { 1.0f, "WET", true } };
-        defs.push_back ({ &mixP, layout::mixCentre(), s,
-                          tips::mix });
+        defs.push_back ({ &mixP, layout::mixCentre(), s, tips::mix() });
     }
     {
         auto s = smallKnob ("OUTPUT");
         s.centreDetent = true;
         s.marks = { { 0.0f, minus() + "24", true }, { 0.5f, "0", false }, { 1.0f, "+24", true } };
-        defs.push_back ({ &outputP, layout::outputCentre(), s, tips::withHint (tips::output, tips::catchesAt0dB) });
+        defs.push_back ({ &outputP, layout::outputCentre(), s, tips::catchesAt (tips::output(), tips::catchesAt0dB) });
     }
 
     artwork.knobs.clear();
@@ -251,7 +247,7 @@ void MainPanel::buildControls()
 
         auto knob = std::make_unique<Knob> (*d.param, um, d.style);
         knob->setValueBubble (&bubble);
-        knob->setTooltip (d.tip);
+        setTip (*knob, d.tip);
         knob->setBounds (drawing::snapped (layout::knobBounds (d.centre, d.style.diameter)));
         addAndMakeVisible (*knob);
 
@@ -273,7 +269,7 @@ void MainPanel::buildControls()
     {
         auto key = std::make_unique<LampButton> (names[i].toUpperCase(), LampButton::Shape::square);
         key->setKeyBounds (layout::algorithmKey (i));
-        key->setTooltip (PanelController::algorithmDescription (static_cast<Algorithm> (i)));
+        setTip (*key, PanelController::algorithmTip (static_cast<Algorithm> (i)));
         key->setTitle (names[i] + " algorithm");
         key->setRadioGroupId (1, juce::dontSendNotification);
         key->setClickingTogglesState (false);
@@ -323,17 +319,17 @@ void MainPanel::buildControls()
         }
     };
 
-    auto bindToggle = [this, um] (LampButton& b, const char* id, juce::Rectangle<float> key, const juce::String& tip)
+    auto bindToggle = [this, um] (LampButton& b, const char* id, juce::Rectangle<float> key, const Tip& tip)
     {
         b.setKeyBounds (key);
         b.setClickingTogglesState (true);
-        b.setTooltip (tip);
+        setTip (b, tip);
         addAndMakeVisible (b);
         buttonAttachments.push_back (std::make_unique<juce::ButtonParameterAttachment> (controller.parameter (id), b, um));
     };
 
-    bindToggle (duckKey, params::duck, layout::duckKey(), tips::withHint (tips::duck, tips::duckHint));
-    bindToggle (wetKey, params::wetOnly, layout::wetKey(), tips::wet);
+    bindToggle (duckKey, params::duck, layout::duckKey(), tips::duck().withGesture (Tip::Gesture::advanced, tips::duckHint));
+    bindToggle (wetKey, params::wetOnly, layout::wetKey(), tips::wet());
     duckStrip.setSlot (layout::duckStrip());
     addAndMakeVisible (duckStrip);
 
@@ -349,7 +345,7 @@ void MainPanel::buildControls()
     // Pre-delay's Sync: the controller sets it, since turning it off also keeps the pre-delay.
     preSyncKey.setKeyBounds (layout::preDelaySyncKey());
     preSyncKey.setClickingTogglesState (true);
-    preSyncKey.setTooltip (tips::preDelaySync);
+    setTip (preSyncKey, tips::preDelaySync());
     addAndMakeVisible (preSyncKey);
     preSyncAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::preDelaySync), [this] (float v)
     {
@@ -361,7 +357,7 @@ void MainPanel::buildControls()
         controller.setPreDelaySynced (preSyncKey.getToggleState());
         preSyncKey.setToggleState (controller.flag (params::preDelaySync), juce::dontSendNotification);
     };
-    bindToggle (echoSyncKey, params::echoSync, layout::echoSyncKey(), tips::echoSync);
+    bindToggle (echoSyncKey, params::echoSync, layout::echoSyncKey(), tips::echoSync());
     echoSyncKey.setVisible (false);   // only with Echo selected (updateMeanings)
 
     artwork.grooves.clear();
@@ -435,8 +431,10 @@ void MainPanel::updateMeanings (bool animate)
         paramAKnob->setValueToText ([this] (float v01) { return controller.characterText (shown, false, v01); });
         paramBKnob->setValueToText ([this] (float v01) { return controller.characterText (shown, true, v01); });
 
-        paramAKnob->setTooltip (PanelController::characterDescription (algorithm, false));
-        paramBKnob->setTooltip (PanelController::characterDescription (algorithm, true));
+        // Room's Early/Late has a centre detent (characterStyle), where it reads Even.
+        const auto tipA = PanelController::characterTip (algorithm, false);
+        setTip (*paramAKnob, algorithm == Algorithm::room ? tips::catchesAt (tipA, tips::catchesAtEven) : tipA);
+        setTip (*paramBKnob, PanelController::characterTip (algorithm, true));
 
         paramAScale.setStyle (styleA, fade);
         paramBScale.setStyle (styleB, fade);
@@ -457,7 +455,8 @@ void MainPanel::updateMeanings (bool animate)
     {
         const auto momentary = m.freezeMode == FreezeMode::momentary;
         freezeKey.setMomentary (momentary);
-        freezeKey.setTooltip (momentary ? juce::String (tips::freezeMomentary) : tips::withHint (tips::freeze, tips::freezeModeHint));
+        setTip (freezeKey, momentary ? tips::freezeMomentary().withGesture (Tip::Gesture::advanced, tips::latchModeHint)
+                                     : tips::freeze().withGesture (Tip::Gesture::advanced, tips::freezeModeHint));
     }
 }
 

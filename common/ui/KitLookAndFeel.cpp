@@ -325,10 +325,11 @@ private:
             lead.label = oneLine ("Good for", rowFont, dim);
             goodForRow.push_back (std::move (lead));
 
+            // Written lower case for the plain text's sentence; a keycap starts with a capital.
             for (const auto& t : tip.goodFor)
             {
                 RowItem item;
-                item.keycapText = oneLine (t, keycapFont, ink);
+                item.keycapText = oneLine (t.substring (0, 1).toUpperCase() + t.substring (1), keycapFont, ink);
                 goodForRow.push_back (std::move (item));
             }
         }

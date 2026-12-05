@@ -1,6 +1,7 @@
 #include "ui/Strip.h"
 
 #include "plugin/Parameters.h"
+#include "ui/Texts.h"
 
 namespace inkcap::ui
 {
@@ -505,15 +506,15 @@ Strip::Strip (InkcapController& c)
         addAndMakeVisible (*keys[(size_t) i]);
     }
 
-    lock.setTooltip ("Keep this seed when you change presets or switch A/B.");
-    reroll.setTooltip ("Roll a new seed: different glitches and wobble, same settings. Earlier seeds stay in the seed menu.");
+    setTip (lock, tips::lock());
+    setTip (reroll, tips::reroll());
     lock.onClick = [this] { controller.setSeedLocked (! controller.isSeedLocked()); update(); };
     reroll.onClick = [this] { controller.rerollSeed(); };
 
     const auto& glass = Theme::glass();
     mixLock.setInks ({ glass.inkDim, glass.ink, glass.focusOnBody });
     mixLock.setGlyphSize (7, 9);   // the 11 px strip labels
-    mixLock.setTooltips ("Keep Mix where it is when you change presets or switch A/B.", "Mix is locked: presets and A/B won't change it. Click to unlock.");
+    mixLock.setTooltips (tips::mixLockOff(), tips::mixLockOn());
     mixLock.onClick = [this] { controller.setMixLocked (! controller.isMixLocked()); update(); };
 
     // Mix's text field opens over the padlock's hit area: the padlock steps aside while it is open.

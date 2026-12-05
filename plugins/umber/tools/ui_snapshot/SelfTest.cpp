@@ -28,6 +28,60 @@ void frames (UmberEditor& editor, int count)
     for (int i = 0; i < count; ++i)
         editor.animateFrame ((double) i / 60.0);
 }
+
+using myzel::ui::Tip;
+using myzel::ui::tipOf;
+
+juce::String tooltipOf (juce::Component& c) { return dynamic_cast<juce::TooltipClient&> (c).getTooltip(); }
+
+// The component shows this tip, and its tooltip is the tip's plain text.
+bool shows (juce::Component& c, const Tip& tip) { return tipOf (c) == tip && tooltipOf (c) == tip.toPlainText(); }
+
+// Every tooltip under root has sections, but the header's one-line keys; returns those without.
+juce::StringArray tooltipsWithoutSections (juce::Component& root)
+{
+    static const juce::StringArray oneLine { "Previous preset", "Next preset", "Undo", "Redo" };
+    juce::StringArray missing;
+    std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+    {
+        if (auto* client = dynamic_cast<juce::TooltipClient*> (&c))
+        {
+            const auto plain = client->getTooltip();
+            if (plain.isNotEmpty() && tipOf (c).isPlain() && ! oneLine.contains (plain))
+                missing.add (plain);
+        }
+
+        for (auto* child : c.getChildren())
+            walk (*child);
+    };
+    walk (root);
+
+    for (const auto& m : missing)
+        std::printf ("  no sections: %s\n", m.toRawUTF8());
+
+    return missing;
+}
+
+// The panel's key with this accessible title.
+juce::Button& keyTitled (juce::Component& panel, const juce::String& title)
+{
+    for (auto* c : panel.getChildren())
+        if (auto* b = dynamic_cast<juce::Button*> (c); b != nullptr && c->getTitle() == title)
+            return *b;
+
+    jassertfalse;
+    static juce::TextButton none;
+    return none;
+}
+
+// A circuit's tip is titled with its name, tagged Circuit, says what it sounds like and lists what it is good on.
+bool titledWithCircuit (juce::Component& c, int model)
+{
+    const auto tip = tipOf (c);
+    return tip.title == params::modelNames()[model] && tip.tag == ui::tips::circuitTag && tip.description.isNotEmpty()
+           && ! tip.goodFor.isEmpty() && tip == ui::circuitTip (model) && tooltipOf (c) == tip.toPlainText()
+           && ui::circuitDescription (model).startsWith (tip.description);
+}
 }
 
 int runUiSelfTest (const ScratchSession& scratch)
@@ -143,9 +197,17 @@ int runUiSelfTest (const ScratchSession& scratch)
             check (drive->getBounds().getWidth() == sideDrive->getWidth() && drive->getY() == sideDrive->getY()
                        && drive->getRight() <= sideDrive->getX() + 8, "two knobs of equal size side by side, MID left");
             check (drive->getTitle() == "Mid drive" && sideDrive->getTitle() == "Side drive", "announced as Mid drive and Side drive");
-            check (sideDrive->getTooltip().contains ("offset from Drive in dB") && sideDrive->getDescription().contains ("offset from Drive in dB"),
+            check (sideDrive->getTooltip().contains ("offset from Drive in dB") && sideDrive->getDescription() == sideDrive->getTooltip(),
                    "SIDE's tooltip and accessible description call it an offset from Drive in dB");
+            check (shows (*sideDrive, ui::tips::catchesAt (ui::tips::sideDrive(), ui::tips::catchesAt0dB))
+                       && tipOf (*sideDrive).title == "Side drive" && tipOf (*sideDrive).tag == ui::tips::midSideTag,
+                   "SIDE's tip: Side drive, tagged Stereo M/S, catching at 0 dB");
             check (drive->getTooltip().contains ("drives the sides too"), "MID's tooltip says it drives the sides too");
+            check (shows (*drive, ui::tips::midDrive()) && tipOf (*drive).title == "Mid drive" && tipOf (*drive).tag == ui::tips::midSideTag
+                       && drive->getTooltip().startsWith ("Stereo M/S."),
+                   "MID's tip: Mid drive, tagged Stereo M/S, in the plain text too");
+            check (tooltipsWithoutSections (panel).isEmpty(), "every tooltip of the M/S centre has sections");
+            checkPlainTooltips (panel, "panel, M/S");
 
             const auto order = focusOrder();
             check (indexIn (order, drive) + 1 == indexIn (order, sideDrive) && indexIn (order, sideDrive) + 1 == indexIn (order, &panel.getSlamKey())
@@ -172,7 +234,7 @@ int runUiSelfTest (const ScratchSession& scratch)
             check (valueOf (processor, params::sideDrive) > 1.0f, "and the drag still lands");
             frames (*editor, 1);
             check (! panel.isShowingMidSide() && ! sideDrive->isVisible(), "the centre changes once the drag ends");
-            check (drive->getBounds() == driveBounds && drive->getTitle() == "Drive" && drive->getTooltip() == juce::String (ui::tips::drive),
+            check (drive->getBounds() == driveBounds && drive->getTitle() == "Drive" && shows (*drive, ui::tips::drive()),
                    "Drive is back where and as it was");
             frames (*editor, 13);
             check (! panel.isCrossfading(), "and that crossfade settles too");
@@ -237,6 +299,43 @@ int runUiSelfTest (const ScratchSession& scratch)
             frames (*editor, 1);
             settle();
         }
+    }
+
+    std::printf ("Tooltips\n");
+    {
+        auto keysNameTheirCircuit = true;
+        for (int i = 0; i < 5; ++i)
+            keysNameTheirCircuit = keysNameTheirCircuit && titledWithCircuit (keyTitled (panel, params::modelNames()[i] + " model"), i);
+        check (keysNameTheirCircuit, "every circuit key's tip is titled with its circuit, tagged Circuit, with what it is good on");
+
+        check (shows (*drive, ui::tips::drive()) && tipOf (*drive).tag.isEmpty() && drive->getTooltip().endsWith ("Drag, Shift-drag for fine, double-click to reset."),
+               "Drive's tip has no tag outside M/S, and the panel's drag");
+        check (shows (*tone, ui::tips::catchesAt (ui::tips::tone(), ui::tips::catchesAtFlat)) && tone->getTooltip().contains ("Catches at Flat"),
+               "Tone's tip says it catches at Flat");
+
+        const auto stereoTip = tipOf (*panel.findKnob (params::stereoMode));
+        check (stereoTip.choices.size() == 4 && stereoTip.choices[0].name == "L/R" && stereoTip.choices[3].name == "M/S"
+                   && panel.findKnob (params::stereoMode)->getTooltip().contains ("Mid: Only the centre"),
+               "Stereo's tip lists its four choices, in the plain text too");
+
+        auto keysAreOnOff = true;
+        for (auto* key : { static_cast<juce::Button*> (&panel.getSlamKey()), &keyTitled (panel, "WEIGHT"), &keyTitled (panel, "AUTO"),
+                           &keyTitled (panel, "DELTA") })
+            keysAreOnOff = keysAreOnOff && tipOf (*key).state == Tip::State::button && tooltipOf (*key).isNotEmpty();
+        check (keysAreOnOff, "SLAM, WEIGHT, AUTO and DELTA carry an On/Off tag");
+
+        auto& slam = panel.getSlamKey();
+        const auto slamWas = slam.getToggleState();
+        slam.setToggleState (true, juce::dontSendNotification);
+        const auto on = Tip::fromMarkup (myzel::ui::TipWindow::textFor (slam, slam.getTooltip())).tagText();
+        slam.setToggleState (false, juce::dontSendNotification);
+        const auto off = Tip::fromMarkup (myzel::ui::TipWindow::textFor (slam, slam.getTooltip())).tagText();
+        slam.setToggleState (slamWas, juce::dontSendNotification);
+        check (on == "On" && off == "Off" && ! slam.getTooltip().contains ("On") && ! slam.getTooltip().contains ("Off"),
+               "the window shows SLAM's state as its tag; the plain text leaves it to the key");
+
+        check (shows (panel.getMeter(), ui::tips::meter()), "the meter's tip");
+        check (tooltipsWithoutSections (*editor).isEmpty(), "panel: every tooltip has sections but the preset arrows, undo and redo");
     }
 
     std::printf ("Accessibility\n");
@@ -387,8 +486,12 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (studio.isShowingMidSide() && sideHead.isVisible() && driveHead.getLabel() == "MID" && sideHead.getLabel() == "SIDE",
                "in M/S the head splits into MID and SIDE");
         check (driveHead.getTitle() == "Mid drive" && sideHead.getTitle() == "Side drive"
-                   && sideHead.getTooltip().contains ("offset from Drive in dB") && sideHead.getDescription().contains ("offset from Drive in dB"),
+                   && sideHead.getTooltip().contains ("offset from Drive in dB") && sideHead.getDescription() == sideHead.getTooltip(),
                "SIDE is announced as Side drive, an offset from Drive in dB");
+        check (shows (driveHead, ui::tips::midDrive()) && shows (sideHead, ui::tips::sideDrive().withGesture (Tip::Gesture::reset)),
+               "MID's and SIDE's tips, tagged Stereo M/S; the studio's SIDE resets but does not catch");
+        check (tooltipsWithoutSections (*editor).isEmpty(), "studio, M/S: every tooltip has sections but the preset arrows, undo and redo");
+        checkPlainTooltips (studio, "studio, M/S");
         sideHead.showTextEntry();
         setParam (processor, params::stereoMode, 0.0f);
         frames (*editor, 1);
@@ -399,6 +502,16 @@ int runUiSelfTest (const ScratchSession& scratch)
         detail::pumpMessages();
         frames (*editor, 1);
         check (! sideHead.isVisible() && driveHead.getLabel() == "DRIVE" && driveHead.getTitle() == "Drive", "and back to Drive alone once it closes");
+        check (shows (driveHead, ui::tips::drive()), "and Drive's tip with it");
+
+        auto rowsNameTheirCircuit = true;
+        for (int i = 0; i < 5; ++i)
+            rowsNameTheirCircuit = rowsNameTheirCircuit && titledWithCircuit (studio.getCircuitRow (i), i);
+        check (rowsNameTheirCircuit, "every circuit row's tip is titled with its circuit, tagged Circuit, with what it is good on");
+        check (shows (*studio.findSlider (params::tone), ui::tips::tone()), "the studio's Tone does not catch");
+        check (tipOf (*studio.findToggle (params::weight)).state == Tip::State::button && tipOf (*studio.findToggle (params::delta)).state == Tip::State::button,
+               "the studio's toggles carry an On/Off tag");
+        check (tooltipsWithoutSections (*editor).isEmpty(), "studio: every tooltip has sections but the preset arrows, undo and redo");
 
         studio.getMeters().setLevelsForSnapshot ({ -12.0f, -6.0f, -9.0f });
         check (studio.getMeters().getReadoutText().startsWith ("In -7.5 dB, Drive -1.5 dB, Out -4.5 dB"), "the meters read out In, Drive and Out");

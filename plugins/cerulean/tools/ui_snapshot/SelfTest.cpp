@@ -5,9 +5,11 @@
 
 #include "ui/Theme.h"
 
+#include "dsp/AlgorithmInfo.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/CeruleanEditor.h"
 #include "ui/FactoryPresets.h"
+#include "ui/Texts.h"
 #include "ui/UiState.h"
 
 namespace
@@ -21,6 +23,71 @@ void frames (CeruleanEditor& editor, int n)
 
     for (int i = 0; i < n; ++i)
         editor.animateFrame (t += 1.0 / 60.0);
+}
+
+using myzel::ui::Tip;
+using myzel::ui::tipOf;
+namespace tips = ui::tips;
+
+juce::String tooltipOf (juce::Component& c) { return dynamic_cast<juce::TooltipClient&> (c).getTooltip(); }
+
+// A character control's tip is titled with its legend on that algorithm and tagged with the algorithm; its tooltip is that tip's plain text.
+bool namesLegend (juce::Component& c, Algorithm a, bool isParamB)
+{
+    const auto tip = tipOf (c);
+    return tip.title.toUpperCase() == ui::PanelController::characterLegend (a, isParamB)
+           && tip.tag == juce::String (info (a).name) + " algorithm" && tip.description.isNotEmpty()
+           && tooltipOf (c) == tip.toPlainText();
+}
+
+// An algorithm's tip is titled with it and tagged Algorithm, and says what it sounds like and what it is good for, in the plain tooltip too.
+bool describesAlgorithm (juce::Component& c, Algorithm a)
+{
+    const auto tip = tipOf (c);
+    const auto plain = tooltipOf (c);
+    return tip.title == info (a).name && tip.tag == tips::algorithmTag && tip.description.isNotEmpty() && ! tip.goodFor.isEmpty()
+           && plain == tip.toPlainText() && plain.startsWith ("Algorithm. ") && plain.contains (tip.description) && plain.contains ("Good for ");
+}
+
+// A toggle's tip carries an On/Off tag that follows the key; the plain tooltip leaves the state to the button.
+bool tagFollowsToggle (juce::Button& b)
+{
+    const auto was = b.getToggleState();
+    auto shownTag = [&b] (bool on)
+    {
+        b.setToggleState (on, juce::dontSendNotification);
+        return Tip::fromMarkup (myzel::ui::TipWindow::textFor (b, b.getTooltip())).tagText();
+    };
+    const auto tip = tipOf (b);
+    const auto ok = tip.state == Tip::State::button && shownTag (true) == "On" && shownTag (false) == "Off"
+                    && b.getTooltip() == tip.withState (Tip::State::none).toPlainText();
+    b.setToggleState (was, juce::dontSendNotification);
+    return ok;
+}
+
+// Every tooltip under root has sections, but the header's one-line keys; returns those without.
+juce::StringArray tooltipsWithoutSections (juce::Component& root)
+{
+    static const juce::StringArray oneLine { "Previous preset", "Next preset", "Undo", "Redo" };
+    juce::StringArray missing;
+    std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+    {
+        if (auto* client = dynamic_cast<juce::TooltipClient*> (&c))
+        {
+            const auto plain = client->getTooltip();
+            if (plain.isNotEmpty() && tipOf (c).isPlain() && ! oneLine.contains (plain))
+                missing.add (plain);
+        }
+
+        for (auto* child : c.getChildren())
+            walk (*child);
+    };
+    walk (root);
+
+    for (const auto& m : missing)
+        std::printf ("  no sections: %s\n", m.toRawUTF8());
+
+    return missing;
 }
 
 }
@@ -95,8 +162,47 @@ int runUiSelfTest (const ScratchSession& scratch)
 
         auto* a = panel.findKnob (params::paramA);
         check (a != nullptr && a->getStyle().title == "INTERVAL", "Param A relabels to INTERVAL");
-        check (a != nullptr && a->getTooltip().startsWith ("Interval:") && panel.findKnob (params::paramB)->getTooltip().startsWith ("Amount:"),
-               "Param A and B tooltips say what they do on Halo");
+        check (a != nullptr && tipOf (*a).title == "Interval" && tipOf (*panel.findKnob (params::paramB)).title == "Amount",
+               "Param A and B tips say what they do on Halo");
+        check (a != nullptr && a->getTooltip().startsWith ("Halo algorithm. How far the shimmer is pitched"), "and their tooltips name it in plain sentences");
+
+        auto keysDescribe = true, byKey = true, byAutomation = true;
+        for (int i = 0; i < numAlgorithms; ++i)
+        {
+            const auto alg = static_cast<Algorithm> (i);
+            keysDescribe = keysDescribe && describesAlgorithm (panel.getAlgorithmKey (i), alg);
+            panel.getAlgorithmKey (i).onClick();
+            frames (*editor, 1);
+            byKey = byKey && namesLegend (*panel.findKnob (params::paramA), alg, false) && namesLegend (*panel.findKnob (params::paramB), alg, true);
+        }
+        for (int i = numAlgorithms - 1; i >= 0; --i)
+        {
+            const auto alg = static_cast<Algorithm> (i);
+            setParam (processor, params::algorithm, (float) i);
+            frames (*editor, 1);
+            byAutomation = byAutomation && namesLegend (*panel.findKnob (params::paramA), alg, false)
+                           && namesLegend (*panel.findKnob (params::paramB), alg, true);
+        }
+        check (keysDescribe, "every algorithm key's tip is titled with it, tagged Algorithm, and says how it sounds and what it is good for");
+        check (byKey, "Param A/B's tips are titled with each algorithm's legends and tagged with it, by key");
+        check (byAutomation, "and by automation");
+
+        setParam (processor, params::algorithm, (float) (int) Algorithm::room);
+        frames (*editor, 1);
+        check (panel.findKnob (params::paramA)->getTooltip().endsWith ("Catches at Even, double-click to reset."),
+               "Room's Early/Late says where it catches");
+        auto& um = processor.getUndoManager();
+        panel.getAlgorithmKey ((int) Algorithm::plate).onClick();
+        frames (*editor, 1);
+        check (namesLegend (*panel.findKnob (params::paramA), Algorithm::plate, false) && tipOf (*panel.findKnob (params::paramA)).gestures.empty(),
+               "Plate's key: A's tip is Density's, with no detent");
+        um.undo();
+        frames (*editor, 1);
+        check (juce::roundToInt (valueOf (processor, params::algorithm)) == (int) Algorithm::room
+                   && namesLegend (*panel.findKnob (params::paramA), Algorithm::room, false),
+               "and undo brings back Early/Late's");
+        setParam (processor, params::algorithm, (float) (int) Algorithm::halo);
+        frames (*editor, 1);
         setParam (processor, params::paramA, 75.0f);
         check (a != nullptr && a->getValueText() == "+12", "Param A reads out the interval");
     }
@@ -108,6 +214,8 @@ int runUiSelfTest (const ScratchSession& scratch)
         frames (*editor, 2);
         auto* note = panel.findKnob (params::echoNote);
         check (note != nullptr && note->getStyle().steps == numNoteValues, "the Param A knob now controls the echo note");
+        check (note != nullptr && namesLegend (*note, Algorithm::echo, false), "and keeps Echo time's tip");
+        check (tagFollowsToggle (panel.getSyncKey (true)) && tagFollowsToggle (panel.getSyncKey (false)), "the SYNC keys' tips say On or Off");
 
         const auto before = juce::roundToInt (valueOf (processor, params::echoNote));
 
@@ -145,10 +253,14 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (valueOf (processor, params::freeze) > 0.5f, "latching: a click freezes");
         key.onClick();
         check (valueOf (processor, params::freeze) < 0.5f, "latching: a second click releases");
+        check (tagFollowsToggle (key) && key.getTooltip().endsWith ("Momentary mode under Advanced."),
+               "latching: the tip has the On/Off tag and Momentary mode under Advanced");
 
         setParam (processor, params::freezeMode, 1.0f);
         frames (*editor, 1);
         check (key.isMomentary(), "Freeze Mode Momentary makes the key momentary");
+        check (tipOf (key).tag == tips::momentaryTag && key.getTooltip().startsWith ("Momentary. ") && key.getTooltip().endsWith ("Latch mode under Advanced."),
+               "and its tip is tagged Momentary, with Latch mode under Advanced");
         const auto c = key.getLocalBounds().toFloat().getCentre();
         static_cast<juce::Component&> (key).mouseDown (makeEvent (key, c, juce::ModifierKeys::leftButtonModifier));
         check (valueOf (processor, params::freeze) > 0.5f, "momentary: frozen while held");
@@ -156,6 +268,7 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (valueOf (processor, params::freeze) < 0.5f, "momentary: released on mouse up");
         setParam (processor, params::freezeMode, 0.0f);
         frames (*editor, 1);
+        check (tipOf (key) == tips::freeze().withGesture (Tip::Gesture::advanced, tips::freezeModeHint), "Latch again: the latching tip is back");
     }
 
     std::printf ("Advanced drawer\n");
@@ -274,6 +387,9 @@ int runUiSelfTest (const ScratchSession& scratch)
         presets.load (haloIndex);
         check (juce::roundToInt (valueOf (processor, params::algorithm)) == (int) Algorithm::halo, "loading a preset sets the parameters");
         check (processor.readSettings().presetGeneration != generation, "loading a preset starts a fresh engine (trails)");
+        frames (*editor, 1);
+        check (namesLegend (*panel.findKnob (params::paramA), Algorithm::halo, false) && namesLegend (*panel.findKnob (params::paramB), Algorithm::halo, true),
+               "and the A/B tips follow the preset's algorithm");
 
         auto& ab = panel.getAb();
         ab.selectSlot (1);
@@ -512,6 +628,28 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (textOf (Algorithm::hall, true, "loud") == "?", "nonsense is rejected");
     }
 
+    std::printf ("Tooltips have sections\n");
+    {
+        check (tooltipsWithoutSections (*editor).isEmpty(), "panel and deck: every tooltip has sections but the preset arrows, undo and redo");
+        check (tagFollowsToggle (panel.getDuckKey()) && panel.getDuckKey().getTooltip().endsWith ("Fine-tune under Advanced."),
+               "DUCK: On/Off, and Fine-tune under Advanced");
+        check (tagFollowsToggle (panel.getWetKey()), "WET: On/Off");
+        check (tagFollowsToggle (*panel.getDrawer().findKey (params::trails)) && tagFollowsToggle (*panel.getDrawer().findKey (params::freezeLayer)),
+               "the deck's TRAILS and LAYER: On/Off");
+        check (tagFollowsToggle (editor->getHeader().getBypassButton()), "Bypass: On/Off");
+        check (panel.findKnob (params::mod)->getTooltip().endsWith ("Mod Rate under Advanced."), "Mod points to Mod Rate under Advanced");
+        check (tipOf (*panel.findKnob (params::decay)).gestures.size() == 3, "Decay: drag, Shift for fine, double-click");
+        check (panel.findKnob (params::tone)->getTooltip().endsWith ("Catches at Flat, double-click to reset.")
+                   && panel.findKnob (params::output)->getTooltip().endsWith ("Catches at 0 dB, double-click to reset.")
+                   && panel.findKnob (params::lowEnd)->getTooltip().endsWith ("Catches at 1x, double-click to reset.")
+                   && panel.findKnob (params::modRate)->getTooltip().endsWith ("Catches at 1x, double-click to reset."),
+               "Tone, Output, Low End and Mod Rate say where they catch");
+        check (tipOf (*panel.findKnob (params::duckAmount)).tag == "Duck" && tipOf (*panel.findKnob (params::freezeMode)).choices.size() == 2,
+               "the deck's Duck controls are tagged Duck; Freeze's Mode lists Latch and Momentary");
+        check (tipOf (panel.getTail()).title == "Tail display" && tipOf (panel.getAdvancedTab()).title == "Advanced",
+               "the tail display and ADVANCED have tips");
+    }
+
     std::printf ("Studio view\n");
     {
         editor->setView (ui::ViewMode::studio);
@@ -593,8 +731,8 @@ int runUiSelfTest (const ScratchSession& scratch)
         frames (*editor, 1);
         auto* a = studio.findSlider (params::paramA);
         check (a != nullptr && a->getLabel().contains ("INTERVAL"), "Param A relabels to INTERVAL");
-        check (a != nullptr && a->getTooltip().startsWith ("Interval:") && studio.findSlider (params::paramB)->getTooltip().startsWith ("Amount:"),
-               "Param A and B tooltips say what they do on Halo");
+        check (a != nullptr && namesLegend (*a, Algorithm::halo, false) && namesLegend (*studio.findSlider (params::paramB), Algorithm::halo, true),
+               "Param A and B tips say what they do on Halo");
         check (studio.getCharacterTitle().contains ("Halo"), "the Character card names the algorithm");
         check (a != nullptr && a->commitText ("+7") && a->getValueText() == "+7", "type an interval");
 
@@ -628,8 +766,61 @@ int runUiSelfTest (const ScratchSession& scratch)
         setParam (processor, params::preDelay, preDelayBefore);
         frames (*editor, 1);
 
+        {
+            auto rowsDescribe = true, byRow = true, byAutomation = true;
+            for (int i = 0; i < numAlgorithms; ++i)
+            {
+                const auto alg = static_cast<Algorithm> (i);
+                rowsDescribe = rowsDescribe && describesAlgorithm (studio.getSelectorRow (i), alg);
+                studio.getSelectorRow (i).onClick();
+                frames (*editor, 1);
+                byRow = byRow && namesLegend (*studio.findSlider (params::paramA), alg, false)
+                        && namesLegend (*studio.findSlider (params::paramB), alg, true);
+            }
+            for (int i = numAlgorithms - 1; i >= 0; --i)
+            {
+                const auto alg = static_cast<Algorithm> (i);
+                setParam (processor, params::algorithm, (float) i);
+                frames (*editor, 1);
+                byAutomation = byAutomation && namesLegend (*studio.findSlider (params::paramA), alg, false)
+                               && namesLegend (*studio.findSlider (params::paramB), alg, true);
+            }
+            check (rowsDescribe, "every algorithm row's tip is titled with it, tagged Algorithm, and says how it sounds and what it is good for");
+            check (byRow, "the studio's A/B tips follow each algorithm, by row");
+            check (byAutomation, "and by automation");
+            check (studio.findSlider (params::paramA)->getTooltip().startsWith ("Room algorithm. ")
+                       && tipOf (*studio.findSlider (params::paramA)).gestures.empty(),
+                   "Room's Early/Late has no detent in the studio");
+
+            auto& presets = editor->getController().getPresets();
+            for (size_t i = 0; i < presets.getEntries().size(); ++i)
+                if (presets.getEntries()[i].name == "Octave Halo")
+                    presets.load ((int) i);
+            frames (*editor, 1);
+            check (juce::roundToInt (valueOf (processor, params::algorithm)) == (int) Algorithm::halo
+                       && namesLegend (*studio.findSlider (params::paramA), Algorithm::halo, false),
+                   "a preset's algorithm changes the studio's A/B tips too");
+            presets.load (0);
+            frames (*editor, 1);
+
+            const auto decayTip = tipOf (*studio.findSlider (params::decay));
+            check (decayTip.context == tips::decayHandle && decayTip.gestures.size() == 2
+                       && studio.findSlider (params::decay)->getTooltip().endsWith ("Drag, click the value to type one, like 4.2 s or 800 ms."),
+                   "Decay: the graph's handle, drag, and a typed value");
+            check (tagFollowsToggle (*studio.findToggle (params::duck)) && tipOf (*studio.findToggle (params::duck)).gestures.empty(),
+                   "the studio's Duck: On/Off, nothing under Advanced");
+            check (tagFollowsToggle (*studio.findToggle (params::wetOnly)) && tagFollowsToggle (*studio.findToggle (params::trails))
+                       && tagFollowsToggle (*studio.findToggle (params::preDelaySync)) && tagFollowsToggle (*studio.findToggle (params::echoSync)),
+                   "Wet, Trails and the SYNC chips: On/Off");
+            check (tipOf (studio.getFreezeModeKey (FreezeMode::latch)).tag == "Freeze mode"
+                       && tipOf (studio.getFreezeModeKey (FreezeMode::momentary)).title == "Hold",
+                   "LATCH and HOLD are tagged Freeze mode");
+            check (tipOf (studio.getTail()).title == "Tail graph" && tipOf (studio.getMeters()).title == "Meters", "the graph and the meters have tips");
+        }
+
         // Freeze, latching and momentary.
         auto& key = studio.getFreezeKey();
+        check (tipOf (key) == tips::freeze() && tagFollowsToggle (key), "studio: FREEZE's tip, On/Off, nothing under Advanced");
         key.onClick();
         check (valueOf (processor, params::freeze) > 0.5f, "latching: a click freezes");
         key.onClick();
@@ -642,8 +833,10 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (valueOf (processor, params::freeze) > 0.5f, "momentary: frozen while held");
         static_cast<juce::Component&> (key).mouseUp (makeEvent (key, c, {}));
         check (valueOf (processor, params::freeze) < 0.5f, "momentary: released on mouse up");
+        check (tipOf (key) == tips::freezeMomentary(), "studio: FREEZE's tip follows Freeze Mode Momentary");
         studio.getFreezeModeKey (FreezeMode::latch).onClick();
         frames (*editor, 1);
+        check (tipOf (key) == tips::freeze(), "and Latch");
 
         // Tempo, duck and the read-outs.
         processor.getMeters().hostHasTempo.store (true);
@@ -699,6 +892,8 @@ int runUiSelfTest (const ScratchSession& scratch)
             setParam (processor, params::bypass, 0.0f);
             frames (*editor, 1);
         }
+
+        check (tooltipsWithoutSections (*editor).isEmpty(), "studio: every tooltip has sections but the preset arrows, undo and redo");
 
         editor->setView (ui::ViewMode::panel);
         check (editor->getViewMode() == ui::ViewMode::panel, "and back to the panel");

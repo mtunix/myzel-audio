@@ -7,6 +7,7 @@
 #include "dsp/modules/glitch/GlitchPattern.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/InkcapEditor.h"
+#include "ui/Texts.h"
 #include "ui/UiState.h"
 
 namespace
@@ -72,6 +73,65 @@ int menuItemTicked (const juce::PopupMenu& menu, int id)
         if (it.getItem().itemID == id)
             return it.getItem().isTicked ? 1 : 0;
     return -1;
+}
+
+using myzel::ui::Tip;
+using myzel::ui::tipOf;
+
+// Every tooltip under root has sections (Inkcap has no one-line tooltips); returns those without.
+juce::StringArray tooltipsWithoutSections (juce::Component& root)
+{
+    juce::StringArray missing;
+    std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+    {
+        if (auto* client = dynamic_cast<juce::TooltipClient*> (&c))
+            if (const auto plain = client->getTooltip(); plain.isNotEmpty() && tipOf (c).isPlain())
+                missing.add (plain);
+
+        for (auto* child : c.getChildren())
+            walk (*child);
+    };
+    walk (root);
+
+    for (const auto& m : missing)
+        std::printf ("  no sections: %s\n", m.toRawUTF8());
+
+    return missing;
+}
+
+// The tip the editor's tooltip window shows for a component, a state tag resolved to On or Off.
+Tip shownTip (juce::Component& c)
+{
+    return Tip::fromMarkup (myzel::ui::TipWindow::textFor (c, dynamic_cast<juce::TooltipClient&> (c).getTooltip()));
+}
+
+// A component carries this tip, and its tooltip is the tip's plain text.
+bool carries (juce::Component& c, const Tip& tip)
+{
+    return tipOf (c) == tip && dynamic_cast<juce::TooltipClient&> (c).getTooltip() == tip.toPlainText();
+}
+
+/** A host transport, playing or stopped: the chain follows the song position only while it plays. */
+struct TestPlayHead final : juce::AudioPlayHead
+{
+    bool playing = true;
+
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setIsPlaying (playing);
+        info.setPpqPosition (8.0);
+        info.setBpm (120.0);
+        return info;
+    }
+};
+
+void processSilence (InkcapProcessor& p)
+{
+    juce::AudioBuffer<float> buffer (2, 512);
+    juce::MidiBuffer midi;
+    buffer.clear();
+    p.processBlock (buffer, midi);
 }
 
 void checkScale (InkcapProcessor& p, InkcapEditor& editor)
@@ -633,6 +693,102 @@ void checkSession (InkcapProcessor& p, InkcapEditor& editor)
     d.openModulePage (-1);
 }
 
+void checkTooltips (InkcapProcessor& p, InkcapEditor& editor)
+{
+    std::printf ("Tooltips\n");
+    namespace tips = ui::tips;
+    auto& d = editor.getDisplay();
+    auto& c = editor.getController();
+    auto& strip = editor.getStrip();
+    frames (editor, 1);
+
+    check (carries (d.getPresetsKey(), tips::presets()) && carries (d.getAbKey(), tips::ab()) && carries (d.getUndoKey(), tips::undo())
+               && carries (d.getBypassKey(), tips::bypass()) && carries (d.getSettingsKey(), tips::settings())
+               && carries (d.getPresetButton(), tips::preset()),
+           "the soft keys and the preset name carry their tips, titled, the tooltip their plain text");
+    check (carries (strip.getLock(), tips::lock()) && carries (strip.getReroll(), tips::reroll()), "and the Lock and Reroll pills theirs");
+    check (d.getUndoKey().getTooltip() == "Undo the last change. Right-click to redo."
+               && d.getAbKey().getTooltip() == "Switch between two settings to compare them. Right-click to copy this one to the other.",
+           "the keys' second action (right-click) stays in their plain text");
+
+    auto& bypass = d.getBypassKey();
+    check (shownTip (bypass).tagText() == "Off" && shownTip (bypass).title == "Bypass", "bypass: the tooltip window tags it Off");
+    bypass.onClick();
+    frames (editor, 1);
+    check (shownTip (bypass).tagText() == "On" && bypass.getTooltip() == tips::bypass().toPlainText(), "On while bypassed, the plain text unchanged");
+    bypass.onClick();
+    frames (editor, 1);
+    check (shownTip (bypass).tagText() == "Off", "and Off again");
+
+    auto& lock = strip.getLock();
+    check (shownTip (lock).tagText() == "Off", "Lock: tagged Off");
+    lock.triggerClick();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+    frames (editor, 1);
+    check (p.isSeedLocked() && shownTip (lock).tagText() == "On", "On while the seed is locked");
+    lock.triggerClick();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+    frames (editor, 1);
+    check (! p.isSeedLocked() && shownTip (lock).tagText() == "Off", "and Off again");
+
+    auto& padlock = strip.getMixLock();
+    check (carries (padlock, tips::mixLockOff()) && shownTip (padlock).tagText() == "Off", "the padlock at MIX: the unlocked tip, tagged Off");
+    d.performMenuItem (Display::mixLockItem);
+    frames (editor, 1);
+    check (c.getPresets().isMixLocked() && carries (padlock, tips::mixLockOn()) && shownTip (padlock).tagText() == "On",
+           "locked from the menu: the locked tip, tagged On");
+    d.performMenuItem (Display::mixLockItem);
+    frames (editor, 1);
+    check (carries (padlock, tips::mixLockOff()), "unlocked: the unlocked tip again");
+
+    // The seed line's tip follows its clock: sync while the host plays, free while it is stopped.
+    auto& seed = d.getStatusLine().getSeedButton();
+    TestPlayHead head;
+    p.setPlayHead (&head);
+    p.prepareToPlay (48000.0, 512);
+    processSilence (p);
+    frames (editor, 1);
+    check (carries (seed, tips::seed (true)) && tipOf (seed).tag == tips::syncTag && seed.getTooltip().startsWith ("Sync. ")
+               && seed.getTooltip().contains ("song position"),
+           "the seed line while the host plays: tagged Sync, the song position in its context and plain text");
+    head.playing = false;
+    processSilence (p);
+    frames (editor, 1);
+    check (carries (seed, tips::seed (false)) && tipOf (seed).tag == tips::freeTag && seed.getTooltip().startsWith ("Free. ")
+               && seed.getTooltip().contains ("runs on its own"),
+           "stopped: tagged Free, the grid running on its own");
+    p.setPlayHead (nullptr);
+
+    // Every page the display shows, and the tooltip window showing a tip in sections.
+    auto everyPage = true;
+    for (int m = -1; m < numModules; ++m)
+    {
+        d.openModulePage (m);
+        frames (editor, 1);
+        everyPage = tooltipsWithoutSections (editor).isEmpty() && everyPage;
+    }
+    d.setPresetsOpen (true);
+    frames (editor, 1);
+    everyPage = tooltipsWithoutSections (editor).isEmpty() && everyPage;
+    d.setPresetsOpen (false);
+    d.openModulePage (-1);
+    frames (editor, 1);
+    check (everyPage, "on the main page, every module page and the browser, every tooltip has sections");
+
+    myzel::ui::TipWindow* window = nullptr;
+    std::function<void (juce::Component&)> find = [&] (juce::Component& comp)
+    {
+        if (auto* w = dynamic_cast<myzel::ui::TipWindow*> (&comp))
+            window = w;
+        for (auto* child : comp.getChildren())
+            find (*child);
+    };
+    find (editor);
+    const auto shown = myzel::ui::TipWindow::textFor (seed, seed.getTooltip());
+    check (window != nullptr && Tip::isMarkup (shown) && Tip::fromMarkup (shown) == tipOf (seed),
+           "the face's tooltip window is the kit's, and shows the seed line's tip in sections");
+}
+
 } // namespace
 
 int runUiSelfTest (const ScratchSession& scratch)
@@ -653,6 +809,7 @@ int runUiSelfTest (const ScratchSession& scratch)
     checkModules (p, *editor);
     checkPresets (p, *editor, scratch);
     checkSession (p, *editor);
+    checkTooltips (p, *editor);
     checkPlainTooltips (*editor, "glass face");
 
     editor.reset();

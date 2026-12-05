@@ -345,6 +345,49 @@ int runUiSelfTest (const ScratchSession& scratch)
         frames (*editor, 1);
     }
 
+    std::printf ("Keys\n");
+    {
+        auto keyArea = [] (ui::LampButton& k) { return k.getBounds().reduced ((int) ui::LampButton::margin); };
+
+        // Lamp (rim included) and label caps centred as a group, the lamp on whole pixels.
+        auto checkPlacement = [&] (ui::LampButton& k, const char* name)
+        {
+            for (const auto scale : { 1.0f, 2.0f })
+            {
+                const auto rows = brightRows (k, scale);
+                const auto at = juce::String (name) + (scale > 1.5f ? " at 200 %: " : " at 100 %: ");
+
+                check (rows.size() == 2, (at + "a lamp and a label").toRawUTF8());
+
+                if (rows.size() != 2)
+                    continue;
+
+                const auto lamp = rows[0], caps = rows[1];
+                const auto above = lamp.getStart() - 1.0f, below = (float) keyArea (k).getHeight() - caps.getEnd();
+                check (std::abs (lamp.getLength() - 9.0f) < 0.01f && std::abs (lamp.getStart() - std::round (lamp.getStart())) < 0.01f,
+                       (at + "the lamp is 9 whole pixels").toRawUTF8());
+                check (std::abs (above - below) <= 0.5f, (at + "lamp and caps centred on the key").toRawUTF8());
+                check (caps.getStart() - lamp.getEnd() >= 7.0f && caps.getStart() - lamp.getEnd() <= 8.0f,
+                       (at + "7-8 px between the lamp and the caps").toRawUTF8());
+            }
+        };
+
+        checkPlacement (panel.getDuckKey(), "DUCK");
+        checkPlacement (panel.getWetKey(), "WET");
+
+        check (keyArea (panel.getDuckKey()).getWidth() == 58 && keyArea (panel.getDuckKey()).getHeight() == 48
+                   && keyArea (panel.getWetKey()).getWidth() == 58 && keyArea (panel.getWetKey()).getHeight() == 48,
+               "DUCK and WET are 58 x 48, Cerulean's keys");
+
+        const auto sync = brightRows (panel.getSyncKey(), 1.0f);
+        check (! sync.empty() && std::abs (sync[0].getStart() + sync[0].getEnd() - 18.0f) < 0.01f,
+               "the 32 px time keys keep the height-following layout (lamp at 9)");
+
+        const auto machine = brightRows (panel.getMachineKey (0), 1.0f);
+        check (! machine.empty() && std::abs ((machine[0].getStart() + machine[0].getEnd()) * 0.5f - 44.0f * 0.27f) < 1.0f,
+               "the 44 px machine keys keep the height-following layout (bar at 27 %)");
+    }
+
     std::printf ("Scale\n");
     {
         editor->setScale (1.5f);

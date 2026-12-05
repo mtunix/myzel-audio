@@ -12,6 +12,13 @@ namespace
     // Short keys (under 36 px, the small label) have little room around the label: a smaller lamp.
     bool isShort (juce::Rectangle<float> key) noexcept { return key.getHeight() < 36.0f; }
     float lampSizeFor (juce::Rectangle<float> key) noexcept { return isShort (key) ? 8.0f : 9.0f; }
+
+    // Keys are laid out in base units (the editor scales by transform); the tolerance absorbs rounding.
+    bool usesLookLayout (juce::Rectangle<float> key) noexcept
+    {
+        const auto h = Theme::look().keyLookHeight;
+        return h <= 0.0f || std::abs (key.getHeight() - h) < 0.5f;
+    }
 }
 
 LampButton::LampButton (const juce::String& labelText, Shape s, Role r)
@@ -147,7 +154,7 @@ juce::Rectangle<float> LampButton::ledArea (juce::Rectangle<float> key) const
 
     const auto& look = Theme::look();
     const auto w = juce::jmin (22.0f, key.getWidth() - 24.0f);
-    const auto y = look.keyLedY > 0.0f ? look.keyLedY : juce::jmax (9.0f, key.getHeight() * 0.27f);
+    const auto y = look.keyLedY > 0.0f && usesLookLayout (key) ? look.keyLedY : juce::jmax (9.0f, key.getHeight() * 0.27f);
     return juce::Rectangle<float> (w, 3.0f).withCentre ({ key.getCentreX(), key.getY() + y });
 }
 
@@ -171,7 +178,7 @@ juce::Rectangle<float> LampButton::labelArea (juce::Rectangle<float> key) const
     if (shape == Shape::compact)
         return key.withTrimmedLeft (17.0f).withTrimmedRight (5.0f);
 
-    if (const auto y = Theme::look().keyLabelY; y > 0.0f)
+    if (const auto y = Theme::look().keyLabelY; y > 0.0f && usesLookLayout (key))
         return juce::Rectangle<float> (key.getWidth() - 4.0f, 16.0f).withCentre ({ key.getCentreX(), key.getY() + y });
 
     const auto led = ledArea (key);

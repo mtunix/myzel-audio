@@ -109,6 +109,13 @@ least 7.5 device pixels.
 - Each toggle key sits directly under what it modifies: Freeze under Decay, Duck under Mix,
   Wet under Output. The algorithm rail is 2 × 5 keys (5 × 58 + 4 × 8 = 322 wide); Duck and Wet
   share its lower row's baseline.
+- Inside the 58 × 48 keys (the algorithm keys, DUCK and WET; Mulberry's DUCK and WET are the
+  same keys) the LED (bar or lamp) is centred 17.5 below the key's top and the label 33
+  (`look.keyLedY`, `keyLabelY`, for 48 px keys only: `keyLookHeight`). On a toggle key the lamp,
+  rim included, and the label's caps are centred as a group, 12 above and below, with 7.5
+  between the lamp and the caps, and the lamp lands on whole pixels at 100 % and 200 %; an
+  algorithm key's thinner bar leaves its group 1.5 lower. The deck's 28 px LAYER and TRAILS
+  keep the kit's height-following layout (SYNC is a compact key).
 - Param A and B carry a small boxed **A** / **B** before their legend, so the manual's names
   ("Param A") stay findable while the legend says what it does on this algorithm.
 - Component bounds are snapped to a 4-unit grid, so at every menu scale (75–200 %) they land on
@@ -474,7 +481,7 @@ at 2× (the panel: 3.6 / 11.4 ms).
 ```
 cmake --build build-ui --target CeruleanUiSnapshot
 xvfb-run -a -s "-screen 0 3000x2000x24" build-ui/plugins/cerulean/tools/CeruleanUiSnapshot_artefacts/Release/CeruleanUiSnapshot plugins/cerulean/docs/screenshots
-… CeruleanUiSnapshot --selftest    # panel: drag/fine/reset/wheel/detent/a11y/relabel/sync/freeze/deck/undo/presets/A-B/mix lock/scale;
+… CeruleanUiSnapshot --selftest    # panel: drag/fine/reset/wheel/detent/a11y/relabel/sync/freeze/deck/undo/presets/A-B/key sizes and lamp placement/mix lock/scale;
                                  # studio: switching/persistence/default view, sliders, typed values, relabel/sync, freeze, tempo, meters
 … CeruleanUiSnapshot --leakcheck   # open/close the editor 8× (use a Debug build for the leak detector)
 ```

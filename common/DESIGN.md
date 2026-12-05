@@ -84,7 +84,11 @@ no values of their own: a field left out is NaN, `complete()` says whether all a
   means "on" and must differ from the accent (Cerulean: amber on ice blue; Umber: signal red on amber).
 - `Theme::look()`: the panel finish (`PanelLook`): light falloff, grain, vignette, tick shadow
   (printed ink casts a shadow below, an engraved cut a dark edge above), hover ring strength,
-  and the LED/label positions of tall keys.
+  and the LED/label positions of tall keys (`keyLedY`, `keyLabelY`). `keyLookHeight` limits those
+  to square keys of that height (base units, within 0.5 px; the editor scales by transform, so a
+  key's height is the same at every scale), and every other square key keeps the kit's
+  height-following layout; 0, the default, applies them to every square key (Umber, whose square
+  keys are all 58 px). Cerulean and Mulberry set 48: their 58 × 48 keys only.
 - `Theme::studio()`: the studio view's colours (`StudioPalette`, `ui/StudioTheme.h`).
 
 Colours of a plugin's own displays stay in the plugin (`Theme::extras()`). Drawing code defines
@@ -204,7 +208,7 @@ Each plugin's `tools/ui_snapshot` is a snapshot renderer and an editor self-test
 
 | File | Role |
 |---|---|
-| `UiTestKit` | `check`, mouse events and drags, gesture recorder, parameter helpers, `saveSnapshot` |
+| `UiTestKit` | `check`, mouse events and drags, gesture recorder, parameter helpers, `saveSnapshot`, `brightRows` (where a lit key's LED and label caps sit, for placement checks) |
 | `ScratchSession` | redirects every file written for the user (user presets, the default-view setting) to a fresh temp folder, and deletes it afterwards. Create it before any processor: the `PresetManager` scans its folder when it is built |
 | `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, all in a scratch session. The plugin brings its scenes, meter seeding and self-test |
 | `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), and the two views (switching, header keys, session and default view, following a restored session) |

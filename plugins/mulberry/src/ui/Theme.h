@@ -107,7 +107,7 @@ namespace layout
     inline P modeAmountCentre() { return { 998.0f, 296.0f }; }
     inline P mixCentre()        { return { 874.0f, 418.0f }; }
     inline P outputCentre()     { return { 998.0f, 418.0f }; }
-    inline constexpr float keyWidth = 58.0f, keyHeight = 30.0f;
+    inline constexpr float keyWidth = 58.0f, keyHeight = 48.0f;
     // The wells start 16 below the MIX / OUTPUT legends' centre, the gap Cerulean leaves.
     inline R keyUnder (P knob) { return { knob.x - keyWidth * 0.5f, 496.0f, keyWidth, keyHeight }; }
     inline R duckKey() { return keyUnder (mixCentre()); }

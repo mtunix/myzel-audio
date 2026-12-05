@@ -2,9 +2,11 @@
 
 #include "common/plugin/PresetManager.h"
 #include "common/ui/Knob.h"
+#include "common/ui/LampButton.h"
 #include "common/ui/StudioControls.h"
 
 #include <cstdio>
+#include <vector>
 
 /**
     Helpers for the plugins' UI tools: the editor self-tests (--selftest) and the snapshot
@@ -93,6 +95,51 @@ inline void saveSnapshot (juce::Component& c, const juce::File& file, float scal
         juce::PNGImageFormat().writeImageToStream (image, out);
         std::printf ("wrote %s (%dx%d)\n", file.getFullPathName().toRawUTF8(), image.getWidth(), image.getHeight());
     }
+}
+
+/**
+    The rows of a key, lit, that hold bright ink (the LED, then the label's caps), in base units
+    from the key's top, rendered at the given scale. The key leaves its radio group while it is
+    lit for the measurement, so no other key changes; its state is restored afterwards.
+*/
+inline std::vector<juce::Range<float>> brightRows (ui::LampButton& key, float scale)
+{
+    const auto wasOn = key.getToggleState();
+    const auto group = key.getRadioGroupId();
+    key.setRadioGroupId (0, juce::dontSendNotification);
+    key.setToggleState (true, juce::dontSendNotification);
+    key.snapLamp();
+    const auto image = key.createComponentSnapshot (key.getLocalBounds(), true, scale);
+    key.setToggleState (wasOn, juce::dontSendNotification);
+    key.setRadioGroupId (group, juce::dontSendNotification);
+    key.snapLamp();
+
+    const auto m = juce::roundToInt (ui::LampButton::margin * scale);
+    const juce::Image::BitmapData px (image, juce::Image::BitmapData::readOnly);
+    std::vector<juce::Range<float>> rows;
+
+    for (int y = m; y < image.getHeight() - m; ++y)
+    {
+        auto bright = false;
+
+        for (int x = m; x < image.getWidth() - m && ! bright; ++x)
+        {
+            const auto c = px.getPixelColour (x, y);
+            bright = juce::jmax (c.getRed(), c.getGreen(), c.getBlue()) > 160;
+        }
+
+        const auto top = (float) (y - m) / scale, bottom = (float) (y + 1 - m) / scale;
+
+        if (! bright)
+            continue;
+
+        if (! rows.empty() && std::abs (rows.back().getEnd() - top) < 0.01f)
+            rows.back().setEnd (bottom);
+        else
+            rows.push_back ({ top, bottom });
+    }
+
+    return rows;
 }
 
 } // namespace myzel::testing

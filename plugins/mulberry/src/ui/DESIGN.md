@@ -43,7 +43,13 @@ Three columns separated by vertical grooves at x 468 and 792 (y 80–512).
 |---|---|
 | Left, x 20–456 | 4 × 2 knobs of Ø64, columns at 66 / 178 / 290 / 402, rows at y 188 and 400. Top row: the loop (Feedback, Drive, Wobble, Diffuse). Bottom row: its colour (Low Cut, High Cut, Param A, Param B). A horizontal groove at y 296 between them |
 | Centre, x 476–784 | Time, Ø160 hero at (630, 170); SYNC / TAP / HOLD keys (72 × 32, gap 12) at y 306 in one well; the seven machine keys from y 384 under a MACHINE legend, two rows 292 px wide (gap 8, 44 high): Clean, Rack, Bucket (92 px) over Oil Can, Drum, Loop, Reel (67 px) |
-| Right, x 800–1068 | The echo map (808, 76, 256 × 156); Mode and Ⓜ knobs (Ø64) at (874, 296) and (998, 296); Mix and Output at y 418; DUCK and WET keys (58 × 30) at y 496 under them, their wells 16 below the legends' centre (Cerulean's gap) |
+| Right, x 800–1068 | The echo map (808, 76, 256 × 156); Mode and Ⓜ knobs (Ø64) at (874, 296) and (998, 296); Mix and Output at y 418; DUCK and WET keys (58 × 48, Cerulean's keys) at y 496 under them, their wells 16 below the legends' centre (Cerulean's gap) and ending at y 552, 28 above the deck, beside the ADVANCED tab |
+
+DUCK and WET place lamp and label as Cerulean's 58 × 48 keys do (its `DESIGN.md`): the lamp
+centred 17.5 below the key's top, the label 33 (`look.keyLedY`, `keyLabelY`, for 48 px keys
+only: `keyLookHeight`), lamp and caps centred as a group with 7.5 between them, the lamp on whole
+pixels at 100 % and 200 %. The other keys (SYNC / TAP / HOLD 32 high, the machine keys 44, the
+deck's TRAILS 28) keep the kit's height-following layout.
 
 **The 4 × 2 grid (PLAN.md "Open" 1), decided:** kept. Diffuse stays on the panel, since it is a
 sound control people ride. At the first draft's 100 px column pitch the end labels of
@@ -175,7 +181,8 @@ Shared keys (`common/plugin/UiState.h`: scale, view) plus `advancedOpen` (`UiSta
 20–29; 16 and 29 are the Drum with Swell); `--selftest` runs the interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
 detent, machine keys and legends, Sync binding, the Ⓜ knob per mode, tooltips that follow machine
 and mode (by key, automation and preset, in both views), Tap, Hold latch and
-momentary, Pattern step drags, the deck, Bypass, undo, presets and A/B, scale, typed character
+momentary, Pattern step drags, the deck, the DUCK and WET keys' size and lamp placement, Bypass,
+undo, presets and A/B, scale, typed character
 values, the studio view) and the shared editor checks.
 
 ## Files

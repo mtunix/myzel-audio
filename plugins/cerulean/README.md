@@ -6,10 +6,13 @@ knobs, built to be played through.
 
 ![Cerulean](docs/screenshots/01-default.png)
 
-Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
-Licence: AGPLv3. Sibling of [Umber](../umber).
+**[Download](https://github.com/mtunix/myzel-audio/releases/latest)** · **[Manual](docs/MANUAL.md)** ·
+[How to install](../../README.md#installing) · [All Myzel Audio plugins](../../README.md)
 
-**How to use it:** see the [manual](docs/MANUAL.md).
+Free and open source (AGPLv3). VST3, CLAP and Standalone on Linux, macOS and Windows, plus LV2 on
+Linux and AU on macOS, from one installer per system that holds every Myzel Audio plugin. Tested in
+Reaper, Cubase and Logic Pro. In beta until 1.0: presets and saved sessions may change between
+releases.
 
 ## The algorithms
 
@@ -46,7 +49,11 @@ Both views edit the same parameters and presets, and you can switch between them
 
 ![Cerulean studio view](docs/screenshots/21-studio-halo.png)
 
-## How it's built
+## For developers
+
+How it's built, building, testing and references. Setup for the whole repository: [DEVELOPMENT.md](../../DEVELOPMENT.md).
+
+### How it's built
 
 - **Zero latency, always.** Mono → stereo and stereo → stereo.
 - **Trails everywhere.** Two pre-allocated instances of every algorithm: changing algorithm or
@@ -60,7 +67,7 @@ Both views edit the same parameters and presets, and you can switch between them
 - **Golden-file regression tests** for every algorithm, so refactors can't change the sound
   silently.
 
-## Building (Linux)
+### Building (Linux)
 
 Dependencies (Ubuntu/Debian):
 
@@ -87,7 +94,7 @@ build. For faster development builds add `-DMYZEL_ENABLE_LTO=OFF`.
 `tools/package.sh cerulean` builds a release tarball (`dist/Cerulean-<version>-linux-<arch>.tar.gz`) with
 an `install.sh` that installs everything for the current user.
 
-## Testing
+### Testing
 
 ```sh
 ctest --test-dir build --output-on-failure                           # everything
@@ -100,7 +107,7 @@ build/plugins/cerulean/tools/CeruleanMeasure hall --wav /tmp        # ... and wr
 CERULEAN_UPDATE_GOLDEN=1 build/plugins/cerulean/tests/CeruleanTests "[golden]"   # re-record after an intended sound change
 ```
 
-## References
+### References
 
 Every algorithm is our own implementation, built on published research. Each algorithm's
 `NOTES.md` says which parts come from where.

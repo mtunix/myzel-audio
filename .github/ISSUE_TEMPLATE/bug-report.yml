@@ -1,0 +1,61 @@
+name: Bug report
+description: Something sounds wrong, looks wrong, crashes or does not load.
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The plugins are in beta, so reports like this are how they get better.
+        Installer trouble on a Mac has its own form: *macOS install report*.
+
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options:
+        - Cerulean Reverb
+        - Umber Saturator
+        - Mulberry Delay
+        - Halite De-Esser
+        - The installer
+        - Several or all of them
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The plugin's version (shown next to its name in the window) or the installer's file name.
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Windows 11 / macOS 15.3, Apple Silicon / Ubuntu 24.04
+    validations:
+      required: true
+
+  - type: input
+    id: host
+    attributes:
+      label: Host and format
+      description: The DAW or app with its version, and the format you loaded.
+      placeholder: Reaper 7.30, VST3
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead. Screenshots, a short recording or a preset file help a lot.
+      placeholder: |
+        1. Loaded Mulberry on a vocal, Loop machine, Feedback at 90 %
+        2. Moved Time while it played
+        3. Expected the pitch to bend; instead it clicked
+    validations:
+      required: true

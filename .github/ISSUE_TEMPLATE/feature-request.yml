@@ -1,0 +1,25 @@
+name: Idea or request
+description: Something you are missing, or a way a plugin could work better.
+labels: [enhancement, needs-triage]
+body:
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options:
+        - Cerulean Reverb
+        - Umber Saturator
+        - Mulberry Delay
+        - Halite De-Esser
+        - The installer
+        - Something new
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you would like and what you would use it for. The use matters most; there may be more than one way to get there.
+    validations:
+      required: true

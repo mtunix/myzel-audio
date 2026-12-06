@@ -1,43 +1,52 @@
 # Myzel Audio
 
+[![Latest release](https://img.shields.io/github/v/release/mtunix/myzel-audio?display_name=release&label=latest)](https://github.com/mtunix/myzel-audio/releases/latest)
+[![Licence: AGPLv3](https://img.shields.io/github/license/mtunix/myzel-audio)](LICENSE)
+[![CI](https://github.com/mtunix/myzel-audio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mtunix/myzel-audio/actions/workflows/ci.yml)
+
 **Free, open-source audio plugins for Linux, Windows and macOS.**
 VST3, CLAP and Standalone everywhere, plus LV2 on Linux and AU on macOS. No account, no licence key.
 
-[![Myzel Audio: Cerulean, Umber, Mulberry and Halite](docs/brand/social-preview.png)](#the-plugins)
+[![Myzel Audio: Cerulean Reverb, Umber Saturator, Mulberry Delay and Halite De-Esser](docs/brand/social-preview.png)](#the-plugins)
 
 **[Download for your system](https://github.com/mtunix/myzel-audio/releases/latest)** ·
-[Website](https://mtunix.github.io/myzel-audio/) · [How to install](#installing)
+[Website](https://mtunix.github.io/myzel-audio/) · [How to install](#installing) ·
+[Buy me a Ko-fi](https://ko-fi.com/mtunix)
+
+Runs on 64-bit Linux with glibc 2.39 or newer (Ubuntu 24.04, Debian 13, current Fedora and
+Arch), macOS 11 or later (Apple Silicon and Intel) and Windows 10 and 11 (x64). Tested in Reaper,
+Cubase and Logic Pro.
 
 > **Beta.** Until a plugin reaches 1.0, its parameters, presets and sound may change from one
 > release to the next, and a saved session or its automation may not come back the same. Don't
 > rely on them in projects you need to reopen exactly.
+>
+> Found a bug, or missing something? [Open an issue](https://github.com/mtunix/myzel-audio/issues/new/choose):
+> during the beta, reports help more than anything.
 
 ## The plugins
 
-- **[Cerulean](plugins/cerulean)**, reverb: ten algorithms, from honest rooms and plates to
+- **[Cerulean Reverb](plugins/cerulean)**: ten algorithms, from honest rooms and plates to
   shimmering halos, swells and endless clouds. [Manual](plugins/cerulean/docs/MANUAL.md)
-- **[Umber](plugins/umber)**, saturator: five analog circuits (tape, console, class A, valve,
+- **[Umber Saturator](plugins/umber)**: five analog circuits (tape, console, class A, valve,
   fuzz), each solved sample by sample. [Manual](plugins/umber/docs/MANUAL.md)
-- **[Mulberry](plugins/mulberry)**, echo: seven delay machines modelled from their medium, from
+- **[Mulberry Delay](plugins/mulberry)**: seven delay machines modelled from their medium, from
   a bucket-brigade chip and an oil-can drum to a tape loop and a studio deck.
   [Manual](plugins/mulberry/docs/MANUAL.md)
-- **[Halite](plugins/halite)**, de-esser: measures each ess against the voice around it, so a
+- **[Halite De-Esser](plugins/halite)**: measures each ess against the voice around it, so a
   whisper and a belt get the same treatment, with an optional band for a harsh upper-mid edge.
   [Manual](plugins/halite/docs/MANUAL.md)
 
 Every plugin has factory presets, A/B, undo/redo and a resizable window. Cerulean, Umber and
 Mulberry pair a hardware-style panel with a flat studio view showing exact values.
 
-The plugins are free. If they end up in your music and you'd like to give something back, you can
-[buy me a coffee on Ko-fi](https://ko-fi.com/mtunix).
-
-**In the works:** Basalt (compressor), Galena (clipper), Viridian (circuit-modelled EQ), Inkcap
-(colour and damage) and Agate (sampler); [where each one stands](#in-development). To hear when
-they land, click **Watch → Custom → Releases** at the top of this page.
+**In the works:** Basalt Compressor, Galena Clipper, Viridian EQ, Inkcap Degrader and Agate
+Sampler; [where each one stands](#in-development). To hear when they land, click
+**Watch → Custom → Releases** at the top of this page.
 
 ## In development
 
-Not in the installers yet; each one builds from source with the rest (see [Building](#building)).
+Not in the installers yet; each one builds from source with the rest (see [DEVELOPMENT.md](DEVELOPMENT.md)).
 
 | | | Where it stands |
 |---|---|---|
@@ -59,20 +68,38 @@ The installers are not signed: I have no paid Apple or Microsoft certificate. Ea
 with a SHA-256 sum in `SHA256SUMS` and a build attestation, so you can check it was built by this
 repository's CI: `gh attestation verify <file> --repo mtunix/myzel-audio`.
 
-### Windows
+### Linux
 
-1. Run `MyzelAudio-<version>-windows-x64-setup.exe`. Windows shows "Windows protected your PC":
-   click **More info**, then **Run anyway**. Then allow the admin prompt ("Publisher: Unknown").
-2. Tick the plugins and formats, then **Install**. Rescan plugins in your host.
+Built on Ubuntu 24.04; it needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13, current Fedora and
+Arch). The installer tells you if your system is older.
 
-| | Installed to |
-|---|---|
-| VST3 | `C:\Program Files\Common Files\VST3` |
-| CLAP | `C:\Program Files\Common Files\CLAP` |
-| Standalone | `C:\Program Files\Myzel Audio`, with a Start menu entry |
+```sh
+chmod +x MyzelAudio-<version>-linux-x86_64.run
+./MyzelAudio-<version>-linux-x86_64.run
+```
 
-To remove one plugin: Settings → Apps → *Myzel Audio \<plugin>*, or run the installer again and
-tick it under *Remove*. *Myzel Audio* in the same list removes everything.
+It asks whether to install for you only (no root) or for everyone, then shows the list.
+
+| | For you | For everyone |
+|---|---|---|
+| VST3 | `~/.vst3` | `/usr/local/lib/vst3` |
+| CLAP | `~/.clap` | `/usr/lib/clap` |
+| LV2 | `~/.lv2` | `/usr/local/lib/lv2` |
+| Standalone | `~/.local/bin`, with a menu entry | `/usr/local/bin`, with a menu entry |
+
+Without a desktop it asks in the terminal.
+
+<details>
+<summary>Scripted installs and removal</summary>
+
+```sh
+./MyzelAudio-….run -- --list                                   # what is installed, changes nothing
+./MyzelAudio-….run -- --plugins cerulean,umber --formats vst3,clap --yes
+./MyzelAudio-….run -- --remove umber                           # add --system for the system-wide copy
+~/.local/share/myzel-audio/setup.sh --remove umber              # the same, without the download
+```
+
+</details>
 
 ### macOS
 
@@ -100,91 +127,24 @@ You only do this once per download: the plugins themselves load without any warn
 To remove plugins: run the installer again and tick them under *Remove*, or in Terminal
 `sudo "/Library/Application Support/Myzel Audio/uninstall.sh" [plugin…]` (all if none named).
 
-### Linux
+### Windows
 
-Built on Ubuntu 24.04; it needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13, current Fedora and
-Arch). The installer tells you if your system is older.
+1. Run `MyzelAudio-<version>-windows-x64-setup.exe`. Windows shows "Windows protected your PC":
+   click **More info**, then **Run anyway**. Then allow the admin prompt ("Publisher: Unknown").
+2. Tick the plugins and formats, then **Install**. Rescan plugins in your host.
 
-```sh
-chmod +x MyzelAudio-<version>-linux-x86_64.run
-./MyzelAudio-<version>-linux-x86_64.run
-```
+| | Installed to |
+|---|---|
+| VST3 | `C:\Program Files\Common Files\VST3` |
+| CLAP | `C:\Program Files\Common Files\CLAP` |
+| Standalone | `C:\Program Files\Myzel Audio`, with a Start menu entry |
 
-It asks whether to install for you only (no root) or for everyone, then shows the list.
+To remove one plugin: Settings → Apps → *Myzel Audio \<plugin>*, or run the installer again and
+tick it under *Remove*. *Myzel Audio* in the same list removes everything.
 
-| | For you | For everyone |
-|---|---|---|
-| VST3 | `~/.vst3` | `/usr/local/lib/vst3` |
-| CLAP | `~/.clap` | `/usr/lib/clap` |
-| LV2 | `~/.lv2` | `/usr/local/lib/lv2` |
-| Standalone | `~/.local/bin`, with a menu entry | `/usr/local/bin`, with a menu entry |
+## Building from source
 
-Without a desktop it asks in the terminal. For scripts:
-
-```sh
-./MyzelAudio-….run -- --list                                   # what is installed, changes nothing
-./MyzelAudio-….run -- --plugins cerulean,umber --formats vst3,clap --yes
-./MyzelAudio-….run -- --remove umber                           # add --system for the system-wide copy
-~/.local/share/myzel-audio/setup.sh --remove umber              # the same, without the download
-```
-
-## Repository layout
-
-```
-CMakeLists.txt      builds every plugin; dependencies (CPM) and shared compile settings live here
-plugins/<name>/     one directory per plugin: source, tests, tools, docs, presets
-common/             code shared by every plugin: UI kit, two-view editor, presets, DSP blocks (see common/DESIGN.md)
-installer/          the per-system installers: plan, plugin list, Linux/Windows/macOS sources (see installer/PLAN.md)
-tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), site.sh (website), brand.sh (docs/brand images)
-site/               the website (GitHub Pages, .github/workflows/pages.yml); preview: tools/site.sh build-site
-cmake/              CPM and myzel_add_plugin() (MyzelPlugin.cmake)
-```
-
-## Building
-
-Linux packages (Ubuntu/Debian names):
-
-```sh
-sudo apt install build-essential cmake ninja-build git pkg-config \
-    libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
-    libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev \
-    libxinerama-dev libxrandr-dev libxrender-dev
-```
-
-JUCE, the CLAP extensions, melatonin_blur, chowdsp_wdf and Catch2 are fetched by CPM:
-
-```sh
-export CPM_SOURCE_CACHE=~/.cache/CPM   # optional: share downloads between build dirs
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
-```
-
-| Option | Default | |
-|---|---|---|
-| `MYZEL_PLUGINS` | all | Plugins to build, e.g. `-DMYZEL_PLUGINS=cerulean` |
-| `MYZEL_ENABLE_LTO` | ON | Link-time optimisation; turn off for faster development builds |
-| `MYZEL_BUILD_TESTS` | ON | Catch2 test suites |
-| `MYZEL_BUILD_TOOLS` | ON | Measurement, calibration and UI snapshot tools |
-| `MYZEL_COPY_PLUGINS` | OFF | Install into `~/.vst3`, `~/.lv2` and `~/.clap` after each build |
-
-Plugins land in `build/plugins/<name>/<Name>_artefacts/Release/`.
-
-```sh
-xvfb-run -a tools/pluginval.sh cerulean build   # pluginval at strictness 10
-tools/package.sh cerulean                       # release tarball in dist/, with install.sh
-```
-
-The installers come from `.github/workflows/release.yml` on a `release-<version>` tag. Locally,
-on the matching system:
-
-```sh
-for p in cerulean mulberry umber; do tools/stage.sh $p build stage; done
-tools/installer.sh linux stage                  # dist/MyzelAudio-<version>-linux-x86_64.run
-installer/linux/test.sh dist/MyzelAudio-*.run stage
-```
-
-Each plugin's README has its own test and tool commands.
+Repository layout, dependencies, building, testing and the installers: [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Licence
 

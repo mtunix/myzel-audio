@@ -32,7 +32,7 @@ Buses: **Input** and **Output**, mono or stereo, the same on both; no side chain
 
 ## Building
 
-From the repository root (see the [root README](../../README.md)):
+From the repository root (see [DEVELOPMENT.md](../../DEVELOPMENT.md)):
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMYZEL_PLUGINS=galena

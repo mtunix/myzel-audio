@@ -6,10 +6,13 @@ a tape loop and a studio tape deck. Each one repeats, darkens, wobbles, changes 
 
 ![Mulberry](docs/screenshots/01-default.png)
 
-Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
-Licence: AGPLv3. Sibling of [Umber](../umber) and [Cerulean](../cerulean).
+**[Download](https://github.com/mtunix/myzel-audio/releases/latest)** · **[Manual](docs/MANUAL.md)** ·
+[How to install](../../README.md#installing) · [All Myzel Audio plugins](../../README.md)
 
-**How to use it:** see the [manual](docs/MANUAL.md).
+Free and open source (AGPLv3). VST3, CLAP and Standalone on Linux, macOS and Windows, plus LV2 on
+Linux and AU on macOS, from one installer per system that holds every Myzel Audio plugin. Tested in
+Reaper, Cubase and Logic Pro. In beta until 1.0: presets and saved sessions may change between
+releases.
 
 ## The machines
 
@@ -39,7 +42,11 @@ typed values and meters.
 
 ![Mulberry studio view](docs/screenshots/20-studio-default.png)
 
-## How it's built
+## For developers
+
+How it's built, building, testing and references. Setup for the whole repository: [DEVELOPMENT.md](../../DEVELOPMENT.md).
+
+### How it's built
 
 - **Zero latency, always.** Mono → mono, mono → stereo and stereo → stereo.
 - **Machines model their medium.** Tape heads are tracked by position on the tape (exact
@@ -61,9 +68,9 @@ typed values and meters.
   and the bucket chip. `tools/measure` prints the numbers; `PLAN.md` keeps the status.
 - **Golden-file regression tests** for every machine × mode.
 
-## Building
+### Building
 
-From the repository root (`../..`), see the root README for dependencies.
+From the repository root (`../..`); dependencies: [DEVELOPMENT.md](../../DEVELOPMENT.md).
 `-DMYZEL_PLUGINS=mulberry` builds only Mulberry:
 
 ```sh
@@ -74,7 +81,7 @@ cmake --build build
 Plugins land in `build/plugins/mulberry/Mulberry_artefacts/Release/{VST3,CLAP,LV2,Standalone}`.
 `tools/package.sh mulberry build` builds a release tarball in `dist/` with an `install.sh`.
 
-## Testing
+### Testing
 
 ```sh
 ctest --test-dir build/plugins/mulberry --output-on-failure        # every Mulberry suite

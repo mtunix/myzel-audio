@@ -60,7 +60,7 @@ legends, detents and ranges, and dims what it lacks.
 
 ## Building
 
-From the repository root (`../..`), see the root README for dependencies.
+From the repository root (`../..`); dependencies: [DEVELOPMENT.md](../../DEVELOPMENT.md).
 `-DMYZEL_PLUGINS=viridian` builds only Viridian:
 
 ```sh

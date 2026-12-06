@@ -459,14 +459,16 @@ TEST_CASE ("Machine change: concurrent edits never tear what a block plays", "[m
     std::thread editor ([&]
     {
         juce::Random random (27);
+        std::atomic<int> spin { 0 };
         while (! stop.load())
         {
             p.beginMachineChange();
             write (machineOrder[(size_t) random.nextInt (numMachines)]);
             p.endMachineChange();
             ++edits;
-            for (int i = random.nextInt (8); --i >= 0;)
-                std::this_thread::yield();
+            // Spin, not yield: on a loaded runner each yield gives the core away for a whole time slice.
+            for (int i = random.nextInt (256); --i >= 0;)
+                spin.fetch_add (1, std::memory_order_relaxed);
         }
     });
 
@@ -474,7 +476,7 @@ TEST_CASE ("Machine change: concurrent edits never tear what a block plays", "[m
     juce::MidiBuffer midi;
     int blocks = 0, torn = 0, forced = 0;
     std::set<Machine> played;
-    // Counts, not a time window: a loaded CI runner can starve the editor thread for whole seconds.
+    // Counts, not a time window: a loaded CI runner can preempt either thread for whole seconds.
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds (30);
 
     while ((blocks < 1000 || edits.load() < 1000 || played.size() < (size_t) numMachines)
@@ -489,7 +491,6 @@ TEST_CASE ("Machine change: concurrent edits never tear what a block plays", "[m
             ++forced;     // a change held open past 100 ms (the editor thread preempted mid-write)
         else if (std::find (together.begin(), together.end(), std::tuple { used.machine, used.paramA, used.paramB }) == together.end())
             ++torn;
-        std::this_thread::yield();
     }
 
     stop = true;

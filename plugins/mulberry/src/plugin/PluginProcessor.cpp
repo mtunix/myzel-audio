@@ -66,6 +66,7 @@ void MulberryProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
     // A fresh start takes Machine, A and B as they are now, not as they were before.
     lastMachine.valid = false;
     machineHeldSamples = 0;
+    machineForced = false;
     machineHoldLimit = std::max (1, juce::roundToInt (0.1 * sampleRate));
     monoScratch.assign ((size_t) std::max (maximumBlockSize, 1) * 2, 0.0f);
     setLatencySamples (0);
@@ -203,10 +204,12 @@ void MulberryProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         settings.machine = lastMachine.machine;
         settings.paramA = lastMachine.paramA;
         settings.paramB = lastMachine.paramB;
+        machineForced = false;
     }
     else
     {
         lastMachine = { settings.machine, settings.paramA, settings.paramB, true };
+        machineForced = ! together;
     }
 
     // Clean's Reverse windows lock to the host's beat grid while synced and playing (and the host's numbers make sense).

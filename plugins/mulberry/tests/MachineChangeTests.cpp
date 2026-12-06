@@ -425,6 +425,19 @@ TEST_CASE ("Machine change: a change left open holds Machine, A and B for 100 ms
     r.p.prepareToPlay (sampleRate, blockSize);
     r.process (1);
     CHECK (r.p.machineInUse().machine == Machine::loop);
+    CHECK (r.p.machineInUse().forced);
+    r.p.endMachineChange();
+    r.process (1);
+    CHECK_FALSE (r.p.machineInUse().forced);
+
+    // Caught half-written at a fresh start: taken as it is, and reported as forced, not as together.
+    r.p.beginMachineChange();
+    automate (r.p, params::machine, (float) (int) Machine::drum);
+    r.p.prepareToPlay (sampleRate, blockSize);
+    r.process (1);
+    CHECK (r.p.machineInUse().machine == Machine::drum);
+    CHECK (r.p.machineInUse().paramA == 0.10f);
+    CHECK (r.p.machineInUse().forced);
     r.p.endMachineChange();
 }
 
@@ -488,7 +501,7 @@ TEST_CASE ("Machine change: concurrent edits never tear what a block plays", "[m
         const auto used = p.machineInUse();
         played.insert (used.machine);
         if (used.forced)
-            ++forced;     // a change held open past 100 ms (the editor thread preempted mid-write)
+            ++forced;     // the first block caught a change mid-write, or one was held open past 100 ms
         else if (std::find (together.begin(), together.end(), std::tuple { used.machine, used.paramA, used.paramB }) == together.end())
             ++torn;
     }

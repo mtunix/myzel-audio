@@ -504,7 +504,7 @@ h3 {
 
 .play.loading { opacity: 0.55; cursor: progress; }
 
-.play svg { width: 0.9rem; height: 0.9rem; fill: currentColor; }
+.play svg { width: 0.9rem; height: 0.9rem; fill: currentColor; pointer-events: none; }
 
 .transport input[type="range"] { flex: 1; min-width: 0; margin: 0; accent-color: var(--rust); cursor: pointer; }
 
@@ -514,6 +514,12 @@ h3 {
     font: 0.72rem var(--mono);
     font-variant-numeric: tabular-nums;
 }
+
+.volume { display: flex; flex: none; align-items: center; gap: 0.4rem; color: var(--ink-soft); }
+
+.volume svg { width: 0.95rem; height: 0.95rem; fill: currentColor; }
+
+.volume input[type="range"] { width: 4.5rem; margin: 0; accent-color: var(--rust); cursor: pointer; }
 
 .plugin .listen-note { margin-top: 0.7rem; color: var(--ink); font-size: 0.84rem; line-height: 1.5; }
 
@@ -625,6 +631,7 @@ h3 {
 /* Four nav links overflow a phone; the hero buttons keep the Ko-fi link. */
 @media (max-width: 480px) {
     nav .kofi { display: none; }
+    .volume input[type="range"] { width: 3.2rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

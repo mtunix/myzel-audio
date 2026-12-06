@@ -2,7 +2,7 @@
 
 The website's listening demos: per plugin, one short passage rendered through several settings.
 On the site every version of a demo plays at once with all but one muted, so a click switches
-sound instantly at the same beat. The files are generated once and committed (`site/audio/`);
+sound instantly at the same beat; one volume slider, remembered across visits, sets every demo. The files are generated once and committed (`site/audio/`);
 regenerate them when a plugin's sound changes enough that they no longer tell the truth.
 
 ```sh

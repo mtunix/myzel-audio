@@ -114,7 +114,8 @@ inline juce::MemoryBlock save (const juce::ValueTree& t)
 }
 
 /** A scratch user preset folder for the test's lifetime. Create it before any processor: the
-    PresetManager scans the folder when it is built. */
+    PresetManager scans the folder when it is built. ctest runs test cases as parallel processes, so
+    the name is random: getNonexistentChildFile could hand two of them the same folder. */
 struct ScratchPresets
 {
     ScratchPresets()
@@ -129,7 +130,7 @@ struct ScratchPresets
         dir.deleteRecursively();
     }
 
-    juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("GalenaPresetTests", "");
+    juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("galena-preset-tests-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
 };
 
 } // namespace galena::testing

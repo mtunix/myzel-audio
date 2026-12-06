@@ -1,0 +1,160 @@
+{
+  "cerulean": {
+    "title": "Piano, factory presets",
+    "credit": "Raw piano stem from “Karma” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut.",
+    "seconds": 14.0,
+    "versions": [
+      {
+        "label": "Dry",
+        "file": "audio/cerulean/00.mp3",
+        "note": ""
+      },
+      {
+        "label": "Room",
+        "file": "audio/cerulean/01.mp3",
+        "note": "Factory preset “Live Room”"
+      },
+      {
+        "label": "Plate",
+        "file": "audio/cerulean/02.mp3",
+        "note": "Factory preset “Vintage Plate”"
+      },
+      {
+        "label": "Hall",
+        "file": "audio/cerulean/03.mp3",
+        "note": "Factory preset “Concert Hall”"
+      },
+      {
+        "label": "Halo",
+        "file": "audio/cerulean/04.mp3",
+        "note": "Factory preset “Octave Halo”"
+      },
+      {
+        "label": "Nimbus",
+        "file": "audio/cerulean/05.mp3",
+        "note": "Factory preset “Endless Nimbus”"
+      },
+      {
+        "label": "Nimbus + Freeze",
+        "file": "audio/cerulean/06.mp3",
+        "note": "Freeze at 3.5 s: the cloud holds while the piano plays on over it"
+      }
+    ]
+  },
+  "halite": {
+    "title": "Sung lead vocal",
+    "credit": "Raw lead vocal stem from “Extraordinary” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut.",
+    "seconds": 12.0,
+    "versions": [
+      {
+        "label": "Dry",
+        "file": "audio/halite/00.mp3",
+        "note": ""
+      },
+      {
+        "label": "Gentle",
+        "file": "audio/halite/01.mp3",
+        "note": "Threshold −14 dB, Range 5 dB: only the sharpest esses, by less"
+      },
+      {
+        "label": "Halite",
+        "file": "audio/halite/02.mp3",
+        "note": "The defaults: Voice, Split, Threshold −17 dB, Range 8 dB"
+      },
+      {
+        "label": "Removed",
+        "file": "audio/halite/03.mp3",
+        "note": "Listen › Removed: only what the defaults take out, raised 12 dB so you can hear it"
+      }
+    ]
+  },
+  "mulberry": {
+    "title": "Electric guitar, factory presets at 90 BPM",
+    "credit": "Amp recording from Guitar-TECHS (Pedroza et al.), player 3, excerpt 11, CC BY 4.0; cut, silence added.",
+    "seconds": 12.0,
+    "versions": [
+      {
+        "label": "Dry",
+        "file": "audio/mulberry/00.mp3",
+        "note": ""
+      },
+      {
+        "label": "Clean",
+        "file": "audio/mulberry/01.mp3",
+        "note": "Factory preset “Clean Quarter”"
+      },
+      {
+        "label": "Bucket",
+        "file": "audio/mulberry/02.mp3",
+        "note": "Factory preset “Bucket Quarter”"
+      },
+      {
+        "label": "Oil Can",
+        "file": "audio/mulberry/03.mp3",
+        "note": "Factory preset “Oil Can Classic”"
+      },
+      {
+        "label": "Loop",
+        "file": "audio/mulberry/04.mp3",
+        "note": "Factory preset “Three Heads”"
+      },
+      {
+        "label": "Reel",
+        "file": "audio/mulberry/05.mp3",
+        "note": "Factory preset “Studio Reel”"
+      },
+      {
+        "label": "Runaway",
+        "file": "audio/mulberry/06.mp3",
+        "note": "Factory preset “Runaway Reel”: Feedback 105 %, on the RUN zone; Time swept from 500 to 330 ms in the tail"
+      }
+    ]
+  },
+  "umber": {
+    "title": "Drums and bass, Auto gain on",
+    "credit": "Raw stems from “Extraordinary” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut and balanced.",
+    "seconds": 12.0,
+    "versions": [
+      {
+        "label": "Dry",
+        "file": "audio/umber/00.mp3",
+        "note": ""
+      },
+      {
+        "label": "Reel",
+        "file": "audio/umber/01.mp3",
+        "note": "Drive 5.5"
+      },
+      {
+        "label": "Desk",
+        "file": "audio/umber/02.mp3",
+        "note": "Drive 4.3"
+      },
+      {
+        "label": "Class A",
+        "file": "audio/umber/03.mp3",
+        "note": "Drive 4.3"
+      },
+      {
+        "label": "Valve",
+        "file": "audio/umber/04.mp3",
+        "note": "Drive 5.5"
+      },
+      {
+        "label": "Fuzz",
+        "file": "audio/umber/05.mp3",
+        "note": "Drive 4.7"
+      },
+      {
+        "label": "Valve + Slam",
+        "file": "audio/umber/06.mp3",
+        "note": "Drive 6 and Slam (+20 dB)"
+      },
+      {
+        "label": "Delta",
+        "file": "audio/umber/07.mp3",
+        "note": "Valve, Drive 5.5, Delta on: only what the circuit adds, at its real level"
+      }
+    ]
+  }
+}

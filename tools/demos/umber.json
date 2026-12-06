@@ -1,0 +1,26 @@
+{
+  "title": "Drums and bass, Auto gain on",
+  "credit": "Raw stems from “Extraordinary” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut and balanced.",
+  "source": {
+    "parts": [
+      { "file": "basalt-corpus/albumdb/stems_raw/01 Extraordinary/drums_kick.wav", "lufs": -20 },
+      { "file": "basalt-corpus/albumdb/stems_raw/01 Extraordinary/drums_snare.wav", "lufs": -21 },
+      { "file": "basalt-corpus/albumdb/stems_raw/01 Extraordinary/drums_overheads.wav", "lufs": -23 },
+      { "file": "basalt-corpus/albumdb/stems_raw/01 Extraordinary/bass.wav", "lufs": -20 }
+    ],
+    "start": 50.0,
+    "length": 12.0,
+    "level": -18
+  },
+  "versions": [
+    { "label": "Dry", "dry": true },
+    { "label": "Reel", "params": { "model": "Reel", "drive": 5.5, "autoGain": true }, "note": "Drive 5.5" },
+    { "label": "Desk", "params": { "model": "Desk", "drive": 4.3, "autoGain": true }, "note": "Drive 4.3" },
+    { "label": "Class A", "params": { "model": "Class A", "drive": 4.3, "autoGain": true }, "note": "Drive 4.3" },
+    { "label": "Valve", "params": { "model": "Valve", "drive": 5.5, "autoGain": true }, "note": "Drive 5.5" },
+    { "label": "Fuzz", "params": { "model": "Fuzz", "drive": 4.7, "autoGain": true }, "note": "Drive 4.7" },
+    { "label": "Valve + Slam", "params": { "model": "Valve", "drive": 6, "slam": true, "autoGain": true }, "note": "Drive 6 and Slam (+20 dB)" },
+    { "label": "Delta", "params": { "model": "Valve", "drive": 5.5, "autoGain": true, "delta": true },
+      "match": false, "note": "Valve, Drive 5.5, Delta on: only what the circuit adds, at its real level" }
+  ]
+}

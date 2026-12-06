@@ -1,0 +1,24 @@
+{
+  "title": "Piano, factory presets",
+  "credit": "Raw piano stem from “Karma” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut.",
+  "source": {
+    "parts": [
+      { "file": "basalt-corpus/albumdb/stems_raw/03 Karma/keys_piano.wav", "lufs": -18 }
+    ],
+    "start": 96.0,
+    "length": 10.75,
+    "pad": 3.25,
+    "level": -18
+  },
+  "versions": [
+    { "label": "Dry", "dry": true },
+    { "label": "Room", "preset": "Live Room" },
+    { "label": "Plate", "preset": "Vintage Plate" },
+    { "label": "Hall", "preset": "Concert Hall" },
+    { "label": "Halo", "preset": "Octave Halo" },
+    { "label": "Nimbus", "preset": "Endless Nimbus" },
+    { "label": "Nimbus + Freeze", "preset": "Endless Nimbus",
+      "events": [ { "at": 3.5, "params": { "freeze": true } } ],
+      "note": "Freeze at 3.5 s: the cloud holds while the piano plays on over it" }
+  ]
+}

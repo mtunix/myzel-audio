@@ -21,6 +21,10 @@ Agate's test excerpts (plugins/agate/tests/corpus) are cut from the NSynth notes
 drum recordings, both CC BY 4.0, and from VSCO 2 Community Edition, CC0 1.0; each keeps its
 licence, and the ATTRIBUTION.md in that folder names the sources.
 
+The website's audio demos (site/audio) are processed from cuts of the AlbumDB multitrack album
+and the Guitar-TECHS electric guitar recordings; they keep their licence, CC BY 4.0, and the
+ATTRIBUTION.md in that folder names the sources.
+
 Third-party code
 
 Agate contains Bungee, Copyright 2020-2026 Parabola Research Limited, under the Mozilla Public

@@ -1,6 +1,7 @@
 #include "dsp/NoteValues.h"
 #include "plugin/PluginProcessor.h"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 using namespace mulberry;
@@ -92,12 +93,20 @@ TEST_CASE ("Parameters: Param A/B read out per machine", "[parameters]")
     CHECK (params::characterText (Machine::rack, false, 100.0f) == "16 bits");
     CHECK (params::characterText (Machine::bucket, false, 0.0f) == "1024 stages");
     CHECK (params::characterText (Machine::bucket, false, 100.0f) == "8192 stages");
-    CHECK (params::characterText (Machine::clean, true, 50.0f) == "Off");
-    CHECK (params::characterText (Machine::clean, true, 100.0f) == "+12 st");
-    CHECK (params::characterText (Machine::clean, true, 0.0f) == "-12 st");
+    CHECK (params::characterText (Machine::clean, true, 0.0f) == "Off");
+    CHECK (params::characterText (Machine::clean, true, 0.4f) == "Off");
+    CHECK (params::characterText (Machine::clean, true, 0.6f) == "1 %");
+    CHECK (params::characterText (Machine::clean, true, 50.0f) == "50 %");
+    CHECK (params::characterText (Machine::clean, true, 99.5f) == "99 %");
+    CHECK (params::characterText (Machine::clean, true, 99.6f) == "Reverse");
+    CHECK (params::characterText (Machine::clean, true, 100.0f) == "Reverse");
 
-    // Typed values find their position.
-    CHECK (character::shiftSemitones (params::characterPercentFromText (Machine::clean, true, "+7") / 100.0f) == 7);
+    // Typed values find their position; Clean's Off and Reverse are its exact ends.
+    CHECK (params::characterPercentFromText (Machine::clean, true, "off") == Catch::Approx (0.0f));
+    CHECK (params::characterPercentFromText (Machine::clean, true, "Reverse") == Catch::Approx (100.0f));
+    CHECK (params::characterPercentFromText (Machine::clean, true, "35 %") == Catch::Approx (35.0f));
+    CHECK (params::characterPercentFromText (Machine::clean, true, "35") == Catch::Approx (35.0f));
+    CHECK (params::characterPercentFromText (Machine::clean, true, "backwards") < 0.0f);
     CHECK (character::bits (params::characterPercentFromText (Machine::rack, false, "12") / 100.0f) == 12);
     CHECK (character::speedIps (params::characterPercentFromText (Machine::reel, false, "30 ips") / 100.0f) == 30.0f);
     CHECK (character::headMask (params::characterPercentFromText (Machine::loop, false, "2+3") / 100.0f) == 0b110);

@@ -9,6 +9,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
+#include <limits>
+
 using namespace mulberry;
 
 namespace
@@ -270,4 +273,120 @@ TEST_CASE ("Sync: automation, sessions, presets, A/B and undo never write the ti
         um.redo();
         CHECK (near (valueOf (p, params::time), 650.0));
     }
+}
+
+namespace
+{
+    /** A host transport for Clean's Reverse: 120 BPM from ppq 0.3 unless told otherwise. */
+    struct Transport final : juce::AudioPlayHead
+    {
+        static constexpr double startPpq = 0.3, samplesPerBeat = 24000.0;     // 120 BPM at 48 kHz
+
+        juce::Optional<PositionInfo> getPosition() const override
+        {
+            PositionInfo info;
+            info.setBpm (bpm);
+            info.setIsPlaying (playing);
+            info.setPpqPosition (std::isnan (ppq) ? ppq : startPpq + (double) sample / samplesPerBeat);
+            return info;
+        }
+
+        bool playing = true;
+        double bpm = 120.0, ppq = 0.0;      // ppq NaN: the host reports a broken position
+        int sample = 0;
+    };
+
+    struct Heard
+    {
+        int at = 0;             // the loudest sample after the impulse: its reversed echo
+        bool finite = true;
+    };
+
+    /** Clean at full Reverse, Time 1/4, Sync as given: where an impulse comes back. */
+    Heard reversedImpulse (bool sync, Transport& host, bool monoOut = false, int maxBlock = 256, int impulseAt = 20000)
+    {
+        constexpr int block = 256, total = 96000;
+        MulberryProcessor p;
+        if (monoOut)
+        {
+            juce::AudioProcessor::BusesLayout layout;
+            layout.inputBuses.add (juce::AudioChannelSet::mono());
+            layout.outputBuses.add (juce::AudioChannelSet::mono());
+            REQUIRE (p.setBusesLayout (layout));
+        }
+        p.setPlayHead (&host);
+        automate (p, params::machine, (float) (int) Machine::clean);
+        automate (p, params::sync, sync ? 1.0f : 0.0f);
+        automate (p, params::note, (float) notes::index1_4);
+        automate (p, params::time, 500.0f);
+        automate (p, params::feedback, 0.0f);
+        automate (p, params::wobble, 0.0f);
+        automate (p, params::paramB, 100.0f);
+        automate (p, params::mix, 100.0f);
+        automate (p, params::wetOnly, 1.0f);
+        // A smaller prepared block than the host's makes a mono output run the chain in chunks.
+        p.prepareToPlay (48000.0, maxBlock);
+
+        Heard r;
+        std::vector<float> out;
+        juce::MidiBuffer midi;
+        const auto channels = monoOut ? 1 : 2;
+        for (host.sample = 0; host.sample < total; host.sample += block)
+        {
+            juce::AudioBuffer<float> buffer (channels, block);
+            buffer.clear();
+            if (impulseAt >= host.sample && impulseAt < host.sample + block)
+                for (int ch = 0; ch < channels; ++ch)
+                    buffer.setSample (ch, impulseAt - host.sample, 1.0f);
+            p.processBlock (buffer, midi);
+            for (int i = 0; i < block; ++i)
+            {
+                out.push_back (buffer.getSample (0, i));
+                r.finite = r.finite && std::isfinite (out.back());
+            }
+        }
+        p.setPlayHead (nullptr);
+
+        auto at = (size_t) impulseAt + 1;
+        for (size_t i = at; i < out.size(); ++i)
+            if (std::abs (out[i]) > std::abs (out[at]))
+                at = i;
+        r.at = (int) at;
+        return r;
+    }
+
+    // Beat lines at (k - 0.3) beats: 16800, 40800, ... samples; free running, multiples of 24000. The reversed
+    // echo of an impulse at x in the window before e arrives at 2 e - x.
+    constexpr int onBeat = 2 * 40800 - 20000, freeRunning = 2 * 24000 - 20000;
+}
+
+TEST_CASE ("Sync: Clean's Reverse windows sit on the host's beat while it plays", "[sync][reverse]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    Transport playing, stopped;
+    stopped.playing = false;
+    CHECK (std::abs (reversedImpulse (true, playing).at - onBeat) <= 1);
+    CHECK (std::abs (reversedImpulse (true, stopped).at - freeRunning) <= 1);    // stopped: no grid
+    CHECK (std::abs (reversedImpulse (false, playing).at - freeRunning) <= 1);   // Sync off: no grid
+}
+
+TEST_CASE ("Sync: a mono output keeps Reverse's windows on the beat, chunk by chunk", "[sync][reverse]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    Transport host;
+    // Blocks of 256 run as four chunks of 64: each chunk takes the grid where it starts.
+    CHECK (std::abs (reversedImpulse (true, host, true, 64).at - onBeat) <= 1);
+}
+
+TEST_CASE ("Sync: a host position or tempo that makes no sense leaves Reverse's windows free running", "[sync][reverse]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    Transport broken, racing, absurd;
+    broken.ppq = std::numeric_limits<double>::quiet_NaN();
+    racing.bpm = 1000.0;                // past the synced notes' 999 BPM: Time 1/4 is 60.06 ms, windows of 2882.9 samples
+    absurd.bpm = std::numeric_limits<double>::infinity();
+
+    CHECK (std::abs (reversedImpulse (true, broken).at - freeRunning) <= 1);
+    CHECK (std::abs (reversedImpulse (true, racing, false, 256, 21600).at - (2 * 23063 - 21600)) <= 1);
+    CHECK (reversedImpulse (true, absurd).finite);
 }

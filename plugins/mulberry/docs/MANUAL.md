@@ -36,7 +36,7 @@ The machines come in two kinds, and the keys show them in two rows:
 
 | Machine | Type | What it is | Param A | Param B | Changing Time |
 |---|---|---|---|---|---|
-| **Clean** | Electronic | Ideal memory: every repeat exact | **Glide**: Time changes crossfade (left) … glide like tape (right) | **Shift**: each repeat climbs or falls by an interval, −12 … +12 semitones | crossfades or glides, by Glide |
+| **Clean** | Electronic | Ideal memory: every repeat exact | **Glide**: Time changes crossfade (left) … glide like tape (right) | **Reverse**: Off … full. Each echo plays backwards; part way, the echo and its reverse play together | crossfades or glides, by Glide |
 | **Rack** | Electronic | An early rack digital delay: a gain-ranging converter at the unit's own clock | **Bits**: 8 … 16 bits of grain | **Rate**: the unit's clock, set as its bandwidth: how much top end the echoes keep (6 … 20 kHz) | no pitch glide: the old and new echo crossfade |
 | **Bucket** | Electronic | A bucket-brigade chip with its filters and compander | **Chip**: 1024, 2048, 4096 or 8192 stages. Long times on a short chip clock low: darker, grittier | **Compander**: the chip's noise reduction, off … full. Full breathes and pumps a little, as the real ones do | the clock moves: a pitch glide |
 | **Oil Can** | Mechanical | An electrostatic drum spinning in oil | **Brushes**: one pickup (1) … a smeared cluster of five (5) | **Oil**: new … old: softer, leakier, more belt slip | the belt slips the drum to speed |
@@ -46,11 +46,22 @@ The machines come in two kinds, and the keys show them in two rows:
 
 Choosing a machine with its key (or in the studio's list) also sets **A** and **B** to that
 machine's starting point, so a setting that was mild on one machine never lands as the extreme
-of the next: Clean Glide halfway and no shift, Rack 16 bits at 11 kHz, Bucket 8192 stages without
+of the next: Clean Glide halfway and no reverse, Rack 16 bits at 11 kHz, Bucket 8192 stages without
 the compander, Oil Can one pickup and Oil halfway, Drum head 4 alone without swell, Loop head 1
 on new tape, Reel 15 ips at nominal bias. One undo brings back the old machine with its A and B.
 Automation, a preset or A/B switch the machine alone: A and B stay where they are (a preset's or
 slot's own).
+
+**Clean's Reverse** plays each echo backwards over its own length: what you play during one
+stretch of Time comes back mirrored over the next, swelling up to each attack. A note played at
+the start of a stretch lands its attack at the end of the next. The feedback stays forward, so
+every later repeat is the forward echo played backwards and Feedback works as usual. With SYNC
+on and the song playing, the stretches sit on the beat: a note played on the beat comes back
+reversed, its attack landing one Time after the forward echo's; a tempo change keeps them there,
+and a loop over whole stretches plays on without a break. Without SYNC, or with the song
+stopped, they run from when the machine started. A Time change takes effect at the next
+stretch, so a reversed note never jumps. B's read-out shows Off at the very bottom and Reverse
+at the very top, and those ends are exactly forward and exactly reversed.
 
 With SYNC, the Drum's heads fall on the note's subdivisions: at Time 1/2 they play eighth notes,
 so Heads picks a rhythm (1+3+4 gallops). Its tone darkens as Time gets longer: the drum turns
@@ -88,7 +99,8 @@ and SYNC turns off. A pause of more than 2 s starts over.
 
 **HOLD**: the loop you hear plays on, without losing anything, while new input passes dry. Release
 it and the held loop fades out by the Feedback amount per repeat while the machine takes over
-again. **Hold Mode** in the Advanced deck makes the key momentary (held while you press it).
+again. With Clean's Reverse up, the held loop is the reversed sound you hear. **Hold Mode** in
+the Advanced deck makes the key momentary (held while you press it).
 
 ### The loop (left, top row)
 
@@ -105,7 +117,7 @@ again. **Hold Mode** in the Advanced deck makes the key momentary (held while yo
 |---|---|
 | **Low Cut** (Off, 20 Hz … 1 kHz) | Inside the loop: every repeat gets thinner. Far left is off |
 | **High Cut** (1 kHz … 20 kHz, Off) | Inside the loop: every repeat gets darker. Far right is off |
-| **A**, **B** | The machine's two character controls (table above). Their names and tooltips change with the machine. Choosing a machine in the editor sets them to its starting point; automation and presets don't |
+| **A**, **B** | The machine's two character controls (table above). Their names and tooltips change with the machine. Choosing a machine in the editor sets them to its starting point; automation and presets don't. Double-click or Delete brings them back to the starting point of the machine in use |
 
 ### Mode and output (right)
 
@@ -137,6 +149,10 @@ The window top right draws the echoes of a single click from your settings: the 
 top, the right below, each repeat at its time and level, over a beat grid when synced. The
 header names the machine, the time and the feedback ("RUN" above 100 %). Behind it, the live
 echo level scrolls by. It shows **HOLD** while Hold is on and **BYPASSED** when bypassed.
+
+With Clean's **Reverse** up, each repeat's reversed part is drawn as a ramp: it swells from
+where the echo starts to its loudest one stretch later, where the reversed attack lands. Part
+way, the echo's line gets shorter as the ramps grow; at full Reverse only the ramps remain.
 
 ### Header
 
@@ -193,8 +209,8 @@ any time.
 | Gesture | Does |
 |---|---|
 | Drag | Up or right raises the value; Shift for fine control |
-| Click the value, or Return | Type a value: `375 ms`, `0.25 s`, `1/8D`, `+7 st`, `12 bits`, `4096`, `1+3`, `15 ips`, `-6 dB` |
-| Double-click, or Delete | Back to the default |
+| Click the value, or Return | Type a value: `375 ms`, `0.25 s`, `1/8D`, `reverse`, `12 bits`, `4096`, `1+3`, `15 ips`, `-6 dB` |
+| Double-click, or Delete | Back to the default; A and B back to the machine's starting point |
 | Wheel, arrow keys | Small steps (one position on stepped controls) |
 
 ## Presets
@@ -223,7 +239,7 @@ control, including **Hold**, **Bypass**, the machine and the mode, is an automat
 
 Mulberry runs at your project's sample rate with zero latency. One instance at 48 kHz, stereo,
 Single mode, uses about 1 % (Rack) to 4 % (Loop, Drum) of one core; Pattern mode with 16 steps adds
-up to about 1.5 %. The saturating stages of Clean, Oil Can, Drum, Loop and Reel run oversampled (8×),
+up to about 1.5 % (2 % on Clean with Reverse part way). The saturating stages of Clean, Oil Can, Drum, Loop and Reel run oversampled (8×),
 so even at full Drive they add no audible aliasing; Bucket and Rack alias as the real devices
 did, at their own clocks. While an old machine rings out after a change, both run; when
 everything has died away Mulberry goes idle.

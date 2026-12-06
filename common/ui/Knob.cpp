@@ -322,7 +322,12 @@ void Knob::mouseDoubleClick (const juce::MouseEvent& e)
         return;
 
     finishWheelGesture();
-    attachment->setValueAsCompleteGesture (parameter->convertFrom0to1 (parameter->getDefaultValue()));
+    attachment->setValueAsCompleteGesture (parameter->convertFrom0to1 (resetValue()));
+}
+
+float Knob::resetValue() const
+{
+    return resetTo != nullptr ? juce::jlimit (0.0f, 1.0f, resetTo()) : parameter->getDefaultValue();
 }
 
 void Knob::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
@@ -403,7 +408,7 @@ bool Knob::keyPressed (const juce::KeyPress& key)
 
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
     {
-        attachment->setValueAsCompleteGesture (parameter->convertFrom0to1 (parameter->getDefaultValue()));
+        attachment->setValueAsCompleteGesture (parameter->convertFrom0to1 (resetValue()));
         return true;
     }
 

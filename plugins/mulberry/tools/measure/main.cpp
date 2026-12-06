@@ -47,7 +47,7 @@ namespace
             case Machine::oilCan: return { 0.0f, 0.5f };     // one pickup
             case Machine::rack:   return { 1.0f, 0.5f };     // 16 bits: the click gate sees no grain
             case Machine::drum:   return { character::stepCentre (3, 15), 0.0f };   // head 4 alone, no swell
-            case Machine::clean:
+            case Machine::clean:  return { 0.5f, 0.0f };     // Reverse off: the forward echo (its gates: MulberryTests_clean)
             case Machine::reel:   break;
         }
         return { 0.5f, 0.5f };
@@ -96,8 +96,9 @@ namespace
         // Flutter
         // Flutter at the machine's defaults (Loop, Drum: one head; Bucket: 8192 stages).
         const auto fa = m == Machine::loop ? 0.0f : (m == Machine::bucket ? 1.0f : (m == Machine::drum ? a : 0.5f));
-        const auto f0 = flutterPercent (m, 48000.0, 0.0f, fa, 0.5f, 8.0);
-        const auto f1 = flutterPercent (m, 48000.0, 0.5f, fa, 0.5f, 24.0);
+        const auto fb = m == Machine::clean ? b : 0.5f;
+        const auto f0 = flutterPercent (m, 48000.0, 0.0f, fa, fb, 8.0);
+        const auto f1 = flutterPercent (m, 48000.0, 0.5f, fa, fb, 24.0);
         const auto target = flutterTarget (m);
         line ("AES6 weighted flutter at Wobble 0", f0, "%", f0 < 1.0e-4);
         line ("AES6 weighted flutter at nominal Wobble", f1, "%", target < 0.0 || std::abs (f1 - target) <= 0.2 * target);
@@ -131,7 +132,7 @@ namespace
             line ("runaway: RMS 8-10 s vs 6-8 s (report)", run.rmsChangeDb, "dB", true);
             line ("runaway: 10 s after pulling back to 90 %", run.afterPullBackDb, "dB", run.afterPullBackDb < -30.0);
 
-            const auto hold = holdDrift (m, 48000.0, 60.0);
+            const auto hold = holdDrift (m, 48000.0, 60.0, 0.5f, m == Machine::clean ? b : 0.5f);
             line ("Hold 60 s: worst octave-band drift", hold.worstBandDriftDb, "dB", hold.worstBandDriftDb <= 0.5);
             line ("Hold 60 s: seam 3rd-difference crest", hold.seamCrestDb, "dB", hold.seamExcessDb() <= 0.0);
 
@@ -148,11 +149,13 @@ namespace
             line ("per-repeat loss across 44.1..192 kHz, worst", spread, "dB", spread <= 0.3);
         }
 
-        // CPU at the machine's defaults (Param A / B 0.5).
+        // CPU at Param A / B 0.5: on Clean that is Reverse part way, its dearest setting (every output read both ways).
         const auto cpu = cpuPercent (m);
         line ("CPU, 48 kHz stereo, Single", cpu, "%", cpu <= info.cpuBudgetPercent);
         const auto cpuPattern = cpuPercent (m, Mode::pattern);
-        line ("CPU, Pattern with 16 steps (added)", cpuPattern - cpu, "%", cpuPattern - cpu <= 1.5);
+        // Clean part way through Reverse has its own Pattern allowance (PLAN.md, Performance budget).
+        const auto patternAllowance = m == Machine::clean ? 2.0 : 1.5;
+        line ("CPU, Pattern with 16 steps (added)", cpuPattern - cpu, "%", cpuPattern - cpu <= patternAllowance);
     }
 }
 

@@ -378,12 +378,14 @@ struct HoldResult
     double seamExcessDb() const noexcept { return seamCrestDb - std::max (-60.0, steadyCrestDb + 3.0); }
 };
 
-inline HoldResult holdDrift (Machine m, double fs, double seconds)
+inline HoldResult holdDrift (Machine m, double fs, double seconds, float paramA = 0.5f, float paramB = 0.5f)
 {
     dsp::EchoChain chain;
     chain.prepare (fs, 256);
     auto s = machineAt (m, 250.0f, 0.5f);
     s.wobble = 0.5f;
+    s.paramA = paramA;
+    s.paramB = paramB;
     auto held = s;
     held.hold = true;
 

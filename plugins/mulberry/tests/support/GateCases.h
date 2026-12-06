@@ -29,6 +29,7 @@ struct GateOptions
     double runawaySteadyDb = 1.5;
     double pullBackDb = -30.0;
     float paramA = 0.5f, paramB = 0.5f;
+    float holdParamA = 0.5f, holdParamB = 0.5f;     // the Hold gate's (the machines' own defaults unless a machine needs otherwise)
 };
 
 } // namespace mulberry::gates
@@ -162,7 +163,8 @@ struct GateOptions
                                                                                                              \
     TEST_CASE (name ": Hold keeps the loop for a minute without loss or pitch drift", tag)                   \
     {                                                                                                        \
-        const auto r = mulberry::gates::holdDrift (machineValue, 48000.0, 60.0);                            \
+        const auto o = optionsExpr;                                                                          \
+        const auto r = mulberry::gates::holdDrift (machineValue, 48000.0, 60.0, o.holdParamA, o.holdParamB); \
         INFO ("worst octave-band drift " << r.worstBandDriftDb << " dB, seam crest " << r.seamCrestDb        \
               << " dB (the machine's own " << r.steadyCrestDb << " dB)");                                     \
         CHECK (r.worstBandDriftDb <= 0.5);                                                                   \

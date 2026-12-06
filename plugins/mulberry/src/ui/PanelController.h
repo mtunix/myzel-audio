@@ -92,6 +92,15 @@ public:
     */
     void setMachine (Machine m);
 
+    /** Where A or B starts on a machine (normalised): what its key sets (MachineInfo defaultA / defaultB). */
+    float startingValue (Machine m, bool isParamB) const;
+
+    /**
+        Where A or B starts on the machine in use, read when asked: what double-click and Delete
+        return A and B to in both views, so a machine changed by automation, a preset or undo counts.
+    */
+    float startingValueNow (bool isParamB) const;
+
     /** The free time a note plays at: its length at the tempo, folded under 4 s, within Time's range. */
     static float freeTimeForNote (int noteIndex, double bpm) noexcept;
 

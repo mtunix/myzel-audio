@@ -96,6 +96,10 @@ TEST_CASE ("Tip: plain text reads as sentences, without the markup", "[tips]")
            == "Electronic machine. An early digital rack delay, grainy, with a limited top end. A Time change crossfades, with no pitch glide. "
               "A circuit holds the sound, and Wobble is a regular modulation.");
 
+    const auto reverse = PanelController::characterTip (mulberry::Machine::clean, true);
+    CHECK (reverse.title == "Reverse");
+    CHECK (reverse.toPlainText().startsWith ("Clean machine. Each repeat plays backwards."));
+
     const auto stereo = Tip ("What gets saturated.").withChoice ("L/R", "Everything.").withChoice ("Mid", "Only the centre.");
     CHECK (stereo.toPlainText() == "What gets saturated. L/R: Everything. Mid: Only the centre.");
 

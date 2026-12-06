@@ -11,6 +11,12 @@ namespace mulberry::ui
 {
 
 /**
+    A reversed share on the echo map or the studio's graph: a straight ramp on the dB scale (an
+    exponential swell, a decaying note played backwards) from the baseline at x0 to height at x1.
+*/
+void drawReversedSwell (juce::Graphics& g, float x0, float x1, float baseline, float height, juce::Colour colour);
+
+/**
     The echo map: a glass window that draws the repeats of a click from the parameters (time,
     level, side, groove) over a beat grid, with the live wet level behind them. Two lanes: the
     left output on top, the right below, so Ping-Pong, Dual and Pattern pans read at a glance.

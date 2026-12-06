@@ -11,7 +11,9 @@ namespace
 
     dsp::ChainSettings clean (float ms, float fb = 0.0f)
     {
-        return gates::machineAt (Machine::clean, ms, fb);
+        auto s = gates::machineAt (Machine::clean, ms, fb);
+        s.paramB = 0.0f;    // Reverse off: the forward echo
+        return s;
     }
 
     /** Sample index of the strongest absolute value in [from, to). */

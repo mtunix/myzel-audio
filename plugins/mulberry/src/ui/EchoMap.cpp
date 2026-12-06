@@ -18,6 +18,25 @@ namespace
     }
 }
 
+void drawReversedSwell (juce::Graphics& g, float x0, float x1, float baseline, float height, juce::Colour colour)
+{
+    x1 = std::max (x1, x0 + 1.0f);
+    juce::Path wedge;
+    wedge.startNewSubPath (x0, baseline);
+    wedge.lineTo (x1, baseline - height);
+    wedge.lineTo (x1, baseline);
+    wedge.closeSubPath();
+    g.setGradientFill (juce::ColourGradient (colour.withMultipliedAlpha (0.04f), x0, 0.0f, colour.withMultipliedAlpha (0.4f), x1, 0.0f, false));
+    g.fillPath (wedge);
+
+    juce::Path edge;
+    edge.startNewSubPath (x0, baseline);
+    edge.lineTo (x1, baseline - height);
+    edge.lineTo (x1, baseline);
+    g.setColour (colour);
+    g.strokePath (edge, juce::PathStrokeType (1.2f, juce::PathStrokeType::mitered, juce::PathStrokeType::butt));
+}
+
 EchoMap::EchoMap()
 {
     setOpaque (false);
@@ -43,8 +62,11 @@ void EchoMap::setShape (const EchoShape& s)
 void EchoMap::updateDescription()
 {
     const auto modes = std::array<const char*, numModes> { "single", "dual", "ping-pong", "pattern" };
-    setDescription (juce::String (info (shape.machine).name) + ", " + modes[(size_t) shape.plan.mode] + ", "
-                    + msText (shape.timeMs[0]) + ", feedback " + juce::String (juce::roundToInt (shape.feedback * 100.0f)) + " %");
+    auto text = juce::String (info (shape.machine).name) + ", " + modes[(size_t) shape.plan.mode] + ", "
+                + msText (shape.timeMs[0]) + ", feedback " + juce::String (juce::roundToInt (shape.feedback * 100.0f)) + " %";
+    if (shape.reverse > 0.0f)
+        text << ", reverse " << juce::roundToInt (shape.reverse * 100.0f) << " %";
+    setDescription (text);
 }
 
 juce::Rectangle<float> EchoMap::screenArea() const
@@ -315,6 +337,29 @@ void EchoMap::renderEchoes (juce::Graphics& g, juce::Rectangle<float>) const
         const auto& a = lanes[(size_t) lane];
         g.setColour (ext.spikeDim);
         g.fillRect (juce::Rectangle<float> (1.5f, a.getHeight()).withPosition (xForTime (0.0f) - 0.75f, a.getY()));
+    }
+
+    // Clean's Reverse: each reversed share swells from the forward echo to its level one window later.
+    for (int lane = 0; lane < 2; ++lane)
+    {
+        const auto& a = lanes[(size_t) lane];
+        const auto colour = lane == 0 ? ext.spike : ext.spikeRight;
+        juce::Graphics::ScopedSaveState clip (g);
+        juce::Path plot;
+        plot.addRectangle (a.withTrimmedTop (-2.0f));
+        g.reduceClipRegion (plot);
+
+        for (const auto& e : events)
+        {
+            const auto level = lane == 0 ? e.reversedLeft : e.reversedRight;
+            if (level < 0.004f)
+                continue;
+            const auto h = levelHeight (level, a);
+            const auto x0 = xForTime (e.timeMs);
+            // Unclamped: a window past the span runs off the screen's edge at its own slope.
+            const auto x1 = a.getX() + a.getWidth() * (e.timeMs + e.windowMs) / span;
+            drawReversedSwell (g, x0, x1, a.getBottom(), h, colour);
+        }
     }
 
     for (const auto& e : events)

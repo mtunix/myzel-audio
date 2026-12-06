@@ -49,8 +49,8 @@ sibling's sound (its golden files stay bit-identical).
 | `EarlyReflections` | a seeded stereo early-reflection cluster: sparse multi-tap per channel, cross taps, gliding with Size | Cerulean (Hall); Inkcap (Room: Closet, Room, Hall) |
 | `Fdn` | N-line feedback delay network with per-line decay filters, gliding lengths, freeze; its own LFOs or the caller's modulation per line (for a song-position-locked tank) | Cerulean (Hall, Rise, Choir, Halo, Echo, Billow); Inkcap (Room, Hall: 8 lines) |
 | `DispersionCascade` | a stretched first-order allpass cascade, four lanes at once (a spring's chirp) | Cerulean (Spring); Inkcap (Room's Spring) |
-| `GrainVoice` | one voice of the granular pitch shifter (WSOLA-aligned grains, power-normalised) | Cerulean (Halo), Mulberry (Clean's Shift) |
-| `Interpolators` | 12-tap Kaiser-windowed sinc for fractional reads (every fraction the same DC gain, never above unity), a ring buffer with a mirrored guard so every window is contiguous | Mulberry (every machine's reads); Inkcap (`CaptureBuffer`: Glitch, Warble) |
+| `GrainVoice` | one voice of the granular pitch shifter (WSOLA-aligned grains, power-normalised) | Cerulean (Halo) |
+| `Interpolators` | 12-tap Kaiser-windowed sinc for fractional reads (every fraction the same DC gain, never above unity), a ring buffer with a mirrored guard so every window is contiguous; `readPair` reads two rings written in lockstep at one delay, one kernel for both, each value bit-identical to `read()` | Mulberry (every machine's reads); Inkcap (`CaptureBuffer`: Glitch, Warble) |
 | `JilesAtherton` | the Jiles–Atherton tape core, RK4 in field space (validated in Umber's `models/reel/NOTES.md`) | Umber (Reel); Mulberry (Loop, Reel) uses its equations, parameters and Langevin function with its own 8x solver (`TapeCore`) |
 | `TapeCore` | the same Jiles–Atherton equations solved fast: tabulated Langevin, RK2 sub-steps of at most 0.2 in field | Mulberry (Loop, Reel at 8x); Inkcap (Crush's Tape and Cassette at 2x) |
 | `TapeLosses` | a playback head's gap, spacing and thickness losses (Bertram) and contour bump as fitted low-order filters, matched (Vicanek) direct-form sections, the closed forms | Mulberry (Loop, Reel); Inkcap (Crush's head: its prototypes in TPT form, so Damage can move them) |
@@ -103,7 +103,7 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 |---|---|
 | `Drawing` | cached layers, the 4-unit grid snap, legends, screws, recesses, grooves, shadows, grain, glow |
 | `PanelArtwork` | the static front panel from a spec (knob scales, wells, grooves, legends) |
-| `Knob` | rotary control: drag/fine/wheel/keys/typed entry, re-bindable, accessibility; takes the mouse down to just above its printed title (`getHitBounds`: the title's centre less 8 px), so the title's row is the panel's |
+| `Knob` | rotary control: drag/fine/wheel/keys/typed entry, re-bindable, accessibility; takes the mouse down to just above its printed title (`getHitBounds`: the title's centre less 8 px), so the title's row is the panel's; double-click and Delete return to the parameter's default, or to the view's reset value (`setResetValue`, asked at the gesture, as Slider's double-click return value: Mulberry's A and B, the machine's starting point) |
 | `LampButton` | console key, a select key (LED bar) or a toggle key (round lamp); square, wide, compact; latching or momentary; Space or Return clicks it; takes the mouse on the key and 4 px around it (`getHitBounds`), not on the rest of its margin (shadow, focus ring) |
 | `ValueBubble` | the value read-out while hovering or dragging (above large knobs) |
 | `HeaderButton`, `PresetDisplay`, `HeaderBar` | the header rail (`HeaderConfig` per plugin) |
@@ -231,7 +231,8 @@ its view (`uistate::view`); a new session opens in the view chosen last (`ViewMo
 `<plugin>.settings`).
 
 The studio view is built from `StudioControls` (`StudioSlider` rows with typed entry, taking
-the mouse everywhere but the empty stretch of the name line, `getNameLineGap`; `StudioToggle`
+the mouse everywhere but the empty stretch of the name line, `getNameLineGap`, resetting as
+`Knob` does, `setResetValue` included, with the tick under the bar at the reset value; `StudioToggle`
 chips/switches/blocks/segments; `SelectorRow` lists), `StudioMeters` (level bars
 plus an optional gain-reduction bar, configured per plugin; `reductionDbForGain` and
 `minimumShownDb` are the bar's conversion and cut-off, which the panels' `ReductionStrip` shares) and `studio::drawCard`. Card layout

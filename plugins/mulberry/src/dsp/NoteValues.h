@@ -31,10 +31,13 @@ inline double beats (int index) noexcept
     return straight * kind[(size_t) (i % 3)];
 }
 
+/** The tempos synced lengths follow; a host's tempo outside them is clamped. */
+inline constexpr double minBpm = 20.0, maxBpm = 999.0;
+
 /** Synced length in ms at a tempo, before folding. */
 inline double lengthMs (int index, double bpm) noexcept
 {
-    return 60000.0 / std::clamp (bpm, 20.0, 999.0) * beats (index);
+    return 60000.0 / std::clamp (bpm, minBpm, maxBpm) * beats (index);
 }
 
 /** Synced lengths above the longest Time fold down by octaves until they fit. */

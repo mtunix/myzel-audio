@@ -38,6 +38,9 @@ struct ChainSettings
     bool bypass = false;
     bool trails = true;
     uint32_t presetGeneration = 0;  // bumped on preset load: a fresh slot, the old echoes ring out
+    bool gridValid = false;         // SYNC on and the host transport playing with a position
+    double gridPpq = 0.0;           // quarter notes at the block's first sample
+    double gridBpm = 120.0;
 };
 
 /** Per-block levels for the UI (linear). */
@@ -142,6 +145,10 @@ private:
     bool bypassResetDone = false;
 
     std::array<float, LoopContext::maxSubBlock> inL {}, inR {}, routed0 {}, routed1 {}, zeros {}, wetL {}, wetR {};
+
+    // The host's grid at the current sub-block's first sample, for every slot (the transport is global).
+    bool gridValid = false;
+    double gridPpq = 0.0, gridBpm = 120.0;
 
     ChainMeters blockMeters;
     double inputSquares = 0.0, wetSquares = 0.0, outputSquares = 0.0;

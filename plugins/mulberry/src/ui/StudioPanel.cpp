@@ -3,6 +3,7 @@
 #include "common/ui/LockBadge.h"
 #include "dsp/NoteValues.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/EchoMap.h"
 #include "ui/Texts.h"
 
 namespace mulberry::ui
@@ -121,6 +122,28 @@ void StudioEcho::paint (juce::Graphics& g)
         const auto step = span > 6000.0f ? 1000.0f : span > 2500.0f ? 500.0f : span > 1000.0f ? 250.0f : 100.0f;
         for (float t = 0.0f; t <= span + 0.5f; t += step)
             tick (t, params::formatMs (t));
+    }
+
+    // Clean's Reverse: each reversed share swells from the forward echo to its level one window later.
+    for (int l = 0; l < 2; ++l)
+    {
+        const auto a = lane (l);
+        juce::Graphics::ScopedSaveState clip (g);
+        juce::Path plot;
+        plot.addRectangle (a.withTrimmedTop (-2.0f));
+        g.reduceClipRegion (plot);
+
+        for (const auto& e : events)
+        {
+            const auto level = l == 0 ? e.reversedLeft : e.reversedRight;
+            if (level < 0.004f)
+                continue;
+            const auto db = juce::Decibels::gainToDecibels (level, -120.0f);
+            const auto h = a.getHeight() * std::clamp ((db + 48.0f) / 48.0f, 0.0f, 1.0f);
+            // Unclamped: a window past the span runs off the graph's edge at its own slope.
+            const auto x1 = a.getX() + a.getWidth() * (e.timeMs + e.windowMs) / span;
+            drawReversedSwell (g, xFor (e.timeMs), x1, a.getBottom(), h, l == 0 ? ex.lineLeft : ex.lineRight);
+        }
     }
 
     for (const auto& e : events)
@@ -359,6 +382,9 @@ void StudioPanel::buildControls()
 
     paramASlider = &addSlider (params::paramA, "A", paramRow (1, 0), {});
     paramBSlider = &addSlider (params::paramB, "B", paramRow (1, 1), {});
+    // Double-click and Delete return A and B to the machine's starting point, where its row sets them.
+    paramASlider->setResetValue ([this] { return controller.startingValueNow (false); });
+    paramBSlider->setResetValue ([this] { return controller.startingValueNow (true); });
     addSlider (params::diffuse, "DIFFUSE", paramRow (1, 2), tips::diffuse());
     addSlider (params::lowCut, "LOW CUT", paramRow (1, 3), tips::lowCut());
     addSlider (params::highCut, "HIGH CUT", paramRow (1, 4), tips::highCut()).setFillFromRight (true);

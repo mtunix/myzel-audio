@@ -153,6 +153,7 @@ EchoShape PanelController::currentShape() const
     s.hold = cs.hold;
     s.bypassed = cs.bypass;
     s.foldedOctaves = processor.getMeters().foldedOctaves.load (std::memory_order_relaxed);
+    s.reverse = cs.machine == Machine::clean ? character::reverse (cs.paramB) : 0.0f;
     return s;
 }
 
@@ -232,10 +233,21 @@ void PanelController::setMachine (Machine m)
     auto& a = parameter (params::paramA);
     auto& b = parameter (params::paramB);
     setAsGesture (machine, machine.convertTo0to1 ((float) (int) m));
-    setAsGesture (a, a.convertTo0to1 (100.0f * info (m).defaultA));
-    setAsGesture (b, b.convertTo0to1 (100.0f * info (m).defaultB));
+    setAsGesture (a, startingValue (m, false));
+    setAsGesture (b, startingValue (m, true));
 
     um.perform (new MachineChangeBracket (processor, false));
+}
+
+float PanelController::startingValue (Machine m, bool isParamB) const
+{
+    auto& p = parameter (isParamB ? params::paramB : params::paramA);
+    return p.convertTo0to1 (100.0f * (isParamB ? info (m).defaultB : info (m).defaultA));
+}
+
+float PanelController::startingValueNow (bool isParamB) const
+{
+    return startingValue (readMeanings().machine, isParamB);
 }
 
 float PanelController::freeTimeForNote (int noteIndex, double bpm) noexcept
@@ -306,7 +318,7 @@ myzel::ui::Tip PanelController::characterTip (Machine m, bool isParamB)
     {
         switch (m)
         {
-            case Machine::clean:  return isParamB ? "Each repeat climbs or falls in pitch, up to an octave."
+            case Machine::clean:  return isParamB ? "Each repeat plays backwards. Part way, the echo and its reverse play together."
                                                   : "What a Time change sounds like, from a clean crossfade to a tape-style pitch glide.";
             case Machine::rack:   return isParamB ? "The unit's clock, shown as its bandwidth: how much top end the echoes keep."
                                                   : "From 8-bit grain to clean 16-bit.";

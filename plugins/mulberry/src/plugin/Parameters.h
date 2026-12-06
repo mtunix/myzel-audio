@@ -86,7 +86,7 @@ namespace params
     juce::StringArray noteNames();
     juce::StringArray panRuleNames();
 
-    /** Display text of Param A / Param B on a machine ("1+2+3", "12 bits", "+7 st", "15 ips"). */
+    /** Display text of Param A / Param B on a machine ("1+2+3", "12 bits", "Reverse", "15 ips"). */
     juce::String characterText (Machine m, bool isParamB, float percent);
 
     /** Reads a typed Param A / B value: a displayed value, its number, or a percentage. -1 if not understood. */

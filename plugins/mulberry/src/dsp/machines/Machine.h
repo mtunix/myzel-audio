@@ -2,9 +2,11 @@
 
 #include "common/dsp/Blocks.h"
 #include "common/dsp/Filters.h"
+#include "dsp/NoteValues.h"
 #include "dsp/TapPlan.h"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -61,7 +63,16 @@ struct MachineSettings
     float noise = 0.0f;             // 0 .. 1, constant noise floor (0 = none)
     bool twoTransports = false;
     double feedbackOffsetSamples = 0.0;     // added to every feedback read (the chain's in-loop delays)
+    bool gridValid = false;         // SYNC on and the host transport playing with a position (Clean's Reverse)
+    double gridPpq = 0.0;           // quarter notes at the sub-block's first sample
+    double gridBpm = 120.0;
 };
+
+/** A host beat grid to lock to: a finite position and a tempo the synced notes follow (beyond it they no longer fit the grid). */
+inline bool usableGrid (double ppq, double bpm) noexcept
+{
+    return std::isfinite (ppq) && std::isfinite (bpm) && bpm >= notes::minBpm && bpm <= notes::maxBpm;
+}
 
 /** The plan's reads for one sub-block, with a gain ramp when two plans crossfade. */
 struct ReadList

@@ -48,8 +48,8 @@ struct MachineInfo
 
 inline constexpr std::array<MachineInfo, numMachines> machineInfos { {
     // Defaults: the gates' settings (PLAN.md, Measured status), stepped controls on a position's centre.
-    { Machine::clean,  "Clean",   "clean",  "Ideal memory",  "GLIDE",   "SHIFT",     0, 25, 2.0f, MachineKind::electronic,
-      0.5f, character::stepCentre (12, 25) },                     // half glide, no shift
+    { Machine::clean,  "Clean",   "clean",  "Ideal memory",  "GLIDE",   "REVERSE",   0, 0,  2.0f, MachineKind::electronic,
+      0.5f, 0.0f },                                               // half glide, no reverse
     { Machine::rack,   "Rack",    "rack",   "Early digital", "BITS",    "RATE",      9, 0,  3.0f, MachineKind::electronic,
       character::stepCentre (8, 9), 0.5f },                       // 16 bits, 11 kHz
     { Machine::bucket, "Bucket",  "bucket", "BBD chip",      "CHIP",    "COMPANDER", 4, 0,  4.0f, MachineKind::electronic,
@@ -109,7 +109,8 @@ namespace character
 
     // Clean
     inline float glide (float a) noexcept { return clamp01 (a); }
-    inline int shiftSemitones (float b) noexcept { return step (b, 25) - 12; }
+    // 0 forward .. 1 every repeat reversed; the read-out's Off and Reverse are exactly that (B glides, so the snap is smooth).
+    inline float reverse (float b) noexcept { return b < 0.005f ? 0.0f : (b > 0.995f ? 1.0f : clamp01 (b)); }
 
     // Rack
     inline int bits (float a) noexcept { return 8 + step (a, 9); }

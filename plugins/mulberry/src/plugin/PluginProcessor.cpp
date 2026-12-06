@@ -168,10 +168,16 @@ void MulberryProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         return;
 
     double hostBpm = 0.0;
+    juce::Optional<double> hostPpq;
+    auto hostPlaying = false;
     if (auto* host = getPlayHead())
         if (const auto position = host->getPosition())
+        {
             if (const auto b = position->getBpm())
                 hostBpm = *b;
+            hostPpq = position->getPpqPosition();
+            hostPlaying = position->getIsPlaying();
+        }
 
     const auto bpm = hostBpm > 0.0 ? hostBpm : (double) params.bpm->load();
     meters.bpm.store (bpm, std::memory_order_relaxed);
@@ -203,6 +209,11 @@ void MulberryProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         lastMachine = { settings.machine, settings.paramA, settings.paramB, true };
     }
 
+    // Clean's Reverse windows lock to the host's beat grid while synced and playing (and the host's numbers make sense).
+    settings.gridValid = flag (params.sync) && hostPlaying && hostPpq.hasValue() && dsp::usableGrid (*hostPpq, hostBpm);
+    settings.gridPpq = settings.gridValid ? *hostPpq : 0.0;
+    settings.gridBpm = settings.gridValid ? hostBpm : 120.0;
+
     dsp::ChainMeters m;
 
     if (outputs >= 2 && buffer.getNumChannels() >= 2)
@@ -226,6 +237,8 @@ void MulberryProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
             chain.process (l, r, n, settings, m, true);
             for (int i = 0; i < n; ++i)
                 mono[offset + i] = 0.5f * (l[i] + r[i]);
+            if (settings.gridValid)
+                settings.gridPpq += (double) n * settings.gridBpm / (60.0 * getSampleRate());
         }
     }
 

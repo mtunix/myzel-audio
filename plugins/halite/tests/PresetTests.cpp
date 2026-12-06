@@ -54,7 +54,7 @@ namespace
         return 10.0 * std::log10 (sum / (double) (b.getNumChannels() * (b.getNumSamples() - from)) + 1.0e-30);
     }
 
-    /** A scratch user preset folder for the test's lifetime. */
+    /** A scratch user preset folder for the test's lifetime; random, as ctest runs test cases in parallel. */
     struct ScratchPresets
     {
         ScratchPresets()
@@ -67,7 +67,7 @@ namespace
             myzel::plugin::PresetManager::setUserPresetDirectoryOverride ({});
             dir.deleteRecursively();
         }
-        juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("HalitePresetTests", "");
+        juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("halite-preset-tests-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
     };
 }
 

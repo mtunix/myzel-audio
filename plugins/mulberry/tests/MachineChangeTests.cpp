@@ -474,9 +474,11 @@ TEST_CASE ("Machine change: concurrent edits never tear what a block plays", "[m
     juce::MidiBuffer midi;
     int blocks = 0, torn = 0, forced = 0;
     std::set<Machine> played;
-    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (500);
+    // Counts, not a time window: a loaded CI runner can starve the editor thread for whole seconds.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds (30);
 
-    while (std::chrono::steady_clock::now() < end)
+    while ((blocks < 1000 || edits.load() < 1000 || played.size() < (size_t) numMachines)
+           && std::chrono::steady_clock::now() < deadline)
     {
         buffer.clear();
         p.processBlock (buffer, midi);
@@ -487,6 +489,7 @@ TEST_CASE ("Machine change: concurrent edits never tear what a block plays", "[m
             ++forced;     // a change held open past 100 ms (the editor thread preempted mid-write)
         else if (std::find (together.begin(), together.end(), std::tuple { used.machine, used.paramA, used.paramB }) == together.end())
             ++torn;
+        std::this_thread::yield();
     }
 
     stop = true;
@@ -494,8 +497,8 @@ TEST_CASE ("Machine change: concurrent edits never tear what a block plays", "[m
 
     INFO ("blocks " << blocks << ", edits " << edits.load() << ", forced " << forced);
     CHECK (torn == 0);
-    CHECK (blocks > 1000);
-    CHECK (edits.load() > 1000);
+    CHECK (blocks >= 1000);
+    CHECK (edits.load() >= 1000);
     CHECK (played.size() == (size_t) numMachines);
 }
 

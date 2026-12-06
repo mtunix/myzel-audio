@@ -1,24 +1,39 @@
 # Myzel Audio
 
-Open-source audio plugins for Linux, Windows and macOS: VST3, CLAP, Standalone, plus LV2 on Linux
-and AU on macOS. One installer per system, unsigned (see [Installing](#installing)).
+**Free, open-source audio plugins for Linux, Windows and macOS.**
+VST3, CLAP and Standalone everywhere, plus LV2 on Linux and AU on macOS. No account, no licence key.
 
-Website: [mtunix.github.io/myzel-audio](https://mtunix.github.io/myzel-audio/).
+[![Myzel Audio: Cerulean, Umber, Mulberry and Halite](docs/brand/social-preview.png)](#the-plugins)
+
+**[Download for your system](https://github.com/mtunix/myzel-audio/releases/latest)** ·
+[Website](https://mtunix.github.io/myzel-audio/) · [How to install](#installing)
+
+> **Beta.** Until a plugin reaches 1.0, its parameters, presets and sound may change from one
+> release to the next, and a saved session or its automation may not come back the same. Don't
+> rely on them in projects you need to reopen exactly.
+
+## The plugins
+
+- **[Cerulean](plugins/cerulean)**, reverb: ten algorithms, from honest rooms and plates to
+  shimmering halos, swells and endless clouds. [Manual](plugins/cerulean/docs/MANUAL.md)
+- **[Umber](plugins/umber)**, saturator: five analog circuits (tape, console, class A, valve,
+  fuzz), each solved sample by sample. [Manual](plugins/umber/docs/MANUAL.md)
+- **[Mulberry](plugins/mulberry)**, echo: seven delay machines modelled from their medium, from
+  a bucket-brigade chip and an oil-can drum to a tape loop and a studio deck.
+  [Manual](plugins/mulberry/docs/MANUAL.md)
+- **[Halite](plugins/halite)**, de-esser: measures each ess against the voice around it, so a
+  whisper and a belt get the same treatment, with an optional band for a harsh upper-mid edge.
+  [Manual](plugins/halite/docs/MANUAL.md)
+
+Every plugin has factory presets, A/B, undo/redo and a resizable window. Cerulean, Umber and
+Mulberry pair a hardware-style panel with a flat studio view showing exact values.
 
 The plugins are free. If they end up in your music and you'd like to give something back, you can
 [buy me a coffee on Ko-fi](https://ko-fi.com/mtunix).
 
-**Everything here is in beta.** Until a plugin reaches version 1.0, nothing is guaranteed: its
-parameters, presets and sound may change or be renamed from one release to the next, and a saved
-session or its automation may not come back the same. Don't rely on them in projects you need to
-reopen exactly.
-
-| | |
-|---|---|
-| [![Cerulean](plugins/cerulean/docs/screenshots/01-default.png)](plugins/cerulean) | **[Cerulean Reverb](plugins/cerulean)**: a creative reverb. Ten algorithms, from honest rooms and plates to huge modulated clouds, shimmering halos, swells, blooms, voices and tape echoes. [Manual](plugins/cerulean/docs/MANUAL.md) |
-| [![Umber](plugins/umber/docs/screenshots/02-valve-slam-hot.png)](plugins/umber) | **[Umber Saturator](plugins/umber)**: an analog-modelled saturator. Five circuit-level models on one screen. [Manual](plugins/umber/docs/MANUAL.md) |
-| [![Mulberry](plugins/mulberry/docs/screenshots/02-loop-three-heads.png)](plugins/mulberry) | **[Mulberry Delay](plugins/mulberry)**: an echo. Seven delay machines modelled from their medium: clean memory, an early rack unit, a bucket-brigade chip, an oil-can drum, a magnetic drum, a tape loop and a studio deck. [Manual](plugins/mulberry/docs/MANUAL.md) |
-| [![Halite](plugins/halite/docs/screenshots/01-default-dark.png)](plugins/halite) | **[Halite De-Esser](plugins/halite)**: it measures each ess against the voice around it and takes out only what sticks out, with an optional band for a harsh upper-mid edge. [Manual](plugins/halite/docs/MANUAL.md) |
+**In the works:** Basalt (compressor), Galena (clipper), Viridian (circuit-modelled EQ), Inkcap
+(colour and damage) and Agate (sampler); [where each one stands](#in-development). To hear when
+they land, click **Watch → Custom → Releases** at the top of this page.
 
 ## In development
 
@@ -120,7 +135,7 @@ CMakeLists.txt      builds every plugin; dependencies (CPM) and shared compile s
 plugins/<name>/     one directory per plugin: source, tests, tools, docs, presets
 common/             code shared by every plugin: UI kit, two-view editor, presets, DSP blocks (see common/DESIGN.md)
 installer/          the per-system installers: plan, plugin list, Linux/Windows/macOS sources (see installer/PLAN.md)
-tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), site.sh (website)
+tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), site.sh (website), brand.sh (docs/brand images)
 site/               the website (GitHub Pages, .github/workflows/pages.yml); preview: tools/site.sh build-site
 cmake/              CPM and myzel_add_plugin() (MyzelPlugin.cmake)
 ```

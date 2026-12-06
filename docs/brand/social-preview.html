@@ -1,0 +1,55 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Myzel Audio · social preview</title><style>
+@font-face { font-family: "Archivo"; src: url("../../site/fonts/Archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: "Plex"; src: url("../../site/fonts/PlexMono-Regular.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Plex"; src: url("../../site/fonts/PlexMono-Medium.woff2") format("woff2"); font-weight: 500; }
+
+:root {
+    --paper: #ece3d2; --ink: #33261b; --ink-soft: #5b4a3b; --rust: #8a5434; --line: #cbbda4;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1280px; height: 640px; overflow: hidden; }
+body {
+    position: relative;
+    color: var(--ink);
+    font-family: "Archivo", sans-serif;
+    background-color: var(--paper);
+    background-image:
+        radial-gradient(ellipse at 30% 0%, rgba(255,255,255,0.35), transparent 60%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.27 0 0 0 0 0.17 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-repeat: no-repeat, repeat;
+    background-size: 100% 100%, auto;
+}
+.frame { position: absolute; inset: 28px 32px; border: 1px solid var(--line); outline: 1px solid var(--line); outline-offset: 7px; }
+
+/* Text stays inside the middle 2:1 band, so cards that crop the edges keep it whole. */
+.text { position: absolute; left: 72px; top: 0; bottom: 0; width: 400px; display: flex; flex-direction: column; justify-content: center; }
+.eyebrow { font-family: "Plex", monospace; font-weight: 500; font-size: 17px; color: var(--rust); letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 22px; }
+.word { font-weight: 900; font-stretch: 125%; font-size: 80px; line-height: 0.9; letter-spacing: 0.01em; }
+.audio { font-family: "Plex", monospace; font-size: 22px; color: var(--rust); letter-spacing: 0.5em; margin-top: 14px; }
+.foot { font-family: "Plex", monospace; font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); margin-top: 10px; }
+.foot.first { margin-top: 40px; }
+
+.shots { position: absolute; right: 64px; top: 0; bottom: 0; width: 700px; display: flex; flex-direction: column; justify-content: center; gap: 20px; }
+.row { display: flex; gap: 20px; }
+.row > img { min-width: 0; width: 100%; height: auto; display: block; border-radius: 5px; box-shadow: 0 2px 4px rgba(51,38,27,0.18), 0 12px 26px rgba(51,38,27,0.22); }
+</style></head><body>
+<div class="frame"></div>
+<div class="text">
+  <p class="eyebrow">Free · open source</p>
+  <div class="word">MYZEL</div>
+  <div class="audio">AUDIO</div>
+  <p class="foot first">Reverb · Echo · Saturation · De-essing</p>
+  <p class="foot">Linux · Windows · macOS</p>
+  <p class="foot">VST3 · CLAP · LV2 · AU</p>
+</div>
+<div class="shots">
+  <div class="row">
+    <img style="flex: 1.876" src="../../plugins/cerulean/docs/screenshots/02-halo-shimmer@2x.png">
+    <img style="flex: 1.876" src="../../plugins/umber/docs/screenshots/02-valve-slam-hot@2x.png">
+  </div>
+  <div class="row">
+    <img style="flex: 1.876" src="../../plugins/mulberry/docs/screenshots/02-loop-three-heads@2x.png">
+    <img style="flex: 1.667" src="../../plugins/halite/docs/screenshots/01-default-dark.png">
+  </div>
+</div>
+</body></html>

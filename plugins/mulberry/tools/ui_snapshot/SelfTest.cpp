@@ -29,7 +29,7 @@ int roundedValue (MulberryProcessor& p, const char* id) { return juce::roundToIn
 
 using myzel::ui::tipOf;
 
-// A character control's tip is titled with its legend on that machine ("Shift"), and its tooltip is that tip's plain text.
+// A character control's tip is titled with its legend on that machine ("Reverse"), and its tooltip is that tip's plain text.
 bool namesLegend (juce::Component& c, const char* legend)
 {
     const auto tip = tipOf (c);
@@ -239,6 +239,25 @@ int runUiSelfTest (const ScratchSession& scratch)
                && near (params::paramA, 37.0f) && near (params::paramB, 63.0f) && ! um.canUndo();
     };
 
+    // Double-click on A and Delete on B: each one gesture and one undo step, back to the machine's starting point.
+    GestureRecorder resetGestures;
+    const auto resetsToStart = [&] (Machine m, const std::function<void()>& doubleClickA, const std::function<void()>& deleteB)
+    {
+        um.clearUndoHistory();
+        resetGestures.begins = resetGestures.ends = resetGestures.changes = 0;
+        for (const auto* id : { params::paramA, params::paramB })
+            processor.getState().getParameter (id)->addListener (&resetGestures);
+        doubleClickA();
+        deleteB();
+        for (const auto* id : { params::paramA, params::paramB })
+            processor.getState().getParameter (id)->removeListener (&resetGestures);
+        const auto atStart = atDefaults (m) && resetGestures.begins == 2 && resetGestures.ends == 2;
+        um.undo();
+        const auto bUndone = near (params::paramA, 100.0f * info (m).defaultA) && near (params::paramB, 63.0f);
+        um.undo();
+        return atStart && bUndone && near (params::paramA, 37.0f) && ! um.canUndo();
+    };
+
     std::printf ("Machine keys set A and B to the machine's defaults\n");
     {
         auto sets = false, undoes = false;
@@ -275,6 +294,100 @@ int runUiSelfTest (const ScratchSession& scratch)
         ab.selectSlot (0);
 
         presets.load (0);
+        um.clearUndoHistory();
+        frames (*editor, 1);
+    }
+
+    std::printf ("Double-click and Delete return A and B to the machine's starting point\n");
+    {
+        auto* a = panel.findKnob (params::paramA);
+        auto* b = panel.findKnob (params::paramB);
+        const auto doubleClickA = [a] { a->mouseDoubleClick (makeEvent (*a, a->getLocalBounds().toFloat().getCentre(), {}, 2)); };
+        const auto deleteB = [b] { b->keyPressed (juce::KeyPress (juce::KeyPress::deleteKey)); };
+
+        // The machine set by automation and no frame in between: the reset reads the machine at the gesture.
+        auto everyMachine = true;
+        for (int i = 0; i < numMachines; ++i)
+        {
+            setOld (static_cast<Machine> (i));
+            everyMachine = everyMachine && resetsToStart (static_cast<Machine> (i), doubleClickA, deleteB);
+        }
+        check (everyMachine, "every machine: A and B back to its starting point, one gesture and one undo step each");
+
+        setOld (Machine::clean);
+        b->mouseDoubleClick (makeEvent (*b, b->getLocalBounds().toFloat().getCentre(), {}, 2));
+        frames (*editor, 1);
+        check (near (params::paramB, 0.0f) && b->getValueText() == "Off", "Clean's Reverse resets to Off, not the parameter's 50 %");
+
+        auto& presets = panel.getPresets();
+        for (size_t i = 0; i < presets.getEntries().size(); ++i)
+            if (presets.getEntries()[i].name == "Three Heads")
+                presets.load ((int) i);
+        setParam (processor, params::paramA, 37.0f);
+        setParam (processor, params::paramB, 63.0f);
+        check (resetsToStart (Machine::loop, doubleClickA, deleteB), "after a preset changed the machine");
+
+        setOld (Machine::clean);
+        panel.getMachineKey ((int) Machine::rack).onClick();
+        um.undo();
+        setParam (processor, params::paramA, 37.0f);
+        setParam (processor, params::paramB, 63.0f);
+        check (resetsToStart (Machine::clean, doubleClickA, deleteB), "after undo brought the machine back");
+
+        setParam (processor, params::feedback, 60.0f);
+        feedback->keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
+        check (std::abs (valueOf (processor, params::feedback) - 35.0f) < 0.01f, "the other knobs keep their parameter's default");
+
+        presets.load (0);
+        um.clearUndoHistory();
+        frames (*editor, 1);
+    }
+
+    std::printf ("Echo map: Clean's Reverse\n");
+    {
+        const auto& map = panel.getEchoMap();
+        const auto eventsAt = [&] (Machine m, float b)
+        {
+            setParam (processor, params::machine, (float) (int) m);
+            setParam (processor, params::paramB, b);
+            frames (*editor, 1);
+            return ui::echoEvents (map.getShape(), ui::chooseSpan (map.getShape()));
+        };
+        setParam (processor, params::feedback, 50.0f);
+
+        const auto off = eventsAt (Machine::clean, 0.0f);
+        auto forwardOnly = juce::exactlyEqual (map.getShape().reverse, 0.0f) && ! off.empty();
+        for (const auto& e : off)
+            forwardOnly = forwardOnly && juce::exactlyEqual (e.reversedLeft, 0.0f) && juce::exactlyEqual (e.reversedRight, 0.0f)
+                          && juce::exactlyEqual (e.windowMs, 0.0f) && e.left + e.right > 0.0f;
+        check (forwardOnly, "Clean at Off: the forward spikes alone");
+
+        const auto time = map.getShape().timeMs[0];
+        const auto full = eventsAt (Machine::clean, 100.0f);
+        auto reversed = juce::exactlyEqual (map.getShape().reverse, 1.0f) && full.size() == off.size();
+        for (size_t i = 0; reversed && i < full.size(); ++i)
+            reversed = juce::exactlyEqual (full[i].timeMs, off[i].timeMs) && juce::exactlyEqual (full[i].left, 0.0f)
+                       && juce::exactlyEqual (full[i].right, 0.0f) && juce::exactlyEqual (full[i].reversedLeft, off[i].left)
+                       && juce::exactlyEqual (full[i].reversedRight, off[i].right) && std::abs (full[i].windowMs - time) < 1.0e-3f;
+        check (reversed, "Clean at full Reverse: every repeat reversed, at its level, over one Time");
+
+        const auto half = eventsAt (Machine::clean, 50.0f);
+        auto equalPower = half.size() == off.size();
+        for (size_t i = 0; equalPower && i < half.size(); ++i)
+            equalPower = std::abs (half[i].left - half[i].reversedLeft) < 1.0e-6f
+                         && std::abs (half[i].left * half[i].left + half[i].reversedLeft * half[i].reversedLeft - off[i].left * off[i].left) < 1.0e-6f
+                         && std::abs (half[i].right * half[i].right + half[i].reversedRight * half[i].reversedRight - off[i].right * off[i].right) < 1.0e-6f;
+        check (equalPower, "Clean at 50 %: each repeat split at equal power");
+
+        eventsAt (Machine::clean, 0.4f);
+        const auto nearOff = juce::exactlyEqual (map.getShape().reverse, 0.0f);
+        eventsAt (Machine::clean, 99.6f);
+        check (nearOff && juce::exactlyEqual (map.getShape().reverse, 1.0f), "Clean at 0.4 % and 99.6 %: Off and full, as the read-out and the sound");
+
+        eventsAt (Machine::rack, 100.0f);
+        check (juce::exactlyEqual (map.getShape().reverse, 0.0f), "on the other machines B never reverses the picture");
+
+        panel.getPresets().load (0);
         um.clearUndoHistory();
         frames (*editor, 1);
     }
@@ -690,8 +803,9 @@ int runUiSelfTest (const ScratchSession& scratch)
             const auto pct = params::characterPercentFromText (m, b, typed);
             return pct < 0.0f ? juce::String ("?") : params::characterText (m, b, pct);
         };
-        check (textOf (Machine::clean, true, "+7 st") == "+7 st", "Clean shift by its read-out");
-        check (textOf (Machine::clean, true, "-12") == "-12 st", "Clean shift by number");
+        check (textOf (Machine::clean, true, "Reverse") == "Reverse", "Clean reverse by its read-out");
+        check (textOf (Machine::clean, true, "off") == "Off", "Clean reverse off by name");
+        check (textOf (Machine::clean, true, "40") == "40 %", "Clean reverse by number");
         check (textOf (Machine::rack, false, "12") == "12 bits", "Rack bits by number");
         check (textOf (Machine::bucket, false, "4096") == "4096 stages", "Bucket stages");
         check (textOf (Machine::loop, false, "1+3") == "1+3", "Loop heads by name");
@@ -743,8 +857,8 @@ int runUiSelfTest (const ScratchSession& scratch)
         frames (*editor, 1);
         check (roundedValue (processor, params::machine) == (int) Machine::clean, "clicking Clean selects it");
         auto* b = studio.findSlider (params::paramB);
-        check (b != nullptr && b->getLabel().contains ("SHIFT"), "Param B relabels to SHIFT");
-        check (b != nullptr && tipOf (*b).title == "Shift" && b->getTooltip().contains ("climbs or falls in pitch"), "and its tip says what Shift does");
+        check (b != nullptr && b->getLabel().contains ("REVERSE"), "Param B relabels to REVERSE");
+        check (b != nullptr && tipOf (*b).title == "Reverse" && b->getTooltip().contains ("plays backwards"), "and its tip says what Reverse does");
 
         auto rowsSayWhatAMachineIs = true, studioByRow = true, studioByAutomation = true;
         for (int i = 0; i < numMachines; ++i)
@@ -793,10 +907,31 @@ int runUiSelfTest (const ScratchSession& scratch)
                    && writesNothing (first, [&] { studio.getMachineRow ((int) first).keyPressed (juce::KeyPress (juce::KeyPress::upKey)); })
                    && writesNothing (last, [&] { studio.getMachineRow ((int) last).keyPressed (juce::KeyPress (juce::KeyPress::downKey)); }),
                "the row of the machine in use, or an arrow past either end, writes nothing");
+
+        auto* sa = studio.findSlider (params::paramA);
+        auto* sb = studio.findSlider (params::paramB);
+        auto studioResets = true;
+        for (int i = 0; i < numMachines; ++i)
+        {
+            setOld (static_cast<Machine> (i));
+            studioResets = studioResets
+                           && resetsToStart (static_cast<Machine> (i),
+                                             [sa] { sa->mouseDoubleClick (makeEvent (*sa, sa->barArea().getCentre(), {}, 2)); },
+                                             [sb] { sb->keyPressed (juce::KeyPress (juce::KeyPress::deleteKey)); });
+        }
+        check (studioResets, "studio: double-click and Delete return A and B to the machine's starting point, one undo step each");
+        setOld (Machine::rack);
+        sa->keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
+        check (near (params::paramA, 100.0f * info (Machine::rack).defaultA), "studio: Delete on a stepped A lands on the key's value, not a snapped one");
+        frames (*editor, 1);
+
         setParam (processor, params::paramA, 50.0f);
-        setParam (processor, params::paramB, 50.0f);
+        setParam (processor, params::paramB, 100.0f);
         um.clearUndoHistory();
         setParam (processor, params::machine, (float) (int) Machine::clean);
+        frames (*editor, 1);
+        check (juce::exactlyEqual (studio.getGraph().getShape().reverse, 1.0f), "the studio's graph follows Clean's Reverse");
+        setParam (processor, params::paramB, 50.0f);
         frames (*editor, 1);
 
         auto* width = studio.findSlider (params::width);
@@ -830,7 +965,7 @@ int runUiSelfTest (const ScratchSession& scratch)
         presets.load (0);
         setParam (processor, params::machine, (float) (int) Machine::clean);
         frames (*editor, 1);
-        check (b != nullptr && b->commitText ("+7 st") && b->getValueText() == "+7 st", "type an interval");
+        check (b != nullptr && b->commitText ("reverse") && b->getValueText() == "Reverse", "type Reverse by name");
         studio.getModeRow ((int) Mode::pattern).onClick();
         frames (*editor, 1);
         check (roundedValue (processor, params::mode) == (int) Mode::pattern && studio.getGraph().getShape().plan.mode == Mode::pattern,

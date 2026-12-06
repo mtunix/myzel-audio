@@ -3,6 +3,9 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <map>
+#include <vector>
+
 using namespace mulberry;
 using namespace mulberry::dsp;
 
@@ -222,4 +225,77 @@ TEST_CASE ("TapPlan: Feel moves the output heads, never the feedback taps", "[ta
     other = in;
     other.width = 0.3f;
     CHECK (compileTapPlan (other).samePositions (plan));
+}
+
+TEST_CASE ("TapPlan: every read is a feedback tap or an output, never both, also across a weight ramp", "[tapplan]")
+{
+    // Clean's Reverse plays the outputs backwards and keeps every feedback read forward (machines/clean/NOTES.md), so no
+    // read may feed both, not even while a weight-only plan change ramps one plan's read into the other's at the same place.
+    struct Role { bool feedback = false, output = false; };
+    std::map<std::vector<float>, std::vector<Role>> byPositions;
+    int plans = 0, reads = 0, both = 0, swapped = 0;
+
+    for (int m = 0; m < numModes; ++m)
+    {
+        const auto mode = (Mode) m;
+        const auto stepCounts = mode == Mode::pattern ? 16 : 1;
+        const auto rules = mode == Mode::pattern ? numPanRules : 1;
+        for (const auto groove : { 0.0f, 0.2f, 0.5f })
+            for (const auto feel : { -20.0f, 0.0f, 15.0f })
+                for (int steps = 1; steps <= stepCounts; ++steps)
+                    for (int rule = 0; rule < rules; ++rule)
+                        for (const auto swell : { 0.0f, 1.0f })
+                            for (int mask = 1; mask < 16; ++mask)
+                                for (const auto unit : { 1.0f, 0.25f })
+                                    for (const auto swellHeads : { 0, 4 })
+                                        for (const auto width : { 0.0f, 1.0f })
+                                            for (const auto crossFeed : { 0.0f, 1.0f })
+                                            {
+                                                auto in = base (mode);
+                                                in.groove = groove;
+                                                in.feelMs = feel;
+                                                in.steps = mode == Mode::pattern ? steps : 4;
+                                                in.panRule = (PanRule) rule;
+                                                in.swell = swell;
+                                                in.headMask = mask;
+                                                in.headUnit = unit;
+                                                in.swellHeads = swellHeads;
+                                                in.width = width;
+                                                in.crossFeed = crossFeed;
+                                                const auto plan = compileTapPlan (in);
+                                                ++plans;
+
+                                                // samePositions(): the same reads in the same places.
+                                                std::vector<float> key { plan.twoTransports ? 1.0f : 0.0f };
+                                                std::vector<Role> roles;
+                                                for (const auto& line : plan.lines)
+                                                {
+                                                    key.push_back ((float) line.numReads);
+                                                    for (int i = 0; i < line.numReads; ++i)
+                                                    {
+                                                        const auto& r = line.reads[(size_t) i];
+                                                        key.push_back (r.fraction);
+                                                        key.push_back (r.offsetMs);
+                                                        const Role role { r.isFeedback(), r.weights[outLeft] > 0.0f || r.weights[outRight] > 0.0f };
+                                                        both += role.feedback && role.output ? 1 : 0;
+                                                        roles.push_back (role);
+                                                        ++reads;
+                                                    }
+                                                }
+
+                                                auto& seen = byPositions[key];
+                                                if (seen.empty())
+                                                    seen = roles;
+                                                for (size_t i = 0; i < roles.size(); ++i)
+                                                {
+                                                    swapped += (seen[i].feedback && roles[i].output) || (seen[i].output && roles[i].feedback) ? 1 : 0;
+                                                    seen[i].feedback = seen[i].feedback || roles[i].feedback;
+                                                    seen[i].output = seen[i].output || roles[i].output;
+                                                }
+                                            }
+    }
+
+    INFO (plans << " plans, " << reads << " reads, " << byPositions.size() << " placements");
+    CHECK (both == 0);
+    CHECK (swapped == 0);
 }

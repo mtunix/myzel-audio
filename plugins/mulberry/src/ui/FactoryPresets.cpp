@@ -19,13 +19,12 @@ namespace
     constexpr float chip1k = 12.5f, chip2k = 37.5f, chip4k = 62.5f, chip8k = 87.5f;
     constexpr float heads1 = 7.1f, heads123 = 92.9f, heads12 = 50.0f;
     constexpr float ips7 = 16.7f, ips15 = 50.0f, ips30 = 83.3f;
-    constexpr float shift0 = 50.0f, shiftFifth = 78.0f, shiftOctave = 98.0f;
     constexpr float drum1 = 3.3f, drum24 = 56.7f, drum124 = 83.3f, drum134 = 90.0f, drumAll = 96.7f;
 
     constexpr FactoryPreset presets[] = {
         // Utility
         { .name = "Init", .category = "Utility" },
-        { .name = "Clean Quarter", .category = "Utility", .machine = clean, .note = n1_4, .feedback = 30.0f, .paramB = shift0, .mix = 30.0f },
+        { .name = "Clean Quarter", .category = "Utility", .machine = clean, .note = n1_4, .feedback = 30.0f, .paramB = 0.0f, .mix = 30.0f },
         { .name = "Send Echo", .category = "Utility", .note = n1_8D, .feedback = 40.0f, .mix = 100.0f, .wetOnly = true },
 
         // Slapback
@@ -74,19 +73,19 @@ namespace
         { .name = "8-Bit Dust", .category = "Digital & Lo-Fi", .machine = rack, .sync = false, .time = 250.0f, .feedback = 55.0f,
           .drive = 6.0f, .paramA = bits8, .paramB = 0.0f, .mix = 35.0f, .output = -2.0f },
         { .name = "Clean Ping-Pong", .category = "Digital & Lo-Fi", .machine = clean, .mode = pingPong, .note = n1_8D, .feedback = 45.0f,
-          .paramB = shift0, .mix = 30.0f },
-        { .name = "Octave Stairs", .category = "Digital & Lo-Fi", .machine = clean, .note = n1_4, .feedback = 55.0f, .highCut = 9000.0f,
-          .paramB = shiftOctave, .mix = 35.0f },
-        { .name = "Fifth Ladder", .category = "Digital & Lo-Fi", .machine = clean, .mode = dual, .note = n1_8D, .feedback = 45.0f,
-          .paramB = shiftFifth, .noteRight = n1_4, .mix = 32.0f },
+          .paramB = 0.0f, .mix = 30.0f },
+        { .name = "Backwards", .category = "Digital & Lo-Fi", .machine = clean, .note = n1_2, .feedback = 40.0f, .highCut = 9000.0f,
+          .paramB = 100.0f, .mix = 35.0f },
+        { .name = "Mirror", .category = "Digital & Lo-Fi", .machine = clean, .mode = dual, .note = n1_8D, .feedback = 45.0f,
+          .paramB = 50.0f, .noteRight = n1_4, .mix = 32.0f },
         { .name = "Glide Delay", .category = "Digital & Lo-Fi", .machine = clean, .sync = false, .time = 400.0f, .feedback = 50.0f,
-          .paramA = 100.0f, .paramB = shift0, .mix = 35.0f },
+          .paramA = 100.0f, .paramB = 0.0f, .mix = 35.0f },
 
         // Rhythmic
         { .name = "Gallop", .category = "Rhythmic", .mode = pattern, .note = n1_2, .feedback = 25.0f, .paramA = ips15, .steps = 4,
           .mix = 32.0f, .panRule = 1,
           .stepLevels = { 100.0f, 0.0f, 70.0f, 40.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f } },
-        { .name = "Swing Eighths", .category = "Rhythmic", .machine = clean, .note = n1_8, .feedback = 40.0f, .paramB = shift0,
+        { .name = "Swing Eighths", .category = "Rhythmic", .machine = clean, .note = n1_8, .feedback = 40.0f, .paramB = 0.0f,
           .mix = 30.0f, .groove = 66.0f },
         { .name = "Cascade", .category = "Rhythmic", .machine = rack, .mode = pattern, .note = n1_2, .feedback = 20.0f, .paramA = bits16,
           .paramB = 70.0f, .steps = 8, .mix = 32.0f, .panRule = 2,
@@ -97,7 +96,7 @@ namespace
         { .name = "Triplet Ping", .category = "Rhythmic", .machine = loop, .mode = pingPong, .note = n1_8T, .feedback = 40.0f,
           .paramA = heads1, .paramB = 30.0f, .mix = 30.0f },
         { .name = "Polyrhythm", .category = "Rhythmic", .machine = clean, .mode = dual, .note = n1_8D, .feedback = 40.0f,
-          .paramB = shift0, .noteRight = n1_4, .mix = 30.0f },
+          .paramB = 0.0f, .noteRight = n1_4, .mix = 30.0f },
         { .name = "Oil Pattern", .category = "Rhythmic", .machine = oilCan, .mode = pattern, .note = n1_2, .feedback = 30.0f,
           .paramA = 30.0f, .paramB = 40.0f, .steps = 6, .mix = 32.0f, .panRule = 1,
           .stepLevels = { 100.0f, 40.0f, 70.0f, 40.0f, 90.0f, 40.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f } },
@@ -124,9 +123,9 @@ namespace
         { .name = "Diffuse Reel", .category = "Ambient & Diffuse", .note = n1_4D, .feedback = 70.0f, .diffuse = 60.0f,
           .highCut = 7000.0f, .paramA = ips30, .mix = 40.0f, .duck = true, .duckAmount = 12.0f },
         { .name = "Endless Wash", .category = "Ambient & Diffuse", .machine = clean, .note = n1_2, .feedback = 95.0f, .diffuse = 85.0f,
-          .lowCut = 150.0f, .highCut = 6000.0f, .paramB = shift0, .mix = 40.0f },
-        { .name = "Octave Shimmer", .category = "Ambient & Diffuse", .machine = clean, .mode = pingPong, .note = n1_4D, .feedback = 65.0f,
-          .diffuse = 50.0f, .highCut = 8000.0f, .paramB = shiftOctave, .mix = 38.0f },
+          .lowCut = 150.0f, .highCut = 6000.0f, .paramB = 0.0f, .mix = 40.0f },
+        { .name = "Reverse Bloom", .category = "Ambient & Diffuse", .machine = clean, .mode = pingPong, .note = n1_2, .feedback = 60.0f,
+          .diffuse = 50.0f, .highCut = 8000.0f, .paramB = 100.0f, .mix = 38.0f },
         { .name = "Bucket Haze", .category = "Ambient & Diffuse", .machine = bucket, .mode = dual, .note = n1_4D, .feedback = 65.0f,
           .diffuse = 55.0f, .paramA = chip8k, .paramB = 60.0f, .noteRight = n1_2, .mix = 40.0f, .crossFeed = 30.0f },
         { .name = "Drum Swell", .category = "Ambient & Diffuse", .machine = drum, .note = n1_1, .feedback = 75.0f, .highCut = 7000.0f,

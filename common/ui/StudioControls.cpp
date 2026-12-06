@@ -126,6 +126,17 @@ void StudioSlider::setTextToValue (std::function<float (const juce::String&)> fn
     textToValue = std::move (fn);
 }
 
+void StudioSlider::setResetValue (std::function<float()> fn)
+{
+    resetTo = std::move (fn);
+    repaint();
+}
+
+float StudioSlider::resetValue() const
+{
+    return resetTo != nullptr ? juce::jlimit (0.0f, 1.0f, resetTo()) : parameter->getDefaultValue();
+}
+
 //==============================================================================
 void StudioSlider::valueChanged (float denormalised)
 {
@@ -365,7 +376,7 @@ void StudioSlider::paint (juce::Graphics& g)
     else
     {
         g.setColour (p.marker.withMultipliedAlpha (alpha));
-        g.fillRect (juce::Rectangle<float> (xAt (parameter->getDefaultValue()) - 0.5f, bar.getBottom() + 3.0f, 1.0f, 4.0f));
+        g.fillRect (juce::Rectangle<float> (xAt (resetValue()) - 0.5f, bar.getBottom() + 3.0f, 1.0f, 4.0f));
     }
 
     // The value line.
@@ -447,7 +458,7 @@ void StudioSlider::mouseDoubleClick (const juce::MouseEvent& e)
 
     textEntry.reset();
     finishWheelGesture();
-    attachment->setValueAsCompleteGesture (parameter->convertFrom0to1 (parameter->getDefaultValue()));
+    attachment->setValueAsCompleteGesture (parameter->convertFrom0to1 (resetValue()));
 }
 
 void StudioSlider::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
@@ -507,7 +518,15 @@ bool StudioSlider::keyPressed (const juce::KeyPress& key)
 
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
     {
-        setNormalisedValueAsGesture (parameter->getDefaultValue());
+        if (resetTo != nullptr)
+        {
+            finishWheelGesture();
+            attachment->setValueAsCompleteGesture (parameter->convertFrom0to1 (resetValue()));
+        }
+        else
+        {
+            setNormalisedValueAsGesture (parameter->getDefaultValue());
+        }
         return true;
     }
 

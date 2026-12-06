@@ -108,7 +108,7 @@ namespace
         {
             switch (m)
             {
-                case Machine::clean:  s.centreDetent = true; s.marks = { { 0.0f, minus() + "12", true }, { 0.5f, "0", false }, { 1.0f, "+12", true } }; break;
+                case Machine::clean:  ends ("OFF", "FULL"); break;
                 case Machine::rack:   ends ("6K", "20K"); break;
                 case Machine::bucket: ends ("OFF", "FULL"); break;
                 case Machine::oilCan: ends ("NEW", "OLD"); break;
@@ -287,6 +287,10 @@ void MainPanel::buildControls()
         if (d.param == &controller.parameter (params::width))           modeAmountKnob = knob.get();
         knobs.push_back (std::move (knob));
     }
+
+    // Double-click and Delete return A and B to the machine's starting point, where its key sets them.
+    paramAKnob->setResetValue ([this] { return controller.startingValueNow (false); });
+    paramBKnob->setResetValue ([this] { return controller.startingValueNow (true); });
 
     timeScale.setKnobCentre (layout::timeCentre(), layout::timeDiameter);
     paramAScale.setKnobCentre (layout::paramACentre(), layout::smallKnobDiameter);

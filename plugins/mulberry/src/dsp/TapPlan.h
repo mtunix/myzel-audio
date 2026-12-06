@@ -24,7 +24,7 @@ enum Bus
 /**
     One read head on a line: where it reads (a fraction of the line's Time plus an absolute
     offset) and how much it sends to each bus. Output heads and feedback taps are separate reads,
-    because the machines move feedback taps by their in-loop latencies (diffuser, shifter).
+    because the machines move feedback taps by their in-loop latencies (diffuser).
 */
 struct Read
 {

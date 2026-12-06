@@ -59,6 +59,13 @@ public:
     /** Overrides how typed text is read. Returns the normalised value, or a negative number if the text is not understood. */
     void setTextToValue (std::function<float (const juce::String&)> fn);
 
+    /**
+        What double-click and Delete return to (normalised, exactly: never snapped to a step), asked
+        at the gesture, and where the tick under the bar sits; without one, the parameter's default.
+        Kept across rebind.
+    */
+    void setResetValue (std::function<float()> fn);
+
     /** Keeps space at the right end of the bar for a small key (e.g. SYNC). */
     void setTrailingSpace (float width);
 
@@ -110,6 +117,7 @@ private:
     void nudge (float amount);
     float stepSize (bool fine) const noexcept;
     float quantise (float v01) const noexcept;
+    float resetValue() const;
     juce::Rectangle<float> valueArea() const;
     float textToValue01 (const juce::String& text) const;
 
@@ -119,6 +127,7 @@ private:
     std::unique_ptr<juce::ParameterAttachment> attachment;
     std::function<juce::String (float)> valueToText;
     std::function<float (const juce::String&)> textToValue;
+    std::function<float()> resetTo;
     std::function<juce::String()> caption;
     juce::String badge;
     Look look = Look::row;

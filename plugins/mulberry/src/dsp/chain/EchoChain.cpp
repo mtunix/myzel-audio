@@ -112,6 +112,9 @@ MachineSettings EchoChain::machineSettingsFor (const ChainSettings& s, const Tap
     m.noise = s.noise;
     m.twoTransports = plan.twoTransports;
     m.feedbackOffsetSamples = -(double) loop.diffuserDelaySamples();
+    m.gridValid = gridValid;
+    m.gridPpq = gridPpq;
+    m.gridBpm = gridBpm;
     return m;
 }
 
@@ -285,9 +288,13 @@ void EchoChain::process (float* left, float* right, int numSamples, const ChainS
     blockMeters = {};
     inputSquares = wetSquares = outputSquares = 0.0;
 
+    gridValid = s.gridValid && usableGrid (s.gridPpq, s.gridBpm);
+    gridBpm = gridValid ? s.gridBpm : 120.0;
+
     for (int offset = 0; offset < numSamples; offset += LoopContext::maxSubBlock)
     {
         const auto n = std::min (LoopContext::maxSubBlock, numSamples - offset);
+        gridPpq = gridValid ? s.gridPpq + (double) offset * gridBpm / (60.0 * fs) : 0.0;
         processSubBlock (left + offset, right + offset, n, s, monoInput);
     }
 

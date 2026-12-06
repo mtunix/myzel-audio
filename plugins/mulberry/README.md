@@ -15,7 +15,7 @@ Licence: AGPLv3. Sibling of [Umber](../umber) and [Cerulean](../cerulean).
 
 | | Machine | What it models | Param A | Param B | Time change |
 |---|---|---|---|---|---|
-| 1 | **Clean** | Ideal memory | Glide | Shift (±12 st per repeat) | crossfade … glide |
+| 1 | **Clean** | Ideal memory | Glide | Reverse (off … full) | crossfade … glide |
 | 2 | **Rack** | Early rack digital delay, gain-ranging converter | Bits (8–16) | Rate (6–20 kHz) | jump, 10 ms crossfade |
 | 3 | **Bucket** | Bucket-brigade chip, filters, NE570 compander | Chip (1024–8192 stages) | Compander | the clock glides |
 | 4 | **Oil Can** | Electrostatic drum in oil | Brushes (1–5) | Oil (new … old) | the belt slips |

@@ -67,6 +67,12 @@ public:
     /** Re-reads the text (e.g. after a mode change relabels the value). */
     void refreshValueText();
 
+    /**
+        What double-click and Delete return to (normalised), asked at the gesture, like Slider's
+        double-click return value; without one, the parameter's default. Kept across rebind and setStyle.
+    */
+    void setResetValue (std::function<float()> fn) { resetTo = std::move (fn); }
+
     /** Point of the title relative to the knob centre, as printed on the panel. */
     static float defaultLegendOffset (const KnobStyle& s) noexcept;
 
@@ -119,6 +125,7 @@ private:
     void endEdit();
     void finishWheelGesture();
     void setFromDrag (float newRaw);
+    float resetValue() const;
     float rawFromValue (float v) const noexcept;
     float valueFromRaw (float raw) const noexcept;
     void nudge (float amount);
@@ -139,6 +146,7 @@ private:
     KnobStyle style;
     std::unique_ptr<juce::ParameterAttachment> attachment;
     std::function<juce::String (float)> valueToText;
+    std::function<float()> resetTo;
 
     ValueBubble* valueBubble = nullptr;
     std::unique_ptr<juce::TextEditor> textEntry;

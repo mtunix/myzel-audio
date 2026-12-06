@@ -68,6 +68,31 @@ public:
         return (acc[0] + acc[1]) + (acc[2] + acc[3]);
     }
 
+    /** interpolate() of two windows at one fraction, the kernel blended once: each result bit-identical to interpolate(). */
+    void interpolatePair (const float* window0, const float* window1, float fraction, float& y0, float& y1) const noexcept
+    {
+        const auto p = std::clamp (fraction, 0.0f, 1.0f) * (float) phases;
+        const auto index = std::min ((int) p, phases - 1);
+        const auto t = p - (float) index;
+        const auto* a = kernels[(size_t) index].data();
+        const auto* b = kernels[(size_t) index + 1].data();
+
+        std::array<float, taps> kernel;
+        for (int j = 0; j < taps; ++j)
+            kernel[(size_t) j] = a[j] + t * (b[j] - a[j]);
+        y0 = dot (window0, kernel.data());
+        y1 = dot (window1, kernel.data());
+    }
+
+    /** interpolateNearest() of two windows at one fraction, each result bit-identical to it. */
+    void interpolateNearestPair (const float* window0, const float* window1, float fraction, float& y0, float& y1) const noexcept
+    {
+        const auto index = std::clamp ((int) (fraction * (float) phases + 0.5f), 0, phases);
+        const auto* a = kernels[(size_t) index].data();
+        y0 = dot (window0, a);
+        y1 = dot (window1, a);
+    }
+
     /** The gain of every kernel at DC (the table's one scale factor). */
     float dcGain() const noexcept
     {
@@ -81,6 +106,16 @@ public:
     const std::array<float, taps>& kernel (int phase) const noexcept { return kernels[(size_t) std::clamp (phase, 0, phases)]; }
 
 private:
+    /** The sum the interpolators take: four running sums in the same order, so the pairs match them bit for bit. */
+    static float dot (const float* window, const float* kernel) noexcept
+    {
+        std::array<float, 4> acc {};
+        for (int j = 0; j < taps; j += 4)
+            for (int q = 0; q < 4; ++q)
+                acc[(size_t) q] += window[j + q] * kernel[j + q];
+        return (acc[0] + acc[1]) + (acc[2] + acc[3]);
+    }
+
     WindowedSinc()
     {
         kernels.resize (phases + 1);
@@ -238,6 +273,33 @@ public:
 
         return fast ? WindowedSinc::instance().interpolateNearest (data + start, f)
                     : WindowedSinc::instance().interpolate (data + start, f);
+    }
+
+    /**
+        read() of this ring and another written in lockstep with it (same capacity, same writes),
+        at one delay: one clamp and one kernel for both. Each result is bit-identical to read();
+        rings out of step are read one by one.
+    */
+    void readPair (const MirroredRing& other, double d, bool fast, float& a, float& b) const noexcept
+    {
+        constexpr auto half = WindowedSinc::half;
+        const auto clamped = std::clamp (d, (double) half, (double) (size - guard - half));
+        const auto i = (int) clamped;
+        const auto f = (float) (clamped - i);
+        if (other.size != size || other.writeIndex != writeIndex || other.written != written || (long long) i + half > written)
+        {
+            a = read (d, fast);
+            b = other.read (d, fast);
+            return;
+        }
+
+        auto start = writeIndex - i - half;
+        if (start < 0)
+            start += size;
+        if (fast)
+            WindowedSinc::instance().interpolateNearestPair (data + start, other.data + start, f, a, b);
+        else
+            WindowedSinc::instance().interpolatePair (data + start, other.data + start, f, a, b);
     }
 
     float readAtIndexNearest (double index) const noexcept

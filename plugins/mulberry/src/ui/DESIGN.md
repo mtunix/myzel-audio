@@ -95,12 +95,20 @@ Mulberry's additions:
 
 - **Controls that change meaning** re-bind or re-style and crossfade their printed scale
   (`KnobScale`, sized per knob):
-  - Param A / B relabel per machine (GLIDE / SHIFT, BITS / RATE, CHIP / COMPANDER, BRUSHES /
+  - Param A / B relabel per machine (GLIDE / REVERSE, BITS / RATE, CHIP / COMPANDER, BRUSHES /
     OIL, HEADS / SWELL, HEADS / WEAR, SPEED / BIAS) and keep their values when the machine
     changes, except from the editor's machine keys (below). Stepped A's (Bits 9, Chip 4, Drum's
     Heads 15, Loop's Heads 7, Speed 3) step one position per wheel notch or arrow; dragging stays
-    continuous. Drum's Heads prints 1, 4 and ALL (head 1, the last single head, all four). Clean's Shift and Reel's Bias
-    have a centre detent.
+    continuous. Drum's Heads prints 1, 4 and ALL (head 1, the last single head, all four). Reel's
+    Bias has a centre detent. Clean's Reverse is continuous, without one: it prints OFF and FULL,
+    as Compander and Swell do, and reads Off, nn % or Reverse.
+  - **Double-click and Delete** return A and B to the starting point of the machine in use
+    (`MachineInfo::defaultA` / `defaultB`, the values its key sets), not to the parameter's
+    default (50 %, which on Clean is half reversed), in both views. The views give the kit's
+    controls a reset value (`setResetValue`, `PanelController::startingValueNow`) that reads the
+    machine at the gesture, so a machine set by automation, a preset, A/B or undo counts at once.
+    It is one host gesture and one undo step, as any reset; the studio's tick under A's and B's
+    bars marks it. Every other control resets to its parameter's default.
   - Time is ms (log scale, 1 ms – 4 s) or, with SYNC, the 21-position note switch whose
     read-out names the note and its length ("1/8D  375 ms", "· folded" when folded under 4 s).
     SYNC off from its key (panel or studio, `PanelController::setSynced`) first sets Time, and
@@ -164,6 +172,18 @@ free. The span shows the first few repeats (4.4 × the longest time, 2.2 × in P
 number of beats when synced. The loop gain per pass is Feedback × the machine's nominal loss at
 1 kHz (`nominalPassDb`): the picture is a guide, the measured responses are in the NOTES.
 
+**Clean's Reverse** (B; `EchoShape::reverse`, 0 on every other machine) splits each repeat as
+the machine does, at equal power: the forward share is the spike, at level × cos(Bπ/2); the
+reversed share is a swell, a wedge rising from the floor at the spike's time t to level ×
+sin(Bπ/2) at t + W, where W is the read's window (its fraction of its line's Time, 1 ms … 6.43 s,
+`machines/clean/NOTES.md`): a note on the beat comes back backwards, its attack one window after
+the forward echo's. The ramp is straight on the dB scale (an exponential swell, a decaying note
+played backwards), filled in the lane's spike colour fading in towards the attack (4 % → 40 %),
+with its slope and attack edge stroked; a window past the span runs off the edge at its own
+slope. The feedback stays forward, so each repeat's time and total power are B 0's. At B 0 nothing
+changes (the same events, the same pixels); at B 1 only the swells remain. The studio's graph
+draws the same swells in its line colours (`drawReversedSwell`).
+
 The header line names the machine, the time(s) and "· folded"; on the right "FB nn %", with
 "RUN" above 100 %. Behind the spikes, the live wet level scrolls (history 16 s at 60 Hz), as
 Cerulean's tail display. Stamps: HOLD (accent), BYPASSED (caution; spikes dim to 28 %).
@@ -214,10 +234,15 @@ Shared keys (`common/plugin/UiState.h`: scale, view) plus `advancedOpen` (`UiSta
 ## Snapshot tool
 
 `MulberryUiSnapshot <dir>` renders the scenes into `docs/screenshots/` (panel 01–18, studio
-20–29; 16 and 29 are the Drum with Swell, 17 and 18 Duck's strip at 9 dB of reduction, at 100 %
+20–29; 11 is Clean's Reverse at 75 %, spikes and swells, 15 Clean forward on a free time; 16 and
+29 are the Drum with Swell, 17 and 18 Duck's strip at 9 dB of reduction, at 100 %
 with @2x and at 75 %); `--selftest` runs the interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
 detent, machine keys and legends, machine changes that set A and B (every pair, both views,
-undo, the machine in use, automation, presets, A/B), Sync binding, the Ⓜ knob per mode, tips
+undo, the machine in use, automation, presets, A/B), double-click and Delete on A and B back to
+the machine's starting point (every machine, both views, after automation, a preset and undo;
+one gesture and one undo step each; Delete on a stepped studio A not snapped), the echo map's
+reversed shares (Clean Off, 50 % at equal power, full over one Time; other machines never; the
+studio graph following), Sync binding, the Ⓜ knob per mode, tips
 that follow machine and mode (titles, kind and mode tags, and the plain text, by key, automation
 and preset, in both views), every tooltip in sections but the preset arrows, undo and redo (both
 views, the deck included), Tap, Hold latch and momentary (HOLD's tip following Hold Mode in both

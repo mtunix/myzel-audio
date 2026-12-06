@@ -8,6 +8,7 @@
 #include "plugin/PluginProcessor.h"
 #include "ui/PanelController.h"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -167,7 +168,7 @@ TEST_CASE ("Machine change: each machine's defaults are the gates' settings", "[
 {
     namespace c = character;
     CHECK (c::glide (info (Machine::clean).defaultA) == 0.5f);
-    CHECK (c::shiftSemitones (info (Machine::clean).defaultB) == 0);
+    CHECK (c::reverse (info (Machine::clean).defaultB) == Catch::Approx (0.0f));     // Reverse off: the forward echo
     CHECK (c::bits (info (Machine::rack).defaultA) == 16);
     CHECK (std::abs (c::rateHz (info (Machine::rack).defaultB) - 10954.5f) < 1.0f);
     CHECK (c::chipStages (info (Machine::bucket).defaultA) == 8192);

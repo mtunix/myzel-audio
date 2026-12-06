@@ -167,7 +167,7 @@ const std::vector<Scene> scenes {
     { "11-hover-readout", [] (MulberryProcessor& p)
       {
           machine (p, M::clean);
-          setParam (p, params::paramB, 78.0f);
+          setParam (p, params::paramB, 75.0f);
       },
       -15.0f, 1.0f,
       [] (MulberryEditor& e)
@@ -198,6 +198,7 @@ const std::vector<Scene> scenes {
     { "15-free-time", [] (MulberryProcessor& p)
       {
           machine (p, M::clean);
+          setParam (p, params::paramB, 0.0f);
           setParam (p, params::sync, 0.0f);
           setParam (p, params::time, 480.0f);
           setParam (p, params::feedback, 62.0f);

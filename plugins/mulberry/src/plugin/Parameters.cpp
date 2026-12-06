@@ -140,9 +140,11 @@ juce::String characterText (Machine m, bool isParamB, float percent)
     {
         case Machine::clean:
         {
-            const auto st = c::shiftSemitones (x);
-            if (st == 0) return "Off";
-            return (st > 0 ? "+" : "") + String (st) + " st";
+            // Off and Reverse are where the DSP snaps to exactly forward and exactly reversed.
+            const auto r = c::reverse (x);
+            if (r <= 0.0f) return "Off";
+            if (r >= 1.0f) return "Reverse";
+            return String (jlimit (1, 99, roundToInt (percent))) + " %";
         }
         case Machine::rack:
         {
@@ -200,6 +202,15 @@ float characterPercentFromText (Machine m, bool isParamB, const juce::String& ty
         return first < 0 ? -1.0f : 100.0f * 0.5f * (float) (first + last) / (float) n;
     };
 
+    // Clean's Reverse: Off is exactly 0 (no reversed read at all), Reverse exactly 100.
+    if (m == Machine::clean && isParamB)
+    {
+        if (text.equalsIgnoreCase ("off"))
+            return 0.0f;
+        if (text.equalsIgnoreCase ("reverse"))
+            return 100.0f;
+    }
+
     if (const auto exact = findRun ([&text] (const String& shown) { return shown.equalsIgnoreCase (text); }); exact >= 0.0f)
         return exact;
 
@@ -211,7 +222,7 @@ float characterPercentFromText (Machine m, bool isParamB, const juce::String& ty
 
     if (! lower.endsWith ("%"))
     {
-        // "12" -> "12 bits", "+7" -> "+7 st", "15" -> "15 ips", "8" -> "8.0 kHz", "1+2" -> heads.
+        // "12" -> "12 bits", "15" -> "15 ips", "8" -> "8.0 kHz", "1+2" -> heads.
         const auto counted = findRun ([number, &lower] (const String& shown)
         {
             const auto start = shown.trimStart();

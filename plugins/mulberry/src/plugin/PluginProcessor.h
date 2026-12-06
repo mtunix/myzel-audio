@@ -132,7 +132,8 @@ public:
     void beginMachineChange() noexcept { machineChange.fetch_add (1); }
     void endMachineChange() noexcept { machineChange.fetch_add (1); }
 
-    /** The Machine, A and B the last block played; forced: a change left open past 100 ms. */
+    /** The Machine, A and B the last block played; forced: taken from a read a change overlapped
+        (one left open past 100 ms, or caught at a fresh start). */
     struct MachineInUse
     {
         Machine machine = Machine::reel;
@@ -143,7 +144,7 @@ public:
     /** Tests, on the thread that calls processBlock. */
     MachineInUse machineInUse() const noexcept
     {
-        return { lastMachine.machine, lastMachine.paramA, lastMachine.paramB, machineHeldSamples >= machineHoldLimit };
+        return { lastMachine.machine, lastMachine.paramA, lastMachine.paramB, machineForced };
     }
 
     /** The current chain settings as the audio thread would read them (tests, tools). */
@@ -187,6 +188,7 @@ private:
     MachineTogether lastMachine;                    // audio thread only
     int machineHeldSamples = 0;                     // rejected reads in a row, in samples
     int machineHoldLimit = 4800;                    // 100 ms: a change left open never freezes the machine
+    bool machineForced = false;                     // the last block took a read a change overlapped
 
     std::unique_ptr<myzel::plugin::PresetManager> presets;
     std::vector<Program> programs;              // fixed at construction (read from any thread)

@@ -440,6 +440,87 @@ h3 {
 
 .plugin .more { display: table; }
 
+/* Listening demos */
+
+.listen {
+    margin: 0.4rem 0 1.6rem;
+    padding: 1.1rem 1.2rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper-light);
+}
+
+.listen[hidden] { display: none; }
+
+.plugin .listen p { margin: 0; }
+
+.plugin .listen-head { margin-bottom: 0.8rem; color: var(--ink); font-size: 0.92rem; line-height: 1.4; }
+
+.listen-kind {
+    margin-right: 0.7rem;
+    color: var(--rust);
+    font: 500 0.7rem var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.versions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
+
+.versions button {
+    padding: 0.32rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: none;
+    color: var(--ink-soft);
+    font: 500 0.68rem var(--mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.versions button:hover { border-color: var(--ink); color: var(--ink); }
+
+.versions button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+
+.transport { display: flex; align-items: center; gap: 0.8rem; }
+
+.play {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.4rem;
+    height: 2.4rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--paper);
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.play:hover { background: var(--rust); }
+
+.play.loading { opacity: 0.55; cursor: progress; }
+
+.play svg { width: 0.9rem; height: 0.9rem; fill: currentColor; }
+
+.transport input[type="range"] { flex: 1; min-width: 0; margin: 0; accent-color: var(--rust); cursor: pointer; }
+
+.clock {
+    flex: none;
+    color: var(--ink-soft);
+    font: 0.72rem var(--mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.plugin .listen-note { margin-top: 0.7rem; color: var(--ink); font-size: 0.84rem; line-height: 1.5; }
+
+.listen-note:empty { display: none; }
+
+.plugin .credit { margin-top: 0.7rem; color: var(--ink-soft); font-size: 0.7rem; line-height: 1.5; }
+
 /* Download */
 
 .version { margin-left: 0.6rem; color: var(--ink-soft); }
@@ -548,5 +629,5 @@ h3 {
 
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .system, .btn, nav .kofi, .cup .heart { transition: none; }
+    .system, .btn, nav .kofi, .cup .heart, .versions button, .play { transition: none; }
 }

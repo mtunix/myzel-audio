@@ -23,6 +23,7 @@ option(MYZEL_BUILD_TESTS "Build the Catch2 test suites" ON)
 option(MYZEL_BUILD_TOOLS "Build developer tools (measurement, calibration, UI snapshot)" ON)
 option(MYZEL_ENABLE_LTO "Link-time optimisation (slow links; for release builds)" ON)
 option(MYZEL_COPY_PLUGINS "Install built plugins into ~/.vst3, ~/.lv2, ~/.clap after building" OFF)
+option(MYZEL_BUILD_DEMOS "Build the website's audio demo renderers (tools/demos)" OFF)
 
 # Vendor identity, used by every plugin's juce_add_plugin().
 set(MYZEL_COMPANY_NAME "Myzel Audio")
@@ -120,3 +121,7 @@ include(cmake/MyzelPlugin.cmake)
 foreach(plugin IN LISTS MYZEL_PLUGINS)
     add_subdirectory(plugins/${plugin})
 endforeach()
+
+if(MYZEL_BUILD_DEMOS)
+    add_subdirectory(tools/demos)
+endif()

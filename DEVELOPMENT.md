@@ -10,7 +10,7 @@ CMakeLists.txt      builds every plugin; dependencies (CPM) and shared compile s
 plugins/<name>/     one directory per plugin: source, tests, tools, docs, presets
 common/             code shared by every plugin: UI kit, two-view editor, presets, DSP blocks (see common/DESIGN.md)
 installer/          the per-system installers: plan, plugin list, Linux/Windows/macOS sources (see installer/PLAN.md)
-tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), site.sh (website), brand.sh (docs/brand images)
+tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), site.sh (website), brand.sh (docs/brand images), demos/ (the website's audio demos)
 site/               the website (GitHub Pages, .github/workflows/pages.yml); preview: tools/site.sh build-site
 cmake/              CPM and myzel_add_plugin() (MyzelPlugin.cmake)
 ```
@@ -42,6 +42,7 @@ ctest --test-dir build --output-on-failure
 | `MYZEL_BUILD_TESTS` | ON | Catch2 test suites |
 | `MYZEL_BUILD_TOOLS` | ON | Measurement, calibration and UI snapshot tools |
 | `MYZEL_COPY_PLUGINS` | OFF | Install into `~/.vst3`, `~/.lv2` and `~/.clap` after each build |
+| `MYZEL_BUILD_DEMOS` | OFF | The website's audio demo renderers ([`tools/demos`](tools/demos/README.md)) |
 
 Plugins land in `build/plugins/<name>/<Name>_artefacts/Release/`.
 

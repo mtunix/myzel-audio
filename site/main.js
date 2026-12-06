@@ -36,7 +36,8 @@ document.querySelectorAll(".theme-switch").forEach((group) => {
 });
 
 // Listening demos (tools/demos/README.md): every version of a demo plays at once, all but one muted,
-// so switching is instant and lands on the same beat. One demo plays at a time.
+// so switching is instant and lands on the same beat. One demo plays at a time; one volume, kept
+// across visits, sets them all.
 (function () {
     const blocks = document.querySelectorAll(".listen[data-demo]");
     const Context = window.AudioContext || window.webkitAudioContext;
@@ -45,9 +46,46 @@ document.querySelectorAll(".theme-switch").forEach((group) => {
 
     const playIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg>';
     const pauseIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>';
+    const speakerIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z"/><path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.3 3.5a6.3 6.3 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
     const clock = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+    const volumeKey = "myzel-demo-volume";
     let context = null;
+    let master = null;
     let current = null;
+    let volume = 0.8;
+    const volumeSliders = [];
+    try {
+        const stored = parseFloat(localStorage.getItem(volumeKey));
+        if (stored >= 0 && stored <= 1)
+            volume = stored;
+    } catch (e) {}
+
+    // Squared, so the slider's travel follows loudness rather than amplitude.
+    const volumeGain = () => volume * volume;
+
+    function audio() {
+        if (!context) {
+            context = new Context();
+            master = context.createGain();
+            master.gain.value = volumeGain();
+            master.connect(context.destination);
+        }
+        context.resume();
+        return context;
+    }
+
+    function setVolume(v, from) {
+        volume = v;
+        volumeSliders.forEach((s) => {
+            if (s !== from)
+                s.value = String(Math.round(v * 100));
+        });
+        if (master)
+            master.gain.setTargetAtTime(volumeGain(), context.currentTime, 0.015);
+        try {
+            localStorage.setItem(volumeKey, String(v));
+        } catch (e) {}
+    }
 
     function element(tag, className, text) {
         const e = document.createElement(tag);
@@ -86,24 +124,46 @@ document.querySelectorAll(".theme-switch").forEach((group) => {
         seek.value = "0";
         seek.setAttribute("aria-label", "Position");
         const time = element("span", "clock");
-        transport.append(play, seek, time);
+        const level = element("label", "volume");
+        level.innerHTML = speakerIcon;
+        const levelSlider = element("input");
+        levelSlider.type = "range";
+        levelSlider.min = "0";
+        levelSlider.max = "100";
+        levelSlider.value = String(Math.round(volume * 100));
+        levelSlider.setAttribute("aria-label", "Volume");
+        levelSlider.addEventListener("input", () => setVolume(Number(levelSlider.value) / 100, levelSlider));
+        volumeSliders.push(levelSlider);
+        level.append(levelSlider);
+        transport.append(play, seek, time, level);
 
         const note = element("p", "listen-note");
         note.setAttribute("aria-live", "polite");
         block.append(head, versions, transport, note, element("p", "credit", demo.credit));
 
+        // While the timeline is held, playback carries on and the thumb stays where the user put it;
+        // the jump happens on release.
+        let held = false;
+        let scrubTo = null;
+
         function position() {
             if (!state.playing)
                 return state.offset;
-            return (context.currentTime - state.startedAt) % state.seconds;
+            // Sources start 50 ms after the click, so the elapsed time is briefly negative.
+            return Math.max(0, context.currentTime - state.startedAt) % state.seconds;
         }
 
         function show() {
-            const p = position();
-            seek.value = String(Math.round((p / state.seconds) * 1000));
+            const p = scrubTo !== null ? scrubTo : position();
+            if (!held && scrubTo === null)
+                seek.value = String(Math.round((p / state.seconds) * 1000));
             time.textContent = clock(p) + " / " + clock(state.seconds);
-            play.innerHTML = state.playing ? pauseIcon : playIcon;
-            play.setAttribute("aria-label", state.playing ? "Pause" : "Play");
+            // Replacing the icon under a pressed mouse swallows the click, so only touch it on a change.
+            const label = state.playing ? "Pause" : "Play";
+            if (play.getAttribute("aria-label") !== label) {
+                play.innerHTML = state.playing ? pauseIcon : playIcon;
+                play.setAttribute("aria-label", label);
+            }
             note.textContent = demo.versions[state.selected].note || "";
         }
 
@@ -126,7 +186,7 @@ document.querySelectorAll(".theme-switch").forEach((group) => {
                 source.loop = true;
                 source.loopEnd = state.seconds;
                 gain.gain.value = i === state.selected ? 1 : 0;
-                source.connect(gain).connect(context.destination);
+                source.connect(gain).connect(master);
                 source.start(when, state.offset);
                 state.gains[i] = gain;
                 return source;
@@ -174,21 +234,41 @@ document.querySelectorAll(".theme-switch").forEach((group) => {
         play.addEventListener("click", () => {
             if (state.playing)
                 return pause();
-            context = context || new Context();
-            context.resume();
+            audio();
             (state.buffers ? Promise.resolve() : load())
-                .then(start)
+                .then(() => {
+                    if (!state.playing)
+                        start();
+                })
                 .catch(() => { note.textContent = "The audio could not be loaded."; });
         });
 
-        seek.addEventListener("input", () => {
-            const wasPlaying = state.playing;
-            pause();
-            state.offset = (Number(seek.value) / 1000) * state.seconds;
-            if (wasPlaying)
+        function commitSeek() {
+            if (scrubTo === null)
+                return;
+            const to = scrubTo % state.seconds;
+            scrubTo = null;
+            if (state.playing) {
+                pause();
+                state.offset = to;
                 start();
+            } else {
+                state.offset = to;
+            }
+            show();
+        }
+
+        seek.addEventListener("pointerdown", () => { held = true; });
+        seek.addEventListener("input", () => {
+            scrubTo = (Number(seek.value) / 1000) * state.seconds;
             show();
         });
+        // Browsers disagree on whether change or pointerup comes first; whichever does commits.
+        seek.addEventListener("change", commitSeek);
+        ["pointerup", "pointercancel"].forEach((type) => seek.addEventListener(type, () => {
+            held = false;
+            commitSeek();
+        }));
 
         const controls = { pause };
         show();

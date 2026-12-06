@@ -9,9 +9,13 @@ The studio view: the same controls on one flat screen, with exact values and met
 
 ![Umber studio view](docs/screenshots/12-studio-fuzz-weight.png)
 
-Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS planned). Licence: AGPLv3.
+**[Download](https://github.com/mtunix/myzel-audio/releases/latest)** · **[Manual](docs/MANUAL.md)** ·
+[How to install](../../README.md#installing) · [All Myzel Audio plugins](../../README.md)
 
-**How to use it:** see the [manual](docs/MANUAL.md).
+Free and open source (AGPLv3). VST3, CLAP and Standalone on Linux, macOS and Windows, plus LV2 on
+Linux and AU on macOS, from one installer per system that holds every Myzel Audio plugin. Tested in
+Reaper, Cubase and Logic Pro. In beta until 1.0: presets and saved sessions may change between
+releases.
 
 ## The circuits
 
@@ -38,7 +42,11 @@ with exact values and meters. Header: presets (38 factory + user), Bypass, A/B,
 undo/redo, and a settings menu with quality (Eco 2x / Standard 4x / High 8x, plus a separate
 offline-render setting up to 16x), a mix lock for preset browsing, and UI scale (75–200 %).
 
-## How it's built
+## For developers
+
+How it's built, building, testing and references. Setup for the whole repository: [DEVELOPMENT.md](../../DEVELOPMENT.md).
+
+### How it's built
 
 - **Mixing inside the oversampled domain.** Dry and wet go through identical resampling
   filters, so any Mix setting blends without phase smearing.
@@ -50,7 +58,7 @@ offline-render setting up to 16x), a mix lock for preset browsing, and UI scale 
   ±0.7 dB from Drive 0 to Drive 10 + Slam, at any Bias, Emphasis and Side Drive setting.
 - **Golden-file regression tests** for every model, so refactors can't change the sound silently.
 
-## Building (Linux)
+### Building (Linux)
 
 Dependencies (Ubuntu/Debian):
 
@@ -74,7 +82,7 @@ Plugins land in `build/plugins/umber/Umber_artefacts/Release/{VST3,CLAP,LV2,Stan
 `-DMYZEL_COPY_PLUGINS=ON` to install them into `~/.vst3`, `~/.lv2` and `~/.clap` after each
 build. For faster development builds add `-DMYZEL_ENABLE_LTO=OFF`.
 
-## Testing
+### Testing
 
 ```sh
 ctest --test-dir build --output-on-failure                           # all suites (chain + one per model)
@@ -85,7 +93,7 @@ UMBER_UPDATE_GOLDEN=1 build/plugins/umber/tests/UmberTests "[golden]"   # re-rec
 build/plugins/umber/tools/UmberCalibrate_artefacts/Release/UmberCalibrate --jobs 2 plugins/umber/src/dsp/chain/AutoGainTables.h   # regenerate Auto gain tables
 ```
 
-## References
+### References
 
 Every circuit model is our own implementation, built on published research. Each model's
 `NOTES.md` says which parts come from where.

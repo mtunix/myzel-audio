@@ -91,7 +91,7 @@ frozen hash and word rules: `src/dsp/common/NOTES.md`.
 
 ## Building
 
-From the repository root (`../..`), see the root README for dependencies.
+From the repository root (`../..`); dependencies: [DEVELOPMENT.md](../../DEVELOPMENT.md).
 `-DMYZEL_PLUGINS=inkcap` builds only Inkcap:
 
 ```sh

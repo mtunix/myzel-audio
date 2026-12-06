@@ -56,8 +56,8 @@ part that sticks out, with an optional second band for a harsh upper-mid edge. H
 | System | Formats | State |
 |---|---|---|
 | Linux x86_64 | VST3, CLAP, LV2, Standalone | built and tested in this repository; pluginval passes at strictness 10 on the VST3 and the LV2, clap-validator 0.4.1 on the CLAP (no failures; at most two warnings, *Known issues*). Needs glibc 2.38 and the GCC 13 C++ runtime or newer (Ubuntu 24.04, Fedora 39, Debian 13) |
-| Windows x64 | VST3, CLAP, Standalone | from CI, unsigned; pending the first CI run; not tried by hand |
-| macOS (Apple Silicon and Intel) | VST3, CLAP, AU, Standalone | from CI, unsigned; pending the first CI run; not tried by hand |
+| Windows x64 | VST3, CLAP, Standalone | built by CI, unsigned; tried by hand |
+| macOS (Apple Silicon and Intel) | VST3, CLAP, AU, Standalone | built by CI, unsigned; tried by hand |
 
 Mono or stereo in and out; the side-chain key mono or stereo. 44.1 to 192 kHz. Install with the
 Myzel Audio installer for your system ([Installing](https://github.com/mtunix/myzel-audio#installing)).
@@ -81,9 +81,6 @@ The manual's *Measured, not claimed* has the rest.
 
 - **Set by measurement, not yet by ear.** The defaults and the 25 factory presets come from the
   measurements; a listening pass is still to come. Trust your ears, and start from Learn.
-- **Not yet tried in a DAW by hand**, and not tried by hand on Windows or macOS. Nobody has looked
-  at the editor on Windows or macOS, which draw it with other renderers (Direct2D, CoreGraphics)
-  than Linux.
 - **The editor's CPU** on Linux reads higher on a CPU meter than its work costs: 9–12 % of a core at
   200 % on a loaded machine, about 20 % on a quiet one (one run of a pre-release build) where the
   power-saving governor slows the core under 1 GHz. These were taken on a virtual X display (Xvfb),

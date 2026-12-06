@@ -7,12 +7,15 @@ voice. One job, measured against the task, and bit-identical to its input when i
 
 ![Halite](docs/screenshots/01-default-dark.png)
 
-Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS from CI, unsigned).
-Licence: AGPLv3. Sibling of [Umber](../umber), [Cerulean](../cerulean), [Mulberry](../mulberry)
-and [Viridian](../viridian).
+**[Download](https://github.com/mtunix/myzel-audio/releases/latest)** · **[Manual](docs/MANUAL.md)** ·
+[How to install](../../README.md#installing) · [All Myzel Audio plugins](../../README.md)
 
-**How to use it:** see the [manual](docs/MANUAL.md). What is in this version and what is not yet
-verified: [release notes](docs/RELEASE_NOTES.md).
+Free and open source (AGPLv3). VST3, CLAP and Standalone on Linux, macOS and Windows, plus LV2 on
+Linux and AU on macOS, from one installer per system that holds every Myzel Audio plugin. Tested in
+Reaper, Cubase and Logic Pro. In beta until 1.0: presets and saved sessions may change between
+releases.
+
+What is in this version and what is not yet verified: [release notes](docs/RELEASE_NOTES.md).
 
 ## The shapes
 
@@ -46,7 +49,11 @@ The editor is one resizable view (from 720 × 420, no fixed aspect) in a dark an
 Timeline and a Cloud of every ess with its cut, a spectrum with draggable bands, meters, the events
 of the last minute and Learn's histogram (`src/ui/DESIGN.md`).
 
-## How it's built
+## For developers
+
+How it's built, building, testing and references. Setup for the whole repository: [DEVELOPMENT.md](../../DEVELOPMENT.md).
+
+### How it's built
 
 - **Idle is identity.** Every shape computes what to remove and subtracts it from the
   latency-aligned input; with nothing to remove the output is the delayed input bit for bit, in
@@ -71,19 +78,19 @@ of the last minute and Learn's histogram (`src/ui/DESIGN.md`).
 - **Golden-file regression tests** for every shape, detection and band, so refactors cannot change
   the sound silently.
 
-## Status
+### Status
 
-Version 0.1.0, Halite's first. Verified on Linux: every test suite (204 cases), the editor self-test,
-pluginval at strictness 10 on the VST3 and the LV2, clap-validator on the CLAP, the Standalone, the
-release tarball and its `install.sh`, the measurements above. Not yet verified: listening (the
-defaults and the 25 factory presets are set from measurements), a DAW by hand, Windows and macOS
-(no CI run has built Halite yet; nobody has looked at the editor there), a real desktop's window and
-high-refresh displays for the editor's CPU, a screen reader.
+Version 0.1.0, Halite's first, in the Myzel Audio installers. Verified on Linux: every test suite
+(204 cases), the editor self-test, pluginval at strictness 10 on the VST3 and the LV2, clap-validator
+on the CLAP, the Standalone, the release tarball and its `install.sh`, the measurements above.
+Verified by hand on Linux, Windows and macOS, in Reaper, Cubase and Logic Pro. Not yet verified:
+listening (the defaults and the 25 factory presets are set from measurements), the editor's CPU on a
+real desktop, on Windows and macOS and on high-refresh displays, a screen reader.
 Known issues: the manual's *Limits and known issues*.
 
-## Building
+### Building
 
-From the repository root (`../..`), see the root README for dependencies.
+From the repository root (`../..`); dependencies: [DEVELOPMENT.md](../../DEVELOPMENT.md).
 `-DMYZEL_PLUGINS=halite` builds only Halite:
 
 ```sh
@@ -94,7 +101,7 @@ cmake --build build
 Plugins land in `build/plugins/halite/Halite_artefacts/Release/{VST3,CLAP,LV2,Standalone}`.
 `tools/package.sh halite build` builds a release tarball in `dist/` with an `install.sh`.
 
-## Testing
+### Testing
 
 ```sh
 ctest --test-dir build/plugins/halite --output-on-failure        # every Halite suite
@@ -148,7 +155,7 @@ HALITE_TIMING_ONLY=1 xvfb-run -a -s "-screen 0 2560x1600x24" build/plugins/halit
 `docs/screenshots` keeps a small set of the snapshot tool's scenes at 1×; they show its synthetic
 voice, not a recording.
 
-### Golden renders
+#### Golden renders
 
 `tests/golden/<shape>-<detection>-<band>.f32` hold one second (two half-second windows, float32,
 48 kHz mono) of the chain's output over two committed excerpts back to back, for every Shape,
@@ -164,7 +171,7 @@ HALITE_UPDATE_GOLDEN=1 build/plugins/halite/tests/HaliteTests_reduction "[golden
 build/plugins/halite/tests/HaliteTests_reduction "Golden: what each*"    # what each configuration removes, per 0.5 s
 ```
 
-## Measuring
+### Measuring
 
 `HaliteMeasure` runs the plugin's own detector over the labelled corpora and prints the detection
 gates (definitions and how the numbers were chosen: `src/dsp/detector/NOTES.md`, *Measured (M1)*,
@@ -222,7 +229,7 @@ build/plugins/halite/tools/HaliteMeasure --reduction --data vctk,vocalset --stre
 build/plugins/halite/tools/HaliteMeasure --reduction --data committed --shapes split,wide --set latency=live
 ```
 
-## References
+### References
 
 The detector, the shapes and the measurements are our own implementation, built on published
 research. `src/dsp/detector/NOTES.md` says what each source gives and how far it was read.

@@ -27,7 +27,7 @@ struct DetectorSettings
     float thresholdAbsDb = -16.0f;              // Absolute (Allround), dBFS RMS
     float rangeDb = 8.0f;
     float detectLowHz = 4500.0f, detectHighHz = 12000.0f;   // either order: the detector sorts them
-    float focus = 0.7f;                         // 0 … 1
+    float focus = 0.5f;                         // 0 … 1
     bool speedAuto = true;
     float releaseMs = 20.0f;                    // with speedAuto off
     float lookaheadMs = 5.0f;                   // Normal latency only

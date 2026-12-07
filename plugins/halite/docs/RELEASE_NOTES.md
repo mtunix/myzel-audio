@@ -8,6 +8,9 @@
 - **Vowel Guard** is the new name of the control that keeps bright vowels and sung notes from being
   cut (Focus in 0.1.0). Only the name and its help changed: presets and sessions load as before, and
   automation stays on the same parameter.
+- **Vowel Guard starts at 50 %** (70 % in 0.1.0), so a new instance catches more esses, "sch" and
+  "sh" among them, and leaves a little less room for bright vowels and sung notes. Sessions and your
+  own presets keep the value they were saved with. The Choir and Backing stack presets stay at 70 %.
 - **Solo buttons:** an **S** in each band pill plays what that band's detector hears (Listen › Ess
   trigger or Harsh trigger); a second click returns to Output.
 - **Reset the events sidebar:** a click on its totals (or the host's transport starting) clears the

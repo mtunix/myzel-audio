@@ -504,7 +504,10 @@ TEST_CASE ("Detector: an ess after a stop's burst is caught at once, a marginal 
     // 2.5 … 12 kHz (an affricate, or an /s/ after a stop), then the vowel again. The burst lifts
     // the body's averaged level by far more than 10 dB, so the jump's hold covers the frication's
     // first 20 ms; it asks the ess for jumpHoldDb × Focus more, not for the whole noise range. The
-    // clear frication reads about 11 dB over the threshold, the marginal one about 5 dB.
+    // clear frication reads about 11 dB over the threshold, the marginal one about 5 dB, under the
+    // hold's 7 dB at Focus 70 %.
+    auto settings = voiceSettings();
+    settings.focus = 0.7f;
     for (const auto sampleRate : { 44100.0, 48000.0, 96000.0 })
     {
         const auto n = samplesFor (1.0, sampleRate);
@@ -519,7 +522,7 @@ TEST_CASE ("Detector: an ess after a stop's burst is caught at once, a marginal 
             auto tuning = dsp::DetectorTuning {};
             tuning.jumpHoldDb = jumpHoldDb;
             const auto* in = x.data();
-            const auto r = dsp::probe::run (&in, 1, n, sampleRate, voiceSettings(), nullptr, 0, { 512 }, tuning);
+            const auto r = dsp::probe::run (&in, 1, n, sampleRate, settings, nullptr, 0, { 512 }, tuning);
 
             // In ms after the frication starts: the end of the jump's hold and the first decision.
             const auto ms = [&] (int hop) { return 1000.0 * ((hop + 1) * Detector::hopSize - frication) / sampleRate; };

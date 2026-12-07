@@ -61,7 +61,7 @@ namespace params
     inline constexpr float detectMaxHz            = 20000.0f;
     inline constexpr float detectLowDefaultHz     = 4500.0f;
     inline constexpr float detectHighDefaultHz    = 12000.0f;
-    inline constexpr float focusDefault           = 70.0f;    // %
+    inline constexpr float focusDefault           = 50.0f;    // %
     inline constexpr float releaseMinMs           = 5.0f;
     inline constexpr float releaseMaxMs           = 200.0f;
     inline constexpr float releaseDefaultMs       = 20.0f;    // used only with Speed Auto off

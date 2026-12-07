@@ -195,7 +195,7 @@ the selected band, the sidebar, the Advanced row and both zooms.
 | **Threshold** (Allround) | −60 … 0 dBFS | −16.0 dBFS | The level the sibilance band may reach before it is cut |
 | **Range** | 0 … 24 dB | 8 dB | The deepest cut: an ess comes down to the threshold, never further than this |
 | **Detect Low**, **High** | 1.5 … 20 kHz | 4.5 kHz, 12 kHz | The sibilance band. Low also sets where the voice's body is measured: from 120 Hz up to half of Detect Low, at most about 2 kHz |
-| **Vowel Guard** | 0 … 100 % | 70 % | Higher: bright vowels and sung notes are left alone; lower: every bright sound counts as an ess (Voice only). 0 compares the band with the voice and nothing else |
+| **Vowel Guard** | 0 … 100 % | 50 % | Higher: bright vowels and sung notes are left alone; lower: every bright sound counts as an ess (Voice only). 0 compares the band with the voice and nothing else |
 | **Shape** | Split, Spectral, Wide | Split | How an ess is cut (*The three shapes*) |
 | **Detection** | Voice, Allround | Voice | What the threshold is measured against |
 | **Learn** | button | | Listens 8 s, then sets Threshold (and Harsh Threshold with Harsh on) |
@@ -374,8 +374,8 @@ source around −18 dBFS RMS; on a louder or quieter one, move Threshold by the 
 | Vocals | Lead female | Detect 5.5 … 14 kHz | higher sibilant peaks, more energy above 11 kHz |
 | | Lead male | Detect 4 … 11 kHz | lower sibilant peaks |
 | | Rap | Spectral, Threshold −18, Range 10, release 15 ms | dense syllables: a short release never holds a cut into the next vowel |
-| | Choir | Spectral, Threshold −19, Range 6, Detect 5 … 13 kHz, release 40 ms | many voices' smeared esses: only what sticks out, released smoothly |
-| | Backing stack | Threshold −21, Range 12, release 30 ms | tucks the stack's esses under the lead's |
+| | Choir | Spectral, Threshold −19, Range 6, Detect 5 … 13 kHz, Vowel Guard 70, release 40 ms | many voices' smeared esses: only what sticks out, released smoothly, sung notes left alone |
+| | Backing stack | Threshold −21, Range 12, Vowel Guard 70, release 30 ms | tucks the stack's esses under the lead's, sung notes left alone |
 | | Whisper | Spectral, Threshold −15, Range 4, Vowel Guard 85 | a whisper is noise throughout: a light touch so it never lisps (not measured on whispers) |
 | | Bright pop | Spectral, Threshold −19, Range 10, Detect 5 … 16 kHz, Vowel Guard 80 | airy vocals, bright vowels left alone |
 | | Harsh lead | Harsh on, Harsh Threshold −11, Harsh Range 5 | the Harsh band a little firmer than its default |
@@ -418,8 +418,8 @@ is one undo step; press it again to start over.
 
 - **Lead vocal:** Init, Learn, then listen to Removed. Esses still poking out: Threshold down
   2–3 dB, or Range up. A lisp: Threshold up, Range down, or try Spectral.
-- **Bright or airy vocals:** Spectral keeps the air; raise Vowel Guard to 80 % if bright vowels
-  get touched (watch for cuts with no ess in the Timeline).
+- **Bright or airy vocals:** Spectral keeps the air; raise Vowel Guard to 70–80 % if bright vowels
+  or sung notes get touched (watch for cuts with no ess in the Timeline).
 - **Rap and fast speech:** a fixed release of 15–20 ms (Rap preset).
 - **Podcast and voice-over:** Key HPF at 80 Hz keeps plosives out of the detector.
 - **A harsh, pushed voice:** turn Harsh on, press Learn, listen to Harsh removed.

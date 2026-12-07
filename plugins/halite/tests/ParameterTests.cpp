@@ -66,7 +66,7 @@ namespace
         { params::range,             0.0f,     24.0f,    8.0f,     "dB"   },
         { params::detectLow,         1500.0f,  20000.0f, 4500.0f,  "Hz"   },
         { params::detectHigh,        1500.0f,  20000.0f, 12000.0f, "Hz"   },
-        { params::focus,             0.0f,     100.0f,   70.0f,    "%"    },
+        { params::focus,             0.0f,     100.0f,   50.0f,    "%"    },
         { params::release,           5.0f,     200.0f,   20.0f,    "ms"   },
         { params::lookahead,         0.0f,     10.0f,    5.0f,     "ms"   },
         { params::keyHpf,            20.0f,    2000.0f,  20.0f,    "Hz"   },

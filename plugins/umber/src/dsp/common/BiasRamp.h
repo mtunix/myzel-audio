@@ -1,5 +1,7 @@
 #pragma once
 
+#include "common/dsp/FloatCompare.h"
+
 namespace umber::dsp
 {
 
@@ -15,7 +17,7 @@ struct BiasRamp
 
     void setTarget (double newTarget, int length = 64) noexcept
     {
-        if (newTarget == target)
+        if (myzel::dsp::isExactly (newTarget, target))
             return;
 
         target = newTarget;

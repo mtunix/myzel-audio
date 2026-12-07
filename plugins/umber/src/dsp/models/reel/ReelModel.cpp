@@ -1,6 +1,8 @@
 #include "dsp/models/reel/ReelModel.h"
 #include "dsp/models/reel/ReelRecordAmp.h"
 
+#include "common/dsp/FloatCompare.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -63,7 +65,7 @@ void ReelModel::applyBiasVolts (double volts) noexcept
     // The grid sits `volts` away from its nominal DC. The coupling cap Cc holds the new
     // quiescent plate voltage, so only the swing around it reaches the next stage.
     biasVolts = volts;
-    biasPlateOffset = volts != 0.0 ? amp->process (volts) : 0.0;
+    biasPlateOffset = ! myzel::dsp::isExactly (volts, 0.0) ? amp->process (volts) : 0.0;
 }
 
 void ReelModel::process (float* samples, int numSamples) noexcept
@@ -75,7 +77,7 @@ void ReelModel::process (float* samples, int numSamples) noexcept
         if (bias.isMoving())
             applyBiasVolts (bias.next());
 
-        const bool biased = biasVolts != 0.0;
+        const bool biased = ! myzel::dsp::isExactly (biasVolts, 0.0);
 
         // record amp (inverting stage -> flip back), interstage coupling cap
         const auto vin = inputVolts * (double) samples[i];

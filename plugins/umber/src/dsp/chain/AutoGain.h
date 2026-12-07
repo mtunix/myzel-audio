@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/dsp/FloatCompare.h"
 #include "plugin/Parameters.h"
 
 #include <algorithm>
@@ -81,7 +82,7 @@ struct AutoGain
         const float frac = pos - (float) i;
         const auto a = tableLookup (tables[(size_t) i], driveDb);
 
-        if (frac == 0.0f)
+        if (myzel::dsp::isExactly (frac, 0.0f))
             return a;
 
         return a + frac * (tableLookup (tables[(size_t) i + 1], driveDb) - a);
@@ -94,7 +95,7 @@ struct AutoGain
         const float frac = pos - (float) i;
         const auto a = tableLookup (tables[(size_t) i], driveDb, bias);
 
-        if (frac == 0.0f)
+        if (myzel::dsp::isExactly (frac, 0.0f))
             return a;
 
         return a + frac * (tableLookup (tables[(size_t) i + 1], driveDb, bias) - a);

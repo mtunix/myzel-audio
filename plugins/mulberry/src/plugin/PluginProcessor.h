@@ -154,7 +154,7 @@ public:
     notes::Folded resolveTime (int line, double bpm) const noexcept;
 
     /** Bumped whenever the saved-state format changes, so old sessions can be migrated. */
-    static constexpr int stateVersion = 1;
+    static constexpr int stateVersion = 2;     // 2: Drive 0 .. 10 (was dB)
 
 private:
     struct Program

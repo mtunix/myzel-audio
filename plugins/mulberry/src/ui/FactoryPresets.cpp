@@ -28,7 +28,7 @@ namespace
         { .name = "Send Echo", .category = "Utility", .note = n1_8D, .feedback = 40.0f, .mix = 100.0f, .wetOnly = true },
 
         // Slapback
-        { .name = "Sun Slap", .category = "Slapback", .sync = false, .time = 110.0f, .feedback = 8.0f, .drive = 4.0f,
+        { .name = "Sun Slap", .category = "Slapback", .sync = false, .time = 110.0f, .feedback = 8.0f, .drive = 2.4f,
           .highCut = 8000.0f, .paramA = ips15, .mix = 30.0f },
         { .name = "Rockabilly Loop", .category = "Slapback", .machine = loop, .sync = false, .time = 95.0f, .feedback = 15.0f,
           .paramA = heads1, .paramB = 30.0f, .mix = 35.0f },
@@ -45,7 +45,7 @@ namespace
           .paramB = 40.0f, .mix = 35.0f },
         { .name = "Worn Loop", .category = "Tape Echoes", .machine = loop, .note = n1_8D, .feedback = 50.0f, .wobble = 75.0f,
           .highCut = 6000.0f, .paramA = heads1, .paramB = 85.0f, .mix = 35.0f, .noise = 40.0f },
-        { .name = "Hot Tape", .category = "Tape Echoes", .note = n1_4, .feedback = 50.0f, .drive = 12.0f, .paramA = ips7,
+        { .name = "Hot Tape", .category = "Tape Echoes", .note = n1_4, .feedback = 50.0f, .drive = 4.3f, .paramA = ips7,
           .paramB = 35.0f, .mix = 32.0f, .output = -2.0f },
         { .name = "Dual Reels", .category = "Tape Echoes", .mode = dual, .note = n1_8D, .feedback = 40.0f, .paramA = ips15,
           .noteRight = n1_4, .mix = 32.0f, .output = -1.0f, .crossFeed = 20.0f },
@@ -71,7 +71,7 @@ namespace
         { .name = "Rack 12-Bit", .category = "Digital & Lo-Fi", .machine = rack, .note = n1_8D, .feedback = 40.0f, .paramA = bits12,
           .paramB = 40.0f, .mix = 32.0f },
         { .name = "8-Bit Dust", .category = "Digital & Lo-Fi", .machine = rack, .sync = false, .time = 250.0f, .feedback = 55.0f,
-          .drive = 6.0f, .paramA = bits8, .paramB = 0.0f, .mix = 35.0f, .output = -2.0f },
+          .drive = 2.9f, .paramA = bits8, .paramB = 0.0f, .mix = 35.0f, .output = -2.0f },
         { .name = "Clean Ping-Pong", .category = "Digital & Lo-Fi", .machine = clean, .mode = pingPong, .note = n1_8D, .feedback = 45.0f,
           .paramB = 0.0f, .mix = 30.0f },
         { .name = "Backwards", .category = "Digital & Lo-Fi", .machine = clean, .note = n1_2, .feedback = 40.0f, .highCut = 9000.0f,
@@ -104,9 +104,9 @@ namespace
           .paramA = drum134, .paramB = 20.0f, .mix = 30.0f },
 
         // Dub & Runaway
-        { .name = "Dub Loop", .category = "Dub & Runaway", .machine = loop, .note = n1_8D, .feedback = 92.0f, .drive = 6.0f,
+        { .name = "Dub Loop", .category = "Dub & Runaway", .machine = loop, .note = n1_8D, .feedback = 92.0f, .drive = 2.9f,
           .lowCut = 150.0f, .highCut = 3500.0f, .paramA = heads12, .paramB = 50.0f, .mix = 40.0f },
-        { .name = "Runaway Reel", .category = "Dub & Runaway", .note = n1_8D, .feedback = 105.0f, .drive = 6.0f, .lowCut = 200.0f,
+        { .name = "Runaway Reel", .category = "Dub & Runaway", .note = n1_8D, .feedback = 105.0f, .drive = 2.9f, .lowCut = 200.0f,
           .highCut = 4000.0f, .paramA = ips15, .mix = 38.0f },
         { .name = "Bucket Runaway", .category = "Dub & Runaway", .machine = bucket, .note = n1_4, .feedback = 108.0f, .highCut = 3000.0f,
           .paramA = chip2k, .paramB = 60.0f, .mix = 38.0f },
@@ -143,7 +143,7 @@ myzel::plugin::PresetFormat presetFormat()
     myzel::plugin::PresetFormat format;
     format.pluginName = "Mulberry";
     format.presetType = "MulberryPreset";
-    format.version = 1;
+    format.version = 2;     // 2: Drive 0 .. 10 (was dB); presets saved before keep their numbers
     format.parameterIds = params::soundParameterIds();
     format.lockableIds = { params::mix, params::wetOnly };
 

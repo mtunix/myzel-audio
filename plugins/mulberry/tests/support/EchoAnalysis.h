@@ -126,6 +126,41 @@ inline std::vector<float> pinkNoise (size_t n, uint32_t seed)
     return out;
 }
 
+/**
+    The Drive make-up's snare-like hit (PLAN.md, Drive stage): 150 ms of seeded white noise
+    decaying with a 40 ms time constant, peaking at -6 dBFS, the same in both channels.
+*/
+inline Stereo snareHit (double fs, size_t total)
+{
+    auto s = Stereo::silence (total, fs);
+    const auto n = std::min (total, (size_t) (0.15 * fs));
+    uint32_t state = 20261207u;
+    double highest = 0.0;
+    std::vector<double> raw (n);
+    for (size_t i = 0; i < n; ++i)
+    {
+        state ^= state << 13; state ^= state >> 17; state ^= state << 5;
+        raw[i] = ((double) state / 4294967296.0 * 2.0 - 1.0) * std::exp (-(double) i / (0.040 * fs));
+        highest = std::max (highest, std::abs (raw[i]));
+    }
+    for (size_t i = 0; i < n; ++i)
+        s.left[i] = s.right[i] = (float) (raw[i] / highest * fromDb (-6.0));
+    return s;
+}
+
+/** Pink noise at -18 dBFS RMS (the level Umber's Auto gain and the Drive make-up hold), both channels alike. */
+inline Stereo pinkProgramme (double fs, double seconds, uint32_t seed = 3u)
+{
+    auto x = pinkNoise ((size_t) (seconds * fs), seed);
+    double sum = 0.0;
+    for (const auto v : x)
+        sum += (double) v * v;
+    const auto g = fromDb (-18.0) / std::sqrt (sum / (double) std::max<size_t> (x.size(), 1));
+    for (auto& v : x)
+        v = (float) (v * g);
+    return { x, x, fs };
+}
+
 inline double rms (const std::vector<float>& x, size_t from = 0, size_t to = SIZE_MAX)
 {
     to = std::min (to, x.size());

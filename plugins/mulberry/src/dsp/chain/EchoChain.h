@@ -2,6 +2,7 @@
 
 #include "dsp/MachineInfo.h"
 #include "dsp/common/HoldLooper.h"
+#include "dsp/drive/DriveStage.h"
 #include "dsp/machines/Machine.h"
 
 #include <array>
@@ -16,7 +17,8 @@ struct ChainSettings
     mulberry::Machine machine = mulberry::Machine::reel;
     std::array<float, 2> timeMs { 375.0f, 375.0f };     // per line, resolved and folded
     float feedback = 0.35f;         // 0 .. 1.2
-    float driveDb = 0.0f;
+    float drive = 0.0f;             // the knob, 0 .. 10
+    int driveCircuit = -1;          // < 0: the machine's (drive::circuitFor); otherwise a drive::Circuit
     float wobble = 0.5f;
     float wobbleRate = 1.0f;
     float wobbleShape = 0.5f;
@@ -58,8 +60,9 @@ struct ChainMeters
 /**
     The whole signal path around the machines:
 
-    in -> drive -> duck detector (dry) -> TapPlan input routing -> [ slot: machine + loop ] -> Hold
-       -> make-up (1 / drive) -> duck -> pedal-law mix -> output -> bypass (trails) -> out
+    in -> duck detector (dry)
+    in -> Drive stage -> TapPlan input routing -> [ slot: machine + loop ] -> Hold -> duck
+       -> pedal-law mix -> output -> bypass (trails) -> out
 
     Two slots, allocated in prepare(), each with its delay memory and one instance of every
     machine. Changing machine or loading a preset moves the input to the other slot; the old one
@@ -67,7 +70,8 @@ struct ChainMeters
     Routing changes (mode, steps, groove, feel, heads) crossfade between the old and the new tap
     plan in 20 ms; weight-only changes (width, cross-feed, step levels) ramp.
 
-    Latency is zero. Stereo in / stereo out; the processor duplicates a mono input.
+    Latency is zero: the Drive stage's fixed delay comes off every output head (compiledPlan),
+    so the echoes land on Time. Stereo in / stereo out; the processor duplicates a mono input.
 */
 class EchoChain
 {
@@ -126,6 +130,7 @@ private:
     void buildReads (Slot& slot, int n) noexcept;
     void processSubBlock (float* left, float* right, int n, const ChainSettings& s, bool monoInput) noexcept;
     TapPlanInput planInputFor (const ChainSettings& s, bool monoInput) const noexcept;
+    TapPlan compiledPlan (const TapPlanInput& input) const noexcept;
     MachineSettings machineSettingsFor (const ChainSettings& s, const TapPlan& plan, const LoopContext& loop) const noexcept;
     double holdLengthSamples (const Slot& slot, int channel) const noexcept;
 
@@ -138,9 +143,10 @@ private:
     uint64_t ringCounter = 0;
 
     HoldLooper holdLooper;
+    drive::DriveStage driveStage;
     myzel::dsp::EnvelopeFollower duckDetector;
     float duckReductionDb = 0.0f;
-    myzel::dsp::Smoother driveGain, makeUpGain, dryGain, wetGain, outGain, duckEnable;
+    myzel::dsp::Smoother dryGain, wetGain, outGain, duckEnable;
     float bypassRamp = 1.0f, bypassStep = 0.0f;
     bool bypassResetDone = false;
 

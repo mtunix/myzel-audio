@@ -124,7 +124,7 @@ void drumSwell (MulberryProcessor& p)
 void runaway (MulberryProcessor& p)
 {
     setParam (p, params::feedback, 108.0f);
-    setParam (p, params::drive, 6.0f);
+    setParam (p, params::drive, 2.9f);
     setParam (p, params::lowCut, 180.0f);
     setParam (p, params::highCut, 4000.0f);
 }

@@ -217,7 +217,7 @@ void MainPanel::buildControls()
     }
     {
         auto s = smallKnob ("DRIVE");
-        s.marks = { { 0.0f, minus() + "12", true }, { norm (controller.parameter (params::drive), 0.0f), "0", false }, { 1.0f, "+24", true } };
+        s.marks = { { 0.0f, "0", true }, { 0.5f, "5", false }, { 1.0f, "10", true } };
         defs.push_back ({ &controller.parameter (params::drive), layout::driveCentre(), s, tips::drive() });
     }
     {

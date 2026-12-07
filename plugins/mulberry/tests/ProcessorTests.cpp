@@ -116,6 +116,41 @@ TEST_CASE ("Processor: a session keeps the Duck Amount it was saved with", "[pro
     CHECK (std::abs (restored.readSettings (120.0).duckAmountDb - 12.0f) < 1.0e-3f);
 }
 
+TEST_CASE ("Processor: a session saved with Drive in dB loads on the 0 .. 10 knob", "[processor][state]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    MulberryProcessor saved;
+    juce::MemoryBlock current;
+    saved.getStateInformation (current);
+
+    // A version 1 session: Drive +6 dB, A/B slots at -12 dB and +24 dB.
+    auto xml = juce::AudioProcessor::getXmlFromBinary (current.getData(), (int) current.getSize());
+    REQUIRE (xml != nullptr);
+    auto tree = juce::ValueTree::fromXml (*xml);
+    tree.setProperty ("stateVersion", 1, nullptr);
+    tree.getChildWithProperty ("id", params::drive).setProperty ("value", 6.0, nullptr);
+    auto ui = tree.getOrCreateChildWithName ("UI", nullptr);
+    ui.getOrCreateChildWithName ("SlotA", nullptr).setProperty (params::drive, -12.0, nullptr);
+    ui.getOrCreateChildWithName ("SlotB", nullptr).setProperty (params::drive, 24.0, nullptr);
+    juce::MemoryBlock legacy;
+    juce::AudioProcessor::copyXmlToBinary (*tree.createXml(), legacy);
+
+    MulberryProcessor restored;
+    restored.setStateInformation (legacy.getData(), (int) legacy.getSize());
+    CHECK (std::abs (restored.readSettings (120.0).drive - 12.0f / 4.2f) < 1.0e-2f);
+    const auto slots = restored.getState().state.getChildWithName ("UI");
+    CHECK (std::abs ((float) (double) slots.getChildWithName ("SlotA").getProperty (params::drive) - 0.0f) < 1.0e-6f);
+    CHECK (std::abs ((float) (double) slots.getChildWithName ("SlotB").getProperty (params::drive) - 30.0f / 4.2f) < 1.0e-5f);
+
+    // A current session is not converted again.
+    setParam (saved, params::drive, 2.9f);
+    juce::MemoryBlock fresh;
+    saved.getStateInformation (fresh);
+    MulberryProcessor again;
+    again.setStateInformation (fresh.getData(), (int) fresh.getSize());
+    CHECK (std::abs (again.readSettings (120.0).drive - 2.9f) < 1.0e-2f);
+}
+
 TEST_CASE ("Processor: tail follows Time and Feedback, infinite above 100 % and while held", "[processor]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;

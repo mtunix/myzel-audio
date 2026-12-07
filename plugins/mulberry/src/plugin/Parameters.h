@@ -59,8 +59,7 @@ namespace params
 
     inline constexpr int versionHint = 1;
 
-    inline constexpr float driveMinDb       = -12.0f;
-    inline constexpr float driveMaxDb       = 24.0f;
+    inline constexpr float driveMax         = 10.0f;      // 0 .. 10, Umber's taper (dsp/drive/DriveFit.h)
     inline constexpr float lowCutOffHz      = 20.0f;      // minimum position means "Off"
     inline constexpr float lowCutMaxHz      = 1000.0f;
     inline constexpr float highCutMinHz     = 1000.0f;

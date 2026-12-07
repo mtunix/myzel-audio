@@ -66,6 +66,7 @@ sibling's sound (its golden files stay bit-identical).
 | `TransformerStage` | an audio transformer as a WDF with the nonlinear core at its root (validated in Umber's `models/desk/NOTES.md`) | Umber (Desk); Viridian (planned) |
 | `LineAmp` | op-amp line stage: soft rail clip in the loop (exact, tabulated), slew limit, input offset | Umber (Desk) |
 | `OpAmpClip` | an IC op-amp stage: LineAmp's loop at the chip's loop gain (exact, tabulated in units of the swing); at 4x the caller's rate, on a linear-phase path that runs only near the rails (the output the same to the bit), the input as an interpolating cubic spline, the rails' clip and the slew limit solved exactly on each segment and integrated under a cubic B-spline, the loop's knee under a triangle, the loop's smooth residue under a triangle near the rails (antiderivative antialiasing); `OpAmpClipLanes<2>` runs two channels in one loop, each the same to the bit as alone | Viridian (Console) |
+| `Loudness` | ITU-R BS.1770-4 K-weighted mean-square loudness at 48 kHz, offline only (calibration tools and tests) | Umber (Auto gain tables), Mulberry (Drive make-up tables) |
 | `FloatCompare` | `isExactly`: an exact comparison where one is meant (a value that did not move, an exact nominal point), without `-Wfloat-equal` | the solvers above |
 
 The circuit stages take every component value from the caller (`ClassAComponents`,

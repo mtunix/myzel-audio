@@ -11,6 +11,7 @@ namespace
     {
         gates::GateOptions o;
         o.flutterTarget = 0.05;
+        o.trailRiseDb = 1.0;            // a Pattern trail rises 0.75 dB at the nominal record level (PLAN.md, Deviations 37)
         return o;
     }
 

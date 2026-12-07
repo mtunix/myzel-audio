@@ -2,7 +2,7 @@
     Every factory preset: valid values, and a sane result on real-ish programme material.
 */
 
-#include "dsp/chain/Loudness.h"
+#include "common/dsp/Loudness.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/FactoryPresets.h"
 
@@ -64,7 +64,7 @@ TEST_CASE ("Factory presets are valid and sound sane", "[presets]")
         std::vector<float> mono ((size_t) b.getNumSamples());
         for (int i = 0; i < b.getNumSamples(); ++i)
             mono[(size_t) i] = 0.5f * (b.getSample (0, i) + b.getSample (1, i));
-        return dsp::KWeightedLoudness::measureDb (mono, skip);
+        return myzel::dsp::KWeightedLoudness::measureDb (mono, skip);
     };
     const auto inputDb = loudness (input);
 

@@ -130,18 +130,19 @@ void BucketMachine::process (LoopContext& loop, const std::array<ReadList, 2>& r
     const auto rate = wobbleHz * std::clamp (s.wobbleRate, 0.1f, 8.0f);
     const auto depth = (double) (scale * wobbleDeviation);
     const auto glide = 1.0 - std::exp (-(double) n / (clockGlideMs * 0.001 * fs));
+    const auto lead = s.outputLeadSamples / fs;
 
     std::array<double, 2> modulation {};
     std::array<double, 2> clockFrom {}, clockRatio {};
     for (size_t l = 0; l < 2; ++l)
     {
         auto& line = lines[l];
-        const auto target = clockFor ((double) std::clamp (s.timeMs[l], maps::minTimeMs, maps::maxTimeMs) * 0.001, stages);
+        const auto target = clockFor ((double) std::clamp (s.timeMs[l], maps::minTimeMs, maps::maxTimeMs) * 0.001 - lead, stages);
         clockFrom[l] = snapNext ? target : line.clock;
         line.clock = snapNext ? target : line.clock * std::pow (target / line.clock, glide);
         clockRatio[l] = std::pow (line.clock / clockFrom[l], 1.0 / n);
         // Below the chip's shortest time the clock is capped and fewer stages are used.
-        line.timeMs = line.clock < maxClock * 0.999 ? (float) (((double) stages * 0.5 / line.clock + filterDelay) * 1000.0)
+        line.timeMs = line.clock < maxClock * 0.999 ? (float) (((double) stages * 0.5 / line.clock + filterDelay + lead) * 1000.0)
                                                     : std::clamp (s.timeMs[l], maps::minTimeMs, maps::maxTimeMs);
         line.lfoPhase += (double) rate * n / fs;
         line.lfoPhase -= std::floor (line.lfoPhase);
@@ -166,8 +167,11 @@ void BucketMachine::process (LoopContext& loop, const std::array<ReadList, 2>& r
     for (size_t l = 0; l < 2; ++l)
     {
         const auto timeS = (double) std::clamp (s.timeMs[l], maps::minTimeMs, maps::maxTimeMs) * 0.001;
-        const auto targetClock = clockFor (timeS, stages);
+        const auto targetClock = clockFor (timeS - lead, stages);
         const auto chain = (timeS - filterDelay) * targetClock;     // buckets for one Time
+        // The clock runs for Time less the Drive stage's lead, so the output taps stay at fixed
+        // stages through a Time change; the feedback taps take the lead back (machines/bucket/NOTES.md).
+        const auto outputChain = (timeS - lead - filterDelay) * targetClock;
 
         // The image excess follows the clock as it glides (recomputed when it has moved 0.5 %).
         auto& line = lines[l];
@@ -183,7 +187,10 @@ void BucketMachine::process (LoopContext& loop, const std::array<ReadList, 2>& r
             auto offset = (double) e.read.offsetMs * 0.001;
             if (e.feedback)
                 offset += s.feedbackOffsetSamples / fs;
-            const auto k = std::clamp ((int) std::lround ((double) e.read.fraction * chain + offset * targetClock), 1, maxBuckets - 2);
+            else
+                offset += lead;
+            const auto span = e.feedback ? chain : outputChain;
+            const auto k = std::clamp ((int) std::lround ((double) e.read.fraction * span + offset * targetClock), 1, maxBuckets - 2);
             taps[l][(size_t) i] = k;
             tapLoss[l][(size_t) i] = (float) (std::exp (-2.0 * k * stageLoss - (double) k / lines[l].clock / leakSeconds) / excess);
         }
@@ -314,7 +321,7 @@ double BucketMachine::predictedPassGain (double hz, const MachineSettings& s) co
     const auto stages = character::chipStages (s.paramA);
     const auto f = ModalFilter<modes>::butterworth (filterHz (stages));
     const auto timeS = (double) std::clamp (s.timeMs[0], maps::minTimeMs, maps::maxTimeMs) * 0.001;
-    const auto clock = clockFor (timeS, stages);
+    const auto clock = clockFor (timeS - s.outputLeadSamples / fs, stages);
     const auto x = std::numbers::pi * hz / clock;
     const auto hold = x > 1.0e-9 ? std::sin (x) / x : 1.0;
     const auto k = std::max (1.0, std::round ((timeS - filterDelay) * clock));

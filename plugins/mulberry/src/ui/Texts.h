@@ -54,8 +54,10 @@ namespace mulberry::ui::tips
     inline Tip feedback()       { return titled ("Feedback", "How many repeats you hear.")
                                          .withContext ("Above 100 %, in the RUN zone, the echoes keep growing until the machine distorts "
                                                        "and holds them there; below 100 % they die away."); }
-    inline Tip drive()          { return titled ("Drive", "How hot you record into the machine: more Drive, more saturation and colour. "
-                                                          "The echoes stay at the same volume."); }
+    inline Tip drive()          { return titled ("Drive", "Saturates the echoes in a circuit before the machine records them: 0 leaves them "
+                                                          "clean, 10 drives them hard. They keep their loudness.")
+                                         .withContext ("Each machine has its own circuit: a console on Clean, Rack and Reel, a transistor "
+                                                       "stage on Bucket and Loop, a valve on Oil Can and Drum."); }
     inline Tip wobble()         { return titled ("Wobble", "How unsteady the machine runs. 0 is perfect, the middle is a healthy machine, "
                                                            "the top is worn out."); }
     inline Tip diffuse()        { return titled ("Diffuse", "Blurs each repeat more than the last, until the trail turns into a wash."); }

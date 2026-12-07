@@ -23,6 +23,12 @@ namespace
     {
         return 1.0f - std::exp (-(float) n / std::max (1.0f, msToSamples (ms, fs)));
     }
+
+    drive::Circuit driveCircuitOf (const ChainSettings& s) noexcept
+    {
+        return s.driveCircuit >= 0 && s.driveCircuit < drive::numCircuits ? static_cast<drive::Circuit> (s.driveCircuit)
+                                                                           : drive::circuitFor (s.machine);
+    }
 }
 
 EchoChain::EchoChain()
@@ -37,6 +43,7 @@ EchoChain::~EchoChain() = default;
 void EchoChain::prepare (double sampleRate, int)
 {
     fs = sampleRate;
+    driveStage.prepare (sampleRate);
 
     for (auto& slot : slots)
     {
@@ -47,7 +54,7 @@ void EchoChain::prepare (double sampleRate, int)
     }
 
     holdLooper.prepare (sampleRate, 12.5);
-    for (auto* s : { &driveGain, &makeUpGain, &dryGain, &wetGain, &outGain, &duckEnable })
+    for (auto* s : { &dryGain, &wetGain, &outGain, &duckEnable })
         s->prepare (sampleRate, gainSmoothingMs);
 
     prepared = true;
@@ -61,6 +68,7 @@ void EchoChain::reset()
 
     activeSlot = -1;
     holdLooper.reset();
+    driveStage.reset();
     duckDetector.reset();
     duckReductionDb = 0.0f;
     bypassRamp = 1.0f;
@@ -100,6 +108,19 @@ TapPlanInput EchoChain::planInputFor (const ChainSettings& s, bool monoInput) co
     return in;
 }
 
+TapPlan EchoChain::compiledPlan (const TapPlanInput& input) const noexcept
+{
+    // The Drive stage delays the input to the loop: every output head reads that much earlier,
+    // and the feedback taps stay where they are, so the loop keeps its period.
+    auto plan = compileTapPlan (input);
+    const auto earlierMs = (float) (1000.0 * drive::DriveStage::latencySamples / fs);
+    for (auto& line : plan.lines)
+        for (int i = 0; i < line.numReads; ++i)
+            if (! line.reads[(size_t) i].isFeedback())
+                line.reads[(size_t) i].offsetMs -= earlierMs;
+    return plan;
+}
+
 MachineSettings EchoChain::machineSettingsFor (const ChainSettings& s, const TapPlan& plan, const LoopContext& loop) const noexcept
 {
     MachineSettings m;
@@ -112,6 +133,7 @@ MachineSettings EchoChain::machineSettingsFor (const ChainSettings& s, const Tap
     m.noise = s.noise;
     m.twoTransports = plan.twoTransports;
     m.feedbackOffsetSamples = -(double) loop.diffuserDelaySamples();
+    m.outputLeadSamples = (double) drive::DriveStage::latencySamples;
     m.gridValid = gridValid;
     m.gridPpq = gridPpq;
     m.gridBpm = gridBpm;
@@ -268,9 +290,7 @@ void EchoChain::process (float* left, float* right, int numSamples, const ChainS
         startSlot (slots[0], s);
 
         bypassRamp = s.bypass ? 0.0f : 1.0f;
-        const auto drive = dbToGain (std::clamp (s.driveDb, -24.0f, 36.0f));
-        driveGain.snap (drive);
-        makeUpGain.snap (1.0f / drive);
+        driveStage.snapTo (s.drive, driveCircuitOf (s));
         dryGain.snap (s.wetOnly ? 0.0f : maps::dryGain (s.mix));
         wetGain.snap (s.wetOnly ? 1.0f : maps::wetGain (s.mix));
         outGain.snap (dbToGain (s.outputDb));
@@ -367,14 +387,14 @@ void EchoChain::processSubBlock (float* left, float* right, int n, const ChainSe
         if (active.fresh)
         {
             active.planInput = input;
-            active.plan = active.previousPlan = compileTapPlan (input);
+            active.plan = active.previousPlan = compiledPlan (input);
             active.planFade = 1.0f;
             active.weightRamp = false;
         }
         else if (! (input == active.planInput) && active.planFade >= 1.0f)
         {
             active.previousPlan = active.plan;
-            active.plan = compileTapPlan (input);
+            active.plan = compiledPlan (input);
             active.planInput = input;
             active.weightRamp = active.plan.samePositions (active.previousPlan);
             active.planFade = 0.0f;
@@ -382,7 +402,6 @@ void EchoChain::processSubBlock (float* left, float* right, int n, const ChainSe
     }
 
     // Input stage (per sample) --------------------------------------------------------
-    const auto driveTarget = dbToGain (std::clamp (s.driveDb, -24.0f, 36.0f));
     duckDetector.setTimes (5.0f, 60.0f, fs);
     const auto duckAttack = 1.0f - std::exp (-1.0f / msToSamples (15.0f, fs));
     const auto duckRelease = 1.0f - std::exp (-1.0f / msToSamples (std::clamp (s.duckReleaseMs, 10.0f, 5000.0f), fs));
@@ -418,9 +437,17 @@ void EchoChain::processSubBlock (float* left, float* right, int n, const ChainSe
         bypassRamp = std::clamp (bypassRamp + bypassStep, 0.0f, 1.0f);
         bypassAt[(size_t) k] = bypassRamp;
 
-        const auto g = driveGain.next (driveTarget) * bypassRamp * easedInput (k);
-        inL[(size_t) k] = x * g;
-        inR[(size_t) k] = y * g;
+        inL[(size_t) k] = x;
+        inR[(size_t) k] = y;
+    }
+
+    // The stage sees the input as played; Bypass and Hold fade what it sends on.
+    driveStage.process (inL.data(), inR.data(), n, s.drive, driveCircuitOf (s));
+    for (int k = 0; k < n; ++k)
+    {
+        const auto g = bypassAt[(size_t) k] * easedInput (k);
+        inL[(size_t) k] *= g;
+        inR[(size_t) k] *= g;
         inputPeak = std::max (inputPeak, std::max (std::abs (inL[(size_t) k]), std::abs (inR[(size_t) k])));
     }
     active.inputGain = inputFrom + inputStep * (float) n;
@@ -551,7 +578,6 @@ void EchoChain::processSubBlock (float* left, float* right, int n, const ChainSe
     const auto dryTarget = s.wetOnly ? 0.0f : maps::dryGain (mix);
     const auto wetTarget = s.wetOnly ? 1.0f : maps::wetGain (mix);
     const auto outTarget = dbToGain (std::clamp (s.outputDb, -60.0f, 24.0f));
-    const auto makeUpTarget = 1.0f / driveTarget;
     const std::array<double, 2> holdLengths { holdLengthSamples (active, 0), holdLengthSamples (active, 1) };
     const auto holdDecay = std::clamp (s.feedback, 0.0f, 0.99f);
 
@@ -560,9 +586,8 @@ void EchoChain::processSubBlock (float* left, float* right, int n, const ChainSe
         auto wl = wetL[(size_t) k], wr = wetR[(size_t) k];
         holdLooper.process (wl, wr, s.hold && ! s.bypass, holdLengths, holdDecay);
 
-        const auto m = makeUpGain.next (makeUpTarget) * duckAt[(size_t) k];
-        wl *= m;
-        wr *= m;
+        wl *= duckAt[(size_t) k];
+        wr *= duckAt[(size_t) k];
 
         blockMeters.wetPeak = std::max (blockMeters.wetPeak, std::max (std::abs (wl), std::abs (wr)));
         wetSquares += (double) wl * wl + (double) wr * wr;

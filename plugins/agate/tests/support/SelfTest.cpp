@@ -2,7 +2,7 @@
 // spur and gain measures on synthetic sines, the seam metrics on a seamless and a broken loop, the
 // allocation and cycle counters. A gate is only as good as its measure.
 
-#include "support/Allocations.h"
+#include "common/testing/Allocations.h"
 #include "support/EngineRig.h"
 #include "support/MeasureKit.h"
 
@@ -122,7 +122,7 @@ namespace
         long counted = 0;
         static int* volatile sink = nullptr;
         {
-            const testing::CountAllocations count;
+            const myzel::testing::CountAllocations count;
             sink = new int (3);
             counted = count.count();
         }

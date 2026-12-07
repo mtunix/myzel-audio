@@ -301,22 +301,22 @@ TEST_CASE ("Queues: start and stop never block or allocate; a full pool takes ba
     auto& pool = rig.makePool (4);
 
     std::array<StreamRing*, 5> rings {};
-    setCountingAllocations (true);
+    myzel::testing::CountAllocations starting;
     for (auto& r : rings)
         r = rig.port->startStream (pool, *data, 0, 1);
-    setCountingAllocations (false);
-    CHECK (countedAllocations() == 0);
+    starting.stop();
+    CHECK (starting.count() == 0);
     CHECK (rings[3] != nullptr);
     CHECK (rings[4] == nullptr);
     CHECK_FALSE (rig.port->allRingsFree (pool));
 
     // A stopped ring the loader has not freed yet is taken back at once (no job holds it), as a new stream.
-    setCountingAllocations (true);
+    myzel::testing::CountAllocations takingBack;
     for (int i = 0; i < 4; ++i)
         rig.port->stopStream (*rings[(size_t) i]);
     const auto back = rig.port->startStream (pool, *data, 60000, -1);
-    setCountingAllocations (false);
-    CHECK (countedAllocations() == 0);
+    takingBack.stop();
+    CHECK (takingBack.count() == 0);
     REQUIRE (back != nullptr);
     CHECK (back->state.load() == StreamRing::State::active);
     CHECK (back->direction.load() == -1);
@@ -342,7 +342,7 @@ TEST_CASE ("Queues: start and stop never block or allocate; a full pool takes ba
     long started = 0, allocated = 0;
     for (int round = 0; round < 1000; ++round)
     {
-        setCountingAllocations (true);
+        myzel::testing::CountAllocations counter;
         for (int i = 0; i < 6; ++i)
             if (auto* r = rig.port->startStream (pool, *data, 0, 1); r != nullptr)
             {
@@ -350,8 +350,8 @@ TEST_CASE ("Queues: start and stop never block or allocate; a full pool takes ba
                 rig.port->restartStream (*r, 50000, -1);
                 rig.port->stopStream (*r);
             }
-        setCountingAllocations (false);
-        allocated += countedAllocations();
+        counter.stop();
+        allocated += counter.count();
         rig.loader->service();
     }
     CHECK (allocated == 0);
@@ -496,13 +496,13 @@ TEST_CASE ("Ring: a port hands its last pool out again while a snapshot holds it
     auto* ring = rig.port->startStream (*first, *data, 0, 1);
     REQUIRE (ring != nullptr);
 
-    setCountingAllocations (true);
+    myzel::testing::CountAllocations rebuilding;
     auto second = rig.port->makeRingPool (rings, 48000.0);
-    setCountingAllocations (false);
+    rebuilding.stop();
     CHECK (second == first);
-    CHECK (countedBytes() == 0);
+    CHECK (rebuilding.bytes() == 0);
     std::printf ("Ring pool at cap 64: %.1f MiB per new pool; an edit that keeps cap and rate allocates %lld bytes for rings\n",
-                 (double) poolBytes / 1048576.0, countedBytes());
+                 (double) poolBytes / 1048576.0, rebuilding.bytes());
 
     // The voice plays on in the shared pool, and a voice of the new snapshot takes another ring of it.
     auto* other = rig.port->startStream (*second, *data, 50000, 1);

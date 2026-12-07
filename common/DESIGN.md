@@ -282,6 +282,12 @@ platform. The std distributions differ between libstdc++, libc++ and MSVC; this 
 libstdc++ draw for draw, so a test signal measured on Linux is the one Windows and macOS see. A
 test signal whose measurement sits near a margin uses it (Halite's signals do).
 
+`testing/Allocations.h` is the counter behind every "no allocation on the audio thread" test:
+`CountAllocations` counts operator new and its bytes on the calling thread from construction until
+`stop()` or destruction, and nests. Its `.cpp` replaces the global operator new and delete (the
+unaligned forms), so it is a CMake target of its own, `MyzelAllocations`, linked only by test
+executables and tools, each once. It is JUCE-free, for the JUCE-free suites too.
+
 The root `CMakeLists.txt` builds with `-ffp-contract=off` on Clang and GCC: Apple's arm64 Clang
 otherwise fuses `a * b + c`, which rounds differently from the Linux and Windows builds and breaks
 the bit-exact identity tests.

@@ -41,7 +41,7 @@ file(GLOB INKCAP_CHAIN_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/chain
 
 add_executable(InkcapTests_chain ${INKCAP_CHAIN_TESTS} ${INKCAP_DSP_SOURCES})
 target_include_directories(InkcapTests_chain PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
-target_link_libraries(InkcapTests_chain PRIVATE ${INKCAP_JUCE_FREE_LIBRARIES})
+target_link_libraries(InkcapTests_chain PRIVATE ${INKCAP_JUCE_FREE_LIBRARIES} MyzelAllocations)
 target_compile_definitions(InkcapTests_chain PRIVATE INKCAP_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 catch_discover_tests(InkcapTests_chain TEST_PREFIX "chain: ")
 
@@ -59,7 +59,7 @@ foreach(module glitch warble crush bits hiss room)
     set(target InkcapTests_${module})
     add_executable(${target} ${module_tests} ${module_sources} ${INKCAP_DSP_COMMON_SOURCES})
     target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
-    target_link_libraries(${target} PRIVATE ${INKCAP_JUCE_FREE_LIBRARIES})
+    target_link_libraries(${target} PRIVATE ${INKCAP_JUCE_FREE_LIBRARIES} MyzelAllocations)
     target_compile_definitions(${target} PRIVATE INKCAP_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     include(${CMAKE_CURRENT_SOURCE_DIR}/modules/${module}/module.cmake OPTIONAL)
     catch_discover_tests(${target} TEST_PREFIX "${module}: ")

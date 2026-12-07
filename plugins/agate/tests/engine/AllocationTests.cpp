@@ -1,52 +1,23 @@
 // The engine's audio path allocates nothing: every operator new on the calling thread is counted
-// while Engine::process runs (CLAUDE.md, "Audio thread"). Basalt's counter, as tests/AllocationTests.cpp.
+// while Engine::process runs (CLAUDE.md, "Audio thread").
 
+#include "common/testing/Allocations.h"
 #include "Script.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdlib>
-#include <new>
-
-namespace
-{
-    thread_local bool counting = false;
-    thread_local long allocations = 0;
-
-    void* allocate (std::size_t size, bool mayThrow)
-    {
-        if (counting)
-            ++allocations;
-        if (void* p = std::malloc (size > 0 ? size : 1))
-            return p;
-        if (mayThrow)
-            throw std::bad_alloc();
-        return nullptr;
-    }
-} // namespace
-
-void* operator new (std::size_t size) { return allocate (size, true); }
-void* operator new[] (std::size_t size) { return allocate (size, true); }
-void* operator new (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void* operator new[] (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void operator delete (void* p) noexcept { std::free (p); }
-void operator delete[] (void* p) noexcept { std::free (p); }
-void operator delete (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete (void* p, const std::nothrow_t&) noexcept { std::free (p); }
-void operator delete[] (void* p, const std::nothrow_t&) noexcept { std::free (p); }
 
 using namespace agate::testing;
 
 TEST_CASE ("Real time: the counter sees an allocation", "[realtime]")
 {
     static int* volatile sink = nullptr;
-    allocations = 0;
-    counting = true;
+    myzel::testing::CountAllocations counter;
     sink = new int (3);
-    counting = false;
+    counter.stop();
     delete sink;
-    CHECK (allocations == 1);
+    CHECK (counter.count() == 1);
 }
 
 TEST_CASE ("Real time: process allocates nothing over the full script, snapshot swaps included", "[realtime]")
@@ -87,11 +58,10 @@ TEST_CASE ("Real time: process allocates nothing over the full script, snapshot 
                     rig.engine.collectGarbage();
                 }
 
-                allocations = 0;
-                counting = true;
+                myzel::testing::CountAllocations counter;
                 rig.engine.process (blocks[k], rig.context, out, blockSize);
-                counting = false;
-                counted += allocations;
+                counter.stop();
+                counted += counter.count();
             }
 
             INFO ("flavour " << (int) flavour << ", mode " << (int) mode);

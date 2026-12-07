@@ -10,7 +10,7 @@
 #include "dsp/modules/bits/BitsModule.h"
 
 #include "common/dsp/FloatCompare.h"
-#include "support/AllocationCount.h"
+#include "common/testing/Allocations.h"
 #include "support/ModuleHarness.h"
 #include "support/Spectrum.h"
 
@@ -361,7 +361,7 @@ TEST_CASE ("Bits: process() never allocates", "[bits]")
     std::vector<float> left (512), right (512);
     float* channels[] = { left.data(), right.data() };
 
-    const auto before = allocations();
+    myzel::testing::CountAllocations counter;
     int64_t sample = 0;
     for (int b = 0; b < 200; ++b)
     {
@@ -373,7 +373,8 @@ TEST_CASE ("Bits: process() never allocates", "[bits]")
         module.process ({ channels, 2, 512, clock.blockStart() }, s, { clock, (float) (b % 11) / 10.0f, 0.0f, (uint32_t) b / 50u });
         sample += 512;
     }
-    CHECK (allocations() == before);
+    counter.stop();
+    CHECK (counter.count() == 0);
 }
 
 TEST_CASE ("Bits: Rate and Depth read out per type, and typed text comes back", "[bits]")

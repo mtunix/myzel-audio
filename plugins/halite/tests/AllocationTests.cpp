@@ -1,6 +1,7 @@
 // The audio thread allocates nothing: every operator new on the calling thread is counted while
 // processBlock runs (CLAUDE.md, "Audio thread").
 
+#include "common/testing/Allocations.h"
 #include "support/ProcessorHelpers.h"
 
 #include "dsp/feed/CutCurves.h"
@@ -9,36 +10,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdlib>
-#include <new>
-
-namespace
-{
-    thread_local bool counting = false;
-    thread_local long allocations = 0;
-
-    void* allocate (std::size_t size, bool mayThrow)
-    {
-        if (counting)
-            ++allocations;
-        if (void* p = std::malloc (size > 0 ? size : 1))
-            return p;
-        if (mayThrow)
-            throw std::bad_alloc();
-        return nullptr;
-    }
-} // namespace
-
-// The unaligned forms, replaced as a matched set; the aligned ones keep their defaults.
-void* operator new (std::size_t size) { return allocate (size, true); }
-void* operator new[] (std::size_t size) { return allocate (size, true); }
-void* operator new (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void* operator new[] (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void operator delete (void* p) noexcept { std::free (p); }
-void operator delete[] (void* p) noexcept { std::free (p); }
-void operator delete (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete (void* p, const std::nothrow_t&) noexcept { std::free (p); }
-void operator delete[] (void* p, const std::nothrow_t&) noexcept { std::free (p); }
 
 using namespace halite;
 using namespace halite::testing;
@@ -81,11 +52,10 @@ TEST_CASE ("Allocation: processBlock allocates nothing while every parameter is 
             const auto n = 1 + (int) (unit (rng) * 511.0f);
             juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), 0, n);
 
-            allocations = 0;
-            counting = true;
+            myzel::testing::CountAllocations counter;
             p.processBlock (view, midi);
-            counting = false;
-            counted += allocations;
+            counter.stop();
+            counted += counter.count();
 
             // Keep the signal bounded while Output wanders.
             buffer = noise (2 + key.size(), 512, (unsigned) block);
@@ -132,11 +102,10 @@ TEST_CASE ("Allocation: the chain allocates nothing, with every noise cue, shape
                 // The transport plays, stops, starts again and jumps.
                 const dsp::Timeline timeline { block % 23 == 0 ? (std::int64_t) block * 100000 : (std::int64_t) block * 4096, true, block % 19 != 0 };
 
-                allocations = 0;
-                counting = true;
+                myzel::testing::CountAllocations counter;
                 chain.process (buffer.getArrayOfWritePointers(), 2, n, s, buffer.getArrayOfReadPointers() + 2, 2, timeline);
-                counting = false;
-                counted += allocations;
+                counter.stop();
+                counted += counter.count();
             }
 
             INFO ("rate " << rate << ", cue " << (int) cue);
@@ -157,11 +126,10 @@ TEST_CASE ("Allocation: a Learn capture, from its request to its end, allocates 
     long counted = 0;
     for (int block = 0; block < 1000; ++block)
     {
-        allocations = 0;
-        counting = true;
+        myzel::testing::CountAllocations counter;
         chain.process (buffer.getArrayOfWritePointers(), 2, 512, s);
-        counting = false;
-        counted += allocations;
+        counter.stop();
+        counted += counter.count();
         buffer = noise (2, 512, (unsigned) block);
     }
 
@@ -200,8 +168,7 @@ TEST_CASE ("Allocation: the display's readers allocate nothing once prepared", "
             chain.process (buffer.getArrayOfWritePointers(), 2, 512, s);
             buffer = noise (2, 512, (unsigned) block + 100u);
 
-            allocations = 0;
-            counting = true;
+            myzel::testing::CountAllocations counter;
             analyser.update (chain.feed().samples());
             meters.update (chain.feed().samples());
             chain.feed().history().read (historyCursor, records.data(), (int) records.size());
@@ -213,8 +180,8 @@ TEST_CASE ("Allocation: the display's readers allocate nothing once prepared", "
             }
             dsp::cutCurves::ess (cut, 6.0f, &view, analyser.frequencies(), analyser.numPoints(), ess.data());
             dsp::cutCurves::harsh (cut, 3.0f, &view, analyser.frequencies(), analyser.numPoints(), harsh.data());
-            counting = false;
-            counted += allocations;
+            counter.stop();
+            counted += counter.count();
         }
 
         INFO ("shape " << (int) shape);

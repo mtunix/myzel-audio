@@ -1,6 +1,7 @@
 // VCA on the audio thread's terms (CLAUDE.md, Audio thread): nothing allocates once prepared, no
 // state goes denormal without flush-to-zero, and the [.perf] report against PLAN.md's budget.
 
+#include "common/testing/Allocations.h"
 #include "VcaTesting.h"
 
 #include "dsp/dynamics/Stereo.h"
@@ -10,36 +11,6 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <new>
-
-namespace
-{
-    thread_local bool counting = false;
-    thread_local long allocations = 0;
-
-    void* allocate (std::size_t size, bool mayThrow)
-    {
-        if (counting)
-            ++allocations;
-        if (void* p = std::malloc (size > 0 ? size : 1))
-            return p;
-        if (mayThrow)
-            throw std::bad_alloc();
-        return nullptr;
-    }
-} // namespace
-
-// The unaligned forms, replaced as a matched set; the aligned ones keep their defaults.
-void* operator new (std::size_t size) { return allocate (size, true); }
-void* operator new[] (std::size_t size) { return allocate (size, true); }
-void* operator new (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void* operator new[] (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void operator delete (void* p) noexcept { std::free (p); }
-void operator delete[] (void* p) noexcept { std::free (p); }
-void operator delete (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete (void* p, const std::nothrow_t&) noexcept { std::free (p); }
-void operator delete[] (void* p, const std::nothrow_t&) noexcept { std::free (p); }
 
 using namespace basalt;
 using namespace basalt::dynamics;
@@ -80,8 +51,7 @@ TEST_CASE ("VCA: nothing allocates once prepared", "[vca][realtime]")
             if (unit (rng) > 0.8)
                 lookahead = std::round (480.0 * unit (rng));
 
-            allocations = 0;
-            counting = true;
+            myzel::testing::CountAllocations counter;
 
             for (int i = start; i < start + len; ++i)
                 la[(size_t) i] = lookahead;
@@ -108,8 +78,8 @@ TEST_CASE ("VCA: nothing allocates once prepared", "[vca][realtime]")
             (void) m.staticReduction (p, -18.0);
             (void) m.settleMs (p);
 
-            counting = false;
-            counted += allocations;
+            counter.stop();
+            counted += counter.count();
             start += len;
         }
 

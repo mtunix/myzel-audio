@@ -16,6 +16,12 @@ add_library(MyzelPlugin INTERFACE)
 target_sources(MyzelPlugin INTERFACE ${MYZEL_PLUGIN_SOURCES})
 target_link_libraries(MyzelPlugin INTERFACE MyzelCommon juce::juce_audio_processors)
 
+# The tests' allocation counter (testing/Allocations.h). It replaces the global operator new, so
+# only executables link it, each once. JUCE-free.
+add_library(MyzelAllocations INTERFACE)
+target_sources(MyzelAllocations INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/testing/Allocations.cpp)
+target_include_directories(MyzelAllocations INTERFACE ${PROJECT_SOURCE_DIR})
+
 # The Standalone app (each plugin's <Name>_Standalone only): JUCE's, with the settings file kept
 # under the short name while the window shows the full one.
 add_library(MyzelStandalone INTERFACE)

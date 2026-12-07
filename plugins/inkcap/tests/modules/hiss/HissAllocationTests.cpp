@@ -1,43 +1,13 @@
 // The audio thread allocates nothing: every operator new on this thread is counted while
 // HissModule::process runs, through every type, seed, transport jump and change (CLAUDE.md, "Audio thread").
 
+#include "common/testing/Allocations.h"
 #include "dsp/modules/hiss/HissModule.h"
 
 #include "support/Analysis.h"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstdlib>
-#include <new>
-
-namespace
-{
-    thread_local bool counting = false;
-    thread_local long allocations = 0;
-
-    void* allocate (std::size_t size, bool mayThrow)
-    {
-        if (counting)
-            ++allocations;
-        if (void* p = std::malloc (size > 0 ? size : 1))
-            return p;
-        if (mayThrow)
-            throw std::bad_alloc();
-        return nullptr;
-    }
-} // namespace
-
-// The unaligned forms, replaced as a matched set; the aligned ones keep their defaults.
-void* operator new (std::size_t size) { return allocate (size, true); }
-void* operator new[] (std::size_t size) { return allocate (size, true); }
-void* operator new (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void* operator new[] (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void operator delete (void* p) noexcept { std::free (p); }
-void operator delete[] (void* p) noexcept { std::free (p); }
-void operator delete (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete (void* p, const std::nothrow_t&) noexcept { std::free (p); }
-void operator delete[] (void* p, const std::nothrow_t&) noexcept { std::free (p); }
 
 using namespace inkcap;
 using namespace inkcap::dsp;
@@ -74,11 +44,10 @@ TEST_CASE ("Hiss: process allocates nothing", "[hiss][realtime]")
         const BlockContext context { clock, t > 1.0 && t < 1.5 ? 0.0f : 0.9f, (float) (0.5 + 0.5 * std::sin (2.0 * t)), t < 2.5 ? 1u : 2u };
 
         float* channels[] = { in.left.data() + start, in.right.data() + start };
-        counting = true;
+        myzel::testing::CountAllocations counter;
         module.process ({ channels, 2, block, clock.blockStart() }, s, context);
-        counting = false;
-        counted += allocations;
-        allocations = 0;
+        counter.stop();
+        counted += counter.count();
     }
     CHECK (counted == 0);
 }

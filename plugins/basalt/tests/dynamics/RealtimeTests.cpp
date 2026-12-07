@@ -1,6 +1,7 @@
 // The core on the audio thread's terms (CLAUDE.md, Audio thread): nothing allocates once prepared,
 // and no state goes denormal without flush-to-zero. Plus the [.perf] report.
 
+#include "common/testing/Allocations.h"
 #include "Harness.h"
 
 #include "dsp/dynamics/Ballistics.h"
@@ -12,36 +13,6 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <new>
-
-namespace
-{
-    thread_local bool counting = false;
-    thread_local long allocations = 0;
-
-    void* allocate (std::size_t size, bool mayThrow)
-    {
-        if (counting)
-            ++allocations;
-        if (void* p = std::malloc (size > 0 ? size : 1))
-            return p;
-        if (mayThrow)
-            throw std::bad_alloc();
-        return nullptr;
-    }
-} // namespace
-
-// The unaligned forms, replaced as a matched set; the aligned ones keep their defaults.
-void* operator new (std::size_t size) { return allocate (size, true); }
-void* operator new[] (std::size_t size) { return allocate (size, true); }
-void* operator new (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void* operator new[] (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void operator delete (void* p) noexcept { std::free (p); }
-void operator delete[] (void* p) noexcept { std::free (p); }
-void operator delete (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete (void* p, const std::nothrow_t&) noexcept { std::free (p); }
-void operator delete[] (void* p, const std::nothrow_t&) noexcept { std::free (p); }
 
 using namespace basalt;
 using namespace basalt::dynamics;
@@ -101,8 +72,7 @@ TEST_CASE ("Real-time: the core and Clean allocate nothing once prepared", "[dyn
         s.lowPassHz = 2000.0 + 18000.0 * unit (rng);
         s.bellDb = unit (rng) > 0.5 ? 0.0 : 36.0 * unit (rng) - 18.0;
 
-        allocations = 0;
-        counting = true;
+        myzel::testing::CountAllocations counter;
 
         eq.set (s);
         glide.setTarget (unit (rng) > 0.5 ? 0.0 : 480.0 * unit (rng));
@@ -155,8 +125,8 @@ TEST_CASE ("Real-time: the core and Clean allocate nothing once prepared", "[dyn
         applyGains (mode, audio, 2, gains, len);
         (void) clean.staticReduction (p, -18.0);
 
-        counting = false;
-        counted += allocations;
+        counter.stop();
+        counted += counter.count();
         start += len;
     }
 

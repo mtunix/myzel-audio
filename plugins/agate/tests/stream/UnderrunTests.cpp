@@ -153,11 +153,11 @@ TEST_CASE ("Underrun: offline, a voice waits for a slow reader and plays every f
 TEST_CASE ("Realtime: the counter sees an allocation on its thread", "[realtime]")
 {
     static int* volatile sink = nullptr;
-    setCountingAllocations (true);
+    myzel::testing::CountAllocations counter;
     sink = new int (3);
-    setCountingAllocations (false);
+    counter.stop();
     delete sink;
-    CHECK (countedAllocations() == 1);
+    CHECK (counter.count() == 1);
 }
 
 TEST_CASE ("Realtime: streaming voices start, read, keep, publish, fade and stop without allocating", "[realtime]")

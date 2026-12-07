@@ -1,7 +1,7 @@
 // The audio thread allocates nothing: every operator new on the calling thread is counted while
-// processBlock runs (CLAUDE.md, "Audio thread"), by Basalt's counter in support/Allocations.cpp.
+// processBlock runs (CLAUDE.md, "Audio thread").
 
-#include "support/Allocations.h"
+#include "common/testing/Allocations.h"
 #include "support/InstrumentRig.h"
 
 #include "dsp/engine/InstrumentModel.h"
@@ -22,7 +22,7 @@ TEST_CASE ("Allocation: the counter sees an allocation", "[processor][realtime]"
     static int* volatile sink = nullptr;
     long counted = 0;
     {
-        const CountAllocations count;
+        const myzel::testing::CountAllocations count;
         sink = new int (3);
         counted = count.count();
     }
@@ -59,7 +59,7 @@ TEST_CASE ("Allocation: processBlock allocates nothing while notes arrive and ev
                 auto midi = busyMidi (n, (unsigned) block);
                 juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), 0, n);
 
-                const CountAllocations count;
+                const myzel::testing::CountAllocations count;
                 p.processBlock (view, midi);
                 counted += count.count();
             }
@@ -134,7 +134,7 @@ TEST_CASE ("Allocation: with an instrument loaded, playing, streaming, CLAP even
             expression.key = note.key;
             expression.value = 0.5;
 
-            const CountAllocations count;
+            const myzel::testing::CountAllocations count;
             p.handleDirectEvent (&note.header, 0);
             p.handleDirectEvent (&expression.header, 0);
             macro->applyPolyphonicModulation (block / 2, 0, 0, note.key, 30.0);

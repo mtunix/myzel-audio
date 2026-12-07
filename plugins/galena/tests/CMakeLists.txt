@@ -9,6 +9,6 @@ file(GLOB GALENA_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cp
 
 add_executable(GalenaTests ${GALENA_TEST_SOURCES})
 target_include_directories(GalenaTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(GalenaTests PRIVATE GalenaShared Catch2::Catch2WithMain)
+target_link_libraries(GalenaTests PRIVATE GalenaShared MyzelAllocations Catch2::Catch2WithMain)
 target_compile_definitions(GalenaTests PRIVATE ${GALENA_TEST_DEFINITIONS})
 catch_discover_tests(GalenaTests)

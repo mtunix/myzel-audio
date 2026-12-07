@@ -905,7 +905,7 @@ the M0 integration; every figure is a target for M3 to measure).
 - **Measured in M3** (`AgateTests "[browser]"` and `AgateMeasure browser`): (a) listing a generated
   folder of 10,000 files: the longest gap between the message thread's 60 Hz timer callbacks
   during the listing ≤ 20 ms (one frame plus jitter), and no allocation on the audio thread
-  (Basalt's counter) while it runs; (b) preview latency: from the click's message-thread call to
+  (`common/testing/Allocations.h`) while it runs; (b) preview latency: from the click's message-thread call to
   the first non-zero output sample, timestamped on the audio thread, for a file generated in the
   run and never read before (kernel page cache dropped for it with `posix_fadvise
   (POSIX_FADV_DONTNEED)`), ≤ 50 ms on the SSD at 48 kHz, block 512; (c) with the polyphony cap

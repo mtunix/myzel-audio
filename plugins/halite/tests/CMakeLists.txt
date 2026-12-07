@@ -9,7 +9,7 @@ file(GLOB HALITE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cp
 
 add_executable(HaliteTests ${HALITE_TEST_SOURCES})
 target_include_directories(HaliteTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(HaliteTests PRIVATE HaliteShared Catch2::Catch2WithMain)
+target_link_libraries(HaliteTests PRIVATE HaliteShared MyzelAllocations Catch2::Catch2WithMain)
 target_compile_definitions(HaliteTests PRIVATE
     ${HALITE_TEST_DEFINITIONS}
     HALITE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

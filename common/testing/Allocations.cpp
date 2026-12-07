@@ -1,4 +1,4 @@
-#include "support/Allocations.h"
+#include "common/testing/Allocations.h"
 
 #include <cstdlib>
 #include <new>
@@ -7,11 +7,15 @@ namespace
 {
     thread_local bool counting = false;
     thread_local long allocations = 0;
+    thread_local long long allocatedBytes = 0;
 
     void* allocate (std::size_t size, bool mayThrow)
     {
         if (counting)
+        {
             ++allocations;
+            allocatedBytes += (long long) size;
+        }
         if (void* p = std::malloc (size > 0 ? size : 1))
             return p;
         if (mayThrow)
@@ -32,28 +36,38 @@ void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
 void operator delete (void* p, const std::nothrow_t&) noexcept { std::free (p); }
 void operator delete[] (void* p, const std::nothrow_t&) noexcept { std::free (p); }
 
-namespace agate::testing
+namespace myzel::testing
 {
 
 CountAllocations::CountAllocations() noexcept
-    : start (allocations), wasCounting (counting)
+    : start (allocations), startBytes (allocatedBytes), wasCounting (counting)
 {
     counting = true;
 }
 
 CountAllocations::~CountAllocations()
 {
+    stop();
+}
+
+void CountAllocations::stop() noexcept
+{
+    if (! running)
+        return;
+    end = allocations;
+    endBytes = allocatedBytes;
     counting = wasCounting;
+    running = false;
 }
 
 long CountAllocations::count() const noexcept
 {
-    return allocations - start;
+    return (running ? allocations : end) - start;
 }
 
-long countedAllocations() noexcept
+long long CountAllocations::bytes() const noexcept
 {
-    return allocations;
+    return (running ? allocatedBytes : endBytes) - startBytes;
 }
 
-} // namespace agate::testing
+} // namespace myzel::testing

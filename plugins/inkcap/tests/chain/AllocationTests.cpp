@@ -2,7 +2,7 @@
 // lazily (the windowed sinc's table) must be built in prepare(). ctest runs each case in a fresh
 // process, so nothing is built before the chain is prepared.
 
-#include "support/AllocationCount.h"
+#include "common/testing/Allocations.h"
 #include "support/ChainGates.h"
 
 #include <catch2/catch_message.hpp>
@@ -22,7 +22,7 @@ TEST_CASE ("Chain: processing allocates nothing, from the first block on", "[cha
     chain.prepare (fs, 256, 2);
 
     // Every module on and busy, then every type, a seed change, Damage to 0 and back, a jump.
-    const auto before = testing::allocations();
+    myzel::testing::CountAllocations counter;
     for (int64_t start = 0; start + 256 <= (int64_t) in.size(); start += 256)
     {
         const auto t = (double) start / fs;
@@ -33,7 +33,8 @@ TEST_CASE ("Chain: processing allocates nothing, from the first block on", "[cha
         float* channels[] = { out.left.data() + start, out.right.data() + start };
         chain.process (channels, 2, 256, s, transport.at (start, fs));
     }
-    const auto counted = testing::allocations() - before;
+    counter.stop();
+    const auto counted = counter.count();
     INFO (counted << " allocations while processing");
     CHECK (counted == 0);
 }

@@ -934,7 +934,7 @@ NOTES).
 | 7 Determinism | a fixed event script (below) rendered at block sizes 1, 7, 64, 512 and seeded random sizes: all 18 output channels identical to the bit; zero underruns; goldens per tier (0.75 s of Main, float32, re-recorded only for an intended sound change, as Basalt's) |
 | 12 Perf | cost per voice per tier at ratios 0.5, 1 (the copy path, reported), 1.02, 2, 4: player only; with two LP 24 filters and three envelopes and four LFOs and eight slots; with drive; the ladder; 64 voices at once. Gated: the budget voice at Standard (0.1 % at r 0.5 and 1.02, 0.2 % at 2, 0.35 % at 4) and 64 voices. `--cpu 4` pins the measuring thread alone; a run with the 1-minute load average above 2 is void |
 | Filters (`PLAN.md`, *Engine*) | *Proposed changes*, 1 |
-| Real time | no allocation, lock, I/O or system call in `process()` (Basalt's allocation counter; RealtimeSanitizer where the compiler has it, `../stream/NOTES.md`) |
+| Real time | no allocation, lock, I/O or system call in `process()` (`common/testing/Allocations.h`; RealtimeSanitizer where the compiler has it, `../stream/NOTES.md`) |
 
 **Gate 7's event script** (generated with a fixed seed, committed as a test fixture): 20 s; 400
 notes over keys 24…108 and velocities 1…127 with overlaps; CC 1, 7, 11, 64, 66, 74 sweeps; pitch

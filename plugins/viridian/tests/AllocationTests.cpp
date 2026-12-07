@@ -1,43 +1,14 @@
 // The audio thread allocates nothing: every operator new on the calling thread is counted while
 // the chain runs (CLAUDE.md, "Audio thread").
 
+#include "common/testing/Allocations.h"
 #include "dsp/chain/EqChain.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdlib>
-#include <new>
 #include <random>
 #include <vector>
-
-namespace
-{
-    thread_local bool counting = false;
-    thread_local long allocations = 0;
-
-    void* allocate (std::size_t size, bool mayThrow)
-    {
-        if (counting)
-            ++allocations;
-        if (void* p = std::malloc (size > 0 ? size : 1))
-            return p;
-        if (mayThrow)
-            throw std::bad_alloc();
-        return nullptr;
-    }
-} // namespace
-
-// The unaligned forms, replaced as a matched set; the aligned ones keep their defaults.
-void* operator new (std::size_t size) { return allocate (size, true); }
-void* operator new[] (std::size_t size) { return allocate (size, true); }
-void* operator new (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void* operator new[] (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void operator delete (void* p) noexcept { std::free (p); }
-void operator delete[] (void* p) noexcept { std::free (p); }
-void operator delete (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete (void* p, const std::nothrow_t&) noexcept { std::free (p); }
-void operator delete[] (void* p, const std::nothrow_t&) noexcept { std::free (p); }
 
 using namespace viridian;
 
@@ -90,13 +61,12 @@ TEST_CASE ("Allocation: the chain allocates nothing while every parameter is aut
         r = l;
         chain.process (ptrs, 2, block, settings.front());
 
-        counting = true;
-        allocations = 0;
+        myzel::testing::CountAllocations counter;
         for (const auto& at : settings)
             chain.process (ptrs, 2, block, at);
-        counting = false;
+        counter.stop();
 
-        INFO (fs << " Hz: " << allocations << " allocations in " << blocks << " blocks");
-        CHECK (allocations == 0);
+        INFO (fs << " Hz: " << counter.count() << " allocations in " << blocks << " blocks");
+        CHECK (counter.count() == 0);
     }
 }

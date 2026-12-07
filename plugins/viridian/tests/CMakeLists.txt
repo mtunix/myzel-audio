@@ -9,7 +9,7 @@ file(GLOB VIRIDIAN_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.
 
 add_executable(ViridianTests ${VIRIDIAN_TEST_SOURCES})
 target_include_directories(ViridianTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ViridianTests PRIVATE ViridianShared Catch2::Catch2WithMain)
+target_link_libraries(ViridianTests PRIVATE ViridianShared MyzelAllocations Catch2::Catch2WithMain)
 target_compile_definitions(ViridianTests PRIVATE
     ${VIRIDIAN_TEST_DEFINITIONS}
     VIRIDIAN_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

@@ -1,6 +1,7 @@
 // FET on the audio thread's terms (CLAUDE.md, Audio thread): nothing allocates once prepared, no
 // state goes denormal without flush-to-zero; and the [.perf] report against PLAN.md's budget.
 
+#include "common/testing/Allocations.h"
 #include "FetHarness.h"
 
 #include "dsp/dynamics/Stereo.h"
@@ -9,36 +10,6 @@
 
 #include <cstdio>
 #include <cstdlib>
-#include <new>
-
-namespace
-{
-    thread_local bool counting = false;
-    thread_local long allocations = 0;
-
-    void* allocate (std::size_t size, bool mayThrow)
-    {
-        if (counting)
-            ++allocations;
-        if (void* p = std::malloc (size > 0 ? size : 1))
-            return p;
-        if (mayThrow)
-            throw std::bad_alloc();
-        return nullptr;
-    }
-} // namespace
-
-// The unaligned forms, replaced as a matched set; the aligned ones keep their defaults.
-void* operator new (std::size_t size) { return allocate (size, true); }
-void* operator new[] (std::size_t size) { return allocate (size, true); }
-void* operator new (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void* operator new[] (std::size_t size, const std::nothrow_t&) noexcept { return allocate (size, false); }
-void operator delete (void* p) noexcept { std::free (p); }
-void operator delete[] (void* p) noexcept { std::free (p); }
-void operator delete (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
-void operator delete (void* p, const std::nothrow_t&) noexcept { std::free (p); }
-void operator delete[] (void* p, const std::nothrow_t&) noexcept { std::free (p); }
 
 using namespace basalt;
 using namespace basalt::dynamics;
@@ -87,8 +58,7 @@ TEST_CASE ("FET: allocates nothing once prepared", "[fet][realtime]")
         const double seedDb[] { 3.0, 4.0 };
         const auto what = unit (rng);
 
-        counting = true;
-        allocations = 0;
+        myzel::testing::CountAllocations counter;
         if (what < 0.05)
             m.reset();
         else if (what < 0.1)
@@ -98,8 +68,8 @@ TEST_CASE ("FET: allocates nothing once prepared", "[fet][realtime]")
         m.process (p, key, out);
         (void) m.staticReduction (p, -20.0);
         (void) m.settleMs (p);
-        counting = false;
-        counted += allocations;
+        counter.stop();
+        counted += counter.count();
 
         start += len;
     }

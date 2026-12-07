@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/testing/Allocations.h"
 #include "dsp/stream/FaultReader.h"
 #include "dsp/stream/HalfBand.h"
 #include "dsp/stream/Loader.h"
@@ -23,11 +24,6 @@
 
 namespace agate::stream::testing
 {
-
-/** Operator new on this thread is counted while counting (AllocationCounter.cpp). */
-void setCountingAllocations (bool) noexcept;
-long countedAllocations() noexcept;
-long long countedBytes() noexcept;
 
 inline void sleepMs (double ms) { std::this_thread::sleep_for (std::chrono::microseconds ((std::int64_t) (ms * 1000.0))); }
 
@@ -370,10 +366,11 @@ struct PacedRun
                                for (int i = 0; i < blocks; ++i)
                                {
                                    const auto began = juce::Time::getMillisecondCounterHiRes();
-                                   setCountingAllocations (true);
-                                   block (i, (double) i * blockSamples / sampleRate);
-                                   setCountingAllocations (false);
-                                   allocations += countedAllocations();
+                                   {
+                                       const myzel::testing::CountAllocations counter;
+                                       block (i, (double) i * blockSamples / sampleRate);
+                                       allocations += counter.count();
+                                   }
 
                                    const auto ended = juce::Time::getMillisecondCounterHiRes();
                                    worstBlockMs = std::max (worstBlockMs, ended - began);

@@ -1,6 +1,6 @@
 #include "support/EngineRig.h"
 
-#include "support/Allocations.h"
+#include "common/testing/Allocations.h"
 #include "support/MeasureKit.h"
 
 #include "dsp/stream/FrameReader.h"
@@ -260,7 +260,7 @@ Rendered EngineRig::render (std::vector<engine::Event> list, std::int64_t frames
 
         const auto cpu0 = kit::threadCpuSeconds();
         {
-            const testing::CountAllocations count;
+            const myzel::testing::CountAllocations count;
             const auto c0 = counter.read();
             eng->process ({ blockEvents.data(), blockEvents.size() }, context, buses, n);
             out.cycles += counter.read() - c0;

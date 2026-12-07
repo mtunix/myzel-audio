@@ -19,7 +19,7 @@ file(GLOB AGATE_SUPPORT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/su
 
 add_executable(AgateTests ${AGATE_TEST_SOURCES} ${AGATE_SUPPORT_SOURCES})
 target_include_directories(AgateTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(AgateTests PRIVATE AgateShared Catch2::Catch2WithMain)
+target_link_libraries(AgateTests PRIVATE AgateShared MyzelAllocations Catch2::Catch2WithMain)
 target_compile_definitions(AgateTests PRIVATE
     ${AGATE_TEST_DEFINITIONS}
     AGATE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -73,6 +73,9 @@ foreach(area IN LISTS AGATE_AREAS)
     endif()
     if(area STREQUAL "flex")
         target_link_libraries(AgateTests_flex PRIVATE AgateBungee)
+    endif()
+    if(area STREQUAL "stream" OR area STREQUAL "engine")
+        target_link_libraries(AgateTests_${area} PRIVATE MyzelAllocations)
     endif()
     if(area STREQUAL "stream")
         agate_discover_paced_tests(AgateTests_${area} TEST_PREFIX "${area}: ")

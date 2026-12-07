@@ -287,11 +287,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         pid (feedback), "Feedback", NormalisableRange<float> { 0.0f, 120.0f, 0.01f }, 35.0f, percentAttrs()));
 
     layout.add (std::make_unique<AudioParameterFloat> (
-        pid (drive), "Drive", NormalisableRange<float> { driveMinDb, driveMaxDb, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("dB").withStringFromValueFunction ([] (float v, int)
-        {
-            return (v > 0.005f ? "+" : "") + String (v, 1) + " dB";
-        })));
+        pid (drive), "Drive", NormalisableRange<float> { 0.0f, driveMax, 0.01f }, 0.0f,
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return String (v, 1); })));
 
     layout.add (std::make_unique<AudioParameterFloat> (
         pid (wobble), "Wobble", NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, 50.0f,

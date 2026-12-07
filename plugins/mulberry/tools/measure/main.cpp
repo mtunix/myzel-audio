@@ -83,15 +83,30 @@ namespace
         }
         line ("per-repeat loss vs prediction, worst", worstLoss, "dB", worstLoss <= 0.2);
 
-        // Drive compensation
-        double lo = 1.0e9, hi = -1.0e9;
-        for (float d = -12.0f; d <= 24.0f; d += 6.0f)
+        // Drive loudness (pink noise and the snare-like hit, against Drive 0)
         {
-            const auto level = echoLevelDb (m, 48000.0, d, a, b);
-            lo = std::min (lo, level);
-            hi = std::max (hi, level);
+            const auto r = driveLoudness (m, a, b);
+            double worstPink = 0.0, worstHit = 0.0;
+            bool pass = true;
+            std::printf ("    Drive loudness, pink / hit (dB):");
+            for (size_t i = 0; i < r.knobs.size(); ++i)
+            {
+                std::printf ("  %.1f: %+.2f / %+.2f", r.knobs[i], r.pinkDb[i], r.hitDb[i]);
+                worstPink = std::max (worstPink, std::abs (r.pinkDb[i]));
+                worstHit = std::max (worstHit, std::abs (r.hitDb[i]));
+                const auto tolerance = driveLoudnessTolerance (r.knobs[i], driveLoudnessAtTenDb (m));
+                pass = pass && std::abs (r.pinkDb[i]) <= tolerance && std::abs (r.hitDb[i]) <= tolerance;
+            }
+            std::printf ("\n");
+            line ("Drive loudness: pink, worst over 0..10", worstPink, "dB", pass);
+            line ("Drive loudness: hit, worst over 0..10", worstHit, "dB", pass);
         }
-        line ("echo level over Drive -12..+24 (spread)", hi - lo, "dB", hi - lo <= 0.4);
+        {
+            const auto j = driveJump (m, 48000.0, a, b);
+            line ("Drive 0 -> 10 jump, 3rd-difference crest", j.jumpDb, "dB", j.excessDb() <= 0.0);
+            const auto d = loopDriveDependenceDb (m, a, b);
+            line ("per-repeat step, Drive 10 vs 0", d, "dB", std::abs (d) <= 0.05);
+        }
 
         // Flutter
         // Flutter at the machine's defaults (Loop, Drum: one head; Bucket: 8192 stages).
@@ -115,16 +130,18 @@ namespace
         line ("  (the machine's steady crest, for reference)", g.steadyDb, "dB", true);
 
         // Aliasing
-        const auto alias = worstAliasDbc (m, a, b);
         const auto device = m == Machine::bucket || m == Machine::rack;   // alias as devices (separate gate)
-        line ("7 kHz -1 dBFS, Drive max, 44.1 kHz: worst alias", alias, "dBc", device || alias <= -80.0);
         const auto aliasNominal = worstAliasDbc (m, a, b, 44100.0, 0.0f);
         line ("7 kHz -1 dBFS, Drive 0, 44.1 kHz: worst alias", aliasNominal, "dBc", device || aliasNominal <= -80.0);
+        const auto alias = worstAliasDbc (m, a, b, 44100.0, 5.0f);
+        line ("7 kHz -1 dBFS, Drive 5, 44.1 kHz: worst alias", alias, "dBc", device || alias <= -80.0);
+        const auto aliasMax = worstAliasDbc (m, a, b, 44100.0, 10.0f);
+        line ("7 kHz -1 dBFS, Drive 10, 44.1 kHz (report)", aliasMax, "dBc", true);
 
         if (! quick)
         {
             const auto stress = squareStress (m, 48000.0, 60.0, a, b);
-            line ("120 %, Drive max, 0 dBFS square 60 s: peak", toDb (stress.peak), "dBFS", stress.finite && stress.peak <= 2.0);
+            line ("120 %, 0 dBFS square 60 s: peak", toDb (stress.peak), "dBFS", stress.finite && stress.peak <= 10.0);
 
             const auto run = runaway (m, 48000.0, a, b);
             line ("runaway from a click: level after 10 s", run.levelDb, "dBFS", run.finite && run.levelDb > -40.0);
@@ -152,6 +169,8 @@ namespace
         // CPU at Param A / B 0.5: on Clean that is Reverse part way, its dearest setting (every output read both ways).
         const auto cpu = cpuPercent (m);
         line ("CPU, 48 kHz stereo, Single", cpu, "%", cpu <= info.cpuBudgetPercent);
+        const auto cpuDriven = cpuPercent (m, Mode::single, 10.0, 0.5f, 0.5f, 5.0f);
+        line ("CPU, Single at Drive 5 (stage added)", cpuDriven - cpu, "%", true);
         const auto cpuPattern = cpuPercent (m, Mode::pattern);
         // Clean part way through Reverse has its own Pattern allowance (PLAN.md, Performance budget).
         const auto patternAllowance = m == Machine::clean ? 2.0 : 1.5;

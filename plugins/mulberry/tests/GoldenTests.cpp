@@ -23,7 +23,7 @@ namespace
         auto s = analysis::wetOnly (m);
         s.timeMs = { 120.0f, 170.0f };
         s.feedback = 0.6f;
-        s.driveDb = 6.0f;
+        s.drive = 2.9f;
         s.wobble = 0.5f;
         s.diffuse = 0.2f;
         s.lowCutHz = 80.0f;

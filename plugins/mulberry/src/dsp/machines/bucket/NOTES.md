@@ -32,6 +32,13 @@ rec ─► compressor (2:1 × Compander) ─► input filter (4-pole Butterworth
   Wobble is a triangle LFO on the clock (0.55 Hz, 0.2 % pitch at nominal) plus drift, per sample.
 - **Taps are fixed stages of the chain**, set from the target clock (the clock moves the time,
   not the taps; taps from the gliding clock jumped).
+- **The Drive stage's lead** (39 samples, `MachineSettings::outputLeadSamples`) comes off the
+  clock, not the taps: the clock runs for Time less the lead, so the output taps stay at fixed
+  stages through a Time change (as a time offset converted at the target clock they moved 7
+  buckets on a 300 → 450 ms jump: a −38 dB click). The feedback taps sit the lead's buckets
+  further down the chain, so the loop keeps its period; they move with the clock, as they do
+  for the diffuser's delay. Pattern steps scale the shortened chain, so a step at fraction f
+  comes (1 − f) × 0.8 ms late.
 - **Chip** (Param A): 1024 / 2048 / 4096 / 8192 stages, with filters at 6.5 / 5 / 3.8 / 3.2 kHz
   (shorter chips were built for shorter times). Long times on a short chip clock low: darker,
   with more aliasing and images.

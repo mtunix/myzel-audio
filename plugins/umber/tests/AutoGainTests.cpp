@@ -1,5 +1,5 @@
 #include "dsp/chain/AutoGainTables.h"
-#include "dsp/chain/Loudness.h"
+#include "common/dsp/Loudness.h"
 #include "dsp/chain/SaturatorChain.h"
 
 #include <catch2/catch_message.hpp>
@@ -40,7 +40,7 @@ namespace
 
     double loudnessDb (const float* x, int n)
     {
-        return dsp::KWeightedLoudness::measureDb (x, n, 0);
+        return myzel::dsp::KWeightedLoudness::measureDb (x, n, 0);
     }
 }
 

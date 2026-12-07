@@ -16,7 +16,7 @@
 //                                                    prints how far the two paths differ)
 
 #include "dsp/chain/AutoGain.h"
-#include "dsp/chain/Loudness.h"
+#include "common/dsp/Loudness.h"
 #include "dsp/chain/SaturatorChain.h"
 
 #include <juce_core/juce_core.h>
@@ -39,7 +39,7 @@ namespace
 
     double kWeightedRmsDb (const std::vector<float>& x, int skip)
     {
-        return dsp::KWeightedLoudness::measureDb (x, skip);
+        return myzel::dsp::KWeightedLoudness::measureDb (x, skip);
     }
 
     /** Deterministic pink noise (Paul Kellet's refined filter), normalised to programmeDb RMS. */

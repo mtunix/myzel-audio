@@ -375,7 +375,7 @@ void StudioPanel::buildControls()
     };
 
     addSlider (params::feedback, "FEEDBACK", paramRow (0, 0), tips::feedback());
-    addSlider (params::drive, "DRIVE", paramRow (0, 1), tips::drive()).setBipolar (true);
+    addSlider (params::drive, "DRIVE", paramRow (0, 1), tips::drive());
     addSlider (params::wobble, "WOBBLE", paramRow (0, 2), tips::wobble());
     addSlider (params::wobbleRate, "RATE", paramRow (0, 3), tips::wobbleRate()).setBipolar (true);
     addSlider (params::wobbleShape, "SHAPE", paramRow (0, 4), tips::wobbleShape()).setBipolar (true);

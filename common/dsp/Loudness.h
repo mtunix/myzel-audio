@@ -3,12 +3,12 @@
 #include <cmath>
 #include <vector>
 
-namespace umber::dsp
+namespace myzel::dsp
 {
 
 /**
-    ITU-R BS.1770-4 K-weighted mean-square loudness at 48 kHz (offline measurement only:
-    used by the Auto gain calibration tool and the tests, never on the audio thread).
+    ITU-R BS.1770-4 K-weighted mean-square loudness at 48 kHz (offline measurement only: the
+    calibration tools and tests, never the audio thread).
 */
 class KWeightedLoudness
 {
@@ -55,4 +55,4 @@ private:
     };
 };
 
-} // namespace umber::dsp
+} // namespace myzel::dsp

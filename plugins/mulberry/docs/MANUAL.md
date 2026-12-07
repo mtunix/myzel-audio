@@ -107,9 +107,13 @@ the Advanced deck makes the key momentary (held while you press it).
 | Control | What it does |
 |---|---|
 | **Feedback** (0 – 120 %) | How many repeats you hear. Up to 100 % every trail fades out. Above 100 %, on the hatched **RUN** zone, the echoes keep growing until the machine distorts and holds them there: tape squashes, the bucket chip grits up, the rack converter clips. Pull it back below 100 % and they die away |
-| **Drive** (−12 … +24 dB) | How hot you record into the machine: more Drive, more saturation and colour. Its playback makes up the level, so the echoes stay at the same volume |
+| **Drive** (0 – 10) | Saturates the echoes before the machine records them, in a circuit that suits the machine: a console on Clean, Rack and Reel, a transistor stage on Bucket and Loop, a valve on Oil Can and Drum. 0 (the default) leaves them clean, 10 drives them hard. The level is made up so the echoes keep about the same loudness on most material; quiet echoes come up as Drive goes up, and hits come back a little louder at high Drive than steady sounds. Drive works before the loop, so the repeats themselves don't get dirtier with it, and a runaway sounds the same at any Drive |
 | **Wobble** | The machine's instability. 0 is perfect, the middle (it sticks there) is the machine's spec, the top is worn out |
 | **Diffuse** | A smear inside the loop: each repeat blurs more than the last, until the trail is a wash. It never moves the echo time |
+
+Drive was in dB (−12 … +24) in earlier betas. Sessions saved then open at the matching setting;
+your own presets saved then keep their old number (a +6 dB preset opens at Drive 6), and Drive
+automation lanes play back on the new scale.
 
 ### The colour (left, bottom row)
 
@@ -239,7 +243,8 @@ control, including **Hold**, **Bypass**, the machine and the mode, is an automat
 
 Mulberry runs at your project's sample rate with zero latency. One instance at 48 kHz, stereo,
 Single mode, uses about 1 % (Rack) to 4 % (Loop, Drum) of one core; Pattern mode with 16 steps adds
-up to about 1.5 % (2 % on Clean with Reverse part way). The saturating stages of Clean, Oil Can, Drum, Loop and Reel run oversampled (8×),
-so even at full Drive they add no audible aliasing; Bucket and Rack alias as the real devices
+up to about 1.5 % (2 % on Clean with Reverse part way); Drive above 0 adds about 1 %. The Drive circuit and the
+saturating stages of Clean, Oil Can, Drum, Loop and Reel run oversampled (8×), so they add no
+audible aliasing; Bucket and Rack alias as the real devices
 did, at their own clocks. While an old machine rings out after a change, both run; when
 everything has died away Mulberry goes idle.

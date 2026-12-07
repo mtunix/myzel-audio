@@ -121,6 +121,8 @@ Mulberry's additions:
   - With Loop or Drum in Pattern mode, Heads dims: the pattern replaces the heads.
 - **Feedback** prints 0, 50 and RUN at its end; 100–120 % is an engraved, hatched band on the
   scale.
+- **Drive** prints 0, 5 and 10 (0 and 10 major), its read-out one decimal without a unit; the
+  studio's DRIVE slider fills from the left (not bipolar): 0 is clean, the default.
 - **TAP** is a UI action, not a parameter: two or more taps set Time in ms (the mean of the
   last four intervals) and turn SYNC off; a 2 s pause starts over. The key flashes on each tap.
 - **HOLD** latches, or with Hold Mode Momentary is held while pressed (the shared LampButton

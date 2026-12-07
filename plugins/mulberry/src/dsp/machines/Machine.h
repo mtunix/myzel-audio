@@ -63,6 +63,7 @@ struct MachineSettings
     float noise = 0.0f;             // 0 .. 1, constant noise floor (0 = none)
     bool twoTransports = false;
     double feedbackOffsetSamples = 0.0;     // added to every feedback read (the chain's in-loop delays)
+    double outputLeadSamples = 0.0;         // already taken off every output read (the Drive stage's delay)
     bool gridValid = false;         // SYNC on and the host transport playing with a position (Clean's Reverse)
     double gridPpq = 0.0;           // quarter notes at the sub-block's first sample
     double gridBpm = 120.0;

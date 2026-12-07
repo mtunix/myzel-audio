@@ -1,8 +1,10 @@
 #include "plugin/PluginProcessor.h"
 
 #include "common/plugin/SessionState.h"
+#include "common/plugin/UiState.h"
 
 #include "dsp/MachineInfo.h"
+#include "dsp/drive/DriveFit.h"
 #include "ui/FactoryPresets.h"
 
 #if __has_include("ui/MulberryEditor.h")
@@ -20,6 +22,19 @@ namespace
     int choice (const std::atomic<float>* p) { return juce::roundToInt (p->load()); }
     bool flag (const std::atomic<float>* p) { return p->load() >= 0.5f; }
 
+    /** State version 1 stored Drive in dB: the session's value and its A/B slots move to the knob. */
+    void convertLegacyDrive (juce::ValueTree& state)
+    {
+        const auto toKnob = [] (const juce::var& db) { return (double) dsp::drive::knobFromLegacyDb ((float) (double) db); };
+
+        if (auto param = state.getChildWithProperty ("id", params::drive); param.isValid() && param.hasProperty ("value"))
+            param.setProperty ("value", toKnob (param.getProperty ("value")), nullptr);
+
+        const auto ui = state.getChildWithName ("UI");
+        for (const auto& slotId : { myzel::plugin::uistate::abSlot0, myzel::plugin::uistate::abSlot1 })
+            if (auto slot = ui.getChildWithName (slotId); slot.isValid() && slot.hasProperty (params::drive))
+                slot.setProperty (params::drive, toKnob (slot.getProperty (params::drive)), nullptr);
+    }
 }
 
 MulberryProcessor::~MulberryProcessor()
@@ -107,7 +122,7 @@ dsp::ChainSettings MulberryProcessor::readSettings (double hostBpm) const noexce
     s.machine     = static_cast<Machine> (juce::jlimit (0, numMachines - 1, choice (params.machine)));
     s.timeMs      = { (float) resolveTime (0, bpm).ms, (float) resolveTime (1, bpm).ms };
     s.feedback    = params.feedback->load() / 100.0f;
-    s.driveDb     = params.drive->load();
+    s.drive       = params.drive->load();
     s.wobble      = params.wobble->load() / 100.0f;
     s.wobbleRate  = params.wobbleRate->load();
     s.wobbleShape = params.wobbleShape->load() / 100.0f;
@@ -362,12 +377,13 @@ void MulberryProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void MulberryProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    const auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
 
     if (! state.isValid())
         return;
 
-    // Future: migrate older state versions here, based on state[sessionState::versionId].
+    if ((int) state.getProperty (myzel::plugin::sessionState::versionId, 1) < 2)
+        convertLegacyDrive (state);
 
     // The restored session wins over a program change the browser has not shown yet, and the
     // host program follows its preset (read from the new tree: the live UI state belongs to

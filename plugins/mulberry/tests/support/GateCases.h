@@ -20,11 +20,11 @@ struct GateOptions
     double timeToleranceSamples = -1.0;     // >= 0: first echo within this many samples (Clean)
     double timeTolerancePercent = 0.1;      // otherwise the mean echo time within this
     double repeatLossToleranceDb = 0.2;
-    double driveSpreadDb = 0.4;             // +-0.2 dB
     double flutterTarget = -1.0;            // < 0: no target (report only)
     double flutterTolerance = 0.2;          // relative
     double glideCrestDb = -60.0;
-    double maxPeak = 2.0;                   // +6 dBFS
+    double trailRiseDb = 0.5;               // a window may rise this much over the first while the trail smears
+    double maxPeak = 10.0;                  // +20 dBFS: the record stages at their nominal level (Deviations 30)
     double runawayMinDb = -40.0;
     double runawaySteadyDb = 1.5;
     double pullBackDb = -30.0;
@@ -60,18 +60,34 @@ struct GateOptions
         }                                                                                                    \
     }                                                                                                        \
                                                                                                              \
-    TEST_CASE (name ": Drive changes colour, not the echo level", tag)                                       \
+    TEST_CASE (name ": Drive keeps the echo's loudness for pink noise and a hit", tag)                       \
     {                                                                                                        \
         const auto o = optionsExpr;                                                                          \
-        double lo = 1.0e9, hi = -1.0e9;                                                                      \
-        for (float d = -12.0f; d <= 24.0f; d += 6.0f)                                                        \
+        const auto r = mulberry::gates::driveLoudness (machineValue, o.paramA, o.paramB);                    \
+        for (size_t i = 0; i < r.knobs.size(); ++i)                                                          \
         {                                                                                                    \
-            const auto level = mulberry::gates::echoLevelDb (machineValue, 48000.0, d, o.paramA, o.paramB);  \
-            lo = std::min (lo, level);                                                                       \
-            hi = std::max (hi, level);                                                                       \
+            INFO ("Drive " << r.knobs[i] << ": pink " << r.pinkDb[i] << " dB, hit " << r.hitDb[i] << " dB"); \
+            const auto tolerance = mulberry::gates::driveLoudnessTolerance (                                 \
+                r.knobs[i], mulberry::gates::driveLoudnessAtTenDb (machineValue));                           \
+            CHECK (std::abs (r.pinkDb[i]) <= tolerance);                                                     \
+            CHECK (std::abs (r.hitDb[i]) <= tolerance);                                                      \
         }                                                                                                    \
-        INFO ("echo level spread over Drive: " << hi - lo << " dB");                                         \
-        CHECK (hi - lo <= o.driveSpreadDb);                                                                  \
+    }                                                                                                        \
+                                                                                                             \
+    TEST_CASE (name ": Drive 0 to 10 in a jump does not click", tag)                                         \
+    {                                                                                                        \
+        const auto o = optionsExpr;                                                                          \
+        const auto r = mulberry::gates::driveJump (machineValue, 48000.0, o.paramA, o.paramB);              \
+        INFO ("3rd-difference crest " << r.jumpDb << " dB through the jump, " << r.steadyDb << " dB steady"); \
+        CHECK (r.excessDb() <= 0.0);                                                                         \
+    }                                                                                                        \
+                                                                                                             \
+    TEST_CASE (name ": the loop does not depend on Drive", tag)                                              \
+    {                                                                                                        \
+        const auto o = optionsExpr;                                                                          \
+        const auto d = mulberry::gates::loopDriveDependenceDb (machineValue, o.paramA, o.paramB);           \
+        INFO ("per-repeat step at Drive 10 against Drive 0: " << d << " dB");                               \
+        CHECK (std::abs (d) <= 0.05);                                                                        \
     }                                                                                                        \
                                                                                                              \
     TEST_CASE (name ": Wobble 0 is steady, nominal Wobble hits its flutter target", tag)                     \
@@ -96,7 +112,7 @@ struct GateOptions
         CHECK (r.excessDb() <= 0.0);                                                                         \
     }                                                                                                        \
                                                                                                              \
-    TEST_CASE (name ": 120 % at Drive max with a 0 dBFS square stays bounded", tag)                          \
+    TEST_CASE (name ": 120 % at Drive 10 with a 0 dBFS square stays bounded", tag)                          \
     {                                                                                                        \
         const auto o = optionsExpr;                                                                          \
         for (int m = 0; m < mulberry::numModes; ++m)                                                         \
@@ -136,7 +152,7 @@ struct GateOptions
             s.plan.mode = static_cast<mulberry::Mode> (corner % mulberry::numModes);                         \
             s.paramA = corner % 3 == 0 ? o.paramA : pick (0.0f, 1.0f);                                      \
             s.paramB = corner % 3 == 0 ? o.paramB : pick (0.0f, 1.0f);                                      \
-            s.driveDb = pick (-12.0f, 24.0f);                                                                \
+            s.drive = pick (0.0f, 10.0f);                                                                    \
             s.diffuse = pick (0.0f, 1.0f);                                                                   \
             s.wobble = pick (0.0f, 1.0f);                                                                    \
             s.plan.crossFeed = pick (0.0f, 1.0f);                                                            \
@@ -149,14 +165,14 @@ struct GateOptions
             const auto e = mulberry::gates::trailEnergies (chain, s, 48000.0, 8);                            \
             /* The loop is contractive; the diffuser (an allpass) may move energy later in time, */            \
             /* so a window can rise a little while the trail smears: never above the first by    */            \
-            /* 0.5 dB, and down over the trail.                                                   */            \
+            /* trailRiseDb, and down over the trail.                                              */            \
             double highest = 0.0;                                                                            \
             for (size_t i = 1; i < e.size(); ++i)                                                            \
                 highest = std::max (highest, mulberry::analysis::toDb (e[i] / e[0]));                        \
             INFO ("corner " << corner << ": mode " << (int) s.plan.mode << ", A " << s.paramA << ", B " << s.paramB \
-                  << ", drive " << s.driveDb << ", diffuse " << s.diffuse << ": highest window "            \
+                  << ", drive " << s.drive << ", diffuse " << s.diffuse << ": highest window "            \
                   << highest << " dB over the first, last " << mulberry::analysis::toDb (e.back() / e[0]) << " dB"); \
-            CHECK (highest <= 0.5);                                                                          \
+            CHECK (highest <= o.trailRiseDb);                                                                \
             CHECK ((e.back() < e[0] || e.back() <= 0.0));                                                   \
         }                                                                                                    \
     }                                                                                                        \

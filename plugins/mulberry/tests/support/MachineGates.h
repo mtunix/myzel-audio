@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/dsp/Loudness.h"
 #include "support/EchoAnalysis.h"
 
 #include <chrono>
@@ -109,24 +110,86 @@ inline std::vector<RepeatLoss> repeatLosses (Machine m, double fs, float timeMs,
 }
 
 //==============================================================================
-/** First echo level (1 kHz burst at -40 dBFS) at a Drive, in dB relative to the input. */
-inline double echoLevelDb (Machine m, double fs, float driveDb, float paramA = 0.5f, float paramB = 0.5f)
+/**
+    Drive loudness (PLAN.md, Drive stage): the first echo against Drive 0 at each knob setting,
+    for -18 dBFS pink noise (K-weighted loudness, Time 100 ms) and the -6 dBFS snare-like hit
+    (RMS of its first echo, Time 200 ms). Wet only, Feedback 0, 48 kHz.
+*/
+struct DriveLoudness
 {
+    std::vector<float> knobs;
+    std::vector<double> pinkDb, hitDb;
+};
+
+inline DriveLoudness driveLoudness (Machine m, float paramA = 0.5f, float paramB = 0.5f,
+                                    std::vector<float> knobs = { 0.0f, 2.5f, 5.0f, 7.5f, 10.0f })
+{
+    constexpr double fs = 48000.0;
+    const auto pink = pinkProgramme (fs, 4.0);
+    const auto hit = snareHit (fs, (size_t) (0.6 * fs));
     dsp::EchoChain chain;
     chain.prepare (fs, 256);
-    auto s = machineAt (m, 200.0f);
-    s.driveDb = driveDb;
-    s.paramA = paramA;
-    s.paramB = paramB;
-    const auto settle = (size_t) (0.5 * fs);
-    const auto period = (size_t) (0.2 * fs);
-    const auto total = settle + 2 * period;
-    auto in = toneBurst (1000.0, fs, 0.15, 0.01, total - settle);
-    auto padded = Stereo::silence (total, fs);
-    std::copy (in.left.begin(), in.left.end(), padded.left.begin() + (long) settle);
-    std::copy (in.right.begin(), in.right.end(), padded.right.begin() + (long) settle);
-    const auto out = render (chain, s, padded, total);
-    return toDb (toneAmplitude (out.left, settle + period + (size_t) (0.03 * fs), (size_t) (0.08 * fs), 1000.0, fs) / 0.01);
+
+    const auto at = [&] (float knob, bool pinkNoise)
+    {
+        chain.reset();
+        auto s = machineAt (m, pinkNoise ? 100.0f : 200.0f);
+        s.paramA = paramA;
+        s.paramB = paramB;
+        s.drive = knob;
+        if (pinkNoise)
+            return myzel::dsp::KWeightedLoudness::measureDb (render (chain, s, pink, pink.size()).left, (int) fs);
+        const auto out = render (chain, s, hit, hit.size());
+        return 10.0 * std::log10 (std::pow (rms (out.left, (size_t) (0.19 * fs), (size_t) (0.36 * fs)), 2.0) + 1.0e-30);
+    };
+
+    DriveLoudness r;
+    r.knobs = knobs;
+    const auto pinkAt0 = at (0.0f, true), hitAt0 = at (0.0f, false);
+    for (const auto k : knobs)
+    {
+        r.pinkDb.push_back (at (k, true) - pinkAt0);
+        r.hitDb.push_back (at (k, false) - hitAt0);
+    }
+    return r;
+}
+
+/** The loudness gate at a knob setting: +-1 dB up to Drive 5, widening to +-atTenDb at 10. */
+inline double driveLoudnessTolerance (float knob, double atTenDb = 3.5)
+{
+    return knob <= 5.0f ? 1.0 : 1.0 + (atTenDb - 1.0) * (double) (knob - 5.0f) / 5.0;
+}
+
+/** Rack's echo band-limits the harmonics Drive 10 makes, which the make-up counts (PLAN.md, Deviations 38). */
+inline double driveLoudnessAtTenDb (Machine m) { return m == Machine::rack ? 4.0 : 3.5; }
+
+/**
+    The loop does not depend on Drive: the level step between consecutive echoes of a -40 dBFS
+    1 kHz burst (Feedback 70 %, 300 ms, four repeats) at Drive 10 against Drive 0, in dB.
+*/
+inline double loopDriveDependenceDb (Machine m, float paramA = 0.5f, float paramB = 0.5f)
+{
+    constexpr double fs = 48000.0;
+    const auto stepAt = [&] (float knob)
+    {
+        dsp::EchoChain chain;
+        chain.prepare (fs, 256);
+        auto s = machineAt (m, 300.0f, 0.7f);
+        s.paramA = paramA;
+        s.paramB = paramB;
+        s.drive = knob;
+        const auto period = (size_t) (0.3 * fs);
+        const auto settle = (size_t) (0.5 * fs);
+        const auto total = settle + period * 6;
+        const auto burst = toneBurst (1000.0, fs, 0.18, 0.01, total - settle);
+        auto padded = Stereo::silence (total, fs);
+        std::copy (burst.left.begin(), burst.left.end(), padded.left.begin() + (long) settle);
+        std::copy (burst.right.begin(), burst.right.end(), padded.right.begin() + (long) settle);
+        const auto out = render (chain, s, padded, total);
+        const auto level = [&] (int k) { return toneAmplitude (out.left, settle + (size_t) k * period + (size_t) (0.03 * fs), (size_t) (0.12 * fs), 1000.0, fs); };
+        return toDb (level (4) / level (1)) / 3.0;
+    };
+    return stepAt (10.0f) - stepAt (0.0f);
 }
 
 //==============================================================================
@@ -191,17 +254,72 @@ inline double glideCrestDb (Machine m, double fs, float paramA = 0.5f, float par
     return glide (m, fs, paramA, paramB).jumpDb;
 }
 
+/**
+    Drive 0 -> 10 under a held -60 dBFS 330 Hz tone, where the circuit is linear and the make-up
+    turns into a level step of 11 - 20 dB: 3rd-difference crest through the jump. The reference
+    is the same level step as a gain ramp on the input (the knob's two one-poles) at Drive 0, and
+    the steady crests: a machine that reacts to a level change (Bucket's compander) does so
+    either way, so the gate is that the stage adds no click of its own.
+*/
+inline GlideResult driveJump (Machine m, double fs, float paramA = 0.5f, float paramB = 0.5f)
+{
+    auto s = machineAt (m, 300.0f);
+    s.paramA = paramA;
+    s.paramB = paramB;
+    s.wobble = 0.0f;
+    auto hot = s;
+    hot.drive = 10.0f;
+    const auto in = sine (330.0, fs, 4.0, fromDb (-60.0));
+    const auto change = (size_t) (2.0 * fs);
+
+    GlideResult r;
+    {
+        dsp::EchoChain chain;
+        chain.prepare (fs, 256);
+        const auto out = render (chain, [&] (size_t pos) { return pos >= change ? hot : s; }, in, in.size());
+        r.jumpDb = clickCrestDb (out.left, (size_t) fs);
+    }
+    for (const auto* steady : { &s, &hot })
+    {
+        dsp::EchoChain chain;
+        chain.prepare (fs, 256);
+        const auto out = render (chain, *steady, in, in.size());
+        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (size_t) fs));
+    }
+    {
+        const auto circuit = dsp::drive::circuitFor (m);
+        const auto stepDb = (double) (dsp::drive::DriveStage().makeUpDb (circuit, 10.0f) + dsp::drive::knobToDb (10.0f));
+        auto ramped = in;
+        const auto k = 1.0 - std::exp (-1.0 / (0.01 * fs));
+        double a = 0.0, b = 0.0;
+        for (size_t i = change; i < ramped.left.size(); ++i)
+        {
+            a += (1.0 - a) * k;
+            b += (a - b) * k;
+            const auto g = (float) fromDb (stepDb * b);
+            ramped.left[i] *= g;
+            ramped.right[i] *= g;
+        }
+        dsp::EchoChain chain;
+        chain.prepare (fs, 256);
+        const auto out = render (chain, s, ramped, ramped.size());
+        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (size_t) fs));
+    }
+    return r;
+}
+
 //==============================================================================
 /**
-    Aliasing: a 7 kHz sine at -1 dBFS, Drive max, 44.1 kHz, first echo only. Returns the strongest
-    spectral component that is neither the tone nor one of its in-band harmonics, in dBc.
+    Aliasing: a 7 kHz sine at -1 dBFS, 44.1 kHz, first echo only, at a Drive (the gate's: 5).
+    Returns the strongest spectral component that is neither the tone nor one of its in-band
+    harmonics, in dBc.
 */
-inline double worstAliasDbc (Machine m, float paramA = 0.5f, float paramB = 0.5f, double fs = 44100.0, float driveDb = 24.0f)
+inline double worstAliasDbc (Machine m, float paramA = 0.5f, float paramB = 0.5f, double fs = 44100.0, float drive = 5.0f)
 {
     dsp::EchoChain chain;
     chain.prepare (fs, 256);
     auto s = machineAt (m, 100.0f);
-    s.driveDb = driveDb;
+    s.drive = drive;
     s.paramA = paramA;
     s.paramB = paramB;
     const auto in = sine (7000.0, fs, 1.5, std::pow (10.0, -1.0 / 20.0));
@@ -251,13 +369,13 @@ inline double worstAliasDbc (Machine m, float paramA = 0.5f, float paramB = 0.5f
 
 //==============================================================================
 /** THD (percent, H2..H9) of the first echo of a 1 kHz tone at a level (dBFS) and Drive. */
-inline double thdPercent (Machine m, double levelDb, float driveDb = 0.0f, float paramA = 0.5f, float paramB = 0.5f)
+inline double thdPercent (Machine m, double levelDb, float drive = 0.0f, float paramA = 0.5f, float paramB = 0.5f)
 {
     const auto fs = 96000.0;
     dsp::EchoChain chain;
     chain.prepare (fs, 256);
     auto s = machineAt (m, 200.0f);
-    s.driveDb = driveDb;
+    s.drive = drive;
     s.paramA = paramA;
     s.paramB = paramB;
     const auto in = sine (1000.0, fs, 0.6, fromDb (levelDb));
@@ -275,7 +393,10 @@ inline double thdPercent (Machine m, double levelDb, float driveDb = 0.0f, float
 }
 
 //==============================================================================
-/** Peak and finiteness: Feedback 120 %, Drive max, a 0 dBFS square wave for `seconds`. */
+/**
+    Peak and finiteness: Feedback 120 %, Drive 10, a 0 dBFS square wave for `seconds`. The Drive
+    stage sits before the loop, so this checks that the loop stays bounded, not its level.
+*/
 struct StressResult
 {
     double peak = 0.0;
@@ -287,7 +408,7 @@ inline StressResult squareStress (Machine m, double fs, double seconds, float pa
     dsp::EchoChain chain;
     chain.prepare (fs, 256);
     auto s = machineAt (m, 180.0f, 1.2f);
-    s.driveDb = 24.0f;
+    s.drive = 10.0f;
     s.paramA = paramA;
     s.paramB = paramB;
     s.plan.mode = mode;
@@ -445,7 +566,8 @@ inline HoldResult holdDrift (Machine m, double fs, double seconds, float paramA 
 
 //==============================================================================
 /** CPU in percent of one core: 48 kHz stereo, the given mode, a steady pink-noise input. */
-inline double cpuPercent (Machine m, Mode mode = Mode::single, double seconds = 10.0, float paramA = 0.5f, float paramB = 0.5f)
+inline double cpuPercent (Machine m, Mode mode = Mode::single, double seconds = 10.0, float paramA = 0.5f, float paramB = 0.5f,
+                          float drive = 0.0f)
 {
     const auto fs = 48000.0;
     dsp::EchoChain chain;
@@ -458,6 +580,7 @@ inline double cpuPercent (Machine m, Mode mode = Mode::single, double seconds = 
     s.plan.mode = mode;
     s.plan.steps = 16;
     s.plan.stepLevels.fill (1.0f);
+    s.drive = drive;
     const auto noise = pinkNoise ((size_t) fs, 7);
     std::vector<float> l (512), r (512);
     const auto blocks = (size_t) (seconds * fs / 512.0);

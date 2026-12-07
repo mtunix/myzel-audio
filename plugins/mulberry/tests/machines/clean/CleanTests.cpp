@@ -40,7 +40,10 @@ TEST_CASE ("Clean: the first echo lands within 0.1 sample of Time", "[clean]")
         {
             dsp::EchoChain chain;
             chain.prepare (fs, 256);
-            const auto expected = (double) ms * 0.001 * fs;
+            // The Drive stage's delay comes off the read, which floors at the sinc's own minimum:
+            // Time 1 ms at 44.1 kHz lands there (PLAN.md, Deviations 29).
+            const auto earliest = (double) (dsp::drive::DriveStage::latencySamples + dsp::WindowedSinc::half);
+            const auto expected = std::max ((double) ms * 0.001 * fs, earliest);
             const auto length = (size_t) expected + 2000;
             const auto out = render (chain, clean (ms), impulse (length, fs), length);
 

@@ -52,7 +52,8 @@ How it's built, building, testing and references. Setup for the whole repository
 - **Machines model their medium.** Tape heads are tracked by position on the tape (exact
   Doppler), with a Jiles–Atherton core at 8× in the loop and Bertram's gap, spacing and
   thickness losses at the instantaneous speed. Every saturating stage is oversampled so its
-  aliases stay below −80 dBc even at +24 dB of Drive; Clean adds its limiting after the fact, on
+  aliases stay below −80 dBc; Drive feeds the loop through a fitted model of one of Umber's
+  circuits (`src/dsp/drive/NOTES.md`), at constant loudness. Clean adds its limiting after the fact, on
   a linear-phase path, so its repeats stay exact. The bucket chip is a Holters–Parker clocked
   model with its filters, image aliasing and an NE570-style compander. The rack unit converts
   at its own clock with a gain-ranging converter. See each machine's `NOTES.md` under
@@ -87,8 +88,11 @@ Plugins land in `build/plugins/mulberry/Mulberry_artefacts/Release/{VST3,CLAP,LV
 ctest --test-dir build/plugins/mulberry --output-on-failure        # every Mulberry suite
 build/plugins/mulberry/tests/MulberryTests                         # tap plan, chain, processor, parameters, presets, blocks, golden files
 build/plugins/mulberry/tests/MulberryTests_reel                    # one machine's gates (likewise _clean, _rack, _bucket, _oilcan, _drum, _loop)
+build/plugins/mulberry/tests/MulberryTests_drive                   # the Drive stage alone
 build/plugins/mulberry/tools/MulberryMeasure                       # every gate of every machine, with CPU
 build/plugins/mulberry/tools/MulberryMeasure loop --quick          # one machine, without the long gates
+build/plugins/mulberry/tools/MulberryFit report                    # the Drive fits against Umber's circuits
+build/plugins/mulberry/tools/MulberryFit fit plugins/mulberry/src/dsp/drive/DriveTables.h [desk]   # refit (all, or one), recalibrate (a sound change)
 xvfb-run -a build/plugins/mulberry/tools/MulberryUiSnapshot_artefacts/Release/MulberryUiSnapshot docs/screenshots
 xvfb-run -a build/plugins/mulberry/tools/MulberryUiSnapshot_artefacts/Release/MulberryUiSnapshot /tmp/snap --selftest
 xvfb-run -a tools/pluginval.sh mulberry build                      # pluginval, strictness 10

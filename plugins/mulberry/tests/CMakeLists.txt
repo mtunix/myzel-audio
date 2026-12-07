@@ -40,3 +40,15 @@ foreach(machine clean rack bucket oilcan loop reel drum)
     target_compile_definitions(${target} PRIVATE MULBERRY_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     catch_discover_tests(${target} TEST_PREFIX "${machine}: ")
 endforeach()
+
+# Drive stage tests: tests/drive/*.cpp, the stage alone (no JUCE).
+file(GLOB MULBERRY_DRIVE_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/drive/*.cpp)
+if(MULBERRY_DRIVE_TESTS)
+    add_executable(MulberryTests_drive ${MULBERRY_DRIVE_TESTS} ${MULBERRY_DSP_FRAME_SOURCES} ${MULBERRY_MACHINE_SOURCES})
+    target_include_directories(MulberryTests_drive PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
+    target_link_libraries(MulberryTests_drive PRIVATE
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+        Catch2::Catch2WithMain)
+    catch_discover_tests(MulberryTests_drive TEST_PREFIX "drive: ")
+endif()

@@ -33,7 +33,7 @@ struct FactoryPreset
     float time = 375.0f;            // ms (free)
     int note = 11;                  // notes::names: 11 = 1/8D
     float feedback = 35.0f;         // percent, 0 .. 120
-    float drive = 0.0f;             // dB, -12 .. +24
+    float drive = 0.0f;             // 0 .. 10
     float wobble = 50.0f;           // percent, 50 = the machine's nominal spec
     float diffuse = 0.0f;           // percent
     float lowCut = 20.0f;           // Hz, 20 = Off

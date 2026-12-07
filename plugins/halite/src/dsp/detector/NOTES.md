@@ -690,15 +690,15 @@ round (*M1b*); `DetectorTuning` holds those.
 | body rise | `V` up by more than 2 dB over 5 ms: `B − V` reads the smaller of `B` and `B` with the body's averaging; the Harsh band reads `H` against its body by the same rule | M1, decision 2 |
 | onset hold | for 30 ms after a body rise, `S` counts the band as harmonic (N = 0) | corpus (decision 10) |
 | body jump | the body's 5 ms average up by more than 10 dB over 5 ms, whether `V` is held or not: an onset too (`V` is held through closures and pauses, so its own rise misses a voice coming back) | M1b |
-| jump hold | for 30 ms after a jump, `S` is lowered by at least 10 dB × Focus (7 dB at the default 70 %) | M1b review (*M1b*, *After the review*); M1b first counted the band as harmonic there too |
-| noise range | `S` lowered by up to 40 dB × Focus × (1 − N), linear in Focus (28 dB at the default 70 %) | M1b (M1: 30 dB) |
+| jump hold | for 30 ms after a jump, `S` is lowered by at least 10 dB × Focus (5 dB at the default 50 %) | M1b review (*M1b*, *After the review*); M1b first counted the band as harmonic there too |
+| noise range | `S` lowered by up to 40 dB × Focus × (1 − N), linear in Focus (20 dB at the default 50 %) | M1b (M1: 30 dB) |
 | shape cue | `S` lowered by Focus × min (40 dB, 6 × max (0, −4 dB − R)); R = B's 4 ms average over the presence band's, the body filter's upper band-pass (centred on the body's top, Q 0.707: about 1 … 3.9 kHz at the default) | M1b |
 | persistence | while `B` stays within 6 dB of its lowest over 40 ms and ρ read over 0.8 in that time, the cue keeps that reading | M1b |
 | knee | 3 dB, infinite ratio, Range clamp | plan values (the corpus sees a knee only as a threshold offset) |
 | Speed Auto | Ess: release = a quarter of the time over threshold, clamped to 15 … 30 ms; Harsh: half of it, 30 … 150 ms; latched from the last time over; a fixed release applies at once, also to a reduction already letting go | M3 (*M3: Speed*): Ess chosen on tune against the release-tail gate (Settled 47) and the landing; Harsh the plan's, confirmed. M1's Ess rule (half, 15 … 80 ms) decided the vowel gate (*Measured (M1)*) |
 | fixed releases | Ess 20 ms, Harsh 80 ms (with Speed Auto off) | M3 (*M3: Speed*) |
 | look-ahead | 5 ms (Normal), the reduction ramping in linearly over it | plan value, confirmed in M3 (*M3: Speed*, the onset) |
-| Focus | both cues' terms (and the jump's hold) scale linearly with Focus; 0 is `B − V` exactly | M1b; the curve and the 70 % default confirmed in M3 (*M3: Learn*, Focus) |
+| Focus | both cues' terms (and the jump's hold) scale linearly with Focus; 0 is `B − V` exactly | M1b; the curve confirmed in M3 (*M3: Learn*, Focus), the default 50 % since issue #35 (*Vowel Guard 50 %*; M3 kept 70) |
 | Learn | an ess: `S` over −24 dB (Voice) for 25 ms or more, ended 20 ms under it (Allround: `B` over −60 dBFS, also ended 6 dB under its peak); Threshold = max (median − 4 dB, p25) of 3 or more; Harsh: the loudest 7 % of voiced frames, 1 s or more | M3 (*M3: Learn*), `LearnTuning` |
 | `H` | τa 2 ms, release 40 ms; Harsh body 150 Hz … half an octave under the band, as `V` | plan values |
 | Harsh holds | during an ess (target > 0, plus the 20 ms hangover); in Voice while its N ≥ 0.5; 50 ms after it is switched on | M1; the gate passes on the corpus |
@@ -2152,3 +2152,16 @@ the candidate test, a histogram bin or two and the live ring's expiry.
 - Learn on real instruments in Allround (only synthetic cymbals here), and on sung sibilants (no
   labelled source).
 - Speech at 44.1 and 96 kHz (VCTK is 48 kHz; Learn's constants are in ms and dB).
+
+## Vowel Guard 50 %
+
+2026-12-07, issue #35: the default of `focus` moved from 70 to 50 % (PLAN.md, Settled 167), the maintainer's
+decision; the detector and its constants did not change. The M3 gates re-read at 50 % on both halves (`HaliteMeasure
+--stream --level`, `--reduction`, `--learn`) with a 70 % run beside them for the per-phoneme rows M3 did not print;
+the table is PLAN.md's (*Measured status*, *Vowel Guard 50 %*). What *Focus* above predicted holds: no gate that
+passed at 70 % fails; decisions rise 0.08 points on tune (0.43 → 0.51 %); VocalSet's bright failure keeps its size
+(3.38 / 8.0 dB) on one recording more per half; the flat spectrum, reported apart, is cut again (5.3 dB on tune).
+The /ʃ/ class gains little on English speech: /ʃ/ detected at the default 69.9 → 70.4 %, /dʒ/ 56.6 → 59.0 %, their
+label frames reduced +0.8 / +1.5 points. Lowering Focus scales the shape cue down but does not move the presence
+band off the /ʃ/ peak (issue #36). Learn over tune reads −16.98 dB, so the Threshold default stays.
+

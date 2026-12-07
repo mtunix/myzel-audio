@@ -183,7 +183,7 @@ private:
     {
         Machine machine = Machine::reel;
         float paramA = 0.5f, paramB = 0.5f;
-        bool valid = false;
+        bool valid = false;     // read together, so it may be held
     };
     MachineTogether lastMachine;                    // audio thread only
     int machineHeldSamples = 0;                     // rejected reads in a row, in samples

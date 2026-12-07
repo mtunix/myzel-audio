@@ -208,7 +208,8 @@ void MulberryProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     }
     else
     {
-        lastMachine = { settings.machine, settings.paramA, settings.paramB, true };
+        // Only three read together may be held; a forced read is reported, never replayed.
+        lastMachine = { settings.machine, settings.paramA, settings.paramB, together };
         machineForced = ! together;
     }
 

@@ -438,6 +438,13 @@ TEST_CASE ("Machine change: a change left open holds Machine, A and B for 100 ms
     CHECK (r.p.machineInUse().machine == Machine::drum);
     CHECK (r.p.machineInUse().paramA == 0.10f);
     CHECK (r.p.machineInUse().forced);
+
+    // Still open: no three were read together, so the next block takes them as they are too, never
+    // holding the half-written ones.
+    automate (r.p, params::paramA, 42.0f);
+    r.process (1);
+    CHECK (r.p.machineInUse().paramA == 0.42f);
+    CHECK (r.p.machineInUse().forced);
     r.p.endMachineChange();
 }
 

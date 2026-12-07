@@ -388,8 +388,8 @@ void AdvancedTab::paintButton (juce::Graphics& g, bool highlighted, bool down)
     const auto& pal = Theme::palette();
     const auto area = getLocalBounds().toFloat();
     const auto font = drawing::tracked (fonts->legend (10.5f), 0.30f);
-    const auto text = juce::String ("ADVANCED");
-    const auto textWidth = juce::GlyphArrangement::getStringWidth (font, text);
+    const auto caption = juce::String ("ADVANCED");
+    const auto textWidth = juce::GlyphArrangement::getStringWidth (font, caption);
 
     // LED, legend, chevron: one group, centred.
     const auto groupWidth = 12.0f + 10.0f + textWidth + 6.0f + 8.0f;
@@ -415,7 +415,7 @@ void AdvancedTab::paintButton (juce::Graphics& g, bool highlighted, bool down)
     x += 12.0f + 10.0f;
 
     const auto textArea = juce::Rectangle<float> (x, cy - 7.0f, textWidth + 2.0f, 14.0f);
-    drawing::drawLegend (g, text, font, textArea, juce::Justification::centredLeft, ink);
+    drawing::drawLegend (g, caption, font, textArea, juce::Justification::centredLeft, ink);
     x += textWidth + 6.0f;
 
     // Chevron: down while closed (the deck opens below), up while open.

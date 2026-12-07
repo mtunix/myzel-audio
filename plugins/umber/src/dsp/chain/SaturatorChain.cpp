@@ -2,6 +2,7 @@
 
 #include "dsp/chain/AutoGain.h"
 #include "common/dsp/Filters.h"
+#include "common/dsp/FloatCompare.h"
 #include "dsp/models/ModelFactory.h"
 
 #include <juce_dsp/juce_dsp.h>
@@ -441,7 +442,7 @@ private:
     {
         const float target = pendingStereoMode != stereoMode ? 0.0f : 1.0f;
 
-        if (modeGain == target)
+        if (myzel::dsp::isExactly (modeGain, target))
             return false;
 
         for (int i = 0; i < N; ++i)
@@ -480,7 +481,7 @@ private:
         // Emphasis is skipped entirely while flat. When it is switched on from flat the filter
         // starts from rest, which is inaudible: at 0 dB both shelves are the identity.
         const bool wasActive = smEmphActive;
-        smEmphActive = smEmph.isSmoothing() || smEmph.getTargetValue() != 0.0f;
+        smEmphActive = smEmph.isSmoothing() || ! myzel::dsp::isExactly (smEmph.getTargetValue(), 0.0f);
 
         if (smEmphActive && ! wasActive)
             for (auto& c : channels)

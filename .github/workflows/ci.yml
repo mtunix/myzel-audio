@@ -1,7 +1,8 @@
 name: CI
 
 # Every push to main or dev runs Linux, Windows and macOS (standard runners, free on a public repo);
-# a push that only touches the website does not.
+# a push that only touches the website does not. A push to dev builds on macOS only the plugins it
+# changes (macos-plugins).
 on:
   push:
     branches: [main, dev]
@@ -105,12 +106,42 @@ jobs:
             build/plugins/${{ matrix.plugin }}/*_artefacts/Release/CLAP
             build/plugins/${{ matrix.plugin }}/*_artefacts/Release/Standalone
 
+  # macOS runners are scarce. The base is the branch's last green CI run, not the previous push, so
+  # the plugins of a push cancelled by a newer one still build; main, pull requests and manual runs
+  # build every plugin.
+  macos-plugins:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      plugins: ${{ steps.pick.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=""
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_NAME" != main ]; then
+            base="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // ""')"
+          fi
+          plugins="$(tools/changed_plugins.sh "$base")"
+          echo "Base ${base:-none}: $plugins"
+          echo "plugins=$plugins" >> "$GITHUB_OUTPUT"
+
   macos:
+    needs: macos-plugins
+    if: needs.macos-plugins.outputs.plugins != '[]'
     runs-on: macos-15
     strategy:
       fail-fast: false
       matrix:
-        plugin: [agate, basalt, cerulean, galena, halite, inkcap, mulberry, umber, viridian]
+        plugin: ${{ fromJSON(needs.macos-plugins.outputs.plugins) }}
     env:
       CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/CPM
     steps:

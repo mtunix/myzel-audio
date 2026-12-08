@@ -30,6 +30,14 @@ struct Meanings
     bool operator== (const Meanings&) const = default;
 };
 
+/** What the Circuit control shows, in both views. */
+struct CircuitShown
+{
+    juce::String text;          // the circuit Drive saturates ("Valve")
+    bool byMachine = true;      // By machine chose it: the value is drawn dimmed
+    bool idle = true;           // Drive is 0, where Circuit does nothing: the whole control dims
+};
+
 /**
     The editor's model, shared by both views: presets, A/B, the parameter meanings, value texts,
     the echo shape and Tap. It outlives the views. Message thread only.
@@ -125,6 +133,19 @@ public:
 
     /** What the knob beside Mode does in a mode: Width, Right time or Steps. */
     static myzel::ui::Tip modeAmountTip (Mode m);
+
+    /** The circuit in use as Circuit prints it: the chosen one, or on By machine (choice 0) the machine's (drive::circuitInUse). */
+    static juce::String circuitText (Machine m, int choiceIndex);
+
+    /** Circuit's value text and dimming, from the parameters now (machine, Circuit, Drive). */
+    CircuitShown circuitShown() const;
+
+    /** circuitShown's two dims alone, without building the text (per frame). */
+    bool circuitByMachine() const;
+    bool circuitIdle() const;
+
+    /** Circuit's tip: By machine names the machine's circuit, so it follows the machine. */
+    static myzel::ui::Tip circuitTip (Machine m);
 
 private:
     MulberryProcessor& processor;

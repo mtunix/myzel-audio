@@ -35,7 +35,7 @@ machine distorts and holds them) · **Drive** · **Wobble** · **Diffuse** · **
 **Param A / B** (relabelled per machine) · **Mode** (Single, Dual, Ping-Pong, Pattern) with
 its own knob (Width, Right time or Steps) · **Mix** (pedal law) · **Output** · **Duck** · **Wet**
 · the echo map (the repeats of a click, a beat grid, the Pattern step editor) · **ADVANCED**:
-Groove, Feel, Width, Cross-feed, Step Pan, Wobble rate and shape, Noise, Trails, Duck settings,
+Groove, Feel, Width, Cross-feed, Step Pan, Wobble rate and shape, Noise, Circuit (Drive's), Trails, Duck settings,
 BPM, Hold mode. Header: presets (47 factory), Bypass (with trails), A/B, undo/redo, the view
 switch and ⚙ (mix lock, window size). A studio view shows every control at once with exact
 typed values and meters.
@@ -89,8 +89,8 @@ ctest --test-dir build/plugins/mulberry --output-on-failure        # every Mulbe
 build/plugins/mulberry/tests/MulberryTests                         # tap plan, chain, processor, parameters, presets, blocks, golden files
 build/plugins/mulberry/tests/MulberryTests_reel                    # one machine's gates (likewise _clean, _rack, _bucket, _oilcan, _drum, _loop)
 build/plugins/mulberry/tests/MulberryTests_drive                   # the Drive stage alone
-build/plugins/mulberry/tools/MulberryMeasure                       # every gate of every machine, with CPU
-build/plugins/mulberry/tools/MulberryMeasure loop --quick          # one machine, without the long gates
+build/plugins/mulberry/tools/MulberryMeasure                       # every gate of every machine (Drive on every circuit), with CPU
+build/plugins/mulberry/tools/MulberryMeasure loop --quick          # one machine, without the long gates, on its own Drive circuit only
 build/plugins/mulberry/tools/MulberryFit report                    # the Drive fits against Umber's circuits
 build/plugins/mulberry/tools/MulberryFit fit plugins/mulberry/src/dsp/drive/DriveTables.h [desk]   # refit (all, or one), recalibrate (a sound change)
 xvfb-run -a build/plugins/mulberry/tools/MulberryUiSnapshot_artefacts/Release/MulberryUiSnapshot docs/screenshots

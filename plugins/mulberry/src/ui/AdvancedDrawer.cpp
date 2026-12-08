@@ -11,14 +11,14 @@ namespace mulberry::ui
 
 namespace
 {
-    // Deck-local geometry (base units). One row of twelve cells in labelled groups: group
+    // Deck-local geometry (base units). One row of fifteen cells in labelled groups: group
     // label, titles, knobs, values; the ADVANCED tab sits under it (owned by the panel).
-    constexpr float cellWidth = 70.0f, groupGap = 12.0f;
+    constexpr float cellWidth = 66.0f, groupGap = 10.0f;
     constexpr float knobDiameter = 36.0f;
     constexpr float rowTop = 0.0f;
     constexpr float groupLabelDy = 12.0f, titleDy = 31.0f, knobDy = 62.0f, valueDy = 94.0f;
     constexpr float keyWidth = 56.0f, keyHeight = 28.0f;
-    constexpr int numCells = 14, numGroups = 7;
+    constexpr int numCells = 15, numGroups = 7;
 
     /** Centre x of a cell, given its index and the index of its group (groups are separated by a gap). */
     float cellX (int cell, int group) noexcept
@@ -45,11 +45,18 @@ struct AdvancedDrawer::Cell
     std::unique_ptr<LampButton> key;
     std::unique_ptr<juce::ButtonParameterAttachment> keyAttachment;
     juce::String shownValue;
-    bool dimmed = false, shownDimmed = false;
+    bool dimmed = false, valueDimmed = false, shownDimmed = false, shownValueDimmed = false;
+
+    // Wider than the cell, so a long title or value (THRESHOLD, Feel's "Drag +30.0 ms") reaches
+    // into the space beside it instead of being cut; the self-test keeps neighbours apart.
+    juce::Rectangle<float> titleArea() const
+    {
+        return juce::Rectangle<float> (cellWidth + groupGap, 14.0f).withCentre ({ centre.x, centre.y - knobDy + titleDy });
+    }
 
     juce::Rectangle<float> valueArea() const
     {
-        return juce::Rectangle<float> (cellWidth - 4.0f, 16.0f).withCentre ({ centre.x, centre.y - knobDy + valueDy });
+        return juce::Rectangle<float> (cellWidth + groupGap, 16.0f).withCentre ({ centre.x, centre.y - knobDy + valueDy });
     }
 };
 
@@ -83,7 +90,7 @@ public:
 
         for (const auto& c : cells)
         {
-            g.setColour (ext.drawerValue.withMultipliedAlpha (c->dimmed ? 0.45f : 1.0f));
+            g.setColour (ext.drawerValue.withMultipliedAlpha (c->valueDimmed ? 0.45f : 1.0f));
             g.drawText (c->shownValue, c->valueArea(), juce::Justification::centred, false);
         }
     }
@@ -151,16 +158,15 @@ private:
             }
 
             if (c->title.isNotEmpty())
-                drawing::drawLegend (g, c->title, titleFont,
-                                     juce::Rectangle<float> (cellWidth, 14.0f).withCentre ({ c->centre.x, c->centre.y - knobDy + titleDy }),
-                                     juce::Justification::centred, pal.legend);
+                drawing::drawLegend (g, c->title, titleFont, c->titleArea(), juce::Justification::centred, pal.legend);
         }
     }
 };
 
 //==============================================================================
-AdvancedDrawer::AdvancedDrawer (MulberryProcessor& p, ValueBubble& bubble)
-    : processor (p),
+AdvancedDrawer::AdvancedDrawer (PanelController& c, ValueBubble& bubble)
+    : controller (c),
+      processor (c.getProcessor()),
       tray (std::make_unique<Tray>())
 {
     setInterceptsMouseClicks (false, true);
@@ -234,22 +240,24 @@ AdvancedDrawer::AdvancedDrawer (MulberryProcessor& p, ValueBubble& bubble)
     addKnob (cellX (6, 2), params::wobbleShape, "SHAPE", tips::wobbleShape(), 0, true);
     group ("MOTION", 5, 6, 2);
 
-    // MACHINE
+    // MACHINE; Circuit's tip follows the machine (the panel's updateMeanings).
     addKnob (cellX (7, 3), params::noise, "NOISE", tips::noise());
-    addKey (cellX (8, 3), params::trails, "TRAILS", tips::trails());
-    group ("MACHINE", 7, 8, 3);
+    addKnob (cellX (8, 3), params::driveCircuit, "CIRCUIT", PanelController::circuitTip (controller.readMeanings().machine),
+             dsp::drive::numCircuits + 1);
+    addKey (cellX (9, 3), params::trails, "TRAILS", tips::trails());
+    group ("MACHINE", 7, 9, 3);
 
     // DUCK
-    addKnob (cellX (9, 4), params::duckAmount, "AMOUNT", tips::duckAmount());
-    addKnob (cellX (10, 4), params::duckThreshold, "THRESHOLD", tips::duckThreshold());
-    addKnob (cellX (11, 4), params::duckRelease, "RELEASE", tips::duckRelease());
-    group ("DUCK", 9, 11, 4);
+    addKnob (cellX (10, 4), params::duckAmount, "AMOUNT", tips::duckAmount());
+    addKnob (cellX (11, 4), params::duckThreshold, "THRESHOLD", tips::duckThreshold());
+    addKnob (cellX (12, 4), params::duckRelease, "RELEASE", tips::duckRelease());
+    group ("DUCK", 10, 12, 4);
 
     // TEMPO, HOLD
-    addKnob (cellX (12, 5), params::bpm, "BPM", tips::bpm());
-    group ("TEMPO", 12, 12, 5);
-    addKnob (cellX (13, 6), params::holdMode, "MODE", tips::holdMode(), 2);
-    group ("HOLD", 13, 13, 6);
+    addKnob (cellX (13, 5), params::bpm, "BPM", tips::bpm());
+    group ("TEMPO", 13, 13, 5);
+    addKnob (cellX (14, 6), params::holdMode, "MODE", tips::holdMode(), 2);
+    group ("HOLD", 14, 14, 6);
 
     refreshValues (true);
 }
@@ -283,6 +291,51 @@ juce::String AdvancedDrawer::getValueTextFor (const juce::String& id) const
     return {};
 }
 
+bool AdvancedDrawer::isValueDimmed (const juce::String& id) const
+{
+    for (const auto& c : tray->cells)
+        if (c->id == id)
+            return c->valueDimmed;
+
+    return false;
+}
+
+juce::StringArray AdvancedDrawer::crowdedTexts (float minimumGap) const
+{
+    juce::StringArray crowded;
+    const auto& cells = tray->cells;
+
+    const auto checkRow = [&] (const juce::Font& font, auto textOf, auto areaOf)
+    {
+        const auto width = [&font] (const juce::String& t) { return juce::GlyphArrangement::getStringWidth (font, t); };
+
+        for (size_t i = 0; i < cells.size(); ++i)
+        {
+            const auto text = textOf (*cells[i]);
+            const auto w = width (text);
+
+            if (const auto room = areaOf (*cells[i]).getWidth(); w > room)
+                crowded.add (text + " (cut: " + juce::String (w, 1) + " px in " + juce::String (room, 0) + ")");
+
+            if (i + 1 < cells.size())
+            {
+                const auto next = textOf (*cells[i + 1]);
+                const auto gap = (cells[i + 1]->centre.x - width (next) * 0.5f) - (cells[i]->centre.x + w * 0.5f);
+
+                if (text.isNotEmpty() && next.isNotEmpty() && gap < minimumGap)
+                    crowded.add (text + " | " + next + " (" + juce::String (gap, 1) + " px apart)");
+            }
+        }
+    };
+
+    checkRow (drawing::tracked (tray->fonts->legend (metrics::drawerLegendSize), 0.12f),
+              [] (const Cell& c) { return c.title; }, [] (const Cell& c) { return c.titleArea(); });
+    checkRow (drawing::tracked (tray->fonts->label (metrics::drawerValueSize), 0.02f),
+              [] (const Cell& c) { return c.shownValue; }, [] (const Cell& c) { return c.valueArea(); });
+
+    return crowded;
+}
+
 void AdvancedDrawer::setOpen (bool shouldBeOpen)
 {
     targetOpen = shouldBeOpen;
@@ -313,10 +366,12 @@ void AdvancedDrawer::refreshValues (bool force)
     const auto hostTempo = meters.hostHasTempo.load (std::memory_order_relaxed);
     const auto mode = static_cast<Mode> (juce::roundToInt (processor.getState().getRawParameterValue (params::mode)->load()));
 
+    const auto circuit = controller.circuitShown();
+
     for (auto& c : tray->cells)
     {
         juce::String text;
-        auto dimmed = false;
+        auto dimmed = false, valueDimmed = false;
 
         if (c->key != nullptr)
         {
@@ -335,14 +390,22 @@ void AdvancedDrawer::refreshValues (bool force)
                 dimmed = true;
                 text = "Host " + juce::String (meters.bpm.load (std::memory_order_relaxed), 1);
             }
+            else if (c->id == params::driveCircuit)
+            {
+                text = circuit.text;
+                dimmed = circuit.idle;
+                valueDimmed = circuit.byMachine;
+            }
         }
 
         c->dimmed = dimmed;
+        c->valueDimmed = dimmed || valueDimmed;
 
-        if (force || text != c->shownValue || dimmed != c->shownDimmed)
+        if (force || text != c->shownValue || dimmed != c->shownDimmed || c->valueDimmed != c->shownValueDimmed)
         {
             c->shownValue = text;
             c->shownDimmed = dimmed;
+            c->shownValueDimmed = c->valueDimmed;
 
             if (c->knob != nullptr)
             {

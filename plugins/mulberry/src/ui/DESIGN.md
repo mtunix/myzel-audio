@@ -80,12 +80,27 @@ at 67 px the bottom keys still fit OIL CAN.
 ### Advanced deck
 
 A 132 px lower section under the panel; the window grows by it, nothing is covered. One row of
-Ø36 knobs (cell 70 px) in labelled groups, each value printed underneath:
+fifteen Ø36 knobs (cells 66 px, groups 10 px apart: 15 × 66 + 6 × 10 = 1050 of the 1088 base
+width, centred) in labelled groups, each value printed underneath:
 
 TIME: Groove, Feel · STEREO: Width, X-Feed, Step Pan · MOTION: Rate, Shape · MACHINE: Noise,
-Trails (key) · DUCK: Amount, Threshold, Release · TEMPO: BPM · HOLD: Mode.
+Circuit, Trails (key) · DUCK: Amount, Threshold, Release · TEMPO: BPM · HOLD: Mode.
 
-X-Feed dims outside Dual, Step Pan outside Pattern, BPM while the host gives the tempo.
+Titles and values are drawn centred in their cell widened by a group gap (76 px), so THRESHOLD
+(67.5 px) and Feel's longest values ("Drag +30.0 ms", 70.3 px) reach into the space beside them
+instead of being cut; the self-test keeps every title and value whole and 4 px or more from its
+neighbour's at every knob's ends, middle and steps (THRESHOLD is the closest, 7.5 px from AMOUNT
+and RELEASE).
+
+X-Feed dims outside Dual, Step Pan outside Pattern, BPM while the host gives the tempo, Circuit
+while Drive is 0 (it does nothing there; it stays editable). **Circuit** is a four-position switch
+(By machine, Desk, Class A, Valve). Its value is the circuit in use, not the choice: a chosen
+circuit at full brightness, or on By machine the machine's (`drive::circuitInUse`, Desk on Reel,
+Valve on Oil Can), in the dimmed value style. `PanelController` gives the text (`circuitText`)
+and both dims (`circuitByMachine`, `circuitIdle`; all three together as `circuitShown`) to both
+views; the deck reads `circuitShown` each frame while open, so a machine or Drive change by
+any route (key, automation, preset, A/B, undo) shows at once. The knob's own text (its hover
+read-out, typed entry, screen readers) stays the parameter's, "By machine".
 
 ## Controls and interaction rules
 
@@ -134,26 +149,28 @@ Mulberry's additions:
   use does nothing (no gesture, no undo step). Automation, a preset, A/B or a host program set
   the machine alone and leave A and B as stored; undo and redo replay the key's step as a whole
   (PLAN.md, Controls and Parameter IDs).
-- **Tooltips** are tips in sections (`common/DESIGN.md`, Tooltips): one per control for both
-  views (`Texts.h`), titled with the control's name. The panel adds its gestures: Time's drag
-  (Drag, Shift for fine, double-click resets), where a knob catches (Wobble, Output, Feel, Rate)
-  with its double-click, "Fine-tune under Advanced" on DUCK and "Momentary mode under Advanced" on
-  a latching HOLD ("Latch mode" on a momentary one); the studio typing a time on Time. A machine
-  key's (and the studio row's) is titled with the machine and tagged with its kind, Electronic
-  machine (a chip icon) or Mechanical machine (a reel, `MachineInfo::kind`): the tag replaces the
-  sentence every key repeated. It says what this machine sounds like, and what a Time change does
-  where its kind leaves that open, with the kind's meaning as context (`machineTip`). Feedback's
-  RUN zone is its context; Mode lists the four modes as choices (Cross-feed under Advanced with
-  Dual), Hold Mode its two. The toggle keys and switches (SYNC, HOLD, DUCK, WET, TRAILS, Bypass, the
-  padlock) carry an On/Off tag that follows the key. Deck and card controls whose name alone is
-  ambiguous carry their group as the tag (Rate and Shape: Wobble; Amount, Threshold, Release:
-  Duck; Hold's Mode). Tips follow their meaning whatever changed it (key, automation, preset,
-  undo), set where the views relabel (`updateMeanings`): Param A/B's are titled with the machine's
-  control and tagged with the machine (`characterTip`), Ⓜ's with its mode's meaning
-  (`modeAmountTip`: Width; Right time tagged Dual mode, Steps tagged Pattern mode, the same tips
-  as the studio's Right and Steps), and Time's with the mode (`timeTip`: tagged Dual mode as the
-  left echo, Pattern mode as the pattern length). The studio's mode rows (`modeTip`) use the
-  studio's names (Right, the Stereo and Time cards).
+- **Tooltips** are tips in sections (`common/DESIGN.md`, Tooltips): one per control for both views
+  (`Texts.h`), titled with the control's name. The panel adds its gestures: Time's drag (Drag, Shift
+  for fine, double-click resets), where a knob catches (Wobble, Output, Feel, Rate) with its
+  double-click, "Fine-tune under Advanced" on DUCK, "Choose the circuit under Advanced" on Drive and
+  "Momentary mode under Advanced" on a latching HOLD ("Latch mode" on a momentary one); the studio
+  typing a time on Time. A machine key's (and the studio row's) is titled with the machine and
+  tagged with its kind, Electronic machine (a chip icon) or Mechanical machine (a reel,
+  `MachineInfo::kind`): the tag replaces the sentence every key repeated. It says what this machine
+  sounds like, and what a Time change does where its kind leaves that open, with the kind's meaning
+  as context (`machineTip`). Feedback's RUN zone is its context; Mode lists the four modes as
+  choices (Cross-feed under Advanced with Dual), Hold Mode its two. The toggle keys and switches
+  (SYNC, HOLD, DUCK, WET, TRAILS, Bypass, the padlock) carry an On/Off tag that follows the key.
+  Deck and card controls whose name alone is ambiguous carry their group as the tag (Rate and Shape:
+  Wobble; Amount, Threshold, Release: Duck; Hold's Mode). Tips follow their meaning whatever changed
+  it (key, automation, preset, undo), set where the views relabel (`updateMeanings`): Param A/B's
+  are titled with the machine's control and tagged with the machine (`characterTip`), Ⓜ's with its
+  mode's meaning (`modeAmountTip`: Width; Right time tagged Dual mode, Steps tagged Pattern mode,
+  the same tips as the studio's Right and Steps), and Time's with the mode (`timeTip`: tagged Dual
+  mode as the left echo, Pattern mode as the pattern length). Circuit's lists its four choices, By
+  machine naming the machine's circuit ("now: Valve", `circuitTip`), so it is set again with the
+  machine. The studio's mode rows (`modeTip`) use the studio's names (Right, the Stereo and Time
+  cards), and its Drive points to Circuit on the Time card (`driveStudio`).
 - **Key roles** (`common/DESIGN.md`): the machine keys and TAP (an action) are select keys with
   the LED bar; SYNC, HOLD (also momentary), DUCK, WET and the deck's TRAILS are toggle keys, a
   round leaf-green lamp in the bar's place.
@@ -207,12 +224,19 @@ parameters in both.
 | Machine card (12, 62, 184 × 228) | the seven machines with taglines, numbered and ordered as on the panel, rows at a 28 px pitch (keyboard: Up/Down) |
 | Mode card (12, 302, 184 × 266) | the four modes; TRAILS switch; HOLD LATCH / PRESS |
 | Echo card (208, 62, 640 × 228) | Time and Right as headline values (typed: "375 ms", "0.25 s", "1/8D"); SYNC, TAP chips; HOLD block; the echo graph, flat, with draggable Pattern steps |
-| Five cards (208…, 302, 118 × 266) | LOOP: Feedback, Drive, Wobble, Rate, Shape · MACHINE: A, B, Diffuse, Low Cut, High Cut · STEREO: Width, Cross-feed, Pan (Step Pan), Steps · TIME: Groove, Feel, Noise, Tempo · DUCK (switch in the title): Amount, Thresh, Release |
+| Five cards (208…, 302, 118 × 266) | LOOP: Feedback, Drive, Wobble, Rate, Shape · MACHINE: A, B, Diffuse, Low Cut, High Cut · STEREO: Width, Cross-feed, Pan (Step Pan), Steps · TIME: Groove, Feel, Noise, Circuit (four steps), Tempo · DUCK (switch in the title): Amount, Thresh, Release |
 | Output card (860, 62, 216 × 506) | IN / WET / OUT meters and DUCK reduction (the panel's Duck strip shows the same value on the same scale); Mix, Output, WET ONLY |
 
 Synced times show the note with its length under the bar. Controls that do nothing in the
 current mode dim (Right outside Dual, Cross-feed outside Dual, Step Pan and Steps outside Pattern,
-Duck controls with Duck off, Tempo with host tempo).
+Duck controls with Duck off, Tempo with host tempo, Circuit at Drive 0, checked every frame).
+
+Circuit prints the deck's text (`circuitShown`, the circuit in use) and dims as the deck does:
+the whole row at Drive 0, the value alone on By machine (`StudioSlider::setValueDimmed`), both
+set every frame from the controller's `circuitIdle` and `circuitByMachine`. Screen readers get
+"Valve (by machine)" on By machine. Typed entry takes a choice's name in any case, spaces
+optional ("valve", "classa", "by machine", "machine"), and refuses anything else; on By machine
+the printed circuit committed unchanged (the field opens on it) keeps By machine.
 
 Step Pan is labelled PAN in the studio: STEP PAN does not fit beside its longest value
 (Alternate) in a card's 102 px row, and the label would be cut short. Its tooltip names it in full.
@@ -235,10 +259,13 @@ Shared keys (`common/plugin/UiState.h`: scale, view) plus `advancedOpen` (`UiSta
 
 ## Snapshot tool
 
-`MulberryUiSnapshot <dir>` renders the scenes into `docs/screenshots/` (panel 01–18, studio
-20–29; 11 is Clean's Reverse at 75 %, spikes and swells, 15 Clean forward on a free time; 16 and
+`MulberryUiSnapshot <dir>` renders the scenes into `docs/screenshots/` (panel 01–19, studio
+20–30; 11 is Clean's Reverse at 75 %, spikes and swells, 15 Clean forward on a free time; 16 and
 29 are the Drum with Swell, 17 and 18 Duck's strip at 9 dB of reduction, at 100 %
-with @2x and at 75 %); `--selftest` runs the interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
+with @2x and at 75 %; 07 and 09 show Circuit dimmed at Drive 0, 19 Oil Can at Drive 5 on By
+machine (Valve, the value dimmed), 28 the studio's Circuit on By machine (Desk, the value
+dimmed), 30 on Class A); `--selftest` runs the
+interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
 detent, machine keys and legends, machine changes that set A and B (every pair, both views,
 undo, the machine in use, automation, presets, A/B), double-click and Delete on A and B back to
 the machine's starting point (every machine, both views, after automation, a preset and undo;
@@ -254,11 +281,17 @@ repaints only on a pixel's move, paints nothing over idle frames on screen, foll
 change, dims with Duck off, keeps clear of the padlock, legends, WET and
 wells), Bypass,
 undo, presets and A/B, scale, typed character
-values, the studio view) and the shared editor checks. `--tips` renders the tooltip sheet
+values, the studio view, Circuit: the deck's value per machine on By machine and with each
+circuit, its value dim, the dim at Drive 0 and back above it (automation and Drive's knob), its
+tip's "(now: …)" following the machine by key, undo, automation, preset and A/B, the studio's row,
+value and tip agreeing with the deck's, its value dim as drawn (the name stays lit), its accessible
+value, typed names, refusals and the unchanged commit on By machine, Drive's pointers, and every
+deck title and value whole and apart at 66 px) and the shared editor checks. `--tips` renders the tooltip sheet
 (`tooltips.png`, `tooltips@2x.png`): a machine key of each kind, Time in Dual with the panel's
-drag, Output, Duck on, Feedback, Hold, the studio's Time, Param A, Mode and Hold Mode's choices,
-Bypass, the header's Save, two plain strings, a tag alone, a title with a state, a title too long
-for its tag, and the kit's good-for and choices patterns.
+drag, Output, Duck on, Feedback, Drive with its pointer to Circuit, Hold, the studio's Time,
+Param A, Mode and Hold Mode's choices, Circuit's on Oil Can, Bypass, the header's Save, two plain
+strings, a tag alone, a title with a state, a title too long for its tag, and the kit's good-for
+and choices patterns.
 
 ## Files
 

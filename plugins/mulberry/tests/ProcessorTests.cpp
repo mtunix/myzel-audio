@@ -86,6 +86,7 @@ TEST_CASE ("Processor: state round-trips", "[processor]")
     setParam (a, params::stepId (6), 25.0f);
     setParam (a, params::note, 3.0f);
     setParam (a, params::trails, 0.0f);
+    setParam (a, params::driveCircuit, 2.0f);
 
     juce::MemoryBlock state;
     a.getStateInformation (state);
@@ -149,6 +150,91 @@ TEST_CASE ("Processor: a session saved with Drive in dB loads on the 0 .. 10 kno
     MulberryProcessor again;
     again.setStateInformation (fresh.getData(), (int) fresh.getSize());
     CHECK (std::abs (again.readSettings (120.0).drive - 2.9f) < 1.0e-2f);
+}
+
+TEST_CASE ("Processor: a session saved without Circuit loads on By machine", "[processor][state]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    MulberryProcessor saved;
+    setParam (saved, params::drive, 4.0f);
+    juce::MemoryBlock current;
+    saved.getStateInformation (current);
+
+    auto xml = juce::AudioProcessor::getXmlFromBinary (current.getData(), (int) current.getSize());
+    REQUIRE (xml != nullptr);
+    auto tree = juce::ValueTree::fromXml (*xml);
+    tree.removeChild (tree.getChildWithProperty ("id", params::driveCircuit), nullptr);
+    REQUIRE_FALSE (tree.getChildWithProperty ("id", params::driveCircuit).isValid());
+    juce::MemoryBlock older;
+    juce::AudioProcessor::copyXmlToBinary (*tree.createXml(), older);
+
+    // Into an instance on Valve: the session's Circuit is the default, not what the instance had.
+    MulberryProcessor restored;
+    setParam (restored, params::driveCircuit, 3.0f);
+    REQUIRE (restored.readSettings (120.0).driveCircuit == (int) dsp::drive::Circuit::valve);
+    restored.setStateInformation (older.getData(), (int) older.getSize());
+    CHECK (restored.readSettings (120.0).driveCircuit < 0);
+    CHECK (std::abs (restored.readSettings (120.0).drive - 4.0f) < 1.0e-2f);
+
+    // A preset or A/B slot without it loads By machine as well.
+    setParam (restored, params::driveCircuit, 3.0f);
+    auto snapshot = restored.getPresets().capture();
+    snapshot.removeProperty (params::driveCircuit, nullptr);
+    restored.getPresets().apply (snapshot, "Recall");
+    CHECK (restored.readSettings (120.0).driveCircuit < 0);
+}
+
+TEST_CASE ("Processor: each Circuit choice drives its circuit, By machine the machine's", "[processor]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    constexpr double rate = 48000.0;
+    constexpr int block = 512;
+
+    const auto render = [&] (Machine m, int choice)
+    {
+        MulberryProcessor p;
+        setParam (p, params::machine, (float) m);
+        setParam (p, params::driveCircuit, (float) choice);
+        setParam (p, params::drive, 10.0f);
+        setParam (p, params::wetOnly, 1.0f);
+        setParam (p, params::sync, 0.0f);
+        setParam (p, params::time, 50.0f);
+        p.setPlayConfigDetails (2, 2, rate, block);
+        p.prepareToPlay (rate, block);
+
+        std::vector<float> out;
+        juce::AudioBuffer<float> buffer (2, block);
+        juce::MidiBuffer midi;
+        for (int b = 0; b < 30; ++b)
+        {
+            for (int i = 0; i < block; ++i)
+            {
+                const auto v = 0.25f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * (b * block + i) / rate);
+                buffer.setSample (0, i, v);
+                buffer.setSample (1, i, v);
+            }
+            p.processBlock (buffer, midi);
+            out.insert (out.end(), buffer.getReadPointer (0), buffer.getReadPointer (0) + block);
+        }
+        return out;
+    };
+
+    for (const auto& mi : machineInfos)
+    {
+        INFO (mi.name);
+        std::array<std::vector<float>, 4> out;
+        for (int choice = 0; choice < 4; ++choice)
+            out[(size_t) choice] = render (mi.machine, choice);
+
+        // Echoes came back, at Drive 10 through a circuit.
+        CHECK (*std::max_element (out[0].begin(), out[0].end()) > 0.01f);
+        // By machine is exactly the machine's circuit chosen by name ...
+        CHECK (out[0] == out[(size_t) dsp::drive::circuitFor (mi.machine) + 1]);
+        // ... and the three circuits sound different from each other.
+        CHECK (out[1] != out[2]);
+        CHECK (out[1] != out[3]);
+        CHECK (out[2] != out[3]);
+    }
 }
 
 TEST_CASE ("Processor: tail follows Time and Feedback, infinite above 100 % and while held", "[processor]")

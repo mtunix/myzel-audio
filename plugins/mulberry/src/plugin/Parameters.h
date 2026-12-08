@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/MachineInfo.h"
+#include "dsp/drive/DriveFit.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -46,6 +47,7 @@ namespace params
     inline constexpr auto wobbleRate    = "wobbleRate";
     inline constexpr auto wobbleShape   = "wobbleShape";
     inline constexpr auto noise         = "noise";
+    inline constexpr auto driveCircuit  = "driveCircuit";
     inline constexpr auto trails        = "trails";
     inline constexpr auto duckAmount    = "duckAmount";
     inline constexpr auto duckThreshold = "duckThreshold";
@@ -84,6 +86,15 @@ namespace params
     juce::StringArray modeNames();
     juce::StringArray noteNames();
     juce::StringArray panRuleNames();
+
+    /** By machine, then the drive::Circuit labels in the enum's order. */
+    juce::StringArray driveCircuitNames();
+
+    /** Reads a typed Circuit: a choice's name, any case, spaces optional ("valve", "classa"), or "machine". -1 if not understood. */
+    int driveCircuitFromText (const juce::String& text);
+
+    /** Circuit's choice index as ChainSettings::driveCircuit: By machine (0) is -1, choice k is drive::Circuit k - 1. */
+    inline int driveCircuitSetting (int choiceIndex) noexcept { return std::clamp (choiceIndex, 0, dsp::drive::numCircuits) - 1; }
 
     /** Display text of Param A / Param B on a machine ("1+2+3", "12 bits", "Reverse", "15 ips"). */
     juce::String characterText (Machine m, bool isParamB, float percent);
@@ -132,6 +143,7 @@ struct ParameterRefs
     std::atomic<float>* wobbleRate {};
     std::atomic<float>* wobbleShape {};
     std::atomic<float>* noise {};
+    std::atomic<float>* driveCircuit {};
     std::atomic<float>* trails {};
     std::atomic<float>* duckAmount {};
     std::atomic<float>* duckThreshold {};

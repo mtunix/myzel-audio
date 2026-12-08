@@ -3,7 +3,8 @@
 //
 //     MulberryMeasure                 every machine, every gate
 //     MulberryMeasure reel loop       only these machines
-//     MulberryMeasure --quick         skip the long gates (stress, hold, rates)
+//     MulberryMeasure --quick         skip the long gates (stress, hold, rates) and the circuits
+//                                     other than the machine's own (Drive loudness, aliasing)
 
 #include "dsp/MachineInfo.h"
 #include "support/MachineGates.h"
@@ -83,27 +84,42 @@ namespace
         }
         line ("per-repeat loss vs prediction, worst", worstLoss, "dB", worstLoss <= 0.2);
 
-        // Drive loudness (pink noise and the snare-like hit, against Drive 0)
+        // Drive loudness (pink noise and the snare-like hit, against Drive 0), the machine's circuit first
+        const auto circuits = circuitsFrom (m);
+        const auto circuitCount = quick ? (size_t) 1 : circuits.size();
+        for (size_t ci = 0; ci < circuitCount; ++ci)
         {
-            const auto r = driveLoudness (m, a, b);
+            const auto c = circuits[ci];
+            const auto r = driveLoudness (m, a, b, (int) c);
             double worstPink = 0.0, worstHit = 0.0;
             bool pass = true;
-            std::printf ("    Drive loudness, pink / hit (dB):");
+            std::printf ("    Drive loudness on %s%s, pink / hit (dB):", dsp::drive::circuitLabel (c), ci == 0 ? " (own)" : "");
             for (size_t i = 0; i < r.knobs.size(); ++i)
             {
                 std::printf ("  %.1f: %+.2f / %+.2f", r.knobs[i], r.pinkDb[i], r.hitDb[i]);
                 worstPink = std::max (worstPink, std::abs (r.pinkDb[i]));
                 worstHit = std::max (worstHit, std::abs (r.hitDb[i]));
-                const auto tolerance = driveLoudnessTolerance (r.knobs[i], driveLoudnessAtTenDb (m));
+                const auto tolerance = driveLoudnessTolerance (r.knobs[i], driveLoudnessAtTenDb (m, c));
                 pass = pass && std::abs (r.pinkDb[i]) <= tolerance && std::abs (r.hitDb[i]) <= tolerance;
             }
             std::printf ("\n");
-            line ("Drive loudness: pink, worst over 0..10", worstPink, "dB", pass);
-            line ("Drive loudness: hit, worst over 0..10", worstHit, "dB", pass);
+            const auto label = [c] (const char* what) { return std::string ("Drive loudness, ") + dsp::drive::circuitLabel (c) + ": " + what; };
+            line (label ("pink, worst over 0..10").c_str(), worstPink, "dB", pass);
+            line (label ("hit, worst over 0..10").c_str(), worstHit, "dB", pass);
         }
         {
             const auto j = driveJump (m, 48000.0, a, b);
             line ("Drive 0 -> 10 jump, 3rd-difference crest", j.jumpDb, "dB", j.excessDb() <= 0.0);
+            for (const auto knob : { 5.0f, 10.0f })
+            {
+                const auto sw = circuitSwitch (m, 48000.0, knob, a, b);
+                const auto label = std::string ("Circuit changes at Drive ") + (knob < 7.5f ? "5" : "10") + ", crest";
+                line (label.c_str(), sw.jumpDb, "dB", sw.excessDb() <= 0.0);
+                line ("  (steady and gain-step reference)", sw.steadyDb, "dB", true);
+            }
+            const auto loud = circuitSwitch (m, 48000.0, 10.0f, a, b, -18.0);
+            line ("Circuit changes at Drive 10, -18 dBFS (report)", loud.jumpDb, "dB", true);
+            line ("  (steady, report)", loud.steadyDb, "dB", true);
             const auto d = loopDriveDependenceDb (m, a, b);
             line ("per-repeat step, Drive 10 vs 0", d, "dB", std::abs (d) <= 0.05);
         }
@@ -133,10 +149,15 @@ namespace
         const auto device = m == Machine::bucket || m == Machine::rack;   // alias as devices (separate gate)
         const auto aliasNominal = worstAliasDbc (m, a, b, 44100.0, 0.0f);
         line ("7 kHz -1 dBFS, Drive 0, 44.1 kHz: worst alias", aliasNominal, "dBc", device || aliasNominal <= -80.0);
-        const auto alias = worstAliasDbc (m, a, b, 44100.0, 5.0f);
-        line ("7 kHz -1 dBFS, Drive 5, 44.1 kHz: worst alias", alias, "dBc", device || alias <= -80.0);
-        const auto aliasMax = worstAliasDbc (m, a, b, 44100.0, 10.0f);
-        line ("7 kHz -1 dBFS, Drive 10, 44.1 kHz (report)", aliasMax, "dBc", true);
+        for (size_t ci = 0; ci < circuitCount; ++ci)
+        {
+            const auto c = circuits[ci];
+            const auto label = [c] (const char* what) { return std::string ("7 kHz -1 dBFS, ") + what + ", " + dsp::drive::circuitLabel (c); };
+            const auto alias = worstAliasDbc (m, a, b, 44100.0, 5.0f, (int) c);
+            line (label ("Drive 5: worst alias").c_str(), alias, "dBc", device || alias <= aliasLimitDbc (m, c));
+            const auto aliasMax = worstAliasDbc (m, a, b, 44100.0, 10.0f, (int) c);
+            line (label ("Drive 10 (report)").c_str(), aliasMax, "dBc", true);
+        }
 
         if (! quick)
         {

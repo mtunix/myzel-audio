@@ -18,7 +18,7 @@ struct ChainSettings
     std::array<float, 2> timeMs { 375.0f, 375.0f };     // per line, resolved and folded
     float feedback = 0.35f;         // 0 .. 1.2
     float drive = 0.0f;             // the knob, 0 .. 10
-    int driveCircuit = -1;          // < 0: the machine's (drive::circuitFor); otherwise a drive::Circuit
+    int driveCircuit = -1;          // the Circuit parameter: < 0 By machine (drive::circuitInUse); otherwise a drive::Circuit
     float wobble = 0.5f;
     float wobbleRate = 1.0f;
     float wobbleShape = 0.5f;

@@ -12,6 +12,7 @@
 #include "ui/UiState.h"
 
 #include <functional>
+#include <map>
 
 namespace
 {
@@ -68,6 +69,28 @@ juce::StringArray tooltipsWithoutSections (juce::Component& root)
         std::printf ("  no sections: %s\n", m.toRawUTF8());
 
     return missing;
+}
+
+// Circuit's tip on a machine, set as both views set it, with By machine naming that machine's circuit.
+bool circuitTipFor (juce::Component& c, Machine m)
+{
+    const auto now = juce::String ("(now: ") + dsp::drive::circuitLabel (dsp::drive::circuitFor (m)) + ")";
+    return tipOf (c) == ui::PanelController::circuitTip (m) && dynamic_cast<juce::TooltipClient&> (c).getTooltip().contains (now);
+}
+
+// How much ink a component draws (alpha-weighted brightness of its own render): a dimmed control draws less.
+double inkOf (juce::Component& c, juce::Rectangle<int> area = {})
+{
+    const auto image = c.createComponentSnapshot (area.isEmpty() ? c.getLocalBounds() : area, true, 1.0f);
+    const juce::Image::BitmapData data (image, juce::Image::BitmapData::readOnly);
+    auto sum = 0.0;
+    for (int y = 0; y < image.getHeight(); ++y)
+        for (int x = 0; x < image.getWidth(); ++x)
+        {
+            const auto px = data.getPixelColour (x, y);
+            sum += (double) px.getFloatAlpha() * (double) px.getBrightness();
+        }
+    return sum;
 }
 
 // A machine's tip is titled with its name and says what it sounds like, in the plain tooltip too.
@@ -515,6 +538,9 @@ int runUiSelfTest (const ScratchSession& scratch)
         frames (*editor, 1);
     }
 
+    // The deck's Circuit text per machine and choice, for the studio to agree with.
+    std::map<std::pair<int, int>, juce::String> deckCircuitTexts;
+
     std::printf ("Advanced drawer\n");
     {
         const auto closedHeight = editor->getHeight();
@@ -530,6 +556,7 @@ int runUiSelfTest (const ScratchSession& scratch)
             if (panel.getDrawer().findKnob (id) == nullptr)
                 check (false, (juce::String ("deck knob for ") + id).toRawUTF8());
         check (panel.getDrawer().findKey (params::trails) != nullptr, "Trails key exists");
+        check (panel.getDrawer().findKnob (params::driveCircuit) != nullptr, "deck knob for Circuit");
         setParam (processor, params::groove, 66.0f);
         frames (*editor, 1);
         check (panel.getDrawer().getValueTextFor (params::groove) == "66 %", "deck values follow the parameters");
@@ -541,6 +568,153 @@ int runUiSelfTest (const ScratchSession& scratch)
         processor.getMeters().hostHasTempo.store (false);
         processor.getMeters().bpm.store (120.0);
         frames (*editor, 1);
+
+        // Every title and value, with each knob at its ends, middle and every step, alone and all
+        // together, is drawn whole and at least 4 px from its neighbour's (66 px cells).
+        {
+            auto& drawer = panel.getDrawer();
+            const std::vector<const char*> ids { params::groove, params::feel, params::width, params::crossFeed, params::panRule,
+                                                 params::wobbleRate, params::wobbleShape, params::noise, params::driveCircuit,
+                                                 params::duckAmount, params::duckThreshold, params::duckRelease, params::bpm, params::holdMode };
+            juce::StringArray crowded;
+            const auto look = [&]
+            {
+                frames (*editor, 1);
+                for (const auto& t : drawer.crowdedTexts (4.0f))
+                    crowded.addIfNotAlreadyThere (t);
+            };
+            std::vector<float> before;
+            for (const auto* id : ids)
+                before.push_back (processor.getState().getParameter (id)->getValue());
+            const auto restore = [&]
+            {
+                for (size_t i = 0; i < ids.size(); ++i)
+                    processor.getState().getParameter (ids[i])->setValueNotifyingHost (before[i]);
+            };
+
+            const auto syncBefore = valueOf (processor, params::sync);
+
+            // Synced and free (Feel prints a note fraction or milliseconds).
+            for (const auto sync : { 1.0f, 0.0f })
+            {
+                setParam (processor, params::sync, sync);
+                for (size_t i = 0; i < ids.size(); ++i)
+                {
+                    auto* p = processor.getState().getParameter (ids[i]);
+                    const auto steps = drawer.findKnob (ids[i])->getStyle().steps;
+                    const auto n = steps > 1 ? steps - 1 : 2;
+                    for (int k = 0; k <= n; ++k)
+                    {
+                        p->setValueNotifyingHost ((float) k / (float) n);
+                        look();
+                    }
+                    p->setValueNotifyingHost (before[i]);
+                }
+                for (const auto v : { 0.0f, 0.5f, 1.0f })
+                {
+                    for (const auto* id : ids)
+                        processor.getState().getParameter (id)->setValueNotifyingHost (v);
+                    look();
+                }
+                restore();
+            }
+            setParam (processor, params::sync, syncBefore);
+            for (int m = 0; m < numMachines; ++m)
+            {
+                setParam (processor, params::machine, (float) m);
+                look();
+            }
+            processor.getMeters().hostHasTempo.store (true);
+            processor.getMeters().bpm.store (999.0);
+            look();
+            processor.getMeters().hostHasTempo.store (false);
+            processor.getMeters().bpm.store (120.0);
+            setParam (processor, params::machine, (float) (int) Machine::reel);
+            frames (*editor, 1);
+            for (const auto& t : crowded)
+                std::printf ("  crowded: %s\n", t.toRawUTF8());
+            check (crowded.isEmpty(), "every deck title and value is drawn whole, 4 px or more from its neighbour's");
+        }
+
+        std::printf ("Circuit\n");
+        {
+            auto& drawer = panel.getDrawer();
+            auto* circuit = drawer.findKnob (params::driveCircuit);
+            check (circuit->getStyle().steps == dsp::drive::numCircuits + 1, "Circuit is a four-position switch");
+            const auto text = [&] { return drawer.getValueTextFor (params::driveCircuit); };
+            const auto dimmedValue = [&] { return drawer.isValueDimmed (params::driveCircuit); };
+            const auto dimmedKnob = [&] { return circuit->getAlpha() < 0.99f; };
+
+            setParam (processor, params::drive, 5.0f);
+            auto byMachine = true, chosen = true;
+            for (int i = 0; i < numMachines; ++i)
+            {
+                const auto m = static_cast<Machine> (i);
+                setParam (processor, params::machine, (float) i);
+                for (int c = 0; c <= dsp::drive::numCircuits; ++c)
+                {
+                    setParam (processor, params::driveCircuit, (float) c);
+                    frames (*editor, 1);
+                    deckCircuitTexts[{ i, c }] = text();
+                    if (c == 0)
+                        byMachine = byMachine && text() == dsp::drive::circuitLabel (dsp::drive::circuitFor (m)) && dimmedValue() && ! dimmedKnob();
+                    else
+                        chosen = chosen && text() == dsp::drive::circuitLabel (static_cast<dsp::drive::Circuit> (c - 1)) && ! dimmedValue()
+                                 && ! dimmedKnob();
+                }
+            }
+            check (byMachine, "By machine prints each machine's circuit, in the dimmed value style");
+            check (chosen, "a chosen circuit prints itself at full brightness on every machine");
+            check (deckCircuitTexts[{ (int) Machine::oilCan, 0 }] == "Valve" && deckCircuitTexts[{ (int) Machine::reel, 0 }] == "Desk"
+                       && deckCircuitTexts[{ (int) Machine::bucket, 0 }] == "Class A" && deckCircuitTexts[{ (int) Machine::reel, 2 }] == "Class A",
+                   "Oil Can's is Valve, Reel's Desk, Bucket's Class A; Class A chosen on Reel is Class A");
+
+            setParam (processor, params::driveCircuit, 0.0f);
+            setParam (processor, params::machine, (float) (int) Machine::oilCan);
+            frames (*editor, 1);
+            panel.getMachineKey ((int) Machine::bucket).onClick();
+            frames (*editor, 1);
+            check (text() == "Class A" && circuitTipFor (*circuit, Machine::bucket), "By machine follows a machine key at once: value and tip");
+            um.undo();
+            frames (*editor, 1);
+            check (text() == "Valve" && circuitTipFor (*circuit, Machine::oilCan), "and undo");
+            setParam (processor, params::machine, (float) (int) Machine::reel);
+            frames (*editor, 1);
+            check (text() == "Desk" && circuitTipFor (*circuit, Machine::reel), "and automation");
+
+            setParam (processor, params::driveCircuit, 3.0f);
+            frames (*editor, 1);
+            panel.getMachineKey ((int) Machine::bucket).onClick();
+            frames (*editor, 1);
+            check (roundedValue (processor, params::driveCircuit) == 3 && text() == "Valve" && ! dimmedValue(),
+                   "a machine key leaves a chosen circuit as it is");
+            check (circuitTipFor (*circuit, Machine::bucket), "while the tip still names the machine's own");
+
+            setParam (processor, params::drive, 0.0f);
+            frames (*editor, 1);
+            check (dimmedKnob() && dimmedValue() && circuit->isEnabled(), "the whole control dims at Drive 0 and stays editable");
+            drag (*circuit, 20.0f);
+            frames (*editor, 1);
+            check (roundedValue (processor, params::driveCircuit) < 3, "a drag moves it there");
+            setParam (processor, params::drive, 0.01f);
+            frames (*editor, 1);
+            check (! dimmedKnob(), "and undims as soon as Drive moves above 0, by automation");
+            setParam (processor, params::drive, 0.0f);
+            frames (*editor, 1);
+            drag (*panel.findKnob (params::drive), -30.0f);
+            frames (*editor, 1);
+            check (valueOf (processor, params::drive) > 0.0f && ! dimmedKnob(), "or by Drive's knob");
+
+            check (tipOf (*panel.findKnob (params::drive)) == ui::tips::drive().withGesture (myzel::ui::Tip::Gesture::advanced, ui::tips::circuitHint)
+                       && panel.findKnob (params::drive)->getTooltip().contains ("Choose the circuit under Advanced."),
+                   "Drive's tip points to Circuit under Advanced");
+
+            setParam (processor, params::drive, 0.0f);
+            setParam (processor, params::driveCircuit, 0.0f);
+            setParam (processor, params::machine, (float) (int) Machine::reel);
+            frames (*editor, 1);
+            um.clearUndoHistory();
+        }
 
         panel.setAdvancedOpen (false);
         frames (*editor, 2);
@@ -591,13 +765,23 @@ int runUiSelfTest (const ScratchSession& scratch)
         frames (*editor, 1);
         check (namesLegend (*panel.findKnob (params::paramA), "HEADS") && namesLegend (*panel.findKnob (params::paramB), "WEAR"),
                "and the A/B tooltips follow the preset's machine");
+        auto* circuit = panel.getDrawer().findKnob (params::driveCircuit);
+        check (circuitTipFor (*circuit, Machine::loop), "and the deck's Circuit tip names Loop's circuit");
         check (processor.readSettings().presetGeneration != generation, "loading a preset starts a fresh engine (trails)");
         auto& ab = panel.getAb();
         ab.selectSlot (1);
         setParam (processor, params::feedback, 70.0f);
+        setParam (processor, params::machine, (float) (int) Machine::oilCan);
         generation = processor.readSettings().presetGeneration;
         ab.selectSlot (0);
         check (processor.readSettings().presetGeneration != generation, "switching A/B starts a fresh engine (trails)");
+        frames (*editor, 1);
+        const auto tipOnA = roundedValue (processor, params::machine) == (int) Machine::loop && circuitTipFor (*circuit, Machine::loop);
+        ab.selectSlot (1);
+        frames (*editor, 1);
+        const auto tipOnB = roundedValue (processor, params::machine) == (int) Machine::oilCan && circuitTipFor (*circuit, Machine::oilCan);
+        ab.selectSlot (0);
+        check (tipOnA && tipOnB, "A/B brings back each slot's machine, and the deck's Circuit tip names its circuit");
         presets.load (0);
         frames (*editor, 1);
     }
@@ -832,6 +1016,97 @@ int runUiSelfTest (const ScratchSession& scratch)
                 check (false, (juce::String ("slider for ") + id).toRawUTF8());
         check (true, "every parameter has a control (no hidden drawer)");
 
+        std::printf ("Studio: Circuit\n");
+        {
+            auto* circuit = studio.findSlider (params::driveCircuit);
+            auto* noise = studio.findSlider (params::noise);
+            auto* tempo = studio.findSlider (params::bpm);
+            check (circuit != nullptr && circuit->getLabel() == "CIRCUIT" && circuit->getX() == noise->getX()
+                       && circuit->getY() > noise->getY() && tempo->getY() > circuit->getBottom()
+                       && tempo->getBottom() == studio.findSlider (params::wobbleShape)->getBottom()
+                       && (float) tempo->getBottom() <= ui::studio::paramCard (3).getBottom(),
+                   "CIRCUIT is the Time card's row under Noise, and Tempo its fifth, as the Loop card's");
+
+            setParam (processor, params::drive, 5.0f);
+            auto agree = deckCircuitTexts.size() == (size_t) (numMachines * (dsp::drive::numCircuits + 1));
+            auto tipsFollow = true;
+            for (int i = 0; i < numMachines; ++i)
+            {
+                setParam (processor, params::machine, (float) i);
+                for (int c = 0; c <= dsp::drive::numCircuits; ++c)
+                {
+                    setParam (processor, params::driveCircuit, (float) c);
+                    frames (*editor, 1);
+                    agree = agree && circuit->getValueText() == deckCircuitTexts[{ i, c }];
+                }
+                tipsFollow = tipsFollow && circuitTipFor (*circuit, static_cast<Machine> (i));
+            }
+            check (agree, "its value is the deck's on every machine and choice");
+            check (tipsFollow, "and its tip names each machine's circuit");
+            setParam (processor, params::driveCircuit, 0.0f);
+            studio.getMachineRow ((int) Machine::oilCan).onClick();
+            frames (*editor, 1);
+            check (circuit->getValueText() == "Valve" && circuitTipFor (*circuit, Machine::oilCan), "a machine row: Valve on Oil Can, at once");
+
+            // The name line: the name left, the value right; both Valve, By machine's dimmed.
+            const auto nameInk = [&] { return inkOf (*circuit, { 0, 0, circuit->getWidth() * 3 / 5, 18 }); };
+            const auto valueInk = [&] { return inkOf (*circuit, { circuit->getWidth() * 3 / 5, 0, circuit->getWidth() * 2 / 5, 18 }); };
+            const auto accessibleValue = [&]
+            {
+                // The live handler needs a native window; create one directly.
+                const auto handler = circuit->createAccessibilityHandler();
+                return handler->getValueInterface() != nullptr ? handler->getValueInterface()->getCurrentValueAsString() : juce::String();
+            };
+            const auto byMachineName = nameInk(), byMachineValue = valueInk();
+            check (circuit->isValueDimmed() && accessibleValue() == "Valve (by machine)", "By machine: the value dimmed, and named so for screen readers");
+            setParam (processor, params::driveCircuit, 3.0f);
+            frames (*editor, 1);
+            const auto chosenName = nameInk(), chosenValue = valueInk();
+            check (! circuit->isValueDimmed() && circuit->getValueText() == "Valve" && accessibleValue() == "Valve",
+                   "Valve chosen: the same text at full brightness, for screen readers too");
+            if (! (byMachineValue < 0.7 * chosenValue && std::abs (byMachineName - chosenName) < 0.01 * chosenName))
+                std::printf ("  ink: name %.1f / %.1f, value %.1f / %.1f\n", byMachineName, chosenName, byMachineValue, chosenValue);
+            check (byMachineValue < 0.7 * chosenValue && std::abs (byMachineName - chosenName) < 0.01 * chosenName,
+                   "as drawn: By machine dims the value only, as the deck does");
+
+            auto typed = true;
+            for (const auto& [text, expected] : { std::pair { "Desk", 1 }, std::pair { "class a", 2 }, std::pair { "CLASSA", 2 },
+                                                  std::pair { " valve ", 3 }, std::pair { "By Machine", 0 }, std::pair { "Class A", 2 },
+                                                  std::pair { "machine", 0 }, std::pair { "desk", 1 }, std::pair { "VALVE", 3 },
+                                                  std::pair { "bymachine", 0 } })
+            {
+                const auto ok = circuit->commitText (text) && roundedValue (processor, params::driveCircuit) == expected;
+                if (! ok)
+                    std::printf ("  typed \"%s\": choice %d\n", text, roundedValue (processor, params::driveCircuit));
+                typed = typed && ok;
+            }
+            check (typed, "type each choice by name, any case, spaces optional");
+            setParam (processor, params::driveCircuit, 2.0f);
+            check (! circuit->commitText ("Fuzz") && ! circuit->commitText ("2") && ! circuit->commitText ("by")
+                       && roundedValue (processor, params::driveCircuit) == 2,
+                   "anything else is refused and changes nothing");
+            setParam (processor, params::driveCircuit, 0.0f);
+            frames (*editor, 1);
+            um.clearUndoHistory();
+            check (circuit->commitText (circuit->getValueText()) && roundedValue (processor, params::driveCircuit) == 0 && ! um.canUndo(),
+                   "on By machine, the printed circuit committed unchanged keeps By machine");
+
+            const auto lit = inkOf (*circuit);
+            setParam (processor, params::drive, 0.0f);
+            frames (*editor, 1);
+            const auto idle = inkOf (*circuit);
+            setParam (processor, params::drive, 0.01f);
+            frames (*editor, 1);
+            check (idle < 0.7 * lit && std::abs (inkOf (*circuit) - lit) < 0.01 * lit, "Circuit dims at Drive 0 and undims above it");
+            check (tipOf (*studio.findSlider (params::drive)) == ui::tips::driveStudio()
+                       && studio.findSlider (params::drive)->getTooltip().contains ("Choose another with Circuit, on the Time card."),
+                   "Drive's tip points to Circuit on the Time card");
+            setParam (processor, params::drive, 0.0f);
+            setParam (processor, params::machine, (float) (int) Machine::reel);
+            frames (*editor, 1);
+            um.clearUndoHistory();
+        }
+
         auto* time = studio.findSlider (params::note);
         check (time != nullptr && time->getValueText() == "1/8D" && time->getCaption().contains ("ms"),
                "synced Time shows the note, and its length under it");
@@ -962,6 +1237,8 @@ int runUiSelfTest (const ScratchSession& scratch)
                    && namesLegend (*studio.findSlider (params::paramA), "HEADS")
                    && namesLegend (*studio.findSlider (params::paramB), "WEAR"),
                "a preset's machine changes the studio's A/B tooltips too");
+        check (studio.findSlider (params::driveCircuit)->getValueText() == "Class A" && circuitTipFor (*studio.findSlider (params::driveCircuit), Machine::loop),
+               "and Circuit's value and tip");
         presets.load (0);
         setParam (processor, params::machine, (float) (int) Machine::clean);
         frames (*editor, 1);

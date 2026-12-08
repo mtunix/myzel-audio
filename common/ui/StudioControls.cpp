@@ -10,6 +10,7 @@ namespace
     constexpr float fineFactor = 0.1f;
     constexpr int wheelGestureTimeoutMs = 350;
     constexpr float clickSlop = 3.0f;        // pixels a click may move and still count as a click
+    constexpr float dimmedAlpha = 0.45f;
 
     const StudioPalette& pal() { return Theme::studio(); }
 
@@ -21,7 +22,7 @@ namespace
 
         bool isReadOnly() const override                      { return false; }
         double getCurrentValue() const override               { return slider.getNormalisedValue(); }
-        juce::String getCurrentValueAsString() const override { return slider.getValueText(); }
+        juce::String getCurrentValueAsString() const override { return slider.getAccessibleValueText(); }
         void setValue (double v) override                     { slider.setNormalisedValueAsGesture ((float) v); }
         void setValueAsString (const juce::String& s) override { slider.commitText (s); }
         AccessibleValueRange getRange() const override        { return { { 0.0, 1.0 }, 0.01 }; }
@@ -115,10 +116,29 @@ void StudioSlider::setDimmed (bool d)
     }
 }
 
+void StudioSlider::setValueDimmed (bool d)
+{
+    if (valueDimmed != d)
+    {
+        valueDimmed = d;
+        repaint();
+    }
+}
+
 void StudioSlider::setValueToText (std::function<juce::String (float)> fn)
 {
     valueToText = std::move (fn);
     repaint();
+}
+
+void StudioSlider::setAccessibleValueText (std::function<juce::String (float)> fn)
+{
+    accessibleValueText = std::move (fn);
+}
+
+juce::String StudioSlider::getAccessibleValueText() const
+{
+    return accessibleValueText != nullptr ? accessibleValueText (value01) : getValueText();
 }
 
 void StudioSlider::setTextToValue (std::function<float (const juce::String&)> fn)
@@ -268,7 +288,8 @@ void StudioSlider::resized()
 void StudioSlider::paint (juce::Graphics& g)
 {
     const auto& p = pal();
-    const auto alpha = dimmed ? 0.45f : 1.0f;
+    const auto alpha = dimmed ? dimmedAlpha : 1.0f;
+    const auto valueAlpha = dimmed || valueDimmed ? dimmedAlpha : 1.0f;
     const auto active = hovering || dragging;
 
     if (look == Look::hero)
@@ -284,7 +305,7 @@ void StudioSlider::paint (juce::Graphics& g)
             const auto text = getValueText();
             const auto w = juce::jmin ((float) getWidth(), juce::GlyphArrangement::getStringWidth (font, text));
             g.setFont (font);
-            g.setColour ((active ? p.accent.brighter (0.3f) : p.text).withMultipliedAlpha (alpha));
+            g.setColour ((active ? p.accent.brighter (0.3f) : p.text).withMultipliedAlpha (valueAlpha));
             g.drawText (text, valueArea(), juce::Justification::centredLeft, false);
 
             juce::Path rule, dashed;
@@ -313,7 +334,7 @@ void StudioSlider::paint (juce::Graphics& g)
     if (textEntry == nullptr)
     {
         g.setFont (valueFont);
-        g.setColour (p.text.withMultipliedAlpha (alpha));
+        g.setColour (p.text.withMultipliedAlpha (valueAlpha));
         g.drawText (valueText, juce::Rectangle<float> (0.0f, 0.0f, (float) getWidth(), 18.0f), juce::Justification::centredRight, false);
         labelWidth -= juce::GlyphArrangement::getStringWidth (valueFont, valueText) + 8.0f;
     }
@@ -665,7 +686,7 @@ void StudioToggle::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
     const auto& p = pal();
     const auto on = getToggleState();
-    const auto alpha = (dimmed ? 0.45f : 1.0f) * (isEnabled() ? 1.0f : 0.5f);
+    const auto alpha = (dimmed ? dimmedAlpha : 1.0f) * (isEnabled() ? 1.0f : 0.5f);
     auto area = getLocalBounds().toFloat();
 
     const auto corner = style == Style::chip ? 4.0f : 4.0f;

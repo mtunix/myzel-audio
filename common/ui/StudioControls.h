@@ -72,6 +72,14 @@ public:
     /** Shown greyed out (e.g. BPM while the host provides the tempo). */
     void setDimmed (bool shouldBeDimmed);
 
+    /** Only the value text greyed out, as setDimmed draws it (e.g. a value the plugin chose, not the user). */
+    void setValueDimmed (bool shouldBeDimmed);
+    bool isValueDimmed() const noexcept { return valueDimmed; }
+
+    /** Overrides the value screen readers get (by default the printed value text). Receives the normalised value. */
+    void setAccessibleValueText (std::function<juce::String (float value01)> fn);
+    juce::String getAccessibleValueText() const;
+
     float getNormalisedValue() const noexcept { return value01; }
     juce::String getValueText() const;
     void setNormalisedValueAsGesture (float newValue01);
@@ -126,6 +134,7 @@ private:
     juce::String label;
     std::unique_ptr<juce::ParameterAttachment> attachment;
     std::function<juce::String (float)> valueToText;
+    std::function<juce::String (float)> accessibleValueText;
     std::function<float (const juce::String&)> textToValue;
     std::function<float()> resetTo;
     std::function<juce::String()> caption;
@@ -138,7 +147,7 @@ private:
     juce::Point<float> lastDrag;
     float travelled = 0.0f, wheelAccumulator = 0.0f, trailing = 0.0f;
     int steps = 0;
-    bool bipolar = false, fromRight = false, dimmed = false;
+    bool bipolar = false, fromRight = false, dimmed = false, valueDimmed = false;
     bool hovering = false, dragging = false, inWheelGesture = false, keyboardFocused = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StudioSlider)

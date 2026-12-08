@@ -22,6 +22,17 @@ namespace
     int choice (const std::atomic<float>* p) { return juce::roundToInt (p->load()); }
     bool flag (const std::atomic<float>* p) { return p->load() >= 0.5f; }
 
+    /** A session saved before a parameter existed gives it its default, not whatever this instance had. */
+    void addMissingDefaults (juce::ValueTree& state, juce::AudioProcessor& processor)
+    {
+        for (auto* p : processor.getParameters())
+            if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
+                if (! state.getChildWithProperty ("id", ranged->getParameterID()).isValid())
+                    state.appendChild (juce::ValueTree ("PARAM", { { "id", ranged->getParameterID() },
+                                                                   { "value", ranged->convertFrom0to1 (ranged->getDefaultValue()) } }),
+                                       nullptr);
+    }
+
     /** State version 1 stored Drive in dB: the session's value and its A/B slots move to the knob. */
     void convertLegacyDrive (juce::ValueTree& state)
     {
@@ -123,6 +134,7 @@ dsp::ChainSettings MulberryProcessor::readSettings (double hostBpm) const noexce
     s.timeMs      = { (float) resolveTime (0, bpm).ms, (float) resolveTime (1, bpm).ms };
     s.feedback    = params.feedback->load() / 100.0f;
     s.drive       = params.drive->load();
+    s.driveCircuit = params::driveCircuitSetting (choice (params.driveCircuit));
     s.wobble      = params.wobble->load() / 100.0f;
     s.wobbleRate  = params.wobbleRate->load();
     s.wobbleShape = params.wobbleShape->load() / 100.0f;
@@ -384,6 +396,7 @@ void MulberryProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     if ((int) state.getProperty (myzel::plugin::sessionState::versionId, 1) < 2)
         convertLegacyDrive (state);
+    addMissingDefaults (state, *this);
 
     // The restored session wins over a program change the browser has not shown yet, and the
     // host program follows its preset (read from the new tree: the live UI state belongs to

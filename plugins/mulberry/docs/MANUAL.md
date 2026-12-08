@@ -107,7 +107,7 @@ the Advanced deck makes the key momentary (held while you press it).
 | Control | What it does |
 |---|---|
 | **Feedback** (0 – 120 %) | How many repeats you hear. Up to 100 % every trail fades out. Above 100 %, on the hatched **RUN** zone, the echoes keep growing until the machine distorts and holds them there: tape squashes, the bucket chip grits up, the rack converter clips. Pull it back below 100 % and they die away |
-| **Drive** (0 – 10) | Saturates the echoes before the machine records them, in a circuit that suits the machine: a console on Clean, Rack and Reel, a transistor stage on Bucket and Loop, a valve on Oil Can and Drum. 0 (the default) leaves them clean, 10 drives them hard. The level is made up so the echoes keep about the same loudness on most material; quiet echoes come up as Drive goes up, and hits come back a little louder at high Drive than steady sounds. Drive works before the loop, so the repeats themselves don't get dirtier with it, and a runaway sounds the same at any Drive |
+| **Drive** (0 – 10) | Saturates the echoes before the machine records them, in a circuit that suits the machine: a console on Clean, Rack and Reel, a transistor stage on Bucket and Loop, a valve on Oil Can and Drum. Choose another circuit with **Circuit** in the Advanced deck. 0 (the default) leaves them clean, 10 drives them hard. The level is made up so the echoes keep about the same loudness on most material; quiet echoes come up as Drive goes up, and hits come back a little louder at high Drive than steady sounds. Drive works before the loop, so the repeats themselves don't get dirtier with it, and a runaway sounds the same at any Drive |
 | **Wobble** | The machine's instability. 0 is perfect, the middle (it sticks there) is the machine's spec, the top is worn out |
 | **Diffuse** | A smear inside the loop: each repeat blurs more than the last, until the trail is a wash. It never moves the echo time |
 
@@ -186,6 +186,7 @@ covered.
 | **Rate** (0.25× – 4×) | The machine's own wobble rates. Sticks at 1× |
 | **Shape** | Periodic (capstan, drum, LFO) … random (drift, scrape). 50 % is the machine's own mix |
 | **Noise** | The machine's constant floor. 50 % is its spec; 0 (the default) is silent |
+| **Circuit** (By machine, Desk, Class A, Valve) | What Drive saturates. By machine (the default) picks the circuit that suits the machine and follows it when you change machine; Desk, a console; Class A, a transistor stage; Valve, a valve stage. A chosen circuit stays when you change machine. The read-out under it names the circuit in use, dimmed while By machine picks it. It does nothing at Drive 0, and dims there. Sessions and presets from before it open on By machine |
 | **Trails** | On (default): Bypass, machine and preset changes let the old echoes ring out. Off: they stop within 30 ms |
 | **Duck Amount / Threshold / Release** | How deep the duck goes (3 dB by default), from which level it starts, how fast the echoes bloom back |
 | **BPM** | The tempo used when the host gives none (e.g. Standalone) |
@@ -206,14 +207,14 @@ any time.
   note, with its length under it. In Pattern mode, drag the steps in the graph.
 - **Loop**, **Machine**, **Stereo**, **Time** and **Duck** cards with the remaining controls.
   The Machine card names the machine; A and B show what they do on it. **Pan** on the Stereo
-  card is Step Pan.
+  card is Step Pan; **Circuit** on the Time card is Drive's circuit, as in the Advanced deck.
 - **Output**: input, wet and output meters and the ducker's gain reduction, then Mix, Output
   and Wet only.
 
 | Gesture | Does |
 |---|---|
 | Drag | Up or right raises the value; Shift for fine control |
-| Click the value, or Return | Type a value: `375 ms`, `0.25 s`, `1/8D`, `reverse`, `12 bits`, `4096`, `1+3`, `15 ips`, `-6 dB` |
+| Click the value, or Return | Type a value: `375 ms`, `0.25 s`, `1/8D`, `reverse`, `12 bits`, `4096`, `1+3`, `15 ips`, `-6 dB`, `valve`, `by machine` |
 | Double-click, or Delete | Back to the default; A and B back to the machine's starting point |
 | Wheel, arrow keys | Small steps (one position on stepped controls) |
 

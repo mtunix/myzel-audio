@@ -90,6 +90,7 @@ private:
     StudioSlider* rightSlider = nullptr;
     StudioSlider* paramASlider = nullptr;
     StudioSlider* paramBSlider = nullptr;
+    StudioSlider* circuitSlider = nullptr;
     std::array<std::unique_ptr<SelectorRow>, numMachines> machineRows;
     std::array<std::unique_ptr<SelectorRow>, numModes> modeRows;
     std::unique_ptr<juce::ParameterAttachment> machineAttachment, modeAttachment, holdAttachment, holdModeAttachment;

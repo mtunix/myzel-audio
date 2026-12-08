@@ -102,13 +102,8 @@ Newton–Raphson (real-time safe):
   solve is normally a closed-form 2×2; 3×3/4×4 only in saturation.
 * SPICE `pnjlim` junction-voltage limiting; convergence when every active port moves less
   than 1e-4·Vt (1e-4·φsat for the core), followed by a first-order current update (residual
-  error ≈ tol²); hard cap of 16 iterations. On rare samples at any hot level Newton needs more:
-  with the cap lifted every sample converges, in at most 28 iterations, so the cap cuts those
-  short one or two steps from convergence (`pnjlim` slows them; no 2-cycles). Samples at the cap
-  per 0.1 s: 2–14 for a +18 dBFS sine, up to 172 of 19 200 (0.9 %) for a 5 kHz square at
-  +24 dBFS, 2–35 (≤ 0.4 %) for 0 dBFS squares at +68 dB (the M/S side path: Drive 10 + Slam +
-  Side Drive +12), no more than at +56 dB. The solver test checks squares at +68 dB stay finite
-  with under 0.2 % of samples at the cap at 192 kHz.
+  error ≈ tol²); a cap of 32 iterations (`ClassAModel::newtonCap`; the shared solver's default
+  is 16). Rare hot samples need up to 28, so no solve stops at the cap: see "Newton cap" below.
 * Average iterations at 192 kHz: 2.0 (−12 dBFS), 2.8 (0 dBFS), 3.1 (+12 dBFS), 2.5 (+38 dBFS).
 * Rest state and make-up gain come from a DC Newton solve of the same netlist (capacitors
   open, inductor shorted) and an exact complex evaluation of the linearised *discrete* system
@@ -117,6 +112,34 @@ Newton–Raphson (real-time safe):
 * Switching events (a junction cutting off, turning on or saturating within a sample period)
   are re-solved in 3 sub-steps, and the model plays period averages instead of point samples:
   see "Aliasing" below.
+
+### Newton cap (#22, 2026-12-08)
+
+`pnjlim` slows Newton on rare hot samples (no 2-cycles). Uncapped, every sample of the signals
+below converges within 28 iterations at 88.2–768 kHz. At the shared default of 16 those samples
+stop short, and the miss carries on through the states. Error against an uncapped render at the
+default cap of 16 (`UmberTests_classa "ClassAModel: Newton cap error report"`, 0.5 s each; samples
+stopped at the cap, then peak error re the output's peak / RMS error re its RMS, dB):
+
+| Signal | 88.2 kHz (Eco at 44.1) | 192 kHz (Standard at 48) | 768 kHz (Render at 48) |
+|---|---|---|---|
+| 997 Hz sine, +18 dBFS | 1, identical | 0 | 0 |
+| 5 kHz square, +24 dB | 9, −88 / −121 | 2, −143 / −183 | 2, −133 / −179 |
+| 3 kHz square, +56 dB | 17, −35 / −67 | 15, −45 / −79 | 15, −51 / −93 |
+| 15 kHz square, +56 dB | 163, −23 / −52 | 100, −38 / −66 | 32, −28 / −73 |
+| 5 kHz square, +68 dB | 34, −34 / −62 | 8, −108 / −143 | 16, −42 / −87 |
+| white noise, +68 dB peak | 349, −23 / −49 | 1121, −12 / −44 | 11 063, −5 / −40 |
+
+Hot squares and noise miss a −100 dB peak bound by up to 95 dB at every rate, so Class A has
+its own cap of 32: no sample of these signals stops, and the render is bit-identical to an
+uncapped one (`"the Newton cap never cuts a solve short"` checks that at 88.2, 192 and 768 kHz,
+and that the shared cap does stop on +68 dB noise). The extra iterations fall on the same rare
+samples: cap 32 against 16 on these signals at 192 and 768 kHz, median of 7, costs
+0.998–1.006×. Chain, Drive 7 at 220 Hz (`"Chain performance report"`): 2.5 / 4.45 / 8.3 / 15.1 %
+of one core at 2x / 4x / 8x / 16x. Independent of the cap, the worst case is white noise
+peaking at +68 dB: 617 ns per sample at 192 kHz and 640 at 768 kHz, against 120 and 92 for a
+997 Hz sine at +12 dBFS. Class A's golden render moved by −176 dB (a few samples of its stimulus
+reached the old cap) and was re-recorded.
 
 ## Validation (independent Python reference)
 
@@ -271,7 +294,7 @@ frequencies; RMS level within 0.03 dB).
 
 | File | Contents |
 |---|---|
-| `ClassAModel.{h,cpp}` | Component values (`standardComponents()`), input calibration, source rail, make-up gain (`CircuitModel` implementation) |
+| `ClassAModel.{h,cpp}` | Component values (`standardComponents()`), input calibration, source rail, make-up gain, Newton cap (`CircuitModel` implementation) |
 | `common/dsp/ClassACircuit.h` | The netlist, stamped from `ClassAComponents`; switching-event sub-steps and the period-averaged output (shared) |
 | `common/dsp/DkSolver.h` | Generic DK-method engine: stamping, DC solve, Newton, AC analysis, state hand-over between rates, switching-event mask (shared) |
 | `validation/reference.py` | The independent Python reference |

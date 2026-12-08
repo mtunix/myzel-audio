@@ -49,6 +49,7 @@ ClassAModel::ClassAModel (const myzel::dsp::ClassAComponents& c, double inputVol
 void ClassAModel::prepare (double oversampledRate)
 {
     circuit.prepare (oversampledRate, components);
+    circuit.setMaxIterations (maxIterations);
 
     // Unity small-signal gain at 1 kHz, measured on the discrete linearised system itself
     // (the equalised period averages the model plays). The common emitter inverts and the

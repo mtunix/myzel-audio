@@ -65,7 +65,7 @@ struct PanelLook
     float hoverRing = 0.22f, hoverRingDrag = 0.40f;
 
     // Square keys: centre of the LED and of the label, from the key's top. 0 follows the key's
-    // height (LED at 27 %, label right under it), which suits short keys; tall keys set both.
+    // height (LED at 27 %, label under it, clear of a lamp), which suits short keys; tall keys set both.
     float keyLedY = 0.0f, keyLabelY = 0.0f;
 
     // The key height keyLedY / keyLabelY are for (base units, ±0.5); other square keys keep the

@@ -839,6 +839,18 @@ int runUiSelfTest (const ScratchSession& scratch)
         const auto sync = brightRows (panel.getSyncKey(), 1.0f);
         check (! sync.empty() && std::abs (sync[0].getStart() + sync[0].getEnd() - 18.0f) < 0.01f,
                "the 32 px time keys keep the height-following layout (lamp at 9)");
+        check (sync.size() == 2 && sync[1].getStart() - sync[0].getEnd() >= 5.0f && sync[1].getEnd() <= 28.0f,
+               "a time key's label sits 5 px clear of its lamp, inside the key");
+
+        const auto tap = brightRows (panel.getTapKey(), 1.0f);
+        check (tap.size() == 2 && sync.size() == 2 && tap[1] == sync[1], "TAP's label lines up with SYNC's");
+
+        panel.setAdvancedOpen (true);
+        auto* trails = panel.getDrawer().findKey (params::trails);
+        const auto deck = trails != nullptr ? brightRows (*trails, 1.0f) : std::vector<juce::Range<float>> {};
+        check (deck.size() == 2 && deck[1].getStart() - deck[0].getEnd() >= 5.0f && deck[1].getEnd() <= 24.0f,
+               "a deck key's label sits 5 px clear of its lamp, inside the key");
+        panel.setAdvancedOpen (false);
 
         const auto machine = brightRows (panel.getMachineKey (0), 1.0f);
         check (! machine.empty() && std::abs ((machine[0].getStart() + machine[0].getEnd()) * 0.5f - 44.0f * 0.27f) < 1.0f,

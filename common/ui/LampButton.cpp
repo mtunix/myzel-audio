@@ -181,8 +181,10 @@ juce::Rectangle<float> LampButton::labelArea (juce::Rectangle<float> key) const
     if (const auto y = Theme::look().keyLabelY; y > 0.0f && usesLookLayout (key))
         return juce::Rectangle<float> (key.getWidth() - 4.0f, 16.0f).withCentre ({ key.getCentreX(), key.getY() + y });
 
-    const auto led = ledArea (key);
-    const auto top = led.getBottom() + 2.0f;
+    // A toggle's lamp reaches well below the bar's slot: its label starts clear of the lamp's rim.
+    // Short select keys follow suit, so a row of mixed short keys keeps its labels on one line.
+    const auto clearOfLamp = role == Role::toggle || isShort (key);
+    const auto top = clearOfLamp ? lampArea (key).getBottom() + 4.0f : ledArea (key).getBottom() + 2.0f;
     return { key.getX() + 2.0f, top, key.getWidth() - 4.0f, juce::jmin (18.0f, key.getBottom() - top - 3.0f) };
 }
 

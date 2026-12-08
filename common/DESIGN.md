@@ -123,7 +123,10 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 - **Toggle**, a key bound to an on/off parameter or UI bool (Sync, Freeze, Hold, Duck, Wet,
   Trails, Slam, Weight, …), momentary-capable ones included: a round lamp of 9 px (8 px on keys
   under 36 px high) centred where the bar would be: above the label on `square`, left of it on
-  `wide` and `compact`. Off, a dark lens (`lensOff`) with its rim (`lensOffRim`) and a faint reflection;
+  `wide` and `compact`. In the height-following layout a square toggle's label starts 3 px below
+  the lamp's rim (5 px between lamp and caps on the 28 px deck keys); short select keys place
+  theirs the same way, so a row of mixed short keys (Mulberry's SYNC, TAP, HOLD) keeps one line.
+  Off, a dark lens (`lensOff`) with its rim (`lensOffRim`) and a faint reflection;
   on, `accent` with an `accentCore` centre and a glow on the face, fading with the LED level
   (80 ms) and dimmed to 28 % like the bar. Only the lamp shows the state: the key face is the
   same raised cap as a select key's, on or off. Screen readers get a toggle button that reports its state and JUCE's value, On or Off

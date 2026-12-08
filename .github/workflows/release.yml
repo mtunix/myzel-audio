@@ -258,14 +258,15 @@ jobs:
       - name: Stage
         run: bash tools/stage.sh "$PLUGIN" build stage
 
+      # A grep that matches nothing is the passing case, so it must not fail the pipeline.
       - name: Check the runtime the binaries need
         run: |
           found=0
           while IFS= read -r -d '' f; do
             [ "$(head -c 4 "$f" | od -An -c | tr -d ' ')" = '177ELF' ] || continue
-            glibc="$(objdump -T "$f" | grep -oE 'GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?' | sed 's/^GLIBC_//' | sort -uV | tail -n 1)"
-            cxx="$(objdump -T "$f" | grep -oE '(GLIBCXX|CXXABI)_[0-9.]+' | sort -uV | tail -n 1)"
-            runtime="$(ldd "$f" | grep -oE 'lib(stdc\+\+|gcc_s)\.so[.0-9]*' | sort -u | tr '\n' ' ')"
+            glibc="$(objdump -T "$f" | { grep -oE 'GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?' || true; } | sed 's/^GLIBC_//' | sort -uV | tail -n 1)"
+            cxx="$(objdump -T "$f" | { grep -oE '(GLIBCXX|CXXABI)_[0-9.]+' || true; } | sort -uV | tail -n 1)"
+            runtime="$(ldd "$f" | { grep -oE 'lib(stdc\+\+|gcc_s)\.so[.0-9]*' || true; } | sort -u | tr '\n' ' ')"
             echo "$f: glibc $glibc"
             if ! printf '%s\n' "$glibc" "$LINUX_GLIBC" | sort -V -C; then
               echo "::error::$f needs glibc $glibc, newer than $LINUX_GLIBC"

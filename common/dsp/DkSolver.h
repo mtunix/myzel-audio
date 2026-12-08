@@ -40,7 +40,8 @@ namespace myzel::dsp
       - convergence when the step on every active port is below `tolerance` (in Vt for junctions,
         in phiSat for cores); the currents then get a first-order update to the final iterate, so
         the residual error is ~tolerance²;
-      - at most maxIterations iterations.
+      - at most maxIterations iterations (per instance; defaultMaxIterations unless a circuit sets
+        its own).
 
     For event handling (see ClassACircuit): save / restore a sample's state, transferFrom() a
     solver of the same netlist at another rate (exact for every reactive element), and
@@ -53,7 +54,8 @@ public:
     static constexpr size_t numNodes  = NumNodes;
     static constexpr size_t numStates = NumStates;
     static constexpr size_t numPorts  = NumPorts;
-    static constexpr int maxIterations = 16;
+    static constexpr int defaultMaxIterations = 16;
+    int maxIterations = defaultMaxIterations;
 
     using StateVector = std::array<double, NumStates>;
     using PortVector  = std::array<double, NumPorts>;
@@ -420,6 +422,7 @@ public:
         xLast = x;
         lastVin = 0.0;
         iterationsUsed = 0;
+        convergedLast = true;
     }
 
     //==============================================================================
@@ -490,6 +493,7 @@ public:
             evaluate (v, cur, slope);
 
         iterationsUsed = it;
+        convergedLast = converged;
 
         double y = y0 + cu * vin;
         for (size_t t = 0; t < NumStates; ++t)
@@ -701,6 +705,9 @@ public:
     const NodeVector& restNodeVoltages() const noexcept { return dcNodes; }
     bool dcConverged() const noexcept { return dcOk; }
     int lastIterations() const noexcept { return iterationsUsed; }
+
+    /** False when the last sample stopped at maxIterations without converging. */
+    bool lastConverged() const noexcept { return convergedLast; }
 
     /** Node voltages of the last processed sample (validation only). */
     NodeVector lastNodeVoltages() const noexcept
@@ -1186,6 +1193,7 @@ private:
     PortVector vPrev {}, iPrev {}, slopePrev {};
     double lastVin = 0.0;
     int iterationsUsed = 0;
+    bool convergedLast = true;
 };
 
 } // namespace myzel::dsp

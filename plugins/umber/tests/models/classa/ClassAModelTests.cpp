@@ -4,6 +4,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cfloat>
+#include <cstdio>
+#include <random>
+#include <string>
 
 using umber::dsp::ClassAModel;
 using namespace umber::test;
@@ -193,6 +196,69 @@ TEST_CASE ("ClassAModel: character is consistent across oversampled rates", "[cl
     }
 }
 
+namespace
+{
+    struct CapError
+    {
+        int notConverged = 0, worstUncapped = 0;
+        bool identical = true;
+        double peakErrDb = -400.0, rmsErrDb = -400.0;
+    };
+
+    /** Renders x with Newton capped at `cap` and uncapped; the error is relative to the uncapped
+        output's peak (peak) and RMS (rms). */
+    CapError capError (const std::vector<float>& x, double sampleRate, int cap)
+    {
+        ClassAModel capped, uncapped;
+        capped.setMaxIterations (cap);
+        uncapped.setMaxIterations (1000);
+        capped.prepare (sampleRate);
+        uncapped.prepare (sampleRate);
+
+        CapError r;
+        double peak = 0.0, sumSq = 0.0, errPeak = 0.0, errSq = 0.0;
+        for (auto s : x)
+        {
+            auto a = s, b = s;
+            capped.process (&a, 1);
+            uncapped.process (&b, 1);
+            r.notConverged += capped.getCircuit().lastConverged() ? 0 : 1;
+            r.worstUncapped = std::max (r.worstUncapped, uncapped.getCircuit().lastIterations());
+
+            const auto e = (double) a - (double) b;
+            peak = std::max (peak, std::abs ((double) b));
+            sumSq += (double) b * b;
+            errPeak = std::max (errPeak, std::abs (e));
+            errSq += e * e;
+        }
+
+        r.identical = ! (errPeak > 0.0);
+        if (! r.identical)
+        {
+            r.peakErrDb = db (errPeak / peak);
+            r.rmsErrDb = db (std::sqrt (errSq / sumSq));
+        }
+        return r;
+    }
+
+    /** The signals that need the most Newton iterations (classa/NOTES.md, "Solver"). */
+    std::vector<std::pair<std::string, std::vector<float>>> hardSignals (double sampleRate, int n)
+    {
+        std::mt19937 rng (1);
+        std::uniform_real_distribution<double> uniform (-1.0, 1.0);
+        std::vector<float> noise ((size_t) n);
+        for (auto& v : noise)
+            v = (float) (std::pow (10.0, sidePathMaxDriveDb / 20.0) * uniform (rng));
+
+        return { { "997 Hz sine +18 dBFS", sine (997.0, 8.0, sampleRate, n) },
+                 { "5 kHz square +24 dB", squareWave (5000.0, 24.0, sampleRate, n) },
+                 { "3 kHz square +56 dB", squareWave (3000.0, 56.0, sampleRate, n) },
+                 { "15 kHz square +56 dB", squareWave (15000.0, 56.0, sampleRate, n) },
+                 { "5 kHz square +68 dB", squareWave (5000.0, sidePathMaxDriveDb, sampleRate, n) },
+                 { "noise +68 dB", noise } };
+    }
+}
+
 TEST_CASE ("ClassAModel: Newton solver stays bounded and converges quickly", "[classa]")
 {
     ClassAModel model;
@@ -203,7 +269,7 @@ TEST_CASE ("ClassAModel: Newton solver stays bounded and converges quickly", "[c
         model.reset();
         auto x = sine (997.0, amplitude, rate, (int) (0.1 * rate));
         long total = 0;
-        int worst = 0;
+        int worst = 0, notConverged = 0;
         bool finite = true;
         for (auto& s : x)
         {
@@ -211,39 +277,78 @@ TEST_CASE ("ClassAModel: Newton solver stays bounded and converges quickly", "[c
             const auto it = model.getCircuit().lastIterations();
             total += it;
             worst = std::max (worst, it);
+            notConverged += model.getCircuit().lastConverged() ? 0 : 1;
             finite = finite && std::isfinite (s);
         }
 
         const auto mean = (double) total / (double) x.size();
-        INFO ("amplitude " << amplitude << ": mean " << mean << ", worst " << worst << " iterations");
+        INFO ("amplitude " << amplitude << ": mean " << mean << ", worst " << worst << " iterations, "
+                           << notConverged << " samples stopped at the cap");
         CHECK (finite);
-        CHECK (worst <= myzel::dsp::ClassACircuit::Solver::maxIterations);
+        CHECK (notConverged == 0);
         CHECK (mean < (amplitude < 2.0 ? 3.2 : 4.0));
     }
 
-    // Newton needs up to ~28 iterations on rare samples at any hot level, so a few stop at the cap
-    // (classa/NOTES.md); the side path's +68 dB must keep that rare.
     for (double freq : { 100.0, 5000.0 })
     {
         model.reset();
         auto x = squareWave (freq, sidePathMaxDriveDb, rate, (int) (0.1 * rate));
-        long total = 0, capped = 0;
+        long total = 0, notConverged = 0;
         bool finite = true;
         for (auto& s : x)
         {
             model.process (&s, 1);
-            const auto it = model.getCircuit().lastIterations();
-            total += it;
-            capped += it >= myzel::dsp::ClassACircuit::Solver::maxIterations ? 1 : 0;
+            total += model.getCircuit().lastIterations();
+            notConverged += model.getCircuit().lastConverged() ? 0 : 1;
             finite = finite && std::isfinite (s);
         }
 
         const auto mean = (double) total / (double) x.size();
-        INFO (freq << " Hz 0 dBFS square at +68 dB (the M/S side path): mean " << mean << ", " << capped << " of "
-                   << x.size() << " samples at the cap");
+        INFO (freq << " Hz 0 dBFS square at +68 dB (the M/S side path): mean " << mean << ", " << notConverged
+                   << " of " << x.size() << " samples stopped at the cap");
         CHECK (finite);
         CHECK (mean < 5.0);
-        CHECK ((double) capped < 0.002 * (double) x.size());
+        CHECK (notConverged == 0);
+    }
+}
+
+TEST_CASE ("ClassAModel: the Newton cap never cuts a solve short", "[classa]")
+{
+    // At Eco (2x at 44.1 kHz), Standard (4x at 48 kHz) and Render (16x at 48 kHz): every sample
+    // converges below the cap, so the render is bit-identical to an uncapped one.
+    for (double sampleRate : { 88200.0, 192000.0, 768000.0 })
+        for (const auto& [name, x] : hardSignals (sampleRate, (int) (0.1 * sampleRate)))
+        {
+            const auto r = capError (x, sampleRate, ClassAModel::newtonCap);
+            INFO (name << " at " << sampleRate << " Hz: " << r.notConverged << " samples stopped at the cap, worst "
+                       << r.worstUncapped << " iterations uncapped, peak error " << r.peakErrDb << " dB");
+            CHECK (r.notConverged == 0);
+            CHECK (r.identical);
+        }
+
+    // The signals do reach past the shared default cap, so the check above can fail.
+    const auto shared = capError (hardSignals (88200.0, 8820).back().second, 88200.0,
+                                  myzel::dsp::ClassACircuit::Solver::defaultMaxIterations);
+    INFO ("noise +68 dB at 88.2 kHz with the shared cap: " << shared.notConverged << " samples stopped, peak error "
+                                                           << shared.peakErrDb << " dB");
+    CHECK (shared.notConverged > 0);
+    CHECK (shared.peakErrDb > -40.0);
+}
+
+TEST_CASE ("ClassAModel: Newton cap error report", "[classa][.report]")
+{
+    std::printf ("\n%-22s %8s %4s %15s %8s %12s %12s\n", "signal", "rate", "cap", "stopped at cap", "worst",
+                 "peak err dB", "rms err dB");
+    for (double sampleRate : { 88200.0, 192000.0, 768000.0 })
+    {
+        const auto n = (int) (0.5 * sampleRate);
+        for (int cap : { myzel::dsp::ClassACircuit::Solver::defaultMaxIterations, ClassAModel::newtonCap })
+            for (const auto& [name, x] : hardSignals (sampleRate, n))
+            {
+                const auto r = capError (x, sampleRate, cap);
+                std::printf ("%-22s %8.0f %4d %7d/%-7d %8d %12.1f %12.1f\n", name.c_str(), sampleRate, cap,
+                             r.notConverged, n, r.worstUncapped, r.peakErrDb, r.rmsErrDb);
+            }
     }
 }
 
@@ -300,3 +405,4 @@ TEST_CASE ("ClassAModel: switching events do not fold back into the audio band",
     INFO ("worst fold-back " << worst << " dBc at " << worstFreq << " Hz");
     CHECK (worst < -70.0);   // sampled at the instants alone: -53 dBc
 }
+

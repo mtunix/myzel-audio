@@ -41,6 +41,13 @@ public:
     const myzel::dsp::ClassACircuit& getCircuit() const noexcept { return circuit; }
     double getMakeupGain() const noexcept { return makeup; }
 
+    /** Newton cap of every solve: rare hot samples need up to 28 iterations, and stopping at the
+        shared default of 16 costs up to -5 dB of error (classa/NOTES.md, "Newton cap"). */
+    static constexpr int newtonCap = 32;
+
+    /** For validation: another cap (applied from the next prepare()). */
+    void setMaxIterations (int cap) noexcept { maxIterations = cap; }
+
     /** Source EMF in volts for a full-scale (1.0) input sample. */
     static constexpr double defaultInputVolts = 0.035;
 
@@ -52,6 +59,7 @@ private:
     myzel::dsp::ClassACircuit circuit;
     double inputVolts = defaultInputVolts;
     double makeup = 1.0;
+    int maxIterations = newtonCap;
     BiasRamp bias;   // kept across prepare()
 };
 

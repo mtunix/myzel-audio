@@ -147,6 +147,12 @@ public:
     /** Circuit solves the last sample took (1, or 1 + substeps across a switching event). */
     int lastSolves() const noexcept                          { return solves; }
 
+    /** False when a solve the last sample kept stopped at the Newton cap without converging. */
+    bool lastConverged() const noexcept                      { return converged; }
+
+    /** Newton cap of every solve (default Solver::defaultMaxIterations). */
+    void setMaxIterations (int cap) noexcept                  { solver.maxIterations = fine.maxIterations = cap; }
+
 private:
     /** Junction conductance relative to its surroundings that counts as "conducting", and the
         hysteresis band around it (a junction hovering at the threshold is not switching). */
@@ -173,7 +179,7 @@ private:
     static constexpr double eq0 = 131.0 / 96.0, eq1 = -46.0 / 96.0, eq2 = 11.0 / 96.0;
     double vin1 = 0.0, vin2 = 0.0, vin3 = 0.0;       // last three inputs
     unsigned mask = 0;                               // conducting junctions at the last sample
-    bool eventPending = false, afterEvent = false, lastWasFine = false;
+    bool eventPending = false, afterEvent = false, lastWasFine = false, converged = true;
     int iterations = 0, solves = 0;
 };
 
@@ -263,6 +269,7 @@ inline void ClassACircuit::reset() noexcept
     mask = solver.conductingMask (0u, switchRatio, switchRatio, switchScale);
     yLastSub = 0.0;
     eventPending = afterEvent = lastWasFine = false;
+    converged = true;
     iterations = solves = 0;
 }
 
@@ -288,6 +295,7 @@ inline double ClassACircuit::process (double vin) noexcept
                                  : (5.0 * y + 8.0 * y1 - y2) * (1.0 / 12.0);
             afterEvent = false;
             iterations = solver.lastIterations();
+            converged = solver.lastConverged();
             solves = 1;
             lastWasFine = false;
         }
@@ -322,6 +330,7 @@ inline double ClassACircuit::fineSteps (double vin) noexcept
     double y = 0.0;
     int lastSwitch = 0;   // sub-step in which a junction last switched (1-based)
     iterations = 0;
+    converged = true;
 
     for (int j = 0; j < substeps; ++j)
     {
@@ -332,6 +341,7 @@ inline double ClassACircuit::fineSteps (double vin) noexcept
         y = fine.process (u);
         sum += j == substeps - 1 ? 0.5 * y : y;
         iterations = std::max (iterations, fine.lastIterations());
+        converged = converged && fine.lastConverged();
 
         const auto now = fine.conductingMask (mask, switchOn, switchOff, switchScale);
         if (now != mask)

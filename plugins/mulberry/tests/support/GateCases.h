@@ -60,17 +60,21 @@ struct GateOptions
         }                                                                                                    \
     }                                                                                                        \
                                                                                                              \
-    TEST_CASE (name ": Drive keeps the echo's loudness for pink noise and a hit", tag)                       \
+    TEST_CASE (name ": Drive keeps the echo's loudness for pink noise and a hit, on every circuit", tag)     \
     {                                                                                                        \
         const auto o = optionsExpr;                                                                          \
-        const auto r = mulberry::gates::driveLoudness (machineValue, o.paramA, o.paramB);                    \
-        for (size_t i = 0; i < r.knobs.size(); ++i)                                                          \
+        for (const auto c : mulberry::gates::circuitsFrom (machineValue))                                    \
         {                                                                                                    \
-            INFO ("Drive " << r.knobs[i] << ": pink " << r.pinkDb[i] << " dB, hit " << r.hitDb[i] << " dB"); \
-            const auto tolerance = mulberry::gates::driveLoudnessTolerance (                                 \
-                r.knobs[i], mulberry::gates::driveLoudnessAtTenDb (machineValue));                           \
-            CHECK (std::abs (r.pinkDb[i]) <= tolerance);                                                     \
-            CHECK (std::abs (r.hitDb[i]) <= tolerance);                                                      \
+            const auto r = mulberry::gates::driveLoudness (machineValue, o.paramA, o.paramB, (int) c);       \
+            for (size_t i = 0; i < r.knobs.size(); ++i)                                                      \
+            {                                                                                                \
+                INFO (mulberry::dsp::drive::circuitLabel (c) << ", Drive " << r.knobs[i] << ": pink "        \
+                      << r.pinkDb[i] << " dB, hit " << r.hitDb[i] << " dB");                                 \
+                const auto tolerance = mulberry::gates::driveLoudnessTolerance (                             \
+                    r.knobs[i], mulberry::gates::driveLoudnessAtTenDb (machineValue, c));                    \
+                CHECK (std::abs (r.pinkDb[i]) <= tolerance);                                                 \
+                CHECK (std::abs (r.hitDb[i]) <= tolerance);                                                  \
+            }                                                                                                \
         }                                                                                                    \
     }                                                                                                        \
                                                                                                              \
@@ -80,6 +84,18 @@ struct GateOptions
         const auto r = mulberry::gates::driveJump (machineValue, 48000.0, o.paramA, o.paramB);              \
         INFO ("3rd-difference crest " << r.jumpDb << " dB through the jump, " << r.steadyDb << " dB steady"); \
         CHECK (r.excessDb() <= 0.0);                                                                         \
+    }                                                                                                        \
+                                                                                                             \
+    TEST_CASE (name ": changing Circuit mid-echo does not click", tag)                                       \
+    {                                                                                                        \
+        const auto o = optionsExpr;                                                                          \
+        for (const auto knob : { 5.0f, 10.0f })                                                              \
+        {                                                                                                    \
+            const auto r = mulberry::gates::circuitSwitch (machineValue, 48000.0, knob, o.paramA, o.paramB); \
+            INFO ("Drive " << knob << ": 3rd-difference crest " << r.jumpDb << " dB through the changes, "   \
+                  << r.steadyDb << " dB steady");                                                            \
+            CHECK (r.excessDb() <= 0.0);                                                                     \
+        }                                                                                                    \
     }                                                                                                        \
                                                                                                              \
     TEST_CASE (name ": the loop does not depend on Drive", tag)                                              \

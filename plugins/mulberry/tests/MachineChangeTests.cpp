@@ -545,3 +545,46 @@ TEST_CASE ("Machine change: without the bracket, a torn write would ramp the new
 
     CHECK (maxDifference (torn, reference) > 0.01f * peak (reference));
 }
+
+TEST_CASE ("Machine change: never touches Circuit, by key, automation, preset or A/B", "[machinechange]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    MulberryProcessor p;
+    ui::PanelController c (p);
+    const auto circuit = [&p] { return juce::roundToInt (valueOf (p, params::driveCircuit)); };
+    constexpr int valve = 3, desk = 1;
+
+    automate (p, params::driveCircuit, (float) valve);
+    for (const auto from : machineOrder)
+        for (const auto to : machineOrder)
+        {
+            INFO (pairName (from, to));
+            automate (p, params::machine, (float) (int) from);
+            c.setMachine (to);
+            CHECK (circuit() == valve);
+            automate (p, params::machine, (float) (int) from);
+            CHECK (circuit() == valve);
+        }
+
+    // A preset brings its own Circuit, whatever machine it holds.
+    automate (p, params::machine, (float) (int) Machine::bucket);
+    auto snapshot = p.getPresets().capture();
+    snapshot.setProperty (params::machine, (int) Machine::drum, nullptr);
+    snapshot.setProperty (params::driveCircuit, desk, nullptr);
+    p.getPresets().apply (snapshot, "Preset");
+    CHECK (juce::roundToInt (valueOf (p, params::machine)) == (int) Machine::drum);
+    CHECK (circuit() == desk);
+
+    // A/B: each slot keeps its own Circuit through the machine change it brings.
+    myzel::plugin::AbCompare ab (p, p.getPresets());
+    automate (p, params::driveCircuit, (float) valve);
+    ab.selectSlot (1);
+    automate (p, params::machine, (float) (int) Machine::reel);
+    automate (p, params::driveCircuit, (float) desk);
+    ab.selectSlot (0);
+    CHECK (juce::roundToInt (valueOf (p, params::machine)) == (int) Machine::drum);
+    CHECK (circuit() == valve);
+    ab.selectSlot (1);
+    CHECK (juce::roundToInt (valueOf (p, params::machine)) == (int) Machine::reel);
+    CHECK (circuit() == desk);
+}

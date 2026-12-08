@@ -22,6 +22,9 @@ namespace mulberry::ui::tips
     inline constexpr auto mechanical     = "A moving medium holds the sound. Time bends the pitch with inertia; Wobble comes from the mechanics.";
     inline constexpr auto electronicTag  = "Electronic machine";
     inline constexpr auto mechanicalTag  = "Mechanical machine";
+    inline constexpr auto driveCircuits  = "Each machine has its own circuit: a console on Clean, Rack and Reel, a transistor stage "
+                                           "on Bucket and Loop, a valve on Oil Can and Drum.";
+    inline constexpr auto circuit        = "What Drive saturates.";
     inline constexpr auto dualMode       = "Dual mode";
     inline constexpr auto patternMode    = "Pattern mode";
 
@@ -31,10 +34,11 @@ namespace mulberry::ui::tips
     inline constexpr auto catchesAtBeat   = "the beat";
     inline constexpr auto catchesAt1x     = "1x";
 
-    // What the panel's keys keep under Advanced.
+    // What the panel's controls keep under Advanced.
     inline constexpr auto duckHint        = "Fine-tune";
     inline constexpr auto holdModeHint    = "Momentary mode";
     inline constexpr auto latchModeHint   = "Latch mode";
+    inline constexpr auto circuitHint     = "Choose the circuit";
 
     /** The panel's knob drag: Drag, Shift for fine, double-click resets. */
     inline Tip panelDrag (const Tip& t) { return t.withDragGestures(); }
@@ -56,8 +60,9 @@ namespace mulberry::ui::tips
                                                        "and holds them there; below 100 % they die away."); }
     inline Tip drive()          { return titled ("Drive", "Saturates the echoes in a circuit before the machine records them: 0 leaves them "
                                                           "clean, 10 drives them hard. They keep their loudness.")
-                                         .withContext ("Each machine has its own circuit: a console on Clean, Rack and Reel, a transistor "
-                                                       "stage on Bucket and Loop, a valve on Oil Can and Drum."); }
+                                         .withContext (driveCircuits); }
+    /** The studio's Drive: Circuit is on its Time card, not under Advanced. */
+    inline Tip driveStudio()    { return drive().withContext (juce::String (driveCircuits) + " Choose another with Circuit, on the Time card."); }
     inline Tip wobble()         { return titled ("Wobble", "How unsteady the machine runs. 0 is perfect, the middle is a healthy machine, "
                                                            "the top is worn out."); }
     inline Tip diffuse()        { return titled ("Diffuse", "Blurs each repeat more than the last, until the trail turns into a wash."); }
@@ -86,8 +91,8 @@ namespace mulberry::ui::tips
     inline Tip meters()         { return titled ("Meters", "Input, echo and output levels, and how far Duck is turning the echoes down.")
                                          .withContext ("Click to reset the peaks."); }
 
-    inline Tip advanced()       { return titled ("Advanced", "More controls: groove and feel, stereo, wobble, noise, Duck settings, tempo, "
-                                                             "Hold and Trails."); }
+    inline Tip advanced()       { return titled ("Advanced", "More controls: groove and feel, stereo, wobble, noise, Drive's circuit, "
+                                                             "Duck settings, tempo, Hold and Trails."); }
     inline Tip groove()         { return titled ("Groove", "Swing: delays every other echo. 50 % is straight."); }
     inline Tip feel()           { return titled ("Feel", "Pushes every echo ahead of the beat or drags it behind."); }
     inline Tip crossFeed()      { return titled ("Cross-feed", "Feeds each side's repeats into the other, so the echoes cross over.").withTag (dualMode); }

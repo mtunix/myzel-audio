@@ -26,8 +26,7 @@ namespace
 
     drive::Circuit driveCircuitOf (const ChainSettings& s) noexcept
     {
-        return s.driveCircuit >= 0 && s.driveCircuit < drive::numCircuits ? static_cast<drive::Circuit> (s.driveCircuit)
-                                                                           : drive::circuitFor (s.machine);
+        return drive::circuitInUse (s.driveCircuit, s.machine);
     }
 }
 

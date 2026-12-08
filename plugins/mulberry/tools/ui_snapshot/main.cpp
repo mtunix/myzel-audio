@@ -219,6 +219,13 @@ const std::vector<Scene> scenes {
           setParam (p, params::duckAmount, 12.0f);
       },
       -13.0f, 0.75f, nullptr, false, false, -18.0f, -14.0f, 9.0f },
+    { "19-advanced-circuit", [] (MulberryProcessor& p)
+      {
+          machine (p, M::oilCan);
+          setParam (p, params::drive, 5.0f);
+          p.getUiState().setProperty (uistate::advancedOpen, true, nullptr);
+      },
+      -14.0f, 1.0f, nullptr, true },
 
     // The studio view.
     { "20-studio-default", nullptr, -15.0f, 1.0f, nullptr, true, true },
@@ -243,6 +250,13 @@ const std::vector<Scene> scenes {
     { "27-studio-bypass", [] (MulberryProcessor& p) { setParam (p, params::bypass, 1.0f); }, -24.0f, 1.0f, nullptr, false, true },
     { "28-studio-runaway", runaway, -8.0f, 1.0f, nullptr, false, true, -12.0f, -2.0f },
     { "29-studio-drum", drumSwell, -13.0f, 1.0f, nullptr, false, true },
+    { "30-studio-circuit", [] (MulberryProcessor& p)
+      {
+          machine (p, M::oilCan);
+          setParam (p, params::drive, 5.0f);
+          setParam (p, params::driveCircuit, 2.0f);   // Class A
+      },
+      -14.0f, 1.0f, nullptr, false, true },
 };
 
 void timeRendering (ViewMode view)
@@ -314,12 +328,14 @@ std::vector<myzel::ui::Tip> tipSheet()
         tips::catchesAt (tips::output(), tips::catchesAt0dB),
         tips::duck().withGesture (Tip::Gesture::advanced, tips::duckHint).withState (Tip::State::on),
         tips::feedback(),
+        tips::drive().withGesture (Tip::Gesture::advanced, tips::circuitHint),
         tips::hold().withGesture (Tip::Gesture::advanced, tips::holdModeHint).withState (Tip::State::off),
         PanelController::machineTip (M::reel),
         tips::studioTyping (PanelController::timeTip (Mode::single)),
         PanelController::characterTip (M::clean, false),
         tips::mode(),
         tips::holdMode(),
+        PanelController::circuitTip (M::oilCan),
         tips::bypass().withState (Tip::State::off),
         Tip ("Save your changes.").withTitle ("Save").withContext ("Factory presets can't be overwritten, so you'll be asked for a new name."),
         Tip ("Bypass the echo. With Trails on, the echoes ring out naturally."),

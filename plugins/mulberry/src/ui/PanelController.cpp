@@ -366,4 +366,35 @@ myzel::ui::Tip PanelController::modeAmountTip (Mode m)
     return {};
 }
 
+juce::String PanelController::circuitText (Machine m, int choiceIndex)
+{
+    return dsp::drive::circuitLabel (dsp::drive::circuitInUse (params::driveCircuitSetting (choiceIndex), m));
+}
+
+CircuitShown PanelController::circuitShown() const
+{
+    return { circuitText (readMeanings().machine, choice (params::driveCircuit)), circuitByMachine(), circuitIdle() };
+}
+
+bool PanelController::circuitByMachine() const
+{
+    return params::driveCircuitSetting (choice (params::driveCircuit)) < 0;
+}
+
+bool PanelController::circuitIdle() const
+{
+    return parameter (params::drive).getValue() <= 0.0f;
+}
+
+myzel::ui::Tip PanelController::circuitTip (Machine m)
+{
+    const auto names = params::driveCircuitNames();
+    const auto machines = juce::String ("The one that suits the machine (now: ") + circuitText (m, 0) + ").";
+    return tips::titled ("Circuit", tips::circuit)
+        .withChoice (names[0], machines)
+        .withChoice (names[1 + (int) dsp::drive::Circuit::desk], "A console.")
+        .withChoice (names[1 + (int) dsp::drive::Circuit::classA], "A transistor stage.")
+        .withChoice (names[1 + (int) dsp::drive::Circuit::valve], "A valve stage.");
+}
+
 } // namespace mulberry::ui

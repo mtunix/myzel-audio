@@ -16,7 +16,7 @@ TEST_CASE ("Parameters: the ID set is frozen", "[parameters]")
         "machine", "mode", "time", "sync", "note", "hold", "feedback", "drive", "wobble", "diffuse",
         "lowCut", "highCut", "paramA", "paramB", "timeRight", "noteRight", "width", "steps", "mix",
         "output", "duck", "wetOnly", "bypass", "groove", "feel", "crossFeed", "panRule", "wobbleRate",
-        "wobbleShape", "noise", "trails", "duckAmount", "duckThreshold", "duckRelease", "bpm", "holdMode"
+        "wobbleShape", "noise", "driveCircuit", "trails", "duckAmount", "duckThreshold", "duckRelease", "bpm", "holdMode"
     };
     for (int i = 1; i <= 16; ++i)
         expected.add ("step" + juce::String (i));
@@ -37,7 +37,61 @@ TEST_CASE ("Parameters: presets store the sound, not the performance switches", 
         CHECK_FALSE (ids.contains (excluded));
     }
     CHECK (ids.contains (params::machine));
+    CHECK (ids.contains (params::driveCircuit));
     CHECK (ids.contains ("step16"));
+}
+
+TEST_CASE ("Parameters: Circuit is By machine, then each circuit by its name", "[parameters]")
+{
+    using dsp::drive::Circuit;
+    const juce::ScopedJuceInitialiser_GUI juce;
+    MulberryProcessor p;
+    auto* circuit = dynamic_cast<juce::AudioParameterChoice*> (p.getState().getParameter (params::driveCircuit));
+    REQUIRE (circuit != nullptr);
+
+    CHECK (circuit->choices == juce::StringArray { "By machine", "Desk", "Class A", "Valve" });
+    CHECK (circuit->getName (32) == "Circuit");
+    CHECK (circuit->isAutomatable());
+    CHECK (circuit->getIndex() == 0);
+    CHECK (p.readSettings (120.0).driveCircuit < 0);
+
+    for (const auto& [name, expected] : { std::pair { "Desk", Circuit::desk }, std::pair { "Class A", Circuit::classA },
+                                          std::pair { "Valve", Circuit::valve } })
+    {
+        INFO (name);
+        const auto index = circuit->choices.indexOf (name);
+        REQUIRE (index > 0);
+        circuit->setValueNotifyingHost (circuit->convertTo0to1 ((float) index));
+        const auto s = p.readSettings (120.0);
+        CHECK (s.driveCircuit == (int) expected);
+        CHECK (juce::String (dsp::drive::circuitLabel (expected)) == name);
+        for (const auto& m : machineInfos)
+            CHECK (dsp::drive::circuitInUse (s.driveCircuit, m.machine) == expected);
+    }
+
+    // By machine: the circuit that suits the machine (PLAN.md, Drive stage).
+    circuit->setValueNotifyingHost (circuit->convertTo0to1 (0.0f));
+    const auto byMachine = p.readSettings (120.0).driveCircuit;
+    for (const auto& [m, expected] : { std::pair { Machine::clean, Circuit::desk }, std::pair { Machine::rack, Circuit::desk },
+                                       std::pair { Machine::reel, Circuit::desk }, std::pair { Machine::bucket, Circuit::classA },
+                                       std::pair { Machine::loop, Circuit::classA }, std::pair { Machine::oilCan, Circuit::valve },
+                                       std::pair { Machine::drum, Circuit::valve } })
+    {
+        INFO (info (m).name);
+        CHECK (dsp::drive::circuitFor (m) == expected);
+        CHECK (dsp::drive::circuitInUse (byMachine, m) == expected);
+    }
+
+    // Typed: every choice by name, any case, spaces optional; nothing else.
+    for (int i = 0; i < circuit->choices.size(); ++i)
+    {
+        CHECK (params::driveCircuitFromText (circuit->choices[i]) == i);
+        CHECK (params::driveCircuitFromText (circuit->choices[i].toUpperCase().removeCharacters (" ")) == i);
+    }
+    CHECK (params::driveCircuitFromText (" class a ") == 2);
+    CHECK (params::driveCircuitFromText ("machine") == 0);
+    for (const auto* refused : { "", "Fuzz", "2", "by", "class", "valves" })
+        CHECK (params::driveCircuitFromText (refused) == -1);
 }
 
 TEST_CASE ("Parameters: defaults are Reel, Single, 1/8D synced", "[parameters]")

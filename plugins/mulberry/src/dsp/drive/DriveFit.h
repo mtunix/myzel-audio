@@ -45,6 +45,19 @@ inline Circuit circuitFor (Machine m) noexcept
     return Circuit::desk;
 }
 
+/** The name users see (the Circuit parameter's choices, the UI). */
+inline const char* circuitLabel (Circuit c) noexcept
+{
+    constexpr const char* labels[] { "Desk", "Class A", "Valve" };
+    return labels[(int) c];
+}
+
+/** The circuit Drive saturates: `chosen` as ChainSettings::driveCircuit, below 0 (By machine) the machine's. */
+inline Circuit circuitInUse (int chosen, Machine m) noexcept
+{
+    return chosen >= 0 && chosen < numCircuits ? static_cast<Circuit> (chosen) : circuitFor (m);
+}
+
 inline constexpr float knobMax = 10.0f;
 
 /** Umber's taper: the knob 0 .. 10 drives the circuit by -6 .. +36 dB. */

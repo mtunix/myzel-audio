@@ -6,6 +6,7 @@
 #include <chrono>
 #include <map>
 #include <string>
+#include <tuple>
 
 /**
     The quality gates of PLAN.md as measurements, shared by every machine's tests and by
@@ -113,7 +114,8 @@ inline std::vector<RepeatLoss> repeatLosses (Machine m, double fs, float timeMs,
 /**
     Drive loudness (PLAN.md, Drive stage): the first echo against Drive 0 at each knob setting,
     for -18 dBFS pink noise (K-weighted loudness, Time 100 ms) and the -6 dBFS snare-like hit
-    (RMS of its first echo, Time 200 ms). Wet only, Feedback 0, 48 kHz.
+    (RMS of its first echo, Time 200 ms). Wet only, Feedback 0, 48 kHz. `circuit` as
+    ChainSettings::driveCircuit (below 0: the machine's).
 */
 struct DriveLoudness
 {
@@ -121,7 +123,7 @@ struct DriveLoudness
     std::vector<double> pinkDb, hitDb;
 };
 
-inline DriveLoudness driveLoudness (Machine m, float paramA = 0.5f, float paramB = 0.5f,
+inline DriveLoudness driveLoudness (Machine m, float paramA = 0.5f, float paramB = 0.5f, int circuit = -1,
                                     std::vector<float> knobs = { 0.0f, 2.5f, 5.0f, 7.5f, 10.0f })
 {
     constexpr double fs = 48000.0;
@@ -137,6 +139,7 @@ inline DriveLoudness driveLoudness (Machine m, float paramA = 0.5f, float paramB
         s.paramA = paramA;
         s.paramB = paramB;
         s.drive = knob;
+        s.driveCircuit = circuit;
         if (pinkNoise)
             return myzel::dsp::KWeightedLoudness::measureDb (render (chain, s, pink, pink.size()).left, (int) fs);
         const auto out = render (chain, s, hit, hit.size());
@@ -160,8 +163,23 @@ inline double driveLoudnessTolerance (float knob, double atTenDb = 3.5)
     return knob <= 5.0f ? 1.0 : 1.0 + (atTenDb - 1.0) * (double) (knob - 5.0f) / 5.0;
 }
 
-/** Rack's echo band-limits the harmonics Drive 10 makes, which the make-up counts (PLAN.md, Deviations 38). */
-inline double driveLoudnessAtTenDb (Machine m) { return m == Machine::rack ? 4.0 : 3.5; }
+/** Rack's echo, and Bucket's on Desk, band-limit the harmonics Drive 10 makes, which the make-up counts (PLAN.md, Deviations 38, 39). */
+inline double driveLoudnessAtTenDb (Machine m, dsp::drive::Circuit c)
+{
+    if (m == Machine::bucket && c == dsp::drive::Circuit::desk)
+        return 4.5;
+    return m == Machine::rack ? 4.0 : 3.5;
+}
+
+/** The machine's own circuit first: the gates every run checks, the other two in the full run. */
+inline std::array<dsp::drive::Circuit, dsp::drive::numCircuits> circuitsFrom (Machine m)
+{
+    const auto own = (int) dsp::drive::circuitFor (m);
+    std::array<dsp::drive::Circuit, dsp::drive::numCircuits> order {};
+    for (int i = 0; i < dsp::drive::numCircuits; ++i)
+        order[(size_t) i] = static_cast<dsp::drive::Circuit> ((own + i) % dsp::drive::numCircuits);
+    return order;
+}
 
 /**
     The loop does not depend on Drive: the level step between consecutive echoes of a -40 dBFS
@@ -308,18 +326,115 @@ inline GlideResult driveJump (Machine m, double fs, float paramA = 0.5f, float p
     return r;
 }
 
+/**
+    Circuit changed by automation mid-echo at a Drive, under driveJump's held -60 dBFS 330 Hz tone:
+    own -> a -> b -> own -> b -> a -> own, a second apart, so every ordered pair of circuits is
+    crossed once, the stage crossfading each change. 3rd-difference crest through the changes. As
+    driveJump, the reference is the steady crests on each circuit and the same make-up steps as gain
+    crossfades on the input at Drive 0 (the stage's 20 ms smoothstep), so the gate is that the
+    change adds no click of its own.
+    At a playing level (levelDb) the circuits saturate and the gain-step reference no longer applies.
+*/
+inline GlideResult circuitSwitch (Machine m, double fs, float knob, float paramA = 0.5f, float paramB = 0.5f,
+                                  double levelDb = -60.0)
+{
+    constexpr int block = 256;
+    const auto order = circuitsFrom (m);
+    const std::array sequence { order[0], order[1], order[2], order[0], order[2], order[1], order[0] };
+    // Each change lands on the first block at or after 1.5, 2.5, ... 6.5 s.
+    std::array<size_t, std::tuple_size_v<decltype (sequence)> - 1> changes {};
+    for (size_t k = 0; k < changes.size(); ++k)
+        changes[k] = ((size_t) ((1.5 + (double) k) * fs) + block - 1) / block * block;
+    const auto circuitAt = [&] (size_t pos)
+    {
+        size_t k = 0;
+        while (k < changes.size() && pos >= changes[k])
+            ++k;
+        return sequence[k];
+    };
+
+    auto s = machineAt (m, 300.0f);
+    s.paramA = paramA;
+    s.paramB = paramB;
+    s.wobble = 0.0f;
+    s.drive = knob;
+    const auto in = sine (330.0, fs, 7.5, fromDb (levelDb));
+
+    GlideResult r;
+    {
+        dsp::EchoChain chain;
+        chain.prepare (fs, block);
+        const auto out = render (chain, [&] (size_t pos)
+        {
+            auto at = s;
+            at.driveCircuit = (int) circuitAt (pos);
+            return at;
+        }, in, in.size(), block);
+        r.jumpDb = clickCrestDb (out.left, (size_t) fs);
+    }
+    for (const auto c : order)
+    {
+        dsp::EchoChain chain;
+        chain.prepare (fs, block);
+        auto steady = s;
+        steady.driveCircuit = (int) c;
+        const auto out = render (chain, steady, in, in.size(), block);
+        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (size_t) fs));
+    }
+    if (levelDb <= -60.0)
+    {
+        const dsp::drive::DriveStage stage;
+        const auto gainOf = [&] (dsp::drive::Circuit c)
+        {
+            return fromDb ((double) (stage.makeUpDb (c, knob) + dsp::drive::knobToDb (knob)));
+        };
+        const auto fade = 0.02 * fs;
+        auto ramped = in;
+        for (size_t i = 0; i < ramped.left.size(); ++i)
+        {
+            auto g = gainOf (sequence[0]);
+            for (size_t k = 0; k < changes.size(); ++k)
+                if (i >= changes[k])
+                {
+                    const auto x = std::min (1.0, (double) (i - changes[k] + 1) / fade);
+                    g += x * x * (3.0 - 2.0 * x) * (gainOf (sequence[k + 1]) - gainOf (sequence[k]));
+                }
+            ramped.left[i] *= (float) g;
+            ramped.right[i] *= (float) g;
+        }
+        dsp::EchoChain chain;
+        chain.prepare (fs, block);
+        auto dry = s;
+        dry.drive = 0.0f;
+        const auto out = render (chain, dry, ramped, ramped.size(), block);
+        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (size_t) fs));
+    }
+    return r;
+}
+
 //==============================================================================
 /**
-    Aliasing: a 7 kHz sine at -1 dBFS, 44.1 kHz, first echo only, at a Drive (the gate's: 5).
-    Returns the strongest spectral component that is neither the tone nor one of its in-band
-    harmonics, in dBc.
+    Aliasing: a 7 kHz sine at -1 dBFS, 44.1 kHz, first echo only, at a Drive (the gate's: 5) and a
+    circuit (ChainSettings::driveCircuit). Returns the strongest spectral component that is neither
+    the tone nor one of its in-band harmonics, in dBc.
 */
-inline double worstAliasDbc (Machine m, float paramA = 0.5f, float paramB = 0.5f, double fs = 44100.0, float drive = 5.0f)
+/** The aliasing gate at Drive 5: -80 dBc, two circuits other than the machine's own excepted (PLAN.md, Deviations 40). */
+inline double aliasLimitDbc (Machine m, dsp::drive::Circuit c)
+{
+    using dsp::drive::Circuit;
+    if ((m == Machine::clean && c == Circuit::valve) || (m == Machine::reel && c == Circuit::classA))
+        return -76.0;
+    return -80.0;
+}
+
+inline double worstAliasDbc (Machine m, float paramA = 0.5f, float paramB = 0.5f, double fs = 44100.0, float drive = 5.0f,
+                             int circuit = -1)
 {
     dsp::EchoChain chain;
     chain.prepare (fs, 256);
     auto s = machineAt (m, 100.0f);
     s.drive = drive;
+    s.driveCircuit = circuit;
     s.paramA = paramA;
     s.paramB = paramB;
     const auto in = sine (7000.0, fs, 1.5, std::pow (10.0, -1.0 / 20.0));

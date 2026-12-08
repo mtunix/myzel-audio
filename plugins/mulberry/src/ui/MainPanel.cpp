@@ -149,7 +149,7 @@ MainPanel::MainPanel (PanelController& c)
     : controller (c),
       processor (c.getProcessor()),
       duckStrip ([&m = c.getProcessor().getMeters()] { return m.duckGain.load (std::memory_order_relaxed); }, Theme::extras().reduction),
-      drawer (processor, bubble)
+      drawer (c, bubble)
 {
     setOpaque (true);
     setSize (metrics::baseWidth, metrics::baseHeight);
@@ -218,7 +218,8 @@ void MainPanel::buildControls()
     {
         auto s = smallKnob ("DRIVE");
         s.marks = { { 0.0f, "0", true }, { 0.5f, "5", false }, { 1.0f, "10", true } };
-        defs.push_back ({ &controller.parameter (params::drive), layout::driveCentre(), s, tips::drive() });
+        defs.push_back ({ &controller.parameter (params::drive), layout::driveCentre(), s,
+                          tips::drive().withGesture (Tip::Gesture::advanced, tips::circuitHint) });
     }
     {
         auto s = smallKnob ("WOBBLE");
@@ -462,6 +463,8 @@ void MainPanel::updateMeanings (bool animate)
         paramBKnob->setValueToText ([this] (float v01) { return controller.characterText (shown, true, v01); });
         setTip (*paramAKnob, PanelController::characterTip (m.machine, false));
         setTip (*paramBKnob, PanelController::characterTip (m.machine, true));
+        if (auto* circuit = drawer.findKnob (params::driveCircuit))
+            setTip (*circuit, PanelController::circuitTip (m.machine));
         paramAScale.setStyle (a, fade);
         paramBScale.setStyle (b, fade);
     }

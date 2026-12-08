@@ -233,7 +233,10 @@ its view (`uistate::view`); a new session opens in the view chosen last (`ViewMo
 
 The studio view is built from `StudioControls` (`StudioSlider` rows with typed entry, taking
 the mouse everywhere but the empty stretch of the name line, `getNameLineGap`, resetting as
-`Knob` does, `setResetValue` included, with the tick under the bar at the reset value; `StudioToggle`
+`Knob` does, `setResetValue` included, with the tick under the bar at the reset value; `setDimmed`
+greys the whole row, `setValueDimmed` only its value, at the same alpha (Mulberry's Circuit on By
+machine: a value the plugin picked); `setAccessibleValueText` gives screen readers a value other
+than the printed one ("Valve (by machine)"); both off by default; `StudioToggle`
 chips/switches/blocks/segments; `SelectorRow` lists), `StudioMeters` (level bars
 plus an optional gain-reduction bar, configured per plugin; `reductionDbForGain` and
 `minimumShownDb` are the bar's conversion and cut-off, which the panels' `ReductionStrip` shares) and `studio::drawCard`. Card layout

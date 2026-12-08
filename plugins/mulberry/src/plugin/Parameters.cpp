@@ -105,6 +105,30 @@ juce::StringArray noteNames()
 
 juce::StringArray panRuleNames() { return { "Centre", "Alternate", "Sweep", "Scatter" }; }
 
+juce::StringArray driveCircuitNames()
+{
+    juce::StringArray names { "By machine" };
+    for (int c = 0; c < dsp::drive::numCircuits; ++c)
+        names.add (dsp::drive::circuitLabel (static_cast<dsp::drive::Circuit> (c)));
+    return names;
+}
+
+int driveCircuitFromText (const juce::String& text)
+{
+    const auto squeezed = [] (const juce::String& t) { return t.removeCharacters (" \t").toLowerCase(); };
+    const auto typed = squeezed (text);
+
+    if (typed == "machine")
+        return 0;
+
+    const auto names = driveCircuitNames();
+    for (int i = 0; i < names.size(); ++i)
+        if (squeezed (names[i]) == typed)
+            return i;
+
+    return -1;
+}
+
 juce::String characterText (Machine m, bool isParamB, float percent)
 {
     using namespace juce;
@@ -249,7 +273,7 @@ const juce::StringArray& soundParameterIds()
         juce::StringArray s {
             machine, mode, time, sync, note, feedback, drive, wobble, diffuse, lowCut, highCut,
             paramA, paramB, timeRight, noteRight, width, steps, mix, output, duck, wetOnly,
-            groove, feel, crossFeed, panRule, wobbleRate, wobbleShape, noise, trails,
+            groove, feel, crossFeed, panRule, wobbleRate, wobbleShape, noise, driveCircuit, trails,
             duckAmount, duckThreshold, duckRelease
         };
         for (int i = 0; i < maxSteps; ++i)
@@ -390,6 +414,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
             return v < 0.05f ? String ("Off") : String (roundToInt (v)) + " %";
         })));
 
+    layout.add (std::make_unique<AudioParameterChoice> (pid (driveCircuit), "Circuit", driveCircuitNames(), 0));
+
     layout.add (std::make_unique<AudioParameterBool> (pid (trails), "Trails", true));
 
     layout.add (std::make_unique<AudioParameterFloat> (
@@ -465,6 +491,7 @@ ParameterRefs::ParameterRefs (juce::AudioProcessorValueTreeState& apvts)
       wobbleRate    (raw (apvts, params::wobbleRate)),
       wobbleShape   (raw (apvts, params::wobbleShape)),
       noise         (raw (apvts, params::noise)),
+      driveCircuit  (raw (apvts, params::driveCircuit)),
       trails        (raw (apvts, params::trails)),
       duckAmount    (raw (apvts, params::duckAmount)),
       duckThreshold (raw (apvts, params::duckThreshold)),

@@ -375,7 +375,7 @@ void StudioPanel::buildControls()
     };
 
     addSlider (params::feedback, "FEEDBACK", paramRow (0, 0), tips::feedback());
-    addSlider (params::drive, "DRIVE", paramRow (0, 1), tips::drive());
+    addSlider (params::drive, "DRIVE", paramRow (0, 1), tips::driveStudio());
     addSlider (params::wobble, "WOBBLE", paramRow (0, 2), tips::wobble());
     addSlider (params::wobbleRate, "RATE", paramRow (0, 3), tips::wobbleRate()).setBipolar (true);
     addSlider (params::wobbleShape, "SHAPE", paramRow (0, 4), tips::wobbleShape()).setBipolar (true);
@@ -397,7 +397,27 @@ void StudioPanel::buildControls()
     addSlider (params::groove, "GROOVE", paramRow (3, 0), tips::groove());
     addSlider (params::feel, "FEEL", paramRow (3, 1), tips::feel()).setBipolar (true);
     addSlider (params::noise, "NOISE", paramRow (3, 2), tips::noise());
-    addSlider (params::bpm, "TEMPO", paramRow (3, 3), tips::bpm());
+    // Its value and tip name the circuit in use, so they follow the machine (updateMeanings).
+    circuitSlider = &addSlider (params::driveCircuit, "CIRCUIT", paramRow (3, 3), {});
+    circuitSlider->setSteps (dsp::drive::numCircuits + 1);
+    circuitSlider->setValueToText ([this] (float v01)
+    {
+        return PanelController::circuitText (shown.machine, juce::roundToInt (v01 * (float) dsp::drive::numCircuits));
+    });
+    circuitSlider->setAccessibleValueText ([this] (float v01)
+    {
+        const auto text = circuitSlider->getValueText();
+        return juce::roundToInt (v01 * (float) dsp::drive::numCircuits) == 0 ? text + " (by machine)" : text;
+    });
+    circuitSlider->setTextToValue ([this] (const juce::String& t)
+    {
+        // The field opens on the printed circuit: committing that unchanged keeps By machine.
+        if (controller.circuitByMachine() && t.trim().equalsIgnoreCase (circuitSlider->getValueText()))
+            return 0.0f;
+        const auto choice = params::driveCircuitFromText (t);
+        return choice < 0 ? -1.0f : (float) choice / (float) dsp::drive::numCircuits;
+    });
+    addSlider (params::bpm, "TEMPO", paramRow (3, 4), tips::bpm());
 
     addSlider (params::duckAmount, "AMOUNT", paramRow (4, 0), tips::duckAmount());
     addSlider (params::duckThreshold, "THRESH", paramRow (4, 1), tips::duckThreshold());
@@ -504,6 +524,8 @@ void StudioPanel::updateMeanings()
             return pct < 0.0f ? -1.0f : pct / 100.0f;
         });
         repaint (studio::paramCard (1).toNearestInt());
+        setTip (*circuitSlider, PanelController::circuitTip (m.machine));
+        circuitSlider->repaint();
     }
 
     if (first || m.holdMode != previous.holdMode)
@@ -517,6 +539,8 @@ void StudioPanel::updateMeanings()
 void StudioPanel::animateFrame (float dt)
 {
     updateMeanings();
+    circuitSlider->setDimmed (controller.circuitIdle());
+    circuitSlider->setValueDimmed (controller.circuitByMachine());
     graph.setShape (controller.currentShape());
     meters.tick (dt);
 

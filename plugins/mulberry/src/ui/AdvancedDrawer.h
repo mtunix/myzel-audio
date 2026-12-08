@@ -16,6 +16,8 @@ class MulberryProcessor;
 namespace mulberry::ui
 {
 
+class PanelController;
+
 /**
     The Advanced deck: the hidden parameters on a lower section of the instrument, below the
     panel. Opening it grows the editor by layout::deckHeight; nothing on the panel is covered.
@@ -24,17 +26,18 @@ namespace mulberry::ui
     One row of small knobs and a key in labelled groups, each with its value printed underneath:
 
         TIME: Groove, Feel | STEREO: Width, Cross-feed, Step Pan | MOTION: Wobble rate, shape |
-        MACHINE: Noise, Trails | DUCK: Amount, Threshold, Release | TEMPO: BPM | HOLD: Mode
+        MACHINE: Noise, Circuit, Trails | DUCK: Amount, Threshold, Release | TEMPO: BPM | HOLD: Mode
 
     Sync, Tap and Hold are on the panel itself (under Time).
 
     The artwork is cached; values are polled on the panel's frame clock while it is open and
     repainted only when their text changes. BPM is greyed out while the host provides a tempo.
+    Circuit prints the circuit in use (PanelController::circuitShown), dimmed on By machine.
 */
 class AdvancedDrawer final : public juce::Component
 {
 public:
-    AdvancedDrawer (MulberryProcessor& processor, ValueBubble& bubble);
+    AdvancedDrawer (PanelController& controller, ValueBubble& bubble);
     ~AdvancedDrawer() override;
 
     void setOpen (bool shouldBeOpen);
@@ -47,6 +50,9 @@ public:
     Knob* findKnob (const juce::String& parameterId) const;
     LampButton* findKey (const juce::String& parameterId) const;
     juce::String getValueTextFor (const juce::String& parameterId) const;
+    bool isValueDimmed (const juce::String& parameterId) const;
+    /** Titles and printed values, as shown now, that are cut, or closer than minimumGap to the next cell's. */
+    juce::StringArray crowdedTexts (float minimumGap) const;
 
     void resized() override;
 
@@ -56,6 +62,7 @@ private:
 
     void refreshValues (bool force);
 
+    PanelController& controller;
     MulberryProcessor& processor;
     std::unique_ptr<Tray> tray;
     bool targetOpen = false;

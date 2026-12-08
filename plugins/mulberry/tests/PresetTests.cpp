@@ -143,3 +143,22 @@ TEST_CASE ("Presets: each loads exactly and sounds sane", "[presets]")
         CHECK (wet > 1.0e-3);                     // every preset audibly echoes
     }
 }
+
+TEST_CASE ("Presets: every factory preset is on By machine", "[presets]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    MulberryProcessor p;
+    const auto format = ui::presetFormat();
+    auto* circuit = p.getState().getParameter (params::driveCircuit);
+    REQUIRE (circuit != nullptr);
+
+    for (int index = 0; index < (int) format.factory.size(); ++index)
+    {
+        INFO (format.factory[(size_t) index].name);
+        CHECK ((! format.factory[(size_t) index].values.contains (params::driveCircuit)
+                || (int) format.factory[(size_t) index].values[params::driveCircuit] == 0));
+        circuit->setValueNotifyingHost (circuit->convertTo0to1 (3.0f));
+        p.getPresets().load (index);
+        CHECK (juce::roundToInt (valueOf (p, params::driveCircuit)) == 0);
+    }
+}

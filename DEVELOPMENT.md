@@ -43,6 +43,7 @@ ctest --test-dir build --output-on-failure
 | `MYZEL_BUILD_TOOLS` | ON | Measurement, calibration and UI snapshot tools |
 | `MYZEL_COPY_PLUGINS` | OFF | Install into `~/.vst3`, `~/.lv2` and `~/.clap` after each build |
 | `MYZEL_BUILD_DEMOS` | OFF | The website's audio demo renderers ([`tools/demos`](tools/demos/README.md)) |
+| `MYZEL_STATIC_RUNTIME` | OFF | Link libstdc++ and libgcc statically, symbols hidden (Linux; the release workflow turns it on) |
 
 Plugins land in `build/plugins/<name>/<Name>_artefacts/Release/`.
 

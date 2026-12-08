@@ -561,6 +561,22 @@ int runUiSelfTest (const ScratchSession& scratch)
         frames (*editor, 1);
         check (panel.getDrawer().getValueTextFor (params::groove) == "66 %", "deck values follow the parameters");
 
+        {
+            // A deck knob's bubble lands over its printed value, though the bubble belongs to the panel.
+            auto* knob = panel.getDrawer().findKnob (params::groove);
+            const juce::Component* bubble = nullptr;
+            for (auto* c : panel.getChildren())
+                if (dynamic_cast<myzel::ui::ValueBubble*> (c) != nullptr)
+                    bubble = c;
+            knob->setHoverForSnapshot (true);
+            const auto expected = panel.getLocalPoint (knob->getParentComponent(), knob->getLegendAnchor());
+            check (bubble != nullptr && bubble->isVisible()
+                       && bubble->getBounds().toFloat().getCentre().getDistanceFrom (expected) < 1.0f
+                       && panel.getDrawer().getBounds().contains (bubble->getBounds()),
+                   "a deck knob's value bubble sits over its value");
+            knob->setHoverForSnapshot (false);
+        }
+
         processor.getMeters().hostHasTempo.store (true);
         processor.getMeters().bpm.store (97.0);
         frames (*editor, 1);

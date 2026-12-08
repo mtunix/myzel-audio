@@ -259,12 +259,12 @@ Shared keys (`common/plugin/UiState.h`: scale, view) plus `advancedOpen` (`UiSta
 
 ## Snapshot tool
 
-`MulberryUiSnapshot <dir>` renders the scenes into `docs/screenshots/` (panel 01–19, studio
+`MulberryUiSnapshot <dir>` renders the scenes into `docs/screenshots/` (panel 01–19 and 31, studio
 20–30; 11 is Clean's Reverse at 75 %, spikes and swells, 15 Clean forward on a free time; 16 and
 29 are the Drum with Swell, 17 and 18 Duck's strip at 9 dB of reduction, at 100 %
 with @2x and at 75 %; 07 and 09 show Circuit dimmed at Drive 0, 19 Oil Can at Drive 5 on By
 machine (Valve, the value dimmed), 28 the studio's Circuit on By machine (Desk, the value
-dimmed), 30 on Class A); `--selftest` runs the
+dimmed), 30 on Class A, 31 a deck knob's value bubble, X-Feed hovered in Dual, with @2x); `--selftest` runs the
 interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
 detent, machine keys and legends, machine changes that set A and B (every pair, both views,
 undo, the machine in use, automation, presets, A/B), double-click and Delete on A and B back to

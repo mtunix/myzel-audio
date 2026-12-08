@@ -13,7 +13,7 @@ VST3, CLAP and Standalone everywhere, plus LV2 on Linux and AU on macOS. No acco
 [Website](https://mtunix.github.io/myzel-audio/) · [How to install](#installing) ·
 [Buy me a Ko-fi](https://ko-fi.com/mtunix)
 
-Runs on 64-bit Linux with glibc 2.39 or newer (Ubuntu 24.04, Debian 13, current Fedora and
+Runs on 64-bit Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, current Fedora and
 Arch), macOS 11 or later (Apple Silicon and Intel) and Windows 10 and 11 (x64). Tested in Reaper,
 Cubase and Logic Pro.
 
@@ -70,8 +70,8 @@ repository's CI: `gh attestation verify <file> --repo mtunix/myzel-audio`.
 
 ### Linux
 
-Built on Ubuntu 24.04; it needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13, current Fedora and
-Arch). The installer tells you if your system is older.
+Built on Ubuntu 22.04; it needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and newer, current
+Fedora and Arch). The installer tells you if your system is older.
 
 ```sh
 chmod +x MyzelAudio-<version>-linux-x86_64.run

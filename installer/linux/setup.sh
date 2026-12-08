@@ -1186,7 +1186,7 @@ check_glibc()
         die "The Myzel Audio plugins need GNU libc (glibc) $need or newer; this system's C library is not glibc."
     fi
     if [ "$(ver_cmp "$have" "$need")" = lt ]; then
-        die "The Myzel Audio plugins need glibc $need or newer; this system has glibc $have. Update the distribution (for example Ubuntu 24.04 or newer) to use them."
+        die "The Myzel Audio plugins need glibc $need or newer; this system has glibc $have. They run on Ubuntu 22.04, Debian 12 and newer distributions."
     fi
 }
 

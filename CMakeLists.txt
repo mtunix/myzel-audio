@@ -24,6 +24,7 @@ option(MYZEL_BUILD_TOOLS "Build developer tools (measurement, calibration, UI sn
 option(MYZEL_ENABLE_LTO "Link-time optimisation (slow links; for release builds)" ON)
 option(MYZEL_COPY_PLUGINS "Install built plugins into ~/.vst3, ~/.lv2, ~/.clap after building" OFF)
 option(MYZEL_BUILD_DEMOS "Build the website's audio demo renderers (tools/demos)" OFF)
+option(MYZEL_STATIC_RUNTIME "Link libstdc++ and libgcc statically (Linux release builds)" OFF)
 
 # Vendor identity, used by every plugin's juce_add_plugin().
 set(MYZEL_COMPANY_NAME "Myzel Audio")
@@ -107,6 +108,15 @@ target_link_libraries(MyzelJuceConfig INTERFACE
 # each operation.
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     add_compile_options(-ffp-contract=off)
+endif()
+
+# The Linux release runs on distros older than its compiler: it carries its own C++ runtime, with the
+# symbols hidden so a host that loads its own libstdc++ cannot bind to ours (installer/PLAN.md).
+if(MYZEL_STATIC_RUNTIME)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        message(FATAL_ERROR "MYZEL_STATIC_RUNTIME needs Linux with GCC or Clang")
+    endif()
+    add_link_options(-static-libstdc++ -static-libgcc LINKER:--exclude-libs,ALL)
 endif()
 
 if(MYZEL_ENABLE_LTO)

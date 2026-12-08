@@ -330,7 +330,8 @@ check_codesign()
     fi
 }
 
-# auval finds a component by type, subtype and manufacturer; the registry can take a moment.
+# auval finds a component by type, subtype and manufacturer; the registry can take a moment. auval -a
+# lists it under its host name, "<Name> <type>" (the stage's title).
 check_auval()
 {
     local name="$1" triple="" try
@@ -376,7 +377,7 @@ validate()
             check_quarantine "$path"
         fi
         if [ "$format" = AU ]; then
-            check_auval "$(name_of "$id")"
+            check_auval "$(myzel_stage_title "$stage" "$id")"
         fi
         if [ "$format" = VST3 ] && [ "${3:-}" = full ]; then
             check_pluginval "$path"

@@ -180,7 +180,14 @@ void Knob::updateBubble()
     {
         // Drawer knobs: over their printed value. Panel knobs: over the top of the scale, so the
         // name under the knob stays readable.
-        valueBubble->show (isSmall() ? getLegendAnchor() : getValueAnchor(), getValueText(), 46.0f);
+        auto anchor = isSmall() ? getLegendAnchor() : getValueAnchor();
+
+        // The anchors are in this knob's parent's space; a deck knob's parent is not the bubble's.
+        if (auto* from = getParentComponent())
+            if (auto* to = valueBubble->getParentComponent())
+                anchor = to->getLocalPoint (from, anchor);
+
+        valueBubble->show (anchor, getValueText(), 46.0f);
     }
     else
         valueBubble->hide();

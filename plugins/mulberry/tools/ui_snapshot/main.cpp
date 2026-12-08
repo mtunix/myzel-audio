@@ -226,6 +226,19 @@ const std::vector<Scene> scenes {
           p.getUiState().setProperty (uistate::advancedOpen, true, nullptr);
       },
       -14.0f, 1.0f, nullptr, true },
+    { "31-advanced-hover", [] (MulberryProcessor& p)
+      {
+          mode (p, Mode::dual);
+          setParam (p, params::crossFeed, 35.0f);
+          p.getUiState().setProperty (uistate::advancedOpen, true, nullptr);
+      },
+      -15.0f, 1.0f,
+      [] (MulberryEditor& e)
+      {
+          if (auto* k = e.getMainPanel().findKnob (params::crossFeed))
+              k->setHoverForSnapshot (true);
+      },
+      true },
 
     // The studio view.
     { "20-studio-default", nullptr, -15.0f, 1.0f, nullptr, true, true },

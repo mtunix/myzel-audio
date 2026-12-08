@@ -523,8 +523,8 @@ xvfb-run -a -s "-screen 0 3000x2000x24" build-ui/plugins/cerulean/tools/Cerulean
 … CeruleanUiSnapshot --leakcheck   # open/close the editor 8× (use a Debug build for the leak detector)
 ```
 
-Scenes 01–16 are the panel (15 and 16: Duck's strip at 9 dB of reduction, at 100 % with @2x and at
-75 %), 20–29 the studio view. The self-test's duck strip checks set `duckGain` and measure the
+Scenes 01–17 are the panel (15 and 16: Duck's strip at 9 dB of reduction, at 100 % with @2x and at
+75 %; 17 a deck knob's value bubble, Low Cut hovered, with @2x), 20–29 the studio view. The self-test's duck strip checks set `duckGain` and measure the
 drawn pixels at 75, 100 and 200 %: empty at 0 dB, the top quarter at 6 dB, full at 24 dB and
 past it, the studio meter's value, no repaint while the value holds or moves under a pixel at
 100 %, no paint at all over 30 idle frames on screen (counted, with Duck on at 0 dB, with a held

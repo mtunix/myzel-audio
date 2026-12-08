@@ -106,7 +106,7 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 | `PanelArtwork` | the static front panel from a spec (knob scales, wells, grooves, legends) |
 | `Knob` | rotary control: drag/fine/wheel/keys/typed entry, re-bindable, accessibility; takes the mouse down to just above its printed title (`getHitBounds`: the title's centre less 8 px), so the title's row is the panel's; double-click and Delete return to the parameter's default, or to the view's reset value (`setResetValue`, asked at the gesture, as Slider's double-click return value: Mulberry's A and B, the machine's starting point) |
 | `LampButton` | console key, a select key (LED bar) or a toggle key (round lamp); square, wide, compact; latching or momentary; Space or Return clicks it; takes the mouse on the key and 4 px around it (`getHitBounds`), not on the rest of its margin (shadow, focus ring) |
-| `ValueBubble` | the value read-out while hovering or dragging (above large knobs) |
+| `ValueBubble` | the value read-out while hovering or dragging (above large knobs, over a deck knob's printed value); one per panel, a child of the panel, and a knob converts its anchor into the bubble's parent, so knobs nested deeper (the decks' trays) place it right |
 | `HeaderButton`, `PresetDisplay`, `HeaderBar` | the header rail (`HeaderConfig` per plugin) |
 | `InlineDialog` | in-editor prompts (save, rename, delete) |
 | `KitLookAndFeel` | popup menus, tooltips (in sections, below), text fields |

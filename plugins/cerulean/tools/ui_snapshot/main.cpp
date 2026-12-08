@@ -192,6 +192,19 @@ const std::vector<Scene> scenes {
               k->setHoverForSnapshot (true);
       } },
 
+    { "17-advanced-hover", [] (CeruleanProcessor& p)
+      {
+          setParam (p, params::inLowCut, 120.0f);
+          p.getUiState().setProperty (uistate::advancedOpen, true, nullptr);
+      },
+      -15.0f, 1.0f,
+      [] (CeruleanEditor& e)
+      {
+          if (auto* k = e.getMainPanel().findKnob (params::inLowCut))
+              k->setHoverForSnapshot (true);
+      },
+      true },
+
     { "12-relabel-crossfade", [] (CeruleanProcessor& p) { algorithm (p, A::spring); },
       -66.0f, 1.0f,
       [] (CeruleanEditor& e)

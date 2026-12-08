@@ -470,6 +470,8 @@ int runUiSelfTest (const ScratchSession& scratch)
         const auto deck = trails != nullptr ? brightRows (*trails, 1.0f) : std::vector<juce::Range<float>> {};
         check (! deck.empty() && std::abs (deck[0].getStart() + deck[0].getEnd() - 18.0f) < 0.01f,
                "the deck's 28 px keys keep the height-following layout (lamp at 9)");
+        check (deck.size() == 2 && deck[1].getStart() - deck[0].getEnd() >= 5.0f && deck[1].getEnd() <= 24.0f,
+               "a deck key's label sits 5 px clear of its lamp, inside the key");
         panel.setAdvancedOpen (false);
     }
 

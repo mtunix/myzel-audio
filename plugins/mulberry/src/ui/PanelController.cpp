@@ -182,6 +182,27 @@ bool PanelController::tap (double now)
     return true;
 }
 
+void PanelController::pressClear (bool isDown)
+{
+    auto& clear = parameter (params::clear);
+    if (isDown)
+    {
+        clear.beginChangeGesture();
+        clear.setValueNotifyingHost (1.0f);
+    }
+    else
+    {
+        clear.setValueNotifyingHost (0.0f);
+        clear.endChangeGesture();
+    }
+}
+
+void PanelController::clearEchoes()
+{
+    pressClear (true);
+    pressClear (false);
+}
+
 void PanelController::setSynced (bool shouldBeSynced)
 {
     auto& sync = parameter (params::sync);

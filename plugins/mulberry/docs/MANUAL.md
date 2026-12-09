@@ -20,7 +20,8 @@ To install it, use the Myzel Audio installer for your system: [Installing](../..
    tempo; turn SYNC off for milliseconds, or tap **TAP** twice or more in time.
 4. Set **Feedback** for how many repeats you hear, and **Mix** for how loud they are. Up to
    50 % only the echoes get louder and your dry sound stays at full level.
-5. Press **HOLD** to freeze the loop you hear and play over it.
+5. Press **HOLD** to freeze the loop you hear and play over it, and **CLEAR** (under Feedback) to
+   empty the echoes at once.
 
 On a send/return bus, press **WET**: Mulberry then outputs only the echoes, whatever Mix says.
 
@@ -78,7 +79,7 @@ the machine and the mode.
 
 Keys that switch something on and off (SYNC, HOLD, DUCK, WET, and Trails in the Advanced deck)
 have a round lamp that lights while on. The machine keys, which pick one of seven, and
-TAP have a bar lamp instead.
+TAP and CLEAR, which do something when pressed, have a bar lamp instead.
 
 ### Time (centre)
 
@@ -110,6 +111,13 @@ the Advanced deck makes the key momentary (held while you press it).
 | **Drive** (0 – 10) | Saturates the echoes before the machine records them, in a circuit that suits the machine: a console on Clean, Rack and Reel, a transistor stage on Bucket and Loop, a valve on Oil Can and Drum. Choose another circuit with **Circuit** in the Advanced deck. 0 (the default) leaves them clean, 10 drives them hard. The level is made up so the echoes keep about the same loudness on most material; quiet echoes come up as Drive goes up, and hits come back a little louder at high Drive than steady sounds. Drive works before the loop, so the repeats themselves don't get dirtier with it, and a runaway sounds the same at any Drive |
 | **Wobble** | The machine's instability. 0 is perfect, the middle (it sticks there) is the machine's spec, the top is worn out |
 | **Diffuse** | A smear inside the loop: each repeat blurs more than the last, until the trail is a wash. It never moves the echo time |
+
+**CLEAR** (the key under Feedback): every echo stops at once. The repeats fade out within 20 ms
+(no click) and the delay is emptied: the echoes you hear, an old machine still ringing out after
+a change, and the held loop. Your dry sound is untouched, and what you play from then on echoes
+as usual, so holding the key down does not mute anything: each press clears once. Use it to stop
+a runaway above 100 % without pulling Feedback back. Hold stays as it is: while Hold is on, it
+holds the silence after the clear; release it and press it again to catch new echoes.
 
 Drive was in dB (−12 … +24) in earlier betas. Sessions saved then open at the matching setting;
 your own presets saved then keep their old number (a +6 dB preset opens at Drive 6), and Drive
@@ -205,7 +213,8 @@ any time.
 - **Time** and **Right** as large values over the echo graph, with **SYNC**, **TAP** and
   **HOLD**. In Dual, Time sets the left echo and Right the right one. A synced time shows the
   note, with its length under it. In Pattern mode, drag the steps in the graph.
-- **Loop**, **Machine**, **Stereo**, **Time** and **Duck** cards with the remaining controls.
+- **Loop**, **Machine**, **Stereo**, **Time** and **Duck** cards with the remaining controls;
+  **CLEAR** sits in the Loop card's title, over Feedback.
   The Machine card names the machine; A and B show what they do on it. **Pan** on the Stereo
   card is Step Pan; **Circuit** on the Time card is Drive's circuit, as in the Advanced deck.
 - **Output**: input, wet and output meters and the ducker's gain reduction, then Mix, Output
@@ -237,8 +246,12 @@ sound is cut; map your footswitch to the **Bypass** parameter instead.
 
 Presets are also host programs: the factory presets in menu order (program 0 is Init), then
 your own presets alphabetically ("User: …"). Send a MIDI program change to switch. Every
-control, including **Hold**, **Bypass**, the machine and the mode, is an automatable parameter
-(Tap is not: it is a button in the editor). Mulberry has no MIDI input of its own.
+control, including **Hold**, **Clear**, **Bypass**, the machine and the mode, is an automatable
+parameter (Tap is not: it is a button in the editor). Mulberry has no MIDI input of its own.
+
+To stop the echoes from a footswitch, map it to **Clear** in your host: each press empties the
+echoes, however short it is, and holding it changes nothing more. Like Hold and Bypass, Clear is
+not saved in presets, A/B slots or the undo history, and a session never opens with it on.
 
 ## CPU
 

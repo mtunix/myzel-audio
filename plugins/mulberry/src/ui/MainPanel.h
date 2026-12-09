@@ -54,6 +54,7 @@ public:
     LampButton& getWetKey() noexcept { return wetKey; }
     ReductionStrip& getDuckStrip() noexcept { return duckStrip; }
     LampButton& getTapKey() noexcept { return tapKey; }
+    LampButton& getClearKey() noexcept { return clearKey; }
     LampButton& getSyncKey() noexcept { return syncKey; }
     LampButton& getMachineKey (int index) noexcept { return *machineKeys[(size_t) index]; }
     AdvancedTab& getAdvancedTab() noexcept { return advancedTab; }
@@ -85,18 +86,19 @@ private:
     std::optional<MixLockPlacement> mixLock;
 
     std::array<std::unique_ptr<LampButton>, numMachines> machineKeys;
-    std::unique_ptr<juce::ParameterAttachment> machineAttachment, holdAttachment;
+    std::unique_ptr<juce::ParameterAttachment> machineAttachment, holdAttachment, clearAttachment;
     std::array<std::unique_ptr<juce::ParameterAttachment>, params::maxSteps> stepAttachments;
     LampButton syncKey { "SYNC", LampButton::Shape::square, LampButton::Role::toggle };
     std::unique_ptr<juce::ParameterAttachment> syncAttachment;
     LampButton tapKey { "TAP", LampButton::Shape::square };
     LampButton holdKey { "HOLD", LampButton::Shape::square, LampButton::Role::toggle };
+    LampButton clearKey { "CLEAR", LampButton::Shape::square };
     LampButton duckKey { "DUCK", LampButton::Shape::square, LampButton::Role::toggle };
     LampButton wetKey { "WET", LampButton::Shape::square, LampButton::Role::toggle };
     ReductionStrip duckStrip;
     AdvancedTab advancedTab;
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> buttonAttachments;
-    float tapFlash = 0.0f;
+    float tapFlash = 0.0f, clearFlash = 0.0f;
 
     AdvancedDrawer drawer;
 

@@ -40,6 +40,7 @@ struct ChainSettings
     bool bypass = false;
     bool trails = true;
     uint32_t presetGeneration = 0;  // bumped on preset load: a fresh slot, the old echoes ring out
+    uint32_t clearGeneration = 0;   // bumped on each Clear: every echo fades out and the memory empties
     bool gridValid = false;         // SYNC on and the host transport playing with a position
     double gridPpq = 0.0;           // quarter notes at the block's first sample
     double gridBpm = 120.0;
@@ -70,6 +71,9 @@ struct ChainMeters
     Routing changes (mode, steps, groove, feel, heads) crossfade between the old and the new tap
     plan in 20 ms; weight-only changes (width, cross-feed, step levels) ramp.
 
+    Clear (a new clearGeneration) fades the wet output and the loop's input out over 20 ms,
+    empties both slots and the Hold looper, then fades both back in: the dry signal never moves.
+
     Latency is zero: the Drive stage's fixed delay comes off every output head (compiledPlan),
     so the echoes land on Time. Stereo in / stereo out; the processor duplicates a mono input.
 */
@@ -78,6 +82,7 @@ class EchoChain
 public:
     static constexpr int numSlots = 2;
     static constexpr float planFadeMs = 20.0f;
+    static constexpr float clearFadeMs = 20.0f;
 
     EchoChain();
     ~EchoChain();
@@ -126,6 +131,7 @@ private:
     void switchSlot (const ChainSettings& s) noexcept;
     void retire (Slot& slot, bool trails) noexcept;
     void setIdle (Slot& slot) noexcept;
+    void flush() noexcept;
     void runSlot (Slot& slot, bool isActive, int n) noexcept;
     void buildReads (Slot& slot, int n) noexcept;
     void processSubBlock (float* left, float* right, int n, const ChainSettings& s, bool monoInput) noexcept;
@@ -141,6 +147,11 @@ private:
     mulberry::Machine currentMachine = mulberry::Machine::reel;
     uint32_t currentGeneration = 0;
     uint64_t ringCounter = 0;
+
+    enum class ClearPhase { none, fadingOut, fadingIn };
+    uint32_t currentClear = 0;
+    ClearPhase clearPhase = ClearPhase::none;
+    float clearRamp = 1.0f;     // linear 0 .. 1, eased where it is applied
 
     HoldLooper holdLooper;
     drive::DriveStage driveStage;

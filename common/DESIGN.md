@@ -118,7 +118,7 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 **Keys have a role** (`LampButton::Role`, a constructor argument; *select* by default):
 
 - **Select**, a key that picks one of a set (algorithm, machine, circuit) or runs an action
-  (TAP): the thin LED bar, horizontal above the label on `square`, vertical left of it on `wide`
+  (TAP; Mulberry's CLEAR, bound to a momentary parameter whose press acts once): the thin LED bar, horizontal above the label on `square`, vertical left of it on `wide`
   and `compact`.
 - **Toggle**, a key bound to an on/off parameter or UI bool (Sync, Freeze, Hold, Duck, Wet,
   Trails, Slam, Weight, …), momentary-capable ones included: a round lamp of 9 px (8 px on keys

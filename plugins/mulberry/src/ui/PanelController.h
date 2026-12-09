@@ -84,6 +84,14 @@ public:
     bool tap (double nowSeconds);
 
     /**
+        The CLEAR key, in both views: Clear is on while the key is held (one gesture), and a click
+        from the keyboard or a screen reader is a press and release. Each press empties the echoes
+        (the processor counts the press, however short). Not undoable.
+    */
+    void pressClear (bool isDown);
+    void clearEchoes();
+
+    /**
         The SYNC key, in both views. Turning Sync off first sets Time (and in Dual the right time)
         to the note's length at the tempo in use, folded as the read-out shows, and Feel to the
         offset it gave in ms, so the echoes stay where they are; it is all one undo step. Only the

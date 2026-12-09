@@ -182,7 +182,7 @@ MainPanel::MainPanel (PanelController& c)
 
     for (auto& k : machineKeys)
         k->snapLamp();
-    for (auto* k : { &syncKey, &tapKey, &holdKey, &duckKey, &wetKey })
+    for (auto* k : { &syncKey, &tapKey, &holdKey, &clearKey, &duckKey, &wetKey })
         k->snapLamp();
     duckStrip.tick (duckKey.getToggleState());
 }
@@ -395,6 +395,28 @@ void MainPanel::buildControls()
         }
     };
 
+    // Clear: an action (the bar lights while it is on), held like a momentary key; not undoable.
+    clearKey.setKeyBounds (layout::clearKey());
+    clearKey.setClickingTogglesState (false);
+    clearKey.setMomentary (true);
+    clearKey.setTitle ("Clear");
+    setTip (clearKey, tips::clear());
+    addAndMakeVisible (clearKey);
+    clearAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::clear), [this] (float v)
+    {
+        clearKey.setToggleState (v >= 0.5f || clearFlash > 0.0f, juce::dontSendNotification);
+    }, nullptr);
+    clearAttachment->sendInitialUpdate();
+    clearKey.onClick = [this]
+    {
+        if (clearKey.takeMomentaryClick())
+            return;
+        controller.clearEchoes();
+        clearFlash = 0.12f;
+        clearKey.setToggleState (true, juce::dontSendNotification);
+    };
+    clearKey.onPress = [this] (bool down) { controller.pressClear (down); };
+
     // The echo map edits the pattern's step levels.
     for (int k = 0; k < params::maxSteps; ++k)
         stepAttachments[(size_t) k] = std::make_unique<juce::ParameterAttachment> (
@@ -416,6 +438,7 @@ void MainPanel::buildControls()
     artwork.wells.clear();
     artwork.wells.push_back (layout::machineKey (0).getUnion (layout::machineKey (numMachines - 1)).expanded (8.0f));
     artwork.wells.push_back (layout::syncKey().getUnion (layout::holdKey()).expanded (7.0f));
+    artwork.wells.push_back (layout::clearKey().expanded (layout::clearWellInset));
     artwork.wells.push_back (layout::duckKey().expanded (8.0f));
     artwork.wells.push_back (layout::wetKey().expanded (8.0f));
     artwork.legends.clear();
@@ -528,12 +551,14 @@ void MainPanel::animateFrame (float dt)
 
     for (auto& key : machineKeys)
         key->tick (dt);
-    for (auto* k : { &syncKey, &tapKey, &holdKey, &duckKey, &wetKey })
+    for (auto* k : { &syncKey, &tapKey, &holdKey, &clearKey, &duckKey, &wetKey })
         k->tick (dt);
     duckStrip.tick (duckKey.getToggleState());
 
     if (tapFlash > 0.0f && (tapFlash -= dt) <= 0.0f)
         tapKey.setToggleState (false, juce::dontSendNotification);
+    if (clearFlash > 0.0f && (clearFlash -= dt) <= 0.0f)
+        clearKey.setToggleState (controller.flag (params::clear), juce::dontSendNotification);
 
     timeScale.tick (dt);
     paramAScale.tick (dt);

@@ -51,7 +51,7 @@ private:
 
 /**
     The studio view: every control visible with its exact value. Machine and mode lists on the
-    left; Time, Sync, Tap and Hold over the echo graph; cards for Loop, Machine, Stereo, Time and
+    left; Time, Sync, Tap, Clear and Hold over the echo graph; cards for Loop, Machine, Stereo, Time and
     Duck; meters, Mix, Output and Wet on the right. Same parameters as the panel.
 */
 class StudioPanel final : public EditorView
@@ -70,6 +70,7 @@ public:
     StudioMeters& getMeters() noexcept { return meters; }
     StudioToggle& getHoldBlock() noexcept { return holdKey; }
     StudioToggle& getSyncKey() noexcept { return syncKey; }
+    StudioToggle& getClearKey() noexcept { return clearKey; }
     SelectorRow& getMachineRow (int index) noexcept { return *machineRows[(size_t) index]; }
     SelectorRow& getModeRow (int index) noexcept { return *modeRows[(size_t) index]; }
     StudioEcho& getGraph() noexcept { return graph; }
@@ -93,12 +94,13 @@ private:
     StudioSlider* circuitSlider = nullptr;
     std::array<std::unique_ptr<SelectorRow>, numMachines> machineRows;
     std::array<std::unique_ptr<SelectorRow>, numModes> modeRows;
-    std::unique_ptr<juce::ParameterAttachment> machineAttachment, modeAttachment, holdAttachment, holdModeAttachment;
+    std::unique_ptr<juce::ParameterAttachment> machineAttachment, modeAttachment, holdAttachment, holdModeAttachment, clearAttachment;
     std::array<std::unique_ptr<juce::ParameterAttachment>, params::maxSteps> stepAttachments;
 
     StudioToggle syncKey { "SYNC", StudioToggle::Style::chip };
     std::unique_ptr<juce::ParameterAttachment> syncAttachment;
     StudioToggle tapKey { "TAP", StudioToggle::Style::chip };
+    StudioToggle clearKey { "CLEAR", StudioToggle::Style::chip };
     StudioToggle holdKey { "HOLD", StudioToggle::Style::block };
     StudioToggle duckKey { "", StudioToggle::Style::toggleSwitch };
     StudioToggle trailsKey { "", StudioToggle::Style::toggleSwitch };

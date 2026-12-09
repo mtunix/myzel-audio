@@ -127,6 +127,10 @@ public:
     /** Like a pedal: the new sound starts in a fresh slot and the old echoes ring out (Trails). */
     void presetApplied() override { notifyPresetLoaded(); }
 
+    /** Clear presses so far: each rising edge of the Clear parameter, from any thread, however
+        short the press (the audio thread may never read the parameter on). */
+    uint32_t clearPresses() const noexcept { return clearCount.load (std::memory_order_acquire); }
+
     /** Brackets an editor machine change and its undo and redo: the audio thread keeps the last
         Machine, A and B it read together (PLAN.md, Signal flow). Message thread only. */
     void beginMachineChange() noexcept { machineChange.fetch_add (1); }
@@ -164,6 +168,14 @@ private:
         std::vector<float> values;      // normalised, one per soundParams entry
     };
 
+    struct ClearListener final : juce::AudioProcessorParameter::Listener
+    {
+        explicit ClearListener (MulberryProcessor& p) : owner (p) {}
+        void parameterValueChanged (int, float value) override;
+        void parameterGestureChanged (int, bool) override {}
+        MulberryProcessor& owner;
+    };
+
     void handleAsyncUpdate() override;
     void loadProgram (int index);
     void applyProgramValues (int index);
@@ -172,12 +184,15 @@ private:
     juce::UndoManager undoManager;
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
-    myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::bypass, params::hold, params::bpm, params::holdMode } };
+    myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::bypass, params::hold, params::bpm, params::holdMode, params::clear } };
     dsp::EchoChain chain;
     std::vector<float> monoScratch;     // the second chain channel for a mono output
     MeterValues meters;
     std::atomic<uint32_t> presetGeneration { 0 };
     std::atomic<uint32_t> machineChange { 0 };      // odd while an editor machine change is being written
+    std::atomic<uint32_t> clearCount { 0 };
+    std::atomic<bool> clearOn { false };
+    ClearListener clearListener { *this };
 
     struct MachineTogether
     {

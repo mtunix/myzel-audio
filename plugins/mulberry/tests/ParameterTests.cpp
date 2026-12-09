@@ -20,6 +20,7 @@ TEST_CASE ("Parameters: the ID set is frozen", "[parameters]")
     };
     for (int i = 1; i <= 16; ++i)
         expected.add ("step" + juce::String (i));
+    expected.add ("clear");
 
     juce::StringArray actual;
     for (auto* param : p.getParameters())
@@ -31,7 +32,7 @@ TEST_CASE ("Parameters: the ID set is frozen", "[parameters]")
 TEST_CASE ("Parameters: presets store the sound, not the performance switches", "[parameters]")
 {
     const auto& ids = params::soundParameterIds();
-    for (const auto* excluded : { params::bypass, params::hold, params::bpm, params::holdMode })
+    for (const auto* excluded : { params::bypass, params::hold, params::bpm, params::holdMode, params::clear })
     {
         INFO (excluded);
         CHECK_FALSE (ids.contains (excluded));

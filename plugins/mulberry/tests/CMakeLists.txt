@@ -9,7 +9,7 @@ file(GLOB MULBERRY_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.
 
 add_executable(MulberryTests ${MULBERRY_TEST_SOURCES})
 target_include_directories(MulberryTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(MulberryTests PRIVATE MulberryShared Catch2::Catch2WithMain)
+target_link_libraries(MulberryTests PRIVATE MulberryShared MyzelAllocations Catch2::Catch2WithMain)
 target_compile_definitions(MulberryTests PRIVATE
     ${MULBERRY_TEST_DEFINITIONS}
     MULBERRY_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

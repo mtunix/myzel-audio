@@ -30,7 +30,8 @@ releases.
 
 **Time** (ms, or a note value with **Sync**) with **Tap** and **Hold** · machine keys ·
 **Feedback** (0–120 %: above 100 %, in the hatched RUN zone, the echoes keep growing until the
-machine distorts and holds them) · **Drive** · **Wobble** · **Diffuse** · **Low Cut / High Cut**
+machine distorts and holds them) with **Clear** under it (empties the echoes at once,
+automatable for a footswitch) · **Drive** · **Wobble** · **Diffuse** · **Low Cut / High Cut**
 (in the loop) ·
 **Param A / B** (relabelled per machine) · **Mode** (Single, Dual, Ping-Pong, Pattern) with
 its own knob (Width, Right time or Steps) · **Mix** (pedal law) · **Output** · **Duck** · **Wet**

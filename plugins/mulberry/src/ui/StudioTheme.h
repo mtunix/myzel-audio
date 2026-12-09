@@ -75,6 +75,9 @@ namespace studio
     {
         return { card.getRight() - 8.0f - width, card.getY() + (cardTitleHeight - 18.0f) * 0.5f + 1.0f, width, 18.0f };
     }
+
+    // Clear in the Loop card's title, over Feedback, as the panel's key sits under it.
+    inline R clearChip() { return titleChip (paramCard (0), 48.0f); }
 }
 
 } // namespace mulberry::ui

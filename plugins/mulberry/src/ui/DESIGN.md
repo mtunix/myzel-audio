@@ -43,7 +43,7 @@ Three columns separated by vertical grooves at x 468 and 792 (y 80–512).
 
 | Area | Contents |
 |---|---|
-| Left, x 20–456 | 4 × 2 knobs of Ø64, columns at 66 / 178 / 290 / 402, rows at y 188 and 400. Top row: the loop (Feedback, Drive, Wobble, Diffuse). Bottom row: its colour (Low Cut, High Cut, Param A, Param B). A horizontal groove at y 296 between them |
+| Left, x 20–456 | 4 × 2 knobs of Ø64, columns at 66 / 178 / 290 / 402, rows at y 188 and 400. Top row: the loop (Feedback, Drive, Wobble, Diffuse). Bottom row: its colour (Low Cut, High Cut, Param A, Param B). CLEAR (64 × 26) under Feedback at (34, 258), in its own well (5 around it). A horizontal groove at y 296 between the rows |
 | Centre, x 476–784 | Time, Ø160 hero at (630, 170); SYNC / TAP / HOLD keys (72 × 32, gap 12) at y 306 in one well; the seven machine keys from y 384 under a MACHINE legend, two rows 292 px wide (gap 8, 44 high): Clean, Rack, Bucket (92 px) over Oil Can, Drum, Loop, Reel (67 px) |
 | Right, x 800–1068 | The echo map (808, 76, 256 × 156); Mode and Ⓜ knobs (Ø64) at (874, 296) and (998, 296); Mix and Output at y 418; DUCK and WET keys (58 × 48, Cerulean's keys) at y 496 under them, their wells 16 below the legends' centre (Cerulean's gap) and ending at y 552, 28 above the deck, beside the ADVANCED tab |
 
@@ -76,6 +76,16 @@ Brushes reads 1 … 5, Oil NEW … OLD).
 ones (moving media) below, in `machineOrder` (`MachineInfo.h`, each with its `kind`); each key
 stays indexed by its Machine value. Both rows keep the block's 292 px, so the well is unchanged;
 at 67 px the bottom keys still fit OIL CAN.
+
+**CLEAR under Feedback** (issue #32, decided 2026-12-09 from rendered mocks): Clear is what you
+reach for when Feedback has run away, so its key sits right under the knob, centred on its
+column, between the FEEDBACK legend and the groove (its well y 253–289, 7 px above the groove).
+It is 26 px high, the only key that short, to fit that band. Mocked and
+not taken: a fourth key in the Time well after HOLD (built first; far from Feedback), a key above
+Feedback in the empty strip under the header (alone in a band nothing else uses), a wide bar
+above Feedback and Drive (spans a control Clear has nothing to do with). In the studio the CLEAR
+chip sits in the LOOP card's title (48 × 18, `titleChip`), over the FEEDBACK row, as Duck's switch
+sits in its card.
 
 ### Advanced deck
 
@@ -142,6 +152,13 @@ Mulberry's additions:
   last four intervals) and turn SYNC off; a 2 s pause starts over. The key flashes on each tap.
 - **HOLD** latches, or with Hold Mode Momentary is held while pressed (the shared LampButton
   momentary mode). Hold is a performance switch: not undoable, not in presets.
+- **CLEAR** empties the echoes (PLAN.md, Controls). The key is momentary: Clear is on while the
+  mouse holds it (one gesture, `PanelController::pressClear`), and the press clears once, at its
+  start. Space, Return and a screen reader click it: a press and release at once
+  (`clearEchoes`), which clears all the same, since the processor counts rising edges. The bar
+  lights while Clear is on, from the key or from automation (a footswitch), and flashes 0.12 s
+  after a keyboard click, as TAP's does. Not undoable, not in presets or A/B. The studio's chip
+  is the same key, lit while Clear is on.
 - **Machine keys** (and the studio's machine list: click, Up/Down) are a radio group. Choosing
   another machine (`PanelController::setMachine`, both views) sets it, then Param A and B to
   that machine's defaults (`MachineInfo::defaultA` / `defaultB`), one gesture each and one undo
@@ -171,8 +188,9 @@ Mulberry's additions:
   machine naming the machine's circuit ("now: Valve", `circuitTip`), so it is set again with the
   machine. The studio's mode rows (`modeTip`) use the studio's names (Right, the Stereo and Time
   cards), and its Drive points to Circuit on the Time card (`driveStudio`).
-- **Key roles** (`common/DESIGN.md`): the machine keys and TAP (an action) are select keys with
-  the LED bar; SYNC, HOLD (also momentary), DUCK, WET and the deck's TRAILS are toggle keys, a
+- **Key roles** (`common/DESIGN.md`): the machine keys, TAP and CLEAR (actions; CLEAR is bound
+  to a parameter, but a press does something once rather than switching a state) are select keys
+  with the LED bar; SYNC, HOLD (also momentary), DUCK, WET and the deck's TRAILS are toggle keys, a
   round leaf-green lamp in the bar's place.
 - **Pattern steps** are edited in the echo map: drag a step's bar up or down (one gesture per
   drag), double-click resets it to 100 %.
@@ -224,7 +242,7 @@ parameters in both.
 | Machine card (12, 62, 184 × 228) | the seven machines with taglines, numbered and ordered as on the panel, rows at a 28 px pitch (keyboard: Up/Down) |
 | Mode card (12, 302, 184 × 266) | the four modes; TRAILS switch; HOLD LATCH / PRESS |
 | Echo card (208, 62, 640 × 228) | Time and Right as headline values (typed: "375 ms", "0.25 s", "1/8D"); SYNC, TAP chips; HOLD block; the echo graph, flat, with draggable Pattern steps |
-| Five cards (208…, 302, 118 × 266) | LOOP: Feedback, Drive, Wobble, Rate, Shape · MACHINE: A, B, Diffuse, Low Cut, High Cut · STEREO: Width, Cross-feed, Pan (Step Pan), Steps · TIME: Groove, Feel, Noise, Circuit (four steps), Tempo · DUCK (switch in the title): Amount, Thresh, Release |
+| Five cards (208…, 302, 118 × 266) | LOOP (CLEAR in the title): Feedback, Drive, Wobble, Rate, Shape · MACHINE: A, B, Diffuse, Low Cut, High Cut · STEREO: Width, Cross-feed, Pan (Step Pan), Steps · TIME: Groove, Feel, Noise, Circuit (four steps), Tempo · DUCK (switch in the title): Amount, Thresh, Release |
 | Output card (860, 62, 216 × 506) | IN / WET / OUT meters and DUCK reduction (the panel's Duck strip shows the same value on the same scale); Mix, Output, WET ONLY |
 
 Synced times show the note with its length under the bar. Controls that do nothing in the
@@ -275,7 +293,11 @@ studio graph following), Sync binding, the Ⓜ knob per mode, tips
 that follow machine and mode (titles, kind and mode tags, and the plain text, by key, automation
 and preset, in both views), every tooltip in sections but the preset arrows, undo and redo (both
 views, the deck included), Tap, Hold latch and momentary (HOLD's tip following Hold Mode in both
-views), Pattern step drags, the deck, the DUCK and WET keys' size and lamp placement, Duck's
+views), Clear (both views: on while pressed and one press, off on release, a keyboard click
+clears and leaves it off, the bar's flash, automation lighting it, no undo step; the key centred
+under Feedback, its label clear of the bar inside the 26 px key, its hit area clear of
+Feedback's, its well between the legend and the groove; the studio chip in the LOOP title, over
+Feedback), Pattern step drags, the deck, the DUCK and WET keys' size and lamp placement, Duck's
 reduction strip (as Cerulean's: it follows a set `duckGain` in drawn pixels at 75, 100 and 200 %,
 repaints only on a pixel's move, paints nothing over idle frames on screen, follows a 75 → 200 %
 change, dims with Duck off, keeps clear of the padlock, legends, WET and

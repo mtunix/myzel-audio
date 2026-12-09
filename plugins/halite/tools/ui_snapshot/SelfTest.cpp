@@ -569,6 +569,73 @@ void checkAttachments (HaliteProcessor& p, HaliteEditor& editor)
         bar.chooseListen (ui::ControlBar::listenItemBase);
     }
 
+    // The spectrum's chips copy the pills: the same solo, switch and selection, never overlapping, always in the plot.
+    {
+        auto& spectrum = editor.getSpectrum();
+        auto& essChip = spectrum.getChip (Band::ess);
+        auto& harshChip = spectrum.getChip (Band::harsh);
+        auto listenIs = [&] (Listen l) { return c.choice (params::listen) == (int) l; };
+
+        setParam (p, params::harshOn, 0.0f);
+        c.setBand (Band::ess);
+        frames (editor, 1);
+        check (essChip.isSelected() && ! harshChip.isSelected() && harshChip.isVisible() && harshChip.getSolo().isDimmed()
+                   && ! harshChip.getSwitch()->getToggleState(),
+               "the chips follow the selection, and Harsh's stays (switch off, solo dimmed) while Harsh is off");
+
+        c.getUndoManager().clearUndoHistory();
+        click (essChip.getSolo());
+        frames (editor, 1);
+        check (listenIs (Listen::essTrigger) && essChip.getSolo().isLit() && bar.getEssPill().getSolo().isLit() && c.getBand() == Band::ess,
+               "the Ess chip's S solos Ess, and the pill's S lights with it");
+        click (bar.getHarshPill().getSolo());
+        frames (editor, 1);
+        check (listenIs (Listen::harshTrigger) && harshChip.getSolo().isLit() && ! essChip.getSolo().isLit(),
+               "the pill's Harsh S moves the solo, and the chips follow");
+        click (harshChip.getSolo());
+        frames (editor, 1);
+        check (listenIs (Listen::output) && ! harshChip.getSolo().isLit() && ! c.getUndoManager().canUndo(),
+               "the Harsh chip's S again returns to Output, no undo step");
+
+        click (*harshChip.getSwitch());
+        frames (editor, 1);
+        check (c.flag (params::harshOn) && bar.getHarshPill().getSwitch()->getToggleState() && ! harshChip.getSolo().isDimmed()
+                   && c.getBand() == Band::ess,
+               "the Harsh chip's switch turns Harsh on, the bar follows, the selection stays");
+        c.getUndoManager().undo();
+        check (! c.flag (params::harshOn), "and it is one undo step");
+        setParam (p, params::harshOn, 1.0f);
+
+        click (harshChip);
+        frames (editor, 1);
+        check (c.getBand() == Band::harsh && bar.getHarshPill().isSelected() && harshChip.isSelected(), "a click on a chip selects its band");
+        click (essChip);
+        frames (editor, 1);
+
+        juce::StringArray bad;
+        auto place = [&] (const juce::String& name, float low, float high, float freq, float width)
+        {
+            setParam (p, params::detectLow, low);
+            setParam (p, params::detectHigh, high);
+            setParam (p, params::harshFreq, freq);
+            setParam (p, params::harshWidth, width);
+            frames (editor, 1);
+            const auto plot = spectrum.plotArea().toNearestInt();
+            const auto a = essChip.getBounds(), b = harshChip.getBounds();
+            if (a.intersects (b.expanded (2, 0)) || ! plot.contains (a) || ! plot.contains (b) || a.getWidth() < essChip.idealWidth()
+                || b.getWidth() < harshChip.idealWidth())
+                bad.add (name);
+        };
+        place ("Harsh inside Ess", 4500.0f, 12000.0f, 6000.0f, 0.3f);
+        place ("Ess inside Harsh", 2400.0f, 3200.0f, 2800.0f, 2.0f);
+        place ("Ess at the top", 16000.0f, 20000.0f, 6000.0f, 2.0f);
+        place ("both low", 1000.0f, 1300.0f, 1500.0f, 0.3f);
+        check (bad.isEmpty(), ("the chips sit apart and inside the plot however close the bands are"
+                               + (bad.isEmpty() ? juce::String() : " (not: " + bad.joinIntoString (", ") + ")")).toRawUTF8());
+        resetParams (p);
+        frames (editor, 1);
+    }
+
     c.setAdvancedOpen (false);
     resetParams (p);
     frames (editor, 1);
@@ -792,6 +859,13 @@ void checkFocusAndAccessibility (HaliteProcessor& p, HaliteEditor& editor)
         check (essPill < essSolo && essSolo < indexOf (bar.getHarshPill()) && indexOf (bar.getHarshPill()) < harshSwitch && harshSwitch < harshSolo
                    && harshSolo < threshold,
                "Tab reaches each pill's solo after the pill (Harsh's after its switch), before the knobs");
+        auto& spectrum = editor.getSpectrum();
+        const auto chipSolo = indexOf (spectrum.getChip (Band::ess).getSolo());
+        const auto chipSwitch = indexOf (*spectrum.getChip (Band::harsh).getSwitch());
+        check (tabs < chipSolo && chipSolo < list && tabs < chipSwitch && chipSwitch < list
+                   && spectrum.getChip (Band::ess).getSolo().getTitle() == "Spectrum: Ess solo"
+                   && spectrum.getChip (Band::harsh).getSwitch()->getTitle() == "Spectrum: Harsh on",
+               "Tab reaches the spectrum's chips after the toolbar, before the sidebar; they are named apart from the pills");
     }
 
     auto& k = bar.getThreshold (Band::ess);

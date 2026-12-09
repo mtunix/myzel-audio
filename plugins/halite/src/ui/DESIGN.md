@@ -195,8 +195,8 @@ session.
 | **Disc knob** (`RingKnob`, *Settled* 150–151) | a 2 px 270° track in `line` (`zeroLine` under the pointer), the value arc over it in the band's ink; inside, a disc in `raised` with a 1 px `zeroLine` rim (the band's ink while dragged) and a 2 px notch in `text` from 30 % of its radius to its edge; under the disc the read-out in mono (the large knob short, in the band's ink; the small ones with their unit where it fits, in `text`), the label under that. Ring 76 / 56 px (compact 60 / 46), the knob 100 / 80 px tall (81 / 67); typed entry opens over the read-out, centred like it | drag up or right (240 px is the whole travel; Shift a fifth); wheel one step a notch (Shift a fifth); **double-click resets**; Alt, Ctrl or Cmd-click types a value; right-click: Type a value…, Reset to default | arrows step (Shift a fifth), Page Up / Down ten steps, Home / End the ends, Delete or Backspace the default, Return or a digit opens typed entry |
 | **Typed field** (`ValueField`) | label left, the value right-aligned in a raised box (5 px corners); dimmed, the value turns `secondary` and the label stays as it is | as the knob, but **double-click opens typed entry** | as the knob |
 | **Segmented** (`Segmented`) | a `track` well, no outline, with the chosen segment in `trackActive` (4 px corners inside 2 px of well), its text `text`, the rest `secondary`; a segment that does nothing now (Spectral in Live) is faint, and if chosen its text is secondary | click; a right-click opens its menu where it has one (A/B) and chooses nothing | Left / Right move the choice; each segment is a button for Tab |
-| **Band pill** (`BandPill`) | fully round, `raised`, a hollow dot in the band's ink; selected: `selectedTint`, a 1 px border, SemiBold text and a filled dot in the band's ink (*Settled* 153); from the left: dot, name, Harsh's switch, the solo in the pill's round end | click selects the band | Space / Return |
-| **Solo** (`SoloButton`, the "S" in each band pill) | a 16 px disc centred in the pill's round end (a 22 × 22 px hit area): off, a `track` well with a `line` rim (`zeroLine` under the pointer) and "S" in `secondary` (`text` under the pointer), SemiBold 10; lit, the band's ink with the "S" in `surface`. Dimmed while its band is off (Harsh's), a step quieter: off, a `lineSoft` rim and "S" in `faint` (`line` and `secondary` under the pointer); lit, the well with a rim and "S" in the band's ink | click sets Listen to the band's trigger, or back to Output when it already is; it lights whenever Listen is that trigger (the menu, automation); it never selects the band | Return; an accessible toggle (press and toggle click it) |
+| **Band pill** (`BandPill`) | fully round, `raised`, a hollow dot in the band's ink; selected: `selectedTint`, a 1 px border, SemiBold text and a filled dot in the band's ink (*Settled* 153); from the left: dot, name, Harsh's switch, the solo in the pill's round end. Two sizes: the bar's (30 px, 12 px edge, 7 px dot, name at 11.5) and the spectrum's chip (22 px, 8 px edge, 6 px dot, name at 10.5) | click selects the band | Space / Return |
+| **Solo** (`SoloButton`, the "S" in each band pill and chip) | a 16 px disc centred in the pill's round end (a 22 × 22 px hit area): off, a `track` well with a `line` rim (`zeroLine` under the pointer) and "S" in `secondary` (`text` under the pointer), SemiBold 10; lit, the band's ink with the "S" in `surface`. Dimmed while its band is off (Harsh's), a step quieter: off, a `lineSoft` rim and "S" in `faint` (`line` and `secondary` under the pointer); lit, the well with a rim and "S" in the band's ink | click sets Listen to the band's trigger, or back to Output when it already is; it lights whenever Listen is that trigger (the menu, automation); it never selects the band | Return; an accessible toggle (press and toggle click it) |
 | **Switch** (`Switch`) | 18 × 10; off: a `track` well with a `line` rim and a `secondary` knob; on: the band's ink with a `surface` knob | click toggles | Space / Return |
 | **Tool button** (`ToolButton`) | bordered and `raised` (*Settled* 152), icon or word; "on" in `trackActive` (`track` in Light, where `trackActive` is the raised white); a latched one (freeze) on: the accent's border and ink on `selectedTint`, and its own icon; Bypass engaged in caution | click | Space / Return |
 | **Menu button** (`MenuButton`) | bordered and `raised`, text and a caret; Listen's text turns to the accent when it is not Output | click opens the menu | Space / Return |
@@ -266,7 +266,8 @@ Every control is in the accessibility tree with a title naming its band where tw
 ("Ess threshold", "Harsh threshold", "Shape: Spectral", "A/B: B", "Harsh on", "Ess solo") and its help sentence as the
 description. Knobs and fields are sliders with a value interface (their read-out, settable by text); the solos are
 toggle buttons, checked while lit.
-Tab order runs header (left to right), toolbar, events sidebar (totals, list, histogram), Advanced row, control
+Tab order runs header (left to right), toolbar, the spectrum's chips (Ess's, then Harsh's, each with its switch and
+solo; titled "Spectrum: Ess band", "Spectrum: Ess solo", "Spectrum: Harsh on" apart from the pills), events sidebar (totals, list, histogram), Advanced row, control
 bar (left to right, by explicit order: the default would run top to bottom across the bar's columns; each pill's
 switch and solo follow it).
 Focus rings (`focus`, 1.5 px) show only for keyboard focus: a click never takes focus. Every focusable
@@ -340,7 +341,8 @@ nothing per frame.
 - **Spectrum:** 40 px in from the left, 30 from the right, 21 px of axis below; levels 0 dB at the top to
   −96 dB at the bottom (labels −24, −48, −72 in the left margin from 110 px of plot); the cut's 0 dB line 17 %
   down (20 … 34 px), Range's 24 dB over 80 % of what is under it.
-- **Hit-testing on the spectrum:** handles within 9 px first (the selected band's before the other's), then
+- **Hit-testing on the spectrum:** the band chips first (child components, so they take the pointer before
+  anything under them), then handles within 9 px (the selected band's before the other's), then
   edge lines within 4 px along their whole height, then the regions (where two overlap, the band whose
   centre is nearer); Harsh only while it is on.
 
@@ -385,7 +387,13 @@ nothing per frame.
   other's hollow, 1.5 px larger under the pointer or while dragged) and the band titles with the cut they take
   now. Ess: a handle on each edge (Detect Low and High; the lower handle edits whichever is lower). Harsh:
   the centre handle drags Freq; an edge drags Width around the centre. Grabbing a handle selects its band;
-  a click inside a band selects it. Hover: cursor and status-line help.
+  a click inside a band selects it. Hover: cursor and status-line help. **Band chips** (issue #43, *Settled* 168):
+  a chip-size `BandPill` per band (22 px tall: 8 px edge, a 6 px dot, the name at 10.5, Harsh's switch, the solo
+  whole in the round end), centred under its band 4 px above the axis and moving with it; where two would come
+  closer than 6 px they sit side by side, each pushed half the overlap, and both stay 4 px inside the plot. They
+  are the pills again: a click selects the band, the switch is `harshOn` (one undo step), the solo is Listen's (no
+  undo step), lit and dimmed as the pills' are. Harsh's chip stays where its band would be while Harsh is off,
+  the only way to turn it on from the spectrum. They stay in every spectrum height.
 - **Meters** (`MeterStrip`, 48 px): In at x 4 and Out at 16 (8 px tracks), Cut at 31 (13 px: Ess and Harsh
   6 px each). In and Out over 0 … −60 dBFS: the peak bar (`meterPeak`), the RMS bar (`meterRms`) over it,
   the hold as a 2 px line (`text`). Cut hangs from the top over Range's 24 dB (essText, harshText), its hold
@@ -431,7 +439,7 @@ pixels blend twice), drawn straight into the pixels (`Raster.h`, for RGB and opa
 - **Meter bars** are a rectangle with short rounded ends, not one tall rounded rectangle: a tall path
   costs the renderer an edge table over its whole height (two thirds of the strip's repaint).
 - **Low spectra:** the band titles start past the edge handles when the 0 dB line rises to their row, and
-  under 64 px of plot the titles and the caption give way; the caption is drawn over the input fill, which
+  under 64 px of plot the titles and the caption give way (the band chips stay); the caption is drawn over the input fill, which
   rises into its row in a low spectrum.
 - **Measured:** *Performance* below.
 
@@ -616,7 +624,8 @@ of graded strength centred in the sibilance band, /ʃ/-like esses lower, pauses;
 opens, then a second of audio and frames together), both themes, minimum, S, M, XL and tall sizes, both
 bands, both views (the Cloud with Harsh selected), Spectral with its target, a frozen scroll-back to a
 selected event, the Advanced row, the sidebar docked, collapsed and as an overlay (also at the minimum
-size), Live with Allround, Bypass with Listen, each band soloed (Ess with Harsh off, Harsh on and selected), the
+size), Live with Allround, Bypass with Listen, each band soloed (Ess with Harsh off, Harsh on and selected), Harsh inside the
+Ess band (the spectrum's chips side by side), the
 sidebar 3 s after a reset with the pointer on the totals, the dialogs, typed entry and hover help, the host playing from 0:42 (song positions in the list), Learn listening, learned and with too few esses; then the timing in
 *Performance* (`HALITE_TIMING_ONLY=1` runs the timing alone, `HALITE_TIMING_ONLY=window` the real window's
 alone; the window timing runs only on a screen of 2560 × 1600 or more, the documented setup, and is skipped on
@@ -629,7 +638,9 @@ control inside its part with none overlapping, the preset field clear of its nei
 the 25 parameters attached, each value control moving its parameters by its drag in one gesture and one
 undo step; segments, pills, the switch, Bypass and Listen (not undoable); the solos (each to its trigger and back, one
 lit at a time, lit by the menu and by automation, Harsh's dimmed while Harsh is off, Return and the accessible press,
-named and in Tab order after their pill); every knob's label and every pill's contents fitting; wheel, Shift, double-click,
+named and in Tab order after their pill); the spectrum's chips (following the selection, Harsh's switch and dimmed
+solo; their solo, switch and click driving Listen, `harshOn` (one undo step) and the band with the bar following;
+apart and inside the plot for four close band placements; in Tab order after the toolbar); every knob's label and every pill's contents fitting; wheel, Shift, double-click,
 typed entry, arrow keys, Delete, Home, Speed's Auto, Delete inside an arrow burst (Up, Delete, Up: the
 default and one step); the focus order and accessible names and values; the
 six UI state keys by name, through a session in a new instance and restored into an open one, also from

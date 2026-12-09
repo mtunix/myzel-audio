@@ -220,6 +220,14 @@ std::vector<Scene> scenes()
                        setParam (p, params::listen, (float) halite::Listen::harshTrigger);
                    }));
 
+    // Harsh inside the Ess band: the spectrum's chips side by side, not on top of each other.
+    s.push_back (scene ("31-close-bands-dark", 1200, 720, T::dark, [] (HaliteProcessor& p)
+                   {
+                       harsh (p);
+                       setParam (p, params::harshFreq, 6000.0f);
+                       setParam (p, params::harshWidth, 0.3f);
+                   }));
+
     {
         // The sidebar reset by a click on the totals 3 s ago, the pointer still over them (their frame, the status line's help).
         auto reset = scene ("30-sidebar-reset-dark", 1200, 720, T::dark);

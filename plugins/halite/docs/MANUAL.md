@@ -108,6 +108,11 @@ now ("ESS −2.6").
   Harsh Width.
 - Click inside a band, or grab one of its handles, to select it: its controls appear in the
   control bar.
+- Under each band, just above the frequencies, sits a small copy of its **band pill**: click it to
+  select the band, click its **S** to solo the band, and on Harsh's, flip the switch to turn the
+  Harsh band on or off. They do the same as the pills in the control bar and light with them. When
+  the two bands come close, the pills move apart so both stay clickable; Harsh's stays in place while
+  Harsh is off, so you can turn it back on from there.
 - In **Spectral**, a dashed line shows the voice's own top end that Halite cuts towards (in
   Allround, the signal's smoothed spectrum).
 
@@ -153,6 +158,7 @@ The toggle at the right of the toolbar hides and shows the sidebar; the session 
   hear what its detector hears (Listen › Ess trigger or Harsh trigger), and a second click returns
   to Output. Clicking the other band's S moves the solo there. An S lights whenever Listen plays its
   band's trigger, however it was chosen; Harsh's S is dimmed while Harsh is off, and still works.
+  The same pills sit under the bands in the spectrum (*Spectrum*).
 - **The band's controls:** Ess: Threshold (the large knob), Range, Vowel Guard, Detect Low and High.
   Harsh: Threshold, Range, Speed, Freq and Width.
 - **Shape** and **Detection**, shared by both bands.

@@ -61,6 +61,30 @@ SpectrumView::SpectrumView (HaliteController& c, DisplayModel& m)
     setTitle ("Spectrum");
     setDescription ("Input and output spectrum, each band's cut, and the bands' handles.");
     setOpaque (true);
+
+    // The chips are the bar's pills again, under their bands; titled apart from them for screen readers.
+    const std::function<juce::Colour()> harshInk = [] { return theme::current().harshText; };
+    for (const auto band : { Band::ess, Band::harsh })
+    {
+        auto& chip = getChip (band);
+        const auto ess = band == Band::ess;
+        const juce::String name = ess ? "Ess" : "Harsh";
+        chip.ink = ess ? std::function<juce::Colour()> ([] { return theme::current().essText; }) : harshInk;
+        chip.setTitle ("Spectrum: " + name + " band");
+        chip.setHelp (ui::helpFor (ess ? "bandEss" : "bandHarsh"));
+        chip.onClick = [this, band] { controller.setBand (band); };
+        chip.getSolo().ink = chip.ink;
+        chip.getSolo().setTitle ("Spectrum: " + name + " solo");
+        chip.getSolo().setHelp (ui::helpFor (ess ? "soloEss" : "soloHarsh"));
+        chip.getSolo().onClick = [this, band] { controller.toggleSolo (band); };
+        addAndMakeVisible (chip);
+    }
+
+    auto& harshSwitch = *harshChip.getSwitch();
+    harshSwitch.setTitle ("Spectrum: Harsh on");
+    harshSwitch.setHelp (ui::helpFor (params::harshOn));
+    harshSwitch.accent = harshInk;
+    harshSwitch.onClick = [this] { controller.toggle (params::harshOn); };
 }
 
 SpectrumView::~SpectrumView()
@@ -82,13 +106,72 @@ scales::BandMarks SpectrumView::marks() const
     return { dsp::Detector::bandsFor (processor.readSettings().detector, rate), controller.harshOn() };
 }
 
+void SpectrumView::resized()
+{
+    placeChips (geometry(), marks());
+}
+
+void SpectrumView::placeChips (const scales::SpectrumGeometry& geo, const scales::BandMarks& m)
+{
+    // Centred under their bands just above the axis, side by side where the bands meet, always inside the plot:
+    // the controls stay clickable however close the bands are. Harsh's stays where its band would be while it is off.
+    constexpr int gap = 6, inset = 4, above = 4;
+    struct Placed { BandPill* chip; float centre; int x = 0, w = 0; };
+    std::array<Placed, 2> placed { Placed { &essChip, 0.5f * (geo.xOf (m.bands.essLow) + geo.xOf (m.bands.essHigh)) },
+                                   Placed { &harshChip, 0.5f * (geo.xOf (m.bands.harshLow) + geo.xOf (m.bands.harshHigh)) } };
+    if (placed[1].centre < placed[0].centre)
+        std::swap (placed[0], placed[1]);
+
+    for (auto& p : placed)
+    {
+        p.w = p.chip->idealWidth();
+        p.x = juce::roundToInt (p.centre - 0.5f * (float) p.w);
+    }
+
+    auto& [a, b] = placed;
+    if (const auto overlap = a.x + a.w + gap - b.x; overlap > 0)
+    {
+        a.x -= overlap / 2;
+        b.x = a.x + a.w + gap;
+    }
+
+    const auto lo = (int) std::ceil (geo.plot.getX()) + inset, hi = (int) std::floor (geo.plot.getRight()) - inset;
+    if (a.x < lo)
+    {
+        a.x = lo;
+        b.x = std::max (b.x, a.x + a.w + gap);
+    }
+    if (b.x + b.w > hi)
+    {
+        b.x = hi - b.w;
+        a.x = std::min (a.x, b.x - gap - a.w);
+    }
+
+    const auto h = essChip.idealHeight();
+    const auto y = (int) std::floor (geo.plot.getBottom()) - above - h;
+    for (const auto& p : placed)
+        p.chip->setBounds (p.x, y, p.w, h);
+}
+
 void SpectrumView::update()
 {
     const auto m = marks();
+    const auto band = controller.getBand();
+
+    // The chips light as the bar's pills do: selection, Harsh's switch, the solo from Listen.
+    essChip.setSelected (band == Band::ess);
+    harshChip.setSelected (band == Band::harsh);
+    if (harshChip.getSwitch()->getToggleState() != controller.harshOn())
+        harshChip.getSwitch()->setToggleState (controller.harshOn(), juce::dontSendNotification);
+    essChip.getSolo().setLit (controller.isSoloed (Band::ess));
+    harshChip.getSolo().setLit (controller.isSoloed (Band::harsh));
+    harshChip.getSolo().setDimmed (! controller.harshOn());
 
     if (model.spectrumFrame() != shownFrame || m.bands != shownBands || controller.getBand() != shownBand || m.harshShown != shownHarsh
         || theme::currentName() != shownTheme)
     {
+        if (! (m.bands == shownBands))
+            placeChips (geometry(), m);
         shownFrame = model.spectrumFrame();
         shownBands = m.bands;
         shownBand = controller.getBand();

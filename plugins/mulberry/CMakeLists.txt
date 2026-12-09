@@ -4,7 +4,7 @@
 #   src/dsp/common          Mulberry's DSP building blocks (transport, heads, losses, clocked domain)
 #   src/dsp/machines/<m>    one directory per delay machine
 #   src/dsp/chain           the full signal chain: routing, loop, hold, slots
-project(Mulberry VERSION 0.1.0 LANGUAGES C CXX)
+project(Mulberry VERSION 0.2.0 LANGUAGES C CXX)
 
 myzel_add_plugin(Mulberry
     TYPE Delay

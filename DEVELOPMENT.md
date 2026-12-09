@@ -56,7 +56,7 @@ The installers come from `.github/workflows/release.yml` on a `release-<version>
 on the matching system:
 
 ```sh
-for p in cerulean mulberry umber; do tools/stage.sh $p build stage; done
+for p in cerulean mulberry umber halite; do tools/stage.sh $p build stage; done
 tools/installer.sh linux stage                  # dist/MyzelAudio-<version>-linux-x86_64.run
 installer/linux/test.sh dist/MyzelAudio-*.run stage
 ```
@@ -66,5 +66,19 @@ Each plugin's README has its own test and tool commands.
 ## Releases
 
 Releases are beta until a plugin reaches 1.0 (see the [README](README.md)). The installers, their
-plan and the release pipeline: [`installer/PLAN.md`](installer/PLAN.md). The brand images (the
+plan and the release pipeline: [`installer/PLAN.md`](installer/PLAN.md).
+
+A release, step by step:
+
+1. Bump the `project()` version of every plugin that changed (patch for fixes that keep sessions
+   sounding the same, minor for new features, major when an older session may not; minor at most
+   while `0.x`) and `installer/VERSION` (the largest bump among them).
+2. Add the version's section to each changed plugin's `docs/RELEASE_NOTES.md` and to the root
+   [`CHANGELOG.md`](CHANGELOG.md), with what an older session will do differently. The release
+   draft quotes the `CHANGELOG.md` section; the workflow fails without one.
+3. Regenerate each plugin's `docs/screenshots/` (the header shows the version).
+4. Merge `dev` into `main` and push; run `release.yml` by hand on `main` as a dry run.
+5. Tag `release-<version>` on `main` and push the tag; read the draft release, then publish it.
+
+The brand images (the
 README's banner and GitHub's social preview): [`docs/brand/`](docs/brand/README.md).

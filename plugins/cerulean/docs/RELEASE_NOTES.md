@@ -1,0 +1,25 @@
+# Cerulean release notes
+
+## 0.2.0
+
+- **Cerulean Reverb** is the name hosts now list it under. File names and paths stay Cerulean:
+  presets and sessions load as before.
+- **Duck shows what it does:** a slim strip right of the Duck key fills as Duck turns the reverb
+  down (24 dB for the whole strip), dimmed while Duck is off.
+- **Duck starts at 3 dB** (12 dB in 0.1.0), so a new instance ducks gently. Sessions keep the
+  amount they were saved with.
+- **Turning Sync off keeps the pre-delay:** Pre-delay becomes the note's length at the current
+  tempo (at most 500 ms), and one undo brings back both. Sync switched by automation, a preset or
+  A/B leaves Pre-delay as it was stored.
+- **The mix-lock padlock** next to MIX is always there, dim while the lock is off and lit while it
+  is on; click it, or Tab to it and press Space, to lock or unlock.
+- **Keys:** keys that switch something on and off have a round lamp that lights while on, without
+  the key looking pressed in; the algorithm keys keep a bar lamp. Short key labels sit lower, clear
+  of the lamp.
+- **Tooltips** rewritten: each says what the control does to the sound.
+- **Advanced deck:** a knob's value bubble sits over the knob while you turn it.
+
+## 0.1.0: the first release
+
+Cerulean's first release, in the Myzel Audio installers 0.1.0: ten reverb algorithms, from rooms
+and plates to clouds. How to use it: the [manual](MANUAL.md).

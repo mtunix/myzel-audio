@@ -1,0 +1,27 @@
+# Umber release notes
+
+## 0.2.0
+
+- **M/S stereo** with **Side Drive:** a fourth Stereo choice runs the centre and the sides through
+  their own circuits, the sides driven by Drive plus Side Drive (−12 … +12 dB). The panel and the
+  studio view show MID and SIDE knobs in M/S; Auto compensates each path, so Side Drive does not
+  change the loudness.
+  - A Stereo automation lane recorded with 0.1.0 plays one position later (Mid as Side, Side as
+    M/S) and needs re-recording. Sessions and presets are not affected.
+  - 0.1.0 opens an M/S preset or session in Side mode and ignores Side Drive.
+- **Class A** stays exact when driven very hard: on rare hot samples its circuit solver no longer
+  stops one or two steps short. Normal levels sound the same.
+- **Umber Saturator** is the name hosts now list it under. File names and paths stay Umber:
+  presets and sessions load as before.
+- **The mix-lock padlock** next to MIX is always there, dim while the lock is off and lit while it
+  is on; click it to lock or unlock.
+- **Keys:** keys that switch something on and off have a round lamp that lights while on, without
+  the key looking pressed in; the circuit keys keep a bar lamp. The keys are centred, and Tab moves
+  through the panel column by column.
+- **Tooltips** rewritten: each says what the control does to the sound.
+- **Typed values** take any minus or dash sign ("−6 dB").
+
+## 0.1.0: the first release
+
+Umber's first release, in the Myzel Audio installers 0.1.0: an analog-modelled saturator with five
+circuit-level models. How to use it: the [manual](MANUAL.md).

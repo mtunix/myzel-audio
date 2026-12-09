@@ -72,6 +72,8 @@ void EchoChain::reset()
     duckReductionDb = 0.0f;
     bypassRamp = 1.0f;
     bypassResetDone = false;
+    clearPhase = ClearPhase::none;
+    clearRamp = 1.0f;
 }
 
 void EchoChain::setIdle (Slot& slot) noexcept
@@ -83,6 +85,37 @@ void EchoChain::setIdle (Slot& slot) noexcept
     slot.gainStep = 0.0f;
     slot.quietSamples = 0;
     slot.dormant = false;
+}
+
+void EchoChain::flush() noexcept
+{
+    for (int i = 0; i < numSlots; ++i)
+    {
+        auto& slot = slots[(size_t) i];
+        if (i != activeSlot)
+        {
+            // Idle without setIdle's reset, which clears many MB: startSlot resets it before it plays again.
+            slot.state = SlotState::idle;
+            slot.gain = 1.0f;
+            slot.gainStep = 0.0f;
+            slot.quietSamples = 0;
+            slot.dormant = false;
+        }
+        else if (slot.state == SlotState::stealing)
+        {
+            auto settings = slot.settings;
+            startSlot (slot, settings);
+        }
+        else if (slot.state == SlotState::active && ! slot.dormant)
+        {
+            // Dormant until input arrives, as after Bypass without trails.
+            slot.machine->reset();
+            slot.loop.reset();
+            slot.dormant = true;
+            slot.quietSamples = 0;
+        }
+    }
+    holdLooper.forget();
 }
 
 int EchoChain::getBusySlotCount() const noexcept
@@ -285,6 +318,7 @@ void EchoChain::process (float* left, float* right, int numSamples, const ChainS
         // First block after reset(): start every smoother at its target.
         currentMachine = s.machine;
         currentGeneration = s.presetGeneration;
+        currentClear = s.clearGeneration;
         activeSlot = 0;
         startSlot (slots[0], s);
 
@@ -298,6 +332,12 @@ void EchoChain::process (float* left, float* right, int numSamples, const ChainS
     else if (s.machine != currentMachine || s.presetGeneration != currentGeneration)
     {
         switchSlot (s);
+    }
+
+    if (s.clearGeneration != currentClear)
+    {
+        currentClear = s.clearGeneration;
+        clearPhase = ClearPhase::fadingOut;
     }
 
     bypassStep = (s.bypass ? -1.0f : 1.0f) / msToSamples (bypassRampMs, fs);
@@ -375,6 +415,13 @@ void EchoChain::runSlot (Slot& slot, bool isActive, int n) noexcept
 
 void EchoChain::processSubBlock (float* left, float* right, int n, const ChainSettings& s, bool monoInput) noexcept
 {
+    // Clear empties the memory only once the echoes and the loop's input have faded out.
+    if (clearPhase == ClearPhase::fadingOut && clearRamp <= 0.0f)
+    {
+        flush();
+        clearPhase = ClearPhase::fadingIn;
+    }
+
     auto& active = slots[(size_t) activeSlot];
 
     // The live slot follows the settings; its tap plan crossfades when the routing changes.
@@ -407,7 +454,8 @@ void EchoChain::processSubBlock (float* left, float* right, int n, const ChainSe
     const auto duckTarget = s.duck ? 1.0f : 0.0f;
     const auto duckAmount = std::max (s.duckAmountDb, 0.0f);
 
-    std::array<float, LoopContext::maxSubBlock> bypassAt {}, duckAt {};
+    std::array<float, LoopContext::maxSubBlock> bypassAt {}, duckAt {}, clearAt {};
+    const auto clearStep = 1.0f / std::max (1.0f, msToSamples (clearFadeMs, fs));
     float inputPeak = 0.0f;
 
     // Hold cuts the input to the loop (the held loop plays on its own), eased over 20 ms.
@@ -436,15 +484,27 @@ void EchoChain::processSubBlock (float* left, float* right, int n, const ChainSe
         bypassRamp = std::clamp (bypassRamp + bypassStep, 0.0f, 1.0f);
         bypassAt[(size_t) k] = bypassRamp;
 
+        if (clearPhase == ClearPhase::fadingOut)
+        {
+            clearRamp = std::max (0.0f, clearRamp - clearStep);
+        }
+        else if (clearPhase == ClearPhase::fadingIn)
+        {
+            clearRamp = std::min (1.0f, clearRamp + clearStep);
+            if (clearRamp >= 1.0f)
+                clearPhase = ClearPhase::none;
+        }
+        clearAt[(size_t) k] = clearRamp * clearRamp * (3.0f - 2.0f * clearRamp);
+
         inL[(size_t) k] = x;
         inR[(size_t) k] = y;
     }
 
-    // The stage sees the input as played; Bypass and Hold fade what it sends on.
+    // The stage sees the input as played; Bypass, Hold and Clear fade what it sends on.
     driveStage.process (inL.data(), inR.data(), n, s.drive, driveCircuitOf (s));
     for (int k = 0; k < n; ++k)
     {
-        const auto g = bypassAt[(size_t) k] * easedInput (k);
+        const auto g = bypassAt[(size_t) k] * easedInput (k) * clearAt[(size_t) k];
         inL[(size_t) k] *= g;
         inR[(size_t) k] *= g;
         inputPeak = std::max (inputPeak, std::max (std::abs (inL[(size_t) k]), std::abs (inR[(size_t) k])));
@@ -585,8 +645,8 @@ void EchoChain::processSubBlock (float* left, float* right, int n, const ChainSe
         auto wl = wetL[(size_t) k], wr = wetR[(size_t) k];
         holdLooper.process (wl, wr, s.hold && ! s.bypass, holdLengths, holdDecay);
 
-        wl *= duckAt[(size_t) k];
-        wr *= duckAt[(size_t) k];
+        wl *= duckAt[(size_t) k] * clearAt[(size_t) k];
+        wr *= duckAt[(size_t) k] * clearAt[(size_t) k];
 
         blockMeters.wetPeak = std::max (blockMeters.wetPeak, std::max (std::abs (wl), std::abs (wr)));
         wetSquares += (double) wl * wl + (double) wr * wr;

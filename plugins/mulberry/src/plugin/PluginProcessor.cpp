@@ -50,7 +50,17 @@ namespace
 
 MulberryProcessor::~MulberryProcessor()
 {
+    params.clear->removeListener (&clearListener);
     cancelPendingUpdate();
+}
+
+void MulberryProcessor::ClearListener::parameterValueChanged (int, float value)
+{
+    // Called on whichever thread set the value, the audio thread included: atomics only.
+    if (value < 0.5f)
+        owner.clearOn.store (false, std::memory_order_relaxed);
+    else if (! owner.clearOn.exchange (true, std::memory_order_relaxed))
+        owner.clearCount.fetch_add (1, std::memory_order_release);
 }
 
 MulberryProcessor::MulberryProcessor()
@@ -67,6 +77,8 @@ MulberryProcessor::MulberryProcessor()
 
     for (const auto& id : params::soundParameterIds())
         soundParams.push_back (apvts.getParameter (id));
+
+    params.clear->addListener (&clearListener);
 
     for (const auto& e : presets->getEntries())
     {
@@ -169,6 +181,7 @@ dsp::ChainSettings MulberryProcessor::readSettings (double hostBpm) const noexce
     s.bypass          = params.bypass->get();
     s.trails          = flag (params.trails);
     s.presetGeneration = presetGeneration.load (std::memory_order_acquire);
+    s.clearGeneration = clearPresses();
     return s;
 }
 
@@ -397,6 +410,10 @@ void MulberryProcessor::setStateInformation (const void* data, int sizeInBytes)
     if ((int) state.getProperty (myzel::plugin::sessionState::versionId, 1) < 2)
         convertLegacyDrive (state);
     addMissingDefaults (state, *this);
+
+    // Clear is a press, never a stored state: a session saved while it was held loads it off.
+    if (auto clear = state.getChildWithProperty ("id", params::clear); clear.isValid())
+        clear.setProperty ("value", 0.0, nullptr);
 
     // The restored session wins over a program change the browser has not shown yet, and the
     // host program follows its preset (read from the new tree: the live UI state belongs to

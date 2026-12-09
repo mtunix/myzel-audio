@@ -446,6 +446,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     for (int i = 0; i < maxSteps; ++i)
         percent (stepId (i), "Step " + String (i + 1), 100.0f);
 
+    // Added after the steps (issue #32), so no parameter moves.
+    layout.add (std::make_unique<AudioParameterBool> (pid (clear), "Clear", false));
+
     return layout;
 }
 
@@ -498,11 +501,12 @@ ParameterRefs::ParameterRefs (juce::AudioProcessorValueTreeState& apvts)
       duckRelease   (raw (apvts, params::duckRelease)),
       bpm           (raw (apvts, params::bpm)),
       holdMode      (raw (apvts, params::holdMode)),
-      bypass        (dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (params::bypass)))
+      bypass        (dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (params::bypass))),
+      clear         (dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (params::clear)))
 {
     for (int i = 0; i < params::maxSteps; ++i)
         stepLevels[(size_t) i] = raw (apvts, params::stepId (i));
-    jassert (bypass != nullptr);
+    jassert (bypass != nullptr && clear != nullptr);
 }
 
 } // namespace mulberry

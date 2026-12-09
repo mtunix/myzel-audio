@@ -84,6 +84,9 @@ namespace mulberry::ui::tips
                                          .withState (Tip::State::button); }
     inline Tip hold()           { return titled ("Hold", "Freeze the echoes you hear and play over them. Click again to let them fade.")
                                          .withState (Tip::State::button); }
+    inline Tip clear()          { return titled ("Clear", "Empties the echoes at once: they fade out in 20 ms and the delay is wiped. "
+                                                          "Your dry sound and what you play next carry on.")
+                                         .withContext ("Hold stays as it is. Map a footswitch to Clear through host automation."); }
     inline Tip holdMomentary()  { return titled ("Hold", "Freeze the echoes you hear while you hold this key.").withTag ("Momentary"); }
     inline Tip echoMap (const char* title)
                                 { return titled (title, "The echoes of a single click with your settings: left channel on top, right below.")

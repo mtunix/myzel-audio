@@ -38,6 +38,7 @@ namespace params
     inline constexpr auto duck      = "duck";
     inline constexpr auto wetOnly   = "wetOnly";
     inline constexpr auto bypass    = "bypass";
+    inline constexpr auto clear     = "clear";      // momentary: each press empties the echoes
 
     // Advanced deck.
     inline constexpr auto groove        = "groove";
@@ -154,6 +155,7 @@ struct ParameterRefs
     std::array<std::atomic<float>*, params::maxSteps> stepLevels {};
 
     juce::AudioParameterBool* bypass {};
+    juce::AudioParameterBool* clear {};
 };
 
 } // namespace mulberry

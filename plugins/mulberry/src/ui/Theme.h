@@ -69,6 +69,9 @@ namespace layout
     inline constexpr float topRowY = 188.0f, bottomRowY = 400.0f;
 
     inline P feedbackCentre() { return { col0, topRowY }; }
+    // Clear sits under Feedback, the control it rescues, in its own well between the legend and the groove.
+    inline constexpr float clearKeyWidth = 64.0f, clearKeyHeight = 26.0f, clearKeyY = 258.0f, clearWellInset = 5.0f;
+    inline R clearKey() { return { col0 - clearKeyWidth * 0.5f, clearKeyY, clearKeyWidth, clearKeyHeight }; }
     inline P driveCentre()    { return { col1, topRowY }; }
     inline P wobbleCentre()   { return { col2, topRowY }; }
     inline P diffuseCentre()  { return { col3, topRowY }; }

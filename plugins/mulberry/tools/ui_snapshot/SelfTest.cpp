@@ -516,6 +516,42 @@ int runUiSelfTest (const ScratchSession& scratch)
                "Latch again: the latching tip is back");
     }
 
+    std::printf ("Clear\n");
+    {
+        auto& key = panel.getClearKey();
+        check (key.getRole() == myzel::ui::LampButton::Role::select && key.isMomentary(), "CLEAR is an action key (the bar), held while pressed");
+        check (tipOf (key) == ui::tips::clear() && key.getTitle() == "Clear", "CLEAR has its tip and its accessible title");
+
+        um.clearUndoHistory();
+        const auto before = processor.clearPresses();
+        const auto c = key.getLocalBounds().toFloat().getCentre();
+        static_cast<juce::Component&> (key).mouseDown (makeEvent (key, c, juce::ModifierKeys::leftButtonModifier));
+        // Painted down, as on screen: a button never painted down flashes down again on mouse up.
+        key.createComponentSnapshot (key.getLocalBounds());
+        check (valueOf (processor, params::clear) > 0.5f && key.getToggleState(), "Clear is on while CLEAR is pressed, its bar lit");
+        check (processor.clearPresses() == before + 1, "a press clears once");
+        frames (*editor, 30);
+        check (processor.clearPresses() == before + 1 && key.getToggleState(), "holding it clears no more");
+        static_cast<juce::Component&> (key).mouseUp (makeEvent (key, c, {}));
+        check (valueOf (processor, params::clear) < 0.5f && ! key.getToggleState() && processor.clearPresses() == before + 1,
+               "released on mouse up, without a second press");
+
+        // Space, Return and screen readers click: a press and release at once, which still counts.
+        key.onClick();
+        check (processor.clearPresses() == before + 2 && valueOf (processor, params::clear) < 0.5f, "a keyboard click clears, and leaves Clear off");
+        check (key.getToggleState(), "its bar flashes");
+        frames (*editor, 12);
+        check (! key.getToggleState(), "and goes out");
+        check (! um.canUndo(), "Clear is not recorded");
+
+        setParam (processor, params::clear, 1.0f);
+        frames (*editor, 1);
+        check (key.getToggleState(), "Clear from automation (a footswitch) lights the bar");
+        setParam (processor, params::clear, 0.0f);
+        frames (*editor, 1);
+        check (! key.getToggleState(), "and puts it out");
+    }
+
     std::printf ("Pattern steps in the echo map\n");
     {
         setParam (processor, params::mode, (float) (int) Mode::pattern);
@@ -844,6 +880,17 @@ int runUiSelfTest (const ScratchSession& scratch)
 
         const auto tap = brightRows (panel.getTapKey(), 1.0f);
         check (tap.size() == 2 && sync.size() == 2 && tap[1] == sync[1], "TAP's label lines up with SYNC's");
+        const auto clear = brightRows (panel.getClearKey(), 1.0f);
+        check (clear.size() == 2 && clear[1].getStart() - clear[0].getEnd() >= 3.0f && clear[1].getEnd() <= 24.0f,
+               "CLEAR's label sits clear of its bar, inside the 26 px key");
+
+        auto* feedback = panel.findKnob (params::feedback);
+        const auto well = ui::layout::clearKey().expanded (ui::layout::clearWellInset);
+        check (feedback != nullptr && juce::exactlyEqual (ui::layout::clearKey().getCentreX(), ui::layout::col0),
+               "CLEAR is centred under Feedback");
+        check (feedback != nullptr && ! panel.getClearKey().getHitBounds().intersects (feedback->getHitBounds())
+                   && well.getY() >= feedback->getLegendAnchor().y + 6.0f && well.getBottom() <= 296.0f - 4.0f,
+               "CLEAR takes no mouse from Feedback; its well sits between the FEEDBACK legend and the groove");
 
         panel.setAdvancedOpen (true);
         auto* trails = panel.getDrawer().findKey (params::trails);
@@ -1275,6 +1322,29 @@ int runUiSelfTest (const ScratchSession& scratch)
         frames (*editor, 1);
         check (roundedValue (processor, params::mode) == (int) Mode::pattern && studio.getGraph().getShape().plan.mode == Mode::pattern,
                "the mode list sets Pattern, and the graph follows");
+
+        {
+            auto& chip = studio.getClearKey();
+            check (tipOf (chip) == ui::tips::clear() && chip.getTitle() == "Clear", "studio: CLEAR has its tip and title");
+            auto* feedbackRow = studio.findSlider (params::feedback);
+            const auto loopCard = ui::studio::paramCard (0);
+            check (feedbackRow != nullptr && loopCard.contains (chip.getBounds().toFloat())
+                       && chip.getBottom() <= feedbackRow->getY() && ! chip.getBounds().intersects (feedbackRow->getBounds()),
+                   "studio: CLEAR sits in the LOOP card's title, over Feedback");
+            um.clearUndoHistory();
+            const auto before = processor.clearPresses();
+            const auto c = chip.getLocalBounds().toFloat().getCentre();
+            static_cast<juce::Component&> (chip).mouseDown (makeEvent (chip, c, juce::ModifierKeys::leftButtonModifier));
+            chip.createComponentSnapshot (chip.getLocalBounds());
+            check (valueOf (processor, params::clear) > 0.5f && chip.getToggleState() && processor.clearPresses() == before + 1,
+                   "studio: CLEAR clears once and is lit while pressed");
+            static_cast<juce::Component&> (chip).mouseUp (makeEvent (chip, c, {}));
+            check (valueOf (processor, params::clear) < 0.5f && ! chip.getToggleState() && processor.clearPresses() == before + 1,
+                   "studio: released on mouse up");
+            chip.onClick();
+            check (processor.clearPresses() == before + 2 && valueOf (processor, params::clear) < 0.5f, "studio: a keyboard click clears");
+            check (! um.canUndo(), "studio: Clear is not recorded");
+        }
 
         auto& key = studio.getHoldBlock();
         key.onClick();

@@ -353,6 +353,25 @@ void StudioPanel::buildControls()
     tapKey.onClick = [this] { controller.tap (juce::Time::getMillisecondCounterHiRes() * 0.001); };
     addAndMakeVisible (tapKey);
 
+    // Clear: lit while it is on; a keyboard click is a press and release.
+    clearKey.setBounds (clearChip().toNearestInt());
+    clearKey.setClickingTogglesState (false);
+    clearKey.setMomentary (true);
+    clearKey.setTitle ("Clear");
+    setTip (clearKey, tips::clear());
+    addAndMakeVisible (clearKey);
+    clearAttachment = std::make_unique<juce::ParameterAttachment> (controller.parameter (params::clear), [this] (float v)
+    {
+        clearKey.setToggleState (v >= 0.5f, juce::dontSendNotification);
+    }, nullptr);
+    clearAttachment->sendInitialUpdate();
+    clearKey.onClick = [this]
+    {
+        if (! clearKey.takeMomentaryClick())
+            controller.clearEchoes();
+    };
+    clearKey.onPress = [this] (bool down) { controller.pressClear (down); };
+
     holdKey.setBounds (holdBlock().toNearestInt());
     holdKey.setClickingTogglesState (false);
     holdKey.setTitle ("Hold");

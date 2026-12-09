@@ -50,6 +50,15 @@ public:
         liveFade = 1.0f;
     }
 
+    /** Stops every loop and forgets the recording without clearing it (Clear, on the audio thread). */
+    void forget() noexcept
+    {
+        recorded = 0;
+        holding = false;
+        voice = old = {};
+        liveFade = 1.0f;
+    }
+
     bool isHolding() const noexcept { return holding; }
 
     /** 0 .. 1: how far the held loop has taken over from the live signal (meters, UI). */
@@ -136,10 +145,11 @@ private:
         }
 
         voice = {};
+        // A loop and its seam read only what was recorded; with nothing yet, Hold holds silence.
+        const auto available = (int) std::max<long long> (0, recorded - seam - 1);
         for (size_t c = 0; c < 2; ++c)
         {
             auto& ch = voice.channels[c];
-            const auto available = (int) std::max<long long> (0, recorded - seam - 1);
             ch.length = std::clamp ((int) std::lround (lengths[c]), 1, std::max (1, std::min (available, size - 2 * seam - 1)));
             ch.start = wrap (writeIndex - ch.length);
             ch.position = 0;
@@ -159,7 +169,7 @@ private:
             ch.correlation = (float) std::clamp (ab / std::sqrt (aa * bb + 1.0e-30), 0.0, 1.0);
         }
 
-        voice.playing = true;
+        voice.playing = available > 0;
         holding = true;
     }
 

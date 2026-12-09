@@ -1,7 +1,15 @@
 # Halite release notes
 
-## Unreleased
+## 0.2.0
 
+- **Band chips in the spectrum:** under each band, just above the frequencies, a small copy of its
+  band pill: click it to select the band, click its **S** to solo it, and on Harsh's flip the
+  switch to turn the band on or off. When the bands come close the chips move apart, so both stay
+  clickable.
+- **Drag a band from anywhere inside it:** Ess moves as a whole, Detect Low and High together, its
+  width kept; Harsh moves its Freq and keeps its Width. A band stops whole at the end of its range,
+  Shift moves it finely, and one move is one undo step. Harsh's centre handle is gone: dragging
+  the band does its job, and its edges still set Width.
 - **Clearer help line:** the status line now says what each control does to the sound and which way
   to turn it ("Lower it to catch more esses, raise it to catch fewer"), and what each Shape and
   Detection is for.

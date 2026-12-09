@@ -55,6 +55,16 @@ jobs:
             exit 1
           fi
 
+      # The draft quotes this section; a dry run checks it too, before hours of builds.
+      - name: Check CHANGELOG.md has the version's section
+        env:
+          SUITE: ${{ steps.list.outputs.suite }}
+        run: |
+          if ! grep -qxF "## $SUITE" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section '## $SUITE'"
+            exit 1
+          fi
+
       # Letter boundaries, not -w: <Name>_artefacts and <Name>Assets must fail, a word that merely contains an id must pass.
       - name: Check the installers name no plugin
         run: |
@@ -631,6 +641,8 @@ jobs:
             tar -C stage -xf "$tarball" --wildcards '*/title'
           done
           repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          # CHANGELOG.md's section for this version, from its heading to the next.
+          changes="$(awk -v v="## $SUITE" '$0 == v { on = 1; next } on && /^## / { exit } on' CHANGELOG.md)"
           {
             echo "Myzel Audio $SUITE: one installer per OS with every released plugin."
             echo
@@ -638,6 +650,11 @@ jobs:
               title="$(myzel_stage_title stage "$id")"
               echo "- $title $(myzel_plugin_source_version "$id"): $(myzel_plugin_blurb "$id")"
             done
+            echo
+            echo "## What's new"
+            printf '%s\n' "$changes"
+            echo
+            echo "The changelog, with each plugin's notes in full: [CHANGELOG.md]($repo_url/blob/$GITHUB_REF_NAME/CHANGELOG.md)."
             echo
             echo "| OS | File |"
             echo "|---|---|"

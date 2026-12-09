@@ -4,7 +4,7 @@
 #   src/dsp/common      Umber's DSP building blocks (header-only where possible)
 #   src/dsp/models/<m>  one directory per circuit model
 #   src/dsp/chain       the full signal chain
-project(Umber VERSION 0.1.0 LANGUAGES C CXX)
+project(Umber VERSION 0.2.0 LANGUAGES C CXX)
 
 myzel_add_plugin(Umber
     TYPE Saturator

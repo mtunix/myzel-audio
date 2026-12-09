@@ -4,7 +4,7 @@
 #   src/dsp/common          shared reverb building blocks (header-only where possible)
 #   src/dsp/algorithms/<a>  one directory per algorithm (engine)
 #   src/dsp/chain           the full signal chain and the engine factory
-project(Cerulean VERSION 0.1.0 LANGUAGES C CXX)
+project(Cerulean VERSION 0.2.0 LANGUAGES C CXX)
 
 option(CERULEAN_ONLY_HALL "Build every algorithm as Hall (UI work while algorithms are in flux)" OFF)
 

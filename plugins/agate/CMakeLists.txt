@@ -32,18 +32,24 @@ myzel_add_plugin(Agate
 target_link_libraries(AgateShared INTERFACE clap_juce_extensions)
 
 # Bungee, Flex's time-stretcher (src/dsp/flex/NOTES.md, Build): its own CMake builds a shared library
-# and needs CMake 3.30, so Agate compiles the sources as a static target. Only Eigen and PFFFT of its
-# submodules; cxxopts is for Bungee's command line.
+# and needs CMake 3.30, so Agate compiles the sources as a static target. Only Eigen of its
+# submodules; cxxopts is for Bungee's command line. PFFFT comes from Bungee's org mirror at the
+# submodule's commit: this commit's submodule URL points at a deactivated Bitbucket workspace.
 CPMAddPackage(
     NAME bungee
     GITHUB_REPOSITORY bungee-audio-stretch/bungee
     GIT_TAG 61f52bf34be577d189d388772ddfa3696dee77d8
-    GIT_SUBMODULES "submodules/eigen" "submodules/pffft"
+    GIT_SUBMODULES "submodules/eigen"
+    DOWNLOAD_ONLY YES)
+CPMAddPackage(
+    NAME pffft
+    GITHUB_REPOSITORY bungee-audio-stretch/pffft
+    GIT_TAG 02fe7715a5bf8bfd914681c53429600f94e0f536
     DOWNLOAD_ONLY YES)
 
 add_library(AgatePffft STATIC
-    ${bungee_SOURCE_DIR}/submodules/pffft/pffft.c
-    ${bungee_SOURCE_DIR}/submodules/pffft/fftpack.c)
+    ${pffft_SOURCE_DIR}/pffft.c
+    ${pffft_SOURCE_DIR}/fftpack.c)
 target_compile_options(AgatePffft PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-ffast-math -fno-finite-math-only>
     $<$<C_COMPILER_ID:MSVC>:/fp:fast>)
@@ -55,7 +61,7 @@ add_library(AgateBungee STATIC ${AGATE_BUNGEE_SOURCES})
 target_compile_features(AgateBungee PUBLIC cxx_std_20)
 target_include_directories(AgateBungee
     PUBLIC ${bungee_SOURCE_DIR}
-    PRIVATE ${bungee_SOURCE_DIR}/submodules/eigen ${bungee_SOURCE_DIR}/submodules/pffft)
+    PRIVATE ${bungee_SOURCE_DIR}/submodules/eigen ${pffft_SOURCE_DIR})
 # Empty BUNGEE_VISIBILITY: static, so no export attribute; the users of Bungee.h see the same.
 target_compile_definitions(AgateBungee
     PUBLIC BUNGEE_VISIBILITY=

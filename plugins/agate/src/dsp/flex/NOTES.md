@@ -579,13 +579,15 @@ which is why `PLAN.md` limits it to zones that never change tempo.
 **Agate's design**:
 
 - **CPM, pinned:** `CPMAddPackage (NAME bungee GITHUB_REPOSITORY bungee-audio-stretch/bungee GIT_TAG
-  61f52bf34be577d189d388772ddfa3696dee77d8 DOWNLOAD_ONLY YES)` with its submodules (Eigen
-  `c29c800`, PFFFT `02fe771`; `GIT_SUBMODULES` limited to those two, cxxopts is for Bungee's command
-  line only). Bungee is not header-only. Its own
+  61f52bf34be577d189d388772ddfa3696dee77d8 DOWNLOAD_ONLY YES)` with its Eigen submodule (`c29c800`;
+  `GIT_SUBMODULES` limited to it, cxxopts is for Bungee's command line only), and PFFFT `02fe771`
+  as its own package from `bungee-audio-stretch/pffft`, the org mirror: the submodule URL at
+  `61f52bf` points at a Bitbucket workspace deactivated in 2026-12 (CI failed cloning it; Bungee
+  `f52feaf` moved the submodule to the mirror). Bungee is not header-only. Its own
   `CMakeLists.txt` requires CMake 3.30 (source) and builds a shared library by default, so Agate
   compiles it as its own static target in `plugins/agate/CMakeLists.txt` (not the root: it is
   Agate's only):
-  - sources `src/*.cpp` (14 files) and `submodules/pffft/pffft.c`, `fftpack.c`;
+  - sources `src/*.cpp` (14 files) and PFFFT's `pffft.c`, `fftpack.c`;
   - definitions `BUNGEE_VISIBILITY=` (empty: static), `BUNGEE_SELF_TEST=0`,
     `eigen_assert=BUNGEE_ASSERT1`, `EIGEN_DONT_PARALLELIZE=1`, `BUNGEE_VERSION="61f52bf"` (on
     `version.cpp`), and `EIGEN_MPL2_ONLY` (measured: every source compiles with it at this Eigen;

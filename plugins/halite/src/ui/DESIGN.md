@@ -342,9 +342,9 @@ nothing per frame.
   −96 dB at the bottom (labels −24, −48, −72 in the left margin from 110 px of plot); the cut's 0 dB line 17 %
   down (20 … 34 px), Range's 24 dB over 80 % of what is under it.
 - **Hit-testing on the spectrum:** the band chips first (child components, so they take the pointer before
-  anything under them), then handles within 9 px (the selected band's before the other's), then
-  edge lines within 4 px along their whole height, then the regions (where two overlap, the band whose
-  centre is nearer); Harsh only while it is on.
+  anything under them), then Ess's handles within 9 px, then edge lines within 4 px along their whole
+  height (the selected band's before the other's), then the regions (where two overlap, the band whose
+  centre is nearer, the selected one on a tie); Harsh only while it is on.
 
 ### Parts
 
@@ -382,12 +382,15 @@ nothing per frame.
   band's fill at 11 % selected, 5 % not (Harsh 16 / 6 %), 1.3 times that in Light (*Settled* 160); per
   update the input fill (`signalFill`), the output line (`signalLine`, 1.1 px), in Spectral the target over
   the Ess band (`text` 70 %, dashed: a reference, not a signal), the 0 dB line, Harsh's curve (harshText,
-  2 px) and Ess's (essText, 2 px, over a 20 % essFill area), the handles (5 px discs in the band's ink
-  inside a 2 px ring of `canvas` that parts them from the band's tint and the curve; the selected band's filled, the
-  other's hollow, 1.5 px larger under the pointer or while dragged) and the band titles with the cut they take
+  2 px) and Ess's (essText, 2 px, over a 20 % essFill area), Ess's handles (5 px discs in its ink
+  inside a 2 px ring of `canvas` that parts them from the band's tint and the curve; filled while Ess is selected,
+  hollow otherwise, 1.5 px larger under the pointer or while dragged) and the band titles with the cut they take
   now. Ess: a handle on each edge (Detect Low and High; the lower handle edits whichever is lower). Harsh:
-  the centre handle drags Freq; an edge drags Width around the centre. Grabbing a handle selects its band;
-  a click inside a band selects it. Hover: cursor and status-line help. **Band chips** (issue #43, *Settled* 168):
+  no handle (its region drags Freq, *Settled* 169); an edge drags Width around the centre. Dragging inside a band's region moves
+  the band whole (issue #44, *Settled* 169): Ess's two edges by one ratio, its width in octaves kept, in one undo
+  step; Harsh's Freq, Width kept; the band stops whole where an edge meets its range's end, and its handles light
+  while it moves (Ess's). Grabbing a handle or dragging a region selects its band; a click inside a band (under 3 px)
+  selects it. Hover: the sideways cursor over handles, edges and regions, and status-line help. **Band chips** (issue #43, *Settled* 168):
   a chip-size `BandPill` per band (22 px tall: 8 px edge, a 6 px dot, the name at 10.5, Harsh's switch, the solo
   whole in the round end), centred under its band 4 px above the axis and moving with it; where two would come
   closer than 6 px they sit side by side, each pushed half the overlap, and both stay 4 px inside the plot. They
@@ -652,8 +655,9 @@ the Timeline, the Cloud and the spectrum repainted only where they asked, frame 
 removed edge joins the column before); freeze and unfreeze; revealing an older event; the threshold lines
 dragged in one gesture and one undo step,
 typed, in Allround and for Harsh, grabbing a line selecting its band; the zoom; the Cloud's dots added without
-a redraw; the spectrum at 30 fps, its handles dragging Detect Low, Harsh Freq and Width in one gesture, a
-click selecting a band, an editor closed mid-drag ending the gesture (a later edit still one undo step); the meters and their holds); the events sidebar (the rows against the events and
+a redraw; the spectrum at 30 fps, its handle dragging Detect Low and an edge Harsh Width in one gesture, a
+drag inside each band's region moving it whole (Ess's width kept, one undo step, Shift a fifth, stopping whole
+at the range's ends, selecting the band), a click selecting a band, an editor closed mid-drag ending the gesture (a later edit still one undo step); the meters and their holds); the events sidebar (the rows against the events and
 candidates, song positions and their spacing, the totals, a click, Home, End, Up and Escape on the list,
 reveal, the wheel and arriving rows, help; the live histogram against Learn's; Learn listening, learned, one
 undo step, dismissed by a click, by the next edit, too few esses (the status line in the histogram's words),

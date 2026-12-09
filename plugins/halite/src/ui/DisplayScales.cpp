@@ -140,7 +140,6 @@ juce::Point<float> handlePosition (const SpectrumGeometry& g, const BandMarks& m
     {
         case SpectrumTarget::essLow:      return { g.xOf (m.bands.essLow), g.zeroY };
         case SpectrumTarget::essHigh:     return { g.xOf (m.bands.essHigh), g.zeroY };
-        case SpectrumTarget::harshCentre: return { g.xOf (m.harshCentre()), g.zeroY };
         case SpectrumTarget::harshLow:    return { g.xOf (m.bands.harshLow), g.zeroY };
         case SpectrumTarget::harshHigh:   return { g.xOf (m.bands.harshHigh), g.zeroY };
         case SpectrumTarget::none:
@@ -179,27 +178,16 @@ SpectrumTarget hitTest (const SpectrumGeometry& g, const BandMarks& m, juce::Poi
         return std::abs (handlePosition (g, m, t).x - p.x);
     };
 
-    const auto essHandles = { T::essLow, T::essHigh };
-    const auto harshHandles = { T::harshCentre };
-    const auto essEdges = { T::essLow, T::essHigh };
+    const auto ess = { T::essLow, T::essHigh };
     const auto harshEdges = { T::harshLow, T::harshHigh };
 
+    if (const auto t = nearest (ess, handleGrab, handleDistance); t != T::none) return t;
+
     if (harshFirst)
-    {
-        if (const auto t = nearest (harshHandles, handleGrab, handleDistance); t != T::none) return t;
-        if (const auto t = nearest (essHandles, handleGrab, handleDistance); t != T::none) return t;
         if (const auto t = nearest (harshEdges, edgeGrab, edgeDistance); t != T::none) return t;
-        if (const auto t = nearest (essEdges, edgeGrab, edgeDistance); t != T::none) return t;
-    }
-    else
-    {
-        if (const auto t = nearest (essHandles, handleGrab, handleDistance); t != T::none) return t;
-        if (harsh)
-            if (const auto t = nearest (harshHandles, handleGrab, handleDistance); t != T::none) return t;
-        if (const auto t = nearest (essEdges, edgeGrab, edgeDistance); t != T::none) return t;
-        if (harsh)
-            if (const auto t = nearest (harshEdges, edgeGrab, edgeDistance); t != T::none) return t;
-    }
+    if (const auto t = nearest (ess, edgeGrab, edgeDistance); t != T::none) return t;
+    if (harsh && ! harshFirst)
+        if (const auto t = nearest (harshEdges, edgeGrab, edgeDistance); t != T::none) return t;
 
     if (p.y < g.plot.getY() || p.y > g.plot.getBottom())
         return T::none;
@@ -211,7 +199,8 @@ SpectrumTarget hitTest (const SpectrumGeometry& g, const BandMarks& m, juce::Poi
     {
         const auto essCentre = g.xOf (std::sqrt (m.bands.essLow * m.bands.essHigh));
         const auto harshCentre = g.xOf (m.harshCentre());
-        return std::abs (p.x - harshCentre) < std::abs (p.x - essCentre) ? T::harshBand : T::essBand;
+        const auto toHarsh = std::abs (p.x - harshCentre), toEss = std::abs (p.x - essCentre);
+        return toHarsh < toEss || (toHarsh == toEss && harshSelected) ? T::harshBand : T::essBand;
     }
 
     if (inEss)

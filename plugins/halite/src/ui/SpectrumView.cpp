@@ -15,8 +15,11 @@ namespace
         return fonts.sansMedium (px).withExtraKerningFactor (0.08f);
     }
 
-    bool isHandle (T t) { return t == T::essLow || t == T::essHigh || t == T::harshCentre || t == T::harshLow || t == T::harshHigh; }
-    bool isHarsh (T t)  { return t == T::harshCentre || t == T::harshLow || t == T::harshHigh || t == T::harshBand; }
+    bool isHarsh (T t)  { return t == T::harshLow || t == T::harshHigh || t == T::harshBand; }
+    bool isRegion (T t) { return t == T::essBand || t == T::harshBand; }
+
+    // The region a handle belongs to: a band dragged whole lights its handles.
+    T regionOf (T t) { return isHarsh (t) ? T::harshBand : T::essBand; }
 
     // A handle's ink disc and the canvas ring around it, in px.
     constexpr float handleInk = scales::handleRadius - 0.5f, handleRing = 2.0f;
@@ -90,8 +93,7 @@ SpectrumView::SpectrumView (HaliteController& c, DisplayModel& m)
 SpectrumView::~SpectrumView()
 {
     // Closed mid-drag: the host and the undo recorder must see the gesture end.
-    if (dragging && dragId != nullptr)
-        controller.endEdit (dragId);
+    endDrag();
 }
 
 scales::SpectrumGeometry SpectrumView::geometry() const
@@ -420,12 +422,12 @@ void SpectrumView::paint (juce::Graphics& g)
         curve (tr.harshY, t.harshText, false);
     curve (tr.essY, t.essText, true);
 
-    // Handles: discs in the band's ink, filled for the selected band, hollow for the other, larger under the pointer or
+    // Ess's handles: discs in its ink, filled while Ess is selected, hollow otherwise, larger under the pointer or
     // while dragged; a ring of canvas parts them from the band's tint and the curve they sit on.
     auto handle = [&] (T target, juce::Colour colour, bool selected)
     {
         const auto p = scales::handlePosition (geo, m, target);
-        const auto active = hover == target || (dragging && pressed == target);
+        const auto active = hover == target || (dragging && (pressed == target || pressed == regionOf (target)));
         const auto r = handleInk + (active ? 1.5f : 0.0f);
         auto disc = [&] (float radius) { return juce::Rectangle<float> (2.0f * radius, 2.0f * radius).withCentre (p); };
         g.setColour (t.canvas);
@@ -437,8 +439,6 @@ void SpectrumView::paint (juce::Graphics& g)
             g.drawEllipse (disc (r - 1.0f), 2.0f);
     };
 
-    if (m.harshShown)
-        handle (T::harshCentre, t.harshText, ! essSelected);
     handle (T::essLow, t.essText, essSelected);
     handle (T::essHigh, t.essText, essSelected);
 
@@ -479,7 +479,6 @@ const char* SpectrumView::parameterFor (T target) const
     {
         case T::essLow:      return lowId;
         case T::essHigh:     return lowId == params::detectLow ? params::detectHigh : params::detectLow;
-        case T::harshCentre: return params::harshFreq;
         case T::harshLow:
         case T::harshHigh:   return params::harshWidth;
         case T::none:
@@ -496,11 +495,10 @@ HelpText SpectrumView::helpFor (T target) const
     {
         case T::essLow:      h = withHint (ui::helpFor (params::detectLow), "drag the handle sideways"); break;
         case T::essHigh:     h = withHint (ui::helpFor (params::detectHigh), "drag the handle sideways"); break;
-        case T::harshCentre: h = withHint (ui::helpFor (params::harshFreq), "drag the handle sideways"); break;
         case T::harshLow:
         case T::harshHigh:   h = withHint (ui::helpFor (params::harshWidth), "drag an edge to change it"); break;
-        case T::essBand:     h = { "Ess band", "Click to show its controls; drag its handles to move its edges." }; break;
-        case T::harshBand:   h = { "Harsh band", "Click to show its controls; drag its centre or an edge." }; break;
+        case T::essBand:     h = { "Ess band", "Drag to move it, its width kept; click to show its controls." }; break;
+        case T::harshBand:   h = { "Harsh band", "Drag to move it (Harsh Freq); click to show its controls." }; break;
         case T::none:        break;
     }
     return h;
@@ -512,8 +510,7 @@ void SpectrumView::setHover (T target)
         return;
 
     hover = target;
-    setMouseCursor (isHandle (target) ? juce::MouseCursor::LeftRightResizeCursor
-                    : target == T::none ? juce::MouseCursor::NormalCursor : juce::MouseCursor::PointingHandCursor);
+    setMouseCursor (target == T::none ? juce::MouseCursor::NormalCursor : juce::MouseCursor::LeftRightResizeCursor);
 
     if (target != T::none)
     {
@@ -545,10 +542,24 @@ void SpectrumView::mouseDown (const juce::MouseEvent& e)
     const auto m = marks();
     pressed = scales::hitTest (geo, m, e.position, controller.getBand() == Band::harsh);
     dragging = false;
-    fine = false;
+    fine = e.mods.isShiftDown();
+    dragId = pairedId = nullptr;
 
-    if (! isHandle (pressed) || e.mods.isPopupMenu())
+    if (pressed == T::none || e.mods.isPopupMenu())
         return;
+
+    anchorPointer = e.position.x;
+
+    // A region drags its band whole, from its lower edge (Ess) or its centre (Harsh); it selects the band once the drag
+    // starts, or on release as a click.
+    if (isRegion (pressed))
+    {
+        dragId = pressed == T::essBand ? params::detectLow : params::harshFreq;
+        pairedId = pressed == T::essBand ? params::detectHigh : nullptr;
+        anchorValues = { controller.plain (dragId), pairedId != nullptr ? controller.plain (pairedId) : controller.plain (dragId) };
+        anchorHandle = geo.xOf (std::min (anchorValues[0], anchorValues[1]));
+        return;
+    }
 
     // Grabbing a band's handle selects the band.
     const auto band = isHarsh (pressed) ? Band::harsh : Band::ess;
@@ -557,13 +568,12 @@ void SpectrumView::mouseDown (const juce::MouseEvent& e)
 
     lowId = controller.plain (params::detectLow) <= controller.plain (params::detectHigh) ? params::detectLow : params::detectHigh;
     dragId = parameterFor (pressed);
-    anchorPointer = e.position.x;
     anchorHandle = scales::handlePosition (geo, m, pressed).x;
 }
 
 void SpectrumView::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! isHandle (pressed) || dragId == nullptr)
+    if (dragId == nullptr)
         return;
 
     if (! dragging)
@@ -571,7 +581,12 @@ void SpectrumView::mouseDrag (const juce::MouseEvent& e)
         if (e.getDistanceFromDragStart() < 3)
             return;
         dragging = true;
+        if (isRegion (pressed))
+            if (const auto band = pressed == T::harshBand ? Band::harsh : Band::ess; controller.getBand() != band)
+                controller.setBand (band);
         controller.beginEdit (dragId);
+        if (pairedId != nullptr)
+            controller.beginEdit (pairedId, false);
     }
 
     const auto geo = geometry();
@@ -586,22 +601,35 @@ void SpectrumView::mouseDrag (const juce::MouseEvent& e)
 
     const auto x = anchorHandle + (e.position.x - anchorPointer) * (fine ? interaction::fineFactor : 1.0f);
     const auto hz = geo.hzAt (x);
-    float value = 0.0f;
 
-    if (pressed == T::harshLow || pressed == T::harshHigh)
-        value = (float) scales::harshWidthFor (controller.plain (params::harshFreq), hz);
+    auto set = [&] (const char* id, float value)
+    {
+        auto& p = controller.parameter (id);
+        p.setValueNotifyingHost (p.convertTo0to1 (p.getNormalisableRange().snapToLegalValue (value)));
+    };
+
+    if (isRegion (pressed))
+    {
+        // One ratio for both edges keeps Ess's width in octaves; it stops where an edge meets the range's end.
+        const auto range = controller.parameter (dragId).getNormalisableRange();
+        const auto low = std::min (anchorValues[0], anchorValues[1]), high = std::max (anchorValues[0], anchorValues[1]);
+        const auto ratio = juce::jlimit (range.start / low, range.end / high, (float) hz / low);
+        set (dragId, anchorValues[0] * ratio);
+        if (pairedId != nullptr)
+            set (pairedId, anchorValues[1] * ratio);
+    }
+    else if (pressed == T::harshLow || pressed == T::harshHigh)
+        set (dragId, (float) scales::harshWidthFor (controller.plain (params::harshFreq), hz));
     else
-        value = (float) hz;
+        set (dragId, (float) hz);
 
-    auto& p = controller.parameter (dragId);
-    p.setValueNotifyingHost (p.convertTo0to1 (p.getNormalisableRange().snapToLegalValue (value)));
     repaint();
 }
 
 void SpectrumView::mouseUp (const juce::MouseEvent& e)
 {
-    if (dragging && dragId != nullptr)
-        controller.endEdit (dragId);
+    if (dragging)
+        endDrag();
     else if (e.getDistanceFromDragStart() < 3 && ! e.mods.isPopupMenu())
     {
         if (pressed == T::essBand && controller.getBand() != Band::ess)
@@ -611,10 +639,20 @@ void SpectrumView::mouseUp (const juce::MouseEvent& e)
     }
 
     dragging = false;
-    dragId = nullptr;
+    dragId = pairedId = nullptr;
     pressed = T::none;
     setHover (scales::hitTest (geometry(), marks(), e.position, controller.getBand() == Band::harsh));
     repaint();
+}
+
+void SpectrumView::endDrag()
+{
+    if (! dragging || dragId == nullptr)
+        return;
+
+    controller.endEdit (dragId);
+    if (pairedId != nullptr)
+        controller.endEdit (pairedId);
 }
 
 } // namespace halite::ui

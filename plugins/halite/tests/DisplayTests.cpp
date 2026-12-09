@@ -150,17 +150,15 @@ TEST_CASE ("Display: what a point on the spectrum grabs", "[display]")
 
     const auto essLow = handlePosition (g, m, T::essLow);
     const auto essHigh = handlePosition (g, m, T::essHigh);
-    const auto harshCentre = handlePosition (g, m, T::harshCentre);
+    const auto harshCentre = juce::Point<float> (g.xOf (m.harshCentre()), g.zeroY);
     CHECK (essLow.x == Approx (g.xOf (4500.0)));
     CHECK (essLow.y == Approx (g.zeroY));
-    CHECK (harshCentre.x == Approx (g.xOf (std::sqrt (2000.0 * 3000.0))));
 
     SECTION ("handles, within their reach")
     {
         CHECK (hitTest (g, m, essLow, false) == T::essLow);
         CHECK (hitTest (g, m, essHigh + juce::Point<float> (6.0f, 5.0f), false) == T::essHigh);
-        CHECK (hitTest (g, m, harshCentre, false) == T::harshCentre);
-        CHECK (hitTest (g, m, harshCentre + juce::Point<float> (0.0f, 8.5f), true) == T::harshCentre);
+        CHECK (hitTest (g, m, harshCentre, false) == T::harshBand);   // Harsh has no handle: its region drags Freq
     }
 
     SECTION ("edges along their whole height, then regions")
@@ -175,15 +173,17 @@ TEST_CASE ("Display: what a point on the spectrum grabs", "[display]")
         CHECK (hitTest (g, m, { g.xOf (7000.0), g.plot.getBottom() + 10.0f }, false) == T::none);
     }
 
-    SECTION ("the selected band's handle wins where two handles meet")
+    SECTION ("the selected band's edge wins where two edges meet; Ess's handles before either")
     {
         auto close = m;
-        close.bands.harshLow = 3600.0;
-        close.bands.harshHigh = 5300.0;   // its centre about 4368 Hz, beside Detect Low's 4500
-        const auto between = (handlePosition (g, close, T::harshCentre) + handlePosition (g, close, T::essLow)) * 0.5f;
-        REQUIRE (handlePosition (g, close, T::harshCentre).getDistanceFrom (handlePosition (g, close, T::essLow)) < 2.0f * handleGrab);
-        CHECK (hitTest (g, close, between, true) == T::harshCentre);
-        CHECK (hitTest (g, close, between, false) == T::essLow);
+        close.bands.harshLow = 3000.0;
+        close.bands.harshHigh = 4560.0;   // beside Detect Low's 4500
+        const auto low = g.plot.getBottom() - 10.0f;
+        const auto between = (g.xOf (4500.0) + g.xOf (4560.0)) * 0.5f;
+        REQUIRE (g.xOf (4560.0) - g.xOf (4500.0) < 2.0f * edgeGrab);
+        CHECK (hitTest (g, close, { between, low }, true) == T::harshHigh);
+        CHECK (hitTest (g, close, { between, low }, false) == T::essLow);
+        CHECK (hitTest (g, close, { between, g.zeroY }, true) == T::essLow);
     }
 
     SECTION ("overlapping regions: the band whose centre is nearer")

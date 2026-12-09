@@ -104,9 +104,11 @@ band's live cut as a curve hanging under a 0 dB line, with the band's title and 
 now ("ESS −2.6").
 
 - **Ess band:** a handle on each edge. Drag them to set Detect Low and Detect High.
-- **Harsh band** (while Harsh is on): drag the centre handle sideways for Harsh Freq, an edge for
-  Harsh Width.
-- Click inside a band, or grab one of its handles, to select it: its controls appear in the
+- **Harsh band** (while Harsh is on): drag inside it for Harsh Freq, an edge for Harsh Width.
+- **Drag inside a band** to move it sideways as a whole: Ess keeps its width (Detect Low and High
+  move together), Harsh moves its Freq and keeps its Width. A band stops whole at the end of its
+  range. Shift moves it finely; one move is one undo step.
+- Click inside a band, drag it, or grab one of its handles to select it: its controls appear in the
   control bar.
 - Under each band, just above the frequencies, sits a small copy of its **band pill**: click it to
   select the band, click its **S** to solo the band, and on Harsh's, flip the switch to turn the

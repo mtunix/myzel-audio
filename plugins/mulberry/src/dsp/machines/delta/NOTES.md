@@ -49,9 +49,10 @@ rec ─► op-amp (rails at 2, ADAA residual) ─► pre-filter (4-pole Butterwo
   1 ms at 2 MHz, 2.9 ms at the default 699 kHz and 125 ms at 16.4 kHz (64k at 4 s); N_INT 8000
   bits is 4 ms at 2 MHz to 490 ms at 16.4 kHz (the CMX639's 1 ms is the fast end). Voicing
   choices, not chip values: per-bit constants keep the codec the same device at every memory and
-  Time, and the prototype chose them by the echo time and the idle behaviour (N_SYL 5000 was too
-  slow at low clocks: 1.3 ms echo-time error at 64k / 2 s; the leak keeps DC from accumulating and
-  lets the codec come to rest).
+  Time. The prototype shortened N_SYL from 5000 bits because a lone click's echo came back 1.3 ms
+  late at 64k / 2 s; the echo-time gate now uses a burst (PLAN.md Deviations 45), so that reason
+  no longer binds. The leak keeps DC from accumulating and lets the codec come to rest. Kept by
+  ear (owner, 2026-12-09); the sheet's values (run length 4, syllabic 6–50 ms) were not tried.
 - **Noise** is the codec's own: the idle step δ_min = σ = noiseGain × 1.7e-4 and comparator noise
   σ (triangular, unit RMS, one draw per tick, computed only at Noise > 0). −83.9 dBFS at 50 %
   (375 ms, 256k).

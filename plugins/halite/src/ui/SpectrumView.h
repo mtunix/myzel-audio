@@ -4,6 +4,7 @@
 #include "ui/DisplayScales.h"
 #include "ui/DrawCache.h"
 #include "ui/HaliteController.h"
+#include "ui/Widgets.h"
 
 namespace halite::ui
 {
@@ -13,7 +14,8 @@ namespace halite::ui
     as a line, each band's live cut as a curve under the 0 dB line, the bands as shaded regions with
     their handles, Spectral's target as a thin line. Ess: a handle on each edge (Detect Low, High);
     Harsh: a centre handle for Freq and edges for Width. Dragging is one gesture and one undo step
-    (Shift fine); clicking a band selects it. Redrawn at the model's 30 fps, only where the curves moved,
+    (Shift fine); clicking a band selects it. A chip per band above the axis copies its control-bar pill
+    (select, Harsh's switch, solo). Redrawn at the model's 30 fps, only where the curves moved,
     and whole on any other change.
 */
 class SpectrumView final : public juce::Component
@@ -31,6 +33,8 @@ public:
 
     scales::SpectrumTarget hovered() const noexcept { return hover; }
 
+    BandPill& getChip (Band b) noexcept { return b == Band::ess ? essChip : harshChip; }
+
     /** Repaints the frame clock asked for (the snapshot tool's timing paints only those). */
     std::uint32_t frameRepaints() const noexcept { return repaintsAsked; }
 
@@ -39,6 +43,7 @@ public:
 
     void update();
     void paint (juce::Graphics&) override;
+    void resized() override;
 
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
@@ -81,6 +86,7 @@ private:
     const char* parameterFor (scales::SpectrumTarget) const;
     HelpText helpFor (scales::SpectrumTarget) const;
     void setHover (scales::SpectrumTarget);
+    void placeChips (const scales::SpectrumGeometry&, const scales::BandMarks&);
 
     HaliteController& controller;
     DisplayModel& model;
@@ -95,6 +101,7 @@ private:
     std::vector<juce::Point<float>> points = std::vector<juce::Point<float>> ((size_t) DisplayModel::spectrumPoints);
     juce::Path spectrumFill, cutArea, line;
     ChipCache labels;
+    BandPill essChip { "Ess", false, BandPill::Size::chip }, harshChip { "Harsh", true, BandPill::Size::chip };
 
     std::uint32_t shownFrame = 0, repaintsAsked = 0;
     dsp::Detector::Bands shownBands;

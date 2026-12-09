@@ -51,9 +51,10 @@ HaliteEditor::HaliteEditor (HaliteProcessor& p)
     // Keyboard order follows the window top to bottom; the Advanced row sits above the bar it extends.
     header.setExplicitFocusOrder (1);
     toolbar.setExplicitFocusOrder (2);
-    sidebar.setExplicitFocusOrder (3);
-    advanced.setExplicitFocusOrder (4);
-    controlBar.setExplicitFocusOrder (5);
+    spectrum.setExplicitFocusOrder (3);
+    sidebar.setExplicitFocusOrder (4);
+    advanced.setExplicitFocusOrder (5);
+    controlBar.setExplicitFocusOrder (6);
 
     header.onPresetMenu = [this] { showMenu (header.getPresetName(), presetMenu(), [this] (int r) { performPresetItem (r); }); };
     header.onSettingsMenu = [this] { showMenu (header.getSettings(), settingsMenu(), [this] (int r) { performSettingsItem (r); }); };

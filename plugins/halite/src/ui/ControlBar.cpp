@@ -124,11 +124,11 @@ ControlBar::ControlBar (HaliteController& c)
 
     essPill.getSolo().ink = essInk;
     essPill.getSolo().setHelp (helpFor ("soloEss"));
-    essPill.getSolo().onClick = [this] { toggleSolo (Band::ess); };
+    essPill.getSolo().onClick = [this] { controller.toggleSolo (Band::ess); };
 
     harshPill.getSolo().ink = harshInk;
     harshPill.getSolo().setHelp (helpFor ("soloHarsh"));
-    harshPill.getSolo().onClick = [this] { toggleSolo (Band::harsh); };
+    harshPill.getSolo().onClick = [this] { controller.toggleSolo (Band::harsh); };
 
     auto& harshSwitch = *harshPill.getSwitch();
     harshSwitch.setTitle ("Harsh on");
@@ -432,13 +432,6 @@ void ControlBar::chooseListen (int itemId)
         controller.setPlain (params::listen, (float) index);
 }
 
-void ControlBar::toggleSolo (Band band)
-{
-    // A solo plays the band's trigger, what its detector hears; again, the output.
-    const auto trigger = band == Band::ess ? Listen::essTrigger : Listen::harshTrigger;
-    const auto next = controller.choice (params::listen) == (int) trigger ? Listen::output : trigger;
-    controller.setPlain (params::listen, (float) next);
-}
 
 void ControlBar::paint (juce::Graphics& g)
 {

@@ -56,6 +56,16 @@ void HaliteController::toggle (const char* id)
     setNormalised (id, normalised (id) >= 0.5f ? 0.0f : 1.0f);
 }
 
+void HaliteController::toggleSolo (Band band)
+{
+    setPlain (params::listen, (float) (isSoloed (band) ? Listen::output : band == Band::ess ? Listen::essTrigger : Listen::harshTrigger));
+}
+
+bool HaliteController::isSoloed (Band band) const
+{
+    return choice (params::listen) == (int) (band == Band::ess ? Listen::essTrigger : Listen::harshTrigger);
+}
+
 void HaliteController::resetToDefault (const char* id)
 {
     setNormalised (id, parameter (id).getDefaultValue());

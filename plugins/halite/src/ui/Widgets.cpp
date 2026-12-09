@@ -1099,8 +1099,8 @@ std::unique_ptr<juce::AccessibilityHandler> SoloButton::createAccessibilityHandl
 }
 
 //==============================================================================
-BandPill::BandPill (const juce::String& name, bool withSwitch)
-    : HelpedButton (name), solo (name + " solo")
+BandPill::BandPill (const juce::String& name, bool withSwitch, Size size)
+    : HelpedButton (name), metrics (size == Size::chip ? chipMetrics : barMetrics), solo (name + " solo")
 {
     addAndMakeVisible (solo);
     solo.setExplicitFocusOrder (2);
@@ -1115,17 +1115,18 @@ BandPill::BandPill (const juce::String& name, bool withSwitch)
 
 int BandPill::idealWidth() const
 {
-    const auto name = (int) std::ceil (textWidth (fonts->sansSemiBold (type::button), getButtonText()));
-    return nameLeft + name + nameGap + (toggle != nullptr ? switchWidth : 0) + soloWidth;
+    const auto name = (int) std::ceil (textWidth (fonts->sansSemiBold (metrics.fontSize), getButtonText()));
+    const auto nameLeft = (int) std::ceil (metrics.edge + metrics.dot + metrics.dotGap);
+    return nameLeft + name + nameGap + (toggle != nullptr ? metrics.switchWidth : 0) + metrics.soloWidth;
 }
 
 void BandPill::resized()
 {
     // The solo's disc sits in the pill's round end, the switch beside it.
     auto area = getLocalBounds();
-    solo.setBounds (area.removeFromRight (soloWidth).withSizeKeepingCentre (SoloButton::hitSize, SoloButton::hitSize));
+    solo.setBounds (area.removeFromRight (metrics.soloWidth).withSizeKeepingCentre (SoloButton::hitSize, SoloButton::hitSize));
     if (toggle != nullptr)
-        toggle->setBounds (area.removeFromRight (switchWidth).withSizeKeepingCentre (switchWidth, 20));
+        toggle->setBounds (area.removeFromRight (metrics.switchWidth).withSizeKeepingCentre (metrics.switchWidth, 20));
 }
 
 void BandPill::paintButton (juce::Graphics& g, bool highlighted, bool)
@@ -1141,21 +1142,21 @@ void BandPill::paintButton (juce::Graphics& g, bool highlighted, bool)
     g.drawRoundedRectangle (area, corner, 1.0f);
 
     // The band's ink, not its fill: Light's fills read under 3:1 on the pill (N7).
-    auto content = area.reduced (12.0f, 0.0f);
-    const auto dot = content.removeFromLeft (7.0f).withSizeKeepingCentre (7.0f, 7.0f);
+    auto content = area.reduced (metrics.edge, 0.0f);
+    const auto dot = content.removeFromLeft (metrics.dot).withSizeKeepingCentre (metrics.dot, metrics.dot);
     g.setColour (bandInk);
     if (selected)
         g.fillEllipse (dot);
     else
         g.drawEllipse (dot.reduced (0.5f), 1.0f);
-    content.removeFromLeft (7.0f);
+    content.removeFromLeft (metrics.dotGap);
 
     // The name stops short of the solo and the switch.
     for (auto* child : getChildren())
         content.setRight (std::min (content.getRight(), (float) child->getX()));
 
     g.setColour (selected ? bandInk : (highlighted ? t.text : t.secondary));
-    g.setFont (selected ? fonts->sansSemiBold (type::button) : fonts->sans (type::button));
+    g.setFont (selected ? fonts->sansSemiBold (metrics.fontSize) : fonts->sans (metrics.fontSize));
     g.drawText (getButtonText(), content, juce::Justification::centredLeft, false);
 
     if (hasKeyboardFocus (false))

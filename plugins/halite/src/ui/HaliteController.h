@@ -61,6 +61,10 @@ public:
     bool harshOn() const;
     LatencyMode latency() const;
 
+    /** A band's solo (the pills' and the spectrum's "S"): Listen to the band's trigger, or back to Output when it already is. */
+    void toggleSolo (Band);
+    bool isSoloed (Band) const;
+
     /** The threshold the band's Threshold control edits: relative in Voice, absolute in Allround. */
     const char* thresholdId (Band) const;
 

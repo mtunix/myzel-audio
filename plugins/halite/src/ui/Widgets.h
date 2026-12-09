@@ -413,11 +413,16 @@ private:
     bool dimmed = false;
 };
 
-/** A band pill: the band's dot (hollow, filled when selected), the name, its solo at the right end; Harsh's carries its Switch beside it. */
+/**
+    A band pill: the band's dot (hollow, filled when selected), the name, its solo at the right end; Harsh's carries its
+    Switch beside it. The chip size is the spectrum's copy of the control bar's pill (DESIGN.md, Spectrum).
+*/
 class BandPill final : public HelpedButton
 {
 public:
-    BandPill (const juce::String& name, bool withSwitch);
+    enum class Size { bar, chip };
+
+    BandPill (const juce::String& name, bool withSwitch, Size = Size::bar);
 
     std::function<juce::Colour()> ink;          // the band's line and text colour
     void setSelected (bool s) { if (selected != s) { selected = s; setToggleState (s, juce::dontSendNotification); repaint(); } }
@@ -428,14 +433,25 @@ public:
 
     /** The width that holds the dot, the name in SemiBold (as selected), the switch and the solo. */
     int idealWidth() const;
+    int idealHeight() const noexcept { return (int) metrics.height; }
 
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
     void resized() override;
 
     static constexpr float height = 30.0f;
-    static constexpr int soloWidth = 28, switchWidth = 24, nameLeft = 26, nameGap = 4;
 
 private:
+    struct Metrics
+    {
+        float height, edge, dot, dotGap, fontSize;
+        int soloWidth, switchWidth;
+    };
+    static constexpr Metrics barMetrics { height, 12.0f, 7.0f, 7.0f, type::button, 28, 24 };
+    // 22 px tall: the solo's whole 22 px hit area fits in the round end.
+    static constexpr Metrics chipMetrics { 22.0f, 8.0f, 6.0f, 5.0f, type::label, SoloButton::hitSize, 22 };
+    static constexpr int nameGap = 4;
+
+    const Metrics metrics;
     bool selected = false;
     SoloButton solo;
     std::unique_ptr<Switch> toggle;

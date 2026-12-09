@@ -24,7 +24,7 @@ file(GLOB_RECURSE MULBERRY_DSP_FRAME_SOURCES CONFIGURE_DEPENDS
     ${PROJECT_SOURCE_DIR}/src/dsp/*.cpp)
 file(GLOB_RECURSE MULBERRY_MACHINE_SOURCES CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/dsp/machines/*.cpp)
 
-foreach(machine clean rack bucket oilcan loop reel drum)
+foreach(machine clean rack bucket oilcan loop reel drum delta)
     file(GLOB_RECURSE machine_tests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/machines/${machine}/*.cpp)
     if(NOT machine_tests)
         continue()
@@ -40,6 +40,25 @@ foreach(machine clean rack bucket oilcan loop reel drum)
     target_compile_definitions(${target} PRIVATE MULBERRY_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     catch_discover_tests(${target} TEST_PREFIX "${machine}: ")
 endforeach()
+
+# Delta's independent Python reference against the C++ core, where Python 3 has NumPy (skipped otherwise).
+find_package(Python3 COMPONENTS Interpreter)
+if(TARGET MulberryTests_delta AND Python3_Interpreter_FOUND)
+    execute_process(COMMAND ${Python3_EXECUTABLE} -c "import numpy" RESULT_VARIABLE MULBERRY_NUMPY_MISSING
+                    OUTPUT_QUIET ERROR_QUIET)
+    if(MULBERRY_NUMPY_MISSING EQUAL 0)
+        set(reference_dir ${CMAKE_CURRENT_SOURCE_DIR}/machines/delta/validation)
+        add_test(NAME "delta: the machine core matches delta_reference.py"
+                 COMMAND ${CMAKE_COMMAND}
+                         -DTESTS=$<TARGET_FILE:MulberryTests_delta>
+                         -DPYTHON=${Python3_EXECUTABLE}
+                         -DSCRIPT=${reference_dir}/delta_reference.py
+                         -DDUMP_DIR=${CMAKE_CURRENT_BINARY_DIR}/delta_reference
+                         -P ${reference_dir}/run_reference.cmake)
+    else()
+        message(STATUS "Mulberry: NumPy not found, Delta's Python reference test is skipped")
+    endif()
+endif()
 
 # Drive stage tests: tests/drive/*.cpp, the stage alone (no JUCE).
 file(GLOB MULBERRY_DRIVE_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/drive/*.cpp)

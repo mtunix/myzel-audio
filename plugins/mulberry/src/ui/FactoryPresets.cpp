@@ -8,7 +8,7 @@ namespace mulberry::ui
 namespace
 {
     // Machine and mode indices (Machines.h).
-    constexpr int clean = 0, rack = 1, bucket = 2, oilCan = 3, loop = 4, reel = 5, drum = 6;
+    constexpr int clean = 0, rack = 1, bucket = 2, oilCan = 3, loop = 4, reel = 5, drum = 6, delta = 7;
     constexpr int dual = 1, pingPong = 2, pattern = 3;
 
     // Notes (NoteValues.h).
@@ -20,6 +20,7 @@ namespace
     constexpr float heads1 = 7.1f, heads123 = 92.9f, heads12 = 50.0f;
     constexpr float ips7 = 16.7f, ips15 = 50.0f, ips30 = 83.3f;
     constexpr float drum1 = 3.3f, drum24 = 56.7f, drum124 = 83.3f, drum134 = 90.0f, drumAll = 96.7f;
+    constexpr float mem64k = 12.5f, mem128k = 37.5f, mem256k = 62.5f, mem512k = 87.5f;
 
     constexpr FactoryPreset presets[] = {
         // Utility
@@ -38,6 +39,8 @@ namespace
           .paramA = chip1k, .paramB = 70.0f, .mix = 30.0f },
         { .name = "Drum Slap", .category = "Slapback", .machine = drum, .sync = false, .time = 480.0f, .feedback = 10.0f,
           .paramA = drum1, .paramB = 0.0f, .mix = 30.0f },
+        { .name = "Delta Slap", .category = "Slapback", .machine = delta, .sync = false, .time = 125.0f, .feedback = 10.0f,
+          .paramA = mem128k, .paramB = 0.0f, .mix = 30.0f },
 
         // Tape Echoes
         { .name = "Studio Reel", .category = "Tape Echoes", .note = n1_8D, .feedback = 38.0f, .paramA = ips30, .mix = 30.0f },
@@ -80,6 +83,8 @@ namespace
           .paramB = 50.0f, .noteRight = n1_4, .mix = 32.0f },
         { .name = "Glide Delay", .category = "Digital & Lo-Fi", .machine = clean, .sync = false, .time = 400.0f, .feedback = 50.0f,
           .paramA = 100.0f, .paramB = 0.0f, .mix = 35.0f },
+        { .name = "Grain Throw", .category = "Digital & Lo-Fi", .machine = delta, .note = n1_2, .feedback = 45.0f, .highCut = 8000.0f,
+          .paramA = mem64k, .paramB = 50.0f, .mix = 35.0f },
 
         // Rhythmic
         { .name = "Gallop", .category = "Rhythmic", .mode = pattern, .note = n1_2, .feedback = 25.0f, .paramA = ips15, .steps = 4,
@@ -102,6 +107,8 @@ namespace
           .stepLevels = { 100.0f, 40.0f, 70.0f, 40.0f, 90.0f, 40.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f } },
         { .name = "Drum Gallop", .category = "Rhythmic", .machine = drum, .mode = pingPong, .note = n1_2, .feedback = 35.0f,
           .paramA = drum134, .paramB = 20.0f, .mix = 30.0f },
+        { .name = "Crackle Ping", .category = "Rhythmic", .machine = delta, .mode = pingPong, .note = n1_8D, .feedback = 40.0f,
+          .paramA = mem128k, .paramB = 100.0f, .mix = 30.0f },
 
         // Dub & Runaway
         { .name = "Dub Loop", .category = "Dub & Runaway", .machine = loop, .note = n1_8D, .feedback = 92.0f, .drive = 2.9f,
@@ -116,6 +123,8 @@ namespace
           .paramB = 20.0f, .mix = 35.0f, .output = -3.0f },
         { .name = "Drum Runaway", .category = "Dub & Runaway", .machine = drum, .note = n1_2, .feedback = 104.0f, .lowCut = 150.0f,
           .highCut = 4500.0f, .paramA = drum124, .paramB = 60.0f, .mix = 38.0f },
+        { .name = "Delta Drone", .category = "Dub & Runaway", .machine = delta, .note = n1_4, .feedback = 106.0f, .lowCut = 150.0f,
+          .highCut = 4000.0f, .paramA = mem128k, .paramB = 30.0f, .mix = 38.0f },
 
         // Ambient & Diffuse
         { .name = "Smear Cloud", .category = "Ambient & Diffuse", .machine = oilCan, .sync = false, .time = 700.0f, .feedback = 65.0f,
@@ -130,6 +139,8 @@ namespace
           .diffuse = 55.0f, .paramA = chip8k, .paramB = 60.0f, .noteRight = n1_2, .mix = 40.0f, .crossFeed = 30.0f },
         { .name = "Drum Swell", .category = "Ambient & Diffuse", .machine = drum, .note = n1_1, .feedback = 75.0f, .highCut = 7000.0f,
           .paramA = drumAll, .paramB = 100.0f, .mix = 38.0f, .output = -2.0f },
+        { .name = "Codec Haze", .category = "Ambient & Diffuse", .machine = delta, .mode = dual, .note = n1_4D, .feedback = 58.0f,
+          .diffuse = 55.0f, .paramA = mem256k, .paramB = 20.0f, .noteRight = n1_2, .mix = 40.0f, .output = -1.5f, .crossFeed = 30.0f },
     };
 }
 

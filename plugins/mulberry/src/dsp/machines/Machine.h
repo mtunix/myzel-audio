@@ -20,7 +20,8 @@ using myzel::dsp::msToSamples;
 /**
     The delay memory of one engine slot, allocated once in prepare(). Whichever machine is live
     in the slot borrows it: audio and (for the moving media) the medium position written with each
-    sample, two lines each. Nothing allocates on the audio thread.
+    sample, two lines each; Delta keeps its bits in the same two arrays. Nothing allocates on the
+    audio thread.
 */
 struct SlotMemory
 {
@@ -29,15 +30,20 @@ struct SlotMemory
 
     static constexpr int positionChunk = 16;
 
+    // Delta's bit store per line: two reads of its largest memory (Groove) plus Feel at the clock
+    // cap; a float per bit in each array (machines/delta/NOTES.md). Independent of the host rate.
+    static constexpr int bitCapacity = 2 * 524288 + 70000;
+
     void allocate (double sampleRate)
     {
         // The rack converter runs its own clock (up to 48 kHz) in this memory too.
         capacity = (int) std::ceil (seconds * std::max (sampleRate, 48000.0));
         capacity = (capacity + positionChunk - 1) / positionChunk * positionChunk;
+        // `capacity` stays the audio machines' (Clean's longest reversed window follows it).
         for (auto& a : audio)
-            a.assign ((size_t) (capacity + guard), 0.0f);
+            a.assign ((size_t) std::max (capacity + guard, bitCapacity), 0.0f);
         for (auto& p : positionOffset)
-            p.assign ((size_t) capacity, 0.0f);
+            p.assign ((size_t) std::max (capacity, bitCapacity), 0.0f);
         for (auto& b : positionBase)
             b.assign ((size_t) (capacity / positionChunk), 0.0);
     }

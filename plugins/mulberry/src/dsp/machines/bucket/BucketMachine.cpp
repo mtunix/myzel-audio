@@ -27,35 +27,11 @@ void BucketMachine::setChip (int stages) noexcept
     chip = stages;
     filter = ModalFilter<modes>::butterworth (filterHz (stages));
 
-    // Low-frequency group delay of input and output filter together: the clock allows for it, so
-    // the echo lands on Time.
-    const auto f = 50.0;
-    const auto a = std::arg (filter.response (f) * filter.response (f));
-    const auto b = std::arg (filter.response (2.0 * f) * filter.response (2.0 * f));
-    filterDelay = -(b - a) / (2.0 * std::numbers::pi * f);
+    // The clock allows for the filters' delay, so the echo lands on Time.
+    filterDelay = filterPairDelay (filter);
 
     for (auto& line : lines)
         line.domain.setFilters (filter, filter);
-}
-
-double BucketMachine::imageExcess (const ModalFilter<modes>& filter, double clock) noexcept
-{
-    // Worst over the band of: (aliases into f through the input) x (images out of f through the hold and output).
-    const auto sincAt = [clock] (double hz) { const auto x = std::numbers::pi * hz / clock; return x > 1.0e-9 ? std::abs (std::sin (x) / x) : 1.0; };
-    double worstIn = 0.0, worstOut = 0.0;
-    for (double f = 10.0; f < 0.5 * clock; f += 0.5 * clock / 64.0)
-    {
-        double in = 0.0, out = 0.0;
-        for (int k = -8; k <= 8; ++k)
-        {
-            const auto g = std::abs (f + k * clock);
-            in += std::norm (filter.response (g));
-            out += std::norm (filter.response (g)) * sincAt (g) * sincAt (g);
-        }
-        worstIn = std::max (worstIn, in);
-        worstOut = std::max (worstOut, out);
-    }
-    return std::max (1.0, std::sqrt (worstIn * worstOut));
 }
 
 double BucketMachine::clockFor (double timeSeconds, int stages) const noexcept

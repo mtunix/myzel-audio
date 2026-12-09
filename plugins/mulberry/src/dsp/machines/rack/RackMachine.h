@@ -2,7 +2,9 @@
 
 #include "common/dsp/ClockedDomain.h"
 #include "common/dsp/Interpolators.h"
+#include "dsp/common/ClockedLoop.h"
 #include "dsp/common/Modulation.h"
+#include "dsp/common/OpAmpFrontEnd.h"
 #include "dsp/machines/Machine.h"
 
 namespace mulberry::dsp
@@ -64,13 +66,12 @@ private:
         float fade = 1.0f, fadeStep = 0.0f;
         int range = 0, holdCount = 0;
         float peak = 0.0f;
-        double previousIn = 0.0, previousResidual = 0.0;
+        OpAmpFrontEnd frontEnd;
         myzel::dsp::SineLfo lfo;
         WhiteNoise noise;
     };
 
     void setRate (double hz) noexcept;
-    float frontEnd (Line& line, float x) noexcept;
 
     uint32_t randomSeed;
     double fs = 48000.0;

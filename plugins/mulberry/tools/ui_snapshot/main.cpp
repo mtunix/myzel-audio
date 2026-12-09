@@ -121,6 +121,15 @@ void drumSwell (MulberryProcessor& p)
     setParam (p, params::paramB, 70.0f);
 }
 
+void deltaGrain (MulberryProcessor& p)
+{
+    machine (p, M::delta);
+    setParam (p, params::note, 16.0f);
+    setParam (p, params::feedback, 45.0f);
+    setParam (p, params::paramA, 12.5f);
+    setParam (p, params::paramB, 50.0f);
+}
+
 void runaway (MulberryProcessor& p)
 {
     setParam (p, params::feedback, 108.0f);
@@ -239,6 +248,7 @@ const std::vector<Scene> scenes {
               k->setHoverForSnapshot (true);
       },
       true },
+    { "32-delta-grain", deltaGrain, -14.0f, 1.0f, nullptr },
 
     // The studio view.
     { "20-studio-default", nullptr, -15.0f, 1.0f, nullptr, true, true },
@@ -268,6 +278,13 @@ const std::vector<Scene> scenes {
           machine (p, M::oilCan);
           setParam (p, params::drive, 5.0f);
           setParam (p, params::driveCircuit, 2.0f);   // Class A
+      },
+      -14.0f, 1.0f, nullptr, false, true },
+    { "33-studio-delta", [] (MulberryProcessor& p)
+      {
+          deltaGrain (p);
+          setParam (p, params::paramA, 37.5f);   // 128k
+          setParam (p, params::paramB, 0.0f);    // Syllabic, the longest read-outs
       },
       -14.0f, 1.0f, nullptr, false, true },
 };

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/dsp/ClockedDomain.h"
+#include "dsp/common/ClockedLoop.h"
 #include "dsp/common/Modulation.h"
 #include "dsp/machines/Machine.h"
 
@@ -61,15 +62,6 @@ public:
 
     /** Clock for a time on a chip (Hz), and the filters' delay it allows for. */
     double clockFor (double timeSeconds, int stages) const noexcept;
-
-    /**
-        When the clock runs low for the filters, a pass carries images back into the band: the
-        loop's gain, summed over the input's aliases and the output's images, can exceed 1 at a
-        frequency even with every filter below 1. The device's output is scaled down by that
-        excess, so a loop at 100 % still decays (long times on a short chip are a little quieter,
-        as well as dark and gritty).
-    */
-    static double imageExcess (const ModalFilter<modes>& filter, double clock) noexcept;
 
 private:
     struct Line

@@ -12,10 +12,11 @@ enum class Machine
     oilCan,
     loop,
     reel,
-    drum
+    drum,
+    delta
 };
 
-inline constexpr int numMachines = 7;
+inline constexpr int numMachines = 8;
 
 /** Routing modes. Never reorder: stored in state. */
 enum class Mode

@@ -52,6 +52,91 @@ inline double echoTimeMs (Machine m, double fs, float timeMs, float paramA = 0.5
     return (groupDelay (out.left, centre - window, centre + window, 1000.0, fs) - (double) settle) * 1000.0 / fs;
 }
 
+/**
+    Echo time from a noise burst instead of a click, in ms: 50 ms of seeded noise low-passed at
+    8 kHz (0.05 RMS), the delay from the cross spectrum's phase slope of input and first echo over
+    200 Hz - 3 kHz. For Delta: a codec starting from rest loses a lone click (PLAN.md, Deviations).
+*/
+inline double echoTimeBurstMs (Machine m, double fs, float timeMs, float paramA = 0.5f, float paramB = 0.5f)
+{
+    dsp::EchoChain chain;
+    chain.prepare (fs, 256);
+    auto s = machineAt (m, timeMs);
+    s.paramA = paramA;
+    s.paramB = paramB;
+    const auto expected = (size_t) std::lround ((double) timeMs * 0.001 * fs);
+    const auto settle = (size_t) (0.5 * fs);
+    const auto burst = (size_t) (0.05 * fs);
+    const auto margin = (size_t) (0.005 * fs);
+    const auto length = settle + expected + burst + 2 * margin + (size_t) (0.05 * fs);
+
+    // Butterworth low-pass (bilinear) on xorshift noise, scaled to 0.05 RMS.
+    std::vector<double> x (burst);
+    {
+        const auto k = std::tan (std::numbers::pi * 8000.0 / fs);
+        const auto norm = 1.0 / (1.0 + std::numbers::sqrt2 * k + k * k);
+        const auto b0 = k * k * norm, a1 = 2.0 * (k * k - 1.0) * norm, a2 = (1.0 - std::numbers::sqrt2 * k + k * k) * norm;
+        uint32_t state = 3u;
+        double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0, energy = 0.0;
+        for (auto& v : x)
+        {
+            state ^= state << 13; state ^= state >> 17; state ^= state << 5;
+            const auto w = (double) state / 4294967296.0 - 0.5;
+            v = b0 * (w + 2.0 * x1 + x2) - a1 * y1 - a2 * y2;
+            x2 = x1; x1 = w; y2 = y1; y1 = v;
+            energy += v * v;
+        }
+        const auto scale = 0.05 / std::sqrt (energy / (double) burst);
+        for (auto& v : x)
+            v *= scale;
+    }
+    auto in = Stereo::silence (length, fs);
+    for (size_t i = 0; i < burst; ++i)
+        in.left[settle + i] = in.right[settle + i] = (float) x[i];
+    const auto out = render (chain, s, in, length);
+
+    const auto window = burst + 2 * margin;
+    const auto spectrum = [&] (const std::vector<float>& v, size_t from, double hz)
+    {
+        const auto w = 2.0 * std::numbers::pi * hz / fs;
+        std::complex<double> acc {}, rot = std::polar (1.0, -w), ph { 1.0, 0.0 };
+        for (size_t i = 0; i < window; ++i)
+        {
+            acc += (double) v[from + i] * ph;
+            ph *= rot;
+            if ((i & 1023) == 1023)
+                ph /= std::abs (ph);
+        }
+        return acc;
+    };
+
+    // Least-squares slope of the unwrapped cross-spectrum phase against angular frequency (samples).
+    std::vector<double> omega, phase;
+    for (double hz = 200.0; hz <= 3000.0; hz += 25.0)
+    {
+        const auto cross = spectrum (out.left, settle - margin + expected, hz) * std::conj (spectrum (in.left, settle - margin, hz));
+        auto p = std::arg (cross);
+        if (! phase.empty())
+            p += 2.0 * std::numbers::pi * std::round ((phase.back() - p) / (2.0 * std::numbers::pi));
+        omega.push_back (2.0 * std::numbers::pi * hz / fs);
+        phase.push_back (p);
+    }
+    const auto count = (double) omega.size();
+    double mo = 0.0, mp = 0.0;
+    for (size_t i = 0; i < omega.size(); ++i)
+    {
+        mo += omega[i] / count;
+        mp += phase[i] / count;
+    }
+    double num = 0.0, den = 0.0;
+    for (size_t i = 0; i < omega.size(); ++i)
+    {
+        num += (omega[i] - mo) * (phase[i] - mp);
+        den += (omega[i] - mo) * (omega[i] - mo);
+    }
+    return ((double) expected - num / den) * 1000.0 / fs;
+}
+
 //==============================================================================
 struct RepeatLoss
 {
@@ -239,9 +324,9 @@ struct GlideResult
     double excessDb() const noexcept { return jumpDb - std::max (-60.0, steadyDb + 3.0); }
 };
 
-inline GlideResult glide (Machine m, double fs, float paramA = 0.5f, float paramB = 0.5f)
+inline GlideResult glide (Machine m, double fs, float paramA = 0.5f, float paramB = 0.5f, float feedback = 0.0f)
 {
-    auto s = machineAt (m, 300.0f);
+    auto s = machineAt (m, 300.0f, feedback);
     s.paramA = paramA;
     s.paramB = paramB;
     s.wobble = 0.0f;
@@ -584,7 +669,8 @@ inline RunawayResult runaway (Machine m, double fs, float paramA = 0.5f, float p
 
 //==============================================================================
 /** Trail energy per Time-long window after a noise burst: must fall strictly at Feedback <= 100 %. */
-inline std::vector<double> trailEnergies (dsp::EchoChain& chain, const dsp::ChainSettings& s, double fs, int windows)
+inline std::vector<double> trailEnergies (dsp::EchoChain& chain, const dsp::ChainSettings& s, double fs, int windows,
+                                          float burstLevel = 0.5f)
 {
     const auto period = (size_t) ((double) std::max (s.timeMs[0], s.timeMs[1]) * 0.001 * fs * 4.0);
     const auto burst = (size_t) (0.05 * fs);
@@ -592,7 +678,7 @@ inline std::vector<double> trailEnergies (dsp::EchoChain& chain, const dsp::Chai
     auto in = Stereo::silence (total, fs);
     const auto noise = pinkNoise (burst, 99);
     for (size_t i = 0; i < burst; ++i)
-        in.left[i] = in.right[i] = 0.5f * noise[i];
+        in.left[i] = in.right[i] = burstLevel * noise[i];
     const auto out = render (chain, s, in, total);
     std::vector<double> e;
     for (int w = 1; w <= windows; ++w)

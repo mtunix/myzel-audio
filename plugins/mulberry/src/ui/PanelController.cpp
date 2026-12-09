@@ -308,6 +308,8 @@ myzel::ui::Tip PanelController::machineTip (Machine m)
             case Machine::loop:   return "A tape loop with three playback heads; a Time change bends every echo on the tape.";
             case Machine::reel:   return "A studio tape deck. Time slides the head, so the tone stays the same.";
             case Machine::drum:   return "A magnetic drum with four heads spread across Time, for multi-tap rhythms.";
+            case Machine::delta:  return "A 1-bit codec, grainy at long times; loud highs break up. "
+                                         "Its clock follows Time, so the pitch glides.";
         }
         return "";
     };
@@ -353,6 +355,8 @@ myzel::ui::Tip PanelController::characterTip (Machine m, bool isParamB)
                                                   : "7.5 ips is darker and fatter, 30 ips brighter and cleaner.";
             case Machine::drum:   return isParamB ? "Every head feeds back, so the repeats pile up into a dense, swelling sustain."
                                                   : "Which of the four heads play. With Sync on, this picks a rhythm.";
+            case Machine::delta:  return isParamB ? "How the step follows the sound: syllabic breathes with the playing, instant crackles on every attack."
+                                                  : "Less memory clocks slower for the same Time: grainier, and loud highs break up sooner.";
         }
         return "";
     };

@@ -19,9 +19,11 @@ struct GateOptions
 {
     double timeToleranceSamples = -1.0;     // >= 0: first echo within this many samples (Clean)
     double timeTolerancePercent = 0.1;      // otherwise the mean echo time within this
+    bool burstEchoTime = false;             // the echo time from a noise burst, not a click (Delta: a codec from rest loses a click)
     double repeatLossToleranceDb = 0.2;
     double flutterTarget = -1.0;            // < 0: no target (report only)
     double flutterTolerance = 0.2;          // relative
+    double stillFlutterPercent = 1.0e-4;    // at Wobble 0 (Delta: the codec's grain reads as flutter)
     double glideCrestDb = -60.0;
     double trailRiseDb = 0.5;               // a window may rise this much over the first while the trail smears
     double maxPeak = 10.0;                  // +20 dBFS: the record stages at their nominal level (Deviations 30)
@@ -41,7 +43,8 @@ struct GateOptions
         for (const auto fs : { 44100.0, 48000.0, 96000.0, 192000.0 })                                         \
             for (const auto ms : { 80.0f, 375.0f, 1000.0f })                                                 \
             {                                                                                                \
-                const auto measured = mulberry::gates::echoTimeMs (machineValue, fs, ms, o.paramA, o.paramB); \
+                const auto measured = o.burstEchoTime ? mulberry::gates::echoTimeBurstMs (machineValue, fs, ms, o.paramA, o.paramB) \
+                                                      : mulberry::gates::echoTimeMs (machineValue, fs, ms, o.paramA, o.paramB); \
                 INFO (fs << " Hz, " << ms << " ms: measured " << measured << " ms");                          \
                 if (o.timeToleranceSamples >= 0.0)                                                           \
                     CHECK (std::abs (measured - ms) * fs * 0.001 <= o.timeToleranceSamples);                  \
@@ -111,7 +114,7 @@ struct GateOptions
         const auto o = optionsExpr;                                                                          \
         const auto still = mulberry::gates::flutterPercent (machineValue, 48000.0, 0.0f, o.paramA, o.paramB, 8.0); \
         INFO ("flutter at Wobble 0: " << still << " %");                                                     \
-        CHECK (still < 1.0e-4);                                                                              \
+        CHECK (still < o.stillFlutterPercent);                                                               \
         if (o.flutterTarget > 0.0)                                                                           \
         {                                                                                                    \
             const auto nominal = mulberry::gates::flutterPercent (machineValue, 48000.0, 0.5f, o.paramA, o.paramB); \

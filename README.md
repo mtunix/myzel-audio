@@ -30,8 +30,8 @@ Cubase and Logic Pro.
   shimmering halos, swells and endless clouds. [Manual](plugins/cerulean/docs/MANUAL.md)
 - **[Umber Saturator](plugins/umber)**: five analog circuits (tape, console, class A, valve,
   fuzz), each solved sample by sample. [Manual](plugins/umber/docs/MANUAL.md)
-- **[Mulberry Delay](plugins/mulberry)**: seven delay machines modelled from their medium, from
-  a bucket-brigade chip and an oil-can drum to a tape loop and a studio deck.
+- **[Mulberry Delay](plugins/mulberry)**: eight delay machines modelled from their medium, from
+  a bucket-brigade chip and a 1-bit codec to an oil-can drum, a tape loop and a studio deck.
   [Manual](plugins/mulberry/docs/MANUAL.md)
 - **[Halite De-Esser](plugins/halite)**: measures each ess against the voice around it, so a
   whisper and a belt get the same treatment, with an optional band for a harsh upper-mid edge.

@@ -42,7 +42,7 @@ namespace studio
         return { c.getX() + 8.0f, c.getY() + cardTitleHeight + 2.0f + (float) row * paramRowPitch, c.getWidth() - 16.0f, rowHeight };
     }
 
-    inline constexpr float listRowHeight = 30.0f, machineRowHeight = 28.0f;   // seven machines fill their card
+    inline constexpr float listRowHeight = 30.0f, machineRowHeight = 24.0f;   // eight machines fill their card
     /** The row at a slot of machineOrder (MachineInfo.h). */
     inline R machineRow (int slot)
     {

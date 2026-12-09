@@ -6,7 +6,8 @@ NE570-style compander. The chip is sampled at its own clock through the shared c
 
 | File | Contents |
 |---|---|
-| `BucketMachine.{h,cpp}` | clock, chip, transfer, losses, compander, image normalisation |
+| `BucketMachine.{h,cpp}` | clock, chip, transfer, losses, compander |
+| `src/dsp/common/ClockedLoop.h` | the filter pair's delay and the image normalisation (shared with Rack and Delta) |
 | `common/dsp/ClockedDomain.h` | Holters–Parker combined filter/device model (shared with Rack and Inkcap's Bits) |
 | `tests/machines/bucket/` | gates, the Python reference case, the 64x brute force, chip and compander checks |
 | `tests/machines/bucket/validation/hp_reference.py` | an independent Holters–Parker implementation |

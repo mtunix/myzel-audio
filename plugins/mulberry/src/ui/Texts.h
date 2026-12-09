@@ -22,7 +22,7 @@ namespace mulberry::ui::tips
     inline constexpr auto mechanical     = "A moving medium holds the sound. Time bends the pitch with inertia; Wobble comes from the mechanics.";
     inline constexpr auto electronicTag  = "Electronic machine";
     inline constexpr auto mechanicalTag  = "Mechanical machine";
-    inline constexpr auto driveCircuits  = "Each machine has its own circuit: a console on Clean, Rack and Reel, a transistor stage "
+    inline constexpr auto driveCircuits  = "Each machine has its own circuit: a console on Clean, Rack, Delta and Reel, a transistor stage "
                                            "on Bucket and Loop, a valve on Oil Can and Drum.";
     inline constexpr auto circuit        = "What Drive saturates.";
     inline constexpr auto dualMode       = "Dual mode";

@@ -62,10 +62,12 @@ inline constexpr std::array<MachineInfo, numMachines> machineInfos { {
       character::stepCentre (1, 3), 0.5f },                       // 15 ips, nominal bias
     { Machine::drum,   "Drum",    "drum",   "Magnetic drum", "HEADS",   "SWELL",    15, 0,  5.0f, MachineKind::mechanical,
       character::stepCentre (3, 15), 0.0f },                      // head 4 alone, no swell
+    { Machine::delta,  "Delta",   "delta",  "1-bit codec",   "MEMORY",  "ADAPT",     4, 0,  3.0f, MachineKind::electronic,
+      character::stepCentre (2, 4), 0.5f },                       // 256k bits, both step generators at half
 } };
 
 /** The machines in panel and list order: the electronic machines, then the mechanical ones. */
-inline constexpr std::array<Machine, numMachines> machineOrder { Machine::clean, Machine::rack, Machine::bucket,
+inline constexpr std::array<Machine, numMachines> machineOrder { Machine::clean, Machine::rack, Machine::bucket, Machine::delta,
                                                                  Machine::oilCan, Machine::drum, Machine::loop, Machine::reel };
 
 namespace detail
@@ -87,8 +89,8 @@ namespace detail
     }
 }
 
-// The panel's top row holds the electronic machines, three keys wide (src/ui/DESIGN.md).
-static_assert (detail::countElectronic() == 3, "the panel's top row has three keys: exactly three electronic machines");
+// The panel's top row holds the electronic machines, four keys wide (src/ui/DESIGN.md).
+static_assert (detail::countElectronic() == 4, "the panel's top row has four keys: exactly four electronic machines");
 static_assert (detail::electronicFirst(), "machineOrder lists every electronic machine before every mechanical one");
 
 inline const MachineInfo& info (Machine m) noexcept
@@ -142,6 +144,12 @@ namespace character
                                                                  "2+4", "1+4", "1+2+3", "2+3+4", "1+2+4", "1+3+4", "1+2+3+4" };
     inline int drumHeadMask (float a) noexcept { return drumHeadMasks[(size_t) step (a, 15)]; }
     inline float swell (float b) noexcept { return clamp01 (b); }
+
+    // Delta: the bit memory, and the step adaptation from syllabic (CVSD, 0) to instant (Jayant, 1).
+    inline constexpr std::array<const char*, 4> memoryNames { "64k", "128k", "256k", "512k" };
+    inline int memoryBits (float a) noexcept { return 65536 << step (a, 4); }
+    // The read-out's Syllabic and Instant are exactly the two codecs (ADAPT glides, so the snap is smooth).
+    inline float adapt (float b) noexcept { return b < 0.005f ? 0.0f : (b > 0.995f ? 1.0f : clamp01 (b)); }
 }
 
 /**

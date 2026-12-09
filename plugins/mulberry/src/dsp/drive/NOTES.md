@@ -22,9 +22,9 @@ x ─┬────────────────────────
                       └──────────────── delay 39 ──────────────────────────(+)─► DC block 5 Hz ─► s
 ```
 
-- **Circuit per machine** (`circuitFor`): Desk for Clean, Rack and Reel; Class A for Bucket and
-  Loop; Valve for Oil Can and Drum. The **Circuit** parameter (`driveCircuit`, issue #40)
-  overrides it: By machine (choice 0, `ChainSettings::driveCircuit` −1) keeps `circuitFor`,
+- **Circuit per machine** (`circuitFor`): Desk for Clean, Rack, Delta and Reel; Class A for
+  Bucket and Loop; Valve for Oil Can and Drum. The **Circuit** parameter (`driveCircuit`, issue
+  #40) overrides it: By machine (choice 0, `ChainSettings::driveCircuit` −1) keeps `circuitFor`,
   Desk, Class A and Valve (choices 1–3, `params::driveCircuitSetting`) pick that `Circuit`.
   `circuitInUse` resolves the two for the chain and the UI alike, `circuitLabel` gives the names
   users see; there is no other machine → circuit table. `DriveStage::process` takes the circuit

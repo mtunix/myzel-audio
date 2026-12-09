@@ -102,6 +102,7 @@ namespace
                     stepped ({ "1", "", "", "4", "", "", "", "", "", "", "", "", "", "", "ALL" });
                     std::erase_if (s.marks, [] (const auto& mark) { return mark.text.isEmpty(); });
                     break;
+                case Machine::delta:  stepped ({ "64K", "128K", "256K", "512K" }); break;
             }
         }
         else
@@ -115,6 +116,7 @@ namespace
                 case Machine::loop:   ends ("NEW", "WORN"); break;
                 case Machine::reel:   s.centreDetent = true; s.marks = { { 0.0f, "UNDER", true }, { 0.5f, "NOM", false }, { 1.0f, "OVER", true } }; break;
                 case Machine::drum:   ends ("OFF", "FULL"); break;
+                case Machine::delta:  ends ("SYL", "INST"); break;
             }
         }
         return s;
@@ -298,7 +300,7 @@ void MainPanel::buildControls()
     paramBScale.setKnobCentre (layout::paramBCentre(), layout::smallKnobDiameter);
     modeAmountScale.setKnobCentre (layout::modeAmountCentre(), layout::smallKnobDiameter);
 
-    // Machine keys in panel order (3 over 4); each stays indexed by its Machine value. The
+    // Machine keys in panel order (4 over 4); each stays indexed by its Machine value. The
     // controller sets the machine, since a key also sets A and B to the machine's defaults.
     for (int slot = 0; slot < numMachines; ++slot)
     {

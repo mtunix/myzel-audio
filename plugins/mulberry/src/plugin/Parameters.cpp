@@ -151,6 +151,8 @@ juce::String characterText (Machine m, bool isParamB, float percent)
                 return pct;
             case Machine::loop:   return c::headNames[(size_t) c::step (x, 7)];
             case Machine::drum:   return c::drumHeadNames[(size_t) c::step (x, 15)];
+            // No unit: "512k bits" does not fit beside MEMORY in a studio card's row.
+            case Machine::delta:  return c::memoryNames[(size_t) c::step (x, 4)];
             case Machine::reel:
             {
                 const auto ips = c::speedIps (x);
@@ -188,6 +190,14 @@ juce::String characterText (Machine m, bool isParamB, float percent)
         case Machine::drum:
             if (x < 0.02f) return "Off";
             return pct;
+        case Machine::delta:
+        {
+            // Syllabic and Instant are where the DSP snaps to exactly one step generator.
+            const auto a = c::adapt (x);
+            if (a <= 0.0f) return "Syllabic";
+            if (a >= 1.0f) return "Instant";
+            return String (jlimit (1, 99, roundToInt (percent))) + " %";
+        }
         case Machine::reel:
         {
             const auto b = c::bias (x);

@@ -6,7 +6,9 @@ converted again, so the grain builds down the trail.
 
 | File | Contents |
 |---|---|
-| `RackMachine.{h,cpp}` | front end, clock, converter, memory, crossfaded Time jumps |
+| `RackMachine.{h,cpp}` | clock, converter, memory, crossfaded Time jumps |
+| `src/dsp/common/OpAmpFrontEnd.h` | the op-amp front end (shared with Delta) |
+| `src/dsp/common/ClockedLoop.h` | the filter pair's delay and the image normalisation (shared with Bucket and Delta) |
 | `common/dsp/ClockedDomain.h` | the filters and the clocked sampling (shared with Bucket, validated there) |
 | `tests/machines/rack/` | gates, gain ranging, grain down the trail |
 

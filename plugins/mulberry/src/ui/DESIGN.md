@@ -44,7 +44,7 @@ Three columns separated by vertical grooves at x 468 and 792 (y 80–512).
 | Area | Contents |
 |---|---|
 | Left, x 20–456 | 4 × 2 knobs of Ø64, columns at 66 / 178 / 290 / 402, rows at y 188 and 400. Top row: the loop (Feedback, Drive, Wobble, Diffuse). Bottom row: its colour (Low Cut, High Cut, Param A, Param B). CLEAR (64 × 26) under Feedback at (34, 258), in its own well (5 around it). A horizontal groove at y 296 between the rows |
-| Centre, x 476–784 | Time, Ø160 hero at (630, 170); SYNC / TAP / HOLD keys (72 × 32, gap 12) at y 306 in one well; the seven machine keys from y 384 under a MACHINE legend, two rows 292 px wide (gap 8, 44 high): Clean, Rack, Bucket (92 px) over Oil Can, Drum, Loop, Reel (67 px) |
+| Centre, x 476–784 | Time, Ø160 hero at (630, 170); SYNC / TAP / HOLD keys (72 × 32, gap 12) at y 306 in one well; the eight machine keys from y 384 under a MACHINE legend, 4 over 4, 67 × 44 (gap 8, rows 292 px wide): Clean, Rack, Bucket, Delta over Oil Can, Drum, Loop, Reel |
 | Right, x 800–1068 | The echo map (808, 76, 256 × 156); Mode and Ⓜ knobs (Ø64) at (874, 296) and (998, 296); Mix and Output at y 418; DUCK and WET keys (58 × 48, Cerulean's keys) at y 496 under them, their wells 16 below the legends' centre (Cerulean's gap) and ending at y 552, 28 above the deck, beside the ADVANCED tab |
 
 DUCK and WET place lamp and label as Cerulean's 58 × 48 keys do (its `DESIGN.md`): the lamp
@@ -69,13 +69,16 @@ of the padlock's hit area, the MIX and OUTPUT legends, WET and both wells at eve
 **The 4 × 2 grid (PLAN.md "Open" 1), decided:** kept. Diffuse stays on the panel, since it is a
 sound control people ride. At the first draft's 100 px column pitch the end labels of
 neighbours met ("WORNOFF"); the left column grew to 112 px pitch by narrowing the centre
-(machine keys 96 → 92 px) and the hero to Ø160, and end labels were kept short (Oil Can's
-Brushes reads 1 … 5, Oil NEW … OLD).
+(machine keys 96 → 92 px; the bottom row 67 px since the Drum, every key since Delta) and the hero to Ø160, and end labels
+were kept short (Oil Can's Brushes reads 1 … 5, Oil NEW … OLD, Delta's Adapt SYL … INST).
 
-**Seven machine keys** (the Drum, M5): the electronic machines in the top row, the mechanical
-ones (moving media) below, in `machineOrder` (`MachineInfo.h`, each with its `kind`); each key
-stays indexed by its Machine value. Both rows keep the block's 292 px, so the well is unchanged;
-at 67 px the bottom keys still fit OIL CAN.
+**Eight machine keys, 4 × 2 at one width** (Delta, issue #34, 2026-12-09): the electronic
+machines in the top row, the mechanical ones (moving media) below, in `machineOrder`
+(`MachineInfo.h`, each with its `kind`; its `static_assert` keeps four of each kind, and
+`layout::machineTopRowKeys` is 4); each key stays indexed by its Machine value. Every key is
+67 px, as the bottom row was with the Drum (3 over 4, the top row 92 px), so the block keeps its
+292 px and the well is unchanged; no empty slot, no extra legends or wells (the owner's decision
+on the issue). OIL CAN and BUCKET, the longest legends, fit at 67 px at 75, 100 and 200 %.
 
 **CLEAR under Feedback** (issue #32, decided 2026-12-09 from rendered mocks): Clear is what you
 reach for when Feedback has run away, so its key sits right under the knob, centred on its
@@ -120,13 +123,17 @@ Mulberry's additions:
 
 - **Controls that change meaning** re-bind or re-style and crossfade their printed scale
   (`KnobScale`, sized per knob):
-  - Param A / B relabel per machine (GLIDE / REVERSE, BITS / RATE, CHIP / COMPANDER, BRUSHES /
-    OIL, HEADS / SWELL, HEADS / WEAR, SPEED / BIAS) and keep their values when the machine
-    changes, except from the editor's machine keys (below). Stepped A's (Bits 9, Chip 4, Drum's
-    Heads 15, Loop's Heads 7, Speed 3) step one position per wheel notch or arrow; dragging stays
-    continuous. Drum's Heads prints 1, 4 and ALL (head 1, the last single head, all four). Reel's
-    Bias has a centre detent. Clean's Reverse is continuous, without one: it prints OFF and FULL,
-    as Compander and Swell do, and reads Off, nn % or Reverse.
+  - Param A / B relabel per machine (GLIDE / REVERSE, BITS / RATE, CHIP / COMPANDER, MEMORY /
+    ADAPT, BRUSHES / OIL, HEADS / SWELL, HEADS / WEAR, SPEED / BIAS) and keep their values when
+    the machine changes, except from the editor's machine keys (below). Stepped A's (Bits 9, Chip
+    4, Memory 4, Drum's Heads 15, Loop's Heads 7, Speed 3) step one position per wheel notch or
+    arrow; dragging stays continuous. Drum's Heads prints 1, 4 and ALL (head 1, the last single
+    head, all four); Delta's Memory all four sizes (64K … 512K), its read-out without a unit
+    ("128k": "128k bits" does not fit beside MEMORY in a studio row). Reel's Bias has a centre
+    detent. Clean's Reverse is continuous, without one: it prints OFF and FULL, as Compander and
+    Swell do, and reads Off, nn % or Reverse. Delta's Adapt prints SYL and INST and reads
+    Syllabic, nn % or Instant (the ends snap at 0.5 % and 99.5 %, where the DSP runs one step
+    generator alone).
   - **Double-click and Delete** return A and B to the starting point of the machine in use
     (`MachineInfo::defaultA` / `defaultB`, the values its key sets), not to the parameter's
     default (50 %, which on Clean is half reversed), in both views. The views give the kit's
@@ -239,7 +246,7 @@ parameters in both.
 
 | Area | Contents |
 |---|---|
-| Machine card (12, 62, 184 × 228) | the seven machines with taglines, numbered and ordered as on the panel, rows at a 28 px pitch (keyboard: Up/Down) |
+| Machine card (12, 62, 184 × 228) | the eight machines with taglines, numbered and ordered as on the panel, rows at a 24 px pitch (keyboard: Up/Down) |
 | Mode card (12, 302, 184 × 266) | the four modes; TRAILS switch; HOLD LATCH / PRESS |
 | Echo card (208, 62, 640 × 228) | Time and Right as headline values (typed: "375 ms", "0.25 s", "1/8D"); SYNC, TAP chips; HOLD block; the echo graph, flat, with draggable Pattern steps |
 | Five cards (208…, 302, 118 × 266) | LOOP (CLEAR in the title): Feedback, Drive, Wobble, Rate, Shape · MACHINE: A, B, Diffuse, Low Cut, High Cut · STEREO: Width, Cross-feed, Pan (Step Pan), Steps · TIME: Groove, Feel, Noise, Circuit (four steps), Tempo · DUCK (switch in the title): Amount, Thresh, Release |
@@ -255,6 +262,14 @@ set every frame from the controller's `circuitIdle` and `circuitByMachine`. Scre
 "Valve (by machine)" on By machine. Typed entry takes a choice's name in any case, spaces
 optional ("valve", "classa", "by machine", "machine"), and refuses anything else; on By machine
 the printed circuit committed unchanged (the field opens on it) keeps By machine.
+
+**The machine list at 24 px** (Delta, 2026-12-09): eight rows at the Drum's 28 px pitch need
+256 px under the title, 28 more than the card has (30 + 2 + 7 × 28 filled it exactly). The rows
+went to a 24 px pitch (18 / 48 at 75 / 200 %), rows 22 high, which keeps the
+studio grid: the card stays level with the Echo card and the Mode card with the five parameter
+cards. The alternative, the Machine card 28 px taller and the Mode card 28 px shorter (it has
+about 40 px to spare under Hold), keeps the rows but moves the left column off the grid; not
+taken, open for the owner.
 
 Step Pan is labelled PAN in the studio: STEP PAN does not fit beside its longest value
 (Alternate) in a card's 102 px row, and the label would be cut short. Its tooltip names it in full.
@@ -277,14 +292,16 @@ Shared keys (`common/plugin/UiState.h`: scale, view) plus `advancedOpen` (`UiSta
 
 ## Snapshot tool
 
-`MulberryUiSnapshot <dir>` renders the scenes into `docs/screenshots/` (panel 01–19 and 31, studio
-20–30; 11 is Clean's Reverse at 75 %, spikes and swells, 15 Clean forward on a free time; 16 and
-29 are the Drum with Swell, 17 and 18 Duck's strip at 9 dB of reduction, at 100 %
+`MulberryUiSnapshot <dir>` renders the scenes into `docs/screenshots/` (panel 01–19, 31 and 32,
+studio 20–30 and 33; 11 is Clean's Reverse at 75 %, spikes and swells, 15 Clean forward on a free
+time; 16 and 29 are the Drum with Swell, 32 Delta on 64k at 1/2, 33 Delta on 128k at Syllabic
+(the longest A and B read-outs in the studio's row), 17 and 18 Duck's strip at 9 dB of reduction, at 100 %
 with @2x and at 75 %; 07 and 09 show Circuit dimmed at Drive 0, 19 Oil Can at Drive 5 on By
 machine (Valve, the value dimmed), 28 the studio's Circuit on By machine (Desk, the value
 dimmed), 30 on Class A, 31 a deck knob's value bubble, X-Feed hovered in Dual, with @2x); `--selftest` runs the
 interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
-detent, machine keys and legends, machine changes that set A and B (every pair, both views,
+detent, machine keys and legends (every key 67 px, Delta in the top row, its Memory a 4-step
+switch reading its size; every studio row inside the Machine card), machine changes that set A and B (every pair, both views,
 undo, the machine in use, automation, presets, A/B), double-click and Delete on A and B back to
 the machine's starting point (every machine, both views, after automation, a preset and undo;
 one gesture and one undo step each; Delete on a stepped studio A not snapped), the echo map's
@@ -329,5 +346,5 @@ and choices patterns.
 | `AdvancedDrawer.{h,cpp}` | the Advanced deck and its tab |
 | `StudioPanel.{h,cpp}` | the studio view and its echo graph |
 | `MulberryEditor.{h,cpp}`, `Header.{h,cpp}` | the editor and its header configuration |
-| `FactoryPresets.{h,cpp}` | the 47 factory presets |
+| `FactoryPresets.{h,cpp}` | the 52 factory presets |
 | `UiState.h` | Mulberry's UI state keys |

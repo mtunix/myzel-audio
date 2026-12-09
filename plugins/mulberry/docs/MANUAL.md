@@ -1,8 +1,8 @@
 # Mulberry Delay manual
 
-Mulberry is an echo with seven machines inside. A machine is the kind of delay device being
-modelled: an ideal digital memory, an early rack unit, a bucket-brigade chip, an oil-can drum, a
-magnetic drum, a tape loop and a studio tape deck. Each one is built from how it works, so each
+Mulberry is an echo with eight machines inside. A machine is the kind of delay device being
+modelled: an ideal digital memory, an early rack unit, a bucket-brigade chip, a 1-bit delta codec,
+an oil-can drum, a magnetic drum, a tape loop and a studio tape deck. Each one is built from how it works, so each
 one repeats, darkens, wobbles, changes time and runs away in its own way. Nothing clicks while
 you move a control, and when you change machine or preset the old echoes ring out.
 
@@ -14,7 +14,7 @@ To install it, use the Myzel Audio installer for your system: [Installing](../..
 
 1. Insert Mulberry on a track (mono or stereo in; the output is stereo, or mono on a mono
    track).
-2. Pick a **machine** with the seven keys in the middle: the electronic ones on top, the
+2. Pick a **machine** with the eight keys in the middle: the electronic ones on top, the
    mechanical ones (spinning and running media) below.
 3. Set **Time**. With **SYNC** lit (the default) the big knob picks a note value at the host's
    tempo; turn SYNC off for milliseconds, or tap **TAP** twice or more in time.
@@ -29,7 +29,7 @@ On a send/return bus, press **WET**: Mulberry then outputs only the echoes, what
 
 The machines come in two kinds, and the keys show them in two rows:
 
-- **Electronic** (Clean, Rack, Bucket; the top row): a circuit holds the sound and nothing
+- **Electronic** (Clean, Rack, Bucket, Delta; the top row): a circuit holds the sound and nothing
   moves. A Time change moves a clock or a read position, and Wobble is a regular modulation.
 - **Mechanical** (Oil Can, Drum, Loop, Reel; the bottom row): a moving medium holds the sound.
   A Time change bends the pitch with inertia (the medium changes speed, or on the Reel the head
@@ -40,6 +40,7 @@ The machines come in two kinds, and the keys show them in two rows:
 | **Clean** | Electronic | Ideal memory: every repeat exact | **Glide**: Time changes crossfade (left) … glide like tape (right) | **Reverse**: Off … full. Each echo plays backwards; part way, the echo and its reverse play together | crossfades or glides, by Glide |
 | **Rack** | Electronic | An early rack digital delay: a gain-ranging converter at the unit's own clock | **Bits**: 8 … 16 bits of grain | **Rate**: the unit's clock, set as its bandwidth: how much top end the echoes keep (6 … 20 kHz) | no pitch glide: the old and new echo crossfade |
 | **Bucket** | Electronic | A bucket-brigade chip with its filters and compander | **Chip**: 1024, 2048, 4096 or 8192 stages. Long times on a short chip clock low: darker, grittier | **Compander**: the chip's noise reduction, off … full. Full breathes and pumps a little, as the real ones do | the clock moves: a pitch glide |
+| **Delta** | Electronic | A 1-bit delta codec around a memory of bits, like the early "ADM" rack delays | **Memory**: 64k, 128k, 256k or 512k bits. Less memory clocks slower for the same Time: grainier, and loud highs break up sooner | **Adapt**: syllabic … instant. Syllabic follows the level, so the grain breathes with the playing; instant follows every bit, so attacks crackle | the clock moves: a pitch glide |
 | **Oil Can** | Mechanical | An electrostatic drum spinning in oil | **Brushes**: one pickup (1) … a smeared cluster of five (5) | **Oil**: new … old: softer, leakier, more belt slip | the belt slips the drum to speed |
 | **Drum** | Mechanical | A magnetic drum with four playback heads, at a quarter, half, three quarters and all of Time | **Heads**: which heads play, from one (1, 2, 3, 4) to all four (ALL), 15 combinations | **Swell**: off … full. Off: the playing heads feed the echoes back. Full: all four do, so the repeats pile up into a dense, swelling sustain | the heavy drum slowly changes speed: every echo bends |
 | **Loop** | Mechanical | A tape loop with three playback heads | **Heads**: which heads play (1, 2, 3, 1·2, 2·3, 1·3, 1·2·3) at Time, 2× and 3× Time | **Wear**: new … worn tape: dropouts, ghosts of old passes, more wow | the motor changes speed: every echo bends |
@@ -48,8 +49,8 @@ The machines come in two kinds, and the keys show them in two rows:
 Choosing a machine with its key (or in the studio's list) also sets **A** and **B** to that
 machine's starting point, so a setting that was mild on one machine never lands as the extreme
 of the next: Clean Glide halfway and no reverse, Rack 16 bits at 11 kHz, Bucket 8192 stages without
-the compander, Oil Can one pickup and Oil halfway, Drum head 4 alone without swell, Loop head 1
-on new tape, Reel 15 ips at nominal bias. One undo brings back the old machine with its A and B.
+the compander, Delta 256k bits with Adapt halfway, Oil Can one pickup and Oil halfway, Drum head 4
+alone without swell, Loop head 1 on new tape, Reel 15 ips at nominal bias. One undo brings back the old machine with its A and B.
 Automation, a preset or A/B switch the machine alone: A and B stay where they are (a preset's or
 slot's own).
 
@@ -63,6 +64,19 @@ and a loop over whole stretches plays on without a break. Without SYNC, or with 
 stopped, they run from when the machine started. A Time change takes effect at the next
 stretch, so a reversed note never jumps. B's read-out shows Off at the very bottom and Reverse
 at the very top, and those ends are exactly forward and exactly reversed.
+
+**Delta** stores the sound as one bit per clock tick: each bit says only "up" or "down", and the
+step it moves by adapts to the sound. Its faults depend on how fast the sound moves rather than
+how loud it is: loud highs and sharp attacks can't be followed (slope overload) and come back
+softened and gritty, and the grain rises and falls with your playing. Every repeat is coded again,
+so the grain builds down the trail. The clock is the memory divided by Time, so long times on a
+small memory get grainy fast (64k at 4 s breaks up completely), and a Time change bends the
+pitch. Short times reach the clock's top (below 33 ms on 64k, 66 ms on 128k, 131 ms on 256k and
+262 ms on 512k): there a Time change moves where the echo is read, with a 10 ms crossfade
+instead of a bend. A Memory change neither glides nor jumps: the echo stays at Time. Above 100 % the
+runaway settles into a soft, triangle-like drone. **Adapt**'s read-out shows Syllabic at the very
+bottom and Instant at the very top, and those ends are exactly the two codecs. At Noise 0 silence
+stays silent; Noise brings up the codec's idle hiss.
 
 With SYNC, the Drum's heads fall on the note's subdivisions: at Time 1/2 they play eighth notes,
 so Heads picks a rhythm (1+3+4 gallops). Its tone darkens as Time gets longer: the drum turns
@@ -78,7 +92,7 @@ Hover over a control for a short description of what it does. Those of A, B, Ⓜ
 the machine and the mode.
 
 Keys that switch something on and off (SYNC, HOLD, DUCK, WET, and Trails in the Advanced deck)
-have a round lamp that lights while on. The machine keys, which pick one of seven, and
+have a round lamp that lights while on. The machine keys, which pick one of eight, and
 TAP and CLEAR, which do something when pressed, have a bar lamp instead.
 
 ### Time (centre)
@@ -108,7 +122,7 @@ the Advanced deck makes the key momentary (held while you press it).
 | Control | What it does |
 |---|---|
 | **Feedback** (0 – 120 %) | How many repeats you hear. Up to 100 % every trail fades out. Above 100 %, on the hatched **RUN** zone, the echoes keep growing until the machine distorts and holds them there: tape squashes, the bucket chip grits up, the rack converter clips. Pull it back below 100 % and they die away |
-| **Drive** (0 – 10) | Saturates the echoes before the machine records them, in a circuit that suits the machine: a console on Clean, Rack and Reel, a transistor stage on Bucket and Loop, a valve on Oil Can and Drum. Choose another circuit with **Circuit** in the Advanced deck. 0 (the default) leaves them clean, 10 drives them hard. The level is made up so the echoes keep about the same loudness on most material; quiet echoes come up as Drive goes up, and hits come back a little louder at high Drive than steady sounds. Drive works before the loop, so the repeats themselves don't get dirtier with it, and a runaway sounds the same at any Drive |
+| **Drive** (0 – 10) | Saturates the echoes before the machine records them, in a circuit that suits the machine: a console on Clean, Rack, Delta and Reel, a transistor stage on Bucket and Loop, a valve on Oil Can and Drum. Choose another circuit with **Circuit** in the Advanced deck. 0 (the default) leaves them clean, 10 drives them hard. The level is made up so the echoes keep about the same loudness on most material; quiet echoes come up as Drive goes up, and hits come back a little louder at high Drive than steady sounds. Drive works before the loop, so the repeats themselves don't get dirtier with it, and a runaway sounds the same at any Drive |
 | **Wobble** | The machine's instability. 0 is perfect, the middle (it sticks there) is the machine's spec, the top is worn out |
 | **Diffuse** | A smear inside the loop: each repeat blurs more than the last, until the trail is a wash. It never moves the echo time |
 
@@ -223,13 +237,13 @@ any time.
 | Gesture | Does |
 |---|---|
 | Drag | Up or right raises the value; Shift for fine control |
-| Click the value, or Return | Type a value: `375 ms`, `0.25 s`, `1/8D`, `reverse`, `12 bits`, `4096`, `1+3`, `15 ips`, `-6 dB`, `valve`, `by machine` |
+| Click the value, or Return | Type a value: `375 ms`, `0.25 s`, `1/8D`, `reverse`, `12 bits`, `4096`, `128k`, `syllabic`, `1+3`, `15 ips`, `-6 dB`, `valve`, `by machine` |
 | Double-click, or Delete | Back to the default; A and B back to the machine's starting point |
 | Wheel, arrow keys | Small steps (one position on stepped controls) |
 
 ## Presets
 
-47 factory presets in eight categories: Utility, Slapback, Tape Echoes, Analog, Digital &
+52 factory presets in eight categories: Utility, Slapback, Tape Echoes, Analog, Digital &
 Lo-Fi, Rhythmic, Dub & Runaway, Ambient & Diffuse. Every machine and every mode is in several
 of them. The Dub & Runaway presets above 100 % Feedback are silent until you play into them;
 then they take off. Your own presets are saved as files in your user preset folder.
@@ -256,9 +270,10 @@ not saved in presets, A/B slots or the undo history, and a session never opens w
 ## CPU
 
 Mulberry runs at your project's sample rate with zero latency. One instance at 48 kHz, stereo,
-Single mode, uses about 1 % (Rack) to 4 % (Loop, Drum) of one core; Pattern mode with 16 steps adds
-up to about 1.5 % (2 % on Clean with Reverse part way); Drive above 0 adds about 1 %. The Drive circuit and the
-saturating stages of Clean, Oil Can, Drum, Loop and Reel run oversampled (8×), so they add no
-audible aliasing; Bucket and Rack alias as the real devices
-did, at their own clocks. While an old machine rings out after a change, both run; when
+Single mode, uses about 1 % (Rack) to 4 % (Loop, Drum) of one core; Delta, whose clock runs
+faster at shorter times, about 2.2 % at 1/8D and up to 3.8 % at times short enough for its clock
+to reach the top (above). Pattern mode with 16 steps adds up to about 1.5 % (2 % on Clean with
+Reverse part way, 1.6 % on Delta); Drive above 0 adds about 1 %. The Drive circuit and the saturating stages of
+Clean, Oil Can, Drum, Loop and Reel run oversampled (8×), so they add no audible aliasing; Bucket,
+Rack and Delta alias as the real devices did, at their own clocks. While an old machine rings out after a change, both run; when
 everything has died away Mulberry goes idle.

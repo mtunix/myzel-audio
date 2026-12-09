@@ -59,6 +59,7 @@ inline float nominalPassDb (Machine m) noexcept
         case Machine::loop:   return -0.6f;
         case Machine::reel:   return -0.4f;
         case Machine::drum:   return -0.5f;
+        case Machine::delta:  return -0.15f;
     }
     return 0.0f;
 }

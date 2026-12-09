@@ -40,6 +40,7 @@ inline Circuit circuitFor (Machine m) noexcept
         case Machine::drum:     return Circuit::valve;
         case Machine::clean:
         case Machine::rack:
+        case Machine::delta:
         case Machine::reel:     break;
     }
     return Circuit::desk;

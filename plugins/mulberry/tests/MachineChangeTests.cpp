@@ -181,6 +181,8 @@ TEST_CASE ("Machine change: each machine's defaults are the gates' settings", "[
     CHECK (c::bias (info (Machine::reel).defaultB) == 0.0f);
     CHECK (c::drumHeadMask (info (Machine::drum).defaultA) == 0b1000);
     CHECK (c::swell (info (Machine::drum).defaultB) == 0.0f);
+    CHECK (c::memoryBits (info (Machine::delta).defaultA) == 262144);
+    CHECK (c::adapt (info (Machine::delta).defaultB) == 0.5f);
 
     // The parameters' 0.01 % grid keeps each stepped default on its position.
     for (const auto& mi : machineInfos)

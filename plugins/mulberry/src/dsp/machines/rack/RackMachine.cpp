@@ -5,35 +5,12 @@
 namespace mulberry::dsp
 {
 
-namespace
-{
-    /** Antiderivative of the front end's residual a clip(x/a) - x (Padé, as Clean's record stage). */
-    double residualIntegral (double x, double a) noexcept
-    {
-        const auto u = x / a;
-        const auto au = std::abs (u);
-        if (au <= 3.0)
-            return a * a * (u * u / 18.0 + (4.0 / 3.0) * std::log1p (u * u / 3.0)) - 0.5 * x * x;
-        const auto edge = a * a * (9.0 / 18.0 + (4.0 / 3.0) * std::log1p (3.0));
-        return edge + a * a * (au - 3.0) - 0.5 * x * x;
-    }
-
-    double clip (double x, double a) noexcept
-    {
-        const auto u = std::clamp (x / a, -3.0, 3.0);
-        return a * u * (27.0 + u * u) / (27.0 + 9.0 * u * u);
-    }
-}
-
 void RackMachine::setRate (double hz) noexcept
 {
     rateHz = hz;
     clock = clockPerBandwidth * hz;
     filter = ModalFilter<modes>::butterworth (hz);
-    const auto f = 50.0;
-    const auto a = std::arg (filter.response (f) * filter.response (f));
-    const auto b = std::arg (filter.response (2.0 * f) * filter.response (2.0 * f));
-    filterDelay = -(b - a) / (2.0 * std::numbers::pi * f);
+    filterDelay = filterPairDelay (filter);
     for (auto& line : lines)
     {
         line.domain.setFilters (filter, filter);
@@ -67,35 +44,12 @@ void RackMachine::reset() noexcept
         line.fade = 1.0f;
         line.range = line.holdCount = 0;
         line.peak = 0.0f;
-        line.previousIn = line.previousResidual = 0.0;
+        line.frontEnd.reset();
         line.lfo.reset();
         line.noise.reset();
     }
     dualMix = 0.0;
     snapNext = true;
-}
-
-float RackMachine::frontEnd (Line& line, float in) noexcept
-{
-    // The op-amp: transparent until its rails, the clip's residual antialiased (ADAA), as Clean.
-    const auto x = (double) in;
-    const auto a = (double) frontEndLimit;
-    const auto dx = x - line.previousIn;
-    double residual;
-    if (std::abs (dx) > 1.0e-5)
-    {
-        const auto integral = residualIntegral (x, a);
-        residual = (integral - line.previousResidual) / dx;
-        line.previousResidual = integral;
-    }
-    else
-    {
-        const auto mid = 0.5 * (x + line.previousIn);
-        residual = clip (mid, a) - mid;
-        line.previousResidual = residualIntegral (x, a);
-    }
-    line.previousIn = x;
-    return (float) std::clamp (x + residual, -a, a);
 }
 
 void RackMachine::process (LoopContext& loop, const std::array<ReadList, 2>& reads,
@@ -233,7 +187,9 @@ void RackMachine::process (LoopContext& loop, const std::array<ReadList, 2>& rea
         {
             auto& line = lines[l];
             const auto hum = noiseLevel > 0.0f ? noiseLevel * line.noise.next() : 0.0f;
-            line.domain.endSample ((double) (frontEnd (line, rec[l]) + hum));
+            // The op-amp, transparent until its rails.
+            const auto x = (float) line.frontEnd.process ((double) rec[l], (double) frontEndLimit);
+            line.domain.endSample ((double) (x + hum));
         }
     }
 

@@ -95,6 +95,7 @@ TEST_CASE ("Tip: plain text reads as sentences, without the markup", "[tips]")
     CHECK (PanelController::machineTip (mulberry::Machine::rack).toPlainText()
            == "Electronic machine. An early digital rack delay, grainy, with a limited top end. A Time change crossfades, with no pitch glide. "
               "A circuit holds the sound, and Wobble is a regular modulation.");
+    CHECK (PanelController::machineTip (mulberry::Machine::delta).toPlainText().startsWith ("Electronic machine. "));
 
     const auto reverse = PanelController::characterTip (mulberry::Machine::clean, true);
     CHECK (reverse.title == "Reverse");
@@ -210,5 +211,6 @@ TEST_CASE ("Circuit's value text is the circuit in use", "[tips]")
     CHECK (PanelController::circuitText (Machine::clean, 0) == "Desk");
     CHECK (PanelController::circuitText (Machine::rack, 0) == "Desk");
     CHECK (PanelController::circuitText (Machine::reel, 0) == "Desk");
+    CHECK (PanelController::circuitText (Machine::delta, 0) == "Desk");
     CHECK (PanelController::circuitText (Machine::oilCan, 2) == "Class A");
 }

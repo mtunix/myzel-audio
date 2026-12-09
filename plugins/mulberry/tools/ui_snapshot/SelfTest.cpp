@@ -202,6 +202,18 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (panel.findKnob (params::paramA)->getStyle().steps == 15, "Drum's Heads is a 15-position switch");
         check (panel.getMachineKey ((int) Machine::drum).getBounds().getY() > panel.getMachineKey ((int) Machine::clean).getBounds().getY(),
                "Drum sits in the lower row, with the moving media");
+
+        setParam (processor, params::machine, (float) (int) Machine::delta);
+        setParam (processor, params::paramA, 62.5f);
+        frames (*editor, 1);
+        check (panel.findKnob (params::paramA)->getValueText() == "256k", "Delta's Memory reads out its size");
+        check (panel.findKnob (params::paramA)->getStyle().steps == 4, "Delta's Memory is a 4-position switch");
+        check (panel.getMachineKey ((int) Machine::delta).getBounds().getY() == panel.getMachineKey ((int) Machine::clean).getBounds().getY(),
+               "Delta sits in the top row, with the electronic machines");
+        auto oneWidth = true;
+        for (int i = 0; i < numMachines; ++i)
+            oneWidth = oneWidth && juce::approximatelyEqual (ui::layout::machineKey (i).getWidth(), 67.0f);
+        check (oneWidth, "every machine key is 67 px wide, 4 over 4");
         setParam (processor, params::machine, (float) (int) Machine::reel);
         setParam (processor, params::paramA, 50.0f);
         frames (*editor, 1);
@@ -1202,6 +1214,11 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (time != nullptr && ! time->commitText ("soon"), "nonsense is rejected");
         setParam (processor, params::sync, 1.0f);
         frames (*editor, 1);
+
+        auto rowsInCard = true;
+        for (int slot = 0; slot < numMachines; ++slot)
+            rowsInCard = rowsInCard && ui::studio::machineCard().reduced (4.0f).contains (ui::studio::machineRow (slot));
+        check (rowsInCard, "every machine row sits inside the Machine card");
 
         studio.getMachineRow ((int) Machine::clean).onClick();
         frames (*editor, 1);

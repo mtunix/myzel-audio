@@ -33,7 +33,8 @@ namespace
             case Machine::drum:   return 0.15f;
             case Machine::clean:
             case Machine::rack:
-            case Machine::bucket: break;
+            case Machine::bucket:
+            case Machine::delta:  break;
         }
         return -1.0f;
     }
@@ -49,6 +50,7 @@ namespace
             case Machine::rack:   return { 1.0f, 0.5f };     // 16 bits: the click gate sees no grain
             case Machine::drum:   return { character::stepCentre (3, 15), 0.0f };   // head 4 alone, no swell
             case Machine::clean:  return { 0.5f, 0.0f };     // Reverse off: the forward echo (its gates: MulberryTests_clean)
+            case Machine::delta:  return { info (m).defaultA, info (m).defaultB };   // 256k bits, ADAPT 0.5
             case Machine::reel:   break;
         }
         return { 0.5f, 0.5f };
@@ -65,7 +67,8 @@ namespace
         for (const auto fs : { 44100.0, 48000.0, 96000.0, 192000.0 })
             for (const auto ms : { 80.0f, 375.0f, 1000.0f })
             {
-                const auto measured = echoTimeMs (m, fs, ms, a, b);
+                // Delta from a burst: a codec starting from rest loses a lone click (PLAN.md, Deviations).
+                const auto measured = m == Machine::delta ? echoTimeBurstMs (m, fs, ms, a, b) : echoTimeMs (m, fs, ms, a, b);
                 const auto error = m == Machine::clean ? std::abs (measured - ms) * fs * 0.001         // samples
                                                        : 100.0 * std::abs (measured - ms) / ms;         // percent
                 worstTime = std::max (worstTime, error);
@@ -126,12 +129,13 @@ namespace
 
         // Flutter
         // Flutter at the machine's defaults (Loop, Drum: one head; Bucket: 8192 stages).
-        const auto fa = m == Machine::loop ? 0.0f : (m == Machine::bucket ? 1.0f : (m == Machine::drum ? a : 0.5f));
+        const auto fa = m == Machine::loop ? 0.0f : (m == Machine::bucket ? 1.0f : (m == Machine::drum || m == Machine::delta ? a : 0.5f));
         const auto fb = m == Machine::clean ? b : 0.5f;
         const auto f0 = flutterPercent (m, 48000.0, 0.0f, fa, fb, 8.0);
         const auto f1 = flutterPercent (m, 48000.0, 0.5f, fa, fb, 24.0);
         const auto target = flutterTarget (m);
-        line ("AES6 weighted flutter at Wobble 0", f0, "%", f0 < 1.0e-4);
+        // Delta's codec grain reads as flutter on a steady clock (MulberryTests_delta, PLAN.md Deviations).
+        line ("AES6 weighted flutter at Wobble 0", f0, "%", f0 < (m == Machine::delta ? 5.0e-4 : 1.0e-4));
         line ("AES6 weighted flutter at nominal Wobble", f1, "%", target < 0.0 || std::abs (f1 - target) <= 0.2 * target);
 
         // THD of the first echo, 1 kHz (report)
@@ -146,7 +150,7 @@ namespace
         line ("  (the machine's steady crest, for reference)", g.steadyDb, "dB", true);
 
         // Aliasing
-        const auto device = m == Machine::bucket || m == Machine::rack;   // alias as devices (separate gate)
+        const auto device = m == Machine::bucket || m == Machine::rack || m == Machine::delta;   // alias as devices (separate gate)
         const auto aliasNominal = worstAliasDbc (m, a, b, 44100.0, 0.0f);
         line ("7 kHz -1 dBFS, Drive 0, 44.1 kHz: worst alias", aliasNominal, "dBc", device || aliasNominal <= -80.0);
         for (size_t ci = 0; ci < circuitCount; ++ci)
@@ -170,7 +174,7 @@ namespace
             line ("runaway: RMS 8-10 s vs 6-8 s (report)", run.rmsChangeDb, "dB", true);
             line ("runaway: 10 s after pulling back to 90 %", run.afterPullBackDb, "dB", run.afterPullBackDb < -30.0);
 
-            const auto hold = holdDrift (m, 48000.0, 60.0, 0.5f, m == Machine::clean ? b : 0.5f);
+            const auto hold = holdDrift (m, 48000.0, 60.0, m == Machine::delta ? a : 0.5f, m == Machine::clean ? b : 0.5f);
             line ("Hold 60 s: worst octave-band drift", hold.worstBandDriftDb, "dB", hold.worstBandDriftDb <= 0.5);
             line ("Hold 60 s: seam 3rd-difference crest", hold.seamCrestDb, "dB", hold.seamExcessDb() <= 0.0);
 

@@ -1,8 +1,8 @@
 # Mulberry Delay
 
-An echo plugin by **Myzel Audio**: seven delay machines, each modelled from how it works, an
-ideal digital memory, an early rack unit, a bucket-brigade chip, an oil-can drum, a magnetic drum,
-a tape loop and a studio tape deck. Each one repeats, darkens, wobbles, changes time and runs away in its own way.
+An echo plugin by **Myzel Audio**: eight delay machines, each modelled from how it works, an
+ideal digital memory, an early rack unit, a bucket-brigade chip, a 1-bit delta codec, an oil-can
+drum, a magnetic drum, a tape loop and a studio tape deck. Each one repeats, darkens, wobbles, changes time and runs away in its own way.
 
 ![Mulberry](docs/screenshots/01-default.png)
 
@@ -21,10 +21,11 @@ releases.
 | 1 | **Clean** | Ideal memory | Glide | Reverse (off … full) | crossfade … glide |
 | 2 | **Rack** | Early rack digital delay, gain-ranging converter | Bits (8–16) | Rate (6–20 kHz) | jump, 10 ms crossfade |
 | 3 | **Bucket** | Bucket-brigade chip, filters, NE570 compander | Chip (1024–8192 stages) | Compander | the clock glides |
-| 4 | **Oil Can** | Electrostatic drum in oil | Brushes (1–5) | Oil (new … old) | the belt slips |
-| 5 | **Drum** | Magnetic drum, four contact-free heads at quarters of Time | Heads (15 combinations) | Swell (feedback from every head) | the heavy drum glides |
-| 6 | **Loop** | Tape loop with three playback heads | Heads | Wear | the motor bends every echo |
-| 7 | **Reel** | Studio tape deck, sliding head | Speed (7.5 / 15 / 30 ips) | Bias | the head slides |
+| 4 | **Delta** | 1-bit adaptive delta modulator around a bit memory | Memory (64k–512k bits) | Adapt (syllabic … instant) | the clock glides |
+| 5 | **Oil Can** | Electrostatic drum in oil | Brushes (1–5) | Oil (new … old) | the belt slips |
+| 6 | **Drum** | Magnetic drum, four contact-free heads at quarters of Time | Heads (15 combinations) | Swell (feedback from every head) | the heavy drum glides |
+| 7 | **Loop** | Tape loop with three playback heads | Heads | Wear | the motor bends every echo |
+| 8 | **Reel** | Studio tape deck, sliding head | Speed (7.5 / 15 / 30 ips) | Bias | the head slides |
 
 ## Controls
 
@@ -37,7 +38,7 @@ automatable for a footswitch) · **Drive** · **Wobble** · **Diffuse** · **Low
 its own knob (Width, Right time or Steps) · **Mix** (pedal law) · **Output** · **Duck** · **Wet**
 · the echo map (the repeats of a click, a beat grid, the Pattern step editor) · **ADVANCED**:
 Groove, Feel, Width, Cross-feed, Step Pan, Wobble rate and shape, Noise, Circuit (Drive's), Trails, Duck settings,
-BPM, Hold mode. Header: presets (47 factory), Bypass (with trails), A/B, undo/redo, the view
+BPM, Hold mode. Header: presets (52 factory), Bypass (with trails), A/B, undo/redo, the view
 switch and ⚙ (mix lock, window size). A studio view shows every control at once with exact
 typed values and meters.
 
@@ -57,11 +58,12 @@ How it's built, building, testing and references. Setup for the whole repository
   circuits (`src/dsp/drive/NOTES.md`), at constant loudness. Clean adds its limiting after the fact, on
   a linear-phase path, so its repeats stay exact. The bucket chip is a Holters–Parker clocked
   model with its filters, image aliasing and an NE570-style compander. The rack unit converts
-  at its own clock with a gain-ranging converter. See each machine's `NOTES.md` under
+  at its own clock with a gain-ranging converter. The delta codec encodes every repeat again,
+  one bit per tick of its own clock, in the same clocked model. See each machine's `NOTES.md` under
   `src/dsp/machines/`.
 - **One tap plan for four modes** (`src/dsp/TapPlan.h`): reads with fractions, offsets and
   weights into feedback and output buses; routing changes crossfade, weight changes ramp.
-- **Trails everywhere.** Two slots, each with all seven machines: a machine or preset change moves
+- **Trails everywhere.** Two slots, each with all eight machines: a machine or preset change moves
   the input to the fresh slot while the old one rings out (never running away).
 - **Measured, not guessed.** Every machine runs the same gates (`tests/support/MachineGates.h`):
   echo time, per-repeat loss against the prediction, level, AES6 flutter, glide clicks, THD,
@@ -88,7 +90,9 @@ Plugins land in `build/plugins/mulberry/Mulberry_artefacts/Release/{VST3,CLAP,LV
 ```sh
 ctest --test-dir build/plugins/mulberry --output-on-failure        # every Mulberry suite
 build/plugins/mulberry/tests/MulberryTests                         # tap plan, chain, processor, parameters, presets, blocks, golden files
-build/plugins/mulberry/tests/MulberryTests_reel                    # one machine's gates (likewise _clean, _rack, _bucket, _oilcan, _drum, _loop)
+build/plugins/mulberry/tests/MulberryTests_reel                    # one machine's gates (likewise _clean, _rack, _bucket, _delta, _oilcan, _drum, _loop)
+build/plugins/mulberry/tests/MulberryTests_delta "[.perf]"         # Delta's CPU at the defaults and at the 2 MHz clock cap
+MULBERRY_DUMP_DIR=/tmp/d build/plugins/mulberry/tests/MulberryTests_delta "*Python*" && python3 plugins/mulberry/tests/machines/delta/validation/delta_reference.py /tmp/d
 build/plugins/mulberry/tests/MulberryTests_drive                   # the Drive stage alone
 build/plugins/mulberry/tools/MulberryMeasure                       # every gate of every machine (Drive on every circuit), with CPU
 build/plugins/mulberry/tools/MulberryMeasure loop --quick          # one machine, without the long gates, on its own Drive circuit only
@@ -101,8 +105,9 @@ MULBERRY_UPDATE_GOLDEN=1 build/plugins/mulberry/tests/MulberryTests "[golden]"  
 ```
 
 Python references (numpy, scipy): `tests/machines/loop/validation/` (tape losses, shelf and gap
-fits, Doppler) and `tests/machines/bucket/validation/hp_reference.py` (an independent
-Holters–Parker BBD).
+fits, Doppler), `tests/machines/bucket/validation/hp_reference.py` (an independent
+Holters–Parker BBD) and `tests/machines/delta/validation/delta_reference.py` (the delta codec in
+the hardware order: encoder, bit memory, a second decoder; ctest runs it where Python 3 has NumPy).
 
 ## Licence
 

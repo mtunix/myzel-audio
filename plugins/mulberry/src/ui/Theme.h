@@ -80,8 +80,8 @@ namespace layout
     inline P paramACentre()   { return { col2, bottomRowY }; }
     inline P paramBCentre()   { return { col3, bottomRowY }; }
 
-    // Centre: Time with its three keys, then the machine keys: the electronic memories (3) over
-    // the moving media (4), both rows the same width.
+    // Centre: Time with its three keys, then the machine keys: the electronic machines (4) over
+    // the mechanical ones (4), every key the same width.
     inline P timeCentre() { return { centreX, 170.0f }; }
     inline constexpr float timeDiameter = 160.0f;
     inline constexpr float timeKeyWidth = 72.0f, timeKeyHeight = 32.0f, timeKeyGap = 12.0f, timeKeyY = 306.0f;
@@ -95,7 +95,7 @@ namespace layout
     inline R holdKey() { return timeKey (2); }
 
     inline constexpr float machineRowWidth = 292.0f, machineKeyHeight = 44.0f, machineKeyGap = 8.0f, machineTopY = 384.0f;
-    inline constexpr int machineTopRowKeys = 3;
+    inline constexpr int machineTopRowKeys = 4;
     /** The key at a slot of machineOrder (MachineInfo.h). */
     inline R machineKey (int slot)
     {

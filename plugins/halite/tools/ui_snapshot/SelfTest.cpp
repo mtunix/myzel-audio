@@ -1432,13 +1432,7 @@ void checkDisplay (HaliteProcessor& p, HaliteEditor& editor)
         check (near (valueOf (p, params::detectLow), 4500.0f, 1.0f), "and it is one undo step");
     }
     frames (editor, 1);
-    {
-        const auto sg = spectrum.geometry();
-        const auto marks = spectrum.marks();
-        dragFromTo (spectrum, ui::scales::handlePosition (sg, marks, T::harshCentre), { sg.xOf (2500.0), sg.zeroY });
-        check (std::abs (valueOf (p, params::harshFreq) / 2500.0f - 1.0f) < 0.01f && c.getBand() == Band::harsh,
-               "Harsh's centre handle drags Freq, and selects the Harsh band");
-    }
+    setParam (p, params::harshFreq, 2500.0f);
     frames (editor, 1);
     {
         const auto sg = spectrum.geometry();
@@ -1459,6 +1453,67 @@ void checkDisplay (HaliteProcessor& p, HaliteEditor& editor)
         clickAt (spectrum, { sg.xOf (2500.0), sg.plot.getBottom() - 12.0f });
         frames (editor, 1);
         check (c.getBand() == Band::harsh, "a click in the Harsh band selects it");
+    }
+
+    // A drag inside a region moves its band whole: one gesture per parameter, one undo step, stopping whole at the range's ends.
+    resetParams (p);
+    setParam (p, params::harshOn, 1.0f);
+    c.setBand (Band::harsh);
+    frames (editor, 1);
+    {
+        const auto sg = spectrum.geometry();
+        const auto y = (sg.zeroY + sg.plot.getBottom()) * 0.5f;
+        const auto from = juce::Point<float> (sg.xOf (8000.0), y);
+        check (ui::scales::hitTest (sg, spectrum.marks(), from, true) == T::essBand, "inside the Ess region grabs the Ess band");
+        undo.clearUndoHistory();
+        {
+            Gestures g (p, { params::detectLow, params::detectHigh });
+            dragFromTo (spectrum, from, { sg.xOf (8000.0 / std::sqrt (2.0)), y });
+            const auto lo = valueOf (p, params::detectLow), hi = valueOf (p, params::detectHigh);
+            check (std::abs (lo / (4500.0f / std::sqrt (2.0f)) - 1.0f) < 0.01f && std::abs ((hi / lo) / (12000.0f / 4500.0f) - 1.0f) < 0.001f
+                       && g.onePer (2) && c.getBand() == Band::ess,
+                   ("dragging the Ess region moves both edges, its width kept (" + juce::String (juce::roundToInt (lo)) + " … " + juce::String (juce::roundToInt (hi))
+                    + " Hz), in one gesture each, and selects the band").toRawUTF8());
+        }
+        undo.undo();
+        check (near (valueOf (p, params::detectLow), 4500.0f, 1.0f) && near (valueOf (p, params::detectHigh), 12000.0f, 1.0f) && ! undo.canUndo(),
+               "and the move is one undo step");
+
+        dragFromTo (spectrum, from, { sg.plot.getRight(), y });
+        check (near (valueOf (p, params::detectHigh), params::detectMaxHz, 1.0f) && near (valueOf (p, params::detectLow), 7500.0f, 2.0f),
+               "dragged past 20 kHz it stops whole, its width kept");
+        frames (editor, 1);
+        dragFromTo (spectrum, { sg.xOf (12000.0), y }, { sg.plot.getX(), y });
+        check (near (valueOf (p, params::detectLow), params::detectMinHz, 1.0f) && near (valueOf (p, params::detectHigh), 4000.0f, 2.0f),
+               "and past Detect's low limit likewise");
+    }
+    resetParams (p);
+    setParam (p, params::harshOn, 1.0f);
+    c.setBand (Band::ess);
+    frames (editor, 1);
+    {
+        const auto sg = spectrum.geometry();
+        const auto y = (sg.zeroY + sg.plot.getBottom()) * 0.5f;
+        const auto from = juce::Point<float> (sg.xOf (2600.0), y);
+        undo.clearUndoHistory();
+        {
+            Gestures g (p, { params::harshFreq, params::harshWidth });
+            dragFromTo (spectrum, from, { sg.xOf (2600.0 * std::sqrt (2.0)), y });
+            check (std::abs (valueOf (p, params::harshFreq) / (3200.0f * std::sqrt (2.0f)) - 1.0f) < 0.01f
+                       && near (valueOf (p, params::harshWidth), 1.0f, 0.001f) && g.onePer (1) && c.getBand() == Band::harsh,
+                   ("dragging the Harsh region moves Freq (" + juce::String (juce::roundToInt (valueOf (p, params::harshFreq)))
+                    + " Hz), Width kept, in one gesture, and selects the band").toRawUTF8());
+        }
+        undo.undo();
+        check (near (valueOf (p, params::harshFreq), 3200.0f, 1.0f) && ! undo.canUndo(), "and the move is one undo step");
+
+        dragFromTo (spectrum, from, { sg.xOf (2600.0 * 2.0), y }, juce::ModifierKeys::shiftModifier);
+        check (std::abs (valueOf (p, params::harshFreq) / (3200.0f * std::pow (2.0f, 0.2f)) - 1.0f) < 0.01f,
+               ("Shift drags it a fifth as far (" + juce::String (juce::roundToInt (valueOf (p, params::harshFreq))) + " Hz for an octave)").toRawUTF8());
+        frames (editor, 1);
+        dragFromTo (spectrum, { sg.xOf (3000.0), y }, { sg.plot.getRight(), y });
+        check (near (valueOf (p, params::harshFreq), params::harshFreqMaxHz, 1.0f) && near (valueOf (p, params::harshWidth), 1.0f, 0.001f),
+               "dragged past its range it stops at 6 kHz, Width kept");
     }
 
     // An editor closed mid-drag ends the drag's gesture, so later edits of the parameter are still undoable.

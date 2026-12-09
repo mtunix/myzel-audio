@@ -115,10 +115,9 @@ enum class SpectrumTarget
     none,
     essLow,         // Detect's lower edge: its handle or its line
     essHigh,
-    harshCentre,    // Harsh Freq: the centre handle
     harshLow,       // Harsh Width: either edge line
     harshHigh,
-    essBand,        // a click inside a region selects the band
+    essBand,        // inside a region: a click selects the band, a drag moves it whole
     harshBand
 };
 
@@ -131,13 +130,13 @@ struct BandMarks
     double harshCentre() const noexcept;
 };
 
-/** Handle positions on the 0 dB line. */
+/** Ess's handles and Harsh's edges on the 0 dB line. */
 juce::Point<float> handlePosition (const SpectrumGeometry&, const BandMarks&, SpectrumTarget);
 
 /**
-    Hit-testing: handles within handleGrab px first (the selected band's before the other's), then
-    edge lines within edgeGrab px, then the regions (where two overlap, the band whose centre is
-    nearer). Harsh takes part only while it is shown.
+    Hit-testing: Ess's handles within handleGrab px first, then edge lines within edgeGrab px (the
+    selected band's before the other's), then the regions (where two overlap, the band whose centre is
+    nearer, the selected one on a tie). Harsh takes part only while it is shown.
 */
 SpectrumTarget hitTest (const SpectrumGeometry&, const BandMarks&, juce::Point<float>, bool harshSelected) noexcept;
 

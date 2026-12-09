@@ -13,8 +13,8 @@ namespace halite::ui
     The spectrum (PLAN.md, Parts): 200 Hz–20 kHz under the main view, the input filled and the output
     as a line, each band's live cut as a curve under the 0 dB line, the bands as shaded regions with
     their handles, Spectral's target as a thin line. Ess: a handle on each edge (Detect Low, High);
-    Harsh: a centre handle for Freq and edges for Width. Dragging is one gesture and one undo step
-    (Shift fine); clicking a band selects it. A chip per band above the axis copies its control-bar pill
+    Harsh: edges for Width; either region drags its band whole (Harsh's its Freq). Dragging is
+    one gesture and one undo step (Shift fine); clicking a band selects it. A chip per band above the axis copies its control-bar pill
     (select, Harsh's switch, solo). Redrawn at the model's 30 fps, only where the curves moved,
     and whole on any other change.
 */
@@ -87,6 +87,7 @@ private:
     HelpText helpFor (scales::SpectrumTarget) const;
     void setHover (scales::SpectrumTarget);
     void placeChips (const scales::SpectrumGeometry&, const scales::BandMarks&);
+    void endDrag();
 
     HaliteController& controller;
     DisplayModel& model;
@@ -111,9 +112,11 @@ private:
 
     scales::SpectrumTarget hover = scales::SpectrumTarget::none, pressed = scales::SpectrumTarget::none;
     const char* dragId = nullptr;
+    const char* pairedId = nullptr;     // Detect High, while the Ess region drags both edges in one undo step
     const char* lowId = nullptr;        // Detect's lower handle edits whichever of Low and High is lower
     bool dragging = false, fine = false, helpShown = false;
     float anchorPointer = 0.0f, anchorHandle = 0.0f;
+    std::array<float, 2> anchorValues {};   // a dragged region's parameters at the press
 };
 
 } // namespace halite::ui

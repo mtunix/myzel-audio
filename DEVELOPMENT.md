@@ -45,7 +45,9 @@ ctest --test-dir build --output-on-failure
 | `MYZEL_BUILD_DEMOS` | OFF | The website's audio demo renderers ([`tools/demos`](tools/demos/README.md)) |
 | `MYZEL_STATIC_RUNTIME` | OFF | Link libstdc++ and libgcc statically, symbols hidden (Linux; the release workflow turns it on) |
 
-Plugins land in `build/plugins/<name>/<Name>_artefacts/Release/`.
+Plugins land in `build/plugins/<name>/<Name>_artefacts/Release/`. A folder may build two plugins
+(Calcite: `CalciteTap` and `CalciteSwitch`, from one `project()`); `pluginval.sh` and `package.sh`
+take the folder and handle each plugin it builds.
 
 ```sh
 xvfb-run -a tools/pluginval.sh cerulean build   # pluginval at strictness 10

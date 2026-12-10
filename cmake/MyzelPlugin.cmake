@@ -1,5 +1,6 @@
 # myzel_add_plugin(<Name>
 #     TYPE <type>                         # hosts show "<Name> <type>", e.g. Cerulean Reverb
+#     | PLUGIN_NAME <name>                # or exactly this name, e.g. "Calcite Tap" for target CalciteTap
 #     CODE <four characters>              # PLUGIN_CODE: never change it, hosts identify the plugin by it
 #     VST3_CATEGORIES <categories...>
 #     CLAP_FEATURES <features...>
@@ -7,7 +8,10 @@
 #     [DSP_SOURCES <files...>]            # default: every src/dsp/**/*.cpp
 #     [DSP_LIBRARIES <targets...>]
 #     [DSP_DEFINITIONS <definitions...>]
+#     [PLUGIN_DIR <dir>]                  # processor sources and PluginEntry.cpp (default: src/plugin)
+#     [UI_DIR <dir>]                      # editor sources (default: src/ui)
 #     [INSTRUMENT]                        # an instrument: MIDI in, VST3 Instrument, LV2 InstrumentPlugin, AU aumu
+#     [NO_STANDALONE]                     # VST3, LV2, CLAP (and AU) only
 #     [GENERIC_EDITOR])                   # JUCE's generic editor: no kit UI (it needs the plugin's ui/Theme.cpp)
 #
 # INSTRUMENT sets IS_SYNTH and NEEDS_MIDI_INPUT; JUCE then puts Instrument first in the VST3
@@ -19,19 +23,33 @@
 # names, IDs, the JACK and ALSA MIDI clients and the Standalone's settings file keep it. tools/stage.sh
 # records PLUGIN_NAME from the built VST3 for the installers' display names.
 #
-# Called from a plugin's CMakeLists.txt after its project(), which sets the name and version.
+# Called from a plugin's CMakeLists.txt after its project(), which sets the name and version. A folder
+# that holds two plugins (Calcite's Tap and Switch) calls it once for each, with its own PLUGIN_DIR;
+# src/dsp is then compiled into both, and tests/ and tools/ are added once, by the first call.
 # Creates, for a plugin in plugins/<name>/:
 #   <Name>JuceConfig  compile settings, with <NAME>_VERSION_STRING
 #   <Name>Dsp         src/dsp (no GUI)
-#   <Name>Shared      processor + DSP + UI (src/plugin, src/ui, the common/ kit), for the plugin,
+#   <Name>Shared      processor + DSP + UI (PLUGIN_DIR, UI_DIR, the common/ kit), for the plugin,
 #                     its tests and its tools
 #   <Name>            the plugin: VST3, LV2, CLAP and Standalone (plus AU on Apple), vendor IDs from the
 #                     root CMakeLists.txt
 # and adds tools/ and tests/ when MYZEL_BUILD_TOOLS / MYZEL_BUILD_TESTS ask for them.
 function(myzel_add_plugin name)
-    cmake_parse_arguments (ARG "GENERIC_EDITOR;INSTRUMENT" "TYPE;CODE;LV2_CLASS" "VST3_CATEGORIES;CLAP_FEATURES;DSP_SOURCES;DSP_LIBRARIES;DSP_DEFINITIONS" ${ARGN})
-    if(NOT ARG_TYPE)
+    cmake_parse_arguments (ARG "GENERIC_EDITOR;INSTRUMENT;NO_STANDALONE" "TYPE;PLUGIN_NAME;CODE;LV2_CLASS;PLUGIN_DIR;UI_DIR" "VST3_CATEGORIES;CLAP_FEATURES;DSP_SOURCES;DSP_LIBRARIES;DSP_DEFINITIONS" ${ARGN})
+    if(ARG_TYPE AND ARG_PLUGIN_NAME)
+        message(FATAL_ERROR "myzel_add_plugin(${name}): TYPE or PLUGIN_NAME, not both")
+    elseif(ARG_TYPE)
+        set(plugin_name "${name} ${ARG_TYPE}")
+    elseif(ARG_PLUGIN_NAME)
+        set(plugin_name "${ARG_PLUGIN_NAME}")
+    else()
         message(FATAL_ERROR "myzel_add_plugin(${name}): TYPE is required (hosts show \"${name} <type>\")")
+    endif()
+    if(NOT ARG_PLUGIN_DIR)
+        set(ARG_PLUGIN_DIR src/plugin)
+    endif()
+    if(NOT ARG_UI_DIR)
+        set(ARG_UI_DIR src/ui)
     endif()
 
     string(TOUPPER "${name}" upper)
@@ -54,9 +72,9 @@ function(myzel_add_plugin name)
     target_compile_definitions(${name}Dsp INTERFACE ${ARG_DSP_DEFINITIONS})
 
     # Processor + DSP + UI
-    file(GLOB_RECURSE ui_sources CONFIGURE_DEPENDS ${dir}/src/ui/*.cpp)
-    file(GLOB plugin_sources CONFIGURE_DEPENDS ${dir}/src/plugin/*.cpp)
-    list(REMOVE_ITEM plugin_sources ${dir}/src/plugin/PluginEntry.cpp)   # plugin targets only
+    file(GLOB_RECURSE ui_sources CONFIGURE_DEPENDS ${dir}/${ARG_UI_DIR}/*.cpp)
+    file(GLOB plugin_sources CONFIGURE_DEPENDS ${dir}/${ARG_PLUGIN_DIR}/*.cpp)
+    list(REMOVE_ITEM plugin_sources ${dir}/${ARG_PLUGIN_DIR}/PluginEntry.cpp)   # plugin targets only
 
     add_library(${name}Shared INTERFACE)
     target_sources(${name}Shared INTERFACE ${plugin_sources} ${ui_sources})
@@ -79,14 +97,17 @@ function(myzel_add_plugin name)
 
     # AU identity is PLUGIN_MANUFACTURER_CODE + PLUGIN_CODE; effects register as aufx, instruments as aumu
     # (JUCE's defaults).
-    set(formats VST3 LV2 Standalone)
+    set(formats VST3 LV2)
+    if(NOT ARG_NO_STANDALONE)
+        list(APPEND formats Standalone)
+    endif()
     if(APPLE)
         list(APPEND formats AU)
     endif()
 
     juce_add_plugin(${name}
         PRODUCT_NAME "${name}"
-        PLUGIN_NAME "${name} ${ARG_TYPE}"
+        PLUGIN_NAME "${plugin_name}"
         COMPANY_NAME "${MYZEL_COMPANY_NAME}"
         BUNDLE_ID "${MYZEL_ID_PREFIX}.${lower}"
         PLUGIN_MANUFACTURER_CODE ${MYZEL_MANUFACTURER_CODE}
@@ -102,18 +123,20 @@ function(myzel_add_plugin name)
         ${lv2_class}
         COPY_PLUGIN_AFTER_BUILD ${MYZEL_COPY_PLUGINS})
 
-    target_sources(${name} PRIVATE ${dir}/src/plugin/PluginEntry.cpp)
+    target_sources(${name} PRIVATE ${dir}/${ARG_PLUGIN_DIR}/PluginEntry.cpp)
     target_link_libraries(${name} PRIVATE ${name}Shared)
 
     # JUCE would name the JACK client, the ALSA MIDI client and the Standalone's settings file after
     # PLUGIN_NAME; they keep the short name, so patchbay and MIDI connections and the Standalone's
     # audio setup and last state survive. JUCE writes `return JUCE_ALSA_MIDI_NAME` with no semicolon.
-    target_compile_definitions(${name} PRIVATE JUCE_JACK_CLIENT_NAME="${name}")
-    if(UNIX AND NOT APPLE)
-        target_compile_definitions(${name} PRIVATE "JUCE_ALSA_MIDI_NAME=\"${name}\"\;")
+    if(NOT ARG_NO_STANDALONE)
+        target_compile_definitions(${name} PRIVATE JUCE_JACK_CLIENT_NAME="${name}")
+        if(UNIX AND NOT APPLE)
+            target_compile_definitions(${name} PRIVATE "JUCE_ALSA_MIDI_NAME=\"${name}\"\;")
+        endif()
+        target_link_libraries(${name}_Standalone PRIVATE MyzelStandalone)
+        target_compile_definitions(${name}_Standalone PRIVATE MYZEL_PRODUCT_NAME="${name}")
     endif()
-    target_link_libraries(${name}_Standalone PRIVATE MyzelStandalone)
-    target_compile_definitions(${name}_Standalone PRIVATE MYZEL_PRODUCT_NAME="${name}")
 
     clap_juce_extensions_plugin(TARGET ${name}
         CLAP_ID "${MYZEL_ID_PREFIX}.${lower}"
@@ -129,6 +152,12 @@ function(myzel_add_plugin name)
 
     # Tools and tests may compile the DSP sources on their own (e.g. a measurement tool).
     set(${upper}_DSP_SOURCES ${ARG_DSP_SOURCES})
+
+    get_directory_property(subdirs_added MYZEL_SUBDIRS_ADDED)
+    if(subdirs_added)
+        return()
+    endif()
+    set_directory_properties(PROPERTIES MYZEL_SUBDIRS_ADDED TRUE)
 
     if(MYZEL_BUILD_TOOLS AND EXISTS ${dir}/tools/CMakeLists.txt)
         add_subdirectory(${dir}/tools ${CMAKE_CURRENT_BINARY_DIR}/tools)

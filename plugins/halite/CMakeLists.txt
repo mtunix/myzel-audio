@@ -11,7 +11,7 @@
 #   src/ui                  the workbench editor on the lane's kit, common/ui/workbench (src/ui/DESIGN.md)
 #   tools/measure           HaliteMeasure: the detector, and with --reduction the chain, on the labelled corpora (gate code in tests/support)
 #   tools/ui_snapshot       HaliteUiSnapshot: the editor to PNG, and the editor self-test
-project(Halite VERSION 0.2.0 LANGUAGES C CXX)
+project(Halite VERSION 0.2.1 LANGUAGES C CXX)
 
 myzel_add_plugin(Halite
     TYPE De-Esser

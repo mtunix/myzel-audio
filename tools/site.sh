@@ -20,6 +20,8 @@ mulberry 02-loop-three-heads.png mulberry.png
 umber 02-valve-slam-hot.png umber.png
 halite 01-default-light.png halite-light.png
 halite 01-default-dark.png halite-dark.png
+calcite 02-switch-reference-light@2x.png calcite-light.png
+calcite 02-switch-reference-dark@2x.png calcite-dark.png
 SHOTS
 
 touch "$out/.nojekyll"

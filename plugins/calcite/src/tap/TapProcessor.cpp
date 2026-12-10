@@ -2,6 +2,7 @@
 
 #include "common/plugin/SessionState.h"
 #include "dsp/link/LinkId.h"
+#include "ui/tap/TapEditor.h"
 
 namespace calcite
 {
@@ -61,7 +62,10 @@ void TapProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
 
     const auto channels = std::min (buffer.getNumChannels(), getMainBusNumInputChannels());
     if (channels > 0)
+    {
         endpoint.write (buffer.getArrayOfReadPointers(), channels, buffer.getNumSamples(), position);
+        storeSendLevels (buffer, channels);
+    }
 
     buffer.clear();
 }
@@ -73,9 +77,46 @@ void TapProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce:
     buffer.clear();
 }
 
+void TapProcessor::storeSendLevels (const juce::AudioBuffer<float>& buffer, int channels) noexcept
+{
+    const auto n = buffer.getNumSamples();
+    if (n <= 0)
+        return;
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        const auto* x = buffer.getReadPointer (std::min (ch, channels - 1));
+        auto peak = 0.0f;
+        auto sum = 0.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            peak = std::max (peak, std::abs (x[i]));
+            sum += x[i] * x[i];
+        }
+
+        // The editor takes the peak at its frame rate: keep the largest since then.
+        auto held = peakHeld[ch].load (std::memory_order_relaxed);
+        while (peak > held && ! peakHeld[ch].compare_exchange_weak (held, peak, std::memory_order_relaxed))
+        {
+        }
+        lastMeanSquare[ch].store (sum / (float) n, std::memory_order_relaxed);
+    }
+}
+
+TapProcessor::SendLevels TapProcessor::takeSendLevels() noexcept
+{
+    SendLevels levels;
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        levels.peak[ch] = peakHeld[ch].exchange (0.0f, std::memory_order_relaxed);
+        levels.meanSquare[ch] = lastMeanSquare[ch].load (std::memory_order_relaxed);
+    }
+    return levels;
+}
+
 juce::AudioProcessorEditor* TapProcessor::createEditor()
 {
-    return new juce::GenericAudioProcessorEditor (*this);
+    return new TapEditor (*this);
 }
 
 juce::String TapProcessor::getTapName() const

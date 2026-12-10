@@ -27,7 +27,7 @@ struct Readouts
 {
     std::atomic<float> mixLufs { std::numeric_limits<float>::quiet_NaN() };
     std::atomic<float> refLufs { std::numeric_limits<float>::quiet_NaN() };
-    std::atomic<float> matchDb { 0.0f };
+    std::atomic<float> matchDb { 0.0f };        // the match as tracked, applied or not (Match off still shows it)
     std::atomic<bool> linked { false };
     std::atomic<bool> rateMismatch { false };
     std::atomic<bool> rendering { false };

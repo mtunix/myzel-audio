@@ -36,7 +36,9 @@ ALSA MIDI client names and the Standalone's settings file (`MyzelStandalone`, JU
 needs the plugin's name for a path or a tag spells the short name out (`PresetFormat::pluginName`,
 `getName()`) and never reads `JucePlugin_Name`. `GENERIC_EDITOR` builds a
 plugin on JUCE's generic editor without `MyzelUi`, for a scaffold that has no `ui/Theme.cpp` yet
-(Viridian until M4).
+(Viridian until M4). `KEYBOARD_FOCUS` lets the editor take keys from the host (JUCE's
+`EDITOR_WANTS_KEYBOARD_FOCUS`; without it the macOS wrappers refuse them): Calcite's, for a text field
+and a key bound in the editor; every other plugin leaves it off.
 
 ## DSP blocks
 
@@ -254,7 +256,7 @@ The tools lane's face: a flat, software-style display that is the whole window,
 freely resizable, in a dark and a light theme, with the Navy canvas every tool shares and an accent each
 plugin brings. The kit lives in `ui/workbench/` (`myzel::workbench`, target `MyzelWorkbench`), built in
 Halite and moved here when the second tool needed it (Galena M2, step 1, 2026-12-10), pixel for pixel:
-`tools/ui_diff.py halite` showed no difference. Halite uses it; Galena, Calcite and Basalt build their
+`tools/ui_diff.py halite` showed no difference. Halite and Calcite use it; Galena and Basalt build their
 editors on it. A workbench plugin keeps its editor (layout, reflow, frame clock, menus), its displays,
 its toolbar and meters, its help texts and its UI state; it does not use `PluginEditor`, the panel
 widgets or the studio view.
@@ -414,6 +416,9 @@ The display toolbar and the meter strip stayed in Halite: their content is Halit
 tabs, legend, zoom, freeze and sidebar; In, Out and the two-band Cut). Galena's toolbar (scope window,
 oversampling drop-downs, latency) and meters (a reduction from the top, L and R output) are its own,
 copied and adapted from Halite's, built from the kit's widgets.
+
+Calcite's windows (420 and 320 px wide) are too small for the kit's `Header` and keep no presets: they draw
+a header of their own and give the kit's `Controller` an empty preset host (Calcite's `src/ui/DESIGN.md`).
 
 The kit has no tooltips: its controls carry their help as an accessible description and report hover and
 focus to the editor's `HelpHost`, which Halite shows in the status line. An editor without a status line

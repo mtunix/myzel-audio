@@ -2,6 +2,8 @@
 
 #include "common/plugin/SessionState.h"
 #include "dsp/link/LinkId.h"
+#include "dsp/link/Segment.h"
+#include "dsp/link/TapEndpoint.h"
 
 namespace calcite
 {
@@ -33,9 +35,68 @@ SwitchProcessor::SwitchProcessor()
       params (apvts)
 {
     apvts.state.setProperty (params::referenceId, juce::String(), nullptr);
+    refreshLink();
+    startTimerHz (4);
 }
 
-void SwitchProcessor::prepareToPlay (double, int) {}
+SwitchProcessor::~SwitchProcessor()
+{
+    stopTimer();
+}
+
+void SwitchProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
+{
+    engine.prepare (sampleRate, maximumBlockSize, getMainBusNumOutputChannels());
+}
+
+void SwitchProcessor::refreshLink()
+{
+    const auto taps = link::listTaps();
+    auto chosen = getReferenceId();
+
+    if (chosen.isEmpty() && taps.size() == 1)
+    {
+        chosen = link::formatLinkId (taps.front().linkId);
+        setReferenceId (chosen);
+    }
+
+    const auto wanted = link::parseLinkId (chosen.toStdString()).value_or (0);
+    const auto live = std::any_of (taps.begin(), taps.end(), [wanted] (const auto& t) { return t.linkId == wanted; });
+    engine.choose (live ? wanted : 0);
+}
+
+SwitchProcessor::Status SwitchProcessor::getStatus() const
+{
+    const auto& r = engine.readouts();
+
+    if (r.rendering.load())
+        return Status::rendering;
+    if (link::segment() == nullptr)
+        return Status::unavailable;
+    if (engine.chosenLinkId() == 0)
+        return Status::noTap;
+    if (r.rateMismatch.load())
+        return Status::rateMismatch;
+
+    const auto found = r.lastFoundNs.load();
+    return found != 0 && link::nowNs() - found < 1'000'000'000 ? Status::linked : Status::noSignal;
+}
+
+switching::Settings SwitchProcessor::readSettings() noexcept
+{
+    switching::Settings s;
+    s.listen = params.listen->load() >= 0.5f;
+    s.match = params.match->load() >= 0.5f;
+    s.trimDb = params.trim->load();
+    s.bypass = params.bypass->get();
+    s.offline = isNonRealtime();
+
+    if (auto* host = getPlayHead())
+        if (const auto info = host->getPosition(); info && info->getIsPlaying())
+            if (const auto samples = info->getTimeInSamples())
+                s.position = *samples;
+    return s;
+}
 
 bool SwitchProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
@@ -44,8 +105,12 @@ bool SwitchProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
         && isMonoOrStereo (layouts.getMainOutputChannelSet());
 }
 
-void SwitchProcessor::processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&)
+void SwitchProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
+    juce::ScopedNoDenormals noDenormals;
+
+    const auto channels = std::min (buffer.getNumChannels(), getMainBusNumOutputChannels());
+    engine.process (buffer.getArrayOfWritePointers(), channels, buffer.getNumSamples(), readSettings());
 }
 
 juce::AudioProcessorEditor* SwitchProcessor::createEditor()
@@ -84,6 +149,10 @@ void SwitchProcessor::setStateInformation (const void* data, int sizeInBytes)
         state.setProperty (params::referenceId, juce::String(), nullptr);
 
     myzel::plugin::sessionState::restore (apvts, state);
+
+    // Off the message thread the timer pairs it at its next tick: refreshLink edits the state tree.
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        refreshLink();
 }
 
 } // namespace calcite

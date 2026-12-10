@@ -2,7 +2,7 @@
 // processBlock runs (CLAUDE.md, "Audio thread").
 
 #include "common/testing/Allocations.h"
-#include "support/Helpers.h"
+#include "support/Rig.h"
 #include "switch/SwitchProcessor.h"
 #include "tap/TapProcessor.h"
 
@@ -68,4 +68,59 @@ TEST_CASE ("Allocation: Tap and Switch allocate nothing in processBlock while ev
         sw.prepareToPlay (48000.0, 4096);
         CHECK (countedOver (sw, main.size()) == 0);
     }
+}
+
+TEST_CASE ("Allocation: a linked Tap and Switch allocate nothing while playing, stopped, listening and changing Taps", "[realtime]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    Pair pair (juce::AudioChannelSet::stereo(), juce::AudioChannelSet::stereo(), 48000.0, 4096);
+    TestPlayHead secondHead;
+    TapProcessor second;
+    second.setPlayHead (&secondHead);
+    second.prepareToPlay (48000.0, 4096);
+
+    std::mt19937 rng (11u);
+    std::uniform_real_distribution<float> unit (0.0f, 1.0f);
+    std::uniform_int_distribution<int> length (1, 4096);
+    const auto& parameters = pair.sw.getParameters();
+    auto tapBlock = noise (2, 4096, 1u), otherBlock = noise (2, 4096, 2u), mixBlock = noise (2, 4096, 3u);
+    juce::MidiBuffer midi;
+
+    long counted = 0;
+    std::int64_t pos = 0;
+    for (int block = 0; block < 600; ++block)
+    {
+        for (int k = 0; k < 2; ++k)
+            parameters[(int) (unit (rng) * (float) parameters.size()) % parameters.size()]->setValueNotifyingHost (unit (rng));
+        if (block % 50 == 0)
+        {
+            pair.sw.setReferenceId (block % 100 == 0 ? second.getLinkId() : pair.tap.getLinkId());
+            pair.sw.refreshLink();
+        }
+
+        const auto n = length (rng);
+        const auto playing = block % 97 > 20;
+        for (auto* head : { &pair.tapHead, &secondHead, &pair.switchHead })
+        {
+            head->playing = playing;
+            head->position = playing ? std::optional<std::int64_t> (pos) : std::nullopt;
+        }
+
+        juce::AudioBuffer<float> a (tapBlock.getArrayOfWritePointers(), 2, 0, n), b (otherBlock.getArrayOfWritePointers(), 2, 0, n),
+            m (mixBlock.getArrayOfWritePointers(), 2, 0, n);
+
+        myzel::testing::CountAllocations counter;
+        pair.tap.processBlock (a, midi);
+        second.processBlock (b, midi);
+        pair.sw.processBlock (m, midi);
+        counter.stop();
+        counted += counter.count();
+
+        pos += n;
+        tapBlock = noise (2, 4096, (unsigned) block);
+        otherBlock = noise (2, 4096, (unsigned) block + 1000u);
+        mixBlock = noise (2, 4096, (unsigned) block + 2000u);
+    }
+
+    CHECK (counted == 0);
 }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dsp/link/TapEndpoint.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
 
 namespace calcite
@@ -7,8 +9,8 @@ namespace calcite
 
 /**
     Calcite Tap, last insert on the reference track: outputs silence on every path, bypassed or not,
-    so the reference never reaches the master bus through the track (PLAN.md, The two plugins). The
-    handover to Switch arrives in M1.
+    so the reference never reaches the master bus through the track (PLAN.md, The two plugins). What
+    it hears goes to Switch through its slot in the shared segment (dsp/NOTES.md).
 */
 class TapProcessor final : public juce::AudioProcessor
 {
@@ -52,11 +54,18 @@ public:
     /** The Tap's link ID (dsp/link/LinkId.h). */
     juce::String getLinkId() const;
 
+    /** The status lamp (PLAN.md, Calcite Tap): Linked while a Switch reads it. Any thread. */
+    enum class LinkState { unavailable, waiting, linked };
+    LinkState getLinkState() const noexcept;
+
     /** Bumped whenever the saved-state format changes, so old sessions can be migrated. */
     static constexpr int stateVersion = 1;
 
 private:
+    void publishLinkId();
+
     juce::AudioProcessorValueTreeState apvts;
+    link::TapEndpoint endpoint;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TapProcessor)
 };

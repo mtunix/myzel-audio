@@ -1,7 +1,7 @@
 # Calcite: a pair of plugins, Tap and Switch, built from the repository root (see
 # ../../CMakeLists.txt), which sets up the dependencies, the shared compile settings and the MYZEL_*
 # options. Layout and targets: cmake/MyzelPlugin.cmake.
-#   src/dsp      what both plugins share: the link ID (the handover arrives in M1)
+#   src/dsp      what both plugins share: the link (segment, slots, rings), loudness, Switch's path
 #   src/tap      Calcite Tap: processor, session state (name, link ID)
 #   src/switch   Calcite Switch: processor, parameters, session state
 project(Calcite VERSION 0.1.0 LANGUAGES C CXX)

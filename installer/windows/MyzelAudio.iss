@@ -85,7 +85,8 @@ const
 
 var
   // One entry per plugin in this installer (component order), then plugins only found by a receipt.
-  PId, PName, PVersion, PFormats, PFound, PFoundFormats: array of String;
+  // PBundles: the comma list of bundle names, one per plugin the folder builds; PName names the receipt.
+  PId, PName, PVersion, PFormats, PBundles, PFound, PFoundFormats: array of String;
   PStatus: array of Integer;
   PCount: Integer;
   AppDir: String;
@@ -122,6 +123,22 @@ end;
 function InList(const List, Item: String): Boolean;
 begin
   Result := Pos(',' + Lowercase(Item) + ',', ',' + Lowercase(List) + ',') > 0;
+end;
+
+function MergeLists(const A: String; B: String): String;
+var
+  Item: String;
+begin
+  Result := A;
+  while B <> '' do
+  begin
+    Item := SplitNext(B);
+    if (Item <> '') and not InList(Result, Item) then
+      if Result = '' then
+        Result := Item
+      else
+        Result := Result + ',' + Item;
+  end;
 end;
 
 function CompareVersions(A, B: String): Integer;
@@ -167,14 +184,34 @@ begin
   Result := ExpandConstant('{autoprograms}\{#Vendor}');
 end;
 
-function FormatsOnDisk(const Name, Dir: String): String;
+// A format counts when any of the plugin's bundles is there.
+function FormatsOnDisk(Bundles: String; const Dir: String): String;
+var
+  B: String;
+  Vst3, Clap, App: Boolean;
 begin
+  Vst3 := False;
+  Clap := False;
+  App := False;
+  while Bundles <> '' do
+  begin
+    B := SplitNext(Bundles);
+    if B <> '' then
+    begin
+      if DirExists(Vst3Dir(B)) then
+        Vst3 := True;
+      if FileExists(ClapFile(B)) then
+        Clap := True;
+      if FileExists(StandaloneExe(Dir, B)) then
+        App := True;
+    end;
+  end;
   Result := '';
-  if DirExists(Vst3Dir(Name)) then
+  if Vst3 then
     Result := 'VST3';
-  if FileExists(ClapFile(Name)) then
+  if Clap then
     Result := Result + ',CLAP';
-  if FileExists(StandaloneExe(Dir, Name)) then
+  if App then
     Result := Result + ',Standalone';
   if Copy(Result, 1, 1) = ',' then
     Result := Copy(Result, 2, Length(Result));
@@ -200,6 +237,22 @@ begin
   end;
 end;
 
+function BundlesVersion(Bundles: String): String;
+begin
+  Result := '';
+  while (Result = '') and (Bundles <> '') do
+    Result := FileVersion(Vst3Binary(SplitNext(Bundles)));
+end;
+
+// The bundles a receipt records; setups before Bundles recorded only the name. '' without a receipt.
+function ReceiptBundles(const Name: String): String;
+begin
+  Result := '';
+  if RegKeyExists(HKLM64, VendorKey + '\' + Name) then
+    if not RegQueryStringValue(HKLM64, VendorKey + '\' + Name, 'Bundles', Result) or (Result = '') then
+      Result := Name;
+end;
+
 function DetectAppDir: String;
 begin
   if not RegQueryStringValue(HKLM64, SuiteAppsKey, 'Inno Setup: App Path', Result) or (Result = '') then
@@ -219,13 +272,14 @@ begin
     end;
 end;
 
-procedure AddPlugin(const Id, Name, Version, Formats: String);
+procedure AddPlugin(const Id, Name, Version, Formats, Bundles: String);
 begin
   PCount := PCount + 1;
   SetArrayLength(PId, PCount);
   SetArrayLength(PName, PCount);
   SetArrayLength(PVersion, PCount);
   SetArrayLength(PFormats, PCount);
+  SetArrayLength(PBundles, PCount);
   SetArrayLength(PFound, PCount);
   SetArrayLength(PFoundFormats, PCount);
   SetArrayLength(PStatus, PCount);
@@ -233,6 +287,7 @@ begin
   PName[PCount - 1] := Name;
   PVersion[PCount - 1] := Version;
   PFormats[PCount - 1] := Formats;
+  PBundles[PCount - 1] := Bundles;
 end;
 
 // Receipt first, then the files on disk (installer/PLAN.md, Detection).
@@ -244,14 +299,14 @@ begin
   Key := VendorKey + '\' + PName[I];
   HasReceipt := RegQueryStringValue(HKLM64, Key, 'Version', V);
   // The files are the truth: a receipt whose files were deleted by hand is stale (ForgetStaleReceipt).
-  F := FormatsOnDisk(PName[I], AppDir);
+  F := FormatsOnDisk(PBundles[I], AppDir);
   if F = '' then
   begin
     PStatus[I] := StNotInstalled;
     exit;
   end;
   if not HasReceipt then
-    V := FileVersion(Vst3Binary(PName[I]));
+    V := BundlesVersion(PBundles[I]);
   PFound[I] := V;
   PFoundFormats[I] := F;
   if V = '' then
@@ -270,14 +325,14 @@ end;
 procedure LoadPlugins;
 var
   I: Integer;
-  Id, Name, Version, Formats: String;
+  Id, Name, Version, Formats, Bundles: String;
   Names: TArrayOfString;
 begin
   AppDir := DetectAppDir;
   for I := 0 to PluginCount - 1 do
   begin
-    GetPlugin(I, Id, Name, Version, Formats);
-    AddPlugin(Id, Name, Version, Formats);
+    GetPlugin(I, Id, Name, Version, Formats, Bundles);
+    AddPlugin(Id, Name, Version, Formats, MergeLists(Bundles, ReceiptBundles(Name)));
   end;
   if RegGetSubkeyNames(HKLM64, VendorKey, Names) then
     for I := 0 to GetArrayLength(Names) - 1 do
@@ -285,7 +340,7 @@ begin
       begin
         if not RegQueryStringValue(HKLM64, VendorKey + '\' + Names[I], 'Id', Id) or (Id = '') then
           Id := Lowercase(Names[I]);
-        AddPlugin(Id, Names[I], '', '');
+        AddPlugin(Id, Names[I], '', '', ReceiptBundles(Names[I]));
       end;
   for I := 0 to PCount - 1 do
     Detect(I);
@@ -339,15 +394,26 @@ begin
     Result := PName[I] + ' ' + PFound[I];
 end;
 
-// Deletes every format of one plugin, its receipt and its Settings -> Apps entry.
-function RemovePluginFiles(const Name, Id, Dir: String): Boolean;
+// Deletes every format of every bundle of one plugin, its receipt and its Settings -> Apps entry.
+function RemovePluginFiles(const Name, Id: String; Bundles: String; const Dir: String): Boolean;
+var
+  B: String;
 begin
-  DelTree(Vst3Dir(Name), True, True, True);
-  DeleteFile(ClapFile(Name));
-  DeleteFile(StandaloneExe(Dir, Name));
-  DeleteFile(StartMenuDir + '\' + Name + '.lnk');
+  Result := True;
+  while Bundles <> '' do
+  begin
+    B := SplitNext(Bundles);
+    if B <> '' then
+    begin
+      DelTree(Vst3Dir(B), True, True, True);
+      DeleteFile(ClapFile(B));
+      DeleteFile(StandaloneExe(Dir, B));
+      DeleteFile(StartMenuDir + '\' + B + '.lnk');
+      if DirExists(Vst3Dir(B)) or FileExists(ClapFile(B)) or FileExists(StandaloneExe(Dir, B)) then
+        Result := False;
+    end;
+  end;
   RemoveDir(StartMenuDir);
-  Result := not DirExists(Vst3Dir(Name)) and not FileExists(ClapFile(Name)) and not FileExists(StandaloneExe(Dir, Name));
   if Result then
   begin
     RegDeleteKeyIncludingSubkeys(HKLM64, VendorKey + '\' + Name);
@@ -434,7 +500,7 @@ begin
     end
     else if not IsInstalled(I) then
       Log('/REMOVE: ' + PName[I] + ' is not installed')
-    else if not RemovePluginFiles(PName[I], PId[I], AppDir) then
+    else if not RemovePluginFiles(PName[I], PId[I], PBundles[I], AppDir) then
     begin
       SuppressibleMsgBox(PName[I] + ' could not be removed completely. Close every host that uses it and try again.', mbError, MB_OK, IDOK);
       Code := RemoveFailedExitCode;
@@ -692,38 +758,58 @@ end;
 procedure RegisterExtraCloseApplicationsResources;
 var
   I: Integer;
+  Bundles, B: String;
 begin
   for I := 0 to PCount - 1 do
     if IsRemoving(I) then
     begin
-      RegisterExtraCloseApplicationsResource(False, Vst3Binary(PName[I]));
-      RegisterExtraCloseApplicationsResource(False, ClapFile(PName[I]));
-      RegisterExtraCloseApplicationsResource(False, StandaloneExe(ExpandConstant('{app}'), PName[I]));
+      Bundles := PBundles[I];
+      while Bundles <> '' do
+      begin
+        B := SplitNext(Bundles);
+        if B <> '' then
+        begin
+          RegisterExtraCloseApplicationsResource(False, Vst3Binary(B));
+          RegisterExtraCloseApplicationsResource(False, ClapFile(B));
+          RegisterExtraCloseApplicationsResource(False, StandaloneExe(ExpandConstant('{app}'), B));
+        end;
+      end;
     end;
 end;
 
-// Removes the old bundle before copying, so a host with the old binary loaded keeps its mapped copy.
+// Removes the old bundles before copying, so a host with an old binary loaded keeps its mapped copy.
 procedure DeleteOldFormats(I: Integer);
+var
+  Bundles, B: String;
 begin
-  if InList(PFormats[I], 'VST3') and WizardIsTaskSelected('vst3') then
-    DelTree(Vst3Dir(PName[I]), True, True, True);
-  if InList(PFormats[I], 'CLAP') and WizardIsTaskSelected('clap') then
-    DeleteFile(ClapFile(PName[I]));
-  if InList(PFormats[I], 'Standalone') and WizardIsTaskSelected('standalone') then
-    DeleteFile(StandaloneExe(ExpandConstant('{app}'), PName[I]));
+  Bundles := PBundles[I];
+  while Bundles <> '' do
+  begin
+    B := SplitNext(Bundles);
+    if B <> '' then
+    begin
+      if InList(PFormats[I], 'VST3') and WizardIsTaskSelected('vst3') then
+        DelTree(Vst3Dir(B), True, True, True);
+      if InList(PFormats[I], 'CLAP') and WizardIsTaskSelected('clap') then
+        DeleteFile(ClapFile(B));
+      if InList(PFormats[I], 'Standalone') and WizardIsTaskSelected('standalone') then
+        DeleteFile(StandaloneExe(ExpandConstant('{app}'), B));
+    end;
+  end;
 end;
 
 procedure WriteReceipt(I: Integer);
 var
   Key, Formats, Command: String;
 begin
-  Formats := FormatsOnDisk(PName[I], ExpandConstant('{app}'));
+  Formats := FormatsOnDisk(PBundles[I], ExpandConstant('{app}'));
   if Formats = '' then
     exit;
   Key := VendorKey + '\' + PName[I];
   RegWriteStringValue(HKLM64, Key, 'Id', PId[I]);
   RegWriteStringValue(HKLM64, Key, 'Version', PVersion[I]);
   RegWriteStringValue(HKLM64, Key, 'Formats', Formats);
+  RegWriteStringValue(HKLM64, Key, 'Bundles', PBundles[I]);
   RegWriteStringValue(HKLM64, Key, 'Suite', '{#SuiteVersion}');
 
   Key := AppsKey + '\' + AppsPrefix + PId[I];
@@ -749,7 +835,7 @@ begin
     for I := 0 to PCount - 1 do
       if IsRemoving(I) then
       begin
-        if not RemovePluginFiles(PName[I], PId[I], ExpandConstant('{app}')) then
+        if not RemovePluginFiles(PName[I], PId[I], PBundles[I], ExpandConstant('{app}')) then
           RemoveFailed := RemoveFailed + #13#10 + PName[I];
       end
       else if IsInstalling(I) then
@@ -798,7 +884,7 @@ begin
     begin
       if not RegQueryStringValue(HKLM64, VendorKey + '\' + Names[I], 'Id', Id) or (Id = '') then
         Id := Lowercase(Names[I]);
-      RemovePluginFiles(Names[I], Id, ExpandConstant('{app}'));
+      RemovePluginFiles(Names[I], Id, ReceiptBundles(Names[I]), ExpandConstant('{app}'));
     end;
   RegDeleteKeyIncludingSubkeys(HKLM64, VendorKey);
   if RegGetSubkeyNames(HKLM64, AppsKey, Names) then

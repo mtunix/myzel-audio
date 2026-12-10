@@ -29,6 +29,15 @@ for id in $(myzel_plugin_ids); do
         echo "$id is in installer/plugins.tsv but not staged in $stage_dir (tools/stage.sh)." >&2
         exit 1
     fi
+    # A Standalone gets the id's menu entry (Linux) and title, so an id has one at most.
+    apps=0
+    for app in "$stage_dir/$id/Standalone"/*; do
+        if [ -e "$app" ]; then apps=$((apps + 1)); fi
+    done
+    if [ "$apps" -gt 1 ]; then
+        echo "$stage_dir/$id stages $apps Standalones; the installers take one per plugin folder." >&2
+        exit 1
+    fi
 done
 
 mkdir -p "$out_dir"

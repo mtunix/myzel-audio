@@ -46,8 +46,9 @@ ctest --test-dir build --output-on-failure
 | `MYZEL_STATIC_RUNTIME` | OFF | Link libstdc++ and libgcc statically, symbols hidden (Linux; the release workflow turns it on) |
 
 Plugins land in `build/plugins/<name>/<Name>_artefacts/Release/`. A folder may build two plugins
-(Calcite: `CalciteTap` and `CalciteSwitch`, from one `project()`); `pluginval.sh` and `package.sh`
-take the folder and handle each plugin it builds.
+(Calcite: `CalciteTap` and `CalciteSwitch`, from one `project()`); `pluginval.sh`, `package.sh` and
+`stage.sh` take the folder and handle each plugin it builds. The installers list such a folder as one
+entry and install, update and remove its plugins together; it may have one Standalone at most.
 
 ```sh
 xvfb-run -a tools/pluginval.sh cerulean build   # pluginval at strictness 10
@@ -58,7 +59,7 @@ The installers come from `.github/workflows/release.yml` on a `release-<version>
 on the matching system:
 
 ```sh
-for p in cerulean mulberry umber halite; do tools/stage.sh $p build stage; done
+for p in cerulean mulberry umber halite calcite; do tools/stage.sh $p build stage; done
 tools/installer.sh linux stage                  # dist/MyzelAudio-<version>-linux-x86_64.run
 installer/linux/test.sh dist/MyzelAudio-*.run stage
 ```

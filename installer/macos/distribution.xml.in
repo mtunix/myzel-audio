@@ -40,12 +40,18 @@ function myzelReceipt(id, format)
     return null;
 }
 
+// The first of the plugin's bundles (one per plugin its folder builds) found in one format.
 function myzelBundle(id, format)
 {
     var f = myzelFormats[format];
-    try {
-        return system.files.bundleAtPath(myzelVolume() + f.dir + myzelPlugins[id].name + f.ext);
-    } catch (e) {}
+    var bundles = myzelPlugins[id].bundles;
+    for (var i = 0; i < bundles.length; i++) {
+        try {
+            var bundle = system.files.bundleAtPath(myzelVolume() + f.dir + bundles[i] + f.ext);
+            if (bundle)
+                return bundle;
+        } catch (e) {}
+    }
     return null;
 }
 

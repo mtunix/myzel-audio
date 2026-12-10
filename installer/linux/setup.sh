@@ -229,16 +229,17 @@ ver_cmp()
     fi
 }
 
-# What this payload carries, from plugins.list: id, name, version, formats, blurb, title. The name
-# makes every path; the title ("<Name> <Type>", as hosts show it) is only displayed.
+# What this payload carries, from plugins.list: id, name, version, formats, blurb, title, bundles. The
+# name makes the receipt, the bundles (one per plugin the id builds) every installed path; the title
+# ("<Name> <Type>", as hosts show it) is only displayed.
 declare -a ids=()
-declare -A pname=() pver=() pfmts=() pblurb=() ptitle=()
+declare -A pname=() pver=() pfmts=() pblurb=() ptitle=() pbundles=()
 
 load_catalog()
 {
-    local id name ver fmts blurb title
+    local id name ver fmts blurb title bundles
     [ -n "$payload" ] || return 0
-    while IFS=$'\t' read -r id name ver fmts blurb title; do
+    while IFS=$'\t' read -r id name ver fmts blurb title bundles; do
         [ -n "$id" ] || continue
         ids+=("$id")
         pname[$id]="$name"
@@ -246,6 +247,8 @@ load_catalog()
         pfmts[$id]="${fmts//,/ }"
         pblurb[$id]="$blurb"
         ptitle[$id]="${title:-$name}"
+        bundles="${bundles//,/ }"
+        pbundles[$id]="${bundles:-$name}"
     done < "$payload/plugins.list"
     return 0
 }
@@ -256,7 +259,7 @@ is_listed()
 }
 
 # Detection per "scope:id": receipt first, then moduleinfo.json in the VST3 bundle, else unknown version.
-declare -A found=() fver=() ffmts=() fname=()
+declare -A found=() fver=() ffmts=() fname=() fbundles=()
 declare -A found_list=([user]="" [system]="")
 
 receipt_get()
@@ -267,6 +270,27 @@ receipt_get()
 receipt_files()
 {
     sed -n 's/^file=//p' "$1"
+}
+
+# Bundle names of an id in a scope, space separated: the payload's, the receipt's (bundles=, or name= from
+# earlier installers) and $3. Names that could leave an install folder are dropped.
+id_bundles()
+{
+    local r x out=" "
+    local -a list=()
+    r="$(receipt_dir "$1")/$2"
+    x="${pbundles[$2]:-}"
+    if [ -f "$r" ]; then
+        x="$x $(receipt_get "$r" bundles)"
+        if [ -z "$(receipt_get "$r" bundles)" ]; then x="$x $(receipt_get "$r" name)"; fi
+    fi
+    read -r -a list <<< "$x ${3:-}"
+    for x in "${list[@]}"; do
+        [[ $x =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]] || continue
+        [[ $out == *" $x "* ]] || out="$out$x "
+    done
+    out="${out# }"
+    echo "${out% }"
 }
 
 moduleinfo_version()
@@ -280,7 +304,7 @@ moduleinfo_version()
 
 detect_scope()
 {
-    local s=$1 rdir r id name f fmts ver mi k
+    local s=$1 rdir r id name f fmts ver mi k b bundles
     local -a cand=()
     local -A seen=() scanned=() named=()
     rdir="$(receipt_dir "$s")"
@@ -299,6 +323,9 @@ detect_scope()
             fi
         done
     fi
+    for id in "${cand[@]}"; do
+        for b in $(id_bundles "$s" "$id"); do named[$b]=1; done
+    done
     # Hand copies of plugins this installer doesn't carry: find them by vendor.
     for mi in "$(scope_dir "$s" VST3)"/*.vst3/Contents/Resources/moduleinfo.json; do
         [ -f "$mi" ] || continue
@@ -318,11 +345,17 @@ detect_scope()
         name="${pname[$id]:-}"
         if [ -z "$name" ] && [ -f "$r" ]; then name="$(receipt_get "$r" name)"; fi
         if [ -z "$name" ]; then name="${scanned[$id]:-}"; fi
-        [ -n "$name" ] || continue
+        bundles="$(id_bundles "$s" "$id" "${scanned[$id]:-}")"
+        [ -n "$name" ] && [ -n "$bundles" ] || continue
 
         fmts=""
         for f in $all_formats; do
-            if [ -e "$(format_path "$s" "$f" "$name")" ]; then fmts="$fmts $f"; fi
+            for b in $bundles; do
+                if [ -e "$(format_path "$s" "$f" "$b")" ]; then
+                    fmts="$fmts $f"
+                    break
+                fi
+            done
         done
         fmts="${fmts# }"
         [ -n "$fmts" ] || continue
@@ -330,14 +363,20 @@ detect_scope()
         ver=""
         if [ -f "$r" ]; then
             ver="$(receipt_get "$r" version)"
-        elif [ -d "$(format_path "$s" VST3 "$name")" ]; then
-            ver="$(moduleinfo_version "$(format_path "$s" VST3 "$name")")"
+        else
+            for b in $bundles; do
+                if [ -d "$(format_path "$s" VST3 "$b")" ]; then
+                    ver="$(moduleinfo_version "$(format_path "$s" VST3 "$b")")"
+                    break
+                fi
+            done
         fi
         k="$s:$id"
         found[$k]=1
         fver[$k]="$ver"
         ffmts[$k]="$fmts"
         fname[$k]="$name"
+        fbundles[$k]="$bundles"
         found_list[$s]="${found_list[$s]:+${found_list[$s]} }$id"
     done
     return 0
@@ -349,6 +388,7 @@ detect_all()
     fver=()
     ffmts=()
     fname=()
+    fbundles=()
     found_list=([user]="" [system]="")
     detect_scope user
     detect_scope system
@@ -687,16 +727,23 @@ EOF
 
 write_receipt()
 {
-    local s=$1 id=$2 name=$3 ver=$4 r tmp f fmts=""
+    local s=$1 id=$2 name=$3 ver=$4 r tmp f b bundles fmts=""
     shift 4
     r="$(receipt_dir "$s")/$id"
     mkdir -p "$(dirname "$r")"
+    bundles="$(id_bundles "$s" "$id")"
     for f in $all_formats; do
-        if [ -e "$(format_path "$s" "$f" "$name")" ]; then fmts="$fmts $f"; fi
+        for b in $bundles; do
+            if [ -e "$(format_path "$s" "$f" "$b")" ]; then
+                fmts="$fmts $f"
+                break
+            fi
+        done
     done
     tmp="$r.tmp.$$"
     {
-        printf 'id=%s\nname=%s\nversion=%s\nsuite=%s\nformats=%s\n' "$id" "$name" "$ver" "$suite" "${fmts# }"
+        printf 'id=%s\nname=%s\nversion=%s\nsuite=%s\nformats=%s\nbundles=%s\n' "$id" "$name" "$ver" "$suite" \
+            "${fmts# }" "$bundles"
         for f in "$@"; do
             printf 'file=%s\n' "$f"
         done
@@ -724,27 +771,32 @@ keep_self()
 
 install_plugin()
 {
-    local s=$1 id=$2 name="${pname[$2]}" ver="${pver[$2]}" f src dest r old used=""
+    local s=$1 id=$2 name="${pname[$2]}" ver="${pver[$2]}" f src dest r old used="" copied
     local -a files=()
     [ -n "$name" ] || die "Internal error: no name for '$id'."
     r="$(receipt_dir "$s")/$id"
     for f in $sel_formats; do
         [[ " ${pfmts[$id]} " == *" $f "* ]] || continue
-        src="$payload/stage/$id/$f/$(bundle_name "$f" "$name")"
-        dest="$(format_path "$s" "$f" "$name")"
-        [ -e "$src" ] || die "The installer is damaged: $src is missing. Download it again."
-        mkdir -p "$(dirname "$dest")"
-        # Remove first, so a host that has the old binary loaded keeps its mapped copy instead of crashing.
-        rm -rf -- "$dest"
-        cp -R -- "$src" "$dest"
-        chmod -R u+rwX,go+rX,go-w -- "$dest"
-        files+=("$dest")
+        copied=""
+        for src in "$payload/stage/$id/$f"/*; do
+            [ -e "$src" ] || continue
+            dest="$(scope_dir "$s" "$f")/$(basename "$src")"
+            mkdir -p "$(dirname "$dest")"
+            # Remove first, so a host that has the old binary loaded keeps its mapped copy instead of crashing.
+            rm -rf -- "$dest"
+            cp -R -- "$src" "$dest"
+            chmod -R u+rwX,go+rX,go-w -- "$dest"
+            files+=("$dest")
+            copied=1
+            # tools/installer.sh allows one Standalone per id: it owns the id's menu entry.
+            if [ "$f" = Standalone ]; then
+                chmod 755 -- "$dest"
+                write_desktop "$s" "$id" "$name" "$dest"
+                files+=("$(desktop_path "$s" "$id")" "$(icon_path "$s" "$id")")
+            fi
+        done
+        [ -n "$copied" ] || die "The installer is damaged: $payload/stage/$id/$f is empty. Download it again."
         used="${used:+$used, }$f"
-        if [ "$f" = Standalone ]; then
-            chmod 755 -- "$dest"
-            write_desktop "$s" "$id" "$name" "$dest"
-            files+=("$(desktop_path "$s" "$id")" "$(icon_path "$s" "$id")")
-        fi
     done
     if [ -z "$used" ]; then
         say "$name: this installer has none of the chosen formats for it; skipped."
@@ -763,7 +815,7 @@ install_plugin()
 
 remove_plugin()
 {
-    local s=$1 id=$2 k="$1:$2" name r p f
+    local s=$1 id=$2 k="$1:$2" name r p f b
     local -a paths=()
     name="${fname[$k]:-${pname[$id]:-}}"
     r="$(receipt_dir "$s")/$id"
@@ -771,9 +823,9 @@ remove_plugin()
         while IFS= read -r p; do paths+=("$p"); done < <(receipt_files "$r")
         if [ -z "$name" ]; then name="$(receipt_get "$r" name)"; fi
     fi
-    if [ -n "$name" ]; then
-        for f in $all_formats; do paths+=("$(format_path "$s" "$f" "$name")"); done
-    fi
+    for b in ${fbundles[$k]:-$(id_bundles "$s" "$id")}; do
+        for f in $all_formats; do paths+=("$(format_path "$s" "$f" "$b")"); done
+    done
     paths+=("$(desktop_path "$s" "$id")" "$(icon_path "$s" "$id")")
     for p in "${paths[@]}"; do
         if path_ok "$s" "$p" && { [ -e "$p" ] || [ -L "$p" ]; }; then rm -rf -- "$p"; fi

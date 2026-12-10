@@ -132,11 +132,14 @@ jobs:
           Expand-Archive -Force -Path "$dir\pluginval.zip" -DestinationPath $dir
           "PLUGINVAL=$dir\pluginval.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # One VST3 per plugin the folder builds.
       - name: pluginval (strictness 10)
         shell: pwsh
         run: |
-          $vst3 = (Resolve-Path "stage/$env:PLUGIN/VST3/*.vst3").Path
-          & $env:PLUGINVAL --strictness-level 10 --validate-in-process --timeout-ms 600000 --validate $vst3
+          foreach ($vst3 in (Resolve-Path "stage/$env:PLUGIN/VST3/*.vst3").Path) {
+            & $env:PLUGINVAL --strictness-level 10 --validate-in-process --timeout-ms 600000 --validate $vst3
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       # upload-artifact drops exec bits and symlinks, so the stage travels as a tarball.
       - name: Pack the stage
@@ -213,22 +216,26 @@ jobs:
 
       - name: pluginval (strictness 10)
         run: |
-          "$PLUGINVAL" --strictness-level 10 --validate-in-process --timeout-ms 600000 \
-            --validate "$PWD"/stage/"$PLUGIN"/VST3/*.vst3
+          for vst3 in "$PWD"/stage/"$PLUGIN"/VST3/*.vst3; do
+            "$PLUGINVAL" --strictness-level 10 --validate-in-process --timeout-ms 600000 --validate "$vst3"
+          done
 
-      # auval finds components only in a scanned folder; restarting the registrar makes it rescan.
+      # auval finds components only in a scanned folder; restarting the registrar makes it rescan. A folder
+      # with several plugins has a CODE for each.
       - name: auval
         run: |
-          code="$(sed -n 's/^[[:space:]]*CODE \([A-Za-z0-9]\{4\}\).*/\1/p' "plugins/$PLUGIN/CMakeLists.txt")"
+          codes="$(sed -n 's/^[[:space:]]*CODE \([A-Za-z0-9]\{4\}\).*/\1/p' "plugins/$PLUGIN/CMakeLists.txt")"
           manufacturer="$(sed -n 's/^set(MYZEL_MANUFACTURER_CODE \([A-Za-z0-9]\{4\}\)).*/\1/p' CMakeLists.txt)"
-          if [ -z "$code" ] || [ -z "$manufacturer" ]; then
+          if [ -z "$codes" ] || [ -z "$manufacturer" ]; then
             echo "::error::No four-character CODE in plugins/$PLUGIN/CMakeLists.txt or MYZEL_MANUFACTURER_CODE in CMakeLists.txt"
             exit 1
           fi
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           cp -R stage/"$PLUGIN"/AU/*.component ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
-          auval -v aufx "$code" "$manufacturer"
+          for code in $codes; do
+            auval -v aufx "$code" "$manufacturer"
+          done
 
       # upload-artifact drops exec bits and symlinks, so the stage travels as a tarball. No AppleDouble files.
       - name: Pack the stage

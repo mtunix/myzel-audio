@@ -2,7 +2,7 @@
 # Removes Myzel Audio plugins from this Mac: every format of each, and the installer's receipts.
 # Usage: sudo "/Library/Application Support/Myzel Audio/uninstall.sh" [plugin...]
 #   With no plugin named, removes every plugin and this uninstaller. Finds plugins by the pkg receipts
-#   and by bundle name, so hand-copied bundles go too. Presets and settings in
+#   and by bundle name (every plugin a plugin folder builds), so hand-copied bundles go too. Presets and settings in
 #   ~/Library/Application Support/Myzel Audio are never touched.
 set -u
 
@@ -10,7 +10,8 @@ support_dir="/Library/Application Support/Myzel Audio"
 apps_dir="/Applications/Myzel Audio"
 support_receipt="com.myzelaudio.pkg.support"
 
-# "id<TAB>Name" per plugin this copy knows; build.sh fills it from installer/plugins.tsv.
+# "id<TAB>Name<TAB>bundle names" per plugin this copy knows; build.sh fills it from installer/plugins.tsv
+# and the stage.
 known_plugins()
 {
     cat <<'PLUGINS'
@@ -36,6 +37,12 @@ known_ids()
 name_of()
 {
     known_plugins | awk -F'\t' -v id="$1" 'NF >= 2 && $1 == id { print $2 }'
+}
+
+# Space separated; the name when the table has no bundle column.
+bundles_of()
+{
+    known_plugins | awk -F'\t' -v id="$1" 'NF >= 2 && $1 == id { print (NF >= 3 && $3 != "") ? $3 : $2 }'
 }
 
 plugin_receipts()
@@ -98,20 +105,20 @@ EOF
 
 remove_plugin()
 {
-    local id="$1" name receipt receipts folder ext before="$removed"
+    local id="$1" name bundle receipt receipts folder ext before="$removed"
     name="$(name_of "$id")"
     receipts="$(plugin_receipts "$id")"
 
     for receipt in $receipts; do
         remove_receipt_files "$receipt"
     done
-    if [ -n "$name" ]; then
+    for bundle in $(bundles_of "$id"); do
         while IFS="$(printf '\t')" read -r folder ext; do
-            remove_path "$folder/$name$ext"
+            remove_path "$folder/$bundle$ext"
         done <<EOF
 $(format_table)
 EOF
-    fi
+    done
     for receipt in $receipts; do
         forget_receipt "$receipt"
     done

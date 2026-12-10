@@ -30,9 +30,10 @@ myzel_plugin_blurb()
     myzel_plugins | awk -F'\t' -v id="$1" '$1 == id { print $3 }'
 }
 
-# The name hosts show, "<Name> <Type>", as tools/stage.sh recorded it from the built VST3. Fails, with
-# a message, unless it is the name, a space and the type: no quotes, backslashes or control characters.
-# The name alone still names every file, path and receipt.
+# The name hosts show, "<Name> <Type>", as tools/stage.sh recorded it from the built VST3 ("<Name> <TypeA>
+# and <TypeB>" for a folder that builds several plugins). Fails, with a message, unless it is the name, a
+# space and the type: no quotes, backslashes or control characters. The name alone names receipts; the
+# staged bundles (myzel_stage_bundles) name the installed files.
 myzel_stage_title()
 {
     local name title=""
@@ -71,6 +72,26 @@ myzel_stage_formats()
         [ -d "$dir" ] && basename "$dir"
     done
     # An unmatched glob leaves the last test false; callers assign this under set -e.
+    return 0
+}
+
+# Bundle names in a plugin's stage, one per line: every format's entries without their extension.
+# One for most plugins; a folder that builds several plugins stages a bundle for each.
+myzel_stage_bundles()
+{
+    local entry base seen=" "
+    for entry in "$1/$2"/*/*; do
+        [ -e "$entry" ] || continue
+        base="$(basename "$entry")"
+        case "$base" in
+            *.vst3 | *.clap | *.lv2 | *.component | *.app | *.exe) base="${base%.*}" ;;
+        esac
+        case "$seen" in
+            *" $base "*) continue ;;
+        esac
+        seen="$seen$base "
+        echo "$base"
+    done
     return 0
 }
 

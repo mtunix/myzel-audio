@@ -84,6 +84,15 @@ bundle_of()
     echo "$(myzel_mac_dir "$2")/$(name_of "$1")$(myzel_mac_ext "$2")"
 }
 
+# Every bundle of a plugin folder in one format, one path per line: one per plugin it stages.
+bundles_of()
+{
+    local bundle
+    for bundle in $(myzel_stage_bundles "$stage" "$1"); do
+        echo "$(myzel_mac_dir "$2")/$bundle$(myzel_mac_ext "$2")"
+    done
+}
+
 receipt_of()
 {
     echo "com.myzelaudio.pkg.$1.$(myzel_mac_key "$2")"
@@ -298,8 +307,11 @@ check_gone()
 {
     local id="$1" format path left
     for format in $MYZEL_MAC_FORMATS; do
-        path="$(bundle_of "$id" "$format")"
-        if [ -e "$path" ]; then fail "$path still there"; fi
+        while IFS= read -r path; do
+            if [ -e "$path" ]; then fail "$path still there"; fi
+        done <<EOF
+$(bundles_of "$id" "$format")
+EOF
     done
     left="$(pkgutil --pkgs 2>/dev/null | grep "^com\.myzelaudio\.pkg\.$id\." | grep -v '\.remove$' || true)"
     if [ -n "$left" ]; then
@@ -393,6 +405,13 @@ inodes_of()
     done
 }
 
+# The steps name the files of the first three by their name.
+for id in "$a" "$b" "$c"; do
+    if [ "$(myzel_stage_bundles "$stage" "$id")" != "$(name_of "$id")" ]; then
+        die "The first three plugins in installer/plugins.tsv must each build one plugin ($id stages $(myzel_stage_bundles "$stage" "$id" | tr '\n' ' '))."
+    fi
+done
+
 all_c="$(formats_of "$c" | tr '\n' ' ')"
 fmt_a="$(two_formats "$a")"
 fmt_b="$(two_formats "$b")"
@@ -400,9 +419,13 @@ fmt_b="$(two_formats "$b")"
 step "Clean machine"
 for id in $ids; do
     for format in $MYZEL_MAC_FORMATS; do
-        if [ -e "$(bundle_of "$id" "$format")" ]; then
-            die "$(bundle_of "$id" "$format") exists; run uninstall.sh first."
-        fi
+        while IFS= read -r path; do
+            if [ -e "$path" ]; then
+                die "$path exists; run uninstall.sh first."
+            fi
+        done <<EOF
+$(bundles_of "$id" "$format")
+EOF
     done
 done
 if [ -n "$(our_receipts)" ]; then

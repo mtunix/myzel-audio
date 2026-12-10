@@ -63,7 +63,7 @@ namespace
         std::atomic_thread_fence (std::memory_order_acquire);
         const auto after = tag.load (std::memory_order_relaxed);
 
-        if (before != want || after != want)
+        if ((before & ~tagGenerationMask) != want || after != before)
         {
             left = right = 0.0f;
             return false;

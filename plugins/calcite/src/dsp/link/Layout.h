@@ -17,7 +17,7 @@ inline constexpr std::int64_t ringFrames = std::int64_t { 1 } << ringBits;
 inline constexpr int nameBytes = 256;
 
 /** Bumped with any change below; part of the segment's name, so two layouts never share one. */
-inline constexpr int layoutVersion = 2;
+inline constexpr int layoutVersion = 3;
 
 enum class SlotState : std::uint64_t { free = 0, claiming = 1, active = 2 };
 
@@ -63,13 +63,19 @@ static_assert (std::atomic<std::uint64_t>::is_always_lock_free && std::atomic<st
 enum class Clock : std::uint64_t { timeline = 0, stream = 1 };
 
 /**
-    A frame's tag: 16 bits of epoch (never 0, so a zeroed tag matches nothing), the clock, and the
-    position's low 47 bits. Two positions 2^47 samples apart (23 years at 192 kHz) alias.
+    A frame's tag: 16 bits of epoch (never 0, so a zeroed tag matches nothing), the clock, 7 bits of
+    write generation and the position's low 40 bits. Two positions 2^40 samples apart (66 days at
+    192 kHz) alias. The generation changes with every block Tap writes, so a frame rewritten while a
+    Switch reads it never shows the same tag on both sides of the read (dsp/NOTES.md, The ring).
 */
-inline std::uint64_t makeTag (std::uint32_t epoch, Clock clock, std::int64_t position) noexcept
+inline constexpr int tagPositionBits = 40;
+inline constexpr std::uint64_t tagGenerationMask = std::uint64_t { 0x7f } << tagPositionBits;
+
+inline std::uint64_t makeTag (std::uint32_t epoch, Clock clock, std::int64_t position, std::uint32_t generation = 0) noexcept
 {
-    constexpr auto positionMask = (std::uint64_t { 1 } << 47) - 1;
+    constexpr auto positionMask = (std::uint64_t { 1 } << tagPositionBits) - 1;
     return (std::uint64_t { epoch & 0xffffu } << 48) | (static_cast<std::uint64_t> (clock) << 47)
+         | ((std::uint64_t { generation } << tagPositionBits) & tagGenerationMask)
          | (static_cast<std::uint64_t> (position) & positionMask);
 }
 

@@ -3,6 +3,8 @@
 #include "dsp/loudness/LoudnessMeter.h"
 #include "support/Rig.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
@@ -171,4 +173,92 @@ TEST_CASE ("Loudness: after 30 s the reference plays within 0.5 LU of the mix, a
         processAt (pair.sw, pair.switchHead, mix, pos);
     }
     CHECK_THAT (pair.sw.getReadouts().matchDb.load(), WithinAbs (6.0, 1.0e-4));
+}
+
+namespace
+{
+    /** A committed excerpt (tests/corpus, ATTRIBUTION.md), stereo, at its own rate. */
+    juce::AudioBuffer<float> loadExcerpt (const char* name, double& rate)
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        const auto file = juce::File (CALCITE_TEST_DATA_DIR).getChildFile ("corpus").getChildFile (juce::String (name) + ".flac");
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+        REQUIRE (reader != nullptr);
+        REQUIRE (reader->numChannels == 2);
+        juce::AudioBuffer<float> b (2, (int) reader->lengthInSamples);
+        REQUIRE (reader->read (&b, 0, b.getNumSamples(), 0, true, true));
+        rate = reader->sampleRate;
+        return b;
+    }
+}
+
+TEST_CASE ("Loudness: on the committed masters, after 30 s the reference plays within 0.5 LU of the mix", "[loudness][match][gates]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+
+    double rate = 0, otherRate = 0;
+    const auto open = loadExcerpt ("albumdb-it-aint-easy-mix", rate);
+    const auto dense = loadExcerpt ("albumdb-diva-mix", otherRate);
+    REQUIRE (rate == otherRate);
+
+    // A quieter mix against a loud master, the usual case, and the other way round.
+    struct Case { const char* name; const juce::AudioBuffer<float>& mix; float mixDb; const juce::AudioBuffer<float>& ref; };
+    const Case cases[] {
+        { "open mix, dense reference", open, 0.0f, dense },
+        { "open mix 12 dB down, dense reference", open, -12.0f, dense },
+        { "dense mix 10 dB down, open reference", dense, -10.0f, open },
+    };
+
+    constexpr int block = 512;
+    for (const auto& c : cases)
+    {
+        INFO (c.name);
+        Pair pair (Set::stereo(), Set::stereo(), rate, block);
+        setParam (pair.sw.getState(), params::listen, 0.0f);
+        const auto mixGain = juce::Decibels::decibelsToGain (c.mixDb);
+
+        std::vector<float> mixL, mixR, outL, outR;
+        std::int64_t pos = 0;
+
+        // Each excerpt loops, so any stretch of whole loops reads as the excerpt does.
+        const auto run = [&] (double seconds, bool record)
+        {
+            for (const auto end = pos + (std::int64_t) (seconds * rate); pos < end; pos += block)
+            {
+                juce::AudioBuffer<float> ref (2, block), mix (2, block);
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int i = 0; i < block; ++i)
+                    {
+                        const auto at = pos + i;
+                        ref.setSample (ch, i, c.ref.getSample (ch, (int) (at % c.ref.getNumSamples())));
+                        mix.setSample (ch, i, mixGain * c.mix.getSample (ch, (int) (at % c.mix.getNumSamples())));
+                    }
+                processAt (pair.tap, pair.tapHead, ref, pos);
+                const auto mixIn = mix;
+                processAt (pair.sw, pair.switchHead, mix, pos);
+                if (record)
+                    for (int i = 0; i < block; ++i)
+                    {
+                        mixL.push_back (mixIn.getSample (0, i));
+                        mixR.push_back (mixIn.getSample (1, i));
+                        outL.push_back (mix.getSample (0, i));
+                        outR.push_back (mix.getSample (1, i));
+                    }
+            }
+        };
+
+        run (30.0, false);
+        setParam (pair.sw.getState(), params::listen, 1.0f);
+        run (0.5, false);
+        run (10.0, true);
+
+        const auto mixLufs = lufsOf (mixL, mixR, rate);
+        const auto difference = lufsOf (outL, outR, rate) - mixLufs;
+        const auto match = pair.sw.getReadouts().matchDb.load();
+        INFO ("mix " << mixLufs << " LUFS, reference − mix " << difference << " LU, match " << match << " dB");
+        CHECK (match > -24.0f);
+        CHECK (match < 6.0f);
+        CHECK (std::abs (difference) <= 0.5);
+    }
 }

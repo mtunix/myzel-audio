@@ -47,6 +47,7 @@ private:
     Slot* slot = nullptr;
     std::uint32_t epoch = 0;
     std::int64_t streamCount = 0;
+    std::uint32_t generation = 0;
 };
 
 /** The link ID's 16 hex digits as a number and back (dsp/link/LinkId.h); nullopt if malformed. */

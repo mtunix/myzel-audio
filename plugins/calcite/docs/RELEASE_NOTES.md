@@ -59,8 +59,7 @@ Install with the Myzel Audio installer for your system
 ### Known issues
 
 - **Hosts:** tried in REAPER on Linux only: Switch on the master bus, and on a plain track with Any
-  track. Bitwig, Ardour and the rest, and Windows and macOS, are
-  not tried yet. Sandboxed hosts (Flatpak on Linux, GarageBand on macOS) may keep the shared memory
+  track. Bitwig, Ardour and the rest, and Windows and macOS, are not tried yet. Sandboxed hosts (Flatpak on Linux, GarageBand on macOS) may keep the shared memory
   from the plugins: Switch then says *Unavailable* or *No Tap*.
 - **Real-time bounces** (a host recording its own output live) are ordinary playback to Switch: set
   Listen to Mix first.

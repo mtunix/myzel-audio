@@ -88,6 +88,7 @@
         for everyday mixing, in resizable workbench windows that show what they do.</p>
       <ul class="roster">
         <li><a href="#halite">Halite</a><span class="what">De-Esser · with a Harsh band</span><span class="tag on">Available</span></li>
+        <li><a href="#calcite">Calcite</a><span class="what">Reference switch · one button</span><span class="tag on">Available</span></li>
         <li><a href="https://github.com/mtunix/myzel-audio/tree/main/plugins/basalt">Basalt</a><span class="what">Compressor · six models</span><span class="tag">In development</span></li>
         <li><a href="https://github.com/mtunix/myzel-audio/tree/main/plugins/agate">Agate</a><span class="what">Sampler · drop a folder, play</span><span class="tag">In development</span></li>
       </ul>
@@ -154,6 +155,22 @@
       <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/halite/docs/MANUAL.md">Manual →</a>
     </div>
   </article>
+
+  <article id="calcite" class="plugin">
+    <img class="small" src="shots/calcite-light.png" alt="Calcite Switch playing the reference" width="840" height="480" loading="lazy">
+    <div>
+      <p class="lane-kind">Minerals</p>
+      <h3>Calcite Tap and Switch</h3>
+      <p>A reference switch for the master bus. Keep a commercial track on the grid in your
+        project with Calcite Tap on it; press the one button in Calcite Switch and you hear it
+        alone, without your mastering chain, in place of your mix, matched in loudness.</p>
+      <div class="theme-switch" role="group" aria-label="Calcite's theme" hidden>
+        <button type="button" aria-pressed="true" data-shot="shots/calcite-light.png">Light</button>
+        <button type="button" aria-pressed="false" data-shot="shots/calcite-dark.png">Dark</button>
+      </div>
+      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/calcite/docs/MANUAL.md">Manual →</a>
+    </div>
+  </article>
 </section>
 
 <section id="download" class="wrap section">
@@ -181,7 +198,7 @@
     </a>
   </div>
 
-  <p class="fine">The installers are not signed, so your system will ask once before it runs
+  <p class="fine">Calcite has no Standalone: it only works inside a host. The installers are not signed, so your system will ask once before it runs
     them; the <a href="https://github.com/mtunix/myzel-audio#installing">install guide</a> shows
     each step. Every file comes with a SHA-256 sum and a build attestation from this
     repository's CI.</p>

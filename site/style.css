@@ -385,6 +385,9 @@ h3 {
     box-shadow: 0 1px 2px rgba(51, 38, 27, 0.2), 0 18px 40px -18px rgba(51, 38, 27, 0.45);
 }
 
+/* A small window (Calcite's 420 px) shown near its real size, not at a large editor's width. */
+.plugin img.small { max-width: 540px; justify-self: center; }
+
 .plugin p { margin: 0 0 1rem; color: var(--ink-soft); }
 
 .plugin .lane-kind { color: var(--rust); }

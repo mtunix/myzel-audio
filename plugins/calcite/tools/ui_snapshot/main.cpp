@@ -37,6 +37,7 @@ struct SwitchScene
     bool withTap = true, tapRuns = true;
     std::function<void (Bench&)> setup;
     std::function<void (SwitchEditor&)> after;
+    bool retina = false;
 };
 
 void render (const SwitchScene& s, const juce::File& dir)
@@ -54,7 +55,7 @@ void render (const SwitchScene& s, const juce::File& dir)
     if (s.after != nullptr)
         s.after (*editor);
     frames (*editor, 3);
-    saveScene (*editor, dir, s.name.toRawUTF8(), false);
+    saveScene (*editor, dir, s.name.toRawUTF8(), s.retina);
 }
 
 struct TapScene
@@ -98,7 +99,7 @@ void renderScenes (const juce::File& dir)
     {
         const juce::String suffix = theme == T::dark ? "-dark" : "-light";
         add ({ .name = "01-switch-mix" + suffix, .theme = theme });
-        add ({ .name = "02-switch-reference" + suffix, .theme = theme, .setup = listenReference });
+        add ({ .name = "02-switch-reference" + suffix, .theme = theme, .setup = listenReference, .retina = true });   // @2x: the website's
         add ({ .name = "03-switch-no-tap" + suffix, .theme = theme, .withTap = false });
     }
 

@@ -5,9 +5,10 @@
 [![CI](https://github.com/mtunix/myzel-audio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mtunix/myzel-audio/actions/workflows/ci.yml)
 
 **Free, open-source audio plugins for Linux, Windows and macOS.**
-VST3, CLAP and Standalone everywhere, plus LV2 on Linux and AU on macOS. No account, no licence key.
+VST3, CLAP and Standalone everywhere (Calcite: no Standalone), plus LV2 on Linux and AU on macOS.
+No account, no licence key.
 
-[![Myzel Audio: Cerulean Reverb, Umber Saturator, Mulberry Delay and Halite De-Esser](docs/brand/social-preview.png)](#the-plugins)
+[![Myzel Audio: Cerulean Reverb, Umber Saturator, Mulberry Delay, Halite De-Esser and Calcite Switch](docs/brand/social-preview.png)](#the-plugins)
 
 **[Download for your system](https://github.com/mtunix/myzel-audio/releases/latest)** ·
 [Website](https://mtunix.github.io/myzel-audio/) · [How to install](#installing) ·
@@ -36,12 +37,16 @@ Cubase and Logic Pro.
 - **[Halite De-Esser](plugins/halite)**: measures each ess against the voice around it, so a
   whisper and a belt get the same treatment, with an optional band for a harsh upper-mid edge.
   [Manual](plugins/halite/docs/MANUAL.md)
+- **[Calcite Tap and Switch](plugins/calcite)**: a reference switch for the master bus. Keep a
+  commercial track on the grid in your project, press one button and hear it alone, without your
+  mastering chain, in place of your mix, matched in loudness. [Manual](plugins/calcite/docs/MANUAL.md)
 
-Every plugin has factory presets, A/B, undo/redo and a resizable window. Cerulean, Umber and
-Mulberry pair a hardware-style panel with a flat studio view showing exact values.
+Every plugin has a resizable window; all but Calcite also have factory presets, A/B and undo/redo.
+Cerulean, Umber and Mulberry pair a hardware-style panel with a flat studio view showing exact
+values.
 
-**In the works:** Basalt Compressor, Galena Clipper, Viridian EQ, Inkcap Degrader, Agate
-Sampler and the Calcite reference switch; [where each one stands](#in-development). To hear when
+**In the works:** Basalt Compressor, Galena Clipper, Viridian EQ, Inkcap Degrader and Agate
+Sampler; [where each one stands](#in-development). To hear when
 they land, click **Watch → Custom → Releases** at the top of this page.
 
 ## In development
@@ -55,7 +60,6 @@ Not in the installers yet; each one builds from source with the rest (see [DEVEL
 | **[Basalt Compressor](plugins/basalt)** | A compressor: six models (Clean, VCA, FET, Opto, Vari-mu, Upward) and a Character section for analogue colour. | About halfway. All six models work. Next: the Character section and Learn (automatic threshold), then its own interface; until then the host shows a plain list of parameters. |
 | **[Agate Sampler](plugins/agate)** | A sampler: drop a folder and it maps the keys, finds each file's pitch, stacks velocity layers and loops what sustains. | Early. The sound engine works, but you cannot build an instrument from your own samples yet. Next: the sample analysis and time-stretching, then import from other sampler formats, then its own interface. |
 | **[Galena Clipper](plugins/galena)** | A clipper: pull the Ceiling down and it shaves the peaks off at exactly that level, in one of four modes, with peak-matched Auto Gain and oversampling set separately for playing and for rendering. | Early. The scaffold only: every control exists, but only Output and Bypass act on the audio. Next: the clip and the oversampling, then its own interface; until then the host shows a plain list of parameters. |
-| **[Calcite Tap and Switch](plugins/calcite)** | A reference switch for the master bus: keep a commercial track on the grid in your project, press one button and hear it alone, without your mastering chain, in place of your mix, matched in loudness. | Ready for its first release, in the installers from the next one: both plugins, their windows and the [manual](plugins/calcite/docs/MANUAL.md). Tried in REAPER on Linux only. Next: a first try on Windows and macOS. |
 
 ## Installing
 

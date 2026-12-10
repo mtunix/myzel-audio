@@ -228,4 +228,5 @@ xvfb-run -a build-dev/plugins/calcite/tools/CalciteUiSnapshot_artefacts/Release/
 xvfb-run -a build-dev/plugins/calcite/tools/CalciteUiSnapshot_artefacts/Release/CalciteUiSnapshot <dir>
 ```
 
-`docs/screenshots/` keeps a few scenes at 1×.
+`docs/screenshots/` keeps a few scenes at 1×, and Switch on Reference at 2× in both themes: the
+website's (`tools/site.sh`).

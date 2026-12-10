@@ -80,7 +80,7 @@ How it's built, building, testing and references. Setup for the whole repository
 
 ### Status
 
-Version 0.2.0 ([release notes](docs/RELEASE_NOTES.md)), in the Myzel Audio installers. Verified on Linux: every test suite
+Version 0.2.1 ([release notes](docs/RELEASE_NOTES.md)), in the Myzel Audio installers. Verified on Linux: every test suite
 (208 cases), the editor self-test, pluginval at strictness 10 on the VST3, the Linux installer's
 install tests; for 0.1.0 also pluginval on the LV2, clap-validator on the CLAP, the Standalone and the
 measurements above. 0.1.0 was verified by hand on Linux, Windows and macOS, in Reaper, Cubase and Logic Pro. Not yet verified:

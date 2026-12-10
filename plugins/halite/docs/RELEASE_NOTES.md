@@ -1,5 +1,11 @@
 # Halite release notes
 
+## 0.2.1
+
+- **The settings button is a gear.** Its icon was a ring with rays, which read as a sun, a switch
+  between the light and the dark theme; the menu behind it holds the theme, the window size and
+  help. Nothing else changed: presets and sessions load as before.
+
 ## 0.2.0
 
 - **Band chips in the spectrum:** under each band, just above the frequencies, a small copy of its

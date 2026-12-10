@@ -31,6 +31,8 @@ What is in this version and what is not yet verified: [release notes](docs/RELEA
 - **Loudness match:** BS.1770 loudness of both sides over the last 30 s of playback; the reference is
   levelled to the mix (−24 … +6 dB, gliding over about 2 s). The mix is never touched.
 - **Safe to bounce:** an offline render always gets the mix.
+- **Master bus or any track:** no latency on the master; Placement (bottom right) set to Any track lets
+  Switch work on a bus track for 20 ms of latency the host compensates.
 
 ## Controls
 
@@ -39,7 +41,8 @@ link, which keeps the pairing across sessions, are saved with the session.
 
 **Calcite Switch**, in the host's order: **Listen** (Mix or Reference, default Mix; not saved, so a
 session always opens on Mix) · **Match** (loudness match, on) · **Trim** (±12 dB, 0.1 dB steps, on the
-reference) · **Bypass**. The chosen Tap is saved with the session, not a parameter. Every detail: the
+reference) · **Bypass**. The chosen Tap and Placement (Master bus or Any track) are saved with the
+session, not parameters. Every detail: the
 manual's *Controls*.
 
 Buses, both plugins: **Input** and **Output**, mono or stereo, the same on both.
@@ -69,7 +72,7 @@ How it's built, building and testing. Setup for the whole repository: [DEVELOPME
 
 ### Status
 
-Version 0.1.0 ([release notes](docs/RELEASE_NOTES.md)). Verified on Linux: every test suite (46 cases, one of them Tap and Switch on two threads),
+Version 0.1.0 ([release notes](docs/RELEASE_NOTES.md)). Verified on Linux: every test suite (50 cases, one of them Tap and Switch on two threads),
 the editors' self-test, pluginval at strictness 10 on the VST3 and the LV2 of both plugins,
 clap-validator 0.4.1 on both CLAPs (no fault in Calcite; the release notes' *Known issues*), the
 release tarball and its `install.sh`, and REAPER 7.85 (aligned bit for bit through anticipative
@@ -105,7 +108,8 @@ build/plugins/calcite/tests/CalciteTests "[pairing]"              # the Tap list
 build/plugins/calcite/tests/CalciteTests "[fidelity]"             # on Reference, Match off, Trim 0: Tap's input bit for bit
 build/plugins/calcite/tests/CalciteTests "[handover]"             # render-ahead, seeks, loops, skipped blocks; stopped: stream order
 build/plugins/calcite/tests/CalciteTests "[threads]"              # Tap rewriting a loop while Switch reads it on another thread: no torn frame
-build/plugins/calcite/tests/CalciteTests "[status]"               # No Tap, No signal, Linked, rate mismatch, rendering
+build/plugins/calcite/tests/CalciteTests "[status]"               # No Tap, No signal, Tap late, Linked, rate mismatch, rendering
+build/plugins/calcite/tests/CalciteTests "[placement]"            # Switch run before its Tap: Tap late on Master bus, aligned on Any track; latency, session
 build/plugins/calcite/tests/CalciteTests "[render]"               # rendering passes the mix bit for bit
 build/plugins/calcite/tests/CalciteTests "[loudness]"             # K-weighting, EBU Tech 3341, the window, the match (synthetic and the committed masters)
 build/plugins/calcite/tests/CalciteTests "[clicks]"               # every switch below −60 dB

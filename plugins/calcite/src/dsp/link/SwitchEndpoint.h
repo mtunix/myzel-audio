@@ -27,6 +27,7 @@ struct ReadResult
     int found = 0;            // frames the ring held for these positions
     bool linked = false;      // a live slot holds the chosen Tap
     bool rateMismatch = false;
+    bool tapBehind = false;   // the Tap runs but had not reached some of these positions yet (dsp/NOTES.md, Tap late)
 };
 
 /**

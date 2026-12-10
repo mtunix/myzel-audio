@@ -471,9 +471,11 @@ TEST_CASE ("Status: No Tap, No signal, Linked, rate mismatch, rendering", "[stat
 
     sw.setNonRealtime (true);
     setParam (sw.getState(), params::listen, 1.0f);
+    processAt (*tap, tapHead, in, 512);
     processAt (sw, switchHead, out, 512);
     CHECK (sw.getStatus() == SwitchProcessor::Status::rendering);
     sw.setNonRealtime (false);
+    processAt (*tap, tapHead, in, 1024);
     processAt (sw, switchHead, out, 1024);
     CHECK (sw.getStatus() == SwitchProcessor::Status::linked);
 

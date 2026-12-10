@@ -24,6 +24,9 @@ use it: the [manual](MANUAL.md).
   Up to 16 Taps at once on one computer; two Switches can read one Tap; Taps and Switches pair across
   plugin-host processes on the same computer.
 - **Safe to bounce:** while the host renders offline, Switch passes the mix whatever Listen says.
+- **On the master bus, or anywhere:** Switch belongs last on the master, with no latency. With your
+  chain on a bus track instead, Placement (bottom right) set to Any track makes Switch work there for
+  20 ms of latency, which the host compensates. A status, *Tap late*, says when Switch needs it.
 - **Transparent on Mix:** Switch's output is its input bit for bit. On Reference with Match off and
   Trim at 0, it is the reference bit for bit.
 - **Two small workbench windows,** freely resizable, in a dark and a light theme: Switch with the two
@@ -55,7 +58,8 @@ Install with the Myzel Audio installer for your system
 
 ### Known issues
 
-- **Hosts:** tried in REAPER on Linux only. Bitwig, Ardour and the rest, and Windows and macOS, are
+- **Hosts:** tried in REAPER on Linux only: Switch on the master bus, and on a plain track with Any
+  track. Bitwig, Ardour and the rest, and Windows and macOS, are
   not tried yet. Sandboxed hosts (Flatpak on Linux, GarageBand on macOS) may keep the shared memory
   from the plugins: Switch then says *Unavailable* or *No Tap*.
 - **Real-time bounces** (a host recording its own output live) are ordinary playback to Switch: set

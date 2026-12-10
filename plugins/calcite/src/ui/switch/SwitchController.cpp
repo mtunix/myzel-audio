@@ -21,6 +21,8 @@ wb::HelpText SwitchController::help (const juce::String& id) const
         return { "Trim", "Raises or lowers the reference after the match, up to 12 dB." };
     if (id == params::bypass)
         return { "Bypass", "Passes your mix whatever Listen says." };
+    if (id == "placement")
+        return { "Placement", "Master bus, or Any track (+20 ms)." };
     if (id == "settings")
         return { "Settings", "Theme, window size and help." };
 

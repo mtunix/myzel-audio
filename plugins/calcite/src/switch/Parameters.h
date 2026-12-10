@@ -18,6 +18,7 @@ namespace params
     // Saved in sessions: never rename.
     inline constexpr auto stateTag = "CalciteSwitchState";
     inline const juce::Identifier referenceId { "referenceId" };
+    inline const juce::Identifier anyTrack { "anyTrack" };   // Placement: Any track (PLAN.md, Placement)
 
     /** Version hint of every parameter, see juce::ParameterID: 1 for the v1 set. */
     inline constexpr int versionHint = 1;

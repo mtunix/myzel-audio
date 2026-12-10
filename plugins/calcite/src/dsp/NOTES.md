@@ -86,6 +86,23 @@ position's sample is the one Tap heard there. A frame the ring does not hold for
 plays as silence. A loop shorter than the host's render-ahead would overwrite positions before they
 are read (not met: REAPER's lead is ~0.2 s).
 
+It needs Tap to have written a position before Switch reads it. On the master bus the host
+guarantees that; on a plain track it does not (PLAN.md, *Placement*), and Any track reads `delay`
+samples back instead.
+
+### Tap late
+
+A frame `readFrame` misses is **not reached yet** unless the ring holds a later timeline frame of this
+epoch there (overwritten, which is Switch too far behind, not the Tap). An older position of this
+epoch, a stream-order frame (after a stop the ring is full of them), another epoch's frame or an empty
+tag all count. So a Tap its host gives no play position, beside a Switch that has one (two hosts, one
+stopped), also reads as Tap late, where Any track would not help; rare enough to leave. A block with such a miss, from a Tap that wrote
+within 250 ms (`lastWriteNs`; one silent longer is muted or gone: No signal), sets
+`ReadResult::tapBehind`. The engine counts the samples of consecutive blocks that set it and publishes
+`lastBehindNs` once they reach 0.25 s (or twice the Any track delay, if longer): Any track's first
+reads, before the play position, never reach it. The status shows Tap late for a second after the
+last one, ahead of Linked.
+
 ### Stopped: stream order
 
 Stopped, or without a position from the host, both sides count their own samples (the stream
@@ -134,10 +151,16 @@ input on the Tap's track audible.
    so with Match off and Trim 0 it is Tap's input bit for bit.
 6. **Render safety:** `isNonRealtime()` snaps the crossfade to the mix and keeps it there (no fade
    into a render). Bypass fades to the mix like Listen.
+7. **Placement** (PLAN.md, *Placement*): before all of this the input goes through a delay line, fed
+   every block whatever the delay, and comes out `Settings::delay` samples late (0 on Master bus: the
+   input is left untouched); the reference is read for `position − delay`. A new delay takes over in
+   silence: the whole output dips over 10 ms on a raised cosine, the delay changes at 0, the output
+   comes back. Bypass and render keep the delay, so the latency the host compensates is always true.
 
 The clicks, measured (`ClickTests`, Basalt's 3rd-difference crest against the programme RMS,
 48 kHz, low sines so the signal's own crest is −122 dB): Listen −103 … −107 dB, Reference change
-−95.6 dB, Match −106 … −107 dB, Trim −103 … −106 dB, Bypass −103 dB; gate −60 dB. A linear ramp
+−95.6 dB, Match −106 … −107 dB, Trim −103 … −106 dB, Bypass −103 dB, Placement −95.9 … −101 dB (on
+Mix and on Reference); gate −60 dB. A linear ramp
 would read about −53 dB (its corners); the first version, whose gain ramp restarted every block
 with the match drift, read −60.6 dB on Trim.
 
@@ -183,3 +206,16 @@ rewrite was found only in M3, by the threaded test.
 - **REAPER 7.85, Linux**, again with the generation bits (layout 3), as *Measured*: anticipative FX,
   play, two seeks: **304 448 of 304 448** frames after the first 100 ms the file's at their position,
   bit for bit; armed and monitored: aligned, the residual the live input.
+
+## Placement (2026-12-10, after M3)
+
+- **REAPER on the user's machine** (a real audio device, 48 kHz; a diagnostic build logging every
+  block, not kept): Tap and Switch on two plain tracks ran on the anticipative workers, Switch reading
+  each position 0.12 ms before Tap wrote it, so nothing was found; on the master, Switch ran on one
+  thread ≈ 197 ms after Tap. The study's headless runs had Switch on the master only.
+- **Tests** (`tests/PlacementTests.cpp`, `[placement]`): Switch run before its Tap: Master bus plays
+  nothing past the crossfade and says Tap late, also after a stop has filled the ring with stream-order
+  frames; Any track plays the source 960 samples back bit for
+  bit, and on Mix the input 960 samples back bit for bit, Linked; a Tap that stops is No signal; Any
+  track after its Tap (on the master) plays the same; the latency 0, 960, 1 920 (96 kHz), 2 048 (blocks
+  of 2 048), 882 (44.1 kHz), and the session keeps it.

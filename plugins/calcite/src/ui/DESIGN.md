@@ -9,7 +9,7 @@ panels, with layout A's Match block and its figure (PLAN.md, Agreed 18, 19).
 |---|---|
 | `common/CalciteUi` | `brand()` for both plugins, the `MiniHeader`, the `KitHost` the kit's controller needs, ⚙'s menu, the lamp, part titles in capitals |
 | `switch/SwitchController` | the kit's `Controller` with Switch's help texts, Trim's step and the status line's right side |
-| `switch/SwitchParts` | `ListenPanel`, `ReferenceButton`, `LinkStatusLine` |
+| `switch/SwitchParts` | `ListenPanel`, `ReferenceButton`, `PlacementButton`, `LinkStatusLine` |
 | `switch/SwitchEditor` | the editor: layout, frame clock, menus, Space |
 | `tap/TapEditor` | the editor: name field, lamp, send meter |
 | `../../tools/ui_snapshot/` | `CalciteUiSnapshot`: both editors to PNG, and the self-test |
@@ -72,7 +72,7 @@ Default and minimum **420 × 240**, free resizing to 1260 × 720, no fixed aspec
 | header | 36 | cube, Calcite, Switch · Bypass, ⚙ (`MiniHeader`) |
 | panels | the rest (96 at the minimum) | Mix and Reference side by side, 8 px apart, 12 px from the window's sides, 8 below the header |
 | controls | 74 | three columns, 56 px tall and centred: Reference, Match, Trim |
-| status line | 26 | |
+| status line | 26 | Placement's button at its right end, 20 px tall, 12 px from the edge |
 
 - **Panels** (`ListenPanel`): title top left, the figure and LUFS on one baseline in the middle, a note at
   the bottom ("after your chain", "as it is, no chain"), padded 12 × 8. The figure grows with the panel's
@@ -118,9 +118,18 @@ Margins 12 px either side. A taller window gives its space to the meter's bars a
 - **Trim:** the kit's `ValueField`, without a label of its own (the title is above it); 0.1 dB a step.
 - **Status line** (`LinkStatusLine`): the help of the control under the pointer or in focus, or a message
   for 3 s; otherwise the lamp and the link's state: **Linked** to "name" · **No signal** "name" sends
-  nothing · **No Tap** put Calcite Tap last on the reference track (or: choose one under Reference) ·
+  nothing · **Tap late** Switch on a track? Choose Any track → (or, with Any track on: it runs too far
+  behind Switch) · **No Tap** put Calcite Tap last on the reference track (or: choose one under Reference) ·
   **Rate mismatch** · **Rendering** mix passed, whatever Listen says · **Unavailable** the system refused
-  the shared memory. Right side: "LUFS, last 30 s", which yields when the left side needs the room.
+  the shared memory. Right side: "LUFS, last 30 s", left of Placement's button; it yields when the left
+  side needs the room. Help takes the whole line: Placement's button steps aside while another control's
+  help shows, and stays for its own, which is short enough to fit beside it.
+- **Placement** (`PlacementButton`, PLAN.md *Placement*, Agreed 22): a small drop-down at the status line's
+  right end that always says where Switch is set to sit, "Master bus" in `secondary` or "Any track +20 ms"
+  in `text` (the exception, and it costs latency), a caret, the drop-down's box. Its menu, under "Where
+  Switch sits": "Master bus, no latency" and "Any track, +20 ms latency", the current one ticked. Its width
+  follows its text. Session state (`anyTrack`), read every frame, so a restored session shows at once.
+  Tap late points at it.
 
 ### Tap
 
@@ -158,13 +167,15 @@ The kit's (common/DESIGN.md, *Controls and interaction rules*), and:
 - **Undo:** there is none to offer (no presets, a handful of controls): `KitHost` gives the kit's
   controller an empty undo history and preset list, and no undo keys are bound.
 - **⚙:** Theme (Dark, Light, System), Window size, and on Switch Help (the kit's dialog; Tap's window is
-  too small for one).
+  too small for one). The kit's gear, six teeth since 2026-12-10: the earlier rays round a ring read as
+  a sun, a theme switch. Help's text ends with a sentence pointing at Placement.
 
 ## Settings (the user's, never the session's)
 
 The kit's `userSettings`, in `Myzel Audio/Calcite/Calcite.settings`: `theme`, shared by both plugins;
 `switchWindowWidth`, `switchWindowHeight`, `tapWindowWidth`, `tapWindowHeight`, saved 0.6 s after
-resizing settles. Neither editor keeps any UI state in the session (no `UiState.h`).
+resizing settles. Neither editor keeps any UI state in the session (no `UiState.h`); Placement is the
+processor's state, not the editor's.
 
 ## Accessibility and focus
 
@@ -184,10 +195,11 @@ machine (Release): a full repaint warm 0.44 ms (1×) / 0.62 ms (2×) for Switch,
 ## Snapshot tool and self-test
 
 `CalciteUiSnapshot` (`tools/ui_snapshot/`) runs both processors in one process on a segment of its own
-(`/calcite-ui-<pid>`, never the user's), with noise on both sides (`Bench.h`), and renders 15 Switch and
-5 Tap scenes: Mix and Reference in both themes, No Tap, Match off, No signal, Bypass, the three window
-sizes and a wide one, help under the pointer, the help dialog, typed entry; Tap linked, waiting, renamed,
-larger. `--selftest` (69 checks):
+(`/calcite-ui-<pid>`, never the user's), with noise on both sides (`Bench.h`; `playSwitchFirst` plays a
+timeline with Switch before its Tap, as two plain tracks), and renders 17 Switch and 5 Tap scenes: Mix and
+Reference in both themes, No Tap, Match off, No signal, Bypass, the three window sizes and a wide one,
+help under the pointer, the help dialog, typed entry, Tap late, Any track; Tap linked, waiting, renamed,
+larger. `--selftest` (82 checks):
 
 - **Windows:** default and minimum sizes, free aspect, S/M/L, sizes kept per editor and never in the session.
 - **Layout:** 169 Switch sizes from minimum to maximum (every part inside the margins, no overlaps, the
@@ -196,7 +208,11 @@ larger. `--selftest` (69 checks):
   ways and from the host, Trim typed, stepped and reset, Bypass, the toggles accessibility reads, every
   help sentence fits the status line at 420 px.
 - **Reference and status:** No Tap, No signal, Linked, the match figure applied and not, two Taps of one
-  name, choosing and renaming, Rendering, help taking the status line and giving it back.
+  name, choosing and renaming, Rendering, help taking the status line and giving it back; Placement
+  named and ticked, inside the status line at every size, chosen both ways (the latency, the button, the
+  session), a change from outside reaching it, the settings menu without it, stepping aside for other
+  help and staying for its own; Tap late with Switch run first and its line fitting beside Placement at
+  420 px, Linked in the same order with Any track.
 - **Tap:** the name field (Return, empty, Escape, a restored name left alone, a typed name kept when the
   window closes), Waiting and Linked, the meter's peak and RMS at −6 dBFS and the peak's fall.
 - **Theme and contrast:** a theme from either menu; one chosen by the other plugin (written to the

@@ -56,7 +56,7 @@ SwitchEditor::SwitchEditor (SwitchProcessor& p)
     setWantsKeyboardFocus (true);
 
     for (auto* c : std::initializer_list<juce::Component*> { &header, &mixPanel, &referencePanel, &referenceButton, &matchSwitch, &trim,
-                                                             &statusLine })
+                                                             &statusLine, &placementButton })
         addAndMakeVisible (c);
     addChildComponent (dialog);
 
@@ -70,6 +70,7 @@ SwitchEditor::SwitchEditor (SwitchProcessor& p)
     matchSwitch.setHelp (controller.help (params::match));
     header.getBypass().setHelp (controller.help (params::bypass));
     header.getSettings().setHelp (controller.help ("settings"));
+    placementButton.setHelp (controller.help ("placement"));
 
     // The panels never take focus (the kit's rule), but a click on one gives the editor Space.
     mixPanel.onClick = [this] { setListen (false); takeKeys(); };
@@ -77,6 +78,7 @@ SwitchEditor::SwitchEditor (SwitchProcessor& p)
     matchSwitch.onClick = [this] { controller.toggle (params::match); };
     header.getBypass().onClick = [this] { controller.toggle (params::bypass); };
     header.getSettings().onClick = [this] { showMenu (header.getSettings(), settingsMenu(), [this] (int r) { performSettingsItem (r); }); };
+    placementButton.onClick = [this] { showMenu (placementButton, placementMenu(), [this] (int r) { performPlacementItem (r); }); };
     referenceButton.onClick = [this]
     {
         refreshTaps();
@@ -167,6 +169,7 @@ void SwitchEditor::resized()
     referenceButton.setBounds (layout.tap);
     trim.setBounds (layout.trim);
     statusLine.setBounds (layout.status);
+    updatePlacement();
 
     // The switch sits after the MATCH title, its hit area a little larger than its 18 × 10 track.
     auto capsFont = fonts->sansMedium (wb::type::caps);
@@ -247,6 +250,7 @@ void SwitchEditor::animateFrame (double timeSeconds)
 
     trim.update();
     header.getBypass().setOn (controller.flag (params::bypass));
+    updatePlacement();
     updateStatus();
 }
 
@@ -255,7 +259,13 @@ void SwitchEditor::updateStatus()
     LinkStatusLine::Content c;
     c.summary = controller.modeSummary();
 
-    if (const auto help = controller.currentHelp(); help.title.isNotEmpty())
+    // Help takes the whole line, Placement's room too, except Placement's own, which fits beside it.
+    const auto help = controller.currentHelp();
+    const auto helpElsewhere = help.title.isNotEmpty() && help.title != placementButton.getHelp().title;
+    placementButton.setVisible (! helpElsewhere);
+    statusLine.setReservedRight (helpElsewhere ? 0 : placementButton.getWidth() + 8);
+
+    if (help.title.isNotEmpty())
     {
         c.title = help.title;
         c.text = help.text;
@@ -277,6 +287,10 @@ void SwitchEditor::updateStatus()
         case S::noSignal:
             c.title = "No signal";
             c.text = quoted (name) + " sends nothing";
+            break;
+        case S::tapLate:
+            c.title = "Tap late";
+            c.text = processor.isAnyTrack() ? "it runs too far behind Switch" : juce::String (juce::CharPointer_UTF8 ("Switch on a track? Choose Any track \xe2\x86\x92"));
             break;
         case S::noTap:
             c.title = "No Tap";
@@ -477,6 +491,37 @@ juce::PopupMenu SwitchEditor::settingsMenu() const
     return ui::settingsMenu (windowSizes, getLocalBounds(), true);
 }
 
+juce::PopupMenu SwitchEditor::placementMenu() const
+{
+    const auto anyTrack = processor.isAnyTrack();
+    juce::PopupMenu m;
+    m.addSectionHeader ("Where Switch sits");
+    m.addItem (masterBusItem, "Master bus, no latency", true, ! anyTrack);
+    m.addItem (anyTrackItem, "Any track, +" + juce::String (juce::roundToInt (processor.anyTrackDelayMs())) + " ms latency", true, anyTrack);
+    return m;
+}
+
+void SwitchEditor::performPlacementItem (int id)
+{
+    if (id == masterBusItem || id == anyTrackItem)
+        processor.setAnyTrack (id == anyTrackItem);
+    updatePlacement();
+}
+
+void SwitchEditor::updatePlacement()
+{
+    const auto anyTrack = processor.isAnyTrack();
+    placementButton.show (anyTrack ? "Any track +" + juce::String (juce::roundToInt (processor.anyTrackDelayMs())) + " ms" : "Master bus", anyTrack);
+
+    // Its width follows the text; updateStatus leaves it the room on the status line.
+    if (! layout.status.isEmpty())
+    {
+        const auto w = placementButton.idealWidth();
+        layout.placement = { layout.status.getRight() - pad - w, layout.status.getY() + (statusHeight - 20) / 2 + 1, w, 20 };
+        placementButton.setBounds (layout.placement);
+    }
+}
+
 void SwitchEditor::performSettingsItem (int id)
 {
     if (id >= themeItem && id <= themeItem + (int) wb::ThemeChoice::system)
@@ -492,7 +537,8 @@ void SwitchEditor::openHelp()
     wb::Dialog::Options o;
     o.title = "Using Calcite Switch";
     o.message = "Click Mix or Reference, or press Space, to switch. The reference comes from Calcite Tap, last on its "
-                "track, and plays without your chain. Match brings it to your mix's loudness.";
+                "track, and plays without your chain. Match brings it to your mix's loudness. Switch belongs last on the master "
+                "bus; on any other track, choose Any track at the bottom right.";
     o.confirmLabel = "Close";
     o.withCancel = false;
     dialog.open (o);

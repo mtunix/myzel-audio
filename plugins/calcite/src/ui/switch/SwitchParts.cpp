@@ -123,6 +123,63 @@ void ReferenceButton::paintButton (juce::Graphics& g, bool highlighted, bool dow
 }
 
 //==============================================================================
+PlacementButton::PlacementButton()
+    : HelpedButton ("Placement")
+{
+    setTitle ("Placement");
+}
+
+void PlacementButton::show (const juce::String& newText, bool isAnyTrack)
+{
+    if (newText == text && isAnyTrack == anyTrack)
+        return;
+
+    text = newText;
+    anyTrack = isAnyTrack;
+    setTitle ("Placement: " + text);
+    repaint();
+}
+
+int PlacementButton::idealWidth() const
+{
+    // Padding 8 and 7, the caret 10 after a 4 px gap, and 4 px so the text never meets the clip.
+    return (int) std::ceil (wb::textWidth (fonts->sans (wb::type::control), text)) + 8 + 4 + 10 + 7 + 4;
+}
+
+void PlacementButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
+{
+    const auto& t = wb::theme::current();
+    const auto box = getLocalBounds().toFloat().reduced (0.5f);
+
+    g.setColour (down ? t.hover : t.raised);
+    g.fillRoundedRectangle (box, wb::draw::buttonCorner);
+    g.setColour (highlighted ? t.zeroLine : t.line);
+    g.drawRoundedRectangle (box, wb::draw::buttonCorner, 1.0f);
+
+    auto inner = box.withTrimmedLeft (8.0f).withTrimmedRight (7.0f);
+    const auto caret = inner.removeFromRight (10.0f);
+    wb::draw::icon (g, wb::Icon::caretDown, caret.withSizeKeepingCentre (10.0f, 10.0f), t.secondary);
+    inner.removeFromRight (4.0f);
+
+    // Any track is the exception, and costs latency: it reads in the text colour, Master bus recedes.
+    g.setFont (fonts->sans (wb::type::control));
+    g.setColour (anyTrack ? t.text : t.secondary);
+    g.drawText (text, inner, juce::Justification::centredLeft, false);
+
+    if (hasKeyboardFocus (false))
+        wb::draw::focusRing (g, box, wb::draw::buttonCorner);
+}
+
+//==============================================================================
+void LinkStatusLine::setReservedRight (int pixels)
+{
+    if (pixels == reservedRight)
+        return;
+
+    reservedRight = pixels;
+    repaint();
+}
+
 void LinkStatusLine::show (const Content& c)
 {
     if (c == content)
@@ -141,6 +198,7 @@ void LinkStatusLine::paint (juce::Graphics& g)
     g.setColour (t.lineSoft);
     g.fillRect (area.removeFromTop (1.0f));
     area = area.reduced (12.0f, 0.0f);
+    area.removeFromRight ((float) reservedRight);
 
     const auto titleFont = fonts->sansSemiBold (wb::type::control);
     const auto textFont = fonts->sans (wb::type::control);

@@ -10,7 +10,7 @@ CMakeLists.txt      builds every plugin; dependencies (CPM) and shared compile s
 plugins/<name>/     one directory per plugin: source, tests, tools, docs, presets
 common/             code shared by every plugin: UI kit, two-view editor, presets, DSP blocks (see common/DESIGN.md)
 installer/          the per-system installers: plan, plugin list, Linux/Windows/macOS sources (see installer/PLAN.md)
-tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), site.sh (website), brand.sh (docs/brand images), demos/ (the website's audio demos)
+tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), release.py (prepare, check, ship and publish a release), site.sh (website), brand.sh (docs/brand images), demos/ (the website's audio demos)
 site/               the website (GitHub Pages, .github/workflows/pages.yml); preview: tools/site.sh build-site
 cmake/              CPM and myzel_add_plugin() (MyzelPlugin.cmake)
 ```
@@ -68,20 +68,12 @@ Each plugin's README has its own test and tool commands.
 
 ## Releases
 
-Releases are beta until a plugin reaches 1.0 (see the [README](README.md)). The installers, their
-plan and the release pipeline: [`installer/PLAN.md`](installer/PLAN.md).
-
-A release, step by step:
-
-1. Bump the `project()` version of every plugin that changed (patch for fixes that keep sessions
-   sounding the same, minor for new features, major when an older session may not; minor at most
-   while `0.x`) and `installer/VERSION` (the largest bump among them).
-2. Add the version's section to each changed plugin's `docs/RELEASE_NOTES.md` and to the root
-   [`CHANGELOG.md`](CHANGELOG.md), with what an older session will do differently. The release
-   draft quotes the `CHANGELOG.md` section; the workflow fails without one.
-3. Regenerate each plugin's `docs/screenshots/` (the header shows the version).
-4. Merge `dev` into `main` and push; run `release.yml` by hand on `main` as a dry run.
-5. Tag `release-<version>` on `main` and push the tag; read the draft release, then publish it.
+Releases are beta until a plugin reaches 1.0 (see the [README](README.md)). `tools/release.py`
+bumps the versions, adds the notes' and [`CHANGELOG.md`](CHANGELOG.md)'s sections and re-renders the
+screenshots (`prepare`), checks that everything agrees (`check`), pushes `dev` to `main`, tags
+`release-<version>` and follows the run to its draft (`ship`), and publishes it (`publish`). Every step,
+and what a plugin's first release adds (website, README, issue forms, social preview):
+[`docs/RELEASING.md`](docs/RELEASING.md).
 
 The brand images (the
 README's banner and GitHub's social preview): [`docs/brand/`](docs/brand/README.md).

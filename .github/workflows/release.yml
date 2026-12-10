@@ -55,31 +55,10 @@ jobs:
             exit 1
           fi
 
-      # The draft quotes this section; a dry run checks it too, before hours of builds.
-      - name: Check CHANGELOG.md has the version's section
-        env:
-          SUITE: ${{ steps.list.outputs.suite }}
-        run: |
-          if ! grep -qxF "## $SUITE" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no section '## $SUITE'"
-            exit 1
-          fi
-
-      # Letter boundaries, not -w: <Name>_artefacts and <Name>Assets must fail, a word that merely contains an id must pass.
-      - name: Check the installers name no plugin
-        run: |
-          . installer/common.sh
-          paths=(installer tools/installer.sh tools/stage.sh .github/workflows/release.yml)
-          found=0
-          while IFS="$(printf '\t')" read -r id name _; do
-            if grep -rnIE --exclude=plugins.tsv --exclude=PLAN.md "(^|[^[:alpha:]])$name" "${paths[@]}" \
-              || grep -rniIE --exclude=plugins.tsv --exclude=PLAN.md "(^|[^[:alpha:]])$id([^[:alpha:]]|$)" "${paths[@]}" \
-              || find installer -iname "*$id*" | grep .; then
-              echo "::error::The installer scripts name $name; derive it from installer/plugins.tsv instead"
-              found=1
-            fi
-          done < <(myzel_plugins)
-          exit "$found"
+      # The changelog section the draft quotes, versions, notes, every list of released plugins, and no plugin
+      # named in the installer scripts (docs/RELEASING.md), before hours of builds.
+      - name: Check the release
+        run: python3 tools/release.py check
 
   # Windows and macOS build in separate jobs, so each installer waits only for its own platform.
   build-windows:

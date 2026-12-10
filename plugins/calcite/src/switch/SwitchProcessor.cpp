@@ -4,6 +4,7 @@
 #include "dsp/link/LinkId.h"
 #include "dsp/link/Segment.h"
 #include "dsp/link/TapEndpoint.h"
+#include "ui/switch/SwitchEditor.h"
 
 namespace calcite
 {
@@ -115,7 +116,7 @@ void SwitchProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
 juce::AudioProcessorEditor* SwitchProcessor::createEditor()
 {
-    return new juce::GenericAudioProcessorEditor (*this);
+    return new SwitchEditor (*this);
 }
 
 juce::String SwitchProcessor::getReferenceId() const

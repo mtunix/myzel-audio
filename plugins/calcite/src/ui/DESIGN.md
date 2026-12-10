@@ -1,0 +1,215 @@
+# Calcite UI design: two small workbench windows
+
+Calcite's two editors, Switch's and Tap's, on the tools lane's workbench kit (`common/ui/workbench/`,
+common/DESIGN.md, *Workbench*). The look and the layout come from the mock canvas
+(https://claude.ai/artifact/KGah3cqdptMfiRztRvFpRE): accent B, pale amber, and Switch's layout B, two
+panels, with layout A's Match block and its figure (PLAN.md, Agreed 18, 19).
+
+| File | Role |
+|---|---|
+| `common/CalciteUi` | `brand()` for both plugins, the `MiniHeader`, the `KitHost` the kit's controller needs, ⚙'s menu, the lamp, part titles in capitals |
+| `switch/SwitchController` | the kit's `Controller` with Switch's help texts, Trim's step and the status line's right side |
+| `switch/SwitchParts` | `ListenPanel`, `ReferenceButton`, `LinkStatusLine` |
+| `switch/SwitchEditor` | the editor: layout, frame clock, menus, Space |
+| `tap/TapEditor` | the editor: name field, lamp, send meter |
+| `../../tools/ui_snapshot/` | `CalciteUiSnapshot`: both editors to PNG, and the self-test |
+
+## Identity
+
+- **Canvas:** the workbench's Navy, Dark and Light (common/DESIGN.md, *Tokens*).
+- **One accent, pale amber**, the faint yellow of Iceland spar: lighter and less saturated than Halite's
+  amber, so the two read apart on one bus. Areas take the fill, marks the ink; in Light the fill reads too
+  faint on the paper for a mark, so the cube carries an ink edge and every mark is the dark ink.
+- **One brand for both plugins** (`common/CalciteUi.cpp`): the name Calcite, one settings file, one theme.
+  `CalciteTests` and the snapshot tool link both plugins, so `brand()` is defined once, in a source both
+  targets list (the plugin's `CMakeLists.txt`). A theme chosen in a window restyles the open windows of
+  the same plugin at once (`ThemeEvents`); Tap and Switch are two binaries with a copy of the theme each,
+  so the other plugin's windows read it from the settings file within a second (`followTheme`).
+
+## Tokens
+
+The kit's Navy tokens with Calcite's accent (`brand()`):
+
+| Token | Dark | Light | Used for |
+|---|---|---|---|
+| accentFill | #efd59c | #f1d8a2 | the header's cube |
+| accentText | #efd59c | #6e5522 | the lit panel's edge and title, the lamp lit, Match on, focus rings |
+| removedEdge | transparent | #6e5522 | the cube's outline |
+| selectedTint | #282620 | #fbf6ea | the lit panel |
+
+Where the Navy tokens go: `background` the window, `surface` the header, `raised` the unlit panel, the
+drop-down and Trim's box, `canvas` the status line, `lineSoft` the dividers between the columns, `line`
+the unlit panel's edge and the boxes' borders, `secondary` titles, units, notes and the unlit lamp,
+`caution` Bypass engaged, `track`, `meterPeak` and `meterRms` the send meter.
+
+### Contrast
+
+The self-test computes 17 pairs per theme: text at 4.5:1 or more (text and `secondary` on every ground
+the editors draw, the lit panel's title in the ink on its tint, caution on the header), marks at 3:1 or
+more (the lit panel's edge, the lamp, Match's switch, the meter's RMS bar on its track). Closest: Dark,
+`secondary` on the lit panel 5.84:1; Light, the meter's RMS on its track 3.81:1. The cube's fill is an
+area, not a mark, and makes no claim.
+
+## Type
+
+The kit's: Inter for words, JetBrains Mono for figures (`type::`). The header's name is 13 px SemiBold
+(the kit's wordmark is 14, for a 44 px header); part titles are the kit's tracked capitals (10 px),
+the panels' titles 12 px SemiBold tracked; the loudness figures mono, 26 to 48 px with the panel; the
+match figure 17 (`type::total`).
+
+## Layout
+
+Computed from the window's real size (`SwitchEditor::computeLayout`, `TapEditor::resized`), no scaled
+image.
+
+### Switch
+
+Default and minimum **420 × 240**, free resizing to 1260 × 720, no fixed aspect. ⚙ › Window size:
+**S** 420 × 240, **M** 560 × 320, **L** 700 × 400. Top to bottom:
+
+| Area | Height | Notes |
+|---|---|---|
+| header | 36 | cube, Calcite, Switch · Bypass, ⚙ (`MiniHeader`) |
+| panels | the rest (96 at the minimum) | Mix and Reference side by side, 8 px apart, 12 px from the window's sides, 8 below the header |
+| controls | 74 | three columns, 56 px tall and centred: Reference, Match, Trim |
+| status line | 26 | |
+
+- **Panels** (`ListenPanel`): title top left, the figure and LUFS on one baseline in the middle, a note at
+  the bottom ("after your chain", "as it is, no chain"), padded 12 × 8. The figure grows with the panel's
+  height (27 % of it) from 26 to 48 px, and never wider than the panel holds for "−99.9 LUFS".
+- **Controls:** Reference takes what the row spares, 150 to 260 px; Match 110, Trim 64; 16 px either side
+  of a 1 px divider. Each column: a title in capitals (13 px), then its control 19 px below (the drop-down
+  28 px, Trim's 22 px box centred on the same 28), or for Match the figure (24 px line) and its note.
+  Match's switch sits 4 px after its title. A wider window leaves the row's spare width at the right.
+
+### Tap
+
+Default and minimum **320 × 140**, free resizing to 960 × 420. ⚙ › Window size: **S** 320 × 140, **M**
+400 × 176, **L** 480 × 210.
+
+| Area | Height | Notes |
+|---|---|---|
+| header | 32 | cube, Calcite, Tap · ⚙ |
+| name row | 26 | "Name" in 34 px, the field after 10 px; 10 px under the header |
+| lamp row | 13 | 9 px under the name |
+| send meter | 2 bars, 4 px apart, then a 10 px scale | at the bottom, 10 px up; each bar 6 px, growing with the window to 14 |
+
+Margins 12 px either side. A taller window gives its space to the meter's bars and the gap above them.
+
+## Parts
+
+### Switch
+
+- **Listen, two panels** (`ListenPanel`): the one being heard lit, `selectedTint` with a 1.5 px edge and its
+  title in the ink; the other `raised` with a `line` edge (`zeroLine` under the pointer, `hover` pressed).
+  Either shows its loudness (BS.1770, the last 30 s of playback, PLAN.md *Loudness match*); none
+  measured yet: an em dash in `secondary`.
+- **Reference** (`ReferenceButton`): the lamp (lit while linked), the chosen Tap's name, a caret. No Tap
+  running: "No Tap"; Taps running, none chosen or the chosen one gone: "Choose a Tap", in `secondary`. The
+  menu lists the live Taps in slot order, the chosen one ticked; two of one name read "Reference",
+  "Reference (2)"; a Tap in another process says so ("- another process"). Choosing one stores its link
+  ID in the session (`referenceId`) and pairs at once (`refreshLink`). The list is read four times a second
+  and again when the menu opens; each item keeps the link ID it showed, so a list that changes while the
+  menu is open never chooses another Tap.
+- **Match:** the title and the kit's `Switch`; under them the figure, the difference the match applies
+  (mix − reference, −24 … +6 dB, smoothed, dsp/NOTES.md), and a note. Match on: the figure in `text`,
+  "on the reference"; off: the figure still shown, in `secondary`, "off, not applied" (Agreed 19: the
+  difference is always visible). No figure, an em dash, until both sides have been measured once.
+- **Trim:** the kit's `ValueField`, without a label of its own (the title is above it); 0.1 dB a step.
+- **Status line** (`LinkStatusLine`): the help of the control under the pointer or in focus, or a message
+  for 3 s; otherwise the lamp and the link's state: **Linked** to "name" · **No signal** "name" sends
+  nothing · **No Tap** put Calcite Tap last on the reference track (or: choose one under Reference) ·
+  **Rate mismatch** · **Rendering** mix passed, whatever Listen says · **Unavailable** the system refused
+  the shared memory. Right side: "LUFS, last 30 s", which yields when the left side needs the room.
+
+### Tap
+
+- **Name:** a text field (the stock `TextEditor` in the kit's look), at most 64 characters. Return,
+  leaving the field or closing the window stores what was typed; empty falls back to "Reference"; Escape
+  leaves it as it was. Only typing is stored, so a field left untouched never writes over a name the host
+  restored, which shows in the field unless something is being typed.
+- **Lamp:** **Linked** a Switch reads it · **Waiting** no Switch has read it in the last second ·
+  **Unavailable** the system refused the shared memory.
+- **Send meter:** L and R, the peak (`meterPeak`) behind the RMS (`meterRms`), −48 … 0 dBFS. The peak
+  jumps up and falls 26 dB/s; the RMS is smoothed over 300 ms; both stop at 0 dBFS. A mono Tap shows its
+  one channel on both. `TapProcessor::takeSendLevels` hands the peak since the last frame and the last
+  block's mean square (atomics; the audio thread keeps the largest peak by compare-and-swap; the mean
+  square stays until the next block, so a frame between blocks reads the same).
+
+### Header (`MiniHeader`)
+
+The kit's `Header` is laid out for Halite's 720 px and up, with a preset field Calcite has no use for
+(no presets, PLAN.md *Decisions*). Both editors draw a header of their own: the kit's cube at its size,
+"Calcite" SemiBold and the role in `secondary`; on the right ⚙ (24 × 24) and, on Switch, Bypass (the
+kit's `ToolButton` in caution when engaged), 6 px apart and 10 px from the edge.
+
+## Controls and interaction rules
+
+The kit's (common/DESIGN.md, *Controls and interaction rules*), and:
+
+- **A click on a panel listens to it**; on the lit one it changes nothing. Listen is the host parameter
+  `listen`, so every change is a host gesture.
+- **Space toggles Listen** while the editor has keyboard focus (and no dialog is open), once per press:
+  the key's repeats while held change nothing. A click on a panel gives the editor keyboard focus (the
+  panel itself takes none, the kit's rule), so Space works after it. Both plugins ask the host for
+  keyboard focus (`KEYBOARD_FOCUS` in `myzel_add_plugin`): without it JUCE's macOS wrappers would refuse
+  the editor keys, Space and typing in Tap's name alike. A global key is the host's job: map the `listen`
+  parameter.
+- **Undo:** there is none to offer (no presets, a handful of controls): `KitHost` gives the kit's
+  controller an empty undo history and preset list, and no undo keys are bound.
+- **⚙:** Theme (Dark, Light, System), Window size, and on Switch Help (the kit's dialog; Tap's window is
+  too small for one).
+
+## Settings (the user's, never the session's)
+
+The kit's `userSettings`, in `Myzel Audio/Calcite/Calcite.settings`: `theme`, shared by both plugins;
+`switchWindowWidth`, `switchWindowHeight`, `tapWindowWidth`, `tapWindowHeight`, saved 0.6 s after
+resizing settles. Neither editor keeps any UI state in the session (no `UiState.h`).
+
+## Accessibility and focus
+
+Every control carries its help as its accessible description and reports hover and focus to the editor
+(`HelpHost`), which shows it in the status line; Tap has no status line, so its help is only the
+accessible description. The panels are buttons titled "Listen: Mix" and "Listen: Reference", toggled
+on while lit; Match's switch is toggleable too. Focus rings in the accent's ink show for keyboard focus only.
+
+## Rendering
+
+Both editors run the kit's frame clock (`VBlankAttachment` → `animateFrame`) and repaint only what
+changed: the panels, the drop-down and the status line compare before they repaint; the editor repaints
+the match figure's rectangle, Tap its lamp row and its meter. Measured by the snapshot tool on this
+machine (Release): a full repaint warm 0.44 ms (1×) / 0.62 ms (2×) for Switch, 0.19 / 0.25 ms for Tap;
+`animateFrame` 0.002 ms. Well inside the workbench budget (Halite Settled 117).
+
+## Snapshot tool and self-test
+
+`CalciteUiSnapshot` (`tools/ui_snapshot/`) runs both processors in one process on a segment of its own
+(`/calcite-ui-<pid>`, never the user's), with noise on both sides (`Bench.h`), and renders 15 Switch and
+5 Tap scenes: Mix and Reference in both themes, No Tap, Match off, No signal, Bypass, the three window
+sizes and a wide one, help under the pointer, the help dialog, typed entry; Tap linked, waiting, renamed,
+larger. `--selftest` (69 checks):
+
+- **Windows:** default and minimum sizes, free aspect, S/M/L, sizes kept per editor and never in the session.
+- **Layout:** 169 Switch sizes from minimum to maximum (every part inside the margins, no overlaps, the
+  widest figures fit), 81 Tap sizes.
+- **Interaction:** panels and Space set Listen (one gesture each, a held Space once), Match's switch both
+  ways and from the host, Trim typed, stepped and reset, Bypass, the toggles accessibility reads, every
+  help sentence fits the status line at 420 px.
+- **Reference and status:** No Tap, No signal, Linked, the match figure applied and not, two Taps of one
+  name, choosing and renaming, Rendering, help taking the status line and giving it back.
+- **Tap:** the name field (Return, empty, Escape, a restored name left alone, a typed name kept when the
+  window closes), Waiting and Linked, the meter's peak and RMS at −6 dBFS and the peak's fall.
+- **Theme and contrast:** a theme from either menu; one chosen by the other plugin (written to the
+  settings file only) reaching an open window within a second; 17 pairs per theme.
+- **Lifetime:** both editors opened and closed again and again between blocks.
+
+Not covered there: the host's keyboard path (the self-test calls `keyPressed` and the field's handlers
+directly) and threads (one thread throughout).
+
+```sh
+cmake --build build-dev --target CalciteUiSnapshot
+xvfb-run -a build-dev/plugins/calcite/tools/CalciteUiSnapshot_artefacts/Release/CalciteUiSnapshot <dir> --selftest
+xvfb-run -a build-dev/plugins/calcite/tools/CalciteUiSnapshot_artefacts/Release/CalciteUiSnapshot <dir>
+```
+
+`docs/screenshots/` keeps a few scenes at 1×.

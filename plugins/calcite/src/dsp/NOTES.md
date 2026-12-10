@@ -119,6 +119,8 @@ input on the Tap's track audible.
    taken as it is; otherwise a one-pole per block with a 0.5 s time constant (98 % in 2 s), from
    0 dB for the first one (a reference heard through a silent intro of the mix glides to its match:
    −67.7 dB on the click measure). Either side without a reading holds the gain. A new Tap resets its meter.
+   The match is tracked whether Match is on or not, and `Readouts::matchDb` publishes it either way:
+   the editor shows the difference while Match is off (PLAN.md, Agreed 19).
 4. **Gain:** Trim (raised-cosine ramp, 20 ms) × match (Match on/off weighted over 20 ms on a raised
    cosine; the match's drift a straight line across each block) × the source fade.
 5. **Crossfade:** 20 ms, equal power (`cos`/`sin`), its angle on a raised cosine, so no fade has a

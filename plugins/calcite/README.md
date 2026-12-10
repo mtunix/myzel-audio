@@ -6,12 +6,17 @@ own track in the project, on the grid next to your song, with **Calcite Tap** la
 alone, without your mastering chain, in place of your mix, matched in loudness. Press it again and
 you are back on the mix.
 
-**Status: in development (M1, the sound).** Both plugins work, on JUCE's generic editor: Tap
-hands its track to Switch through shared memory, aligned with the playhead (also through REAPER's
-anticipative processing and seeks), and Switch plays it in place of the mix with a 20 ms crossfade,
-matched in loudness, and passes the mix whenever the host renders. The Reference list and the
-Tap's name need the editors of M2: until then Switch takes the only Tap by itself. The plan and
-every gate: [PLAN.md](PLAN.md); how the handover and the match work: [src/dsp/NOTES.md](src/dsp/NOTES.md).
+**Status: in development (M2, the editors).** Both plugins work, each with its workbench window:
+Tap hands its track to Switch through shared memory, aligned with the playhead (also through
+REAPER's anticipative processing and seeks), and Switch plays it in place of the mix with a 20 ms
+crossfade, matched in loudness, and passes the mix whenever the host renders. Switch shows Mix and
+Reference side by side with their loudness, the match it applies, and which Tap it plays; Tap shows
+its name, whether a Switch reads it, and what it sends. Next: the manual and the release (M3). The
+plan and every gate: [PLAN.md](PLAN.md); how the handover and the match work:
+[src/dsp/NOTES.md](src/dsp/NOTES.md); the editors: [src/ui/DESIGN.md](src/ui/DESIGN.md).
+
+![Calcite Switch](docs/screenshots/02-switch-reference-dark.png)
+![Calcite Tap](docs/screenshots/20-tap-linked-dark.png)
 
 Formats: VST3, CLAP, LV2 (Linux first; Windows/macOS build unsigned in CI). No Standalone: the pair
 only works in a host. Licence: AGPLv3. A utility of the tools lane, after [Halite](../halite),
@@ -61,7 +66,12 @@ build/plugins/calcite/tests/CalciteTests "[clicks]"               # every switch
 build/plugins/calcite/tests/CalciteTests "[realtime]"             # no allocation on either audio thread
 build/plugins/calcite/tests/CalciteTests "[.perf]"                # the cost of each plugin (hidden)
 xvfb-run -a tools/pluginval.sh calcite build 10 vst3,lv2           # pluginval, strictness 10, both plugins
+xvfb-run -a build/plugins/calcite/tools/CalciteUiSnapshot_artefacts/Release/CalciteUiSnapshot <dir> --selftest   # the editors' self-test
+xvfb-run -a build/plugins/calcite/tools/CalciteUiSnapshot_artefacts/Release/CalciteUiSnapshot <dir>              # both editors to PNG
 ```
+
+`docs/screenshots` keeps a few of the snapshot tool's scenes at 1×; the loudness figures come from
+noise on both sides, not from music.
 
 ## Licence
 

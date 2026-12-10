@@ -4,6 +4,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <atomic>
+
 namespace calcite
 {
 
@@ -28,7 +30,7 @@ public:
     using AudioProcessor::processBlock;
     using AudioProcessor::processBlockBypassed;
 
-    /** JUCE's generic editor until M2 (PLAN.md, Milestones). */
+    /** The workbench editor (src/ui/DESIGN.md). */
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
@@ -58,14 +60,25 @@ public:
     enum class LinkState { unavailable, waiting, linked };
     LinkState getLinkState() const noexcept;
 
+    /** The level sent: each channel's peak since the last call, and the mean square of the last block
+        (a mono Tap reports its one channel twice). Message thread; the audio thread only stores atomics. */
+    struct SendLevels
+    {
+        float peak[2] {}, meanSquare[2] {};
+    };
+    SendLevels takeSendLevels() noexcept;
+
     /** Bumped whenever the saved-state format changes, so old sessions can be migrated. */
     static constexpr int stateVersion = 1;
 
 private:
     void publishLinkId();
 
+    void storeSendLevels (const juce::AudioBuffer<float>&, int channels) noexcept;
+
     juce::AudioProcessorValueTreeState apvts;
     link::TapEndpoint endpoint;
+    std::atomic<float> peakHeld[2] {}, lastMeanSquare[2] {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TapProcessor)
 };

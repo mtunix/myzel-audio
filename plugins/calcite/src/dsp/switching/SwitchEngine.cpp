@@ -149,7 +149,7 @@ void SwitchEngine::processChunk (float* const* channels, int numChannels, int n,
         trimRampLength = trimRampLeft = std::max (1, (int) std::lround (crossfadeSeconds * rate));
     }
 
-    published.matchDb.store (settings.match ? endMatchDb : 0.0f, std::memory_order_relaxed);
+    published.matchDb.store (endMatchDb, std::memory_order_relaxed);
     published.linked.store (result.linked, std::memory_order_relaxed);
     published.rateMismatch.store (result.rateMismatch, std::memory_order_relaxed);
     published.rendering.store (settings.offline && settings.listen && ! settings.bypass, std::memory_order_relaxed);

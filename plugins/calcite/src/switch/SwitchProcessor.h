@@ -29,7 +29,7 @@ public:
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
 
-    /** JUCE's generic editor until M2 (PLAN.md, Milestones). */
+    /** The workbench editor (src/ui/DESIGN.md). */
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 

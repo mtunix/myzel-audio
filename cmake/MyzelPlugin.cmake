@@ -12,6 +12,7 @@
 #     [UI_DIR <dir>]                      # editor sources (default: src/ui)
 #     [INSTRUMENT]                        # an instrument: MIDI in, VST3 Instrument, LV2 InstrumentPlugin, AU aumu
 #     [NO_STANDALONE]                     # VST3, LV2, CLAP (and AU) only
+#     [KEYBOARD_FOCUS]                    # the editor takes keys from the host (typing, a key bound in it)
 #     [GENERIC_EDITOR])                   # JUCE's generic editor: no kit UI (it needs the plugin's ui/Theme.cpp)
 #
 # INSTRUMENT sets IS_SYNTH and NEEDS_MIDI_INPUT; JUCE then puts Instrument first in the VST3
@@ -35,7 +36,7 @@
 #                     root CMakeLists.txt
 # and adds tools/ and tests/ when MYZEL_BUILD_TOOLS / MYZEL_BUILD_TESTS ask for them.
 function(myzel_add_plugin name)
-    cmake_parse_arguments (ARG "GENERIC_EDITOR;INSTRUMENT;NO_STANDALONE" "TYPE;PLUGIN_NAME;CODE;LV2_CLASS;PLUGIN_DIR;UI_DIR" "VST3_CATEGORIES;CLAP_FEATURES;DSP_SOURCES;DSP_LIBRARIES;DSP_DEFINITIONS" ${ARGN})
+    cmake_parse_arguments (ARG "GENERIC_EDITOR;INSTRUMENT;NO_STANDALONE;KEYBOARD_FOCUS" "TYPE;PLUGIN_NAME;CODE;LV2_CLASS;PLUGIN_DIR;UI_DIR" "VST3_CATEGORIES;CLAP_FEATURES;DSP_SOURCES;DSP_LIBRARIES;DSP_DEFINITIONS" ${ARGN})
     if(ARG_TYPE AND ARG_PLUGIN_NAME)
         message(FATAL_ERROR "myzel_add_plugin(${name}): TYPE or PLUGIN_NAME, not both")
     elseif(ARG_TYPE)
@@ -90,6 +91,12 @@ function(myzel_add_plugin name)
         set(lv2_class LV2_PLUGIN_CLASS ${ARG_LV2_CLASS})
     endif()
 
+    # Without it JUCE's macOS wrappers refuse the editor keys (a text field, a key bound in the editor).
+    set(keyboard_focus FALSE)
+    if(ARG_KEYBOARD_FOCUS)
+        set(keyboard_focus TRUE)
+    endif()
+
     set(is_instrument FALSE)
     if(ARG_INSTRUMENT)
         set(is_instrument TRUE)
@@ -118,7 +125,7 @@ function(myzel_add_plugin name)
         NEEDS_MIDI_INPUT ${is_instrument}
         NEEDS_MIDI_OUTPUT FALSE
         IS_MIDI_EFFECT FALSE
-        EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+        EDITOR_WANTS_KEYBOARD_FOCUS ${keyboard_focus}
         VST3_CATEGORIES ${ARG_VST3_CATEGORIES}
         ${lv2_class}
         COPY_PLUGIN_AFTER_BUILD ${MYZEL_COPY_PLUGINS})

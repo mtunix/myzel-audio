@@ -1,5 +1,6 @@
 #!/bin/bash
-# Build the macOS suite installer: a flat product archive with one component pkg per plugin and format.
+# Build the macOS suite installer: a flat product archive with one component pkg per plugin and format,
+# holding every bundle of that format the plugin folder stages.
 # Usage: installer/macos/build.sh <stage-dir> <out-dir>        (tools/installer.sh macos calls it)
 #   Writes <out-dir>/MyzelAudio-<suite>-macos-universal.pkg, unsigned; every bundle in it is ad-hoc signed.
 #   MYZEL_PKG_GENERATE_ONLY=1 writes only the generated parts (Distribution, resources, scripts,
@@ -131,6 +132,12 @@ for id in $ids; do
     plugin_title="$(myzel_stage_title "$stage" "$id")"
     xtitle="$(xml_escape "$plugin_title")"
     xversion="$(xml_escape "$version")"
+    bundles="$(myzel_stage_bundles "$stage" "$id" | tr '\n' ' ')"
+    bundles="${bundles% }"
+    js_bundles=""
+    for bundle in $bundles; do
+        js_bundles="${js_bundles:+$js_bundles, }'$(js_escape "$bundle")'"
+    done
 
     for format in $formats; do
         case " $used_formats " in
@@ -138,8 +145,8 @@ for id in $ids; do
             *) used_formats="$used_formats $format" ;;
         esac
     done
-    printf "%s    '%s': { name: '%s', version: '%s' }" "$separator" "$id" \
-        "$(js_escape "$name")" "$(js_escape "$version")" >> "$frag/PLUGINS_JS"
+    printf "%s    '%s': { bundles: [%s], version: '%s' }" "$separator" "$id" \
+        "$js_bundles" "$(js_escape "$version")" >> "$frag/PLUGINS_JS"
     separator=",$nl"
     titles=""
     for format in $formats; do
@@ -150,7 +157,7 @@ for id in $ids; do
     done
     printf '<li><b>%s</b> %s: %s (%s)</li>\n' "$xtitle" "$xversion" "$(xml_escape "$blurb")" \
         "$(xml_escape "$titles")" >> "$frag/PLUGIN_LIST_HTML"
-    printf '%s\t%s\n' "$id" "$name" >> "$frag/MYZEL_PLUGINS"
+    printf '%s\t%s\t%s\n' "$id" "$name" "$bundles" >> "$frag/MYZEL_PLUGINS"
 
     install_outline="$install_outline            <line choice=\"install.$id\">$nl"
     install_choices="$install_choices    <choice id=\"install.$id\" title=\"$xtitle $xversion\"
@@ -174,7 +181,12 @@ for id in $ids; do
         mkdir -p "$scripts"
         cp "$here/scripts/preinstall" "$here/scripts/postinstall" "$scripts/"
         chmod 755 "$scripts/preinstall" "$scripts/postinstall"
-        printf '%s\n%s\n' "$format" "$dir/$name$ext" > "$scripts/component"
+        printf '%s\n' "$format" > "$scripts/component"
+        for path in "$stage/$id/$format"/*"$ext"; do
+            [ -d "$path" ] || continue
+            printf '%s\n' "$dir/$(basename "$path")" >> "$scripts/component"
+        done
+        [ "$(wc -l < "$scripts/component")" -gt 1 ] || die "No $format bundle (*$ext) in $stage/$id/$format."
     done
     install_outline="$install_outline            </line>$nl"
 
@@ -294,22 +306,22 @@ component_plist()
 }
 
 for id in $ids; do
-    name="$(myzel_plugin_name "$id")"
     version="$(myzel_stage_version "$stage" "$id")"
     for format in $(myzel_mac_stage_formats "$stage" "$id"); do
         key="$(myzel_mac_key "$format")"
         ext="$(myzel_mac_ext "$format")"
-        source="$stage/$id/$format/$name$ext"
-        [ -d "$source" ] || die "Missing $source (tools/stage.sh on macOS stages $format as $name$ext)."
-
         root="$work/roots/$id-$key"
         mkdir -p "$root"
-        ditto "$source" "$root/$name$ext"
-        xattr -cr "$root/$name$ext"
+        for source in "$stage/$id/$format"/*"$ext"; do
+            [ -d "$source" ] || die "No $format bundle in $stage/$id/$format (tools/stage.sh on macOS stages <Name>$ext)."
+            bundle="$(basename "$source")"
+            ditto "$source" "$root/$bundle"
+            xattr -cr "$root/$bundle"
+            chmod -R go-w,a+rX "$root/$bundle"
+            echo "Signing $id $format $bundle"
+            sign_bundle "$root/$bundle"
+        done
         chmod 755 "$root"
-        chmod -R go-w,a+rX "$root/$name$ext"
-        echo "Signing $id $format"
-        sign_bundle "$root/$name$ext"
 
         plist="$work/plists/$id-$key.plist"
         component_plist "$root" "$plist"

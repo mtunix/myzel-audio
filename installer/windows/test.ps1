@@ -51,10 +51,14 @@ function Read-Plugins
         $id = $fields[0]
         $versionFile = Join-Path $Stage "$id\version"
         Check (Test-Path -LiteralPath $versionFile) "$id is in plugins.tsv but not staged in $Stage."
+        # One bundle per plugin the folder builds, from the staged files of every format.
+        $bundles = @(Get-ChildItem -Path (Join-Path $Stage "$id\*\*") |
+            ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_.Name) } | Sort-Object -Unique)
         $plugins += [pscustomobject]@{
             Id = $id
             Name = $fields[1]
             Version = (Get-Content -LiteralPath $versionFile -Raw).Trim()
+            Bundles = $bundles
         }
     }
     return , $plugins
@@ -168,11 +172,18 @@ function Assert-Installed($P, [string[]]$Formats)
     Check ($entry.QuietUninstallString -eq "$($entry.UninstallString) /SUPPRESSMSGBOXES") "Apps entry of $($P.Name) has QuietUninstallString '$($entry.QuietUninstallString)'."
 }
 
+# The path helpers take a plugin; this one stands for each of its bundles.
+function Bundle($P, [string]$Bundle) { [pscustomobject]@{ Id = $P.Id; Name = $Bundle } }
+
 function Assert-Absent($P)
 {
-    foreach ($path in @((Vst3Dir $P), (ClapFile $P), (StandaloneExe $P), (StartMenuLink $P)))
+    foreach ($bundle in $P.Bundles)
     {
-        Check (-not (Test-Path -LiteralPath $path)) "$path is still there."
+        $x = Bundle $P $bundle
+        foreach ($path in @((Vst3Dir $x), (ClapFile $x), (StandaloneExe $x), (StartMenuLink $x)))
+        {
+            Check (-not (Test-Path -LiteralPath $path)) "$path is still there."
+        }
     }
     Check (-not (Test-Path -LiteralPath (Receipt $P))) "Receipt $(Receipt $P) is still there."
     Check (-not (Test-Path -LiteralPath (AppsEntry $P))) "Apps entry $(AppsEntry $P) is still there."
@@ -233,10 +244,19 @@ try
     $plugins = Read-Plugins
     Check ($plugins.Count -ge 3) 'The install tests need at least three plugins in installer/plugins.tsv.'
     $a, $b, $c = $plugins[0], $plugins[1], $plugins[2]
+    # The steps name the files of the first three by their name.
+    foreach ($p in @($a, $b, $c))
+    {
+        Check (($p.Bundles -join ',') -eq $p.Name) "The first three plugins in installer/plugins.tsv must each build one plugin ($($p.Id) stages $($p.Bundles -join ', '))."
+    }
     Check (-not (Test-Path -LiteralPath $SuiteKey)) "$Vendor is already installed here; the tests need a machine without it."
     foreach ($p in $plugins)
     {
-        Check (-not (Test-Path -LiteralPath (Vst3Dir $p)) -and -not (Test-Path -LiteralPath (ClapFile $p))) "$($p.Name) is already on this machine; the tests need a machine without it."
+        foreach ($bundle in $p.Bundles)
+        {
+            $x = Bundle $p $bundle
+            Check (-not (Test-Path -LiteralPath (Vst3Dir $x)) -and -not (Test-Path -LiteralPath (ClapFile $x))) "$bundle is already on this machine; the tests need a machine without it."
+        }
     }
     New-Item -ItemType Directory -Path $Work -Force | Out-Null
 

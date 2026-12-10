@@ -118,32 +118,49 @@ for id in $(myzel_plugin_ids); do
     [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]] || fail "$stage/$id/version '$version' is not a version such as 1.2.3."
     defines+=("/DVersion_$id=$version")
 
+    # One bundle per plugin the folder builds: <bundle>.vst3, <bundle>.clap, <bundle>.exe.
     formats=""
     for format in $(myzel_stage_formats "$stage" "$id"); do
         case "$format" in
-            VST3)
-                [ -f "$stage/$id/VST3/$name.vst3/Contents/x86_64-win/$name.vst3" ] \
-                    || fail "$stage/$id/VST3/$name.vst3 has no Contents/x86_64-win/$name.vst3: not a Windows stage."
-                files+="Source: \"{#StageDir}\\$id\\VST3\\$name.vst3\\*\"; DestDir: \"{commoncf64}\\VST3\\$name.vst3\"; Components: $id; Tasks: vst3; Flags: ignoreversion recursesubdirs createallsubdirs"$'\n'
-                ;;
-            CLAP)
-                [ -f "$stage/$id/CLAP/$name.clap" ] || fail "$stage/$id/CLAP/$name.clap is missing: not a Windows stage."
-                files+="Source: \"{#StageDir}\\$id\\CLAP\\$name.clap\"; DestDir: \"{commoncf64}\\CLAP\"; Components: $id; Tasks: clap; Flags: ignoreversion"$'\n'
-                ;;
-            Standalone)
-                [ -f "$stage/$id/Standalone/$name.exe" ] || fail "$stage/$id/Standalone/$name.exe is missing: not a Windows stage."
-                files+="Source: \"{#StageDir}\\$id\\Standalone\\$name.exe\"; DestDir: \"{app}\"; Components: $id; Tasks: standalone; Flags: ignoreversion"$'\n'
-                icons+="Name: \"{autoprograms}\\{#Vendor}\\$name\"; Filename: \"{app}\\$name.exe\"; Components: $id; Tasks: standalone"$'\n'
-                ;;
+            VST3) ext=.vst3 ;;
+            CLAP) ext=.clap ;;
+            Standalone) ext=.exe ;;
             *) fail "$stage/$id/$format is not a Windows format (VST3, CLAP, Standalone): not a Windows stage." ;;
         esac
+        count=0
+        for path in "$stage/$id/$format"/*; do
+            [ -e "$path" ] || continue
+            bundle="$(basename "$path" "$ext")"
+            [[ "$bundle$ext" == "$(basename "$path")" && "$bundle" =~ ^[A-Za-z0-9_]+$ ]] \
+                || fail "$path is not a <Name>$ext bundle: not a Windows stage."
+            case "$format" in
+                VST3)
+                    [ -f "$path/Contents/x86_64-win/$bundle.vst3" ] \
+                        || fail "$path has no Contents/x86_64-win/$bundle.vst3: not a Windows stage."
+                    files+="Source: \"{#StageDir}\\$id\\VST3\\$bundle.vst3\\*\"; DestDir: \"{commoncf64}\\VST3\\$bundle.vst3\"; Components: $id; Tasks: vst3; Flags: ignoreversion recursesubdirs createallsubdirs"$'\n'
+                    ;;
+                CLAP)
+                    [ -f "$path" ] || fail "$path is not a file: not a Windows stage."
+                    files+="Source: \"{#StageDir}\\$id\\CLAP\\$bundle.clap\"; DestDir: \"{commoncf64}\\CLAP\"; Components: $id; Tasks: clap; Flags: ignoreversion"$'\n'
+                    ;;
+                Standalone)
+                    [ -f "$path" ] || fail "$path is not a file: not a Windows stage."
+                    files+="Source: \"{#StageDir}\\$id\\Standalone\\$bundle.exe\"; DestDir: \"{app}\"; Components: $id; Tasks: standalone; Flags: ignoreversion"$'\n'
+                    icons+="Name: \"{autoprograms}\\{#Vendor}\\$bundle\"; Filename: \"{app}\\$bundle.exe\"; Components: $id; Tasks: standalone"$'\n'
+                    ;;
+            esac
+            count=$((count + 1))
+        done
+        [ "$count" -gt 0 ] || fail "$stage/$id/$format is empty."
         formats="${formats:+$formats,}$format"
     done
     [ -n "$formats" ] || fail "$stage/$id has no formats."
+    bundles="$(myzel_stage_bundles "$stage" "$id" | tr '\n' ',')"
+    bundles="${bundles%,}"
 
     title="$(myzel_stage_title "$stage" "$id")"
     components+="Name: \"$id\"; Description: \"$(iss_text "$title") {#Version_$id} - $(iss_text "$blurb")\"; Flags: disablenouninstallwarning"$'\n'
-    cases+="    $index: begin Id := '$id'; Name := '$(pascal_text "$name")'; Version := '{#Version_$id}'; Formats := '$formats'; end;"$'\n'
+    cases+="    $index: begin Id := '$id'; Name := '$(pascal_text "$name")'; Version := '{#Version_$id}'; Formats := '$formats'; Bundles := '$bundles'; end;"$'\n'
     index=$((index + 1))
 done
 [ "$index" -gt 0 ] || fail "installer/plugins.tsv lists no plugins."
@@ -166,7 +183,7 @@ done
     echo "const"
     echo "  PluginCount = $index;"
     echo
-    echo "procedure GetPlugin(Index: Integer; var Id, Name, Version, Formats: String);"
+    echo "procedure GetPlugin(Index: Integer; var Id, Name, Version, Formats, Bundles: String);"
     echo "begin"
     echo "  case Index of"
     printf '%s' "$cases"

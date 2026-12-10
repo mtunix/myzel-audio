@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install tests 1-6 for the Linux .run (installer/PLAN.md, Install tests in CI), per-user and system-wide.
+# Install tests 1-6 for the Linux .run (installer/PLAN.md, Install tests in CI), per-user and system-wide,
+# then a plugin folder that builds several plugins, and receipts written by earlier installers.
 # Runs unprivileged: a temp HOME and MYZEL_SYSTEM_ROOT stand in for the user's home and /.
 # Usage: installer/linux/test.sh <run-file> <stage-dir>
 #   PLUGINVAL=<pluginval binary> also validates the installed VST3s (PLUGINVAL_STRICTNESS, default 10);
@@ -70,6 +71,15 @@ ver_of()
 {
     myzel_stage_version "$stage" "$1"
 }
+bundles_of()
+{
+    myzel_stage_bundles "$stage" "$1"
+}
+# Tests 1-6 name the files of the first three by their name and give the third a menu entry.
+for id in "$A" "$B" "$C"; do
+    [ "$(bundles_of "$id")" = "$(name_of "$id")" ] && [ -d "$stage/$id/Standalone" ] \
+        || fail "the first three plugins in installer/plugins.tsv must each build one plugin, with a Standalone"
+done
 
 must "$run" --quiet --noexec --target "$tmp/payload"
 setup="$tmp/payload/setup.sh"
@@ -122,13 +132,26 @@ use_scope()
     fi
 }
 
+# Every bundle of a plugin in the current scope, one per staged bundle and format, existing or not.
+bundle_paths_of()
+{
+    local f
+    for f in "$stage/$1"/*/*; do
+        [ -e "$f" ] || continue
+        case "$(basename "$(dirname "$f")")" in
+            VST3) echo "$d_vst3/$(basename "$f")" ;;
+            CLAP) echo "$d_clap/$(basename "$f")" ;;
+            LV2) echo "$d_lv2/$(basename "$f")" ;;
+            Standalone) echo "$d_bin/$(basename "$f")" ;;
+        esac
+    done
+}
+
 # Every path a plugin can own in the current scope, existing or not.
 paths_of()
 {
-    local n
-    n="$(name_of "$1")"
-    printf '%s\n' "$d_vst3/$n.vst3" "$d_clap/$n.clap" "$d_lv2/$n.lv2" "$d_bin/$n" \
-        "$d_apps/myzel-audio-$1.desktop" "$d_icons/myzel-audio-$1.svg" "$d_data/installed/$1"
+    bundle_paths_of "$1"
+    printf '%s\n' "$d_apps/myzel-audio-$1.desktop" "$d_icons/myzel-audio-$1.svg" "$d_data/installed/$1"
 }
 
 # Files and links written anywhere under the test roots, except the user data folder.
@@ -462,6 +485,93 @@ EOF
     user_data_intact
 }
 
+# A folder that builds several plugins and no Standalone: one id, every bundle installed, detected, updated
+# and removed with it. Then receipts as installers before bundles= wrote them still update and remove.
+test_multi()
+{
+    local M="" id nA vA nM vM fM b before r
+    local -a bundles=() files=()
+    for id in "${ids[@]}"; do
+        if [ "$(bundles_of "$id" | wc -l)" -gt 1 ]; then
+            M="$id"
+            break
+        fi
+    done
+    if [ -z "$M" ]; then
+        echo "skip  several plugins in one folder (installer/plugins.tsv has none)"
+        return 0
+    fi
+    use_scope user
+    nA="$(name_of "$A")"
+    vA="$(ver_of "$A")"
+    nM="$(name_of "$M")"
+    vM="$(ver_of "$M")"
+    fM=""
+    # The case to cover is a folder without a Standalone; the formats step below relies on it.
+    [ ! -d "$stage/$M/Standalone" ] || fail "$M builds several plugins and a Standalone; these tests expect none"
+    for b in VST3 CLAP LV2; do
+        if [ -d "$stage/$M/$b" ]; then fM="${fM:+$fM }$b"; fi
+    done
+    while IFS= read -r b; do bundles+=("$b"); done < <(bundles_of "$M")
+    while IFS= read -r b; do files+=("$b"); done < <(bundle_paths_of "$M")
+    echo "== $M: ${#bundles[@]} plugins in one folder (${bundles[*]}), formats $fM"
+    fresh
+
+    must "$setup" --plugins "$M" --yes
+    r="$d_data/installed/$M"
+    expect_receipt "$M" "$vM" "$fM"
+    grep -qxF "bundles=${bundles[*]}" "$r" || fail "receipt $r: expected bundles=${bundles[*]}"
+    expect_only "${files[@]}" "$r" "$d_data/setup.sh" "$d_data/LICENSES.txt"
+    for b in "${files[@]}"; do
+        grep -qxF "file=$b" "$r" || fail "receipt $r does not list $b"
+    done
+    if [ -n "${PLUGINVAL:-}" ]; then
+        for b in "${bundles[@]}"; do pluginval_check "$d_vst3/$b.vst3"; done
+    fi
+    pass "install: ${#files[@]} bundles in $fM, no menu entry, one receipt listing them all"
+
+    expect_status "$M" "installed $vM (up to date)"
+    for b in "${bundles[@]}"; do
+        if grep -qiE "^$b " "$log"; then fail "--list shows $b as a plugin of its own"; fi
+    done
+    rm -rf "${files[0]:?}"
+    expect_status "$M" "installed $vM (up to date)"
+    sed -i 's/^version=.*/version=0.0.1/' "$r"
+    expect_status "$M" "installed 0.0.1 → updates to $vM"
+    must "$setup" --plugins "$M" --yes
+    log_has "Installed $nM $vM"
+    expect_receipt "$M" "$vM" "$fM"
+    [ -e "${files[0]}" ] || fail "the update did not bring back ${files[0]}"
+    must "$setup" --remove-all --yes
+    [ -z "$(written)" ] || fail "left behind: $(written | head -n 5)"
+    pass "detection: one row for $M, found with a bundle missing; the update restores every bundle"
+
+    must "$setup" --plugins "$M,$A" --formats vst3,clap --yes
+    must "$setup" --plugins "$M" --formats lv2 --yes
+    expect_receipt "$M" "$vM" "$fM"
+    before="$(snapshot "$A")"
+    must "$d_data/setup.sh" --remove "$M" --yes
+    expect_gone "$M"
+    [ "$before" = "$(snapshot "$A")" ] || fail "removing $M touched $A"
+    must "$d_data/setup.sh" --remove-all --yes
+    [ -z "$(written)" ] || fail "left behind: $(written | head -n 5)"
+    pass "formats added later join the receipt; the kept setup.sh removes every bundle of $M and nothing of $A"
+
+    # Receipts from before bundles= name the one bundle by name=.
+    must "$setup" --plugins "$A" --formats vst3,clap --yes
+    sed -i -e '/^bundles=/d' -e 's/^version=.*/version=0.0.1/' "$d_data/installed/$A"
+    expect_status "$A" "installed 0.0.1 → updates to $vA"
+    must "$setup" --plugins "$A" --formats vst3 --yes
+    expect_receipt "$A" "$vA" "VST3 CLAP"
+    grep -qxF "bundles=$nA" "$d_data/installed/$A" || fail "the update did not record bundles=$nA"
+    sed -i '/^bundles=/d' "$d_data/installed/$A"
+    must "$d_data/setup.sh" --remove "$A" --yes
+    expect_gone "$A"
+    [ -z "$(written)" ] || fail "left behind: $(written | head -n 5)"
+    user_data_intact
+    pass "a receipt without bundles= (earlier installers) updates and removes"
+}
+
 echo "Testing $(basename "$run") against $stage ($A, $B, $C)"
 for id in "${ids[@]}"; do
     title="$(title_of "$id")"
@@ -472,4 +582,5 @@ pass "titles: every plugin as hosts show it"
 test_scope user
 test_scope system
 test_extras
+test_multi
 echo "All Linux installer tests passed."

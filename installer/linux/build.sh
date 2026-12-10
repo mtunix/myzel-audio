@@ -81,11 +81,14 @@ for id in $(myzel_plugin_ids); do
             *) echo "Ignoring $id/$format: not a Linux format." >&2 ;;
         esac
     done
+    bundles="$(myzel_stage_bundles "$stage" "$id" | tr '\n' ',')"
+    bundles="${bundles%,}"
     if [ -z "$name" ] || [ -z "$version" ] || [ -z "$formats" ]; then
         echo "$id: needs a name in plugins.tsv, a version and at least one Linux format in $stage/$id." >&2
         exit 1
     fi
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$name" "$version" "$formats" "$blurb" "$title" >> "$payload/plugins.list"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$name" "$version" "$formats" "$blurb" "$title" "$bundles" \
+        >> "$payload/plugins.list"
     mkdir -p "$payload/stage/$id"
     for format in ${formats//,/ }; do
         cp -R "$stage/$id/$format" "$payload/stage/$id/$format"

@@ -123,21 +123,42 @@ TEST_CASE ("Tap: names are trimmed to one line of at most 64 characters, never e
 TEST_CASE ("Tap: the name and link ID round-trip through the session", "[tap][state]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
-    TapProcessor a;
-    a.setTapName ("Album master");
-    const auto saved = stateOf (a);
+    juce::MemoryBlock saved;
+    juce::String id;
+
+    {
+        TapProcessor a;
+        a.setTapName ("Album master");
+        saved = stateOf (a);
+        id = a.getLinkId();
+    }
 
     const auto tree = treeOf (saved);
     CHECK (tree.hasType (tapState::stateTag));
     CHECK ((int) tree.getProperty ("stateVersion") == TapProcessor::stateVersion);
     CHECK (tree.getProperty (tapState::name).toString() == "Album master");
-    CHECK (tree.getProperty (tapState::linkId).toString() == a.getLinkId());
+    CHECK (tree.getProperty (tapState::linkId).toString() == id);
 
+    // The session reopened: the Tap that saved it is gone.
     TapProcessor b;
     restore (b, saved);
     CHECK (b.getTapName() == "Album master");
-    CHECK (b.getLinkId() == a.getLinkId());
+    CHECK (b.getLinkId() == id);
     CHECK (stateOf (b) == saved);
+}
+
+TEST_CASE ("Tap: a copy of a live Tap (a duplicated track) takes a link ID of its own", "[tap][state][pairing]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    TapProcessor original;
+    original.setTapName ("Album master");
+
+    TapProcessor copy;
+    restore (copy, stateOf (original));
+    CHECK (copy.getTapName() == "Album master");
+    CHECK (link::isValidId (copy.getLinkId()));
+    CHECK (copy.getLinkId() != original.getLinkId());
+    CHECK (treeOf (stateOf (copy)).getProperty (tapState::linkId).toString() == copy.getLinkId());
 }
 
 TEST_CASE ("Tap: a damaged session keeps the Tap's own link ID and a usable name", "[tap][state]")
@@ -146,7 +167,7 @@ TEST_CASE ("Tap: a damaged session keeps the Tap's own link ID and a usable name
     TapProcessor source;
     auto tree = treeOf (stateOf (source));
 
-    for (const auto& badId : { juce::String(), juce::String ("xyz"), juce::String ("0123456789ABCDEF"), juce::String ("0123456789abcdef0") })
+    for (const auto& badId : { juce::String(), juce::String ("xyz"), juce::String ("0123456789ABCDEF"), juce::String ("0123456789abcdef0"), juce::String ("0000000000000000") })
     {
         INFO ("ID \"" << badId << "\"");
         tree.setProperty (tapState::linkId, badId, nullptr);

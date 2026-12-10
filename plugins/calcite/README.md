@@ -6,11 +6,12 @@ own track in the project, on the grid next to your song, with **Calcite Tap** la
 alone, without your mastering chain, in place of your mix, matched in loudness. Press it again and
 you are back on the mix.
 
-**Status: in development (M0 scaffold).** Both plugins build in every format with their frozen
-parameters, buses and session state, on JUCE's generic editor. Tap already outputs silence, so its
-track never reaches the master bus; Switch passes the mix whatever Listen says. The handover
-between the two, the loudness match and the crossfade arrive in M1. The plan and every gate:
-[PLAN.md](PLAN.md).
+**Status: in development (M1, the sound).** Both plugins work, on JUCE's generic editor: Tap
+hands its track to Switch through shared memory, aligned with the playhead (also through REAPER's
+anticipative processing and seeks), and Switch plays it in place of the mix with a 20 ms crossfade,
+matched in loudness, and passes the mix whenever the host renders. The Reference list and the
+Tap's name need the editors of M2: until then Switch takes the only Tap by itself. The plan and
+every gate: [PLAN.md](PLAN.md); how the handover and the match work: [src/dsp/NOTES.md](src/dsp/NOTES.md).
 
 Formats: VST3, CLAP, LV2 (Linux first; Windows/macOS build unsigned in CI). No Standalone: the pair
 only works in a host. Licence: AGPLv3. A utility of the tools lane, after [Halite](../halite),
@@ -50,7 +51,15 @@ build/plugins/calcite/tests/CalciteTests "[switch]"               # Switch: para
 build/plugins/calcite/tests/CalciteTests "[silence]"              # Tap's output exactly 0, every path, bypassed or rendering
 build/plugins/calcite/tests/CalciteTests "[identity]"             # Switch on Mix: the input bit for bit, Match on or off
 build/plugins/calcite/tests/CalciteTests "[state]"                # session round trips, Listen not stored, damaged and foreign state
-build/plugins/calcite/tests/CalciteTests "[realtime]"             # no allocation in either processBlock
+build/plugins/calcite/tests/CalciteTests "[pairing]"              # the Tap list, auto choice, re-pairing, two Switches, 16 slots
+build/plugins/calcite/tests/CalciteTests "[fidelity]"             # on Reference, Match off, Trim 0: Tap's input bit for bit
+build/plugins/calcite/tests/CalciteTests "[handover]"             # render-ahead, seeks, loops, skipped blocks; stopped: stream order
+build/plugins/calcite/tests/CalciteTests "[status]"               # No Tap, No signal, Linked, rate mismatch, rendering
+build/plugins/calcite/tests/CalciteTests "[render]"               # rendering passes the mix bit for bit
+build/plugins/calcite/tests/CalciteTests "[loudness]"             # K-weighting, EBU Tech 3341, the window, the match
+build/plugins/calcite/tests/CalciteTests "[clicks]"               # every switch below −60 dB
+build/plugins/calcite/tests/CalciteTests "[realtime]"             # no allocation on either audio thread
+build/plugins/calcite/tests/CalciteTests "[.perf]"                # the cost of each plugin (hidden)
 xvfb-run -a tools/pluginval.sh calcite build 10 vst3,lv2           # pluginval, strictness 10, both plugins
 ```
 

@@ -1,0 +1,160 @@
+# Calcite: the handover, the loudness match and the switch
+
+How Tap's audio reaches Switch and how Switch plays it (PLAN.md, *The handover*, *Loudness
+match*, Agreed 15–17). Code: `link/` (segment, slots, rings), `loudness/` (the meter),
+`switching/` (Switch's signal path). Every `.cpp` here is compiled into both plugins.
+
+## The segment
+
+Tap and Switch are separate binaries (`.vst3`, `.clap`, `.lv2` each, loaded `RTLD_LOCAL`), so a
+C++ static in one is invisible to the other even in one process (*Host study*, PLAN.md). They meet
+in one named OS shared-memory segment per user:
+
+- **Name:** `/myzel-calcite-<layout>-<uid>` (`shm_open`, Linux and macOS; macOS allows 31
+  characters), `Local\MyzelCalcite-<layout>` (`CreateFileMapping`, Windows: per login session).
+  `<layout>` is `layoutVersion` in `link/Layout.h`: a build with another layout maps another
+  segment, so two layouts never read each other.
+- **Life:** mapped on first use (a function-local static: Tap's and Switch's constructors map it on
+  the message thread, the audio threads only read the pointer), once per binary, never unmapped. On POSIX it outlives the
+  processes (in `/dev/shm` until reboot), which is harmless: zero-filled memory is its empty state,
+  and every slot's state says whether it is in use. Windows drops it with the last process.
+- **Size:** 16 slots × (2¹⁸ frames × (8-byte tag + 2 floats)) ≈ 64 MB of address space. On Linux
+  the slots' headers are reserved (`posix_fallocate`) when the segment is mapped, and a slot's 4 MB
+  when a Tap claims it: a full `/dev/shm` (Docker's default is 64 MB) then leaves that Tap unlinked
+  instead of faulting (SIGBUS) on an audio thread. Windows commits the whole mapping against the
+  page file; macOS's shared memory is not sparse.
+- **Tests** map a private segment per process (`tests/PrivateSegment.cpp`) and remove it at exit:
+  ctest runs test cases as parallel processes.
+- **Refused** (`shm_open` fails, the magic word is wrong): Tap only silences (its lamp says
+  unavailable), Switch shows *Unavailable* and passes the mix.
+
+## Slots
+
+A Tap claims a slot when it is built: the first free one, or one whose owner is gone, active or
+half-claimed (a host that crashed). The state and the owner's process ID share one 64-bit word
+(`claim`), so the compare-and-swap compares both: two Taps reclaiming the same dead slot cannot both
+win. **Owner gone** means its process ID runs no process (`kill(pid, 0)`, `OpenProcess`), or runs
+one that started at another time than the slot recorded (`/proc/<pid>/stat` field 22,
+`proc_pidinfo`, `GetProcessTimes`; unknown times count as alive): the POSIX segment outlives
+processes, so a process ID is reused sooner or later. Hosts in separate PID namespaces sharing
+`/dev/shm` (a Flatpak sandbox) are not told apart. Claiming bumps the slot's **epoch** and clears
+its link ID before anything is written; leaving clears the link ID, bumps the epoch and frees the
+slot. A 17th Tap gets no slot: it outputs silence and its lamp says unavailable.
+
+- **Link ID** (16 hex digits, `link/LinkId.h`, never all zeros) is published in the slot; Switch
+  finds its Tap by it at every block. A second live Tap with the same ID (a track duplicated with
+  its Tap, a session opened twice) takes a fresh ID on registration, so the first keeps the pairing.
+- **Name** is written under a seqlock (`nameSeq`: set odd from whatever it was, then the next even
+  number, so a write cut short heals at the next one) and read by Switch's message thread, which
+  gives up after 64 busy tries and shows no name rather than hang.
+- **Rate:** the Tap's `prepareToPlay` rate. A Switch at another rate plays silence and shows
+  *Rate mismatch*. `prepareToPlay` also bumps the epoch: what was written before is stale.
+- **Liveness for the status:** `lastWriteNs` (the Tap's last block) and `lastReadNs` (any Switch's
+  last read, for the Tap's lamp), steady clock, the same across processes on one machine.
+
+## The ring
+
+Each slot holds a ring of 2¹⁸ frames (5.5 s at 48 kHz, 1.4 s at 192 kHz; REAPER renders up to
+0.62 s ahead), indexed by position modulo its length. Every frame carries a 64-bit **tag**: 16 bits
+of epoch (never 0, so a zeroed tag matches nothing), one bit for the clock (timeline or stream),
+47 bits of position.
+
+- **Per-frame seqlock.** The writer stores 0 in the tag, a release fence, the two samples
+  (`std::atomic_ref`, relaxed), then the tag with release. The reader loads the tag (acquire), the
+  samples, an acquire fence, the tag again, and takes the frame only if both tags are the one it
+  wants. A torn or overwritten frame reads as silence.
+- **Changing hands mid-block:** after reading, Switch looks at the slot again (acquire fence;
+  state, link ID, epoch). If the Tap left or the slot was claimed while it read, the block is
+  silence: a new owner clears the link ID before it writes a frame.
+- **One writer, any readers.** Reading changes nothing in the slot but `lastReadNs`, so two
+  Switches reading one Tap each get the whole reference (the Pairing gate's "decided in M1").
+- **A mono Tap** writes its channel to both sides; a mono Switch plays `0.5 (L + R)`, which for a
+  mono Tap is the channel exactly.
+- **Bypassed:** Tap writes nothing (and outputs silence; Switch says *No signal*).
+
+### Reading by timeline position (playing)
+
+While the host says the transport plays and gives `timeInSamples`, Tap writes each frame under
+its position and Switch reads exactly the frames for its own positions. That is the whole
+alignment: whatever the host renders ahead, splits, throws away at a seek or wraps at a loop, a
+position's sample is the one Tap heard there. A frame the ring does not hold for that position
+plays as silence. A loop shorter than the host's render-ahead would overwrite positions before they
+are read (not met: REAPER's lead is ~0.2 s).
+
+### Stopped: stream order
+
+Stopped, or without a position from the host, both sides count their own samples (the stream
+clock). Tap publishes its count (`freeHead`); each Switch keeps a cursor and reads forward from
+it. Underrun: the frames it has, then silence, and the cursor waits at the head. A cursor that is
+invalid (a new Tap, a new epoch, ahead of the head, or more than half the ring behind) starts again
+one block behind the head. While stopped the reference track itself is silent; this keeps a live
+input on the Tap's track audible.
+
+## Loudness
+
+`loudness/LoudnessMeter`: BS.1770 (ITU-R BS.1770-5) gated loudness.
+
+- **K-weighting at any rate:** the shelf and the high-pass from their analogue prototypes by the
+  bilinear transform, with the prototype parameters libebur128 fits to BS.1770's 48 kHz
+  coefficients (shelf f0 1681.97 Hz, gain 4.00 dB, Q 0.7072; high-pass f0 38.14 Hz, Q 0.5003).
+  At 48 kHz they give the published coefficients within 1e-9.
+- **Blocks:** 400 ms every 100 ms (75 % overlap), the channels' mean squares summed (weight 1 for
+  L and R), `L = −0.691 + 10 log10 z`.
+- **Sliding window:** a block enters the window only if it is above the absolute gate (−70 LUFS);
+  the window keeps the last 300 such blocks (30 s of signal, Agreed 12). A pause therefore holds the
+  reading instead of draining it. The reading is the relative-gated (−10 LU) mean of the window,
+  recomputed per hop on the audio thread (≤ 300 entries, two passes).
+- **Conformance:** EBU Tech 3341 cases 1–5 within ±0.1 LU at 44.1, 48 and 96 kHz (window long
+  enough for the whole case). Cases 6–8 need 5.1 or the EBU's programme files: not run.
+
+## Switch
+
+`switching/SwitchEngine`, per block (split at the prepared maximum):
+
+1. **Source:** the chosen Tap (by link ID) is read into a scratch pair. A new choice is taken at
+   once while the mix plays; while the reference is audible the old one fades out over 10 ms, then
+   the new one fades in (a gap of at most one block).
+2. **Meters:** the input (the mix after the mastering chain) and the reference, whatever is heard.
+3. **Match:** `mix − reference`, clamped −24 … +6 dB. A reading while the mix plays settled is
+   taken as it is; otherwise a one-pole per block with a 0.5 s time constant (98 % in 2 s), from
+   0 dB for the first one (a reference heard through a silent intro of the mix glides to its match:
+   −67.7 dB on the click measure). Either side without a reading holds the gain. A new Tap resets its meter.
+4. **Gain:** Trim (raised-cosine ramp, 20 ms) × match (Match on/off weighted over 20 ms on a raised
+   cosine; the match's drift a straight line across each block) × the source fade.
+5. **Crossfade:** 20 ms, equal power (`cos`/`sin`), its angle on a raised cosine, so no fade has a
+   corner. Settled on the mix the input is left untouched (bit-identical); settled on the reference
+   the output is the reference times the gain, without a mix term (a NaN in the mix cannot leak in),
+   so with Match off and Trim 0 it is Tap's input bit for bit.
+6. **Render safety:** `isNonRealtime()` snaps the crossfade to the mix and keeps it there (no fade
+   into a render). Bypass fades to the mix like Listen.
+
+The clicks, measured (`ClickTests`, Basalt's 3rd-difference crest against the programme RMS,
+48 kHz, low sines so the signal's own crest is −122 dB): Listen −103 … −107 dB, Reference change
+−95.6 dB, Match −106 … −107 dB, Trim −103 … −106 dB, Bypass −103 dB; gate −60 dB. A linear ramp
+would read about −53 dB (its corners); the first version, whose gain ramp restarted every block
+with the match drift, read −60.6 dB on Trim.
+
+## From the review (M1)
+
+An independent review of `link/`, `switching/`, `loudness/` and the processors found eight things,
+all fixed: the segment's mutex reachable from the audio thread; a slot changing hands mid-block;
+the reclaim race; a name seqlock that could stay odd and hang a listing; process-ID reuse; the
+first match reading jumping; `atomic_ref<const T>` (C++26) and a missing include; a full
+`/dev/shm`. Switch's restore off the message thread no longer edits the state tree (its timer
+pairs it). It checked and found sound: the frame seqlock (Boehm's fence form), the epoch wrap,
+destroy/claim ordering, the stream FIFO, zero-fill and the magic, `steady_clock` across processes,
+chunking, the identity and NaN paths, BS.1770 gating. Not covered by tests: concurrency across
+threads and processes (every test is one thread, one process).
+
+## Measured (M1, 2026-12-10)
+
+- **Cost** (`CalciteTests "[.perf]"`, 48 kHz stereo, 512-sample blocks, load average 1.8): Tap
+  0.005–0.008 % of a core, Switch 0.050 % on Mix, 0.079 % on Reference (budgets 0.05 % and 0.2 %).
+- **REAPER 7.85, Linux** (portable copy, headless; the real plugins; a recorder plug-in after
+  Switch on the master logging every output sample with its playhead position; reference a 32-bit
+  float noise file; Listen Reference, Match off; play from 0, seek to 10 s, seek to 3 s):
+  - anticipative FX on (default): **305 472 of 305 472** frames after the first 100 ms equal the
+    file at their position, bit for bit; no silence after the seeks;
+  - reference track armed and monitored (the real-time path): aligned at offset 0 exactly; the
+    residual, 3.2e-4 RMS (≈ −70 dBFS), is the monitored live input mixed into the track, which Tap
+    hears as part of it.

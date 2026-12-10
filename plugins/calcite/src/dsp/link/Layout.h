@@ -1,0 +1,90 @@
+#pragma once
+
+#include <atomic>
+#include <cstdint>
+
+namespace calcite::link
+{
+
+/**
+    The shared segment every Tap and Switch of one user maps (dsp/NOTES.md, The segment). Plain
+    data and lock-free atomics only: it is mapped by processes that may run other builds of the same
+    layout, and zero-filled memory is its empty state.
+*/
+inline constexpr int numSlots = 16;
+inline constexpr int ringBits = 18;
+inline constexpr std::int64_t ringFrames = std::int64_t { 1 } << ringBits;
+inline constexpr int nameBytes = 256;
+
+/** Bumped with any change below; part of the segment's name, so two layouts never share one. */
+inline constexpr int layoutVersion = 2;
+
+enum class SlotState : std::uint64_t { free = 0, claiming = 1, active = 2 };
+
+/** The slot's state and its owner's process ID in one word, so a claim compares both at once. */
+inline std::uint64_t packClaim (SlotState state, std::uint64_t processId) noexcept
+{
+    return (processId << 2) | static_cast<std::uint64_t> (state);
+}
+
+inline SlotState stateOf (std::uint64_t claim) noexcept { return static_cast<SlotState> (claim & 3u); }
+inline std::uint64_t ownerOf (std::uint64_t claim) noexcept { return claim >> 2; }
+
+struct Slot
+{
+    std::atomic<std::uint64_t> claim;      // packClaim (state, owner)
+    std::atomic<std::uint64_t> ownerStart; // the owner process's start time (processStartTime), 0 if unknown
+    std::atomic<std::uint32_t> epoch;      // bumped at every claim and prepare: ring data of another epoch is stale
+    std::atomic<std::uint64_t> linkId;     // the Tap's link ID as a number
+    std::atomic<std::uint64_t> rateBits;   // the Tap's sample rate, a double's bits; 0 before prepareToPlay
+    std::atomic<std::int64_t> freeHead;    // stream-order samples written so far (dsp/NOTES.md, Stopped)
+    std::atomic<std::int64_t> lastWriteNs; // steady clock of the Tap's last block
+    std::atomic<std::int64_t> lastReadNs;  // steady clock of any Switch's last read
+    std::atomic<std::uint32_t> nameSeq;    // seqlock over name: odd while written
+    char name[nameBytes];                  // UTF-8, zero-terminated
+
+    alignas (64) std::atomic<std::uint64_t> tags[ringFrames]; // per frame, see makeTag
+    float data[ringFrames][2];
+};
+
+struct Segment
+{
+    std::atomic<std::uint64_t> magic;
+    Slot slots[numSlots];
+};
+
+inline constexpr std::uint64_t segmentMagic = 0x4d797a6c436c6331ull; // "MyzlClc1"
+
+static_assert (std::atomic<std::uint64_t>::is_always_lock_free && std::atomic<std::int64_t>::is_always_lock_free
+                   && std::atomic<std::uint32_t>::is_always_lock_free,
+               "the segment is shared between processes: its atomics must be lock-free");
+
+/** Timeline positions and stream counts share the ring; the mode bit keeps them apart. */
+enum class Clock : std::uint64_t { timeline = 0, stream = 1 };
+
+/**
+    A frame's tag: 16 bits of epoch (never 0, so a zeroed tag matches nothing), the clock, and the
+    position's low 47 bits. Two positions 2^47 samples apart (23 years at 192 kHz) alias.
+*/
+inline std::uint64_t makeTag (std::uint32_t epoch, Clock clock, std::int64_t position) noexcept
+{
+    constexpr auto positionMask = (std::uint64_t { 1 } << 47) - 1;
+    return (std::uint64_t { epoch & 0xffffu } << 48) | (static_cast<std::uint64_t> (clock) << 47)
+         | (static_cast<std::uint64_t> (position) & positionMask);
+}
+
+/** The epoch's low 16 bits as tags carry them, skipping 0. */
+inline std::uint32_t nextEpoch (std::uint32_t epoch) noexcept
+{
+    auto next = epoch + 1;
+    if ((next & 0xffffu) == 0)
+        ++next;
+    return next;
+}
+
+inline std::int64_t ringIndex (std::int64_t position) noexcept
+{
+    return position & (ringFrames - 1);
+}
+
+} // namespace calcite::link

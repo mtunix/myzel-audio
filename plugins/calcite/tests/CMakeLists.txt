@@ -10,5 +10,7 @@ file(GLOB CALCITE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.c
 add_executable(CalciteTests ${CALCITE_TEST_SOURCES})
 target_include_directories(CalciteTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(CalciteTests PRIVATE CalciteTapShared CalciteSwitchShared MyzelAllocations Catch2::Catch2WithMain)
-target_compile_definitions(CalciteTests PRIVATE ${CALCITE_TEST_DEFINITIONS})
+target_compile_definitions(CalciteTests PRIVATE
+    ${CALCITE_TEST_DEFINITIONS}
+    CALCITE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 catch_discover_tests(CalciteTests)

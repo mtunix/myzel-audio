@@ -131,6 +131,7 @@ void TapEndpoint::write (const float* const* channels, int numChannels, int numS
     const auto* right = numChannels > 1 ? channels[1] : channels[0];
     const auto clock = timelinePosition ? Clock::timeline : Clock::stream;
     const auto start = timelinePosition ? *timelinePosition : streamCount;
+    ++generation;
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -143,7 +144,7 @@ void TapEndpoint::write (const float* const* channels, int numChannels, int numS
         std::atomic_thread_fence (std::memory_order_release);
         std::atomic_ref<float> (slot->data[index][0]).store (left[i], std::memory_order_relaxed);
         std::atomic_ref<float> (slot->data[index][1]).store (right[i], std::memory_order_relaxed);
-        tag.store (makeTag (epoch, clock, position), std::memory_order_release);
+        tag.store (makeTag (epoch, clock, position, generation), std::memory_order_release);
     }
 
     if (! timelinePosition)

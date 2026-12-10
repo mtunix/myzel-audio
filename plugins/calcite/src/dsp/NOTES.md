@@ -57,12 +57,17 @@ slot. A 17th Tap gets no slot: it outputs silence and its lamp says unavailable.
 Each slot holds a ring of 2¹⁸ frames (5.5 s at 48 kHz, 1.4 s at 192 kHz; REAPER renders up to
 0.62 s ahead), indexed by position modulo its length. Every frame carries a 64-bit **tag**: 16 bits
 of epoch (never 0, so a zeroed tag matches nothing), one bit for the clock (timeline or stream),
-47 bits of position.
+7 bits of write generation, 40 bits of position (2⁴⁰ samples: 66 days at 192 kHz).
 
 - **Per-frame seqlock.** The writer stores 0 in the tag, a release fence, the two samples
   (`std::atomic_ref`, relaxed), then the tag with release. The reader loads the tag (acquire), the
-  samples, an acquire fence, the tag again, and takes the frame only if both tags are the one it
-  wants. A torn or overwritten frame reads as silence.
+  samples, an acquire fence, the tag again, and takes the frame only if both loads are equal and,
+  the generation aside, the tag it wants. A torn or overwritten frame reads as silence.
+- **The generation** counts Tap's blocks (mod 128). Without it a frame rewritten at the same
+  position (a loop shorter than the host's render-ahead, a host replaying a block) got its old tag
+  back, and a read across the rewrite took the left sample of one write and the right of the next:
+  the threaded test found 1 in 20 000 frames torn that way (*M3*). A read would now have to stall
+  across 128 of Tap's blocks to be fooled.
 - **Changing hands mid-block:** after reading, Switch looks at the slot again (acquire fence;
   state, link ID, epoch). If the Tap left or the slot was claimed while it read, the block is
   silence: a new owner clears the link ID before it writes a frame.
@@ -145,8 +150,9 @@ first match reading jumping; `atomic_ref<const T>` (C++26) and a missing include
 `/dev/shm`. Switch's restore off the message thread no longer edits the state tree (its timer
 pairs it). It checked and found sound: the frame seqlock (Boehm's fence form), the epoch wrap,
 destroy/claim ordering, the stream FIFO, zero-fill and the magic, `steady_clock` across processes,
-chunking, the identity and NaN paths, BS.1770 gating. Not covered by tests: concurrency across
-threads and processes (every test is one thread, one process).
+chunking, the identity and NaN paths, BS.1770 gating. Not covered by tests then: concurrency
+across threads and processes (every test was one thread, one process). The seqlock's same-tag
+rewrite was found only in M3, by the threaded test.
 
 ## Measured (M1, 2026-12-10)
 
@@ -160,3 +166,20 @@ threads and processes (every test is one thread, one process).
   - reference track armed and monitored (the real-time path): aligned at offset 0 exactly; the
     residual, 3.2e-4 RMS (≈ −70 dBFS), is the monitored live input mixed into the track, which Tap
     hears as part of it.
+
+## M3 (2026-12-10)
+
+- **Two threads** (`tests/ConcurrencyTests.cpp`, `[threads]`): Tap rewrites a 64-frame loop as fast
+  as it can, each pass with other values (right is minus left), while Switch reads the same loop on
+  its own thread for 1.5 s. Every frame read must be one pass's or silence. Before the generation
+  bits: 748 to 3 710 of about 60 million frames torn per run; since: 0 in five runs, 2 to 6 % silent
+  (frames read mid-write). Across processes it is the same memory and the same atomics; no test
+  forks.
+- **The match on music** (`tests/LoudnessTests.cpp`): two 5 s album masters from AlbumDB (CC BY 4.0,
+  `tests/corpus`), each looped, at their 44.1 kHz: an open mix against a dense reference, the same
+  mix 12 dB down, and a dense mix 10 dB down against the open one. After 30 s on Mix and 0.5 s on
+  Reference, the reference's next 10 s read within 0.061 LU of the mix's (matches −7.4, −19.4,
+  −2.6 dB; gate 0.5 LU).
+- **REAPER 7.85, Linux**, again with the generation bits (layout 3), as *Measured*: anticipative FX,
+  play, two seeks: **304 448 of 304 448** frames after the first 100 ms the file's at their position,
+  bit for bit; armed and monitored: aligned, the residual the live input.

@@ -8,52 +8,38 @@ namespace halite::ui
 {
 
 HaliteController::HaliteController (HaliteProcessor& p)
-    : EditorController (p, p.getPresets()),
+    : Controller (p, p.getPresets()),
       processor (p)
 {
+}
+
+HelpText HaliteController::help (const juce::String& id) const
+{
+    return helpFor (id);
+}
+
+float HaliteController::step (const juce::String& id) const
+{
+    using namespace params;
+
+    // A round step in the parameter's unit.
+    if (id == threshold)                         return 0.5f / (thresholdMaxDb - thresholdMinDb);     // 0.5 dB
+    if (id == harshThreshold)                    return 0.5f / (harshThresholdMaxDb - harshThresholdMinDb);
+    if (id == thresholdAbs || id == harshThresholdAbs) return 0.5f / -absThresholdMinDb;
+    if (id == range)                             return 0.5f / rangeMaxDb;
+    if (id == harshRange)                        return 0.25f / harshRangeMaxDb;
+    if (id == focus)                             return 0.01f;                                          // 1 %
+    if (id == detectLow || id == detectHigh)     return 1.0f / (12.0f * std::log2 (detectMaxHz / detectMinHz));   // 1/12 octave
+    if (id == harshFreq)                         return 1.0f / (12.0f * std::log2 (harshFreqMaxHz / harshFreqMinHz));
+    if (id == harshWidth)                        return 0.05f / (harshWidthMaxOct - harshWidthMinOct);
+    if (id == lookahead)                         return 0.1f / lookaheadMaxMs;
+    if (id == output)                            return 0.1f / (2.0f * outputRangeDb);
+    return Controller::step (id);
 }
 
 juce::ValueTree HaliteController::ui() const
 {
     return processor.getUiState();
-}
-
-float HaliteController::plain (const char* id) const
-{
-    auto& p = parameter (id);
-    return p.convertFrom0to1 (p.getValue());
-}
-
-float HaliteController::normalised (const char* id) const
-{
-    return parameter (id).getValue();
-}
-
-juce::String HaliteController::text (const char* id) const
-{
-    auto& p = parameter (id);
-    return withMinus (p.getText (p.getValue(), 64));
-}
-
-void HaliteController::setNormalised (const char* id, float value01)
-{
-    auto& p = parameter (id);
-    value01 = juce::jlimit (0.0f, 1.0f, value01);
-
-    getUndoManager().beginNewTransaction();
-    p.beginChangeGesture();
-    p.setValueNotifyingHost (value01);
-    p.endChangeGesture();
-}
-
-void HaliteController::setPlain (const char* id, float value)
-{
-    setNormalised (id, parameter (id).convertTo0to1 (value));
-}
-
-void HaliteController::toggle (const char* id)
-{
-    setNormalised (id, normalised (id) >= 0.5f ? 0.0f : 1.0f);
 }
 
 void HaliteController::toggleSolo (Band band)
@@ -64,32 +50,6 @@ void HaliteController::toggleSolo (Band band)
 bool HaliteController::isSoloed (Band band) const
 {
     return choice (params::listen) == (int) (band == Band::ess ? Listen::essTrigger : Listen::harshTrigger);
-}
-
-void HaliteController::resetToDefault (const char* id)
-{
-    setNormalised (id, parameter (id).getDefaultValue());
-}
-
-void HaliteController::setFromText (const char* id, const juce::String& typed)
-{
-    auto& p = parameter (id);
-    const auto value = p.getValueForText (typed.trim());
-
-    if (! juce::approximatelyEqual (value, p.getValue()))
-        setNormalised (id, value);
-}
-
-void HaliteController::beginEdit (const char* id, bool newTransaction)
-{
-    if (newTransaction)
-        getUndoManager().beginNewTransaction();
-    parameter (id).beginChangeGesture();
-}
-
-void HaliteController::endEdit (const char* id)
-{
-    parameter (id).endChangeGesture();
 }
 
 Detection HaliteController::detection() const
@@ -220,59 +180,6 @@ void HaliteController::setZoom (DisplayView v, float seconds)
         ui().setProperty (uistate::timelineZoom, juce::jlimit (2.0f, 10.0f, seconds), nullptr);
 
     notifyUiChanged();
-}
-
-void HaliteController::setHover (const juce::Component* source, const HelpText& help)
-{
-    hoverSource = source;
-    hoverHelp = help;
-}
-
-void HaliteController::clearHover (const juce::Component* source)
-{
-    if (hoverSource == source)
-    {
-        hoverSource = nullptr;
-        hoverHelp = {};
-    }
-}
-
-void HaliteController::setFocusHelp (const juce::Component* source, const HelpText& help)
-{
-    focusSource = source;
-    focusHelp = help;
-}
-
-void HaliteController::clearFocusHelp (const juce::Component* source)
-{
-    if (focusSource == source)
-    {
-        focusSource = nullptr;
-        focusHelp = {};
-    }
-}
-
-HelpText HaliteController::currentHelp() const
-{
-    if (flashLeft > 0.0f)
-        return flashHelp;
-    if (hoverSource != nullptr)
-        return hoverHelp;
-    if (focusSource != nullptr)
-        return focusHelp;
-    return {};
-}
-
-void HaliteController::flash (const juce::String& title, const juce::String& message)
-{
-    flashHelp = { title, message };
-    flashLeft = flashSeconds;
-}
-
-void HaliteController::tick (float dt)
-{
-    if (flashLeft > 0.0f)
-        flashLeft = std::max (0.0f, flashLeft - dt);
 }
 
 } // namespace halite::ui

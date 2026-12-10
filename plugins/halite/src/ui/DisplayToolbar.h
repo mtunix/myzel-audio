@@ -1,7 +1,7 @@
 #pragma once
 
+#include "common/ui/workbench/Widgets.h"
 #include "ui/HaliteController.h"
-#include "ui/Widgets.h"
 
 namespace halite::ui
 {

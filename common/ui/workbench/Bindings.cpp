@@ -1,31 +1,10 @@
-#include "ui/Bindings.h"
+#include "common/ui/workbench/Bindings.h"
 
-#include "plugin/Parameters.h"
-
-namespace halite::ui
+namespace myzel::workbench
 {
 
 namespace
 {
-    /** One wheel notch or arrow key in travel: a round step in the parameter's unit (Shift takes a fifth). */
-    float stepFor (const juce::String& id)
-    {
-        using namespace params;
-
-        if (id == threshold)                         return 0.5f / (thresholdMaxDb - thresholdMinDb);     // 0.5 dB
-        if (id == harshThreshold)                    return 0.5f / (harshThresholdMaxDb - harshThresholdMinDb);
-        if (id == thresholdAbs || id == harshThresholdAbs) return 0.5f / -absThresholdMinDb;
-        if (id == range)                             return 0.5f / rangeMaxDb;
-        if (id == harshRange)                        return 0.25f / harshRangeMaxDb;
-        if (id == focus)                             return 0.01f;                                          // 1 %
-        if (id == detectLow || id == detectHigh)     return 1.0f / (12.0f * std::log2 (detectMaxHz / detectMinHz));   // 1/12 octave
-        if (id == harshFreq)                         return 1.0f / (12.0f * std::log2 (harshFreqMaxHz / harshFreqMinHz));
-        if (id == harshWidth)                        return 0.05f / (harshWidthMaxOct - harshWidthMinOct);
-        if (id == lookahead)                         return 0.1f / lookaheadMaxMs;
-        if (id == output)                            return 0.1f / (2.0f * outputRangeDb);
-        return 1.0f / 40.0f;
-    }
-
     juce::String withoutUnit (const juce::String& text)
     {
         for (const auto* unit : { " dBFS", " dB" })
@@ -36,19 +15,19 @@ namespace
     }
 }
 
-ParameterBinding::ParameterBinding (HaliteController& c, IdSource source)
+ParameterBinding::ParameterBinding (Controller& c, IdSource source)
     : controller (c), idSource (std::move (source))
 {
 }
 
-ParameterBinding::ParameterBinding (HaliteController& c, const char* id)
+ParameterBinding::ParameterBinding (Controller& c, const char* id)
     : ParameterBinding (c, [id] { return id; })
 {
 }
 
 HelpText ParameterBinding::help() const
 {
-    return helpFor (currentId());
+    return controller.help (currentId());
 }
 
 float ParameterBinding::position() const
@@ -102,7 +81,7 @@ void ParameterBinding::setFromText (const juce::String& typed)
 
 float ParameterBinding::step() const
 {
-    return stepFor (currentId());
+    return controller.step (currentId());
 }
 
 juce::StringArray ParameterBinding::parameterIds() const
@@ -111,14 +90,14 @@ juce::StringArray ParameterBinding::parameterIds() const
 }
 
 //==============================================================================
-SpeedBinding::SpeedBinding (HaliteController& c, const char* autoParameter, const char* releaseParameter)
+SpeedBinding::SpeedBinding (Controller& c, const char* autoParameter, const char* releaseParameter)
     : controller (c), autoId (autoParameter), releaseId (releaseParameter)
 {
 }
 
 HelpText SpeedBinding::help() const
 {
-    return helpFor (autoId);
+    return controller.help (autoId);
 }
 
 bool SpeedBinding::isAuto() const
@@ -208,4 +187,4 @@ void SpeedBinding::setFromText (const juce::String& typed)
     end();
 }
 
-} // namespace halite::ui
+} // namespace myzel::workbench

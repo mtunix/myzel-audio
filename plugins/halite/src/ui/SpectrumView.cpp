@@ -1,7 +1,7 @@
 #include "ui/SpectrumView.h"
 
+#include "common/ui/workbench/Widgets.h"
 #include "plugin/PluginProcessor.h"
-#include "ui/Widgets.h"
 
 namespace halite::ui
 {
@@ -72,7 +72,7 @@ SpectrumView::SpectrumView (HaliteController& c, DisplayModel& m)
         auto& chip = getChip (band);
         const auto ess = band == Band::ess;
         const juce::String name = ess ? "Ess" : "Harsh";
-        chip.ink = ess ? std::function<juce::Colour()> ([] { return theme::current().essText; }) : harshInk;
+        chip.ink = ess ? std::function<juce::Colour()> ([] { return theme::current().accentText; }) : harshInk;
         chip.setTitle ("Spectrum: " + name + " band");
         chip.setHelp (ui::helpFor (ess ? "bandEss" : "bandHarsh"));
         chip.onClick = [this, band] { controller.setBand (band); };
@@ -304,7 +304,7 @@ void SpectrumView::paintBackground (juce::Graphics& g, const scales::SpectrumGeo
     const auto harshEdgeLit = hover == T::harshLow || hover == T::harshHigh || (dragging && (pressed == T::harshLow || pressed == T::harshHigh));
     if (m.harshShown)
         region (m.bands.harshLow, m.bands.harshHigh, t.harshFill, t.harshText, essSelected ? 0.06f : 0.16f, essSelected ? 0.3f : 0.8f, harshEdgeLit);
-    region (m.bands.essLow, m.bands.essHigh, t.essFill, t.essText, essSelected ? 0.11f : 0.05f, essSelected ? 0.7f : 0.3f, false);
+    region (m.bands.essLow, m.bands.essHigh, t.accentFill, t.accentText, essSelected ? 0.11f : 0.05f, essSelected ? 0.7f : 0.3f, false);
 
     g.setColour (t.line);
     g.fillRect (bounds.withHeight (1.0f));
@@ -411,7 +411,7 @@ void SpectrumView::paint (juce::Graphics& g)
                 cutArea.lineTo (points[(size_t) i]);
             cutArea.lineTo (points[(size_t) count - 1].x, geo.zeroY);
             cutArea.closeSubPath();
-            g.setColour (t.essFill.withAlpha (0.2f));
+            g.setColour (t.accentFill.withAlpha (0.2f));
             g.fillPath (cutArea);
         }
         g.setColour (colour);
@@ -420,7 +420,7 @@ void SpectrumView::paint (juce::Graphics& g)
 
     if (tr.harsh)
         curve (tr.harshY, t.harshText, false);
-    curve (tr.essY, t.essText, true);
+    curve (tr.essY, t.accentText, true);
 
     // Ess's handles: discs in its ink, filled while Ess is selected, hollow otherwise, larger under the pointer or
     // while dragged; a ring of canvas parts them from the band's tint and the curve they sit on.
@@ -439,8 +439,8 @@ void SpectrumView::paint (juce::Graphics& g)
             g.drawEllipse (disc (r - 1.0f), 2.0f);
     };
 
-    handle (T::essLow, t.essText, essSelected);
-    handle (T::essHigh, t.essText, essSelected);
+    handle (T::essLow, t.accentText, essSelected);
+    handle (T::essHigh, t.accentText, essSelected);
 
     // Titles: the band names with the cut they take now, as cached text.
     const auto titleFont = caps (*fonts, type::caps);
@@ -459,7 +459,7 @@ void SpectrumView::paint (juce::Graphics& g)
     const auto handleTop = geo.zeroY - handleInk - 1.5f - handleRing;
     const auto inset = handleTop < 21.0f ? scales::handleRadius + 5.5f : 6.0f;
     const auto essX = geo.xOf (m.bands.essLow) + inset;
-    const auto essW = label (tr.essTitle, essX, t.essText);
+    const auto essW = label (tr.essTitle, essX, t.accentText);
     // Over the fill: in a low spectrum the input rises into the caption's row.
     label ("SPECTRUM", 10.0f, t.secondary);
 

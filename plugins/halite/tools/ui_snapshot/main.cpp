@@ -6,10 +6,10 @@
     HALITE_TIMING_ONLY=window runs only the real window's timing (it needs a screen of 2560 x 1600)
 */
 
+#include "common/ui/workbench/UserSettings.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/HaliteEditor.h"
 #include "ui/UiState.h"
-#include "ui/UserSettings.h"
 
 #include "Programme.h"
 #include "SelfTest.h"

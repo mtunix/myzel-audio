@@ -1,12 +1,13 @@
 #pragma once
 
+#include "common/ui/workbench/Dialog.h"
+#include "common/ui/workbench/Header.h"
+#include "common/ui/workbench/StatusLine.h"
+#include "common/ui/workbench/WorkbenchLook.h"
 #include "plugin/LearnControl.h"
 #include "ui/ControlBar.h"
 #include "ui/DisplayParts.h"
 #include "ui/DisplayToolbar.h"
-#include "ui/Header.h"
-#include "ui/StatusLine.h"
-#include "ui/WorkbenchLook.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 

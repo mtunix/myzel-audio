@@ -1,22 +1,26 @@
 #pragma once
 
-#include "ui/HaliteController.h"
-#include "ui/Widgets.h"
+#include "common/ui/workbench/Controller.h"
+#include "common/ui/workbench/Widgets.h"
 
-namespace halite::ui
+namespace myzel::workbench
 {
 
 /**
-    Halite's own header (PLAN.md, Parts; Settled 63): the wordmark and version; the preset browser
-    centred (category / name, a dot when modified, ‹ › to step); A/B; undo and redo; the latency
-    read-out; Bypass in the caution colour; ⚙. The editor builds the preset and settings menus.
+    The workbench's header (common/DESIGN.md, Workbench): the cube and the plugin's name and version
+    (brand()); the preset browser centred (category / name, a dot when modified, ‹ › to step); A/B; undo
+    and redo; the latency read-out where the plugin gives one; Bypass in the caution colour; ⚙. The
+    editor builds the preset and settings menus.
 */
 class Header final : public juce::Component
 {
 public:
-    explicit Header (HaliteController&);
+    Header (Controller&, const char* bypassId);
 
     std::function<void()> onPresetMenu, onSettingsMenu, onLatencyMenu, onAbMenu;
+
+    /** The latency read-out's text, read on every update(); without it the header shows no latency. */
+    void setLatencyText (std::function<juce::String()>);
 
     void update();
 
@@ -40,25 +44,28 @@ private:
     class PresetName final : public HelpedButton
     {
     public:
-        PresetName();
+        PresetName() : HelpedButton ("Preset") {}
         juce::String category, name;
         bool modified = false;
         void paintButton (juce::Graphics&, bool highlighted, bool down) override;
     };
 
-    HaliteController& controller;
+    Controller& controller;
+    const char* bypassId;
     juce::SharedResourcePointer<Fonts> fonts;
 
     PresetName presetName;
     ToolButton previous { "Previous preset", Icon::chevronLeft }, next { "Next preset", Icon::chevronRight };
     Segmented ab { "A/B", { "A", "B" } };
     ToolButton undo { "Undo", Icon::undo }, redo { "Redo", Icon::redo };
+    // Laid out at this width until the read-out's first update and the next layout after it.
     ToolButton latency { "Latency", Icon::none, "10.7 ms" };
     ToolButton bypass { "Bypass", Icon::none, "Bypass" };
     ToolButton settings { "Settings", Icon::gear };
 
+    std::function<juce::String()> latencyText;
     juce::Rectangle<int> presetBox;
     bool showVersion = true;
 };
 
-} // namespace halite::ui
+} // namespace myzel::workbench

@@ -1,7 +1,7 @@
 #include "ui/MeterStrip.h"
 
+#include "common/ui/workbench/Widgets.h"
 #include "ui/DisplayScales.h"
-#include "ui/Widgets.h"
 
 namespace halite::ui
 {
@@ -167,7 +167,7 @@ void MeterStrip::paint (juce::Graphics& g)
     const auto cutTrack = track (2);
     const auto halves = std::array { cutTrack.withWidth (6.0f), cutTrack.withTrimmedLeft (7.0f) };
     const float cuts[] { model.essCut(), model.harshCut() };
-    const juce::Colour colours[] { t.essText, t.harshText };
+    const juce::Colour colours[] { t.accentText, t.harshText };
 
     for (int b = 0; b < 2; ++b)
     {
@@ -187,7 +187,7 @@ void MeterStrip::paint (juce::Graphics& g)
     // The Ess cut now, under the labels.
     const auto text = shownReadout.isEmpty() ? readout (model.essCut()) : shownReadout;
     readouts.draw (g, { 0.0f, cutTrack.getBottom() + 18.0f, bounds.getWidth(), 11.0f }, text, juce::Colours::transparentBlack,
-                   text == "0.0" ? t.secondary : t.essText, fonts->mono (type::meter), 0.0f);
+                   text == "0.0" ? t.secondary : t.accentText, fonts->mono (type::meter), 0.0f);
 }
 
 void MeterStrip::mouseDown (const juce::MouseEvent& e)

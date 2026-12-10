@@ -1,8 +1,8 @@
-#include "ui/UserSettings.h"
+#include "common/ui/workbench/UserSettings.h"
 
 #include "common/ui/ViewMode.h"
 
-namespace halite::ui::userSettings
+namespace myzel::workbench::userSettings
 {
 
 namespace
@@ -12,6 +12,12 @@ namespace
     const juce::String widthKey { "windowWidth" };
     const juce::String heightKey { "windowHeight" };
 
+    // "windowWidth", or "<editor>WindowWidth" for a named editor.
+    juce::String sizeKey (const juce::String& editor, const juce::String& key)
+    {
+        return editor.isEmpty() ? key : editor + key.substring (0, 1).toUpperCase() + key.substring (1);
+    }
+
     juce::PropertiesFile::Options options()
     {
         juce::PropertiesFile::Options o;
@@ -20,7 +26,7 @@ namespace
         return o;
     }
 
-    juce::File file() { return myzel::ui::viewPreference::getSettingsFile ("Halite"); }
+    juce::File file() { return myzel::ui::viewPreference::getSettingsFile (brand().name); }
 
     template <typename Fn>
     void write (Fn&& change)
@@ -48,27 +54,27 @@ void setTheme (ThemeChoice choice)
     write ([choice] (juce::PropertiesFile& p) { p.setValue (themeKey, theme::toString (choice)); });
 }
 
-juce::Rectangle<int> windowSize()
+juce::Rectangle<int> windowSize (const juce::String& editor)
 {
     const auto f = file();
     if (! f.existsAsFile())
         return {};
 
     juce::PropertiesFile props (f, options());
-    return { props.getIntValue (widthKey, 0), props.getIntValue (heightKey, 0) };
+    return { props.getIntValue (sizeKey (editor, widthKey), 0), props.getIntValue (sizeKey (editor, heightKey), 0) };
 }
 
-void setWindowSize (juce::Rectangle<int> size)
+void setWindowSize (juce::Rectangle<int> size, const juce::String& editor)
 {
-    const auto stored = windowSize();
+    const auto stored = windowSize (editor);
     if (stored.getWidth() == size.getWidth() && stored.getHeight() == size.getHeight())
         return;
 
-    write ([size] (juce::PropertiesFile& p)
+    write ([size, &editor] (juce::PropertiesFile& p)
     {
-        p.setValue (widthKey, size.getWidth());
-        p.setValue (heightKey, size.getHeight());
+        p.setValue (sizeKey (editor, widthKey), size.getWidth());
+        p.setValue (sizeKey (editor, heightKey), size.getHeight());
     });
 }
 
-} // namespace halite::ui::userSettings
+} // namespace myzel::workbench::userSettings

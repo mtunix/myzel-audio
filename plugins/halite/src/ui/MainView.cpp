@@ -1,15 +1,15 @@
 #include "ui/MainView.h"
 
+#include "common/ui/workbench/Widgets.h"
 #include "plugin/PluginProcessor.h"
-#include "ui/Widgets.h"
 
 namespace halite::ui
 {
 
 namespace
 {
-    juce::Colour lineColour (Band b) { return b == Band::harsh ? theme::current().harshText : theme::current().essText; }
-    juce::Colour fillColour (Band b) { return b == Band::harsh ? theme::current().harshFill : theme::current().essFill; }
+    juce::Colour lineColour (Band b) { return b == Band::harsh ? theme::current().harshText : theme::current().accentText; }
+    juce::Colour fillColour (Band b) { return b == Band::harsh ? theme::current().harshFill : theme::current().accentFill; }
 }
 
 //==============================================================================
@@ -200,7 +200,7 @@ void ThresholdLines::openEntry (Band b)
     auto& f = *entry;
     f.setColour (juce::TextEditor::backgroundColourId, t.raised);
     f.setColour (juce::TextEditor::textColourId, t.text);
-    f.setColour (juce::TextEditor::highlightColourId, t.essFill.withAlpha (0.35f));
+    f.setColour (juce::TextEditor::highlightColourId, t.accentFill.withAlpha (0.35f));
     f.setColour (juce::TextEditor::highlightedTextColourId, t.text);
     f.setColour (juce::TextEditor::outlineColourId, t.focus);
     f.setColour (juce::TextEditor::focusedOutlineColourId, t.focus);

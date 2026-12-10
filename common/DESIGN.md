@@ -6,8 +6,9 @@ layout, colours, its displays (Umber's VU meter, Cerulean's tail display, Mulber
 and its texts.
 
 Includes read `common/<area>/<File>.h`. Namespaces: `myzel::ui`, `myzel::plugin`, `myzel::dsp`,
-`myzel::testing`. Each plugin's `ui/Theme.h` imports `myzel::ui`, so plugin UI code uses the
-kit unqualified.
+`myzel::testing`, and `myzel::workbench` for the tools lane's kit (*Workbench*). Each plugin's
+`ui/Theme.h` imports `myzel::ui` (a workbench plugin's imports `myzel::workbench`), so plugin UI code
+uses the kit unqualified.
 
 ## Build
 
@@ -20,6 +21,8 @@ own JUCE configuration, exactly like its own sources, so JUCE is never linked tw
 | `MyzelPlugin` | `plugin/`: undo, presets, A/B, UI state keys, session state |
 | `MyzelUiAssets` | the Inter typeface (SIL OFL 1.1, `ui/assets/fonts/OFL.txt`) |
 | `MyzelUi` | `ui/`: theme, widgets, header, two-view editor, studio controls |
+| `MyzelWorkbenchAssets` | Inter and JetBrains Mono for the workbench (SIL OFL 1.1, `ui/workbench/assets/fonts/ATTRIBUTION.md`) |
+| `MyzelWorkbench` | `ui/workbench/`: the tools lane's kit (*Workbench*), on `MyzelUi`; linked by a workbench plugin's own CMake |
 | `MyzelStandalone` | `standalone/`: the Standalone app, linked into each `<Name>_Standalone` only |
 
 `cmake/MyzelPlugin.cmake` defines `myzel_add_plugin()`, which turns a `plugins/<name>/`
@@ -245,6 +248,178 @@ plus an optional gain-reduction bar, configured per plugin; `reductionDbForGain`
 `minimumShownDb` are the bar's conversion and cut-off, which the panels' `ReductionStrip` shares) and `studio::drawCard`. Card layout
 is the plugin's; the grid (12 px gutters, selector column left, output column right) is shared.
 
+## Workbench
+
+The tools lane's face: a flat, software-style display that is the whole window,
+freely resizable, in a dark and a light theme, with the Navy canvas every tool shares and an accent each
+plugin brings. The kit lives in `ui/workbench/` (`myzel::workbench`, target `MyzelWorkbench`), built in
+Halite and moved here when the second tool needed it (Galena M2, step 1, 2026-12-10), pixel for pixel:
+`tools/ui_diff.py halite` showed no difference. Halite uses it; Galena, Calcite and Basalt build their
+editors on it. A workbench plugin keeps its editor (layout, reflow, frame clock, menus), its displays,
+its toolbar and meters, its help texts and its UI state; it does not use `PluginEditor`, the panel
+widgets or the studio view.
+
+### What a plugin supplies
+
+- **`brand()`** (`Theme.h`): declared in the kit, defined once per binary in the plugin's UI sources (as
+  `Theme::palette()`): its name (the header's wordmark, the settings file), its version, and
+  its **accent** in Dark and Light (`Accent`: `fill`, `text` (the ink), `edge`, `tint`). The kit builds the
+  tokens from the Navy values and the accent; `focus` is the accent's ink. A plugin with colours of its own
+  (Halite's Harsh band) derives its `Tokens` from the kit's and adds them, read through its own
+  `theme::current()`. A folder of two plugins whose tests link both into one binary (Calcite's Tap and
+  Switch) defines one `brand()`, in a source both plugins' targets list: one name, one accent, one theme;
+  each editor keeps its window size under its own name (`userSettings::windowSize ("switch")`).
+- **A `Controller`** (`Controller.h`, on `EditorController`): `help (id)`, every control's name and sentence
+  by parameter ID or by a name; the kit's own texts cover the header (`preset`, `presetPrev`, `presetNext`,
+  `ab`, `undo`, `redo`, `latency`, `settings`), and a plugin falls back to them for what it does not say
+  itself (Halite says all of them); `step (id)`, one wheel notch or arrow key in travel (default a fortieth);
+  `modeSummary()`, the status line's right side (default none). The kit's half: parameter access, every
+  edit a host gesture and an undo step, a drag or a wheel burst one gesture, the status line's help and
+  short messages (`flash`, 3 s), and `notifyUiChanged` for anything every part may show.
+- **The editor** implements `HelpHost` (a control finds it among its parents and reports hover and focus),
+  sets the `WorkbenchLook`, applies the theme (`theme::apply (theme::resolve (userSettings::theme()))`) and
+  passes the Header its bypass parameter ID and, where it has one, a latency read-out
+  (`setLatencyText`, any time; without it the header shows none).
+- **Its contrast pairs**: the self-test computes the WCAG ratio of every pairing the editor draws
+  (`theme::contrast`, `theme::ContrastPair`); the list is the plugin's.
+
+### Files
+
+| File | Role |
+|---|---|
+| `Theme` | the Navy tokens, `Accent` and `brand()`, themes (Dark, Light, System), `contrast`, the fonts and type sizes; defines the family kit's `Theme::palette()`, `look()` and `studio()` from the tokens, for what a workbench plugin links (`EditorController`) and never shows |
+| `Help.h` | `HelpText` (a name and one sentence), `HelpHost` |
+| `Controller` | parameter access, gestures and undo steps, the status line's help and messages, the plugin's hooks (above) |
+| `Widgets` | `ValueControl`, `RingKnob`, `ValueField`, `Segmented`, `ToolButton`, `MenuButton`, `FilledButton`, `Switch`, `SoloButton`, `BandPill`, icons |
+| `Bindings` | a parameter as a knob's or field's value (`ParameterBinding`, the ID may follow a mode), and an Auto-or-release pair as one control (`SpeedBinding`) |
+| `Header` | the wordmark, the preset field, A/B, undo, redo, the latency read-out, Bypass, ⚙ |
+| `StatusLine`, `Dialog` | the help line; the in-editor card |
+| `WorkbenchLook` | popup menus, text fields, the corner resizer |
+| `UserSettings` | theme and window size in the plugin's settings file |
+| `DrawCache`, `Raster.h` | cached chips and dashed lines, the opaque images (`opaque`); column drawing into image pixels |
+| `assets/fonts` | Inter 4.1 and JetBrains Mono 2.304 (`MyzelWorkbenchAssets`) |
+
+### Tokens
+
+Drawing code takes every colour from `theme::current()`. The Navy values are the kit's; the accent rows are
+the plugin's (Halite's amber shown).
+
+| Token | Dark | Light | Used for |
+|---|---|---|---|
+| background | #0e121b | #f3f4f8 | the main view, the toolbar |
+| surface | #131927 | #fafbfd | header, control bar, dialog card |
+| raised | #1b2234 | #ffffff | fields, the preset field, menus, buttons, knob discs, unselected pills |
+| line | #283047 | #d8dce6 | borders, knob tracks, dividers between parts |
+| lineSoft | #1a2030 | #e8ebf2 | dividers inside a part |
+| canvas | #0b0f17 | #eef0f5 | plots, status line |
+| panel | #111623 | #f7f8fb | meters, sidebars |
+| text | #e8eaf0 | #141a2b | names, values, the knob's notch |
+| secondary | #99a1b4 | #525a6f | labels, axis read-outs, unselected segments |
+| faint | #586078 | #a2a9ba | inactive only: disabled buttons, a dimmed value arc, a segment that does nothing now; never the label of a control that can still be edited |
+| signal / signalCore | #5c6684 / #8f97ad | #7d87a3 / #4f5872 | a waveform's peak / its RMS core |
+| signalFill / signalLine | #1a2132 / #8f97ad | #e3e7f0 / #4f5872 | a spectrum's fill / its line |
+| accentFill / accentText | plugin (#f0b44c / #f0b44c) | plugin (#f2b44a / #8f5600) | the accent: areas (a removed part, chips, the filled button) / ink (lines, arcs, handles, dots, accent text) |
+| removedEdge | plugin (transparent) | plugin (#8f5600) | the accent fill's outer pixel where the fill alone reads too faint; the header cube's outline |
+| selectedTint | plugin (#2a2418) | plugin (#fdf3e1) | a wash of the accent: a selected pill or row, a latched button |
+| focus | the accent's ink | the accent's ink | keyboard focus rings |
+| caution | #ff7a6e | #b3261e | Bypass engaged only (text and border; its tint is 14 % of it over surface); never an accent |
+| track / trackActive | #0b0f17 / #242c42 | #e6e9f0 / #ffffff | segment wells, tab wells, a switch off / the chosen segment, an "on" tool button (`track` in Light) |
+| hover | #1f2639 | #eceff5 | pressed buttons, highlighted menu items, a hovered row |
+| grid / zeroLine | #161c2a / #343d57 | #e5e8ef / #c2c8d6 | display grids / the 0 dB line, a hovered knob track, the knob disc's rim, a hovered button's border |
+| onAccent | #0e121b | #141a2b | navy text on every accent fill |
+| meterPeak / meterRms | #3a4462 / #8f97ad | #c9cfdd / #6b7491 | the meters' peak and RMS bars |
+| overlay | black 60 % | #141a2b 30 % | behind a dialog |
+
+**The accent in Light is split**: a bright fill reads under 3:1 on the paper, so the
+fill is only for areas, which carry navy text or a `removedEdge`, and every mark (a line, an arc, a handle,
+a dot, accent text, focus) takes the dark ink. In Dark the two may be one colour. **Flat:** no gradients,
+bevels or shadows except the dialog's card; corners 6 px on buttons, the preset field and segment wells,
+4 px on a chosen segment, 5 px on fields; pills and value chips fully round.
+
+### Type
+
+Inter (Regular, Medium, SemiBold, 4.1) for labels, JetBrains Mono (Regular, Medium, 2.304) for values
+(`Fonts`, a `SharedResourcePointer`). Sizes are logical px (`type::`): JUCE multiplies them by the host's
+display scale, and resizing the window never does. Wordmark 14 SemiBold; preset 12.5; buttons 11.5;
+tabs, segments, fields, status 11; labels and legend 10.5; part titles 10 in tracked capitals; axes 9.5
+mono; meters 8; knob values 13 / 11 mono (11.5 / 10 on compact knobs); totals 17 mono. Read-outs spell a minus as U+2212 (`withMinus`).
+
+### Controls and interaction rules
+
+| Control | Looks | Mouse | Keyboard |
+|---|---|---|---|
+| **Disc knob** (`RingKnob`) | a 2 px 270° track in `line` (`zeroLine` under the pointer), the value arc over it in the control's ink (`accent`, the accent's ink by default); inside, a disc in `raised` with a 1 px `zeroLine` rim (the ink while dragged) and a 2 px notch in `text` from 30 % of its radius to its edge; under the disc the read-out in mono (the large knob short, in the ink; the small ones with their unit where it fits, in `text`), the label under that. Ring 76 / 56 px (compact 60 / 46), the knob 100 / 80 px tall (81 / 67); typed entry opens over the read-out | drag up or right (240 px is the whole travel; Shift a fifth); wheel one step a notch (Shift a fifth); **double-click resets**; Alt, Ctrl or Cmd-click types a value; right-click: Type a value…, Reset to default | arrows step (Shift a fifth), Page Up / Down ten steps, Home / End the ends, Delete or Backspace the default, Return or a digit opens typed entry |
+| **Typed field** (`ValueField`) | label left, the value right-aligned in a raised box (5 px corners); dimmed, the value turns `secondary` | as the knob, but **double-click opens typed entry** | as the knob |
+| **Segmented** (`Segmented`) | a `track` well, no outline, the chosen segment in `trackActive` (4 px corners inside 2 px of well), its text `text`, the rest `secondary`; a segment that does nothing now is faint, and if chosen its text is secondary | click; a right-click opens its menu where it has one (A/B) and chooses nothing | Left / Right move the choice; each segment is a button for Tab |
+| **Tool button** (`ToolButton`) | bordered and `raised`, icon or word; "on" in `trackActive` (`track` in Light); a latched one on: the accent's border and ink on `selectedTint`, and its own icon; Bypass engaged in caution | click | Space / Return |
+| **Menu button** (`MenuButton`) | bordered and `raised`, text and a caret; accented, its text in the accent's ink | click opens the menu | Space / Return |
+| **Filled button** (`FilledButton`) | the bar's only accent fill; while it works, its text over a progress fill: `onAccent` over the part done, `text` over the part still to come (the fill at 45 %) | click | Space / Return |
+| **Switch** (`Switch`) | 18 × 10; off: a `track` well with a `line` rim and a `secondary` knob; on: the ink with a `surface` knob | click toggles | Space / Return |
+| **Band pill**, **solo** (`BandPill`, `SoloButton`) | Halite's (its `src/ui/DESIGN.md`, *Controls*) | click selects the band; the solo toggles | Space / Return |
+
+- **Steps:** the plugin's `Controller::step` per parameter (Halite: a round step in the unit), the rest a
+  fortieth of the travel.
+- **Gestures and undo:** a drag is one host gesture and one undo step from mouse-down to mouse-up, and
+  starts only after 3 px (a click is no edit). A burst of wheel or arrow steps is one gesture and one undo
+  step until 400 ms pass without one; any other edit inside it (Home, End, Delete, typed entry, a click, the
+  accessibility interface) closes the burst first. A control closed mid-drag ends the drag's gesture. Typed
+  entry, a reset, a segment, a switch: one step each. UI state is never an undo step.
+- **Speed** (`SpeedBinding`): an Auto switch and a fixed release as one control; the first eighth of the
+  travel is Auto, the rest the release on its own scale. Turning up from Auto with the wheel or keys goes to
+  the release as it was left; a drag runs through from the shortest. Typed `auto` or a time.
+- **Dimmed, still editable** (`setDimmed`): a control that does nothing in the current mode is drawn
+  quieter and stays editable; its label stays `secondary`.
+- **Focus rings** (`focus`, 1.5 px) show only for keyboard focus: a click never takes focus. Every control
+  carries its help as its accessible description; knobs and fields are sliders with a value interface.
+
+### Header, status line, dialog, settings
+
+- **Header** (`Header`; its height is the editor's, Halite's 44 px, 40 compact): the cube filled with `accentFill`, its inner edges cut in
+  `background` and its outline in `removedEdge`, the name SemiBold, the version in mono (hidden under
+  900 px); 92 px for the cube and the name, more for a name longer than Halite's. The preset field (raised, 28 px) is centred on the window where it fits, otherwise between the
+  wordmark and the buttons, 260–380 px wide: ‹ · *Category /* Name · a 5 px dot in the accent's ink when
+  modified · ›. On the right, from the edge in: ⚙, Bypass, the latency read-out (borderless mono; only with
+  `setLatencyText`), redo, undo (greyed with nothing to do), A/B. The editor builds the menus (`onPresetMenu`,
+  `onSettingsMenu`, `onLatencyMenu`, `onAbMenu`).
+- **Status line** (`StatusLine`; Halite's 28 px, 26 compact): on the left the name (SemiBold, `text`) and one
+  sentence (`secondary`) of the control under the pointer, else the one in keyboard focus, else a short
+  message for 3 s; on the right the controller's `modeSummary` in mono, which yields to the help when space is short.
+- **Dialog** (`Dialog`): a card over a dim, 360 px wide (less in a narrow window), as tall as its message
+  needs (never taller than the window less 32 px); Return confirms, Escape or a click beside it cancels.
+- **Settings** (`UserSettings`, the user's, never the session's): in the family's settings file,
+  `userApplicationDataDirectory/Myzel Audio/<name>/<name>.settings` (`brand().name`;
+  `viewPreference::getSettingsFile`, which the snapshot tool's scratch session redirects), keys `theme`
+  (`dark`, `light`, `system`), `windowWidth`, `windowHeight` (`<editor>WindowWidth`, `<editor>WindowHeight`
+  for a named editor). Re-read on every use, so open instances agree.
+  System follows `juce::Desktop::isDarkModeActive()`; where JUCE reads nothing it is Light. Frozen keys.
+
+### Rendering
+
+- **Every `update()` the frame clock calls compares before it repaints**, the kit's setters included
+  (`setText`, `setOn`, `setDimmed`, `Segmented::update` with its dimmed segments): a component with no window
+  drops a repaint for free, so only a real window shows one asked for every frame.
+- **Opaque images** (`opaque` in `DrawCache.h`): large cached images are opaque ARGB at whole display scales,
+  drawn with the source blend mode, a row copy into JUCE's ARGB window image; at a fractional scale they are RGB
+  and blended. Only the part inside the clip is drawn. Direct2D and CoreGraphics blend them (Halite DESIGN.md,
+  *Display*, Rendering, says why).
+- **Cached text and lines** (`ChipCache`, `DashCache`): chips and dashed lines are images blitted on whole
+  physical pixels; an opaque chip is drawn as opaque pieces copied and its corners blended.
+- **Column drawing** (`raster::`): a scrolling plot draws its columns straight into an opaque image's pixels.
+- **Meter bars** are a rectangle with short rounded ends, not one tall rounded rectangle (a tall path costs
+  an edge table over its whole height; Halite's `MeterStrip`).
+
+### Not in the kit yet
+
+The display toolbar and the meter strip stayed in Halite: their content is Halite's (the Timeline and Cloud
+tabs, legend, zoom, freeze and sidebar; In, Out and the two-band Cut). Galena's toolbar (scope window,
+oversampling drop-downs, latency) and meters (a reduction from the top, L and R output) are its own,
+copied and adapted from Halite's, built from the kit's widgets.
+
+The kit has no tooltips: its controls carry their help as an accessible description and report hover and
+focus to the editor's `HelpHost`, which Halite shows in the status line. An editor without a status line
+(Galena's layout A) draws its own hover text from `HelpHost::showHelp` / `hideHelp`, or the kit gains a
+workbench tooltip; the family's `Tip` is for `PluginEditor` and its look.
+
 ## Presets, A/B, session
 
 - `PresetHost`: what the processor offers (state, undo, UI state) and its hooks (preset applied,
@@ -305,4 +480,5 @@ same object are split into statements: Clang evaluates arguments left to right, 
 right to left.
 
 `tools/ui_diff.py` renders a plugin's snapshots and compares them pixel by pixel with a recorded
-baseline: run it before and after any change to shared UI code, for **every** plugin.
+baseline: run it before and after any change to shared UI code, for **every** plugin (for
+`ui/workbench/`, every plugin that links it).

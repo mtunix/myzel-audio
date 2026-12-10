@@ -1,9 +1,9 @@
 #pragma once
 
-#include "ui/Help.h"
-#include "ui/Theme.h"
+#include "common/ui/workbench/Help.h"
+#include "common/ui/workbench/Theme.h"
 
-namespace halite::ui
+namespace myzel::workbench
 {
 
 /**
@@ -41,7 +41,7 @@ public:
     void setAsEdit (float travel) { begin(); setPosition (travel); end(); }
 };
 
-/** The rules every workbench control shares (src/ui/DESIGN.md, Interaction). */
+/** The rules every workbench control shares (common/DESIGN.md, Workbench). */
 namespace interaction
 {
     inline constexpr float dragPixels = 240.0f;     // the whole travel
@@ -85,7 +85,7 @@ protected:
     A control over a ValueBinding: vertical drag (Shift fine), wheel, arrow keys (Shift fine, Page Up and
     Down ten steps, Home and End the ends), Delete or Backspace to the default, Return or a digit to type,
     Alt, Ctrl or Cmd-click to type, right-click for a menu (type a value, reset). Knobs reset on a
-    double-click, fields open typed entry on one (PLAN.md, Behaviour).
+    double-click, fields open typed entry on one (common/DESIGN.md, Workbench).
 */
 class ValueControl : public Control, private juce::Timer
 {
@@ -140,7 +140,7 @@ private:
 };
 
 /**
-    The disc knob (PLAN.md, UI restyle: Navy, N5; the class keeps its name): a thin track and value arc
+    The disc knob (common/DESIGN.md, Workbench, Controls; the class keeps its old name): a thin track and value arc
     around a raised disc with a notch, the value read out under the disc, the label under that.
 */
 class RingKnob final : public ValueControl
@@ -158,7 +158,7 @@ public:
     float getDiameter() const noexcept { return diameter; }
     bool isLarge() const noexcept { return diameter >= 60.0f; }
 
-    /** The band's ink for the value arc (and the large knob's read-out). */
+    /** The control's ink for the value arc (and the large knob's read-out); the accent's ink without it. */
     std::function<juce::Colour()> accent;
 
     juce::Rectangle<float> ringArea() const;
@@ -360,7 +360,7 @@ private:
     bool mono = false, small = false, accented = false;
 };
 
-/** The control bar's one filled button (Learn), with a progress fill while it works. */
+/** The control bar's one filled button, with a progress fill while it works. */
 class FilledButton final : public HelpedButton
 {
 public:
@@ -399,7 +399,7 @@ public:
     void setLit (bool lit) { if (getToggleState() != lit) setToggleState (lit, juce::dontSendNotification); }
     bool isLit() const noexcept { return getToggleState(); }
 
-    /** While its band is off: drawn quieter (hollow when lit), still clickable (DESIGN.md, Dimmed, still editable). */
+    /** While its band is off: drawn quieter (hollow when lit), still clickable (Halite src/ui/DESIGN.md, Dimmed, still editable). */
     void setDimmed (bool d) { if (dimmed != d) { dimmed = d; repaint(); } }
     bool isDimmed() const noexcept { return dimmed; }
 
@@ -415,7 +415,7 @@ private:
 
 /**
     A band pill: the band's dot (hollow, filled when selected), the name, its solo at the right end; Harsh's carries its
-    Switch beside it. The chip size is the spectrum's copy of the control bar's pill (DESIGN.md, Spectrum).
+    Switch beside it. The chip size is the spectrum's copy of the control bar's pill (Halite src/ui/DESIGN.md, Spectrum).
 */
 class BandPill final : public HelpedButton
 {
@@ -457,4 +457,4 @@ private:
     std::unique_ptr<Switch> toggle;
 };
 
-} // namespace halite::ui
+} // namespace myzel::workbench

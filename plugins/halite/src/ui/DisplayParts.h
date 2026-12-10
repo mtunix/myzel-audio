@@ -1,12 +1,12 @@
 #pragma once
 
+#include "common/ui/workbench/Widgets.h"
 #include "dsp/detector/Learn.h"
 #include "ui/DisplayModel.h"
 #include "ui/HaliteController.h"
 #include "ui/MainView.h"
 #include "ui/MeterStrip.h"
 #include "ui/SpectrumView.h"
-#include "ui/Widgets.h"
 
 #include <array>
 #include <map>

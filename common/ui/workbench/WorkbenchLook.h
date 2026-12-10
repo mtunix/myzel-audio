@@ -1,11 +1,11 @@
 #pragma once
 
-#include "ui/Theme.h"
+#include "common/ui/workbench/Theme.h"
 
-namespace halite::ui
+namespace myzel::workbench
 {
 
-/** Styles the stock JUCE pieces Halite uses (popup menus, text fields, the corner resizer) in the workbench theme. */
+/** Styles the stock JUCE pieces a workbench editor uses (popup menus, text fields, the corner resizer) in its theme. */
 class WorkbenchLook final : public juce::LookAndFeel_V4
 {
 public:
@@ -37,4 +37,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WorkbenchLook)
 };
 
-} // namespace halite::ui
+} // namespace myzel::workbench

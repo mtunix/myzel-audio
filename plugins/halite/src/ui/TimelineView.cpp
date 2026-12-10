@@ -1,7 +1,7 @@
 #include "ui/MainView.h"
 
+#include "common/ui/workbench/Raster.h"
 #include "dsp/detector/Levels.h"
-#include "ui/Raster.h"
 
 namespace halite::ui
 {
@@ -139,9 +139,9 @@ void TimelineView::drawColumns (juce::Image::BitmapData& bits, const scales::Tim
     const auto cutPx = geo.cutPxPerDb * scale, harshPx = geo.harshPxPerDb * scale;
     const auto centre = row (geo.centreY), halfHeight = geo.halfHeight * scale, bottom = row (geo.plot.getBottom());
 
-    const auto essRemoved = t.essFill.withAlpha (0.9f).getPixelARGB();
+    const auto essRemoved = t.accentFill.withAlpha (0.9f).getPixelARGB();
     const auto harshRemoved = t.harshFill.withAlpha (0.9f).getPixelARGB();
-    const auto cutFill = t.essFill.withAlpha (0.85f).getPixelARGB();
+    const auto cutFill = t.accentFill.withAlpha (0.85f).getPixelARGB();
     const auto harshFill = t.harshFill.withAlpha (0.6f).getPixelARGB();
     const auto signal = t.signal.getPixelARGB(), core = t.signalCore.getPixelARGB();
     const auto background = t.background.getPixelARGB(), grid = t.grid.getPixelARGB();
@@ -332,7 +332,7 @@ void TimelineView::paint (juce::Graphics& g)
         const auto x0 = xOfRecord (selected->first), x1 = xOfRecord (selected->last);
         if (x1 >= plot.getX() && x0 <= plot.getRight())
         {
-            g.setColour (t.essFill.withAlpha (0.12f));
+            g.setColour (t.accentFill.withAlpha (0.12f));
             g.fillRect (juce::Rectangle<float> (x0 - 3.0f, plot.getY(), x1 - x0 + 6.0f, plot.getHeight()));
         }
     }
@@ -369,7 +369,7 @@ void TimelineView::paint (juce::Graphics& g)
         lastRight = area.getRight();
         tags.push_back ({ e.number, area });
 
-        chips.draw (g, area, text, t.essFill, t.onAccent, tagFont, area.getHeight() * 0.5f);
+        chips.draw (g, area, text, t.accentFill, t.onAccent, tagFont, area.getHeight() * 0.5f);
 
         if (selected.has_value() && selected->overlaps (e.first, e.last))
         {

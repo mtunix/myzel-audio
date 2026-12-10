@@ -1,10 +1,10 @@
 #pragma once
 
+#include "common/ui/workbench/DrawCache.h"
+#include "common/ui/workbench/Widgets.h"
 #include "ui/DisplayModel.h"
 #include "ui/DisplayScales.h"
-#include "ui/DrawCache.h"
 #include "ui/HaliteController.h"
-#include "ui/Widgets.h"
 
 namespace halite::ui
 {

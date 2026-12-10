@@ -74,26 +74,39 @@ myzel_stage_formats()
     return 0
 }
 
+# One font licence into LICENSES.txt, unless the same text is already there (`seen`, myzel_write_licenses).
+_myzel_write_ofl()
+{
+    local ofl="$1" sum
+    [ -f "$ofl" ] || return 0
+    sum="$(cksum < "$ofl" | cut -d' ' -f1)"
+    case " $seen " in *" $sum "*) return 0 ;; esac
+    seen="$seen $sum"
+    printf '\n\nFonts embedded in the plugins (%s)\n\n' "${ofl#"$MYZEL_ROOT"/}"
+    cat "$ofl"
+}
+
 # Writes LICENSES.txt: LICENSE, NOTICE, the OFL of every font the given plugins embed (each copy once)
 # and the licences of the third-party code a plugin contains (plugins/<id>/licenses/*.txt).
 myzel_write_licenses()
 {
-    local out="$1" id ofl seen="" sum text
+    local out="$1" id seen="" text
     shift
     {
         cat "$MYZEL_ROOT/LICENSE"
         printf '\n\n'
         cat "$MYZEL_ROOT/NOTICE"
-        # The empty id stands for common/, whose fonts every plugin embeds.
+        # The empty id stands for common/, whose fonts every plugin embeds; a plugin that links the
+        # workbench kit (common/ui/workbench), in any of its CMake files, embeds the kit's fonts too.
         for id in "" "$@"; do
-            if [ -z "$id" ]; then ofl="$MYZEL_ROOT/common/ui/assets/fonts/OFL.txt"
-            else ofl="$MYZEL_ROOT/plugins/$id/src/ui/assets/fonts/OFL.txt"; fi
-            [ -f "$ofl" ] || continue
-            sum="$(cksum < "$ofl" | cut -d' ' -f1)"
-            case " $seen " in *" $sum "*) continue ;; esac
-            seen="$seen $sum"
-            printf '\n\nFonts embedded in the plugins (%s)\n\n' "${ofl#"$MYZEL_ROOT"/}"
-            cat "$ofl"
+            if [ -z "$id" ]; then
+                _myzel_write_ofl "$MYZEL_ROOT/common/ui/assets/fonts/OFL.txt"
+                continue
+            fi
+            if grep -rEqs --include=CMakeLists.txt '^[^#]*MyzelWorkbench' "$MYZEL_ROOT/plugins/$id"; then
+                _myzel_write_ofl "$MYZEL_ROOT/common/ui/workbench/assets/fonts/OFL.txt"
+            fi
+            _myzel_write_ofl "$MYZEL_ROOT/plugins/$id/src/ui/assets/fonts/OFL.txt"
         done
         for id in "$@"; do
             for text in "$MYZEL_ROOT/plugins/$id/licenses/"*.txt; do

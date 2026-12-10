@@ -90,7 +90,7 @@ ControlBar::ControlBar (HaliteController& c)
     setTitle ("Control bar");
     setFocusContainerType (FocusContainerType::focusContainer);
 
-    const auto essInk = [] { return theme::current().essText; };
+    const auto essInk = [] { return theme::current().accentText; };
     const auto harshInk = [] { return theme::current().harshText; };
 
     for (auto* k : { &essThreshold, &essRange, &vowelGuard })

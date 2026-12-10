@@ -1,6 +1,6 @@
-#include "ui/DrawCache.h"
+#include "common/ui/workbench/DrawCache.h"
 
-namespace halite::ui
+namespace myzel::workbench
 {
 
 void ChipCache::draw (juce::Graphics& g, juce::Rectangle<float> area, const juce::String& text, juce::Colour fill, juce::Colour ink,
@@ -137,4 +137,4 @@ void DashCache::draw (juce::Graphics& g, float left, float right, float y, float
     g.drawImageTransformed (image, juce::AffineTransform::translation (std::round (left * s), row).scaled (1.0f / s));
 }
 
-} // namespace halite::ui
+} // namespace myzel::workbench

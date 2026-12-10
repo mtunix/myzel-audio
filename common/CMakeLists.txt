@@ -49,3 +49,22 @@ target_link_libraries(MyzelUi INTERFACE
     MyzelUiAssets
     juce::juce_gui_extra
     melatonin_blur)
+
+# The tools lane's workbench kit (ui/workbench): Navy theme, widgets, header, status line, dialog, settings,
+# with Inter and JetBrains Mono (SIL OFL 1.1, ui/workbench/assets/fonts/ATTRIBUTION.md). Linked by the
+# workbench plugins only; each defines myzel::workbench::brand() (its name and accent).
+juce_add_binary_data(MyzelWorkbenchAssets
+    HEADER_NAME WorkbenchAssets.h
+    NAMESPACE WorkbenchAssets
+    SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/ui/workbench/assets/fonts/Inter-Regular.ttf
+        ${CMAKE_CURRENT_SOURCE_DIR}/ui/workbench/assets/fonts/Inter-Medium.ttf
+        ${CMAKE_CURRENT_SOURCE_DIR}/ui/workbench/assets/fonts/Inter-SemiBold.ttf
+        ${CMAKE_CURRENT_SOURCE_DIR}/ui/workbench/assets/fonts/JetBrainsMono-Regular.ttf
+        ${CMAKE_CURRENT_SOURCE_DIR}/ui/workbench/assets/fonts/JetBrainsMono-Medium.ttf)
+set_target_properties(MyzelWorkbenchAssets PROPERTIES POSITION_INDEPENDENT_CODE ON EXCLUDE_FROM_ALL ON)
+
+file(GLOB MYZEL_WORKBENCH_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/ui/workbench/*.cpp)
+add_library(MyzelWorkbench INTERFACE)
+target_sources(MyzelWorkbench INTERFACE ${MYZEL_WORKBENCH_SOURCES})
+target_link_libraries(MyzelWorkbench INTERFACE MyzelUi MyzelWorkbenchAssets)

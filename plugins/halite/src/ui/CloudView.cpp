@@ -65,11 +65,11 @@ void CloudView::drawDot (juce::Graphics& g, const scales::CloudGeometry& geo, co
 
     // Where it was (hollow), the stem of the cut, where Halite left it (filled; a mark, so in ink: PLAN.md, N7).
     const auto left = axis.yOf (e.peakDb - e.cutDb);
-    g.setColour (t.essText.withAlpha (0.45f));
+    g.setColour (t.accentText.withAlpha (0.45f));
     g.fillRect (juce::Rectangle<float> (x - 1.0f, y, 2.0f, std::max (0.0f, left - y)));
-    g.setColour (t.essText.withAlpha (0.6f));
+    g.setColour (t.accentText.withAlpha (0.6f));
     g.drawEllipse (x - 4.5f, y - 4.5f, 9.0f, 9.0f, 1.5f);
-    g.setColour (t.essText);
+    g.setColour (t.accentText);
     g.fillEllipse (x - 4.0f, left - 4.0f, 8.0f, 8.0f);
 }
 
@@ -85,7 +85,7 @@ void CloudView::drawBackdrop (juce::Graphics& g, const scales::CloudGeometry& ge
 
     // Over the threshold, a faint wash: what would be cut.
     const auto y = axis.yOf (thresholds.valueOf (Band::ess));
-    g.setGradientFill (juce::ColourGradient (t.essFill.withAlpha (0.08f), 0.0f, plot.getY(), t.essFill.withAlpha (0.02f), 0.0f, y, false));
+    g.setGradientFill (juce::ColourGradient (t.accentFill.withAlpha (0.08f), 0.0f, plot.getY(), t.accentFill.withAlpha (0.02f), 0.0f, y, false));
     g.fillRect (inPlot.getIntersection (plot.withBottom (y)));
 
     const auto ticks = scales::sibilanceTicks (plot.getHeight());

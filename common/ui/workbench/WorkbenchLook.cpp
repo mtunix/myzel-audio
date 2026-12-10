@@ -1,8 +1,8 @@
-#include "ui/WorkbenchLook.h"
+#include "common/ui/workbench/WorkbenchLook.h"
 
-#include "ui/Widgets.h"
+#include "common/ui/workbench/Widgets.h"
 
-namespace halite::ui
+namespace myzel::workbench
 {
 
 WorkbenchLook::WorkbenchLook()
@@ -22,7 +22,7 @@ void WorkbenchLook::refresh()
 
     setColour (juce::TextEditor::backgroundColourId, t.raised);
     setColour (juce::TextEditor::textColourId, t.text);
-    setColour (juce::TextEditor::highlightColourId, t.essFill.withAlpha (0.35f));
+    setColour (juce::TextEditor::highlightColourId, t.accentFill.withAlpha (0.35f));
     setColour (juce::TextEditor::highlightedTextColourId, t.text);
     setColour (juce::TextEditor::outlineColourId, t.line);
     setColour (juce::TextEditor::focusedOutlineColourId, t.focus);
@@ -74,7 +74,7 @@ void WorkbenchLook::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<
     auto tickArea = r.removeFromLeft (22).toFloat();
     if (isTicked)
     {
-        g.setColour (t.essText);
+        g.setColour (t.accentText);
         g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (tickArea.getCentre()));
     }
 
@@ -137,4 +137,4 @@ void WorkbenchLook::drawCornerResizer (juce::Graphics& g, int w, int h, bool isM
         g.drawLine ((float) w - inset, (float) h - 2.0f, (float) w - 2.0f, (float) h - inset, 1.0f);
 }
 
-} // namespace halite::ui
+} // namespace myzel::workbench

@@ -47,8 +47,29 @@ private:
 };
 
 /**
+    Placement, at the status line's right end: where Switch is set to sit, Master bus or Any track, and a
+    click to change it (PLAN.md, Placement).
+*/
+class PlacementButton final : public wb::HelpedButton
+{
+public:
+    PlacementButton();
+
+    void show (const juce::String& text, bool anyTrack);
+    const juce::String& shownText() const noexcept { return text; }
+    int idealWidth() const;
+
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+
+private:
+    juce::String text;
+    bool anyTrack = false;
+};
+
+/**
     The status line: the help of the control under the pointer or in focus, or a short message; otherwise
-    the link's state with its lamp (PLAN.md, Calcite Switch). The right side says what the figures are.
+    the link's state with its lamp (PLAN.md, Calcite Switch). The right side says what the figures are,
+    left of the Placement button, which sits over its right end.
 */
 class LinkStatusLine final : public juce::Component
 {
@@ -64,11 +85,15 @@ public:
     void show (const Content&);
     const Content& shown() const noexcept { return content; }
 
+    /** Pixels at the right end left to the Placement button. */
+    void setReservedRight (int pixels);
+
     void paint (juce::Graphics&) override;
 
 private:
     juce::SharedResourcePointer<wb::Fonts> fonts;
     Content content;
+    int reservedRight = 0;
 };
 
 } // namespace calcite::ui

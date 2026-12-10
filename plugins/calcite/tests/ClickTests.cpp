@@ -1,4 +1,4 @@
-// Every switch is click-free: Listen, Reference, Match, Trim, Bypass (PLAN.md, Gates: Clicks).
+// Every switch is click-free: Listen, Reference, Match, Trim, Bypass, Placement (PLAN.md, Gates: Clicks).
 
 #include "support/Rig.h"
 
@@ -125,4 +125,43 @@ TEST_CASE ("Clicks: the first match reading arrives while the reference plays", 
     INFO ("from the first reading on: " << crest << " dB, match " << pair.sw.getReadouts().matchDb.load() << " dB");
     CHECK (crest < clickLimitDb);
     CHECK (pair.sw.getReadouts().matchDb.load() < -10.0f);
+}
+
+TEST_CASE ("Clicks: a change of Placement dips and comes back without a step above −60 dB, on Mix and on Reference", "[clicks][gates][placement]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    Pair pair (Set::stereo(), Set::stereo(), rate, 256);
+
+    auto& state = pair.sw.getState();
+    struct Event { double at; const char* what; std::function<void()> apply; };
+    const std::vector<Event> events {
+        { 2.0, "Any track, on Mix", [&] { pair.sw.setAnyTrack (true); } },
+        { 3.0, "Master bus, on Mix", [&] { pair.sw.setAnyTrack (false); } },
+        { 4.0, "Listen to Reference", [&] { setParam (state, params::listen, 1.0f); } },
+        { 5.0, "Any track, on Reference", [&] { pair.sw.setAnyTrack (true); } },
+        { 6.0, "Master bus, on Reference", [&] { pair.sw.setAnyTrack (false); } },
+    };
+
+    std::vector<float> out;
+    size_t next = 0;
+    for (std::int64_t pos = 0; pos < (std::int64_t) (7.0 * rate); pos += 256)
+    {
+        if (next < events.size() && pos >= (std::int64_t) (events[next].at * rate))
+            events[next++].apply();
+
+        auto ref = sine (85.0, 0.3f, pos, 256);
+        processAt (pair.tap, pair.tapHead, ref, pos);
+        auto mix = sine (60.0, 0.5f, pos, 256);
+        processAt (pair.sw, pair.switchHead, mix, pos);
+        for (int i = 0; i < 256; ++i)
+            out.push_back (mix.getSample (0, i));
+    }
+
+    for (const auto& e : events)
+    {
+        const auto at = (int) (e.at * rate);
+        const auto crest = clickCrestDb (out, at - (int) (0.05 * rate), at + (int) (0.3 * rate));
+        INFO (e.what << ": " << crest << " dB");
+        CHECK (crest < clickLimitDb);
+    }
 }

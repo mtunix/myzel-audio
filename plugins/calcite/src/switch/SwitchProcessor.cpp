@@ -6,6 +6,8 @@
 #include "dsp/link/TapEndpoint.h"
 #include "ui/switch/SwitchEditor.h"
 
+#include <cmath>
+
 namespace calcite
 {
 
@@ -36,6 +38,7 @@ SwitchProcessor::SwitchProcessor()
       params (apvts)
 {
     apvts.state.setProperty (params::referenceId, juce::String(), nullptr);
+    apvts.state.setProperty (params::anyTrack, false, nullptr);
     refreshLink();
     startTimerHz (4);
 }
@@ -45,9 +48,37 @@ SwitchProcessor::~SwitchProcessor()
     stopTimer();
 }
 
-void SwitchProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
+void SwitchProcessor::prepareToPlay (double newRate, int maximumBlockSize)
 {
-    engine.prepare (sampleRate, maximumBlockSize, getMainBusNumOutputChannels());
+    sampleRate = newRate;
+    anyTrackSamples = anyTrackDelayFor (newRate, maximumBlockSize);
+    engine.prepare (newRate, maximumBlockSize, getMainBusNumOutputChannels(), anyTrackSamples);
+    applyPlacement();
+}
+
+int SwitchProcessor::anyTrackDelayFor (double rate, int maximumBlockSize)
+{
+    // At least a block: a Tap one block behind Switch has then written everything Switch reads.
+    return std::max (maximumBlockSize, (int) std::ceil (anyTrackSeconds * rate));
+}
+
+bool SwitchProcessor::isAnyTrack() const
+{
+    return (bool) apvts.state.getProperty (params::anyTrack, false);
+}
+
+void SwitchProcessor::setAnyTrack (bool on)
+{
+    apvts.state.setProperty (params::anyTrack, on, nullptr);
+    applyPlacement();
+}
+
+void SwitchProcessor::applyPlacement()
+{
+    const auto delay = isAnyTrack() ? anyTrackSamples : 0;
+    delaySamples.store (delay, std::memory_order_relaxed);
+    if (getLatencySamples() != delay)
+        setLatencySamples (delay);
 }
 
 void SwitchProcessor::refreshLink()
@@ -79,8 +110,11 @@ SwitchProcessor::Status SwitchProcessor::getStatus() const
     if (r.rateMismatch.load())
         return Status::rateMismatch;
 
-    const auto found = r.lastFoundNs.load();
-    return found != 0 && link::nowNs() - found < 1'000'000'000 ? Status::linked : Status::noSignal;
+    const auto now = link::nowNs();
+    const auto recent = [now] (std::int64_t ns) { return ns != 0 && now - ns < 1'000'000'000; };
+    if (recent (r.lastBehindNs.load()))
+        return Status::tapLate;
+    return recent (r.lastFoundNs.load()) ? Status::linked : Status::noSignal;
 }
 
 switching::Settings SwitchProcessor::readSettings() noexcept
@@ -91,6 +125,7 @@ switching::Settings SwitchProcessor::readSettings() noexcept
     s.trimDb = params.trim->load();
     s.bypass = params.bypass->get();
     s.offline = isNonRealtime();
+    s.delay = delaySamples.load (std::memory_order_relaxed);
 
     if (auto* host = getPlayHead())
         if (const auto info = host->getPosition(); info && info->getIsPlaying())
@@ -148,8 +183,10 @@ void SwitchProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     if (! link::isValidId (state.getProperty (params::referenceId).toString()))
         state.setProperty (params::referenceId, juce::String(), nullptr);
+    state.setProperty (params::anyTrack, state.getProperty (params::anyTrack).toString() == "1", nullptr);
 
     myzel::plugin::sessionState::restore (apvts, state);
+    applyPlacement();
 
     // Off the message thread the timer pairs it at its next tick: refreshLink edits the state tree.
     if (juce::MessageManager::existsAndIsCurrentThread())

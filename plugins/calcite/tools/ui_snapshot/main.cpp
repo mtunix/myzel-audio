@@ -120,6 +120,16 @@ void renderScenes (const juce::File& dir)
     add ({ .name = "11-switch-help-dialog-light", .theme = T::light,
            .after = [] (SwitchEditor& e) { e.performSettingsItem (ui::helpItem); } });
     add ({ .name = "12-switch-trim-entry-dark", .setup = listenReference, .after = [] (SwitchEditor& e) { e.getTrim().openTextEntry(); } });
+    add ({ .name = "13-switch-tap-late-dark", .setup = [&] (Bench& b)
+           {
+               listenReference (b);
+               b.playSwitchFirst (1.0);
+           } });
+    add ({ .name = "14-switch-any-track-light", .theme = T::light, .setup = [&] (Bench& b)
+           {
+               listenReference (b);
+               b.sw->setAnyTrack (true);
+           } });
 
     for (const auto& s : switches)
         render (s, dir);

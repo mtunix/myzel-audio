@@ -20,6 +20,7 @@ struct Settings
     bool bypass = false;
     bool offline = false;    // the host renders: the mix passes (PLAN.md, Render safety)
     std::optional<std::int64_t> position; // the playhead, while the transport plays
+    int delay = 0;           // Any track: the mix and the reference this many samples late (PLAN.md, Placement)
 };
 
 /** What the audio thread last saw, for the status line and the read-outs. */
@@ -32,6 +33,7 @@ struct Readouts
     std::atomic<bool> rateMismatch { false };
     std::atomic<bool> rendering { false };
     std::atomic<std::int64_t> lastFoundNs { 0 };  // steady clock of the last block that found reference samples
+    std::atomic<std::int64_t> lastBehindNs { 0 }; // … and of the last one that ran ahead of a running Tap
     std::atomic<std::uint64_t> playingLinkId { 0 };
 };
 
@@ -43,7 +45,8 @@ struct Readouts
 class SwitchEngine
 {
 public:
-    void prepare (double sampleRate, int maximumBlockSize, int numChannels);
+    /** maximumDelay: the largest Settings::delay to come (Any track's), allocated here. */
+    void prepare (double sampleRate, int maximumBlockSize, int numChannels, int maximumDelay = 0);
     void reset();
 
     /** The Tap to play, by link ID (0 for none). Any thread; picked up at the next block. */
@@ -59,10 +62,13 @@ public:
     static constexpr double matchWindowSeconds = 30.0;
     static constexpr double matchTimeConstant = 0.5;   // 98 % of a change in 2 s
     static constexpr float matchMinDb = -24.0f, matchMaxDb = 6.0f;
+    static constexpr double behindSeconds = 0.25;
 
 private:
     void processChunk (float* const* channels, int numChannels, int numSamples, const Settings& settings) noexcept;
     void updateMatch (int numSamples, bool snap) noexcept;
+    void delayMix (float* const* channels, int numChannels, int numSamples) noexcept;
+    void applyDelayFade (float* const* channels, int numChannels, int numSamples, float target) noexcept;
 
     double rate = 48000.0;
     int maxBlock = 0;
@@ -80,6 +86,14 @@ private:
     std::optional<float> matchDb;    // the smoothed match, updated once a block
     float blockStartMatchDb = 0.0f;  // where the last block's line ended
     float matchWeight = 1.0f;        // Match off … on, linear; the gain follows it on a raised cosine
+
+    int behindSamples = 0;            // how long every block has found its Tap behind
+    int behindThreshold = 0;          // … before the status says Tap late (dsp/NOTES.md, Tap late)
+
+    std::vector<float> delayLine[2];  // the mix's last samples, always written, so a new delay has its history
+    int delayWrite = 0;
+    int delay = -1;                   // in use; -1 before the first block, which takes its delay at once
+    float delayGain = 1.0f;           // dips to 0 and back when the delay changes, linear; the gain follows it on a raised cosine
 
     float trimGain = 1.0f, trimStart = 1.0f, trimTarget = 1.0f;
     int trimRampLeft = 0, trimRampLength = 0;

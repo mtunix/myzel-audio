@@ -70,7 +70,7 @@ TEST_CASE ("Allocation: Tap and Switch allocate nothing in processBlock while ev
     }
 }
 
-TEST_CASE ("Allocation: a linked Tap and Switch allocate nothing while playing, stopped, listening and changing Taps", "[realtime]")
+TEST_CASE ("Allocation: a linked Tap and Switch allocate nothing while playing, stopped, listening, changing Taps and Placement", "[realtime]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
     Pair pair (juce::AudioChannelSet::stereo(), juce::AudioChannelSet::stereo(), 48000.0, 4096);
@@ -97,6 +97,8 @@ TEST_CASE ("Allocation: a linked Tap and Switch allocate nothing while playing, 
             pair.sw.setReferenceId (block % 100 == 0 ? second.getLinkId() : pair.tap.getLinkId());
             pair.sw.refreshLink();
         }
+        if (block % 60 == 30)
+            pair.sw.setAnyTrack (block % 120 == 30);
 
         const auto n = length (rng);
         const auto playing = block % 97 > 20;

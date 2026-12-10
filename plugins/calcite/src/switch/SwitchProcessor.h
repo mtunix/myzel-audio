@@ -64,8 +64,20 @@ public:
         it to the audio thread. A timer runs it four times a second; tests call it directly. */
     void refreshLink();
 
+    /** Placement (PLAN.md, Placement): Master bus (false, no latency) or Any track (true: the mix and
+        the reference anyTrackDelay() samples late, reported as latency). State, not a parameter.
+        Message thread. */
+    bool isAnyTrack() const;
+    void setAnyTrack (bool);
+
+    /** Any track's delay: 20 ms, or the host's largest block if that is longer. */
+    int anyTrackDelay() const noexcept { return anyTrackSamples; }
+    double anyTrackDelayMs() const noexcept { return 1000.0 * anyTrackSamples / sampleRate; }
+    static int anyTrackDelayFor (double sampleRate, int maximumBlockSize);
+    static constexpr double anyTrackSeconds = 0.02;
+
     /** The status line (PLAN.md, Calcite Switch). Message thread. */
-    enum class Status { linked, noSignal, noTap, rateMismatch, rendering, unavailable };
+    enum class Status { linked, noSignal, tapLate, noTap, rateMismatch, rendering, unavailable };
     Status getStatus() const;
 
     /** The loudness read-outs and the applied match gain. Any thread. */
@@ -77,10 +89,15 @@ public:
 private:
     void timerCallback() override { refreshLink(); }
     switching::Settings readSettings() noexcept;
+    void applyPlacement();
 
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
     switching::SwitchEngine engine;
+
+    double sampleRate = 48000.0;
+    int anyTrackSamples = anyTrackDelayFor (48000.0, 512);
+    std::atomic<int> delaySamples { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SwitchProcessor)
 };

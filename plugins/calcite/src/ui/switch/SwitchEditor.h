@@ -32,7 +32,7 @@ public:
     struct Layout
     {
         juce::Rectangle<int> header, mix, reference, controls, tapTitle, tap, matchTitle, matchValue, matchNote, trimTitle, trim,
-            status;
+            status, placement;
         juce::Rectangle<float> dividers[2];
     };
 
@@ -41,6 +41,7 @@ public:
     static constexpr int minWidth = 420, minHeight = 240, maxWidth = 1260, maxHeight = 720;
     static constexpr int headerHeight = 36, controlsHeight = 74, statusHeight = 26;
     static constexpr ui::WindowSize windowSizes[] { { "S", 420, 240 }, { "M", 560, 320 }, { "L", 700, 400 } };
+    static constexpr int masterBusItem = 1, anyTrackItem = 2;   // the Placement menu
 
     /** One frame of the frame clock (vblank; the snapshot tool drives it directly). */
     void animateFrame (double timeSeconds);
@@ -53,6 +54,7 @@ public:
     ui::wb::Switch& getMatchSwitch() noexcept { return matchSwitch; }
     ui::wb::ValueField& getTrim() noexcept { return trim; }
     ui::LinkStatusLine& getStatusLine() noexcept { return statusLine; }
+    ui::PlacementButton& getPlacementButton() noexcept { return placementButton; }
     ui::wb::Dialog& getDialog() noexcept { return dialog; }
 
     /** The match figure as drawn ("−4.3 dB"), and whether it is drawn as applied. */
@@ -64,6 +66,8 @@ public:
     void performReferenceItem (int itemId);
     juce::PopupMenu settingsMenu() const;
     void performSettingsItem (int itemId);
+    juce::PopupMenu placementMenu() const;
+    void performPlacementItem (int itemId);
 
     /** The Taps as the menu lists them (re-read four times a second). */
     const std::vector<link::TapInfo>& listedTaps() const noexcept { return taps; }
@@ -92,6 +96,7 @@ private:
     void computeLayout();
     void setListen (bool reference);
     void updateStatus();
+    void updatePlacement();
     void showMenu (juce::Component& target, juce::PopupMenu, std::function<void (int)>);
     void openHelp();
     juce::String chosenTapName() const;
@@ -109,6 +114,7 @@ private:
     ui::wb::ParameterBinding trimBinding;
     ui::wb::ValueField trim;
     ui::LinkStatusLine statusLine;
+    ui::PlacementButton placementButton;
     ui::wb::Dialog dialog;
 
     juce::SharedResourcePointer<ui::ThemeEvents> themeEvents;

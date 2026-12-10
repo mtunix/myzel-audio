@@ -31,12 +31,16 @@ namespace
     }
 }
 
-void SwitchEngine::prepare (double sampleRate, int maximumBlockSize, int)
+void SwitchEngine::prepare (double sampleRate, int maximumBlockSize, int, int maximumDelay)
 {
     rate = sampleRate;
     maxBlock = std::max (1, maximumBlockSize);
     refLeft.assign ((size_t) maxBlock, 0.0f);
     refRight.assign ((size_t) maxBlock, 0.0f);
+    for (auto& line : delayLine)
+        line.assign ((size_t) std::max (0, maximumDelay) + 1, 0.0f);
+    // Any track starts by reading the delay's worth before the play position, which no Tap wrote.
+    behindThreshold = std::max ((int) std::lround (behindSeconds * sampleRate), 2 * std::max (0, maximumDelay));
     mixMeter.prepare (sampleRate, matchWindowSeconds);
     refMeter.prepare (sampleRate, matchWindowSeconds);
     crossfadeStep = static_cast<float> (1.0 / (crossfadeSeconds * sampleRate));
@@ -56,6 +60,51 @@ void SwitchEngine::reset()
     matchWeight = 1.0f;
     trimGain = trimStart = trimTarget = 1.0f;
     trimRampLeft = trimRampLength = 0;
+    for (auto& line : delayLine)
+        std::fill (line.begin(), line.end(), 0.0f);
+    behindSamples = 0;
+    delayWrite = 0;
+    delay = -1;
+    delayGain = 1.0f;
+}
+
+void SwitchEngine::delayMix (float* const* channels, int numChannels, int n) noexcept
+{
+    const auto length = (int) delayLine[0].size();
+    for (int ch = 0; ch < numChannels; ++ch)
+    {
+        auto* line = delayLine[ch].data();
+        auto w = delayWrite;
+        for (int i = 0; i < n; ++i)
+        {
+            const auto x = channels[ch][i];
+            line[w] = x;
+            if (delay > 0)
+                channels[ch][i] = line[w >= delay ? w - delay : w - delay + length];
+            if (++w == length)
+                w = 0;
+        }
+    }
+    delayWrite = (delayWrite + n) % length;
+}
+
+void SwitchEngine::applyDelayFade (float* const* channels, int numChannels, int n, float target) noexcept
+{
+    if (juce::exactlyEqual (delayGain, target))
+    {
+        if (juce::exactlyEqual (target, 0.0f))
+            for (int ch = 0; ch < numChannels; ++ch)
+                std::fill (channels[ch], channels[ch] + n, 0.0f);
+        return;
+    }
+
+    for (int i = 0; i < n; ++i)
+    {
+        delayGain = stepTowards (delayGain, target, sourceStep);
+        const auto g = smooth (delayGain);
+        for (int ch = 0; ch < numChannels; ++ch)
+            channels[ch][i] *= g;
+    }
 }
 
 void SwitchEngine::process (float* const* channels, int numChannels, int numSamples, const Settings& settings) noexcept
@@ -117,6 +166,14 @@ void SwitchEngine::processChunk (float* const* channels, int numChannels, int n,
 
     const auto silentNow = juce::exactlyEqual (crossfade, 0.0f) && juce::exactlyEqual (target, 0.0f);
 
+    // A new delay (Placement) takes over in silence: the output dips for 10 ms, the delay changes, it comes back.
+    const auto wantedDelay = std::clamp (settings.delay, 0, (int) delayLine[0].size() - 1);
+    if (delay < 0 || (wantedDelay != delay && juce::exactlyEqual (delayGain, 0.0f)))
+        delay = wantedDelay;
+    const auto delayGainTarget = wantedDelay == delay ? 1.0f : 0.0f;
+    delayMix (channels, numChannels, n);
+    const auto readPosition = settings.position ? std::optional<std::int64_t> (*settings.position - delay) : std::nullopt;
+
     // A new Tap: at once while the mix plays, else after the old one faded out.
     const auto chosen = endpoint.chosenLinkId();
     if (chosen != playing && (silentNow || juce::exactlyEqual (sourceFade, 0.0f)))
@@ -129,7 +186,7 @@ void SwitchEngine::processChunk (float* const* channels, int numChannels, int n,
         sourceFade = sourceTarget;
 
     float* ref[2] { refLeft.data(), refRight.data() };
-    const auto result = endpoint.read (playing, ref[0], ref[1], n, settings.position, rate);
+    const auto result = endpoint.read (playing, ref[0], ref[1], n, readPosition, rate);
 
     if (numChannels == 1)
         for (int i = 0; i < n; ++i)
@@ -156,6 +213,9 @@ void SwitchEngine::processChunk (float* const* channels, int numChannels, int n,
     published.playingLinkId.store (playing, std::memory_order_relaxed);
     if (result.found > 0)
         published.lastFoundNs.store (link::nowNs(), std::memory_order_relaxed);
+    behindSamples = result.tapBehind ? std::min (behindSamples + n, behindThreshold) : 0;
+    if (behindSamples >= behindThreshold)
+        published.lastBehindNs.store (link::nowNs(), std::memory_order_relaxed);
 
     // Settled on the mix: the input passes untouched (PLAN.md, Identity).
     if (silentNow)
@@ -164,6 +224,7 @@ void SwitchEngine::processChunk (float* const* channels, int numChannels, int n,
         trimRampLeft = 0;
         matchWeight = matchTarget;
         blockStartMatchDb = endMatchDb;
+        applyDelayFade (channels, numChannels, n, delayGainTarget);
         return;
     }
 
@@ -201,6 +262,7 @@ void SwitchEngine::processChunk (float* const* channels, int numChannels, int n,
     }
 
     blockStartMatchDb = endMatchDb;
+    applyDelayFade (channels, numChannels, n, delayGainTarget);
 }
 
 } // namespace calcite::switching

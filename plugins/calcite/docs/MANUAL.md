@@ -22,7 +22,8 @@ Your host lists the two plugins as **Calcite Tap** and **Calcite Switch**.
 2. Insert **Calcite Tap** as the **last** plugin on that track. The track goes silent: from now on
    its sound reaches you only through Switch. Leave the track routed to the master bus as it is.
 3. Insert **Calcite Switch** as the **last** plugin on the master bus, after your mastering chain.
-   Its status line says **Linked** to "Reference".
+   Its status line says **Linked** to "Reference". (Your mastering chain on a bus track instead of
+   the master? See *Switch on another track*.)
 4. Play. Click **REFERENCE** (or press Space while Switch's window has focus) to hear the reference,
    **MIX** to come back. The switch is a 20 ms crossfade.
 5. Let it play for a while. **Match** brings the reference to the loudness of your mix, measured over
@@ -94,7 +95,8 @@ From the top:
 - **TRIM:** −12 to +12 dB on the reference, after the match, in 0.1 dB steps. Drag it or scroll it;
   double-click to type a value; right-click › Reset to default (or Delete) sets it back to 0.
 - **Status line:** the state of the link (*Status messages*), or the help for whatever is under the
-  pointer.
+  pointer. At its right end, **Placement**: *Master bus* or *Any track +20 ms*, a click to change it
+  (*Switch on another track*).
 
 **Space** toggles Listen while Switch's window has keyboard focus (click a panel first); holding it
 toggles once. To switch from anywhere, map the **Listen** parameter to a key or a controller button
@@ -115,7 +117,7 @@ by both plugins.
 | **Trim** | −12 … +12 dB, 0.1 dB steps | 0 dB | On the reference, after the match |
 | **Bypass** | Off, On | Off | Passes the mix |
 
-Saved with the session: the chosen Tap, Match and Trim. **Calcite Tap** has no parameters; its name
+Saved with the session: the chosen Tap, Match, Trim and Placement (*Switch on another track*). **Calcite Tap** has no parameters; its name
 and link are saved with the session. Neither plugin has presets: there is nothing worth keeping
 in one.
 
@@ -125,6 +127,7 @@ in one.
 |---|---|---|
 | **Linked** to "name" | The reference arrives | |
 | **No signal** "name" sends nothing | The Tap is there but its track did not run: muted, frozen, Tap bypassed, or the host suspended the track | Unmute or unfreeze the track, un-bypass Tap. On Reference you hear silence, so a missing reference is heard as missing |
+| **Tap late** | The Tap runs, but the host runs it after Switch, so nothing has arrived yet when Switch plays: Switch is on a track other than the master | Move Switch to the master bus, or set Placement (bottom right) to Any track (*Switch on another track*) |
 | **No Tap** | No Tap is running, or none is chosen | Put Calcite Tap last on the reference track, or choose one under Reference |
 | **Rate mismatch** | The Tap runs at another sample rate (another project or host open at once) | Play the Tap in the same project |
 | **Rendering** mix passed | The host is rendering offline: Switch passes the mix whatever Listen says | |
@@ -158,9 +161,24 @@ So **while the host renders offline, Switch passes the mix whatever Listen says*
 "online" render, recording the master to a track); to Switch that is ordinary playback. Set Listen to
 Mix before you bounce that way.
 
+## Switch on another track
+
+Switch belongs last on the **master bus**: there the host finishes every track, the reference track
+too, before it runs the master, so the reference has always arrived when Switch plays it. On any
+other track (a mix bus or folder track carrying your mastering chain, say) the host does not know
+that Switch waits for the reference track, and may run the two side by side. REAPER does, and Switch
+then says **Tap late** and plays nothing on Reference.
+
+For that case, click **Placement** at the bottom right of Switch's window (it says *Master bus*) and
+choose **Any track**. Switch then plays everything 20 ms late (or one of the host's audio blocks, if
+that is longer) and tells the host so; the host's delay compensation keeps your project in time, and
+the reference has 20 ms to arrive. Placement then reads *Any track +20 ms*. The price is that delay while you play or monitor through that track, so leave
+it on **Master bus** (the default, no delay) when Switch is on the master. The choice is saved with
+the session; changing it dips the sound for a moment.
+
 ## Latency
 
-Both plugins report no latency. Your mastering chain's own latency (linear-phase EQs, look-ahead
+Switch reports no latency on Master bus (20 ms on Any track, *Switch on another track*); Tap none. Your mastering chain's own latency (linear-phase EQs, look-ahead
 limiters, oversampling) delays the mix but not the reference, so the reference plays early by that
 much: a few milliseconds, up to about 100 ms with a heavy chain. Switching between two different
 songs, that is not heard as a jump.
@@ -200,16 +218,17 @@ songs, that is not heard as a jump.
 - **The meter:** the EBU Tech 3341 test signals 1 to 5 read within 0.1 LU at 44.1, 48 and 96 kHz.
 - **The match:** on two album masters (CC BY 4.0 excerpts) and on synthetic programme, the reference
   plays within 0.15 LU of the mix after 30 seconds (gate: 0.5 LU).
-- **No clicks:** switching Listen, changing the Tap, Match, Trim and Bypass all stay more than 95 dB
-  under the programme (gate: 60 dB).
+- **No clicks:** switching Listen, changing the Tap, Match, Trim, Bypass and Placement all stay more
+  than 95 dB under the programme (gate: 60 dB).
 
 ## Limits and known issues
 
 - **One computer, one user account.** Tap and Switch meet in shared memory, so they pair inside one
   host and across hosts on the same computer, but not across computers or user accounts (on Windows:
   not across login sessions).
-- **Hosts tried:** REAPER on Linux. Bitwig, Ardour and others, and Windows and macOS as a whole, are
-  not tried yet. Reports are welcome: [issues](https://github.com/mtunix/myzel-audio/issues).
+- **Hosts tried:** REAPER on Linux: Switch on the master bus, and on a plain track with Any track
+  (*Switch on another track*). Bitwig, Ardour and others, and Windows and macOS as a whole, are not
+  tried yet. Reports are welcome: [issues](https://github.com/mtunix/myzel-audio/issues).
 - **Sandboxed hosts** (a Flatpak host on Linux; a sandboxed host on macOS such as GarageBand) may keep
   the shared memory from the plugins: Switch then says *Unavailable* or *No Tap*.
 - **Real-time bounces** play what Listen says (*Rendering and bouncing*).

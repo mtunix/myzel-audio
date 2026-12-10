@@ -72,6 +72,23 @@ namespace
         right = r;
         return true;
     }
+
+    /** For a frame readFrame missed: true unless the ring holds a later timeline frame of this epoch
+        there (Switch too far behind), so the Tap has not written the position yet (or never wrote
+        here). Stream-order frames count: the ring is full of them after a stop. */
+    bool notWrittenYet (const Slot& s, std::uint32_t epoch, std::int64_t position) noexcept
+    {
+        constexpr auto positionMask = (std::uint64_t { 1 } << tagPositionBits) - 1;
+        const auto tag = s.tags[ringIndex (position)].load (std::memory_order_relaxed);
+        const auto ours = makeTag (epoch, Clock::timeline, 0) & ~positionMask;
+        if ((tag & ~positionMask & ~tagGenerationMask) != ours)
+            return true;
+        const auto ahead = (static_cast<std::uint64_t> (position) - (tag & positionMask)) & positionMask;
+        return ahead != 0 && ahead < (positionMask >> 1);
+    }
+
+    /** A Tap that wrote this recently runs; one that did not is muted, suspended or gone. */
+    constexpr std::int64_t runningWindowNs = 250'000'000;
 }
 
 std::vector<TapInfo> listTaps()
@@ -145,11 +162,16 @@ ReadResult SwitchEndpoint::read (std::uint64_t linkId, float* left, float* right
     if (timelinePosition)
     {
         cursorValid = false;
+        auto missedAhead = false;
         for (int i = 0; i < numSamples; ++i)
         {
             const auto position = *timelinePosition + i;
-            result.found += readFrame (*s, makeTag (epoch, Clock::timeline, position), position, left[i], right[i]) ? 1 : 0;
+            if (readFrame (*s, makeTag (epoch, Clock::timeline, position), position, left[i], right[i]))
+                ++result.found;
+            else if (! missedAhead)
+                missedAhead = notWrittenYet (*s, epoch, position);
         }
+        result.tapBehind = missedAhead && nowNs() - s->lastWriteNs.load (std::memory_order_relaxed) < runningWindowNs;
         return stillOurs() ? result : dropped();
     }
 

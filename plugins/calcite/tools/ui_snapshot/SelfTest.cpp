@@ -143,9 +143,11 @@ void checkLayout()
                     first = where + ": " + what;
             };
 
-            for (const auto& r : { l.mix, l.reference, l.tap, l.matchValue, l.trimTitle, l.trim.withTrimmedLeft ((int) wb::ValueField::gap) })
+            for (const auto& r : { l.mix, l.reference, l.tap, l.matchValue, l.trimTitle, l.trim.withTrimmedLeft ((int) wb::ValueField::gap), l.placement })
                 if (! inner.contains (r))
                     fail ("a part leaves the window's margins");
+            if (! l.status.contains (l.placement))
+                fail ("Placement leaves the status line");
             if (l.mix.intersects (l.reference) || l.mix.getBottom() > l.controls.getY() || l.controls.getBottom() > l.status.getY())
                 fail ("parts overlap");
             if (l.tap.getRight() > (int) l.dividers[0].getX() || l.matchValue.getRight() > (int) l.dividers[1].getX())
@@ -252,12 +254,13 @@ void checkInteraction()
     check (editor.getMixPanel().isToggleable() && editor.getReferencePanel().isToggleable() && editor.getMatchSwitch().isToggleable(),
            "the panels and Match's switch report on or off to accessibility");
 
-    // Every help sentence shows whole in the status line of the smallest window.
+    // Every help sentence shows whole in the status line of the smallest window: the whole line, which
+    // Placement gives up while another control's help shows; Placement's own beside it.
     juce::SharedResourcePointer<wb::Fonts> fonts;
-    const auto room = (float) (SwitchEditor::minWidth - 24);
     juce::StringArray cut;
-    for (const auto* id : { params::listen, params::match, params::trim, params::bypass, "mix", "reference", "tap", "settings" })
+    for (const auto* id : { params::listen, params::match, params::trim, params::bypass, "mix", "reference", "tap", "settings", "placement" })
     {
+        const auto room = (float) (SwitchEditor::minWidth - 24) - (juce::String (id) == "placement" ? (float) editor.getPlacementButton().getWidth() + 8.0f : 0.0f);
         const auto h = editor.getController().help (id);
         if (wb::textWidth (fonts->sansSemiBold (wb::type::control), h.title) + 7.0f + wb::textWidth (fonts->sans (wb::type::control), h.text) > room)
             cut.add (id);
@@ -335,14 +338,66 @@ void checkReference()
     sw.setNonRealtime (false);
     tools::setParam (sw.getState(), params::listen, 0.0f);
 
+    // Placement: the button at the status line's right end names it, its menu changes it; the session keeps it.
+    check (editor.getPlacementButton().shownText() == "Master bus" && menuItemTicked (editor.placementMenu(), SwitchEditor::masterBusItem) == 1
+               && menuItemTicked (editor.placementMenu(), SwitchEditor::anyTrackItem) == 0 && sw.getLatencySamples() == 0,
+           "Placement: the button says Master bus, its menu ticks it, no latency");
+    check (! menuTexts (editor.settingsMenu()).joinIntoString ("|").contains ("track"), "and the settings menu keeps to theme, size and help");
+    check (menuTexts (editor.placementMenu()).contains ("Any track, +20 ms latency"), "Any track names its delay");
+    {
+        const auto& l = editor.getLayout();
+        const auto b = editor.getPlacementButton().getBounds();
+        check (l.status.contains (b) && b.getRight() == l.status.getRight() - 12, "the button sits inside the status line, 12 px from the edge");
+    }
+    editor.performPlacementItem (SwitchEditor::anyTrackItem);
+    bench.play (0.1);
+    frames (editor, 1);
+    check (sw.isAnyTrack() && sw.getLatencySamples() == 960 && menuItemTicked (editor.placementMenu(), SwitchEditor::anyTrackItem) == 1,
+           "choosing Any track reports 20 ms of latency and ticks it");
+    check (editor.getPlacementButton().shownText() == "Any track +20 ms", "the button says so");
+    check (stateXml (sw).contains ("anyTrack=\"1\""), "and the session keeps it");
+    sw.setAnyTrack (false);
+    bench.play (0.1);
+    frames (editor, 1);
+    check (! sw.isAnyTrack() && sw.getLatencySamples() == 0 && editor.getPlacementButton().shownText() == "Master bus",
+           "a change from outside the editor (a session) reaches the button");
+
+    // Switch running before its Tap (two plain tracks): Tap late, pointing at Any track.
+    bench.playSwitchFirst (0.5);
+    frames (editor, 1);
+    {
+        const auto& late = editor.getStatusLine().shown();
+        check (late.title == "Tap late" && late.text.contains ("Any track") && late.lamp && ! late.lit,
+               "Switch ahead of its Tap: Tap late, the lamp hollow, Any track named");
+        const auto room = (float) (SwitchEditor::minWidth - 24 - editor.getPlacementButton().getWidth() - 8) - 14.0f;
+        juce::SharedResourcePointer<wb::Fonts> fonts;
+        check (wb::textWidth (fonts->sansSemiBold (wb::type::control), late.title) + 7.0f + wb::textWidth (fonts->sans (wb::type::control), late.text) <= room,
+               "and the line fits at 420 px");
+    }
+    editor.performPlacementItem (SwitchEditor::anyTrackItem);
+    bench.playSwitchFirst (0.5);
+    juce::Thread::sleep (1100);
+    bench.playSwitchFirst (0.2);
+    frames (editor, 1);
+    check (editor.getStatusLine().shown().title == "Linked", "with Any track, the same order plays: Linked");
+    editor.performPlacementItem (SwitchEditor::masterBusItem);
+    bench.play (0.1);
+
     // Help under the pointer takes the status line, and gives it back.
     auto& m = editor.getMatchSwitch();
     m.mouseEnter (makeEvent (m, m.getLocalBounds().toFloat().getCentre(), {}));
     check (editor.getStatusLine().shown().title == "Match" && ! editor.getStatusLine().shown().lamp, "hovering Match explains it");
+    check (! editor.getPlacementButton().isVisible(), "and Placement gives it the whole line");
     m.mouseExit (makeEvent (m, {}, {}));
     bench.play (0.1);
     frames (editor, 1);
-    check (editor.getStatusLine().shown().title == "Linked", "leaving it, the link's state is back");
+    check (editor.getStatusLine().shown().title == "Linked" && editor.getPlacementButton().isVisible(), "leaving it, the link's state and Placement are back");
+    {
+        auto& pb = editor.getPlacementButton();
+        pb.mouseEnter (makeEvent (pb, pb.getLocalBounds().toFloat().getCentre(), {}));
+        check (editor.getStatusLine().shown().title == "Placement" && pb.isVisible(), "hovering Placement explains it, and it stays");
+        pb.mouseExit (makeEvent (pb, {}, {}));
+    }
 }
 
 //==============================================================================

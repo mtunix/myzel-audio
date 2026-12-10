@@ -79,11 +79,59 @@ struct Bench
         }
     }
 
+    /** Plays on a timeline with Switch running before its Tap, as a host runs two plain tracks side by
+        side (PLAN.md, Placement). */
+    void playSwitchFirst (double seconds)
+    {
+        juce::AudioBuffer<float> buffer (2, block);
+        juce::MidiBuffer midi;
+        if (sw != nullptr)
+            sw->setPlayHead (&switchHead);
+        if (tap != nullptr)
+            tap->setPlayHead (&tapHead);
+
+        for (int b = 0; b < juce::roundToInt (seconds * rate / block); ++b, timeline += block)
+        {
+            switchHead.position = tapHead.position = timeline;
+            if (sw != nullptr)
+            {
+                fill (buffer, mixGain);
+                sw->processBlock (buffer, midi);
+            }
+            if (tap != nullptr)
+            {
+                fill (buffer, refGain);
+                tap->processBlock (buffer, midi);
+            }
+        }
+
+        if (sw != nullptr)
+            sw->setPlayHead (nullptr);
+        if (tap != nullptr)
+            tap->setPlayHead (nullptr);
+    }
+
     float mixGain = 0.12f, refGain = 0.25f;
     std::unique_ptr<TapProcessor> tap;
     std::unique_ptr<SwitchProcessor> sw;
 
 private:
+    struct Playing final : juce::AudioPlayHead
+    {
+        std::int64_t position = 0;
+
+        juce::Optional<PositionInfo> getPosition() const override
+        {
+            PositionInfo info;
+            info.setIsPlaying (true);
+            info.setTimeInSamples (position);
+            return info;
+        }
+    };
+
+    Playing switchHead, tapHead;
+    std::int64_t timeline = 0;
+
     void fill (juce::AudioBuffer<float>& buffer, float gain)
     {
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch)

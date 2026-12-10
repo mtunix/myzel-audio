@@ -126,7 +126,7 @@ void EventTotals::paint (juce::Graphics& g)
     {
         auto cell = area.removeFromLeft (column);
         // The largest cut in the accent's ink, as the list's cuts.
-        g.setColour (i == 2 && values[2] != dash ? t.essText : t.text);
+        g.setColour (i == 2 && values[2] != dash ? t.accentText : t.text);
         g.setFont (fonts->mono (type::total));
         g.drawText (values[(size_t) i], cell.removeFromTop (22.0f), juce::Justification::centredLeft, false);
         g.setColour (t.secondary);
@@ -387,7 +387,7 @@ void EventList::paint (juce::Graphics& g)
         {
             const auto texts = textsOf (r);
             const auto timeInk = r.songPosition ? t.text : t.secondary;
-            const auto cutInk = r.caught ? t.essText : t.secondary;
+            const auto cutInk = r.caught ? t.accentText : t.secondary;
             cached.row = r;
             cached.ground = ground.getARGB();
             cached.width = getWidth();
@@ -699,7 +699,7 @@ void LearnHistogram::paint (juce::Graphics& g)
     g.fillRect (0.0f, 0.0f, bounds.getWidth(), 1.0f);
 
     g.setFont (caps (*fonts, type::caps));
-    g.setColour (shownMode == Mode::live ? t.secondary : t.essText);
+    g.setColour (shownMode == Mode::live ? t.secondary : t.accentText);
     g.drawText (shownMode == Mode::listening ? "LISTENING" : shownMode == Mode::learned ? "LEARNED" : "LEARN", header,
                 juce::Justification::centredLeft, false);
     g.setColour (shownMode == Mode::tooFew ? t.text : t.secondary);
@@ -721,7 +721,7 @@ void LearnHistogram::paint (juce::Graphics& g)
         const auto h = std::max (2.0f, std::round ((float) shownBars[(size_t) b] / (float) tallest * (area.getHeight() - 4.0f)));
         const auto centre = range.getStart() + ((float) b + 0.5f) * range.getLength() / (float) numBars;
         const auto x = std::round (area.getX() + (float) b * pitch + 0.5f * (pitch - barWidth));
-        g.setColour (centre >= shownThreshold ? t.essFill : t.signal);
+        g.setColour (centre >= shownThreshold ? t.accentFill : t.signal);
         g.fillRoundedRectangle (x, area.getBottom() - h, barWidth, h, 1.0f);
     }
 
@@ -730,14 +730,14 @@ void LearnHistogram::paint (juce::Graphics& g)
     const auto tx = juce::jlimit (area.getX(), area.getRight() - 2.0f, std::round (xOf (shownThreshold)) - 1.0f);
     g.setColour (t.panel);
     g.fillRect (tx - 1.0f, area.getY() - 2.0f, 4.0f, area.getHeight() + 2.0f);
-    g.setColour (t.essText);
+    g.setColour (t.accentText);
     g.fillRect (tx, area.getY() - 2.0f, 2.0f, area.getHeight() + 3.0f);
 
     g.setColour (t.line);
     g.fillRect (area.getX(), area.getBottom(), area.getWidth(), 1.0f);
     if (shownMode == Mode::listening && shownProgressPx > 0)
     {
-        g.setColour (t.essText);
+        g.setColour (t.accentText);
         g.fillRect (area.getX(), area.getBottom() - 0.5f, (float) shownProgressPx, 2.0f);
     }
 

@@ -1,16 +1,16 @@
 #pragma once
 
-#include "ui/Theme.h"
+#include "common/ui/workbench/Theme.h"
 
 #include <map>
 #include <vector>
 #include <tuple>
 
-namespace halite::ui
+namespace myzel::workbench
 {
 
 /**
-    Value chips (a rounded fill with text on it: the threshold's, the ess tags, round at corner = height / 2) rendered
+    Value chips (a rounded fill with text on it: a draggable line's value, round at corner = height / 2) rendered
     once per text, colours and display scale, then drawn as images: text is the costliest thing a frame draws.
 */
 class ChipCache
@@ -44,7 +44,7 @@ private:
 };
 
 /**
-    The display's large opaque images (src/ui/DESIGN.md, Rendering). JUCE's Linux window paints into an ARGB
+    The display's large opaque images (common/DESIGN.md, Workbench, Rendering). JUCE's Linux window paints into an ARGB
     image, and copying an opaque ARGB image into it with the source blend mode takes a quarter of the cycles of
     converting an RGB one pixel by pixel. At a fractional scale a component's edge pixels are partly its
     neighbour's, and a copy would leave them half transparent, so there the image stays RGB and is blended.
@@ -76,4 +76,4 @@ private:
     std::tuple<float, float, float, juce::uint32, float, float> key {};
 };
 
-} // namespace halite::ui
+} // namespace myzel::workbench

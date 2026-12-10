@@ -1,44 +1,9 @@
 #pragma once
 
-#include "ui/HaliteController.h"
+#include "common/ui/workbench/Theme.h"
 
-namespace halite::ui
+namespace myzel::workbench
 {
-
-/**
-    The status line (PLAN.md, Parts): the name and one sentence of the control under the pointer or in
-    focus on the left (or a short message, such as what Learn set), the mode summary on the right.
-*/
-class StatusLine final : public juce::Component
-{
-public:
-    explicit StatusLine (HaliteController&);
-
-    void update();
-    void paint (juce::Graphics&) override;
-
-    const HelpText& shownHelp() const noexcept { return help; }
-    const juce::String& shownSummary() const noexcept { return summary; }
-
-    /** The help's sentence shows whole beside the summary, not cut short with an ellipsis. */
-    bool helpFits() const;
-
-    /** Whether another help would show whole here, beside the current summary. */
-    bool fits (const HelpText&) const;
-
-private:
-    struct Areas
-    {
-        juce::Rectangle<float> summary, title, text;
-    };
-    Areas areas() const;
-    Areas areasFor (const HelpText&) const;
-
-    HaliteController& controller;
-    juce::SharedResourcePointer<Fonts> fonts;
-    HelpText help;
-    juce::String summary;
-};
 
 /**
     A small card inside the editor (save, rename, delete, help): no extra OS window, so it behaves the
@@ -87,4 +52,4 @@ private:
     std::unique_ptr<juce::Button> okButton, cancelButton;
 };
 
-} // namespace halite::ui
+} // namespace myzel::workbench

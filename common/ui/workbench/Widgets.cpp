@@ -1,8 +1,8 @@
-#include "ui/Widgets.h"
+#include "common/ui/workbench/Widgets.h"
 
 #include <map>
 
-namespace halite::ui
+namespace myzel::workbench
 {
 
 namespace
@@ -290,7 +290,7 @@ void ValueControl::openTextEntry (const juce::String& initial)
     auto& f = *entry;
     f.setColour (juce::TextEditor::backgroundColourId, t.raised);
     f.setColour (juce::TextEditor::textColourId, t.text);
-    f.setColour (juce::TextEditor::highlightColourId, t.essFill.withAlpha (0.35f));
+    f.setColour (juce::TextEditor::highlightColourId, t.accentFill.withAlpha (0.35f));
     f.setColour (juce::TextEditor::highlightedTextColourId, t.text);
     f.setColour (juce::TextEditor::outlineColourId, t.focus);
     f.setColour (juce::TextEditor::focusedOutlineColourId, t.focus);
@@ -432,7 +432,7 @@ void RingKnob::paint (juce::Graphics& g)
     const auto position = juce::jlimit (0.0f, 1.0f, binding.position());
     const auto angle = start + position * (end - start);
     const auto active = hovering || isDragging();
-    const auto ink = accent != nullptr ? accent() : t.essText;
+    const auto ink = accent != nullptr ? accent() : t.accentText;
     const juce::PathStrokeType arcStroke (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
 
     juce::Path track;
@@ -457,7 +457,7 @@ void RingKnob::paint (juce::Graphics& g)
 
     if (! isEntryOpen())
     {
-        // The large knob reads short, in the band's ink (mock N); the small ones keep their unit where it fits.
+        // The large knob reads short, in the control's ink; the small ones keep their unit where it fits.
         const auto readout = readoutArea();
         g.setFont (fonts->mono (isLarge() ? (compact ? type::knobLarge - 1.5f : type::knobLarge)
                                           : (compact ? type::knobSmall - 1.0f : type::knobSmall)));
@@ -882,13 +882,13 @@ void ToolButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 
     if (! borderless)
     {
-        g.setColour (engagedCaution ? t.caution : engagedLatch ? t.essText : (highlighted && isEnabled()) ? t.zeroLine : t.line);
+        g.setColour (engagedCaution ? t.caution : engagedLatch ? t.accentText : (highlighted && isEnabled()) ? t.zeroLine : t.line);
         g.drawRoundedRectangle (area, corner, 1.0f);
     }
 
     const auto ink = ! isEnabled() ? t.faint
                    : engagedCaution ? t.caution
-                   : engagedLatch ? t.essText
+                   : engagedLatch ? t.accentText
                    : (on || highlighted) ? t.text
                    : t.secondary;
 
@@ -934,7 +934,7 @@ void MenuButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.setColour (highlighted ? t.zeroLine : t.line);
     g.drawRoundedRectangle (area, corner, 1.0f);
 
-    const auto ink = accented ? t.essText : (small && ! highlighted ? t.secondary : t.text);
+    const auto ink = accented ? t.accentText : (small && ! highlighted ? t.secondary : t.text);
     auto content = area.reduced (small ? 8.0f : 10.0f, 0.0f);
     draw::icon (g, Icon::caretDown, content.removeFromRight (10.0f).withSizeKeepingCentre (10.0f, 10.0f), ink);
     content.removeFromRight (4.0f);
@@ -958,7 +958,7 @@ void FilledButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
     const auto& t = theme::current();
     const auto area = getLocalBounds().toFloat().reduced (0.5f);
-    auto fill = t.essFill;
+    auto fill = t.accentFill;
 
     if (down)
         fill = fill.darker (0.12f);
@@ -972,7 +972,7 @@ void FilledButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
         // Listening: the part still to come is the fill at 45 %, where the label reads in text
         // (onAccent on it reads 3.09:1 in Dark, under 4.5:1); the part done is the fill with the label in onAccent.
         const auto done = area.withWidth (area.getWidth() * juce::jlimit (0.0f, 1.0f, progress)).toNearestInt();
-        g.setColour (fill.withMultipliedAlpha (theme::learnRemainderAlpha));
+        g.setColour (fill.withMultipliedAlpha (theme::progressRemainderAlpha));
         g.fillRoundedRectangle (area, draw::buttonCorner);
         g.setColour (t.text);
         g.drawText (text, area, juce::Justification::centred, false);
@@ -1012,7 +1012,7 @@ void Switch::paintButton (juce::Graphics& g, bool highlighted, bool)
 
     if (on)
     {
-        g.setColour (accent != nullptr ? accent() : t.essText);
+        g.setColour (accent != nullptr ? accent() : t.accentText);
         g.fillRoundedRectangle (track, 5.0f);
     }
     else
@@ -1043,7 +1043,7 @@ void SoloButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
     const auto& t = theme::current();
     const auto disc = getLocalBounds().toFloat().withSizeKeepingCentre (diameter, diameter);
-    const auto bandInk = ink != nullptr ? ink() : t.essText;
+    const auto bandInk = ink != nullptr ? ink() : t.accentText;
     const auto lit = getToggleState();
 
     // Lit: the band's ink with the letter knocked out in surface; dimmed, only its ring and letter.
@@ -1163,4 +1163,4 @@ void BandPill::paintButton (juce::Graphics& g, bool highlighted, bool)
         draw::focusRing (g, area, corner);
 }
 
-} // namespace halite::ui
+} // namespace myzel::workbench

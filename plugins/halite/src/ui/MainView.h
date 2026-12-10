@@ -1,8 +1,8 @@
 #pragma once
 
+#include "common/ui/workbench/DrawCache.h"
 #include "ui/DisplayModel.h"
 #include "ui/DisplayScales.h"
-#include "ui/DrawCache.h"
 #include "ui/HaliteController.h"
 
 #include <tuple>

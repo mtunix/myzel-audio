@@ -3,11 +3,11 @@
 #include "Programme.h"
 
 #include "common/testing/UiTestKit.h"
+#include "common/ui/workbench/UserSettings.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/DisplayScales.h"
 #include "ui/HaliteEditor.h"
 #include "ui/UiState.h"
-#include "ui/UserSettings.h"
 
 #include <map>
 #include <set>
@@ -362,10 +362,10 @@ void checkContrast()
 
     const auto& dark = ui::theme::tokens (ui::ThemeName::dark);
     const auto& light = ui::theme::tokens (ui::ThemeName::light);
-    check (dark.caution != dark.essFill && light.caution != light.essFill
-               && std::abs (dark.caution.getHue() - dark.essFill.getHue()) > 0.05f,
+    check (dark.caution != dark.accentFill && light.caution != light.accentFill
+               && std::abs (dark.caution.getHue() - dark.accentFill.getHue()) > 0.05f,
            "Bypass's caution colour is apart from the accent");
-    check (light.essText != light.essFill, "Light: the accent's text differs from its fill");
+    check (light.accentText != light.accentFill, "Light: the accent's text differs from its fill");
 }
 
 //==============================================================================

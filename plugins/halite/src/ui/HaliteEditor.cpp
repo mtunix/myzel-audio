@@ -1,7 +1,7 @@
 #include "ui/HaliteEditor.h"
 
+#include "common/ui/workbench/UserSettings.h"
 #include "plugin/PluginProcessor.h"
-#include "ui/UserSettings.h"
 
 namespace halite
 {
@@ -26,7 +26,7 @@ HaliteEditor::HaliteEditor (HaliteProcessor& p)
       processor (p),
       controller (std::make_unique<HaliteController> (p)),
       model (*controller),
-      header (*controller),
+      header (*controller, params::bypass),
       toolbar (*controller),
       mainView (*controller, model),
       spectrum (*controller, model),
@@ -37,6 +37,7 @@ HaliteEditor::HaliteEditor (HaliteProcessor& p)
       statusLine (*controller),
       vblank (this, [this] (double t) { animateFrame (t); })
 {
+    header.setLatencyText ([this] { return controller->latencyText(); });
     applyTheme();
     setLookAndFeel (&look);
     setOpaque (true);

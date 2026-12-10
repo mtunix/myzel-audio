@@ -2,13 +2,13 @@
 
 #include <juce_graphics/juce_graphics.h>
 
-namespace halite::ui::raster
+namespace myzel::workbench::raster
 {
 
 /**
     Column drawing straight into an opaque image's pixels, for the display's images: a scrolling
     waveform or a spectrum is a few vertical spans per pixel column, and drawing them through
-    Graphics costs many times more than the pixels themselves (src/ui/DESIGN.md, Rendering).
+    Graphics costs many times more than the pixels themselves (common/DESIGN.md, Workbench, Rendering).
     The image is RGB or opaque ARGB (`opaque::make` in DrawCache.h).
 */
 
@@ -77,4 +77,4 @@ inline void blendSpanFading (const juce::Image::BitmapData& bits, int x, float y
     });
 }
 
-} // namespace halite::ui::raster
+} // namespace myzel::workbench::raster

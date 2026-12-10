@@ -2,12 +2,13 @@
 
 Halite is the first plugin of the tools lane, and its face is the lane's **workbench**: a flat,
 software-style display that is the whole window, freely resizable, in a dark and a light theme
-(how it is used: `../../docs/MANUAL.md`). Everything is drawn in code in `src/ui`;
-the bundled assets are Inter and JetBrains Mono (`assets/fonts`, SIL OFL 1.1, `ATTRIBUTION.md`).
-Read `common/DESIGN.md` first: Halite borrows the shared `EditorController` (presets, A/B, undo,
-parameter access) and the snapshot tool's helpers (`common/testing`), and changes nothing in
-`common/`. The lane kit (`Widgets`, `Bindings`, `WorkbenchLook`, the dialog) moves to `common/` when
-the second tool needs it.
+(how it is used: `../../docs/MANUAL.md`). Everything is drawn in code. Read `common/DESIGN.md` first,
+its *Workbench* above all: Halite's editor is built on the lane's **workbench kit**
+(`common/ui/workbench`: the Navy tokens, type and fonts, widgets, bindings, header, status line, dialog,
+settings, the interaction and rendering rules), which was built here and moved to `common/` for Galena
+on 2026-12-10, pixel for pixel. This file records what is Halite's own: its accent, layout, parts,
+displays, help texts and UI state. Halite also uses the shared `EditorController` (presets, A/B, undo,
+parameter access, under the kit's `Controller`) and the snapshot tool's helpers (`common/testing`).
 
 The layout and hierarchy follow mock board **E · Combined** (1200 × 720); the style is **Navy** (PLAN.md,
 *UI restyle: Navy*: board S3 · Ink and the two final boards, one per theme), not pixel for pixel. M4 was
@@ -20,55 +21,38 @@ last pass of polish, performance and these docs (*Rendering*, *Performance*).
 
 ## Identity
 
-- **Canvas:** navy ink in Dark (`background` #0e121b), a cool paper in Light (#f3f4f8) with navy-ink text
-  (#141a2b); rails a step lighter (`surface`), fields, knob discs and buttons a step more (`raised`).
-  Navy-tinted hairlines (`line`), softer dividers inside a part (`lineSoft`). The tools lane's workbench
-  (PLAN.md, N2): each later tool keeps this canvas and brings its own accent.
+- **Canvas:** the workbench's Navy (common/DESIGN.md, *Workbench*, Tokens): navy ink in Dark, a cool paper
+  in Light. The tools lane's workbench (PLAN.md, N2): each later tool keeps this canvas and brings its own accent.
 - **One accent: Ess**, amber (Halite grows amber to orange from its iron): the Ess band's cut and handles,
   the threshold, event tags, the Learn button, focus. **Harsh** is the same accent, deeper: burnt orange.
-  A line, an arc, a handle or a read-out uses the accent's *ink* (`essText`, `harshText`); an area uses its
+  A line, an arc, a handle or a read-out uses the accent's *ink* (`accentText`, `harshText`); an area uses its
   *fill*. In Dark they are one amber; in Light the fill (#f2b44a) reads 1.7:1 on the paper, so an area of it
   carries navy text or an ink edge (`removedEdge`: the removed part, the hanging cut), and every mark is the dark
   amber ink #8f5600 (N7). The few fills left bare are areas read by eye, never marks (*Contrast*).
 - **The waveform in two tones:** the peak in `signal`, its RMS core in `signalCore` (brighter in Dark, darker
   in Light).
-- **Caution:** coral red (#ff7a6e dark, #b3261e light), only for Bypass engaged; never the accent.
-- **Flat:** no gradients, no bevels, no shadows except the dialog's card and the overlay sidebar's
-  edge. Corners 6 px on buttons, the preset field and segment wells, 4 px on a chosen segment, 5 px on fields;
-  band pills, event tags and value chips fully round (PLAN.md, *UI restyle: Navy*, *Shapes and controls*).
+- **Caution** and **flat**: the kit's; besides the dialog's card, only the overlay sidebar's edge has a shadow.
+  Band pills, event tags and value chips are fully round (PLAN.md, *UI restyle: Navy*, *Shapes and controls*).
 
 ## Tokens
 
-`Theme.h` (`Tokens`, `theme::tokens (ThemeName)`); drawing code takes every colour from here.
+`Theme.h`: Halite's `Tokens` are the kit's (common/DESIGN.md, *Workbench*, Tokens: every Navy value) with
+Halite's accent, which `brand()` in `Theme.cpp` supplies, and Harsh, which Halite's `Tokens` add. Drawing code
+takes every colour from `theme::current()`.
 
 | Token | Dark | Light | Used for |
 |---|---|---|---|
-| background | #0e121b | #f3f4f8 | the main view, the toolbar |
-| surface | #131927 | #fafbfd | header, control bar, Advanced row, dialog card |
-| raised | #1b2234 | #ffffff | fields, the preset field, menus, buttons, knob discs, unselected band pills |
-| line | #283047 | #d8dce6 | borders, knob tracks, dividers between parts |
-| lineSoft | #1a2030 | #e8ebf2 | dividers inside a part |
-| canvas | #0b0f17 | #eef0f5 | spectrum, status line, the ring around a spectrum handle |
-| panel | #111623 | #f7f8fb | meters, events sidebar |
-| text | #e8eaf0 | #141a2b | names, values, the knob's notch |
-| secondary | #99a1b4 | #525a6f | labels, axis read-outs, unselected segments, the Harsh switch's knob off |
-| faint | #586078 | #a2a9ba | inactive only: disabled buttons, a dimmed value arc, a segment that does nothing now, the "S" of a dimmed solo that is off; never the label of a control that can still be edited |
-| signal | #5c6684 | #7d87a3 | the waveform's peak, the histogram's bars under the threshold, an ess left alone in the Cloud |
-| signalCore | #8f97ad | #4f5872 | the waveform's RMS core, inside the peak |
-| signalFill | #1a2132 | #e3e7f0 | the spectrum's input fill |
-| signalLine | #8f97ad | #4f5872 | the spectrum's output line |
-| essFill / essText | #f0b44c / #f0b44c | #f2b44a / #8f5600 | the accent: areas (removed part, cut, chips, tags, Learn) / ink (lines, arcs, handles, dots, accent text) |
-| harshFill / harshText | #c06a2e / #de8240 | #d9783c / #7a3212 | the deeper accent, burnt orange |
+| accentFill / accentText | #f0b44c / #f0b44c | #f2b44a / #8f5600 | the accent, the Ess band: areas (removed part, cut, chips, tags, Learn) / ink (lines, arcs, handles, dots, accent text) |
+| harshFill / harshText | #c06a2e / #de8240 | #d9783c / #7a3212 | the deeper accent, burnt orange (Halite's own) |
 | removedEdge | transparent | #8f5600 | the Ess removed part's outer pixel and the hanging cut's lower outline (Timeline), the Removed legend swatch's rim, the header cube's outline |
-| caution | #ff7a6e | #b3261e | Bypass engaged (text and border; its tint is 14 % of it over surface) |
-| track / trackActive | #0b0f17 / #242c42 | #e6e9f0 / #ffffff | segment wells, tab wells, the Harsh switch off / the chosen segment, an "on" tool button (`track` in Light) |
-| hover | #1f2639 | #eceff5 | pressed buttons, highlighted menu items, a hovered row |
 | selectedTint | #2a2418 | #fdf3e1 | an amber wash: a selected band pill, the marked event row, freeze held |
-| grid / zeroLine | #161c2a / #343d57 | #e5e8ef / #c2c8d6 | display grids / the 0 dB line, a hovered knob track, the knob disc's rim, a hovered button's border |
-| onAccent | #0e121b | #141a2b | navy text on every accent fill (Learn, chips, tags) |
-| meterPeak / meterRms | #3a4462 / #8f97ad | #c9cfdd / #6b7491 | the meters' peak and RMS bars |
-| focus | #f0b44c | #8f5600 | keyboard focus rings |
-| overlay | black 60 % | #141a2b 30 % | behind a dialog |
+| focus | #f0b44c | #8f5600 | keyboard focus rings (the accent's ink) |
+
+Where Halite puts the Navy tokens beyond the kit's table: `surface` also the Advanced row; `canvas` the spectrum,
+the status line and the ring around a spectrum handle; `panel` the meters and the events sidebar; `secondary`
+also the Harsh switch's knob off; `faint` also the "S" of a dimmed solo that is off; `signal` the waveform's
+peak, the histogram's bars under the threshold and an ess left alone in the Cloud; `signalFill` and
+`signalLine` the spectrum's input fill and output line.
 
 ### Contrast
 
@@ -85,18 +69,15 @@ dimmed solo that is off, whose name the status line gives); a dimmed
 control that can still be edited keeps its label in `secondary`; the Harsh threshold chip, dimmed while Harsh is off,
 takes `text` (6.4:1 in Dark, where `onAccent` read 2.45:1; *Settled* 161). The accent's fill in Light (#f2b44a) reads
 1.7:1 on the background and 1.6:1 on the canvas, so no mark relies on it: lines, arcs, handles, dots, the Harsh switch
-and text use `essText` / `harshText`, and the Ess removed part and the hanging cut carry a `removedEdge` (*Display*,
+and text use `accentText` / `harshText`, and the Ess removed part and the hanging cut carry a `removedEdge` (*Display*,
 Parts). Areas left as bare fill are judged on the PNGs, not gated (PLAN.md, *UI restyle: Navy*, Risks): the Learn
 histogram's bars over the threshold, the spectrum's band tints, the selected ess's band, the Cloud's wash, and
 Harsh's removed part (2.6:1 at its 90 %, *Settled* 155).
 
 ## Type
 
-Inter (Regular, Medium, SemiBold, 4.1) for labels, JetBrains Mono (Regular, Medium, 2.304) for values,
-both bundled (`HaliteAssets`). Sizes are logical px (`type::` in `Theme.h`): JUCE multiplies them by the
-host's display scale, and resizing the window never does. Wordmark 14 SemiBold; preset 12.5; buttons
-11.5; tabs, segments, fields, status 11; labels and legend 10.5; part titles 10 in tracked capitals;
-axes 9.5 mono; meters 8; knob values 13 / 11 mono (11.5 / 10 on compact knobs); totals 17 mono.
+The kit's (common/DESIGN.md, *Workbench*, Type): Inter and JetBrains Mono, bundled with the kit
+(`common/ui/workbench/assets/fonts`, SIL OFL 1.1, `ATTRIBUTION.md`), sizes in `type::`.
 
 ## Layout
 
@@ -150,24 +131,21 @@ else when the toolbar is narrow.
 Free resizing from **720 × 420** to 3840 × 2400, no fixed aspect (a corner resizer for hosts that do not
 resize). ⚙ › Window size: **S** 960 × 576, **M** 1200 × 720 (the default), **L** 1440 × 864, **XL**
 1680 × 1008, ticked when the window is exactly that size. The last size, chosen or dragged, is the user's
-(`UserSettings`, saved 0.6 s after resizing settles) and opens every new editor; it is never in the
+(the kit's `UserSettings`, saved 0.6 s after resizing settles) and opens every new editor; it is never in the
 session.
 
 ## Parts
 
-- **Header** (`Header`): the cube filled with `essFill`, its inner edges cut in `background` and its outline in
-  `removedEdge` (Light only), "Halite" SemiBold, the version in mono (hidden under
-  900 px). The preset field (raised, 28 px) is centred on the window where it fits, otherwise between the
-  wordmark and the buttons, 260–380 px wide: ‹ · *Category /* Name · a 5 px dot in the accent's ink when modified · ›.
-  Clicking the name opens the preset menu (categories as sections, the current one ticked; Save for a
-  changed user preset, Save as…, Rename…, Delete…). On the right, from the edge in: ⚙, Bypass, the latency
-  read-out (borderless mono, `10.7 ms` or `Live`; a click opens the latency choice), redo, undo (greyed
-  with nothing to do), A/B (a right-click on it offers *Copy A to B*, or *B to A* with B active, and the
-  status line confirms it; the slots are UI state as in the family's header, so a copy is no undo step).
+- **Header** (the kit's `Header`; its parts and order are common/DESIGN.md, *Workbench*): "Halite" and its
+  version, and the latency read-out Halite gives it (`HaliteController::latencyText`: `10.7 ms` or `Live`;
+  a click opens the latency choice). Clicking the preset name opens the preset menu (categories as
+  sections, the current one ticked; Save for a changed user preset, Save as…, Rename…, Delete…). A
+  right-click on A/B offers *Copy A to B*, or *B to A* with B active, and the status line confirms it; the
+  slots are UI state as in the family's header, so a copy is no undo step.
 - **Display toolbar** (`DisplayToolbar`): Timeline | Cloud tabs (`displayView`), the legend (Output,
   Removed, Sibilance, Harsh; in Cloud its sentence, with the before and after marks drawn as the plot's dots), zoom (`6 s ▾`: 2, 4, 6, 8, 10 s; Cloud 10, 20,
   30, 45, 60 s), freeze (not stored: every editor opens live; held, it takes the accent, a `selectedTint`
-  fill with an `essText` border, and shows a play mark, since the plain "on" fill is 1.1:1 on Light's
+  fill with an `accentText` border, and shows a play mark, since the plain "on" fill is 1.1:1 on Light's
   toolbar), the sidebar toggle at the right end, lit while the sidebar shows (its state is the sidebar itself).
 - **Main view, spectrum, meters** (`MainView`, `SpectrumView`, `MeterStrip`): *Display* below.
 - **Events sidebar** (`DisplayParts`): totals, the event list and the Learn histogram (*Events sidebar*
@@ -178,48 +156,43 @@ session.
   and the band's controls follow `selectedBand`.
 - **Advanced row** (`AdvancedRow`): Ess speed, Look-ahead, Stereo, Key, Key HPF, Output, flowing left to
   right.
-- **Status line** (`StatusLine`): on the left the name (SemiBold, `text`) and one sentence (`secondary`) of
-  the control under the pointer, else the one in keyboard focus, else a short message for 3 s (what Learn
-  set, a preset saved); on the right the mode summary in mono: Detection · Shape · Stereo · `look-ahead
+- **Status line** (the kit's `StatusLine`): on the left the name and sentence of the control under the
+  pointer or in focus, else a short message for 3 s (what Learn set, a preset saved); on the right
+  `HaliteController::modeSummary` in mono: Detection · Shape · Stereo · `look-ahead
   5 ms` (`Live, no look-ahead` in Live; `Split (Spectral needs Normal latency)` when Live runs Split for a
   chosen Spectral; `· side-chain key` with an external key). The help texts are in `Help.cpp`: what the control does to
   the sound, then which way to turn it or what each choice suits, and how to act on it (PLAN.md 166).
-- **Dialog** (`Dialog`, in `StatusLine.h`): a card over a dim (save, rename, delete, replace, help),
-  360 px wide (less in a narrow window), as tall as its message needs (a `TextLayout` of the card's width,
-  never taller than the window less 32 px); Return confirms, Escape or a click beside it cancels.
+- **Dialog** (the kit's `Dialog`): save, rename, delete, replace, help.
 
 ## Controls and interaction rules
 
+The kit's controls and rules (common/DESIGN.md, *Workbench*, Controls and interaction rules): the disc knob
+(*Settled* 150–151), the typed field, the segmented well, the tool button (*Settled* 152), the menu button,
+the filled button and the switch. Halite's ink: the selected band's (`accentText` for Ess, `harshText` for
+Harsh) on its knobs, switch and solo; the large knob's read-out in it. Halite's uses: a faint segment is
+Spectral in Live; the latched tool button is freeze; Listen's menu button is accented when it is not Output;
+the filled button is Learn, "Listening" over its progress (`onAccent` reads 3.09:1 over the fill at 45 % in
+Dark, so the part still to come takes `text`). Two controls are Halite's own:
+
 | Control | Looks | Mouse | Keyboard |
 |---|---|---|---|
-| **Disc knob** (`RingKnob`, *Settled* 150–151) | a 2 px 270° track in `line` (`zeroLine` under the pointer), the value arc over it in the band's ink; inside, a disc in `raised` with a 1 px `zeroLine` rim (the band's ink while dragged) and a 2 px notch in `text` from 30 % of its radius to its edge; under the disc the read-out in mono (the large knob short, in the band's ink; the small ones with their unit where it fits, in `text`), the label under that. Ring 76 / 56 px (compact 60 / 46), the knob 100 / 80 px tall (81 / 67); typed entry opens over the read-out, centred like it | drag up or right (240 px is the whole travel; Shift a fifth); wheel one step a notch (Shift a fifth); **double-click resets**; Alt, Ctrl or Cmd-click types a value; right-click: Type a value…, Reset to default | arrows step (Shift a fifth), Page Up / Down ten steps, Home / End the ends, Delete or Backspace the default, Return or a digit opens typed entry |
-| **Typed field** (`ValueField`) | label left, the value right-aligned in a raised box (5 px corners); dimmed, the value turns `secondary` and the label stays as it is | as the knob, but **double-click opens typed entry** | as the knob |
-| **Segmented** (`Segmented`) | a `track` well, no outline, with the chosen segment in `trackActive` (4 px corners inside 2 px of well), its text `text`, the rest `secondary`; a segment that does nothing now (Spectral in Live) is faint, and if chosen its text is secondary | click; a right-click opens its menu where it has one (A/B) and chooses nothing | Left / Right move the choice; each segment is a button for Tab |
 | **Band pill** (`BandPill`) | fully round, `raised`, a hollow dot in the band's ink; selected: `selectedTint`, a 1 px border, SemiBold text and a filled dot in the band's ink (*Settled* 153); from the left: dot, name, Harsh's switch, the solo in the pill's round end. Two sizes: the bar's (30 px, 12 px edge, 7 px dot, name at 11.5) and the spectrum's chip (22 px, 8 px edge, 6 px dot, name at 10.5) | click selects the band | Space / Return |
 | **Solo** (`SoloButton`, the "S" in each band pill and chip) | a 16 px disc centred in the pill's round end (a 22 × 22 px hit area): off, a `track` well with a `line` rim (`zeroLine` under the pointer) and "S" in `secondary` (`text` under the pointer), SemiBold 10; lit, the band's ink with the "S" in `surface`. Dimmed while its band is off (Harsh's), a step quieter: off, a `lineSoft` rim and "S" in `faint` (`line` and `secondary` under the pointer); lit, the well with a rim and "S" in the band's ink | click sets Listen to the band's trigger, or back to Output when it already is; it lights whenever Listen is that trigger (the menu, automation); it never selects the band | Return; an accessible toggle (press and toggle click it) |
-| **Switch** (`Switch`) | 18 × 10; off: a `track` well with a `line` rim and a `secondary` knob; on: the band's ink with a `surface` knob | click toggles | Space / Return |
-| **Tool button** (`ToolButton`) | bordered and `raised` (*Settled* 152), icon or word; "on" in `trackActive` (`track` in Light, where `trackActive` is the raised white); a latched one (freeze) on: the accent's border and ink on `selectedTint`, and its own icon; Bypass engaged in caution | click | Space / Return |
-| **Menu button** (`MenuButton`) | bordered and `raised`, text and a caret; Listen's text turns to the accent when it is not Output | click opens the menu | Space / Return |
-| **Filled button** (`FilledButton`) | the bar's only accent fill (Learn); while listening, "Listening" over a progress fill: `onAccent` over the part done, `text` over the part still to come (the fill at 45 %, where `onAccent` reads 3.09:1 in Dark) | click | Space / Return |
 
-- **Steps** (`Bindings.cpp`): thresholds 0.5 dB, Range 0.5 dB (Harsh 0.25), Vowel Guard 1 %, Detect and Harsh
+Both are in the kit's `Widgets` with the rest; their look is written here, where they are used.
+
+- **Steps** (`HaliteController::step`): thresholds 0.5 dB, Range 0.5 dB (Harsh 0.25), Vowel Guard 1 %, Detect and Harsh
   Freq a twelfth of an octave, Harsh Width 0.05 oct, Look-ahead 0.1 ms, Output 0.1 dB, the rest a
   fortieth of the travel.
-- **Gestures and undo:** a drag is one host gesture and one undo step from mouse-down to mouse-up, and
-  starts only after 3 px (a click is no edit). A burst of wheel or arrow steps is one gesture and one undo
-  step until 400 ms pass without one; any other edit inside it (Home, End, Delete, typed entry, a click, the
-  accessibility interface) closes the burst first, so it is a step of its own and the arrows after it still
-  count. A part closed mid-drag (the editor shut with the button held) ends the drag's gesture, or the host
-  and the undo recorder would hold the parameter as touched for good. Typed entry, a reset, a segment, a
-  switch: one step each. Bypass and
-  Listen (its menu and the solos) are host gestures but no undo steps (monitoring, not sound). UI state never is.
+- **Gestures and undo:** the kit's. A part closed mid-drag (the editor shut with the button held) ends the
+  drag's gesture, or the host and the undo recorder would hold the parameter as touched for good. Bypass and
+  Listen (its menu and the solos) are host gestures but no undo steps (monitoring, not sound).
 - **Threshold follows Detection:** the band's Threshold edits `threshold` / `harshThreshold` in Voice and
   `thresholdAbs` / `harshThresholdAbs` in Allround (the value in dBFS); a gesture stays on the parameter it
   began on.
-- **Speed is one control** for two parameters (`SpeedBinding`): the first eighth of the travel is Auto,
-  the rest the fixed release on its own log scale. Turning up from Auto with the wheel or keys goes to
-  the release as it was left; a drag runs through from the shortest. Typed `auto` or a time (`40 ms`).
-  Default Auto. Ess speed is a field in the Advanced row, Harsh speed a knob (mock E).
+- **Speed is one control** for two parameters (the kit's `SpeedBinding`: `speedAuto` and `release`, or
+  Harsh's), Auto by default, typed `auto` or a time (`40 ms`). Ess speed is a field in the Advanced row,
+  Harsh speed a knob (mock E).
 - **Dimmed, still editable:** Vowel Guard in Allround (it is Voice's), the Harsh band's controls and its solo while
   Harsh is off, Look-ahead in Live, Spectral's segment in Live. A dimmed solo sits a step quieter, as Spectral's segment
   in Live: off, its rim in `lineSoft` and its "S" in `faint` (`line` and `secondary` under the pointer); lit, it goes
@@ -233,13 +206,11 @@ session.
 
 ## Settings (the user's, never the session's)
 
-`UserSettings`: in the family's settings file, `userApplicationDataDirectory/Myzel Audio/Halite/Halite.settings`
-(`viewPreference::getSettingsFile`, which the snapshot tool's scratch session redirects), keys `theme`
-(`dark`, `light`, `system`) and `windowWidth`, `windowHeight`. Re-read on every use, so open instances
-agree; a theme change in one editor restyles every open Halite editor (`ThemeEvents`). ⚙ › Theme ›
-System follows `juce::Desktop::isDarkModeActive()` (macOS, Windows, and Linux desktops that publish it
-through XSettings) and its change notifications; where JUCE reads nothing it is Light, since JUCE then
-reports no dark mode. Frozen keys: never rename them.
+The kit's `UserSettings` (common/DESIGN.md, *Workbench*): `userApplicationDataDirectory/Myzel
+Audio/Halite/Halite.settings`, keys `theme` (`dark`, `light`, `system`) and `windowWidth`, `windowHeight`.
+A theme change in one editor restyles every open Halite editor (`ThemeEvents`). ⚙ › Theme › System follows
+`juce::Desktop::isDarkModeActive()` (macOS, Windows, and Linux desktops that publish it through XSettings) and
+its change notifications. Frozen keys: never rename them.
 
 ## UI state keys
 
@@ -270,8 +241,8 @@ Tab order runs header (left to right), toolbar, the spectrum's chips (Ess's, the
 solo; titled "Spectrum: Ess band", "Spectrum: Ess solo", "Spectrum: Harsh on" apart from the pills), events sidebar (totals, list, histogram), Advanced row, control
 bar (left to right, by explicit order: the default would run top to bottom across the bar's columns; each pill's
 switch and solo follow it).
-Focus rings (`focus`, 1.5 px) show only for keyboard focus: a click never takes focus. Every focusable
-control carries its help as its accessible description; a segment carries its group's. The event list is
+Focus rings are the kit's (keyboard focus only). Every focusable control carries its help as its accessible
+description; a segment carries its group's. The event list is
 an accessible list whose value reads the marked row ("1:12.34, peak −9.8 dB, cut 7.2 dB"); the histogram
 reads as text and its press dismisses a Learn result; the totals are a button, so a screen reader says they act, whose
 value reads them (saying "since the reset" after one) and whose press resets the sidebar.
@@ -280,11 +251,10 @@ value reads them (saying "since the reset" after one) and whose press resets the
 
 The frame clock (`VBlankAttachment`) calls `animateFrame`: the display model reads the feed, then each
 part compares what it shows with what it last drew and repaints only on a change, and only the area that
-changed where it can tell (*Display*, Rendering); nothing repaints the whole window per frame. **Every `update()` the frame clock calls compares before it repaints**, the kit's
-setters included (`setText`, `setOn`, `setDimmed`, `Segmented::update` with its dimmed segments): a
-component with no window drops a repaint for free, so only a real window shows one asked for every frame
-(the polish pass found the segments and the Harsh switch doing that: 5.3 % of a core with no audio at all,
-now 1.5–1.6 %, of which JUCE's own window and clock are 0.9 %). A full repaint of the editor (the snapshot tool,
+changed where it can tell (*Display*, Rendering); nothing repaints the whole window per frame. Every
+`update()` the frame clock calls compares before it repaints (the kit's rule, common/DESIGN.md, *Workbench*,
+Rendering: the polish pass found the segments and the Harsh switch repainting every frame, 5.3 % of a core
+with no audio at all, now 1.5–1.6 %, of which JUCE's own window and clock are 0.9 %). A full repaint of the editor (the snapshot tool,
 1200 × 720, Release, Linux, software renderer) takes about 1.8 ms warm at 1×, 3.0 ms at 2× (after the M4 review). The display's
 own rules are in *Display*, Rendering; what it all costs is in *Performance*.
 
@@ -348,12 +318,12 @@ nothing per frame.
 
 ### Parts
 
-- **Timeline** (`TimelineView`, the default view): per column, the Ess cut hanging from the top (essFill
+- **Timeline** (`TimelineView`, the default view): per column, the Ess cut hanging from the top (accentFill
   85 %; in Light its lower outline 1 px of `removedEdge` where it is that deep, joined to the column before: *Settled*
   158), the output's peak in `signal` around its RMS core in `signalCore` (the column's largest record RMS,
   `outputRms`; none where the peak's half-height is under 4 px, where the two tones would merge), the input's
   peak behind them (the removed part shows around the output) in the
-  colour of the band that took more in that column, essFill 90 % or harshFill 90 % (a
+  colour of the band that took more in that column, accentFill 90 % or harshFill 90 % (a
   vowel only Harsh cut must not read as the Ess band's work; the legend's Harsh swatch is the same fill). The Ess
   removed part takes a 1 px `removedEdge` where it is at least that thick, joined to the column before inside a run
   so a steep flank stays outlined (Light only, where the fill reads 1.7:1; Dark's edge is transparent; Harsh's
@@ -364,7 +334,7 @@ nothing per frame.
   Learn's −24 dB ess floor), and where S rises from or falls under the floor it runs down into the fade
   rather than ending in a bare stroke; S under the axis is not drawn, so the line shows only what a
   threshold can reach. Over it: the top line, a light
-  band over the selected event, the threshold lines, a tag on every ess with its cut (a round chip: essFill, onAccent,
+  band over the selected event, the threshold lines, a tag on every ess with its cut (a round chip: accentFill, onAccent,
   mono Medium 10), the time axis (seconds before now; frozen, how far the picture lies behind live). A tag that would
   overlap the one before it or a chip is left out; a plot under 56 px shows the cut alone. Clicking a tag
   selects its event; clicking elsewhere clears it.
@@ -374,15 +344,15 @@ nothing per frame.
   after 3 px; Shift a fifth), double-click the line or its chip to type; grabbing a line selects its band;
   the edit goes to the threshold Detection picks. Hover: the status line explains it.
 - **Cloud** (`CloudView`): each ess candidate of the zoom window at its peak S; one cut by 0.5 dB or more
-  (the event rule's start level) has a hollow dot at its S (essText 60 %), a 2 px stem (essText 45 %) and a
-  filled dot where Halite left it, S less the cut (essText: a mark, so the ink, N7); one left alone is a small dot in `signal` (*Settled* 159). A
-  wash over the Ess threshold (essFill 8 % → 2 %) shows what would be cut now: the dots keep what happened
+  (the event rule's start level) has a hollow dot at its S (accentText 60 %), a 2 px stem (accentText 45 %) and a
+  filled dot where Halite left it, S less the cut (accentText: a mark, so the ink, N7); one left alone is a small dot in `signal` (*Settled* 159). A
+  wash over the Ess threshold (accentFill 8 % → 2 %) shows what would be cut now: the dots keep what happened
   when they were cut. Clicking a dot marks its ess, caught or left alone.
 - **Spectrum** (`SpectrumView`): the static layer (grid, the bands' tints and edges, axes) cached; a tint is the
   band's fill at 11 % selected, 5 % not (Harsh 16 / 6 %), 1.3 times that in Light (*Settled* 160); per
   update the input fill (`signalFill`), the output line (`signalLine`, 1.1 px), in Spectral the target over
   the Ess band (`text` 70 %, dashed: a reference, not a signal), the 0 dB line, Harsh's curve (harshText,
-  2 px) and Ess's (essText, 2 px, over a 20 % essFill area), Ess's handles (5 px discs in its ink
+  2 px) and Ess's (accentText, 2 px, over a 20 % accentFill area), Ess's handles (5 px discs in its ink
   inside a 2 px ring of `canvas` that parts them from the band's tint and the curve; filled while Ess is selected,
   hollow otherwise, 1.5 px larger under the pointer or while dragged) and the band titles with the cut they take
   now. Ess: a handle on each edge (Detect Low and High; the lower handle edits whichever is lower). Harsh:
@@ -399,13 +369,13 @@ nothing per frame.
   the only way to turn it on from the spectrum. They stay in every spectrum height.
 - **Meters** (`MeterStrip`, 48 px): In at x 4 and Out at 16 (8 px tracks), Cut at 31 (13 px: Ess and Harsh
   6 px each). In and Out over 0 … −60 dBFS: the peak bar (`meterPeak`), the RMS bar (`meterRms`) over it,
-  the hold as a 2 px line (`text`). Cut hangs from the top over Range's 24 dB (essText, harshText), its hold
+  the hold as a 2 px line (`text`). Cut hangs from the top over Range's 24 dB (accentText, harshText), its hold
   a line at 70 %. Under the labels the Ess cut now, updated ten times a second. Repainted at most 30 times
   a second; a click on a meter resets its hold.
 
 ### Rendering
 
-- **Opaque images** (`opaque` in `DrawCache.h`): the large cached images (the Timeline's ring and axis, the
+- **Opaque images** (the kit's `opaque`, `DrawCache.h`): the large cached images (the Timeline's ring and axis, the
   Cloud's image and axes, the spectrum's static layer, the meters') are opaque ARGB at whole display scales and
   drawn with the source blend mode, a row copy into JUCE's ARGB window image (a quarter of the cycles of an RGB
   image converted pixel by pixel); at a fractional scale they are RGB and blended, since a part's edge pixels
@@ -417,7 +387,7 @@ nothing per frame.
 - **Timeline:** an opaque ring image of the plot at the display's physical scale, background and grid
   included. Column c lives at c mod width, so scrolling moves no pixels; each column is whole in itself
   (ground, grid, data: the waveform's peak above and below its core, then the core, so only the core's two edge
-pixels blend twice), drawn straight into the pixels (`Raster.h`, for RGB and opaque ARGB), so a scroll draws
+pixels blend twice), drawn straight into the pixels (the kit's `Raster.h`, for RGB and opaque ARGB), so a scroll draws
   the new columns and the few under the static grid lines, and the ring is blitted in two pieces. A frame that
   only scrolled repaints the plot alone (the data, the tags and the selection lie in it; the time axis stays).
   The self-test checks that a scrolled image equals a full redraw pixel for pixel, and that a Timeline repainted
@@ -452,7 +422,7 @@ The sidebar (`EventsSidebar` in `DisplayParts`, 260 px, docked from 1000 px or a
 
 | Part | Height | Shows |
 |---|---|---|
-| **Totals** (`EventTotals`) | 60; 78 with Harsh on | esses caught in the last 60 s or since a reset (the events), their average cut and the largest (in `essText`), mono 17 over captions; an em dash with nothing to average. While Harsh is on, a Harsh line under them (*Harsh line* below). A click resets the sidebar (*Reset* below) |
+| **Totals** (`EventTotals`) | 60; 78 with Harsh on | esses caught in the last 60 s or since a reset (the events), their average cut and the largest (in `accentText`), mono 17 over captions; an em dash with nothing to average. While Harsh is on, a Harsh line under them (*Harsh line* below). A click resets the sidebar (*Reset* below) |
 | list header | 25 | TIME, PEAK, CUT in tracked capitals (axis size) |
 | **Event list** (`EventList`) | the rest | rows of 24 px, newest at the bottom |
 | **Learn histogram** (`LearnHistogram`) | 104 (down to 56) | header, 24 bars, the threshold, axis labels |
@@ -463,7 +433,7 @@ under 80 px (the minimum window's overlay is 194 px tall: totals, header, two ro
 - **Rows** (`DisplayModel::rows`): every ess of the last 60 s, at most 256: the events (time as the chain
   stamped it) and the ess candidates by Learn's rule that no event overlaps (time from the feed's transport
   log, stamped the same way). Time `m:ss.cc` in `text` while the host played, else `~m:ss.cc` in `secondary`;
-  peak S (`+9.4` over the voice, or dBFS in Allround) in `text`; the cut `−3.4` in `essText`, or an em dash in
+  peak S (`+9.4` over the voice, or dBFS in Allround) in `text`; the cut `−3.4` in `accentText`, or an em dash in
   `secondary` for an ess left alone. Mono 10.5, columns as the header, a `lineSoft` rule under each. The marked
   row (the one the mark overlaps) on `selectedTint`, a hovered one on `hover`. Empty: "No esses in the last
   minute" ("No esses since the reset" after one). More rows than fit: a 3 px bar in `line` at the right edge shows where the view lies.
@@ -475,11 +445,11 @@ under 80 px (the minimum window's overlay is 194 px tall: totals, header, two ro
   list under the pointer or in focus.
 - **Learn histogram:** Learn's live histogram (the last 60 s of candidates, the audio thread's), or its
   capture while it listens and after; 24 bars over Voice −24 … +24 dB or Allround −60 … 0 dBFS (the capture's
-  Detection), a bar whose centre lies over the threshold in `essFill`, the rest in `signal`, scaled to the
-  tallest bar but to five esses at least; the threshold now as a 2 px `essText` line, held at the edge when
+  Detection), a bar whose centre lies over the threshold in `accentFill`, the rest in `signal`, scaled to the
+  tallest bar but to five esses at least; the threshold now as a 2 px `accentText` line, held at the edge when
   it lies beyond the axis; labels at both ends and the middle in mono 8. Header: LEARN in `secondary` and
-  "median +8.5 dB" (an em dash with no esses); listening, LISTENING in `essText`, "4 s left · 5 esses" and a
-  2 px `essText` progress line along the baseline; LEARNED in `essText` with the capture's median; *too few
+  "median +8.5 dB" (an em dash with no esses); listening, LISTENING in `accentText`, "4 s left · 5 esses" and a
+  2 px `accentText` progress line along the baseline; LEARNED in `accentText` with the capture's median; *too few
   esses* with "Only 2 esses in 8 s" (or "No esses in 8 s") and "Threshold stays" (", Harsh threshold set"
   when it moved) over the bars, in the status line's words too ("No esses in 8 s: Threshold stays"). The
   threshold line is knocked out of the bars by a pixel of `panel` on each side: in Dark the line and the
@@ -547,7 +517,7 @@ Profiled in the real window (callgrind over the message loop; per-part cycle cou
 
 ### What changed
 
-- **Opaque ARGB images, copied** (`opaque` in `DrawCache.h`): the Timeline's ring and axis, the Cloud's image and
+- **Opaque ARGB images, copied** (the kit's `opaque`, `DrawCache.h`): the Timeline's ring and axis, the Cloud's image and
   axes, the spectrum's static layer and the meters' are opaque ARGB at whole scales and drawn with the source
   blend mode, a row copy, in JUCE's software renderer (*Display*, Rendering). At a fractional scale a part's edge
   pixels are partly its neighbour's and a copy would leave them half transparent, so there they stay RGB and are
@@ -690,18 +660,16 @@ the wrapped bar, Harsh, the Advanced row, Spectral, both Cloud bands, Learn list
 | File | Role |
 |---|---|
 | `HaliteEditor` | the editor: layout, reflow, frame clock, menus, dialogs, theme and size settings, shortcuts, `HelpHost` |
-| `HaliteController` | parameter access and gestures, modes, UI state, the status line's help and messages |
-| `Theme` | tokens, themes, contrast pairs, fonts, type sizes; the shared kit's palette for what Halite links |
-| `UserSettings` | theme and window size in the settings file |
+| `HaliteController` | the kit's `Controller` with Halite's help texts and steps, modes, solos, latency, mode summary, UI state |
+| `Theme` | `brand()` (name, version, the amber accent), Halite's tokens (Harsh), its contrast pairs |
 | `UiState.h` | the frozen UI state keys |
 | `Help` | every control's name and sentence |
-| `Widgets` | the kit: `ValueControl`, `RingKnob`, `ValueField`, `Segmented`, `ToolButton`, `MenuButton`, `FilledButton`, `Switch`, `BandPill`, icons |
-| `Bindings` | a parameter (or Speed's two) as a knob's or field's value |
-| `Header`, `DisplayToolbar`, `ControlBar` (and `AdvancedRow`), `StatusLine` (and `Dialog`) | the parts |
+| `DisplayToolbar`, `ControlBar` (and `AdvancedRow`) | the parts |
 | `DisplayModel` | the display's one reader of the feed: history mirror, events, ess candidates, cut, meters, spectrum, freeze |
 | `DisplayScales` | the display's mappings and hit-testing, apart from any component (`tests/DisplayTests.cpp`) |
 | `MainView` (`TimelineView.cpp`, `CloudView.cpp`) | the main view: Timeline, Cloud, their threshold lines |
 | `SpectrumView`, `MeterStrip` | the spectrum, the meters |
 | `DisplayParts` | the events sidebar: `EventTotals`, `EventList`, `LearnHistogram` |
-| `DrawCache`, `Raster.h` | cached chips and dashed lines, the opaque images (`opaque`); column drawing into image pixels |
-| `WorkbenchLook` | popup menus, text fields, the corner resizer |
+
+From the workbench kit (`common/ui/workbench`, common/DESIGN.md, *Workbench*): `Widgets`, `Bindings`, `Header`,
+`StatusLine`, `Dialog`, `WorkbenchLook`, `UserSettings`, `DrawCache` (with `opaque`), `Raster.h`, the fonts.

@@ -19,7 +19,7 @@ namespace
         switch (i)
         {
             case 0:  return t.signal;
-            case 1:  return t.essFill;
+            case 1:  return t.accentFill;
             case 2:  return t.text;
             default: return t.harshFill;
         }
@@ -148,12 +148,12 @@ void DisplayToolbar::paint (juce::Graphics& g)
 
             if (i == 0)
             {
-                g.setColour (t.essText.withAlpha (0.6f));
+                g.setColour (t.accentText.withAlpha (0.6f));
                 g.drawEllipse (juce::Rectangle<float> (x + 0.75f, cy - 3.75f, 7.5f, 7.5f), 1.5f);
             }
             else if (i == 1)
             {
-                g.setColour (t.essText);
+                g.setColour (t.accentText);
                 g.fillEllipse (juce::Rectangle<float> (x + 0.5f, cy - 4.0f, 8.0f, 8.0f));
             }
             x += cloudMark;

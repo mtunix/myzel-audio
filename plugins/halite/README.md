@@ -269,7 +269,8 @@ Airwindows, ZamDynamicEQ, ZL Equalizer) were read, never copied.
 
 AGPLv3. See [LICENSE](../../LICENSE). Built with [JUCE](https://juce.com) under its AGPLv3 option.
 The editor's typefaces, Inter and JetBrains Mono, are under the SIL Open Font License 1.1
-(`src/ui/assets/fonts/OFL.txt`; versions, sources and checksums in `src/ui/assets/fonts/ATTRIBUTION.md`).
+(`common/ui/workbench/assets/fonts/OFL.txt` at the repository root, the workbench kit's; versions, sources
+and checksums in `ATTRIBUTION.md` beside it).
 The committed test excerpts and golden renders are CC BY 4.0 adaptations of VCTK and VocalSet
 (`tests/corpus/ATTRIBUTION.md`, `tests/golden/ATTRIBUTION.md`); nothing from them is shipped in a
 plugin.

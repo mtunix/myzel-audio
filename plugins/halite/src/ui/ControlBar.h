@@ -1,6 +1,7 @@
 #pragma once
 
-#include "ui/Bindings.h"
+#include "common/ui/workbench/Bindings.h"
+#include "ui/HaliteController.h"
 
 namespace halite::ui
 {

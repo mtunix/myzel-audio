@@ -74,6 +74,10 @@ public:
     OversamplingState& getOversampling() noexcept { return oversampling; }
     const OversamplingState& getOversampling() const noexcept { return oversampling; }
 
+    /** The signal path: its status, the scope feed, the safety clip's probe (the editor, tests, GalenaMeasure). */
+    dsp::GalenaChain& getChain() noexcept { return chain; }
+    const dsp::GalenaChain& getChain() const noexcept { return chain; }
+
     /** The current chain settings as the audio thread reads them (tests, tools). */
     dsp::ChainSettings readSettings() const noexcept;
 

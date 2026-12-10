@@ -1,0 +1,5 @@
+file	category	source	archive	member	sha256	start	length	channels
+albumdb-extraordinary-overheads	overheads	AlbumDB	albumdb-raw	stems_raw/01 Extraordinary/drums_overheads.wav	5549f83c99e94d805a5dab03523ad053b6fa7f054539a1ddbd7914195df8752a	52.300	5.000	1,2
+albumdb-extraordinary-bass	bass	AlbumDB	albumdb-raw	stems_raw/01 Extraordinary/bass.wav	2246a90fc7c8895af939a50ec5220746f58d5aab1bdb030d3c66dfaabe19e644	52.300	5.000	1
+albumdb-extraordinary-vocal	vocal	AlbumDB	albumdb-raw	stems_raw/01 Extraordinary/vox_lead.wav	81d0b79c954da5c5c6bc487b150e9bf49defe7c17adb7b9a0b08eaadba126420	52.300	5.000	1
+albumdb-it-aint-easy-mix	mix-open	AlbumDB	albumdb-masters	masters_stereo/10 - It Ain't Easy (To Mend A Heart).wav	0ce6e0c5bb0ccb11390567a56977b784aa16aec718a35864bb239d4b164b96e7	30.000	5.000	1,2

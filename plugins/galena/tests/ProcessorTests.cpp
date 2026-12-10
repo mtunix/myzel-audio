@@ -16,9 +16,8 @@ using namespace galena::testing;
 using Catch::Matchers::WithinAbs;
 using Set = juce::AudioChannelSet;
 
-// M0's chain is the input through Output and Bypass (PLAN.md, Milestones): the identity tests below
-// hold until M1 adds the clip and the oversampling, which change what idle means (PLAN.md, The
-// lane, applied).
+// Idle is the input delayed by the latency (PLAN.md, The lane, applied): bit for bit at Live Off with
+// nothing over the knee, so these tests run there; ChainTests covers the oversampled chain.
 
 namespace
 {
@@ -39,6 +38,26 @@ namespace
         for (int i = 1; i < out.getNumSamples(); ++i)
             largest = std::max (largest, std::abs (out.getSample (channel, i) - out.getSample (channel, i - 1)));
         return largest;
+    }
+
+    /** Whether out[i] is in[i − delay] bit for bit from sample delay on. */
+    bool delayedBy (const juce::AudioBuffer<float>& out, const juce::AudioBuffer<float>& in, int delay, float gain = 1.0f)
+    {
+        for (int ch = 0; ch < in.getNumChannels(); ++ch)
+            for (int i = delay; i < in.getNumSamples(); ++i)
+            {
+                const auto expected = juce::exactlyEqual (gain, 1.0f) ? in.getSample (ch, i - delay) : in.getSample (ch, i - delay) * gain;
+                if (std::memcmp (&expected, out.getReadPointer (ch, i), sizeof (float)) != 0)
+                    return false;
+            }
+        return true;
+    }
+
+    /** Live Off and Hard: the curve is linear up to the Ceiling, so idle is exact. */
+    void exactIdle (GalenaProcessor& p)
+    {
+        setParam (p, params::mode, 0.0f);
+        p.getOversampling().setLive (0);
     }
 
     juce::AudioBuffer<float> constant (int channels, int samples, float value)
@@ -101,9 +120,10 @@ TEST_CASE ("Processor: buses are Input and Output, mono -> mono or stereo -> ste
     CHECK (p.getTotalNumInputChannels() == 2);
 }
 
-TEST_CASE ("Processor: at the defaults the output is the input, bit for bit", "[processor][identity]")
+TEST_CASE ("Processor: at Live Off, nothing over the knee, the output is the input delayed by the latency, bit for bit",
+           "[processor][identity]")
 {
-    // Every layout, rate and block size from 1 to 4096, fixed and variable.
+    // Every layout, rate and block size from 1 to 4096, fixed and variable; the rest at the defaults (Soft).
     const juce::ScopedJuceInitialiser_GUI juce;
     const auto variable = variableBlocks();
 
@@ -115,20 +135,27 @@ TEST_CASE ("Processor: at the defaults the output is the input, bit for bit", "[
                 INFO (main.getDescription() << ", " << rate << " Hz, first block " << sizes.front() << " of " << sizes.size());
                 GalenaProcessor p;
                 REQUIRE (p.setBusesLayout (layout (main, main)));
+                p.getOversampling().setLive (0);
                 p.prepareToPlay (rate, 4096);
-                REQUIRE (p.getLatencySamples() == 0);
+                const auto t = p.getLatencySamples();
+                REQUIRE (t == dsp::GalenaChain::latencySamples (OversamplingFilter::linear, rate));
 
-                const auto in = noise (main.size(), 20000, 7u);
-                CHECK (identical (run (p, in, sizes), in));
+                // Soft's knee starts at half the Ceiling.
+                auto in = noise (main.size(), 20000, 7u);
+                in.applyGain (0.49f);
+                const auto out = run (p, in, sizes);
+                CHECK (delayedBy (out, in, t));
+                CHECK (juce::exactlyEqual (out.getMagnitude (0, t), 0.0f));
             }
 }
 
-TEST_CASE ("Processor: the M0 chain is the identity in every mode, oversampling state and switch but Output and Bypass", "[processor][identity]")
+TEST_CASE ("Processor: below the knee at Live Off, Auto Gain at 0 dB changes nothing and Delta is silence", "[processor][identity]")
 {
+    // Warm is left out: its DC blocker is a filter, so it is never bit-exact (NOTES.md, DC blocker).
     const juce::ScopedJuceInitialiser_GUI juce;
     const auto variable = variableBlocks();
 
-    for (int mode = 0; mode < numModes; ++mode)
+    for (int mode = 0; mode < 3; ++mode)
         for (const auto autoGain : { false, true })
             for (const auto delta : { false, true })
             {
@@ -137,30 +164,45 @@ TEST_CASE ("Processor: the M0 chain is the identity in every mode, oversampling 
                 setParam (p, params::mode, (float) mode);
                 setParam (p, params::autoGain, autoGain ? 1.0f : 0.0f);
                 setParam (p, params::delta, delta ? 1.0f : 0.0f);
-                p.getOversampling().setLive (mode + 1);
+                // Render oversampled while playing: Live's Off is what runs, bit for bit.
+                p.getOversampling().setLive (0);
+                p.getOversampling().setRender (mode + 1);
                 p.getOversampling().setFilter (autoGain ? OversamplingFilter::minimum : OversamplingFilter::linear);
                 p.prepareToPlay (48000.0, 4096);
 
-                const auto in = noise (2, 20000, 31u);
-                CHECK (identical (run (p, in, variable), in));
+                // Smooth's knee starts at a quarter of the Ceiling.
+                auto in = noise (2, 20000, 31u);
+                in.applyGain (0.24f);
+                const auto out = run (p, in, variable);
+                if (delta)
+                    CHECK (juce::exactlyEqual (out.getMagnitude (0, out.getNumSamples()), 0.0f));
+                else
+                    CHECK (delayedBy (out, in, p.getLatencySamples()));
             }
 }
 
-TEST_CASE ("Processor: idle leaves denormals and extreme values untouched", "[processor][identity]")
+TEST_CASE ("Processor: idle leaves denormals and signed zeros untouched, and clips extreme values to the Ceiling", "[processor][identity]")
 {
-    // A multiply by 1 under flush-to-zero would zero a denormal input: idle must not touch the samples.
+    // A multiply by 1, or min and max, under flush-to-zero would zero a denormal: idle must not touch the samples.
     const juce::ScopedJuceInitialiser_GUI juce;
     GalenaProcessor p;
+    exactIdle (p);
     p.prepareToPlay (48000.0, 256);
+    const auto t = p.getLatencySamples();
 
-    juce::AudioBuffer<float> in (2, 2048);
+    juce::AudioBuffer<float> in (2, 2048), expected (2, 2048);
     const float specials[] { std::numeric_limits<float>::denorm_min(), -std::numeric_limits<float>::denorm_min(),
                              1.0e-40f, -0.0f, 0.0f, std::numeric_limits<float>::max(), 8.0f, -8.0f };
     for (int ch = 0; ch < 2; ++ch)
         for (int i = 0; i < in.getNumSamples(); ++i)
-            in.setSample (ch, i, specials[(size_t) (i + ch) % std::size (specials)]);
+        {
+            const auto x = specials[(size_t) (i + ch) % std::size (specials)];
+            in.setSample (ch, i, x);
+            expected.setSample (ch, i, std::abs (x) > 1.0f ? std::copysign (1.0f, x) : x);
+        }
 
-    CHECK (identical (run (p, in, { 64 }), in));
+    const auto out = run (p, in, { 64 });
+    CHECK (delayedBy (out, expected, t));
 }
 
 TEST_CASE ("Processor: Output gain is applied, Bypass returns the input", "[processor]")
@@ -168,29 +210,31 @@ TEST_CASE ("Processor: Output gain is applied, Bypass returns the input", "[proc
     const juce::ScopedJuceInitialiser_GUI juce;
     GalenaProcessor p;
     constexpr double rate = 48000.0;
+    exactIdle (p);
     p.prepareToPlay (rate, 512);
+    const auto t = p.getLatencySamples();
 
-    // The first block after prepare takes its settings at once; later changes glide.
+    // The first block after prepare takes its settings at once; later changes glide. Hard at Off:
+    // noise within ±1 passes the curve and the safety clip untouched.
     setParam (p, params::output, -6.0f);
     const auto in = noise (2, 2048, 3u);
     const auto out = run (p, in, { 512 });
     const auto g = dsp::GalenaChain::gainFor (plainValue (p, params::output));
     REQUIRE_THAT (g, WithinAbs (0.501187, 1.0e-6));
-    for (int ch = 0; ch < 2; ++ch)
-        for (int i = 0; i < in.getNumSamples(); ++i)
-            REQUIRE (juce::exactlyEqual (out.getSample (ch, i), in.getSample (ch, i) * g));
+    CHECK (delayedBy (out, in, t, g));
 
+    // Bypass is the dry input, delayed by the same latency.
     setParam (p, params::bypass, 1.0f);
     run (p, noise (2, (int) (rate * 0.05), 4u), { 256 });
     const auto in2 = noise (2, 2048, 5u);
-    CHECK (identical (run (p, in2, { 256 }), in2));
+    CHECK (delayedBy (run (p, in2, { 256 }), in2, t));
 
-    // And back: Output 0 dB is the identity again once the glides end.
+    // And back: Output 0 dB is idle again once the glides end.
     setParam (p, params::bypass, 0.0f);
     setParam (p, params::output, 0.0f);
     run (p, noise (2, (int) (rate * 0.2), 6u), { 256 });
     const auto in3 = noise (2, 2048, 8u);
-    CHECK (identical (run (p, in3, { 256 }), in3));
+    CHECK (delayedBy (run (p, in3, { 256 }), in3, t));
 }
 
 TEST_CASE ("Processor: Bypass and Output glide without steps", "[processor]")
@@ -198,8 +242,10 @@ TEST_CASE ("Processor: Bypass and Output glide without steps", "[processor]")
     const juce::ScopedJuceInitialiser_GUI juce;
     GalenaProcessor p;
     constexpr double rate = 48000.0;
+    exactIdle (p);
     p.prepareToPlay (rate, 512);
 
+    // A constant through a fixed delay is the same constant, so the latency drops out of the checks below.
     const auto dc = constant (2, (int) (rate * 0.3), 0.5f);
     setParam (p, params::output, -12.0f);
     run (p, dc, { 512 });
@@ -210,10 +256,10 @@ TEST_CASE ("Processor: Bypass and Output glide without steps", "[processor]")
         const auto out = run (p, dc, { 512 });
         const auto g = dsp::GalenaChain::gainFor (-12.0f);
         // The steepest step of a raised cosine over N samples is π / 2 times a linear fade's.
-        const auto linear = 0.5f * (1.0f - g) / (float) (rate * dsp::GalenaChain::bypassSeconds);
+        const auto linear = 0.5f * (1.0f - g) / (float) (rate * dsp::GalenaChain::fadeSeconds);
         CHECK (largestStep (out) <= linear * 1.5708f * 1.01f);
         CHECK (largestStep (out) >= linear);
-        const auto fadeEnd = (int) std::lround (rate * dsp::GalenaChain::bypassSeconds);
+        const auto fadeEnd = (int) std::lround (rate * dsp::GalenaChain::fadeSeconds);
         CHECK (out.getSample (0, fadeEnd - 2) < 0.5f);
         for (int i = fadeEnd; i < out.getNumSamples(); ++i)
             REQUIRE (juce::exactlyEqual (out.getSample (0, i), 0.5f));
@@ -252,7 +298,7 @@ TEST_CASE ("Processor: Bypass and Output glide without steps", "[processor]")
         setParam (p, params::bypass, 0.0f);
         run (p, dc, { 512 });
         const auto in = noise (2, 2048, 9u);
-        CHECK (identical (run (p, in, { 512 }), in));
+        CHECK (delayedBy (run (p, in, { 512 }), in, p.getLatencySamples()));
     }
 }
 
@@ -308,19 +354,30 @@ TEST_CASE ("Processor: the same output at every block size", "[processor]")
     }
 }
 
-TEST_CASE ("Processor: the latency is 0 at every rate and filter until M1", "[processor][latency]")
+TEST_CASE ("Processor: the latency is the table's at every rate and filter, whatever the factor", "[processor][latency]")
 {
+    // PLAN.md, Latency: one T per Filter and rate, so a factor change never moves it.
     const juce::ScopedJuceInitialiser_GUI juce;
+    const std::pair<double, int> linear[] { { 44100.0, 94 }, { 48000.0, 94 }, { 88200.0, 93 }, { 96000.0, 93 }, { 192000.0, 91 } };
 
     for (const auto filter : { OversamplingFilter::linear, OversamplingFilter::minimum })
-        for (const auto rate : { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 })
+        for (const auto& [rate, linearT] : linear)
         {
+            INFO (rate << " Hz");
+            const auto t = filter == OversamplingFilter::linear ? linearT : 7;
+            CHECK (dsp::GalenaChain::latencySamples (filter, rate) == t);
+
             GalenaProcessor p;
             p.getOversampling().setFilter (filter);
-            CHECK (p.getLatencySamples() == 0);
+            CHECK (p.getLatencySamples() == dsp::GalenaChain::latencySamples (filter, 48000.0));
             p.prepareToPlay (rate, 512);
-            CHECK (p.getLatencySamples() == 0);
-            CHECK (dsp::GalenaChain::latencySamples (filter, rate) == 0);
+            CHECK (p.getLatencySamples() == t);
+            for (int factor = 0; factor < numOversamplingFactors; ++factor)
+            {
+                p.getOversampling().setLive (factor);
+                p.getOversampling().setRender (numOversamplingFactors - 1 - factor);
+                CHECK (p.getLatencySamples() == t);
+            }
         }
 }
 

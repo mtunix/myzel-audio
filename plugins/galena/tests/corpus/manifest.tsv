@@ -1,0 +1,5 @@
+file	category	seconds	rate	channels	bits	peak_dbfs	rms_dbfs	crest_db	range_db	silence_pct	sha256
+albumdb-extraordinary-overheads	overheads	5.000	44100	2	16	-7.69	-34.68	26.99	18.84	0.0	3c4766089397a296388f9b7633e98a4fae6c872f458392b0eb2508669bceeecc
+albumdb-extraordinary-bass	bass	5.000	44100	1	16	-13.00	-23.95	10.95	18.67	0.0	d446886a714a174a818fec9bfc3044e1236bd02c78fb9c05d5e8146227e3b43e
+albumdb-extraordinary-vocal	vocal	5.000	44100	1	16	-1.68	-18.36	16.68	40.13	0.0	a39467e2ebf49513b8276e3086298f5406f70f1d2aaf994f08c9d381993791ac
+albumdb-it-aint-easy-mix	mix-open	5.000	44100	2	16	-4.30	-17.27	12.97	7.37	0.0	8d8aea10cea60df47bd1bc8e89ed1b98c5ad7cc1150d2193fea4b7dbe6cb0add

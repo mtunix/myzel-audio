@@ -781,8 +781,25 @@ namespace draw
                 m[Icon::undo] = { svg ("M5 3 2 6l3 3 M2 6h6.5a3.5 3.5 0 0 1 0 7H6"), 14.0f };
                 m[Icon::redo] = { svg ("M9 3l3 3-3 3 M12 6H5.5a3.5 3.5 0 0 0 0 7H8"), 14.0f };
 
-                juce::Path gear = svg ("M7 1v2M7 11v2M1 7h2M11 7h2M2.8 2.8l1.4 1.4M9.8 9.8l1.4 1.4M2.8 11.2l1.4-1.4M9.8 4.2l1.4-1.4");
-                gear.addEllipse (5.0f, 5.0f, 4.0f, 4.0f);
+                // Six teeth: rays round a ring read as a sun, a theme switch rather than settings.
+                juce::Path gear;
+                constexpr int teeth = 6;
+                constexpr float outer = 6.3f, inner = 4.6f, halfTop = 0.21f, halfBase = 0.36f;
+                const auto at = [] (float r, float a) { return juce::Point<float> (7.0f + r * std::sin (a), 7.0f - r * std::cos (a)); };
+                for (int k = 0; k < teeth; ++k)
+                {
+                    const auto a = juce::MathConstants<float>::twoPi * (float) k / (float) teeth;
+                    const auto start = at (inner, a - halfBase);
+                    if (k == 0)
+                        gear.startNewSubPath (start);
+                    else
+                        gear.lineTo (start);
+                    gear.lineTo (at (outer, a - halfTop));
+                    gear.lineTo (at (outer, a + halfTop));
+                    gear.lineTo (at (inner, a + halfBase));
+                }
+                gear.closeSubPath();
+                gear.addEllipse (5.1f, 5.1f, 3.8f, 3.8f);
                 m[Icon::gear] = { gear, 14.0f };
 
                 m[Icon::freeze] = { svg ("M3 2v6M7 2v6"), 10.0f };

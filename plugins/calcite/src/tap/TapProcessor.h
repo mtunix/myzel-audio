@@ -1,0 +1,75 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+namespace calcite
+{
+
+/**
+    Calcite Tap, last insert on the reference track: outputs silence on every path, bypassed or not,
+    so the reference never reaches the master bus through the track (PLAN.md, The two plugins). The
+    handover to Switch arrives in M1.
+*/
+class TapProcessor final : public juce::AudioProcessor
+{
+public:
+    TapProcessor();
+
+    void prepareToPlay (double sampleRate, int maximumBlockSize) override;
+    void releaseResources() override {}
+
+    /** Mono -> mono or stereo -> stereo (PLAN.md, Plugin metadata). */
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using AudioProcessor::processBlock;
+    using AudioProcessor::processBlockBypassed;
+
+    /** JUCE's generic editor until M2 (PLAN.md, Milestones). */
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return "Calcite Tap"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    /** The name Switch lists the Tap under. Message thread only. */
+    juce::String getTapName() const;
+    void setTapName (const juce::String& name);
+
+    /** The Tap's link ID (dsp/link/LinkId.h). */
+    juce::String getLinkId() const;
+
+    /** Bumped whenever the saved-state format changes, so old sessions can be migrated. */
+    static constexpr int stateVersion = 1;
+
+private:
+    juce::AudioProcessorValueTreeState apvts;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TapProcessor)
+};
+
+namespace tapState
+{
+    // Saved in sessions: never rename.
+    inline constexpr auto stateTag = "CalciteTapState";
+    inline const juce::Identifier name { "name" };
+    inline const juce::Identifier linkId { "linkId" };
+
+    inline constexpr auto defaultName = "Reference";
+    inline constexpr int maxNameLength = 64;
+}
+
+} // namespace calcite

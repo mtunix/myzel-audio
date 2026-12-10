@@ -1,0 +1,221 @@
+// Calcite Switch: parameters, buses, identity on Mix, its session state (PLAN.md, The two plugins).
+
+#include "support/Helpers.h"
+#include "switch/SwitchProcessor.h"
+#include "tap/TapProcessor.h"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+using namespace calcite;
+using namespace calcite::testing;
+using Set = juce::AudioChannelSet;
+using Catch::Matchers::WithinAbs;
+
+TEST_CASE ("Switch: metadata", "[switch]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    SwitchProcessor p;
+
+    CHECK (p.getName() == "Calcite Switch");
+    CHECK_FALSE (p.acceptsMidi());
+    CHECK_FALSE (p.producesMidi());
+    CHECK_FALSE (p.isMidiEffect());
+    CHECK (juce::exactlyEqual (p.getTailLengthSeconds(), 0.0));
+    CHECK (p.hasEditor());
+    CHECK (p.getBypassParameter() == p.getState().getParameter (params::bypass));
+    CHECK (p.getLatencySamples() == 0);
+}
+
+TEST_CASE ("Switch: the frozen parameter IDs, order, names, ranges and defaults", "[switch][parameters]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    SwitchProcessor p;
+    const auto& list = p.getParameters();
+
+    REQUIRE (list.size() == params::allParameterIds().size());
+    for (int i = 0; i < list.size(); ++i)
+        CHECK (idOf (list[i]) == params::allParameterIds()[i]);
+    CHECK (params::allParameterIds() == juce::StringArray { "listen", "match", "trim", "bypass" });
+
+    auto& s = p.getState();
+    CHECK (s.getParameter (params::listen)->getName (64) == "Listen");
+    CHECK (s.getParameter (params::match)->getName (64) == "Match");
+    CHECK (s.getParameter (params::trim)->getName (64) == "Trim");
+    CHECK (s.getParameter (params::bypass)->getName (64) == "Bypass");
+
+    CHECK (juce::exactlyEqual (plainValue (s, params::listen), 0.0f));
+    CHECK (juce::exactlyEqual (plainValue (s, params::match), 1.0f));
+    CHECK (juce::exactlyEqual (plainValue (s, params::trim), 0.0f));
+    CHECK (juce::exactlyEqual (plainValue (s, params::bypass), 0.0f));
+
+    const auto& trim = s.getParameter (params::trim)->getNormalisableRange();
+    CHECK (juce::exactlyEqual (trim.start, -12.0f));
+    CHECK (juce::exactlyEqual (trim.end, 12.0f));
+    CHECK (juce::exactlyEqual (trim.interval, 0.1f));
+    CHECK (juce::exactlyEqual (trim.skew, 1.0f));
+
+    for (auto* param : list)
+        CHECK (dynamic_cast<juce::RangedAudioParameter*> (param)->getVersionHint() == params::versionHint);
+}
+
+TEST_CASE ("Switch: read-outs and typed values", "[switch][parameters]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    SwitchProcessor p;
+    auto* listen = p.getState().getParameter (params::listen);
+    auto* match = p.getState().getParameter (params::match);
+    auto* trim = p.getState().getParameter (params::trim);
+
+    CHECK (listen->getText (0.0f, 32) == "Mix");
+    CHECK (listen->getText (1.0f, 32) == "Reference");
+    CHECK (juce::exactlyEqual (listen->getValueForText ("reference"), 1.0f));
+    CHECK (juce::exactlyEqual (listen->getValueForText ("Mix"), 0.0f));
+    CHECK (match->getText (1.0f, 32) == "On");
+    CHECK (match->getText (0.0f, 32) == "Off");
+
+    CHECK (trim->getText (trim->convertTo0to1 (0.0f), 32) == "0.0 dB");
+    CHECK (trim->getText (trim->convertTo0to1 (-4.3f), 32) == "-4.3 dB");
+    CHECK (trim->getText (trim->convertTo0to1 (12.0f), 32) == "+12.0 dB");
+    const auto minus = juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92"));
+    CHECK_THAT (trim->convertFrom0to1 (trim->getValueForText (minus + "3,5 dB")), WithinAbs (-3.5, 1.0e-5));
+
+    // Text that does not parse leaves the value where it is.
+    setParam (p.getState(), params::trim, 2.0f);
+    CHECK_THAT (trim->convertFrom0to1 (trim->getValueForText ("loud")), WithinAbs (2.0, 1.0e-5));
+    CHECK (juce::exactlyEqual (listen->getValueForText ("maybe"), 0.0f));
+}
+
+TEST_CASE ("Switch: buses are Input and Output, mono -> mono or stereo -> stereo", "[switch][buses]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    SwitchProcessor p;
+
+    REQUIRE (p.getBusCount (true) == 1);
+    REQUIRE (p.getBusCount (false) == 1);
+    CHECK (p.getBus (true, 0)->getName() == "Input");
+    CHECK (p.getBus (false, 0)->getName() == "Output");
+    CHECK (p.getBus (false, 0)->getDefaultLayout() == Set::stereo());
+
+    CHECK (p.checkBusesLayoutSupported (layout (Set::mono(), Set::mono())));
+    CHECK (p.checkBusesLayoutSupported (layout (Set::stereo(), Set::stereo())));
+    CHECK_FALSE (p.checkBusesLayoutSupported (layout (Set::mono(), Set::stereo())));
+    CHECK_FALSE (p.checkBusesLayoutSupported (layout (Set::stereo(), Set::mono())));
+    CHECK_FALSE (p.checkBusesLayoutSupported (layout (Set::create5point1(), Set::create5point1())));
+    CHECK_FALSE (p.checkBusesLayoutSupported (layout (Set::disabled(), Set::disabled())));
+
+    auto withKey = layout (Set::stereo(), Set::stereo());
+    withKey.inputBuses.add (Set::stereo());
+    CHECK_FALSE (p.checkBusesLayoutSupported (withKey));
+    CHECK_FALSE (p.canAddBus (true));
+}
+
+TEST_CASE ("Switch: on Mix the output is the input bit for bit, Match on or off", "[switch][identity]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+
+    for (const auto& main : { Set::mono(), Set::stereo() })
+        for (const auto rate : { 44100.0, 48000.0, 96000.0 })
+            for (const auto& sizes : std::vector<std::vector<int>> { { 1 }, { 64 }, { 4096 }, randomBlockSizes (5u) })
+                for (const auto match : { 0.0f, 1.0f })
+                    for (const auto trim : { 0.0f, -12.0f, 7.5f })
+                    {
+                        INFO (main.getDescription() << ", " << rate << " Hz, first block " << sizes.front() << ", Match " << match << ", Trim " << trim);
+                        SwitchProcessor p;
+                        REQUIRE (p.setBusesLayout (layout (main, main)));
+                        setParam (p.getState(), params::match, match);
+                        setParam (p.getState(), params::trim, trim);
+                        p.prepareToPlay (rate, 4096);
+
+                        const auto in = noise (main.size(), 12000, 13u);
+                        CHECK (identical (run (p, in, sizes), in));
+                    }
+}
+
+TEST_CASE ("Switch: Match, Trim and the chosen Tap round-trip through the session", "[switch][state]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    TapProcessor tap;
+    SwitchProcessor a;
+    setParam (a.getState(), params::match, 0.0f);
+    setParam (a.getState(), params::trim, -3.4f);
+    a.setReferenceId (tap.getLinkId());
+    const auto saved = stateOf (a);
+
+    const auto tree = treeOf (saved);
+    CHECK (tree.hasType (params::stateTag));
+    CHECK ((int) tree.getProperty ("stateVersion") == SwitchProcessor::stateVersion);
+    CHECK (tree.getProperty (params::referenceId).toString() == tap.getLinkId());
+
+    SwitchProcessor b;
+    restore (b, saved);
+    CHECK (juce::exactlyEqual (plainValue (b.getState(), params::match), 0.0f));
+    CHECK_THAT (plainValue (b.getState(), params::trim), WithinAbs (-3.4, 1.0e-5));
+    CHECK (b.getReferenceId() == tap.getLinkId());
+    CHECK (stateOf (b) == saved);
+}
+
+TEST_CASE ("Switch: a session always opens on Mix", "[switch][state]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    SwitchProcessor a;
+    setParam (a.getState(), params::listen, 1.0f);
+    const auto saved = stateOf (a);
+
+    SwitchProcessor b;
+    restore (b, saved);
+    CHECK (juce::exactlyEqual (plainValue (b.getState(), params::listen), 0.0f));
+
+    // Also when this instance was on Reference before the restore.
+    setParam (b.getState(), params::listen, 1.0f);
+    restore (b, saved);
+    CHECK (juce::exactlyEqual (plainValue (b.getState(), params::listen), 0.0f));
+}
+
+TEST_CASE ("Switch: no Tap is chosen by default, and a malformed choice is none", "[switch][state]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    SwitchProcessor p;
+    CHECK (p.getReferenceId().isEmpty());
+
+    p.setReferenceId ("not an id");
+    CHECK (p.getReferenceId().isEmpty());
+
+    auto tree = treeOf (stateOf (p));
+    tree.setProperty (params::referenceId, "0123456789ABCDEF", nullptr);
+    p.setReferenceId ("0123456789abcdef");
+    restore (p, save (tree));
+    CHECK (p.getReferenceId().isEmpty());
+}
+
+TEST_CASE ("Switch: a session without a parameter loads its default", "[switch][state]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    SwitchProcessor p;
+    auto tree = treeOf (stateOf (p));
+    tree.removeChild (tree.getChildWithProperty ("id", params::match), nullptr);
+    tree.removeChild (tree.getChildWithProperty ("id", params::trim), nullptr);
+
+    setParam (p.getState(), params::match, 0.0f);
+    setParam (p.getState(), params::trim, 5.0f);
+    restore (p, save (tree));
+    CHECK (juce::exactlyEqual (plainValue (p.getState(), params::match), 1.0f));
+    CHECK (juce::exactlyEqual (plainValue (p.getState(), params::trim), 0.0f));
+}
+
+TEST_CASE ("Switch: foreign or broken state is ignored", "[switch][state]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    SwitchProcessor p;
+    setParam (p.getState(), params::trim, -6.0f);
+    const auto before = stateOf (p);
+
+    TapProcessor other;
+    restore (p, stateOf (other));
+    CHECK (stateOf (p) == before);
+
+    const char garbage[] = "not a state at all";
+    p.setStateInformation (garbage, (int) sizeof garbage);
+    p.setStateInformation (nullptr, 0);
+    CHECK (stateOf (p) == before);
+}

@@ -84,6 +84,32 @@ inline void dragSlider (ui::StudioSlider& s, juce::Point<float> delta, juce::Mod
     s.mouseUp (makeEvent (s, c + delta, {}, 1, true));
 }
 
+/** Whether keyboard focus changes how `area` (the component's own coordinates) paints at `scale`; true also where
+    the component takes no focus, so a check that it stays the same cannot pass by default. The focus returns to
+    where it was. */
+inline bool focusRepaints (juce::Component& c, juce::Rectangle<int> area, float scale)
+{
+    const juce::Component::SafePointer<juce::Component> before (juce::Component::getCurrentlyFocusedComponent());
+    c.giveAwayKeyboardFocus();
+    const auto unfocused = c.createComponentSnapshot (area, true, scale);
+    c.grabKeyboardFocus();
+    const auto hadFocus = c.hasKeyboardFocus (false);
+    const auto focused = c.createComponentSnapshot (area, true, scale);
+    if (before != nullptr && before != &c)
+        before->grabKeyboardFocus();
+    else if (before == nullptr)
+        c.giveAwayKeyboardFocus();
+
+    if (! hadFocus || area.isEmpty())
+        return true;
+
+    for (int y = 0; y < focused.getHeight(); ++y)
+        for (int x = 0; x < focused.getWidth(); ++x)
+            if (focused.getPixelAt (x, y) != unfocused.getPixelAt (x, y))
+                return true;
+    return false;
+}
+
 /** Renders a component to a PNG file. */
 inline void saveSnapshot (juce::Component& c, const juce::File& file, float scale)
 {

@@ -496,18 +496,13 @@ void RingKnob::paint (juce::Graphics& g)
 
     if (hasKeyboardFocus (false))
     {
-        if (openFocusRing)
-        {
-            // Open where the track is, so the ring stops above the read-out instead of crossing it.
-            juce::Path focusArc;
-            focusArc.addCentredArc (centre.x, centre.y, diameter * 0.5f + 1.0f, diameter * 0.5f + 1.0f, 0.0f, start, end, true);
-            g.setColour (t.focus);
-            g.strokePath (focusArc, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        }
-        else
-        {
-            draw::focusRing (g, ring.reduced (1.0f), diameter * 0.5f);
-        }
+        // Between the track and the disc, open where the track is: outside the track it would leave the knob's top and
+        // be cut off there, and a full circle would cross the read-out.
+        const auto radius = (arcRadius - 1.0f + discRadius) * 0.5f;
+        juce::Path focusArc;
+        focusArc.addCentredArc (centre.x, centre.y, radius, radius, 0.0f, start, end, true);
+        g.setColour (t.focus);
+        g.strokePath (focusArc, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 }
 

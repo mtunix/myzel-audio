@@ -574,6 +574,19 @@ void checkLifetime()
         bench.sw->editorBeingDeleted (a.get());
         bench.tap->editorBeingDeleted (b.get());
     }
+    {
+        // A host closes a showing editor with Trim in focus (JUCE's VST3 removed()).
+        auto closing = std::unique_ptr<juce::AudioProcessorEditor> (bench.sw->createEditorAndMakeActive());
+        closing->addToDesktop (0);
+        closing->setVisible (true);
+        auto& trim = dynamic_cast<SwitchEditor&> (*closing).getTrim();
+        trim.grabKeyboardFocus();
+        const auto focused = trim.hasKeyboardFocus (false);
+        bench.sw->editorBeingDeleted (closing.get());
+        closing.reset();
+        check (focused && juce::Component::getCurrentlyFocusedComponent() == nullptr,
+               "Switch on the desktop closes with Trim in keyboard focus, and the focus goes with it");
+    }
     check (dynamic_cast<SwitchEditor*> (std::unique_ptr<juce::AudioProcessorEditor> (bench.sw->createEditor()).get()) != nullptr
                && dynamic_cast<TapEditor*> (std::unique_ptr<juce::AudioProcessorEditor> (bench.tap->createEditor()).get()) != nullptr,
            "both plugins open their workbench editors, again and again, between blocks");

@@ -81,8 +81,6 @@ ControlBar::ControlBar (GalenaController& c)
     // Input and Output are gains around 0 dB: their arcs grow from the top either way.
     inputKnob.setArcOrigin (0.5f);
     outputKnob.setArcOrigin (0.5f);
-    for (auto* knob : { &inputKnob, &ceilingKnob, &outputKnob })
-        knob->setOpenFocusRing (true);
 
     learn.setHelp (c.help ("learn"));
     learn.setLatched (Icon::none);

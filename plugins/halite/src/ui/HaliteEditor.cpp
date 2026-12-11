@@ -91,6 +91,10 @@ HaliteEditor::HaliteEditor (HaliteProcessor& p)
 
 HaliteEditor::~HaliteEditor()
 {
+    // A focused part going with the editor hands its focus on, and the help it reports would reach a status line already gone.
+    if (hasKeyboardFocus (true))
+        juce::Component::unfocusAllComponents();
+
     cancelPendingUpdate();
     if (isTimerRunning())
         timerCallback();

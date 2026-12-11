@@ -241,7 +241,8 @@ Tab order runs header (left to right), toolbar, the spectrum's chips (Ess's, the
 solo; titled "Spectrum: Ess band", "Spectrum: Ess solo", "Spectrum: Harsh on" apart from the pills), events sidebar (totals, list, histogram), Advanced row, control
 bar (left to right, by explicit order: the default would run top to bottom across the bar's columns; each pill's
 switch and solo follow it).
-Focus rings are the kit's (keyboard focus only). Every focusable control carries its help as its accessible
+Focus rings are the kit's (keyboard focus only; a knob's open at the bottom like its track, clear of its read-out,
+Settled 170). Every focusable control carries its help as its accessible
 description; a segment carries its group's. The event list is
 an accessible list whose value reads the marked row ("1:12.34, peak −9.8 dB, cut 7.2 dB"); the histogram
 reads as text and its press dismisses a Learn result; the totals are a button, so a screen reader says they act, whose
@@ -599,7 +600,8 @@ bands, both views (the Cloud with Harsh selected), Spectral with its target, a f
 selected event, the Advanced row, the sidebar docked, collapsed and as an overlay (also at the minimum
 size), Live with Allround, Bypass with Listen, each band soloed (Ess with Harsh off, Harsh on and selected), Harsh inside the
 Ess band (the spectrum's chips side by side), the
-sidebar 3 s after a reset with the pointer on the totals, the dialogs, typed entry and hover help, the host playing from 0:42 (song positions in the list), Learn listening, learned and with too few esses; then the timing in
+sidebar 3 s after a reset with the pointer on the totals, the dialogs, typed entry and hover help, a knob in keyboard focus (the large Threshold; a small one on the
+compact rails), the host playing from 0:42 (song positions in the list), Learn listening, learned and with too few esses; then the timing in
 *Performance* (`HALITE_TIMING_ONLY=1` runs the timing alone, `HALITE_TIMING_ONLY=window` the real window's
 alone; the window timing runs only on a screen of 2560 × 1600 or more, the documented setup, and is skipped on
 any other, so a plain `xvfb-run -a` never prints a window figure; it prints the message thread's cycles, its
@@ -613,7 +615,10 @@ undo step; segments, pills, the switch, Bypass and Listen (not undoable); the so
 lit at a time, lit by the menu and by automation, Harsh's dimmed while Harsh is off, Return, Space and the accessible press,
 named and in Tab order after their pill); the spectrum's chips (following the selection, Harsh's switch and dimmed
 solo; their solo, switch and click driving Listen, `harshOn` (one undo step) and the band with the bar following;
-apart and inside the plot for four close band placements; in Tab order after the toolbar); every knob's label and every pill's contents fitting; wheel, Shift, double-click,
+apart and inside the plot for four close band placements; in Tab order after the toolbar); every knob's label and every pill's contents fitting; every knob's focus ring clear of its read-out and label
+(focused and unfocused paint the same from the read-out down, at 1x and 2x, on both rails); the editor closed on
+the desktop with a knob in keyboard focus (it drops the focus first: a part handing it on would report help to a
+status line already gone); wheel, Shift, double-click,
 typed entry, arrow keys, Delete, Home, Speed's Auto, Delete inside an arrow burst (Up, Delete, Up: the
 default and one step); the focus order and accessible names and values; the
 six UI state keys by name, through a session in a new instance and restored into an open one, also from

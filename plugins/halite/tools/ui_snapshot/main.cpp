@@ -220,6 +220,19 @@ std::vector<Scene> scenes()
                        setParam (p, params::listen, (float) halite::Listen::harshTrigger);
                    }));
 
+    // A knob in keyboard focus: the ring open at the bottom, clear of the read-out (the large one; a small one on the
+    // compact rails). Focus needs a window, so these two scenes put the editor on the desktop.
+    s.push_back (scene ("32-focus-light", 1200, 720, T::light, nullptr, [] (HaliteEditor& e)
+                   {
+                       e.addToDesktop (0);
+                       e.getControlBar().getThreshold (ui::Band::ess).grabKeyboardFocus();
+                   }));
+    s.push_back (scene ("33-focus-compact-dark", 960, 576, T::dark, harsh, [] (HaliteEditor& e)
+                   {
+                       e.addToDesktop (0);
+                       e.getControlBar().getHarshSpeed().grabKeyboardFocus();
+                   }));
+
     // Harsh inside the Ess band: the spectrum's chips side by side, not on top of each other.
     s.push_back (scene ("31-close-bands-dark", 1200, 720, T::dark, [] (HaliteProcessor& p)
                    {

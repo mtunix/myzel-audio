@@ -345,25 +345,19 @@ void checkFocusAndAccessibility (GalenaEditor& editor)
 
     // The focus ring stops above the read-out: everything from the read-out down paints as it does unfocused.
     juce::StringArray crossed;
-    for (auto* knob : { &bar.getInput(), &bar.getCeiling(), &bar.getOutput() })
+    for (const auto height : { GalenaEditor::defaultHeight, GalenaEditor::minHeight })
     {
-        for (const auto scale : { 1.0f, 2.0f })
-        {
-            const auto below = knob->getLocalBounds().withTop ((int) std::ceil (knob->readoutArea().getY()));
-            const auto unfocused = knob->createComponentSnapshot (below, true, scale);
-            knob->grabKeyboardFocus();
-            const auto hadFocus = knob->hasKeyboardFocus (false);
-            const auto focused = knob->createComponentSnapshot (below, true, scale);
-            knob->giveAwayKeyboardFocus();
-            auto differ = ! hadFocus || below.isEmpty();
-            for (int y = 0; y < focused.getHeight() && ! differ; ++y)
-                for (int x = 0; x < focused.getWidth() && ! differ; ++x)
-                    differ = focused.getPixelAt (x, y) != unfocused.getPixelAt (x, y);
-            if (differ)
-                crossed.add (knob->getTitle() + " at " + juce::String (scale) + "x");
-        }
+        editor.setSize (GalenaEditor::defaultWidth, height);
+        frames (editor, 1);
+        for (auto* knob : { &bar.getInput(), &bar.getCeiling(), &bar.getOutput() })
+            for (const auto scale : { 1.0f, 2.0f })
+                if (focusRepaints (*knob, knob->getLocalBounds().withTop ((int) std::ceil (knob->readoutArea().getY())), scale))
+                    crossed.add (knob->getTitle() + " at " + juce::String (height) + " px tall, " + juce::String (scale) + "x");
     }
-    check (crossed.isEmpty(), str ("a knob's focus ring stays clear of its read-out and label", crossed.isEmpty() ? "Input, Ceiling, Output at 1x, 2x" : "crosses: " + crossed.joinIntoString (", ")));
+    editor.setSize (GalenaEditor::defaultWidth, GalenaEditor::defaultHeight);
+    frames (editor, 1);
+    check (crossed.isEmpty(), str ("a knob's focus ring stays clear of its read-out and label",
+                                   crossed.isEmpty() ? "Input, Ceiling, Output, both rails, 1x and 2x" : "crosses: " + crossed.joinIntoString (", ")));
 
     juce::StringArray notOneSentence;
     for (const auto& id : ui::helpIds())
@@ -1153,6 +1147,19 @@ void checkLifetime (GalenaProcessor& p)
         programme.play (p, 0.05);
     }
     check (following, "the editor opens and closes between blocks, again and again, reading on each time");
+
+    {
+        // A host closes a showing editor with a knob in focus (JUCE's VST3 removed()).
+        auto closing = std::make_unique<GalenaEditor> (p);
+        closing->addToDesktop (0);
+        closing->setVisible (true);
+        auto& knob = closing->getControlBar().getCeiling();
+        knob.grabKeyboardFocus();
+        const auto focused = knob.hasKeyboardFocus (false);
+        closing.reset();
+        check (focused && juce::Component::getCurrentlyFocusedComponent() == nullptr,
+               "an editor on the desktop closes with a knob in keyboard focus, and the focus goes with it");
+    }
 
     // A new rate with the editor open restarts the feed, and the history with it.
     auto editor = std::make_unique<GalenaEditor> (p);

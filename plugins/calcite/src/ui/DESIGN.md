@@ -200,7 +200,7 @@ machine (Release): a full repaint warm 0.44 ms (1×) / 0.62 ms (2×) for Switch,
 timeline with Switch before its Tap, as two plain tracks), and renders 17 Switch and 5 Tap scenes: Mix and
 Reference in both themes, No Tap, Match off, No signal, Bypass, the three window sizes and a wide one,
 help under the pointer, the help dialog, typed entry, Tap late, Any track; Tap linked, waiting, renamed,
-larger. `--selftest` (83 checks):
+larger. `--selftest` (84 checks):
 
 - **Windows:** default and minimum sizes, free aspect, S/M/L, sizes kept per editor and never in the session.
 - **Layout:** 169 Switch sizes from minimum to maximum (every part inside the margins, no overlaps, the
@@ -219,7 +219,8 @@ larger. `--selftest` (83 checks):
   window closes), Waiting and Linked, the meter's peak and RMS at −6 dBFS and the peak's fall.
 - **Theme and contrast:** a theme from either menu; one chosen by the other plugin (written to the
   settings file only) reaching an open window within a second; 17 pairs per theme.
-- **Lifetime:** both editors opened and closed again and again between blocks.
+- **Lifetime:** both editors opened and closed again and again between blocks; Switch closed on the desktop with
+  Trim in keyboard focus (the editor drops the focus first, so no part reports help to a status line already gone).
 
 Not covered there: the host's keyboard path (the self-test calls `keyPressed` and the field's handlers
 directly) and threads (one thread throughout).

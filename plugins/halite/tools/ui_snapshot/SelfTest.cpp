@@ -885,6 +885,43 @@ void checkFocusAndAccessibility (HaliteProcessor& p, HaliteEditor& editor)
     check (editor.getStatusLine().shownHelp().title == "Threshold", "the status line explains the control in focus");
     k.focusLost (juce::Component::focusChangedByTabKey);
 
+    // The focus ring stops above the read-out: from the read-out down a knob paints as it does unfocused.
+    // Focus needs a window: on the desktop for this check alone, so the rest keeps its own clock.
+    const auto shownBand = c.getBand();
+    editor.addToDesktop (0);
+    juce::StringArray crossed;
+    for (const auto& [w, h] : { std::pair (1200, 720), std::pair (960, 576) })
+        for (const auto band : { Band::ess, Band::harsh })
+        {
+            editor.setSize (w, h);
+            c.setBand (band);
+            frames (editor, 1);
+            for (auto* knob : { &bar.getThreshold (band), &bar.getRange (band), band == Band::ess ? &bar.getVowelGuard() : &bar.getHarshSpeed() })
+                for (const auto scale : { 1.0f, 2.0f })
+                    if (focusRepaints (*knob, knob->getLocalBounds().withTop ((int) std::ceil (knob->readoutArea().getY())), scale))
+                        crossed.add (knob->getTitle() + " at " + juce::String (w) + " x " + juce::String (h) + ", " + juce::String (scale) + "x");
+        }
+    editor.removeFromDesktop();
+    editor.setSize (1200, 720);
+    c.setBand (shownBand);
+
+    {
+        // A host closes a showing editor with a knob in focus (JUCE's VST3 removed()).
+        auto closing = std::make_unique<HaliteEditor> (p);
+        closing->addToDesktop (0);
+        closing->setVisible (true);
+        frames (*closing, 1);
+        auto& knob = closing->getControlBar().getThreshold (Band::ess);
+        knob.grabKeyboardFocus();
+        const auto focused = knob.hasKeyboardFocus (false);
+        closing.reset();
+        check (focused && juce::Component::getCurrentlyFocusedComponent() == nullptr,
+               "an editor on the desktop closes with a knob in keyboard focus, and the focus goes with it");
+    }
+    check (crossed.isEmpty(), ("a knob's focus ring stays clear of its read-out and label ("
+                                + (crossed.isEmpty() ? juce::String ("six knobs, both rails, 1x and 2x") : "crosses: " + crossed.joinIntoString (", "))
+                                + ")").toRawUTF8());
+
     c.setAdvancedOpen (false);
     frames (editor, 1);
     juce::ignoreUnused (p);

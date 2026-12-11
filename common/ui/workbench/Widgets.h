@@ -166,9 +166,6 @@ public:
     void setArcOrigin (float travel) { arcOrigin = juce::jlimit (0.0f, 1.0f, travel); repaint(); }
     float getArcOrigin() const noexcept { return arcOrigin; }
 
-    /** Draws the keyboard focus ring open at the bottom like the track, clear of the read-out; off, a full circle. */
-    void setOpenFocusRing (bool open) { openFocusRing = open; repaint(); }
-
     juce::Rectangle<float> ringArea() const;
     juce::Rectangle<float> readoutArea() const;
 
@@ -189,7 +186,7 @@ private:
 
     juce::String label;
     float diameter = 56.0f, arcOrigin = 0.0f;
-    bool compact = false, openFocusRing = false;
+    bool compact = false;
 };
 
 /** A typed field: label on the left, the value in a box (Detect Low/High, Freq/Width, the Advanced row). */

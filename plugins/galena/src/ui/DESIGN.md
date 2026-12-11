@@ -157,9 +157,10 @@ the same by construction: each record carries the gain it was read with.
   (`RingKnob::setArcOrigin`, Settled 89).
 - **Delta**: the kit's `ToolButton` latched: `selectedTint` fill and the ink's border and word while on; "hear
   what's clipped" under it.
-- **The knobs' focus ring** is open at the bottom like their track (`RingKnob::setOpenFocusRing`, Settled 98):
-  a 1.5 px `focus` arc over the track's 270° at the full ring's radius, ending above the read-out; the kit's full
-  circle crossed the read-out and its figure.
+- **The knobs' focus ring** is open at the bottom like their track (Settled 98; the kit's own since Halite's
+  issue #46): a 1.5 px `focus` arc over the track's 270°, midway between the track and the disc, ending above the
+  read-out on both rails. A full circle crossed the read-out and its figure; an arc outside the track left the
+  knob's box at the top and was cut off at 12 o'clock.
 
 **The help card** (Settled 84). After the pointer or the keyboard focus has rested on a control for 0.6 s, a
 raised card (radius 8, 1 px `line`) shows its name (SemiBold 11) and its sentence (`secondary`, 10.5), at most
@@ -274,7 +275,7 @@ with silence playing, counting repaints; then full repaints cold and warm at 1x 
 and the bar's contents inside and apart, the compact breakpoint, the mock's sizes at the default, the chip inside
 the scope at any Ceiling); Tab reaching every control in order, the scope no stop and a picture, titles,
 descriptions, the toggles' state, the knobs' focus rings clear of their read-outs and labels (focused and
-unfocused paint the same from the read-out down, at 1x and 2x), every help text one sentence, the header's help; the help card (its delay,
+unfocused paint the same from the read-out down, at 1x and 2x, on both rails), every help text one sentence, the header's help; the help card (its delay,
 place, hover and focus, leaving); the toolbar (the defaults' read-outs, the latency against the host's, a Live
 choice one undo step, the Filter and the latency following, the window as UI state, not undoable, bad values);
 the cap at 96, 192 and 44.1 kHz (the field against the factor the chain runs, the menu's note and tick); the
@@ -298,7 +299,8 @@ controls (Mode, Delta latching as a gesture and no undo step, Auto Gain an undo 
 Auto Gain once per press, a held key's repeats and a release a menu took, arrow keys, Ctrl/Cmd+Z);
 a restored session bringing the window, the preset menu, the theme (the scope redrawn once), the window sizes;
 no repaint in two seconds of frames with no audio, nor with silence playing, and the scope moving again when
-audio returns; the editor opened and closed between blocks, reading on each time (a new block size between); a
+audio returns; the editor opened and closed between blocks, reading on each time (a new block size between), and closed on the
+desktop with a knob in keyboard focus; a
 new rate with the editor open restarting the history at that rate.
 
 ```sh

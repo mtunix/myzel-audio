@@ -276,6 +276,68 @@ changes Wet. Research: `docs/research/return-track-detection.md`.
 
 **Out of scope:** name heuristics, other plugins, VST3 channel-context keys beyond name and colour.
 
+## Surveying a host
+
+Which flags a host sets, and when, is still open (#21). A diagnostic build logs it (#53). Build it
+on the system the host runs on, with the tools [DEVELOPMENT.md](../../DEVELOPMENT.md#building)
+lists (CMake, Ninja, a C++20 compiler; on Windows run it from the *x64 Native Tools Command Prompt
+for VS*, which has Ninja and the compiler on its path). FL Studio has no Linux build, so survey it on
+Windows or macOS.
+
+```sh
+cmake -S . -B build-survey -G Ninja -DCMAKE_BUILD_TYPE=Release -DMYZEL_ENABLE_LTO=OFF \
+      -DMYZEL_PLUGINS=cerulean -DMYZEL_LOG_TRACK_INFO=ON
+cmake --build build-survey --target Cerulean_CLAP
+```
+
+CMake warns that the option is on: this build is never released. The plugin is
+`build-survey/plugins/cerulean/Cerulean_artefacts/Release/CLAP/Cerulean.clap` (a folder on macOS:
+copy it with `cp -R`). Put it where the installer put the released one, replacing it (two copies
+with the same ID and the host may load either); the folders are in the root README's
+[install tables](../../README.md#installing):
+
+| | CLAP folder |
+|---|---|
+| Linux | `~/.clap` (installed for you) or `/usr/lib/clap` (for everyone) |
+| macOS | `/Library/Audio/Plug-Ins/CLAP` |
+| Windows | `C:\Program Files\Common Files\CLAP` |
+
+Rescan plugins in the host. Afterwards, reinstall the release to put the normal plugin back. Mulberry
+logs the same way (`-DMYZEL_PLUGINS=mulberry`, `--target Mulberry_CLAP`).
+
+In the host, insert a new Cerulean on a normal (audio) track, a return (FX) track, a group (folder,
+bus) track and the master track. Then save the project, close it and reopen it, and move one instance
+to another track. Every CLAP instance appends to `~/myzel-track-info.log` (the user's home folder;
+on Windows `%USERPROFILE%`, on macOS `/Users/<name>`), one line per event:
+
+```
+2026-12-11 10:15:02.123  Cerulean #a3f2.3  activate  flags 0x09 HAS_TRACK_NAME|IS_FOR_RETURN_TRACK  name "FX 1"  via clap.track-info/1
+```
+
+- `after-init`: the first main-thread turn after the instance was created (CLAP forbids asking
+  earlier); the line also names the host and its version.
+- `state.load`: the host restored a state (`setStateInformation`); a session, a duplicate or a
+  default preset.
+- `activate`: the first `prepareToPlay`.
+- `changed`: the host's `clap_plugin_track_info::changed()`, which clap-juce-extensions passes on as
+  `updateTrackProperties`; the plugin asks the host again there. A `changed()` whose `get()` fails
+  never reaches the plugin.
+- `decide: …`: Start Wet's decision, a turn after the first `prepareToPlay`, with its outcome
+  (`Wet 100 %, mix locked`, `not a return track, dry`, `Start Wet is Never, dry`, or `session
+  restored, Wet left alone`); with ⚙ Start Wet on *On return tracks*, the flags on that line are
+  what the decision read.
+
+Each line holds what the host answers at that moment: the flags in hex and by name, the track name
+and which ID answered (`clap.track-info/1` or the draft `clap.track-info.draft/1`), or `no
+track-info extension`, or `get() returned false`. Lines are written in the order the events happen
+on the main thread, so `state.load` before `after-init` means the host loaded the state before its
+event loop turned. An event called off the main thread is asked and written on its next turn, and says
+so. An instance is `#<process>.<n>`: hosts that sandbox plugins run them in several processes, each
+counting from 1. Note the track each instance sits on: the log does not know. Each line is appended
+in one write, so on Linux and macOS instances in several processes keep their lines whole (Windows
+seeks to the end before it writes, so two lines in the same instant may rarely collide). Tests built
+with the option log into their scratch folder, not the home folder.
+
 ## Claims not verified from a primary source
 
 - Which `CLAP_TRACK_INFO_IS_FOR_*` flags Bitwig, Reaper and FL Studio set (no source; Bitwig

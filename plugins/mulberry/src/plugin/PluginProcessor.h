@@ -59,6 +59,9 @@ public:
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
 
+    /** CLAP's track-info changed() arrives here; only the diagnostic build logs it (StartWet). */
+    void updateTrackProperties (const TrackProperties&) override { startWet.trackChanged(); }
+
     //==============================================================================
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }

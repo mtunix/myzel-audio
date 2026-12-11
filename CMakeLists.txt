@@ -25,6 +25,11 @@ option(MYZEL_ENABLE_LTO "Link-time optimisation (slow links; for release builds)
 option(MYZEL_COPY_PLUGINS "Install built plugins into ~/.vst3, ~/.lv2, ~/.clap after building" OFF)
 option(MYZEL_BUILD_DEMOS "Build the website's audio demo renderers (tools/demos)" OFF)
 option(MYZEL_STATIC_RUNTIME "Link libstdc++ and libgcc statically (Linux release builds)" OFF)
+option(MYZEL_LOG_TRACK_INFO "Diagnostic build: log what CLAP hosts report about the track to ~/myzel-track-info.log" OFF)
+
+if(MYZEL_LOG_TRACK_INFO)
+    message(WARNING "MYZEL_LOG_TRACK_INFO is ON: this diagnostic build writes ~/myzel-track-info.log. Never release it.")
+endif()
 
 # Vendor identity, used by every plugin's juce_add_plugin().
 set(MYZEL_COMPANY_NAME "Myzel Audio")

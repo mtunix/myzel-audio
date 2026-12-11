@@ -124,6 +124,14 @@ TEST_CASE ("Start Wet: the CLAP query asks for both track-info IDs", "[startwet]
     noTrack.trackInfo.get = [] (const clap_host*, clap_track_info*) { return false; };
     CHECK_FALSE (info::query (&noTrack.host).has_value());
 
+    // ask() says which ID answered, for the diagnostic log.
+    const auto idOf = [] (const info::Answer& a) { return juce::String (a.extensionId != nullptr ? a.extensionId : "none"); };
+    CHECK (idOf (info::ask (&current.host)) == CLAP_EXT_TRACK_INFO);
+    CHECK (idOf (info::ask (&draft.host)) == CLAP_EXT_TRACK_INFO_COMPAT);
+    CHECK (idOf (info::ask (&none.host)) == "none");
+    CHECK (idOf (info::ask (&noTrack.host)) == CLAP_EXT_TRACK_INFO);
+    CHECK_FALSE (info::ask (&noTrack.host).info.has_value());
+
     CHECK (info::hostBeingCreated() == nullptr);
     {
         const info::ScopedHostForTests creating (&current.host);

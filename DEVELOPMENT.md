@@ -44,6 +44,7 @@ ctest --test-dir build --output-on-failure
 | `MYZEL_COPY_PLUGINS` | OFF | Install into `~/.vst3`, `~/.lv2` and `~/.clap` after each build |
 | `MYZEL_BUILD_DEMOS` | OFF | The website's audio demo renderers ([`tools/demos`](tools/demos/README.md)) |
 | `MYZEL_STATIC_RUNTIME` | OFF | Link libstdc++ and libgcc statically, symbols hidden (Linux; the release workflow turns it on) |
+| `MYZEL_LOG_TRACK_INFO` | OFF | Diagnostic build: Cerulean and Mulberry log what a CLAP host reports about the track to `~/myzel-track-info.log` ([Surveying a host](docs/research/return-track-detection.md#surveying-a-host)); never for a release |
 
 Plugins land in `build/plugins/<name>/<Name>_artefacts/Release/`. A folder may build two plugins
 (Calcite: `CalciteTap` and `CalciteSwitch`, from one `project()`); `pluginval.sh`, `package.sh` and

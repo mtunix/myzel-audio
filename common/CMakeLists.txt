@@ -16,6 +16,9 @@ file(GLOB MYZEL_PLUGIN_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/plu
 add_library(MyzelPlugin INTERFACE)
 target_sources(MyzelPlugin INTERFACE ${MYZEL_PLUGIN_SOURCES})
 target_link_libraries(MyzelPlugin INTERFACE MyzelCommon juce::juce_audio_processors clap_juce_extensions)
+if(MYZEL_LOG_TRACK_INFO)
+    target_compile_definitions(MyzelPlugin INTERFACE MYZEL_LOG_TRACK_INFO=1)
+endif()
 
 # The tests' allocation counter (testing/Allocations.h). It replaces the global operator new, so
 # only executables link it, each once. JUCE-free.

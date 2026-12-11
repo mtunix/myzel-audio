@@ -1,12 +1,13 @@
 #pragma once
 
 #include "common/plugin/PresetManager.h"
+#include "common/plugin/TrackInfoLog.h"
 #include "common/ui/ViewMode.h"
 
 /**
-    Redirects every file a plugin writes for the user (user presets, the default-view setting) to
-    a fresh temporary folder, and deletes it again. Create it before any processor exists: the
-    PresetManager scans the preset folder in its constructor.
+    Redirects every file a plugin writes for the user (user presets, the settings file, the
+    diagnostic build's track-info log) to a fresh temporary folder, and deletes it again. Create it
+    before any processor exists: the PresetManager scans the preset folder in its constructor.
 */
 namespace myzel::testing
 {
@@ -21,12 +22,21 @@ public:
         directory.createDirectory();
         plugin::PresetManager::setUserPresetDirectoryOverride (getPresetDirectory());
         ui::viewPreference::setSettingsFileOverride (directory.getChildFile (pluginName + ".settings"));
+
+       #if MYZEL_LOG_TRACK_INFO
+        plugin::TrackInfoLog::setFileOverride (directory.getChildFile ("myzel-track-info.log"));
+       #endif
     }
 
     ~ScratchSession()
     {
         plugin::PresetManager::setUserPresetDirectoryOverride ({});
         ui::viewPreference::setSettingsFileOverride ({});
+
+       #if MYZEL_LOG_TRACK_INFO
+        plugin::TrackInfoLog::setFileOverride ({});
+       #endif
+
         directory.deleteRecursively();
     }
 

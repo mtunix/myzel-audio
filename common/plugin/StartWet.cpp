@@ -75,7 +75,7 @@ namespace clapTrackInfo
         return *hostStaticAddress();
     }
 
-    std::optional<clap_track_info> query (const clap_host* host)
+    Answer ask (const clap_host* host)
     {
         if (host == nullptr || host->get_extension == nullptr)
             return {};
@@ -90,12 +90,17 @@ namespace clapTrackInfo
             clap_track_info info {};
 
             if (! extension->get (host, &info))
-                return {};
+                return { id, {} };
 
-            return info;
+            return { id, info };
         }
 
         return {};
+    }
+
+    std::optional<clap_track_info> query (const clap_host* host)
+    {
+        return ask (host).info;
     }
 
     bool isReturnTrack (const clap_track_info& info) noexcept
@@ -125,6 +130,10 @@ StartWet::StartWet (juce::AudioProcessor& processor, PresetManager& presetManage
       inWrapper (processor.wrapperType != juce::AudioProcessor::wrapperType_Undefined || clapHost != nullptr
                  || clap_juce_extensions::clap_properties::building_clap)
 {
+   #if MYZEL_LOG_TRACK_INFO
+    if (clapHost != nullptr)
+        log = std::make_unique<TrackInfoLog> (presets.getPluginName(), *clapHost);
+   #endif
 }
 
 StartWet::~StartWet()
@@ -132,8 +141,31 @@ StartWet::~StartWet()
     cancelPendingUpdate();
 }
 
+void StartWet::stateRestored()
+{
+    restored.store (true);
+
+   #if MYZEL_LOG_TRACK_INFO
+    if (log != nullptr)
+        log->event ("state.load");
+   #endif
+}
+
+void StartWet::trackChanged()
+{
+   #if MYZEL_LOG_TRACK_INFO
+    if (log != nullptr)
+        log->event ("changed");
+   #endif
+}
+
 void StartWet::prepared()
 {
+   #if MYZEL_LOG_TRACK_INFO
+    if (log != nullptr && ! prepareLogged.exchange (true))
+        log->event ("activate");
+   #endif
+
     // LV2, AU and some VST3 hosts prepare before they restore a session: decide a message-loop turn
     // later, when such a restore has run.
     if (inWrapper && ! prepareSeen.exchange (true))
@@ -142,13 +174,27 @@ void StartWet::prepared()
 
 void StartWet::handleAsyncUpdate()
 {
+    [[maybe_unused]] const auto decision = decide();
+
+   #if MYZEL_LOG_TRACK_INFO
+    if (log != nullptr)
+    {
+        static constexpr const char* outcomes[] { "session restored, Wet left alone", "Start Wet is Never, dry",
+                                                  "not a return track, dry", "Wet 100 %, mix locked" };
+        log->event (juce::String ("decide: ") + outcomes[(int) decision]);
+    }
+   #endif
+}
+
+StartWet::Decision StartWet::decide()
+{
     if (restored.load())
-        return;
+        return Decision::restored;
 
     const auto mode = startWetPreference::get (presets.getPluginName());
 
     if (mode == StartWetMode::never)
-        return;
+        return Decision::never;
 
     auto onReturnTrack = false;
 
@@ -157,12 +203,16 @@ void StartWet::handleAsyncUpdate()
             onReturnTrack = clapTrackInfo::isReturnTrack (*info);
 
     // Checked again right before the write: a restore on another thread may have begun meanwhile.
-    if (! shouldStartWet (mode, onReturnTrack) || restored.load())
-        return;
+    if (restored.load())
+        return Decision::restored;
+
+    if (! shouldStartWet (mode, onReturnTrack))
+        return Decision::dry;
 
     // The lock first, so the modified dot ignores Wet; no gesture, so no undo step.
     presets.setMixLocked (true);
     wet.setValueNotifyingHost (1.0f);
+    return Decision::wet;
 }
 
 } // namespace myzel::plugin

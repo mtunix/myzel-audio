@@ -486,6 +486,17 @@ browse would otherwise bring the dry back.
   main thread after `activate()` (`clap.track-info/1`, then the draft ID). An instance counts as
   CLAP by that host or by `clap_properties::building_clap`, which the wrapper sets around the same
   call, so Always still works if the host is lost.
+- **The diagnostic build** (`MYZEL_LOG_TRACK_INFO`, off by default; issue #53): `StartWet` keeps a
+  `TrackInfoLog` (`plugin/TrackInfoLog.h`) for a CLAP instance, which appends what the host reports
+  (`clapTrackInfo::ask`: the flags, the track name and the ID that answered) to
+  `~/myzel-track-info.log` at `after-init` (the first main-thread turn after construction),
+  `state.load`, `activate` (the first prepare), `decide` (with the decision's outcome) and `changed`
+  (the processors pass `updateTrackProperties`, where clap-juce-extensions delivers the host's
+  `changed()`, to `StartWet::trackChanged()`). It asks and writes on the main thread only; an event
+  from another thread waits for its next turn. Each line is one `fwrite` to a file opened for
+  appending, so instances in other processes keep their lines whole (on Windows, nearly always). `ScratchSession` sends the log
+  to its scratch folder. With the option off the log is not compiled in. CMake warns when it is on.
+  `docs/research/return-track-detection.md`, *Surveying a host*.
 - **Only in a plugin wrapper**: a processor built in a test or a tool (wrapper type undefined, no CLAP
   host) never starts Wet, so the user's choice never reaches a measurement or a golden file. Tests
   build it as a format (`AudioProcessor::setTypeOfNextNewPlugin`) or for a stub host

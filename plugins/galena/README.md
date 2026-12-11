@@ -164,6 +164,7 @@ build/plugins/galena/tools/GalenaMeasure clicks --all-rows --tsv clicks.tsv
 build/plugins/galena/tools/GalenaMeasure perf --cpu 5             # the CPU budget; alone, a failing row above load average 2 is void
 build/plugins/galena/tools/GalenaMeasure listen --out <dir>       # the listening kit
 build/plugins/galena/tools/GalenaMeasure finalstages --jobs 2 --out <dir>   # #52's final-stage study, CSVs (about 8 min)
+build/plugins/galena/tools/GalenaMeasure finalstages-listen --out <dir>      # #48's candidates as WAV, for listening (about 740 MB)
 build/plugins/galena/tools/GalenaMeasure --help                   # gates and options
 ```
 
@@ -172,7 +173,10 @@ Gates: `ceiling`, `residue`, `aliasing`, `passband`, `autogain`, `delta`, `click
 normalised to a 0 dBFS peak, through every mode at Ceilings of −3, −6 and −12 dB and as Delta at
 −6 dB (Render 16×, Linear, Auto Gain on), as 32-bit float WAV files with a `README.md` of their levels.
 **The final-stage study** (`finalstages`) measures candidates for the stage after the down-sampler and
-writes its CSVs to `--out`, not committed (NOTES, *Final stages against the safety clip*).
+writes its CSVs to `--out`, not committed (NOTES, *Final stages against the safety clip*). **Its
+candidates for listening** (`finalstages-listen`, #55) write today's safety clip, the margins and the
+true-peak limiter on the excerpts, pink noise, a sweep and high tones, as rendered and RMS-matched, with a
+`README.md` of their levels and true peaks: 44.1 and 48 kHz, both filters, Hard and Warm, 16× by default.
 
 **Test material:** four excerpts of 5 s in `tests/corpus` (drums, bass, a vocal, a full mix), from
 the AlbumDB multitracks under CC BY 4.0, the same files as Basalt's; provenance, licence and

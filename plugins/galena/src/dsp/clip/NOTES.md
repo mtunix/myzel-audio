@@ -1443,6 +1443,16 @@ the margins leave +2.05 dB (Linear 2 dB) to +2.63 dB (Minimum 4.5 dB) on program
 under-read (≤ 0.55 dB on the highest tones) is the Recommendation's, a meter's verdict and not a
 continuous-waveform bound.
 
+**For listening (#55):** `GalenaMeasure finalstages-listen --out DIR` writes today's safety clip, the
+margins (Linear 2 and 3 dB, Minimum 4.5 dB) and the true-peak limiter (H = 32, 50 ms release) as WAV
+files at Auto Gain's gain, with the latency removed, on the four excerpts, pink noise, a 1–16 kHz sweep
+and tones of 8, 11, 12 and 15 kHz, 12 dB over a Ceiling of −6 dB. Each file is written twice: as
+rendered, and in `matched/` at today's RMS. The default grid is 44.1 and 48 kHz, both filters, Hard and
+Warm, 16× (about 740 MB). The excerpts are resampled to 48 kHz by a windowed sinc (Kaiser, 64 zero
+crossings a side, cut at 0.97 of the lower Nyquist). Today's offline stage matches the processor's
+output within −144 dBFS. At 44.1 kHz, where the input is the study's, the levels and programme true
+peaks agree with `finalstages.csv` within 0.01 dB.
+
 ## Measured in M1: the gates
 
 `GalenaMeasure` (`tools/measure`, the gates in `tests/support`, shared with `GalenaTests

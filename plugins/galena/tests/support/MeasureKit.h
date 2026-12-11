@@ -3,6 +3,7 @@
 // What the gate files share: rows, the job runner, the grids, small statistics. Internal to support/.
 
 #include "support/Measure.h"
+#include "support/Signals.h"
 
 #include <functional>
 #include <string>
@@ -43,6 +44,9 @@ std::vector<Mode> modesFor (const Options&);
 std::vector<int> factorsFor (const Options&, double rate, const std::vector<int>& quick = { 0, 1, 2, 4 });
 
 std::string rateName (double rate);
+
+/** A 32-bit float WAV file of `audio` at `rate`; throws if it cannot be written. */
+void writeWav (const std::string& path, const Channels& audio, double rate);
 
 /** dB of an amplitude ratio, −400 for 0. */
 double db (double ratio);

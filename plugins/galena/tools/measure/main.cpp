@@ -7,6 +7,7 @@
 //     GalenaMeasure aliasing --rate 44100        one gate at one rate
 //     GalenaMeasure determinism --update-golden  re-record the goldens (an intended sound change only)
 //     GalenaMeasure listen --out DIR             the listening kit
+//     GalenaMeasure finalstages-listen --out DIR #48's candidates for listening
 //     GalenaMeasure --help                       every option
 
 #include "FinalStages.h"
@@ -49,6 +50,10 @@ Gates (PLAN.md, Measurement and quality gates; src/dsp/clip/NOTES.md, Gates)
   listen       the listening kit: the excerpts per mode at -3, -6, -12 dB and Delta, as WAV in --out
   finalstages  study (NOTES, Final stages against the safety clip): candidates for the stage after the down-sampler
                on sines and programme; finalstages.csv, finalstages_sines.csv (and, in full, finalstages_cpu.csv) in --out
+  finalstages-listen
+               #48's candidates (today's safety clip, the margins, the true-peak limiter) on the corpus, pink noise, a
+               sweep and high tones, as WAV in --out, as rendered and RMS-matched, with a README; default 44.1 and 48 kHz,
+               both filters, Hard and Warm, 16x (--rate, --filter, --mode, --factor narrow or widen it; --quick: 48 kHz)
   all          selftest, ceiling, residue, aliasing, passband, autogain, delta, clicks, latency, determinism
 
 Options
@@ -61,7 +66,7 @@ Options
   --corpus DIR       the excerpts (default plugins/galena/tests/corpus)
   --golden DIR       the goldens (default plugins/galena/tests/golden)
   --update-golden    determinism: re-record the goldens
-  --out DIR          listen, finalstages: where to write the kit or the CSVs
+  --out DIR          listen, finalstages, finalstages-listen: where to write the kit, the CSVs or the WAVs
   --cpu N            perf: pin the measuring thread to core N
   --tsv FILE         every row as TSV (- for stdout)
   --all-rows         print every row; by default a group whose rows all pass is one line
@@ -71,7 +76,8 @@ Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error
 )";
 
     const std::vector<std::string> gateNames { "ceiling", "residue", "aliasing", "passband", "autogain", "delta", "clicks",
-                                               "latency", "determinism", "perf", "selftest", "listen", "finalstages" };
+                                               "latency", "determinism", "perf", "selftest", "listen", "finalstages",
+                                               "finalstages-listen" };
 
     std::vector<Row> run (const std::string& gate, const Options& o)
     {
@@ -87,6 +93,7 @@ Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error
         if (gate == "perf") return perf (o);
         if (gate == "listen") return listen (o);
         if (gate == "finalstages") return finalStages (o);
+        if (gate == "finalstages-listen") return finalStagesListen (o);
         return selfTest (o);
     }
 

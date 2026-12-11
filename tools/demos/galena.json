@@ -1,24 +1,24 @@
 {
-  "title": "Drums and bass, Ceiling −6 dB, matched in loudness",
-  "credit": "Raw stems from “Extraordinary” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut and balanced.",
+  "title": "Drums and bass, Ceiling −9 dB, matched in loudness",
+  "credit": "Raw stems from “No More Mr Nice Guy” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut and balanced.",
   "source": {
     "parts": [
-      { "file": "basalt-corpus/albumdb/stems_raw/01 Extraordinary/drums_kick.wav", "lufs": -20 },
-      { "file": "basalt-corpus/albumdb/stems_raw/01 Extraordinary/drums_snare.wav", "lufs": -21 },
-      { "file": "basalt-corpus/albumdb/stems_raw/01 Extraordinary/drums_overheads.wav", "lufs": -23 },
-      { "file": "basalt-corpus/albumdb/stems_raw/01 Extraordinary/bass.wav", "lufs": -20 }
+      { "file": "basalt-corpus/albumdb/stems_raw/02 No More Mr Nice Guy/drums_kick.wav", "lufs": -20 },
+      { "file": "basalt-corpus/albumdb/stems_raw/02 No More Mr Nice Guy/drums_snare.wav", "lufs": -21 },
+      { "file": "basalt-corpus/albumdb/stems_raw/02 No More Mr Nice Guy/drums_overheads.wav", "lufs": -23 },
+      { "file": "basalt-corpus/albumdb/stems_raw/02 No More Mr Nice Guy/bass.wav", "lufs": -20 }
     ],
-    "start": 48.0,
+    "start": 30.0,
     "length": 12.0,
     "level": -20
   },
   "versions": [
     { "label": "Dry", "dry": true },
-    { "label": "Soft", "params": { "ceiling": -6, "mode": "Soft", "autoGain": true }, "note": "The default mode at Ceiling −6 dB: the top 6 dB of the peaks rounded off; 5.6 LU louder than Dry at the same peak" },
-    { "label": "Hard", "params": { "ceiling": -6, "mode": "Hard", "autoGain": true }, "note": "Ceiling −6 dB: a plain hard clip, untouched below the Ceiling; 5.7 LU louder than Dry at the same peak" },
-    { "label": "Smooth", "params": { "ceiling": -6, "mode": "Smooth", "autoGain": true }, "note": "Ceiling −6 dB: rounding from 12 dB under it, the gentlest; 5.5 LU louder than Dry at the same peak" },
-    { "label": "Warm", "params": { "ceiling": -6, "mode": "Warm", "autoGain": true }, "note": "Ceiling −6 dB: Soft above, Smooth below, for even harmonics too; 5.5 LU louder than Dry at the same peak" },
-    { "label": "Delta", "params": { "ceiling": -6, "mode": "Soft", "autoGain": true, "delta": true },
-      "match": false, "note": "Soft at −6 dB, Delta on: only what the clip removes, with Auto Gain’s +6 dB, as the plugin plays it" }
+    { "label": "Soft", "params": { "input": 2.1, "ceiling": -9, "mode": "Soft", "autoGain": true }, "note": "The default mode, Input learned, Ceiling −9 dB: the top 9 dB of the peaks rounded off; 7.9 LU louder than Dry at the same peak" },
+    { "label": "Hard", "params": { "input": 2.1, "ceiling": -9, "mode": "Hard", "autoGain": true }, "note": "Ceiling −9 dB: a plain hard clip, untouched below the Ceiling; 8.2 LU louder than Dry at the same peak" },
+    { "label": "Smooth", "params": { "input": 2.1, "ceiling": -9, "mode": "Smooth", "autoGain": true }, "note": "Ceiling −9 dB: rounding from 12 dB under it, the gentlest; 7.5 LU louder than Dry at the same peak" },
+    { "label": "Warm", "params": { "input": 2.1, "ceiling": -9, "mode": "Warm", "autoGain": true }, "note": "Ceiling −9 dB: Soft above, Smooth below, for even harmonics too; 7.7 LU louder than Dry at the same peak" },
+    { "label": "Delta", "params": { "input": 2.1, "ceiling": -9, "mode": "Soft", "autoGain": true, "delta": true },
+      "match": false, "gain": -9, "note": "Soft at −9 dB, Delta on: only what the clip removes, Auto Gain’s +9 dB taken back off, so it plays at the level it has in the dry" }
   ]
 }

@@ -4,7 +4,8 @@
 [![Licence: AGPLv3](https://img.shields.io/github/license/mtunix/myzel-audio)](LICENSE)
 [![CI](https://github.com/mtunix/myzel-audio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mtunix/myzel-audio/actions/workflows/ci.yml)
 
-**Free, open-source audio plugins for Linux, Windows and macOS.**
+**Free, open-source audio plugins for Linux, Windows and macOS:** reverb, delay, saturation, a
+de-esser, a clipper and a reference A/B switch for your DAW.
 VST3, CLAP and Standalone everywhere (Calcite: no Standalone), plus LV2 on Linux and AU on macOS.
 No account, no licence key.
 
@@ -27,26 +28,27 @@ Cubase and Logic Pro (Galena not in a DAW yet).
 
 ## The plugins
 
-- **[Cerulean Reverb](plugins/cerulean)**: ten algorithms, from honest rooms and plates to
-  shimmering halos, swells and endless clouds. [Manual](plugins/cerulean/docs/MANUAL.md)
-- **[Umber Saturator](plugins/umber)**: five analog circuits (tape, console, class A, valve,
-  fuzz), each solved sample by sample. [Manual](plugins/umber/docs/MANUAL.md)
-- **[Mulberry Delay](plugins/mulberry)**: eight delay machines modelled from their medium, from
-  a bucket-brigade chip and a 1-bit codec to an oil-can drum, a tape loop and a studio deck.
-  [Manual](plugins/mulberry/docs/MANUAL.md)
-- **[Halite De-Esser](plugins/halite)**: measures each ess against the voice around it, so a
-  whisper and a belt get the same treatment, with an optional band for a harsh upper-mid edge.
-  [Manual](plugins/halite/docs/MANUAL.md)
-- **[Calcite Tap and Switch](plugins/calcite)**: a reference switch for the master bus. Keep a
-  commercial track on the grid in your project, press one button and hear it alone, without your
-  mastering chain, in place of your mix, matched in loudness. [Manual](plugins/calcite/docs/MANUAL.md)
-- **[Galena Clipper](plugins/galena)**: bring the loudest peak to 0 dBFS (Learn does it for you),
-  pull the Ceiling down and it shaves the peaks off at exactly that level, in one of four modes,
-  then puts the peaks back where they were, so the music gets denser. Oversampling set separately
-  for playing and for rendering. [Manual](plugins/galena/docs/MANUAL.md)
+- **[Cerulean Reverb](plugins/cerulean)**: ten reverbs, from natural rooms and a bright plate to a
+  dripping spring, a dark cloud that never quite ends, rising shimmer, swelling notes, vowels in the
+  tail and a wobbly tape echo smearing into a plate. Freeze turns any of them into a pad you can
+  play over. [Manual](plugins/cerulean/docs/MANUAL.md)
+- **[Umber Saturator](plugins/umber)**: five saturation circuits modelled part by part (tape,
+  console, Class A, valve, fuzz). [Manual](plugins/umber/docs/MANUAL.md)
+- **[Mulberry Delay](plugins/mulberry)**: eight delays modelled on real hardware, from a
+  bucket-brigade chip and a 1-bit codec to an oil-can drum, a tape loop and a studio tape deck. Each
+  one darkens, wobbles and runs into feedback differently. [Manual](plugins/mulberry/docs/MANUAL.md)
+- **[Halite De-Esser](plugins/halite)**: a de-esser that compares each ess to the rest of the voice
+  instead of a fixed treble level, so quiet and loud lines get treated the same. A second band
+  handles harshness in the upper mids. [Manual](plugins/halite/docs/MANUAL.md)
+- **[Galena Clipper](plugins/galena)**: a clipper for drums, buses and the master. Pull the Ceiling
+  down and pick one of four shapes, from hard to soft; Learn sets the input level for you.
+  [Manual](plugins/galena/docs/MANUAL.md)
+- **[Calcite Tap and Switch](plugins/calcite)**: compare your mix to a reference track with one
+  button. You hear the reference instead of your mix, at the same loudness and without your
+  mastering chain on it. [Manual](plugins/calcite/docs/MANUAL.md)
 
-Every plugin has a resizable window; all but Calcite also have presets, A/B and undo/redo, with
-factory presets in all but Galena.
+Every plugin has a resizable window; all but Calcite also have presets, A/B slots to compare
+two settings and undo/redo, with factory presets in all but Galena.
 Cerulean, Umber and Mulberry pair a hardware-style panel with a flat studio view showing exact
 values.
 
@@ -60,10 +62,10 @@ Not in the installers yet; each one builds from source with the rest (see [DEVEL
 
 | | | Where it stands |
 |---|---|---|
-| **[Inkcap Degrader](plugins/inkcap)** | A colour-and-damage effect: six modules of malfunction, wobble, saturation, digital decay, noise and small spaces behind two controls, Damage and Chaos, every random thing drawn from a seed. | A prototype: all six modules, its interface and its presets exist, but it does not meet my quality standards yet. |
-| **[Viridian EQ](plugins/viridian)** | A circuit-modelled analogue EQ: five models, each its real network with its own amplifier stages and transformers. | Early. One of the five models (Console) is built and measured; the other four pass audio through unchanged. Next: two more models. No interface of its own yet: the host shows a plain list of parameters. |
-| **[Basalt Compressor](plugins/basalt)** | A compressor: six models (Clean, VCA, FET, Opto, Vari-mu, Upward) and a Character section for analogue colour. | About halfway. All six models work. Next: the Character section and Learn (automatic threshold), then its own interface; until then the host shows a plain list of parameters. |
-| **[Agate Sampler](plugins/agate)** | A sampler: drop a folder and it maps the keys, finds each file's pitch, stacks velocity layers and loops what sustains. | Early. The sound engine works, but you cannot build an instrument from your own samples yet. Next: the sample analysis and time-stretching, then import from other sampler formats, then its own interface. |
+| **[Inkcap Degrader](plugins/inkcap)** | Wrecks a sound in nice ways: skipping and stalling tape, wow and flutter, crunch, lo-fi sampler bits, hiss and small rooms, all on two knobs, Damage and Chaos. The randomness comes from a seed, so the same glitch lands on the same bar every time. | A prototype: all six modules, its interface and its presets exist, but it does not meet my quality standards yet. |
+| **[Viridian EQ](plugins/viridian)** | An analogue EQ with five circuit models, from a passive valve program EQ and console modules to a clean mastering parametric. Each one runs its own amplifier stages, plus transformers where the original has them. | Early. One of the five models (Console) is built and measured; the other four pass audio through unchanged. Next: two more models. No interface of its own yet: the host shows a plain list of parameters. |
+| **[Basalt Compressor](plugins/basalt)** | A compressor for anything from a vocal to the master bus. Six models (Clean, VCA, FET, Opto, Vari-mu, Upward) that each behave like that kind of hardware, plus a Character section for some analogue colour. | About halfway. All six models work. Next: the Character section and Learn (automatic threshold), then its own interface; until then the host shows a plain list of parameters. |
+| **[Agate Sampler](plugins/agate)** | A sampler. Drop a folder of samples on it and it lays them out across the keys, works out each file's pitch, sorts the velocity layers and loops the ones that sustain. | Early. The sound engine works, but you cannot build an instrument from your own samples yet. Next: the sample analysis and time-stretching, then import from other sampler formats, then its own interface. |
 
 ## Installing
 

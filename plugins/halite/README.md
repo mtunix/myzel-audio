@@ -1,9 +1,9 @@
 # Halite De-Esser
 
-A de-esser by **Myzel Audio** that finds esses, not treble. It measures each sibilant against the
-voice around it, so a whisper and a belt get the same treatment, and it removes only the part of the
-ess that sticks out. An optional second band tames harshness in the upper mids against the same
-voice. One job, measured against the task, and bit-identical to its input when it has nothing to do.
+A de-esser by **Myzel Audio**. Instead of reacting to a fixed treble level, Halite compares each ess
+to the rest of the voice, so a whisper and a belt get the same treatment, and it only takes off the
+part that pokes out. An optional second band does the same for harshness in the upper mids. When
+there's nothing to remove, the signal passes through bit for bit.
 
 ![Halite](docs/screenshots/01-default-dark.png)
 

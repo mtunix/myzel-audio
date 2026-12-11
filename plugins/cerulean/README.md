@@ -1,8 +1,10 @@
 # Cerulean Reverb
 
-A creative reverb plugin by **Myzel Audio**: ten algorithms, from honest rooms and plates to huge
-modulated clouds, shimmering halos, swells, blooms, voices and tape echoes. One screen, a few
-knobs, built to be played through.
+A reverb plugin by **Myzel Audio** with ten algorithms: natural rooms, a smooth hall and a bright
+plate, a spring tank that drips and splashes, a dark cloud that never quite ends, shimmer that
+climbs in fifths and octaves, notes that swell in like a bow, a tail that keeps blooming after the
+note, voices singing vowels in the tail, and a wobbly tape echo smearing into a plate. Freeze turns
+any of them into a pad you can play over.
 
 ![Cerulean](docs/screenshots/01-default.png)
 

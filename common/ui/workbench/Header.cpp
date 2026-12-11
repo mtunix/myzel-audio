@@ -84,8 +84,8 @@ Header::Header (Controller& c, const char* bypassParameter)
 
     undo.setHelp (controller.help ("undo"));
     redo.setHelp (controller.help ("redo"));
-    undo.onClick = [this] { controller.getUndoManager().undo(); };
-    redo.onClick = [this] { controller.getUndoManager().redo(); };
+    undo.onClick = [this] { controller.undo(); };
+    redo.onClick = [this] { controller.redo(); };
 
     latency.setBorderless (true);
     latency.setMonoText (true);
@@ -126,8 +126,8 @@ void Header::update()
     }
 
     ab.update();
-    undo.setEnabled (controller.getUndoManager().canUndo());
-    redo.setEnabled (controller.getUndoManager().canRedo());
+    undo.setEnabled (controller.canUndo());
+    redo.setEnabled (controller.canRedo());
     if (latencyText != nullptr)
         latency.setText (latencyText());
     bypass.setOn (controller.flag (bypassId));

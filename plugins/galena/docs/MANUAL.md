@@ -185,7 +185,8 @@ Input by hand if you like.
 - The whole Learn is one undo step of its own, recorded when it stops: anything else you change while
   it listens (the Mode, the Ceiling) stays a step of its own, and one undo then takes back only what
   Learn set. Touching the Input knob, undo or redo (they stop Learn first, so an undo takes back what
-  it set), a preset or the host setting Input ends it, and so does closing the window.
+  it set), a preset or the host setting Input ends it, and so does closing the window. The header's
+  undo button lights as soon as Learn has set Input.
 - Nothing moves on its own after Learn: Input is an ordinary setting, so a render sounds as the
   playback did.
 

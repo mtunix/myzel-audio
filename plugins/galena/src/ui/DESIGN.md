@@ -192,9 +192,11 @@ steps or arrow keys one gesture and one undo step, focus rings for the keyboard 
   before its own gesture, and Learn's button ends the knob's open burst of wheel or arrow steps before its own:
   the two never nest), undo and redo (the editor's keys and the header's buttons end Learn before they act, so
   an undo takes back what Learn set), and anything else moving Input (a preset, A/B, the host): Learn compares
-  Input with what it last wrote. Bypass changes nothing: the peak is the raw input's. Known gap: the header's
-  Undo is greyed while the first Learn of an empty history listens (the kit enables it from `canUndo()`);
-  Ctrl/Cmd+Z works.
+  Input with what it last wrote. Bypass changes nothing: the peak is the raw input's. Undo and redo, from the keys or the
+  header, run `GalenaController::undo` and `redo` (the kit's `Controller` hooks), which end Learn first. While a
+  Learn listens with Input moved from where it started, the header offers Undo, an empty history or not, and greys
+  Redo, which would find nothing after Learn's step (`canUndo`, `canRedo`; issue #49); a Learn back at its start
+  holds no step, so neither changes. Both follow the frame clock's header update, which repaints only on a change.
 - **Oversampling** choices are the session's state (Settled 28), one undo step each, with presets and A/B.
 - **The scope's window** is UI state: no undo step.
 - **Menus** open under their field. Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes; Escape closes a
@@ -294,7 +296,9 @@ following the louder hits, still one undo step; in Bypass; silence setting nothi
 knob, or Input set from elsewhere, ending Learn; a Mode change leaving it listening, then two undo steps, Learn's
 Input first; an arrow key on Input then Learn at once as two gestures, never nested ("BEBE"), and two undo steps;
 Ctrl/Cmd+Z while Learn listens ending it and undoing its Input, not the edit before it, redo setting it again; the
-header's Undo the same; the editor closing ending its gesture; `inputForPeak`'s floor, clamp and rounding down); the
+header's Undo and Redo the same, Undo offered while a Learn that moved Input listens over an empty history (Redo
+greyed then), neither changed by a Learn back at its start; the editor closing ending its gesture; `inputForPeak`'s
+floor, clamp and rounding down); the
 controls (Mode, Delta latching as a gesture and no undo step, Auto Gain an undo step, Space and Return on Delta and
 Auto Gain once per press, a held key's repeats and a release a menu took, arrow keys, Ctrl/Cmd+Z);
 a restored session bringing the window, the preset menu, the theme (the scope redrawn once), the window sizes;

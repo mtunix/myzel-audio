@@ -104,6 +104,7 @@ void GalenaController::startLearn()
     learning = true;
     learnWrote = false;
     learnValue = parameter (params::input).getValue();
+    learnStart = learnValue;
 }
 
 void GalenaController::stopLearn()
@@ -116,6 +117,34 @@ void GalenaController::stopLearn()
     if (learnWrote)
         getUndoManager().beginNewTransaction();
     endEdit (params::input);
+}
+
+void GalenaController::undo()
+{
+    stopLearn();
+    Controller::undo();
+}
+
+void GalenaController::redo()
+{
+    stopLearn();
+    Controller::redo();
+}
+
+bool GalenaController::learnHoldsStep()
+{
+    // The recorder keeps a gesture only if it moved its parameter: a Learn back where it started leaves no step.
+    return learning && ! juce::approximatelyEqual (parameter (params::input).getValue(), learnStart);
+}
+
+bool GalenaController::canUndo()
+{
+    return learnHoldsStep() || Controller::canUndo();
+}
+
+bool GalenaController::canRedo()
+{
+    return ! learnHoldsStep() && Controller::canRedo();
 }
 
 void GalenaController::tickLearn()

@@ -52,8 +52,6 @@ GalenaEditor::GalenaEditor (GalenaProcessor& p)
     header.onPresetMenu = [this] { showMenu (header.getPresetName(), presetMenu(), [this] (int r) { performPresetItem (r); }); };
     header.onSettingsMenu = [this] { showMenu (header.getSettings(), settingsMenu(), [this] (int r) { performSettingsItem (r); }); };
     header.onAbMenu = [this] { showMenu (header.getAb(), abMenu(), [this] (int r) { performAbItem (r); }); };
-    header.getUndo().onClick = [this] { undoEdit(); };
-    header.getRedo().onClick = [this] { redoEdit(); };
     toolbar.showMenu = [this] (juce::Component& target, juce::PopupMenu m, std::function<void (int)> chosen)
     {
         showMenu (target, std::move (m), std::move (chosen));
@@ -267,19 +265,6 @@ void GalenaEditor::setWindowSize (int width, int height)
     timerCallback();
 }
 
-// Learn ends first, so its step is in the history and an undo takes back what it set.
-void GalenaEditor::undoEdit()
-{
-    controller->stopLearn();
-    controller->getUndoManager().undo();
-}
-
-void GalenaEditor::redoEdit()
-{
-    controller->stopLearn();
-    controller->getUndoManager().redo();
-}
-
 bool GalenaEditor::keyPressed (const juce::KeyPress& key)
 {
     const auto mods = key.getModifiers();
@@ -287,13 +272,13 @@ bool GalenaEditor::keyPressed (const juce::KeyPress& key)
 
     if (mods.isCommandDown() && letter == 'Z')
     {
-        mods.isShiftDown() ? redoEdit() : undoEdit();
+        mods.isShiftDown() ? controller->redo() : controller->undo();
         return true;
     }
 
     if (mods.isCommandDown() && letter == 'Y')
     {
-        redoEdit();
+        controller->redo();
         return true;
     }
 

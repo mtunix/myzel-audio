@@ -67,6 +67,13 @@ public:
     void toggleLearn() { learning ? stopLearn() : startLearn(); }
     bool isLearning() const noexcept { return learning; }
 
+    /** Undo and redo end Learn first, so its step is in the history and an undo takes back what it set. While it
+        listens having moved Input, the header offers Undo and not Redo: its step reaches the history when it ends. */
+    void undo() override;
+    void redo() override;
+    bool canUndo() override;
+    bool canRedo() override;
+
     /** The frame clock's: reads the processor's peak and writes Input. */
     void tickLearn();
 
@@ -79,10 +86,12 @@ public:
 
 private:
     juce::ValueTree ui() const;
+    bool learnHoldsStep();
 
     GalenaProcessor& processor;
 
     float learnValue = 0.0f;        // Input, normalised, as Learn last left it
+    float learnStart = 0.0f;        // Input, normalised, as Learn found it
     bool learning = false, learnWrote = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GalenaController)

@@ -52,6 +52,8 @@ GalenaEditor::GalenaEditor (GalenaProcessor& p)
     header.onPresetMenu = [this] { showMenu (header.getPresetName(), presetMenu(), [this] (int r) { performPresetItem (r); }); };
     header.onSettingsMenu = [this] { showMenu (header.getSettings(), settingsMenu(), [this] (int r) { performSettingsItem (r); }); };
     header.onAbMenu = [this] { showMenu (header.getAb(), abMenu(), [this] (int r) { performAbItem (r); }); };
+    header.getUndo().onClick = [this] { undoEdit(); };
+    header.getRedo().onClick = [this] { redoEdit(); };
     toolbar.showMenu = [this] (juce::Component& target, juce::PopupMenu m, std::function<void (int)> chosen)
     {
         showMenu (target, std::move (m), std::move (chosen));
@@ -75,6 +77,8 @@ GalenaEditor::GalenaEditor (GalenaProcessor& p)
 
 GalenaEditor::~GalenaEditor()
 {
+    // Learn ends with the editor: its gesture on Input closes, and nothing moves Input afterwards.
+    controller->stopLearn();
     cancelPendingUpdate();
     if (isTimerRunning())
         timerCallback();
@@ -142,6 +146,7 @@ void GalenaEditor::animateFrame (double timeSeconds)
     lastFrameTime = timeSeconds;
 
     controller->tick ((float) dt);
+    controller->tickLearn();
     model.update (dt, controller->mode(), controller->bypassed());
 
     header.update();
@@ -258,21 +263,33 @@ void GalenaEditor::setWindowSize (int width, int height)
     timerCallback();
 }
 
+// Learn ends first, so its step is in the history and an undo takes back what it set.
+void GalenaEditor::undoEdit()
+{
+    controller->stopLearn();
+    controller->getUndoManager().undo();
+}
+
+void GalenaEditor::redoEdit()
+{
+    controller->stopLearn();
+    controller->getUndoManager().redo();
+}
+
 bool GalenaEditor::keyPressed (const juce::KeyPress& key)
 {
     const auto mods = key.getModifiers();
     const auto letter = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) key.getKeyCode());
-    auto& undo = controller->getUndoManager();
 
     if (mods.isCommandDown() && letter == 'Z')
     {
-        mods.isShiftDown() ? undo.redo() : undo.undo();
+        mods.isShiftDown() ? redoEdit() : undoEdit();
         return true;
     }
 
     if (mods.isCommandDown() && letter == 'Y')
     {
-        undo.redo();
+        redoEdit();
         return true;
     }
 
@@ -486,7 +503,8 @@ void GalenaEditor::openHelp()
     o.title = "Using Galena";
     o.message = "Drag a knob up or down; Shift drags finely and the wheel steps. Double-click a knob to reset it; Alt-click or "
                 "Return types a value, right-click offers both. In the scope, drag either dashed line to set the Ceiling, "
-                "double-click one to reset it. Tab moves between controls and the arrow keys change them. Rest the pointer "
+                "double-click one to reset it. Learn listens while you play the loudest part and sets Input to bring its peak "
+                "to 0 dBFS; click it again to stop. Tab moves between controls and the arrow keys change them. Rest the pointer "
                 "on anything for a moment to see what it does; click a meter to reset its hold.";
     o.confirmLabel = "Close";
     o.withCancel = false;

@@ -3,6 +3,7 @@
 #include "common/plugin/ParameterUndo.h"
 #include "common/plugin/PresetManager.h"
 #include "dsp/chain/GalenaChain.h"
+#include "dsp/feed/LearnPeak.h"
 #include "plugin/OversamplingState.h"
 #include "plugin/Parameters.h"
 #include "plugin/SessionSnapshot.h"
@@ -79,6 +80,14 @@ public:
     dsp::GalenaChain& getChain() noexcept { return chain; }
     const dsp::GalenaChain& getChain() const noexcept { return chain; }
 
+    /**
+        Learn (PLAN.md, Controls): the raw input's sample peak (before Input, the louder channel),
+        linear, since the last resetLearnPeak(); 0 until the audio thread has carried out that reset.
+        params::inputForPeak turns it into the Input that puts it at 0 dBFS. Any thread, lock-free.
+    */
+    void resetLearnPeak() noexcept { learn.requestReset(); }
+    float learnPeak() const noexcept { return learn.peak(); }
+
     /** The current chain settings as the audio thread reads them (tests, tools). */
     dsp::ChainSettings readSettings() const noexcept;
 
@@ -104,6 +113,7 @@ private:
     SessionSnapshot snapshot { apvts };         // after the oversampling state, which repairs the tree first
     std::unique_ptr<myzel::plugin::PresetManager> presets;
     dsp::GalenaChain chain;
+    dsp::LearnPeak learn;
     std::atomic<bool> pendingUndoClear { false };
     std::atomic<double> preparedRate { 0.0 };
 

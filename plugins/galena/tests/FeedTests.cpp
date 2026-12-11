@@ -89,6 +89,47 @@ TEST_CASE ("Feed: columns carry the latency-aligned input, the kept signal and t
     CHECK_THAT (feed.ceiling(), WithinAbs (c, 1.0e-6));
 }
 
+TEST_CASE ("Feed: input and kept are on the Ceiling's scale, the Input-scaled signal", "[feed][input]")
+{
+    // PLAN.md Settled 108: the scope draws the signal the Ceiling clips, g · x, against c.
+    const juce::ScopedJuceInitialiser_GUI juce;
+    constexpr double rate = 48000.0;
+    GalenaProcessor p;
+    setParam (p, params::mode, 0.0f);
+    setParam (p, params::ceiling, -6.0f);
+    setParam (p, params::input, 10.0f);
+    p.getOversampling().setLive (0);
+    p.prepareToPlay (rate, 500);
+    const auto& feed = p.getChain().feed();
+    const auto t = p.getLatencySamples();
+
+    const auto in = sine (2, 32 * 600, 1500.0, rate, juce::Decibels::decibelsToGain (-10.0f));
+    run (p, in, { 500 });
+
+    std::int64_t cursor = 0;
+    const auto columns = drain (feed, cursor);
+    REQUIRE (columns.size() == 600);
+
+    const auto c = dsp::GalenaChain::ceilingFor (-6.0f);
+    const auto g = dsp::GalenaChain::gainFor (plainValue (p, params::input));
+    for (size_t k = 100; k < columns.size(); ++k)
+    {
+        const auto& col = columns[k];
+        for (size_t ch = 0; ch < 2; ++ch)
+        {
+            auto high = -1.0f;
+            for (int i = 0; i < 32; ++i)
+                high = std::max (high, in.getSample ((int) ch, (int) k * 32 + i - t) * g);
+            REQUIRE (juce::exactlyEqual (col.inputMax[ch], high));
+            REQUIRE_THAT (col.keptMax[ch], WithinAbs (c, 1.0e-6));
+            REQUIRE_THAT (col.keptMin[ch], WithinAbs (-c, 1.0e-6));
+        }
+        REQUIRE (juce::exactlyEqual (col.ceiling, c));
+        REQUIRE_THAT (ScopeFeed::clipDb (col), WithinAbs (6.0, 0.01));
+    }
+    CHECK_THAT (feed.ceiling(), WithinAbs (c, 1.0e-6));
+}
+
 TEST_CASE ("Feed: RMS of a sine below the Ceiling, and mono repeats channel 0", "[feed]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;

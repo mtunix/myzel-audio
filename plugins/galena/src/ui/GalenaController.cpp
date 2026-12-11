@@ -24,6 +24,7 @@ HelpText GalenaController::help (const juce::String& id) const
 float GalenaController::step (const juce::String& id) const
 {
     // Half a dB a notch or arrow key; Shift takes a fifth of it, the parameters' 0.1 dB.
+    if (id == params::input)   return 0.5f / (2.0f * params::inputRangeDb);
     if (id == params::ceiling) return 0.5f / -params::ceilingMinDb;
     if (id == params::output)  return 0.5f / (2.0f * params::outputRangeDb);
     return Controller::step (id);
@@ -77,13 +78,66 @@ juce::String GalenaController::latencyText() const
     return latencyText (oversampling().filter, sampleRate());
 }
 
+juce::String GalenaController::autoGainText (float ceilingDb, float inputDb)
+{
+    // Exactly −Ceiling − Input dB (Settled 108), read out in the parameters' 0.1 dB steps.
+    const auto gain = std::round (params::autoGainDb (ceilingDb, inputDb) * 10.0f) / 10.0f;
+    if (std::abs (gain) < 0.05f)
+        return "0.0 dB";
+    return (gain > 0.0f ? juce::String ("+") : juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92"))) + juce::String (std::abs (gain), 1) + " dB";
+}
+
 juce::String GalenaController::autoGainText() const
 {
-    // Exactly −Ceiling dB (Settled 17), read out as the parameter's own steps.
-    const auto gain = -plain (params::ceiling);
-    if (gain < 0.05f)
-        return "0.0 dB";
-    return "+" + juce::String (gain, 1) + " dB";
+    return autoGainText (plain (params::ceiling), plain (params::input));
+}
+
+//==============================================================================
+void GalenaController::startLearn()
+{
+    if (learning)
+        return;
+
+    processor.resetLearnPeak();
+    // One gesture spans the whole Learn; the recorder makes it an undo step when it ends (stopLearn).
+    beginEdit (params::input, false);
+    learning = true;
+    learnWrote = false;
+    learnValue = parameter (params::input).getValue();
+}
+
+void GalenaController::stopLearn()
+{
+    if (! learning)
+        return;
+
+    learning = false;
+    // Its own step, after any edit made while it listened; one that wrote nothing joins the edit that moved Input.
+    if (learnWrote)
+        getUndoManager().beginNewTransaction();
+    endEdit (params::input);
+}
+
+void GalenaController::tickLearn()
+{
+    if (! learning)
+        return;
+
+    auto& input = parameter (params::input);
+    // A preset, A/B or the host moved Input: it is theirs now, and Learn stops.
+    if (! juce::exactlyEqual (input.getValue(), learnValue))
+    {
+        stopLearn();
+        return;
+    }
+
+    const auto target = params::inputForPeak (processor.learnPeak());
+    if (! target.has_value() || std::abs (input.convertFrom0to1 (input.getValue()) - *target) < 0.5f * params::dbStep)
+        return;
+
+    input.setValueNotifyingHost (input.convertTo0to1 (*target));
+    learnValue = input.getValue();
+    learnWrote = true;
 }
 
 juce::ValueTree GalenaController::ui() const

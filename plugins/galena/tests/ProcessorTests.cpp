@@ -473,6 +473,7 @@ TEST_CASE ("Processor: the chain reads every control", "[processor]")
     GalenaProcessor p;
 
     auto s = p.readSettings();
+    CHECK (juce::exactlyEqual (s.inputDb, 0.0f));
     CHECK (juce::exactlyEqual (s.ceilingDb, 0.0f));
     CHECK (s.mode == Mode::soft);
     CHECK (s.autoGain);
@@ -484,6 +485,7 @@ TEST_CASE ("Processor: the chain reads every control", "[processor]")
     CHECK (s.oversampling.filter == OversamplingFilter::linear);
     CHECK_FALSE (s.offline);
 
+    setParam (p, params::input, -13.4f);
     setParam (p, params::ceiling, -7.5f);
     setParam (p, params::mode, 3.0f);
     setParam (p, params::autoGain, 0.0f);
@@ -496,6 +498,7 @@ TEST_CASE ("Processor: the chain reads every control", "[processor]")
     p.setNonRealtime (true);
 
     s = p.readSettings();
+    CHECK_THAT (s.inputDb, WithinAbs (-13.4, 1.0e-5));
     CHECK_THAT (s.ceilingDb, WithinAbs (-7.5, 1.0e-5));
     CHECK (s.mode == Mode::warm);
     CHECK_FALSE (s.autoGain);
@@ -835,6 +838,21 @@ TEST_CASE ("Processor: sessions from other versions load", "[processor][state]")
         restore (p, save (older));
         CHECK (juce::exactlyEqual (plainValue (p, params::output), 0.0f));
         CHECK_THAT (plainValue (p, params::ceiling), WithinAbs (-15.0, 1.0e-5));
+    }
+
+    SECTION ("a session from before Input loads with Input at 0 dB")
+    {
+        auto older = tree.createCopy();
+        older.removeChild (older.getChildWithProperty ("id", params::input), nullptr);
+        REQUIRE_FALSE (older.getChildWithProperty ("id", params::input).isValid());
+
+        GalenaProcessor p;
+        setParam (p, params::input, 9.0f);
+        restore (p, save (older));
+        CHECK (juce::exactlyEqual (plainValue (p, params::input), 0.0f));
+        CHECK (juce::exactlyEqual (p.readSettings().inputDb, 0.0f));
+        CHECK_THAT (plainValue (p, params::ceiling), WithinAbs (-15.0, 1.0e-5));
+        CHECK (treeOf (stateOf (p)).getChildWithProperty ("id", params::input).isValid());
     }
 }
 

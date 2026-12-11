@@ -44,6 +44,7 @@ struct Scene
     wb::ThemeChoice theme = wb::ThemeChoice::dark;
     std::function<void (GalenaProcessor&)> setup;
     std::function<void (GalenaEditor&)> after;
+    std::function<void (GalenaEditor&)> opened;     // as the editor opens, before its second of audio
     double rate = 48000.0;
     float level = 1.0f;
     int channels = 2;
@@ -78,6 +79,8 @@ void runScene (const Scene& scene, const juce::File& dir)
     parkPointer (*editor);
     editor->addToDesktop (0);
     editor->setVisible (true);
+    if (scene.opened != nullptr)
+        scene.opened (*editor);
     auto time = 0.0;
     auto play = [&] (double seconds)
     {
@@ -230,6 +233,20 @@ std::vector<Scene> scenes()
                         {
                             e.getControlBar().getOutput().grabKeyboardFocus();
                             setParam (e.getController().getProcessor(), params::output, 4.5f);
+                        }));
+
+    // A quiet bus (peaks about −9 dBFS) under a −6 dB Ceiling: Learn, pressed as the editor opens, brings it up into the Ceiling.
+    auto learn = scene ("21-input-learn-dark", T::dark, [] (GalenaProcessor& p) { setParam (p, params::ceiling, -6.0f); });
+    learn.level = 0.18f;
+    learn.opened = [] (GalenaEditor& e) { e.getController().startLearn(); };
+    s.push_back (learn);
+
+    // Auto Gain off, Input as drive: the read-out says what switching it on would take back.
+    s.push_back (scene ("22-input-drive", T::light, [] (GalenaProcessor& p)
+                        {
+                            setParam (p, params::autoGain, 0.0f);
+                            setParam (p, params::input, 4.5f);
+                            setParam (p, params::ceiling, -3.0f);
                         }));
     return s;
 }

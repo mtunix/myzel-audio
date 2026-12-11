@@ -9,7 +9,8 @@ safety clip then does, the aliasing that sets the gate, the DC blocker, Delta, C
 automation, CPU, a survey of open-source clippers, and the changes this asks of `PLAN.md`.
 
 Status: M0 specification, built in M1 (*As built (M1)*, at the end: the files, what deviates, and
-the figures measured with the product code, marked **measured (product)**). Marks:
+the figures measured with the product code, marked **measured (product)**); Input added after M3
+(*Input: the effective Ceiling*). Marks:
 
 - **measured (study)**: run in M0 through the study tool (*Measured in M0: the study*): JUCE 9.0.5's
   `dsp::Oversampling<float>` (the product's class), the curves in double, the chain in 512-sample
@@ -31,6 +32,7 @@ the figures measured with the product code, marked **measured (product)**). Mark
 | DC blocker | First-order TPT high-pass at 5 Hz (`myzel::dsp::DcBlocker`), Warm only; a second one on the Delta path | −0.263 dB, +14.0° at 20 Hz; Warm's DC ≤ −34.4 dB re Ceiling on sines; its tilt of clipped bass takes Warm up to +2.54 dB past the Ceiling before the safety clip (20 Hz sine, +24 dB) |
 | Delta | L − y in the oversampled domain (the scheme's own linear part), down-sampled by a resampler of its own, DC-blocked in Warm, plus the safety residue | Exactly 0 below the knee; Output + Delta = L within −133 dB |
 | Ceiling automation | A host-rate multiplicative smoother; its value travels with the audio: to the curve delayed by the up-path, to the safety clip and Auto Gain by the engine delay | Sweep residue peak −19.7 dB re Ceiling aligned, −12.9 unaligned (Hard, 4×, Linear); Auto Gain on the undelayed Ceiling overshoots by up to +2.35 dB (Linear, derived) |
+| Input (PLAN Settled 108) | Folded into one effective Ceiling c' = Ceiling / Input on the raw input; after the clip 1/Ceiling (Auto Gain on) or Input's gain (off) | Auto Gain −Ceiling − Input dB within 2.9·10⁻⁶ dB; at Input 0 dB bit-identical to the chain before (*Input: the effective Ceiling*) |
 | CPU (study code, stereo, 48 kHz, Warm) | Re-set the budget: 4× ≤ 1.5 %, 16× ≤ 4.5 % (Linear) | Linear 1.36 % (4×), 4.42 % (16×), 8.60 % (32×); Minimum 0.94, 3.29, 6.26 % |
 
 ## Sources
@@ -712,6 +714,71 @@ knee); after clipping stops, Delta's tail through the down-sampler was not exami
   passes (inferred from Hard and Soft leaving none). **The guarantee itself holds either way** (the safety clip uses the c it is given);
   alignment decides how much hard clipping a sweep adds.
 
+## Input: the effective Ceiling (PLAN Settled 108, 2026-12-11)
+
+The user's decision (PLAN.md Settled 108): **Input** g, −24 … +24 dB, before the clip, and Auto Gain
+−Ceiling − Input dB, so the output's peaks land where the input's were. Built after M3, before the
+first release; everything here is **measured (product)** or **derived**.
+
+- **One effective Ceiling** (derived): every curve is c · f(x / c), so clipping g·x at c is
+  g · c' · f(x / c') with **c' = c / g**: the chain runs on the raw input against c', the curve, its
+  ADAA, the safety clip, the DC blocker and Delta unchanged, and after the safety clip the gain is
+  g with Auto Gain off and **1/c with it on** (g · 1/(c · g), i.e. −Ceiling − Input dB on the
+  Input-scaled signal). 1/c' there, as first proposed, would put every clipped peak at 0 dBFS
+  instead of at the input's own peak (a −10 dBFS bus, Input +10, Ceiling −6: 0 dBFS against the
+  −10 dBFS the user asked for; `ChainTests` checks −10.000 dBFS).
+- **Its range** is +24 … −48 dB (15.85 … 0.0040). Nothing in the path depends on the absolute scale:
+  the curves, their antiderivatives and ADAA run in normalised units u = x / c' in double, so ε₁ and
+  ε₂ and the knee shortcuts are where they were relative to the knee; the safety clip is a compare
+  and a sign copy at any c'; the resamplers and the DC blocker are linear; the multiplicative glide
+  is a straight line in ln c' at any level. What does change with scale: the input is sanitised to
+  ±1000 on the raw scale (+60 dBFS, so up to +84 dBFS on the Input-scaled one); and at c' = −48 dB a
+  0 dBFS sample is u = 251 (a sanitised ±1000, 2.5·10⁵). Runs within one region take the shortcuts; a
+  run that crosses the knee from far above has a large outer span, which divides the rounding of the
+  general formula's inner differences (growing with u²) back down, and the result is clamped to ±1, so
+  the Ceiling holds whatever it is. The same regime exists at a −24 dB Ceiling for inputs up to ±1000
+  (u to 15 850); not measured separately for Input.
+- **The glide** (Settled 110): c and g each go through the Ceiling's glide (`Glide`: 20 ms
+  multiplicative ramp held on its target's side, then the 1 ms average, *Ceiling automation*), and c'
+  = c_s / g_s per host sample. One glide on c' and another on g would leave g · c' off c during a move,
+  so the Input-scaled signal could pass the Ceiling with Auto Gain off; with the quotient, g · c' is c
+  to the float rounding of one division and one product, and never over it (below). c' is delayed to the curve as c was, c' to
+  the safety clip and c and g to the gain after it by T (Settled 38, 70).
+- **The guarantee, restated:** before Auto Gain and Output, no sample of the Input-scaled signal
+  exceeds the Ceiling. As built, the safety clip holds the raw signal at c' as the same float, and
+  fl(c' · g) ≤ c: the quotient c / g rounds to the nearest float, which put the product one ulp over c
+  on 5 703 of the 115 921 static 0.1 dB Ceiling × Input pairs (never at Ceiling 0 dB; +1.1·10⁻⁷
+  relative), so `GalenaChain::quotientCeiling` takes c' one float step down wherever c' · g > c
+  (PLAN.md Settled 117). One step always suffices: an ulp is at least 2⁻²⁴ of c', so the stepped c' is
+  under c / g, its exact product under c, and a product under a float rounds to it at most. At g = 1 it
+  never fires (Input 0 dB bit-identical). With Auto Gain off and Output 0 dB the output is that
+  product, so it never passes c. `ChainTests` checks every static pair and 200 000 random ones (17 388
+  stepped, none over, none more than one step from c / g).
+- **Bit-identity at Input 0 dB:** g is exactly 1 (`gainFor`), c / 1 and x · 1 are exact, the Auto
+  Gain crossfade runs between 1 and 1/c as before: the chain is the one before Input bit for bit
+  (the 8 goldens −273 dB, unchanged; the identity tests unchanged).
+- **The scope's feed** stores the input and kept extremes times g and c as its Ceiling
+  (`../feed/NOTES.md`, Settled 111).
+
+**Measured** (`GalenaTests "[input]"`, `GalenaMeasure` with the Input rows, Settled 113):
+
+| What | Figure |
+|---|---|
+| The user's case (`ChainTests`): a 97 Hz sine at −10 dBFS, Input +10, Ceiling −6 dB, every mode, Off / 2× / 4× / 16×, both filters | Auto Gain on: peaks at −10.000 dBFS (Off in Hard, Soft and Smooth within 10⁻⁵ dB, oversampled and Warm within 0.01 dB); off: −6.000 … −6.00002 dBFS (the Ceiling); Bypass −10.000 dBFS |
+| Input g against scaling the signal by g (`ChainTests`, Auto Gain off, Ceiling −6, Input −12 / +9 / +24 dB, every mode, Off, 2×, 4×) | the same output within 4.2·10⁻⁷ of its peak (float rounding of c / g against g · x) |
+| Auto Gain on, every sample's gain on g · kept against −Ceiling − Input dB (`GalenaMeasure autogain`, full grid: each range in 0.1 dB steps and a 6 × 5 grid, 752 pairs, every factor, both filters, 44.1 / 48 / 96 kHz) | within 2.9·10⁻⁶ dB (worst at Ceiling −24, Input −24 dB); off, against 0 dB, within 5.2·10⁻⁷ dB |
+| Under automation (the same gate) | Ceiling 0 … −24 dB steps with Input 0 … +24 dB steps between them: the output peak 1.000000 of the 0 dBFS input's; Auto Gain off, Ceiling −6 dB, Input −24 … +24 dB steps: at most 1 × c, gated with no tolerance (1.0000001 × c, one float ulp, before Settled 117's step), every mode, factor, filter and rate. Shown to fail with g read T samples early (undelayed): 1.50 × c (Linear) |
+| Ceiling gate with Input automated, alone and 0.125 s apart from the Ceiling's steps (272 rows) | 0 samples over c'; 0 samples whose c' leaves c / g of the steps asked for. Residue under automation (reported): Linear ≤ −2.56, Minimum ≤ +6.07 dB re c' (Ceiling alone, M1: +5.34), Warm Off −7.66 |
+| Delta at Input +7.5 dB, Auto Gain off | Output + Delta − L −130.7 dB worst (Warm, 16×, Linear, 48 kHz; full grid, after Settled 117) |
+| Clicks: Input sweeps 0 → +24 dB and steps at a 0 dB Ceiling | Auto Gain off −89.5 dB worst (Smooth, 2×, Minimum, 44.1 kHz; the Ceiling sweep −89.4 on the same run; full grid), on −107.2 dB |
+| Input glide (gain ride under every knee, Auto Gain off) | crest −72.9 dB worst; c' at 99 % of a step in 20.33 … 20.36 ms; 0 samples turning back; Δ³ ln c' ≤ 1.08 × the design |
+| Input under every knee with Auto Gain on (`ChainTests`) | the output bit-identical to Input still, while Input jumps every 500 samples over its range (Off, 4×, 16×) |
+| At Input 0 dB | the 8 goldens −273 dB (unchanged), the identity tests unchanged |
+
+The clicks gate reads steps, not timing: with g read T samples early (an unaligned gain) the Input
+sweeps still pass (−86.5 dB worst); the Auto Gain off row under Input automation and the
+`ChainTests` case catch that misalignment (above).
+
 ## CPU
 
 Study code (unoptimised: per-sample double, scalar, a switch per sample, a ring-buffer FIR),
@@ -933,9 +1000,10 @@ Built 2026-12-10 to this file's *Recommended scheme*, *Pre-filters*, *Recommende
 | `clip/Resampler.{h,cpp}` | `makeResampler (filter, factorIndex, maxBlock)`: `juce::dsp::Oversampling<float>`, two channels, stages added by hand (Linear FIR 0.045 then 0.25; Minimum IIR 0.045 then 0.9·(0.5 − 0.4535/2ⁿ⁻¹)), −110 dB, integer latency off |
 | `chain/Engine.{h,cpp}` | one factor × filter: up, two curve stages, down, Delta's decimator; `EnginePlan` (pads, the Ceiling's delay to the curve) |
 | `chain/EngineDesign.{h,cpp}` | `design::`: the 1.6 MHz cap, D(M), T, pads, warm-up lengths, measured once per process from the engines' impulse responses |
-| `chain/GalenaChain.{h,cpp}` | the chain: histories, Ceiling smoother, engine and mode crossfades, Filter change, DC blockers, safety clip, Auto Gain, Output, Delta, Bypass; `ChainStatus`; the probe; the feed |
+| `chain/GalenaChain.{h,cpp}` | the chain: histories, the Ceiling's and Input's glides (`Glide`) and c' = c / g, engine and mode crossfades, Filter change, DC blockers, safety clip, Auto Gain or Input's gain, Output, Delta, Bypass; `ChainStatus`; the probe; the feed |
 | `chain/SafetyClipProbe.h` | the measurement tap (before, after, c per host sample and channel) |
 | `feed/ScopeFeed.{h,cpp}` | the scope and meter columns: `../feed/NOTES.md` |
+| `feed/LearnPeak.h` | Learn's measurement, the raw input's peak: `../feed/NOTES.md` |
 
 ### The path per internal block
 

@@ -8,7 +8,9 @@
 //     steady from reset) within two samples (clickExcessDb). A crossfade with a smooth weight, or a
 //     safety-clip corner moved by it, stays within them; a step does not.
 //   - A Ceiling sweep: the same against the render of the input divided by the Ceiling the clip
-//     used, at a fixed 0 dB Ceiling (with Auto Gain on, c·g(x/c)/c is g(x/c)).
+//     used, at a fixed 0 dB Ceiling (with Auto Gain on, c·g(x/c)/c is g(x/c)). An Input sweep at a
+//     0 dB Ceiling the same way, the clip using c' = 1/g: with Auto Gain off the output is g·c'·g(x/c'),
+//     which is g(x/c'); with it on c'·g(x/c'), the reference times c' (PLAN.md Settled 108).
 //
 // The safety clip is a static map at the host rate (the ceiling and residue gates hold it); a smooth
 // change upstream (a crossfade, the DC blocker's transient after Warm or a Filter change fades in)
@@ -19,11 +21,12 @@
 //
 // The programme: 110 Hz (left) and 165 Hz (right) sines 6 dB over a −12 dB Ceiling.
 //
-// The sweep rows see only whether the curve, the safety clip and Auto Gain read c alike, not how c
-// itself moves. Two groups read that: a gain ride (a programme under every knee, Auto Gain on, the
-// Ceiling stepped, so the output is the input times 1/c and Basalt's absolute crest applies), and
-// the trajectory of the c the clip used against the steps asked for (how long it takes, that it
-// never turns back, and its third difference against the 20 ms ramp the 1 ms average bends).
+// The sweep rows see only whether the curve, the safety clip and the gain after it read c (and g)
+// alike, not how c itself moves. Two groups read that, for the Ceiling and for Input: a gain ride (a
+// programme under every knee, the Ceiling stepped with Auto Gain on or Input stepped with it off, so
+// the output is the input times 1/c or g and Basalt's absolute crest applies), and the trajectory of
+// the c' the clip used against the steps asked for (how long it takes, that it never turns back, and
+// its third difference against the 20 ms ramp the 1 ms average bends).
 // Reported beside them: how far a factor crossfade dips near 20 kHz, where Minimum's engines differ
 // in delay.
 
@@ -83,8 +86,8 @@ namespace
 
     std::string key (const Settings& s)
     {
-        return kit::format ("%g %d %d %g %d %d %d %d %d %d", s.ceilingDb, (int) s.mode, s.autoGain, s.outputDb, s.delta, s.bypass, s.live, s.render,
-                            (int) s.filter, s.offline);
+        return kit::format ("%g %g %d %d %g %d %d %d %d %d %d", s.inputDb, s.ceilingDb, (int) s.mode, s.autoGain, s.outputDb, s.delta, s.bypass, s.live,
+                            s.render, (int) s.filter, s.offline);
     }
 
     class Steady
@@ -212,21 +215,38 @@ namespace
         return steps[std::min (5, (int) ((t - 0.75) / 0.25))];
     }
 
-    std::vector<Row> sweepsFor (const Options& o, double rate, OversamplingFilter filter)
+    enum class Swept
+    {
+        ceiling,            // Auto Gain on
+        inputAutoGainOff,
+        inputAutoGainOn
+    };
+
+    std::vector<Row> sweepsFor (const Options& o, double rate, OversamplingFilter filter, Swept what)
     {
         Rig rig (rate, 2, block);
         const auto n = samplesFor (2.25, rate);
         const auto in = programme (rate, n, 0.25);
         std::vector<Row> rows;
-        const auto group = kit::format ("%s, %s: Ceiling sweep", kit::rateName (rate).c_str(), filterName (filter));
+        const char* names[] { "Ceiling sweep", "Input sweep, Auto Gain off", "Input sweep, Auto Gain on" };
+        const auto group = kit::format ("%s, %s: %s", kit::rateName (rate).c_str(), filterName (filter), names[(int) what]);
 
         for (const auto mode : kit::modesFor (o))
             for (const auto factor : kit::factorsFor (o, rate, { 0, 2, 4 }))
             {
-                const Automation sweep = [rate] (int pos, Settings& s) { s.ceilingDb = sweptCeiling (pos, rate); };
-                const auto swept = renderFor (rig, at (mode, factor, filter, 0.0), in, sweep, false);
+                // Input mirrors the Ceiling's sweep: 0 → +24 dB takes c' where the Ceiling's 0 → −24 dB takes c.
+                const Automation sweep = [rate, what] (int pos, Settings& s)
+                {
+                    if (what == Swept::ceiling)
+                        s.ceilingDb = sweptCeiling (pos, rate);
+                    else
+                        s.inputDb = -sweptCeiling (pos, rate);
+                };
+                auto start = at (mode, factor, filter, 0.0);
+                start.autoGain = what != Swept::inputAutoGainOff;
+                const auto swept = renderFor (rig, start, in, sweep, false);
 
-                // The Ceiling each input sample was clipped with: the probe's c, T later.
+                // The Ceiling each input sample was clipped with: the probe's c', T later.
                 const auto latency = swept.latency;
                 Channels divided = in;
                 for (size_t c = 0; c < 2; ++c)
@@ -235,13 +255,18 @@ namespace
                         const auto ceiling = swept.capture.ceiling[c][(size_t) std::min (i + latency, n - 1)];
                         divided[c][(size_t) i] = (float) ((double) in[c][(size_t) i] / ceiling);
                     }
-                const auto reference = renderFor (rig, at (mode, factor, filter, 0.0), divided, {}, false);
+                auto reference = renderFor (rig, start, divided, {}, false);
+                if (what == Swept::inputAutoGainOn)
+                    for (size_t c = 0; c < 2; ++c)
+                        for (int i = 0; i < n; ++i)
+                            reference.out[c][(size_t) i] = (float) ((double) reference.out[c][(size_t) i] * swept.capture.ceiling[c][(size_t) i]);
 
                 auto worst = -400.0;
                 for (size_t c = 0; c < 2; ++c)
                     worst = std::max (worst, clickExcessDb (swept.out[c], reference.out[c], reference.out[c], samplesFor (0.2, rate) + latency, n - latency));
                 rows.push_back (kit::atMost ("clicks", group, kit::format ("%s, %s", modeName (mode), factorName (factor)), worst, clickLimitDb, "dB",
-                                             "against the render of the input/c at a 0 dB Ceiling; the safety clip's removal put back"));
+                                             what == Swept::inputAutoGainOn ? "against c' times the render of the input/c' at 0 dB; the safety clip's removal put back"
+                                                                            : "against the render of the input/c' at 0 dB; the safety clip's removal put back"));
             }
         return rows;
     }
@@ -305,14 +330,21 @@ namespace
         return t;
     }
 
-    std::vector<Row> glidesFor (const Options& o, double rate, OversamplingFilter filter)
+    std::vector<Row> glidesFor (const Options& o, double rate, OversamplingFilter filter, bool input)
     {
         Rig rig (rate, 2, block);
         const auto n = samplesFor (1.75, rate);
-        // −40 dBFS: under Smooth's knee at a −24 dB Ceiling (0.016), so the output is the input times 1/c.
+        // −40 dBFS: under Smooth's knee at a −24 dB Ceiling (0.016), or at +24 dB of Input (c' = 0.063), so
+        // the output is the input times 1/c (the Ceiling's ride, Auto Gain on) or times g (Input's, Auto Gain off).
         const Channels in { sine (110.0, n, rate, 0.01), sine (165.0, n, rate, 0.01, 1.1) };
-        const auto group = kit::format ("%s, %s: Ceiling glide", kit::rateName (rate).c_str(), filterName (filter));
-        const Automation steps = [rate] (int pos, Settings& s) { s.ceilingDb = steppedCeiling (pos, rate); };
+        const auto group = kit::format ("%s, %s: %s glide", kit::rateName (rate).c_str(), filterName (filter), input ? "Input" : "Ceiling");
+        const Automation steps = [rate, input] (int pos, Settings& s)
+        {
+            if (input)
+                s.inputDb = -steppedCeiling (pos, rate);
+            else
+                s.ceilingDb = steppedCeiling (pos, rate);
+        };
         std::vector<Row> rows;
 
         for (const auto mode : o.quick ? std::vector<Mode> { Mode::soft } : kit::modesFor (o))
@@ -323,14 +355,17 @@ namespace
                 RenderOptions ro;
                 ro.automate = steps;
                 ro.capture = true;
-                const auto r = rig.render (at (mode, factor, filter, 0.0), in, ro);
+                auto start = at (mode, factor, filter, 0.0);
+                start.autoGain = ! input;
+                const auto r = rig.render (start, in, ro);
                 const auto item = kit::format ("%s, %s", modeName (mode), factorName (factor));
 
                 auto crest = -400.0;
                 for (size_t c = 0; c < 2; ++c)
                     crest = std::max (crest, clickCrestDb (r.out[c], samplesFor (0.1, rate) + r.latency, n));
-                rows.push_back (kit::atMost ("clicks", group, item + ": gain ride, Auto Gain on", crest, clickLimitDb, "dB",
-                                             "Basalt's crest on a programme under every knee; Ceiling 0 / -24 / -6 / -12 / 0 / -18 / -3 dB"));
+                rows.push_back (kit::atMost ("clicks", group, item + (input ? ": gain ride, Auto Gain off" : ": gain ride, Auto Gain on"), crest, clickLimitDb, "dB",
+                                             input ? "Basalt's crest on a programme under every knee; Input 0 / +24 / +6 / +12 / 0 / +18 / +3 dB"
+                                                   : "Basalt's crest on a programme under every knee; Ceiling 0 / -24 / -6 / -12 / 0 / -18 / -3 dB"));
 
                 const auto t = trajectoryOf (r.capture.ceiling[0], r.capture.requested, r.latency, rate);
                 rows.push_back (kit::gated ("clicks", group, item + ": c reaches 99 % of a step (slowest)", t.settleHighMs, 20.0, 15.0, 25.0, "ms",
@@ -413,8 +448,10 @@ std::vector<Row> clicks (const Options& o)
         for (const auto filter : kit::filtersFor (o))
         {
             jobs.push_back ([&o, rate, filter] { return switchesFor (o, rate, filter); });
-            jobs.push_back ([&o, rate, filter] { return sweepsFor (o, rate, filter); });
-            jobs.push_back ([&o, rate, filter] { return glidesFor (o, rate, filter); });
+            for (const auto what : { Swept::ceiling, Swept::inputAutoGainOff, Swept::inputAutoGainOn })
+                jobs.push_back ([&o, rate, filter, what] { return sweepsFor (o, rate, filter, what); });
+            for (const auto input : { false, true })
+                jobs.push_back ([&o, rate, filter, input] { return glidesFor (o, rate, filter, input); });
             jobs.push_back ([&o, rate, filter] { return dipsFor (o, rate, filter); });
         }
     return kit::runJobs (jobs, o.jobs);

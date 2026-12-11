@@ -1,10 +1,10 @@
 // The Ceiling and Safety clip residue gates (PLAN.md, Measurement and quality gates; NOTES.md,
 // Overshoot after down-sampling, Gates): every mode × factor × filter × rate on sweeps, squares,
-// impulse trains, white and low-passed noise, the corpus and an automated Ceiling, read at the
-// safety clip through the chain's probe. Ceiling: no sample after the clip above the c it used, as
-// the same float. Residue: what the clip removes, its peak against 20·log10(Σ|h| − 1) of that
-// factor's decimator (in Warm, of decimator and DC blocker in series), computed here from the
-// product's own resamplers.
+// impulse trains, white and low-passed noise, the corpus and an automated Ceiling and Input, read at
+// the safety clip through the chain's probe. Ceiling: no sample after the clip above the c' = c / g it
+// used, as the same float (PLAN.md Settled 108). Residue: what the clip removes, its peak against
+// 20·log10(Σ|h| − 1) of that factor's decimator (in Warm, of decimator and DC blocker in series),
+// computed here from the product's own resamplers.
 
 #include "support/Corpus.h"
 #include "support/MeasureKit.h"
@@ -112,12 +112,21 @@ namespace
         return b;
     }
 
+    enum class Moves
+    {
+        nothing,
+        ceiling,
+        input,
+        both
+    };
+
     struct Material
     {
         std::string name;
         Channels in;
-        bool automated = false;     // the Ceiling moves: excluded from the residue's bound
-        bool noise = false;         // the residue's RMS is reported on it
+        Moves moves = Moves::nothing;   // automated: excluded from the residue's bound
+        bool noise = false;             // the residue's RMS is reported on it
+        bool automated() const { return moves != Moves::nothing; }
     };
 
     /** Ceiling steps every 0.25 s through the smoother, the whole range and back, and smaller moves. */
@@ -125,6 +134,14 @@ namespace
     {
         static constexpr double steps[] { 0.0, -24.0, 0.0, -6.0, -12.0, -3.0, -24.0, -9.0 };
         return steps[(position / samplesFor (0.25, rate)) % 8];
+    }
+
+    /** Input steps every 0.25 s, from `offset` seconds on: the whole range both ways and smaller moves. */
+    double automatedInput (int position, double rate, double offset = 0.0)
+    {
+        static constexpr double steps[] { 0.0, 24.0, 0.0, -12.0, 6.0, 12.0, -24.0, 3.0 };
+        const auto shifted = position - samplesFor (offset, rate);
+        return shifted < 0 ? 0.0 : steps[(shifted / samplesFor (0.25, rate)) % 8];
     }
 
     std::vector<Material> materials (const Options& o, double rate, double c, const std::vector<Excerpt>& corpus)
@@ -136,7 +153,7 @@ namespace
 
         std::vector<Material> m;
         m.push_back ({ "sweeps 20 Hz-20 kHz, +6 / +12 dB", { sweep (20.0, top, n, rate, over (6.0)), sweep (20.0, top, n, rate, over (12.0)) } });
-        m.push_back ({ "sweep +24 dB / full-scale noise", { sweep (20.0, top, n, rate, over (24.0)), whiteNoise (n, 1.0, 11u) }, false, true });
+        m.push_back ({ "sweep +24 dB / full-scale noise", { sweep (20.0, top, n, rate, over (24.0)), whiteNoise (n, 1.0, 11u) }, Moves::nothing, true });
 
         Samples squaresL, squaresR;
         for (const auto hz : { 100.0, 1000.0, 3000.0 })
@@ -146,11 +163,14 @@ namespace
         }
         m.push_back ({ "squares 100 Hz, 1 kHz, 3 kHz, +12 / +24 dB", { squaresL, squaresR } });
         m.push_back ({ "impulse trains, +12 / +24 dB", { impulses (100, n / 2, over (12.0)), impulses (37, n / 2, over (24.0)) } });
-        m.push_back ({ "noise low-passed at 100 Hz, +6 / +24 dB", { lowNoise (n, rate, over (6.0), 21u), lowNoise (n, rate, over (24.0), 22u) }, false, true });
-        m.push_back ({ "white noise, +6 / +12 dB", { whiteNoise (n, over (6.0), 31u), whiteNoise (n, over (12.0), 32u) }, false, true });
+        m.push_back ({ "noise low-passed at 100 Hz, +6 / +24 dB", { lowNoise (n, rate, over (6.0), 21u), lowNoise (n, rate, over (24.0), 22u) }, Moves::nothing, true });
+        m.push_back ({ "white noise, +6 / +12 dB", { whiteNoise (n, over (6.0), 31u), whiteNoise (n, over (12.0), 32u) }, Moves::nothing, true });
 
         // An automated Ceiling (the input at 0 dBFS): stepping 0 ↔ −24 dB and smaller moves.
-        m.push_back ({ "Ceiling automated 0 ... -24 dB, 997 Hz / noise at 0 dBFS", { sine (997.0, 2 * n, rate, 1.0), whiteNoise (2 * n, 1.0, 41u) }, true });
+        m.push_back ({ "Ceiling automated 0 ... -24 dB, 997 Hz / noise at 0 dBFS", { sine (997.0, 2 * n, rate, 1.0), whiteNoise (2 * n, 1.0, 41u) }, Moves::ceiling });
+        m.push_back ({ "Input automated -24 ... +24 dB, 997 Hz / noise at 0 dBFS", { sine (997.0, 2 * n, rate, 1.0), whiteNoise (2 * n, 1.0, 42u) }, Moves::input });
+        m.push_back ({ "Ceiling and Input automated, 0.125 s apart, 997 Hz / noise at 0 dBFS", { sine (997.0, 2 * n, rate, 1.0), whiteNoise (2 * n, 1.0, 43u) },
+                       Moves::both });
 
         // The corpus at its peak +12 dB over the Ceiling, run at this rate whatever it was recorded at.
         for (const auto& e : corpus)
@@ -221,11 +241,16 @@ namespace
         {
             RenderOptions ro;
             ro.capture = true;
-            if (m.automated)
-            {
-                const auto rate = rig.rate();
-                ro.automate = [rate] (int pos, Settings& x) { x.ceilingDb = automatedCeiling (pos, rate); };
-            }
+            const auto rate = rig.rate();
+            if (m.moves == Moves::ceiling || m.moves == Moves::both)
+                ro.automate = [rate, both = m.moves == Moves::both] (int pos, Settings& x)
+                {
+                    x.ceilingDb = automatedCeiling (pos, rate);
+                    if (both)
+                        x.inputDb = automatedInput (pos, rate, 0.125);
+                };
+            else if (m.moves == Moves::input)
+                ro.automate = [rate] (int pos, Settings& x) { x.inputDb = automatedInput (pos, rate); };
             const auto r = rig.render (s, m.in, ro);
 
             for (size_t ch = 0; ch < r.capture.before.size(); ++ch)
@@ -238,7 +263,7 @@ namespace
                     st.exceptions += (long) m.in[ch].size();   // the probe must see every sample
 
                 std::string offAt;
-                if (const auto off = ceilingsOffRequest (c, r.capture.requested, r.latency, rig.rate(), m.automated, offAt); off > 0)
+                if (const auto off = ceilingsOffRequest (c, r.capture.requested, r.latency, rig.rate(), m.automated(), offAt); off > 0)
                 {
                     if (st.ceilingOff == 0)
                         st.ceilingOffAt = m.name + ", ch " + std::to_string (ch) + ", " + offAt;
@@ -258,7 +283,7 @@ namespace
                         ++st.overCeiling;
                     const auto removed = ((double) pre[i] - post[i]) / c[i];
                     sumSq += removed * removed;
-                    if (m.automated)
+                    if (m.automated())
                     {
                         st.automatedResiduePeak = std::max (st.automatedResiduePeak, excess);
                         continue;
@@ -296,7 +321,7 @@ namespace
                                                                : kit::format ("%ld samples after the safety clip, c = %.9g at the static -6 dB", st.samples, (double) c)));
         rows.ceiling.push_back (kit::atMost ("ceiling", group, item + ": c against the Ceiling asked for", (double) st.ceilingOff, 0.0, "samples",
                                              st.ceilingOff > 0 ? st.ceilingOffAt
-                                                               : std::string ("static: the parameter's c as the same float; automated: within the steps asked for")));
+                                                               : std::string ("static: the parameters' c / g as the same float; automated (Ceiling, Input, both): within the steps asked for")));
 
         const auto warm = s.mode == Mode::warm;
         const auto boundDb = warm ? b.warmResidueDb() : b.residueDb();
@@ -312,8 +337,8 @@ namespace
                                                kit::format ("on %s; target: the bound 20 log10 of the L1 norm", st.prePeakAt.c_str())));
         rows.residue.push_back (kit::reported ("residue", group, item + ": residue RMS on noise", kit::db (st.noiseResidueRms), std::numeric_limits<double>::quiet_NaN(),
                                                "dB re c", "white +6 / +12 dB, full-scale, low-passed: the largest"));
-        rows.residue.push_back (kit::reported ("residue", group, item + ": residue peak under Ceiling automation", kit::db (st.automatedResiduePeak),
-                                               std::numeric_limits<double>::quiet_NaN(), "dB re c", "the bound assumes a static Ceiling"));
+        rows.residue.push_back (kit::reported ("residue", group, item + ": residue peak under Ceiling and Input automation", kit::db (st.automatedResiduePeak),
+                                               std::numeric_limits<double>::quiet_NaN(), "dB re c", "the bound assumes a static Ceiling and Input"));
         return rows;
     }
 

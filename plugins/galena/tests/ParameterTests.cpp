@@ -4,6 +4,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <cmath>
+#include <limits>
 
 using namespace galena;
 using namespace galena::testing;
@@ -57,6 +58,7 @@ namespace
 
     // PLAN.md, Controls and Parameter IDs.
     const std::vector<Continuous> continuous {
+        { params::input,   "Input",   -24.0f, 24.0f, 0.0f },
         { params::ceiling, "Ceiling", -24.0f, 0.0f,  0.0f },
         { params::output,  "Output",  -24.0f, 24.0f, 0.0f },
     };
@@ -74,8 +76,8 @@ TEST_CASE ("Parameters: the ID set is frozen, in the plan's order, with its host
     GalenaProcessor p;
 
     // PLAN.md, Parameter IDs, in its order. Sessions and automation refer to these: never rename or remove one.
-    const juce::StringArray expected { "ceiling", "mode", "autoGain", "output", "delta", "bypass" };
-    const juce::StringArray names { "Ceiling", "Mode", "Auto Gain", "Output", "Delta", "Bypass" };
+    const juce::StringArray expected { "input", "ceiling", "mode", "autoGain", "output", "delta", "bypass" };
+    const juce::StringArray names { "Input", "Ceiling", "Mode", "Auto Gain", "Output", "Delta", "Bypass" };
 
     juce::StringArray actual, actualNames;
     for (auto* param : p.getParameters())
@@ -117,7 +119,7 @@ TEST_CASE ("Parameters: the oversampling state is not a host parameter", "[param
 
 TEST_CASE ("Parameters: presets store the sound, not Delta or Bypass", "[parameters]")
 {
-    const juce::StringArray expected { "ceiling", "mode", "autoGain", "output" };
+    const juce::StringArray expected { "input", "ceiling", "mode", "autoGain", "output" };
     CHECK (params::soundParameterIds() == expected);
 }
 
@@ -181,13 +183,14 @@ TEST_CASE ("Parameters: ranges, defaults, 0.1 dB steps and the choice list", "[p
 
 TEST_CASE ("Parameters: 0 dB is exact where it is the default, the midpoint or typed", "[parameters]")
 {
-    // Output is bit-transparent only at exactly 0 dB, and the Ceiling clips nothing only there.
+    // Input and Output are bit-transparent only at exactly 0 dB, and the Ceiling clips nothing only there.
     const juce::ScopedJuceInitialiser_GUI juce;
     GalenaProcessor p;
 
+    CHECK (juce::exactlyEqual (parameter (p, params::input).convertFrom0to1 (0.5f), 0.0f));
     CHECK (juce::exactlyEqual (parameter (p, params::output).convertFrom0to1 (0.5f), 0.0f));
     CHECK (juce::exactlyEqual (parameter (p, params::ceiling).convertFrom0to1 (1.0f), 0.0f));
-    for (const auto* id : { params::ceiling, params::output })
+    for (const auto* id : { params::input, params::ceiling, params::output })
         for (const auto* text : { "0", "0.0 dB", "-0", "+0.0", "0,0" })
         {
             INFO (id << " '" << text << "'");
@@ -208,6 +211,10 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
     CHECK (textAt (p, params::output, 3.5f) == "+3.5 dB");
     CHECK (textAt (p, params::output, -12.3f) == "-12.3 dB");
     CHECK (textAt (p, params::output, 24.0f) == "+24.0 dB");
+    CHECK (textAt (p, params::input, 0.0f) == "0.0 dB");
+    CHECK (textAt (p, params::input, 10.0f) == "+10.0 dB");
+    CHECK (textAt (p, params::input, -0.1f) == "-0.1 dB");
+    CHECK (textAt (p, params::input, -24.0f) == "-24.0 dB");
     CHECK (textAt (p, params::mode, 0.0f) == "Hard");
     CHECK (textAt (p, params::mode, 3.0f) == "Warm");
 
@@ -218,6 +225,8 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
     CHECK (juce::exactlyEqual (valueForText (p, params::ceiling, "3"), 0.0f));
     CHECK_THAT (valueForText (p, params::output, "+2,5"), WithinAbs (2.5, 1.0e-5));
     CHECK_THAT (valueForText (p, params::output, "-7.26"), WithinAbs (-7.3, 1.0e-5));
+    CHECK_THAT (valueForText (p, params::input, "+10"), WithinAbs (10.0, 1.0e-5));
+    CHECK_THAT (valueForText (p, params::input, "30 dB"), WithinAbs (24.0, 1.0e-5));
 
     // The minus sign the docs print (U+2212).
     const auto minus = juce::String::charToString ((juce::juce_wchar) 0x2212);
@@ -286,4 +295,65 @@ TEST_CASE ("Parameters: every read-out parses back to itself, and 0.0 dB means e
         CHECK (mismatches == 0);
         CHECK (zeros > 0);
     }
+}
+
+TEST_CASE ("Parameters: Learn's Input puts the peak at 0 dBFS, in 0.1 dB steps within the range", "[parameters]")
+{
+    // PLAN.md, Controls (Learn): Input = −peak dB, rounded down to the step, clamped to ±24; silence sets nothing.
+    const auto at = [] (double db) { return params::inputForPeak ((float) std::pow (10.0, db / 20.0)); };
+
+    REQUIRE (at (-10.0).has_value());
+    CHECK_THAT (*at (-10.0), WithinAbs (10.0, 1.0e-5));
+    CHECK_THAT (*at (-10.04), WithinAbs (10.0, 1.0e-5));
+    CHECK_THAT (*at (-10.06), WithinAbs (10.0, 1.0e-5));
+    CHECK_THAT (*at (-10.1), WithinAbs (10.1, 1.0e-5));
+    CHECK_THAT (*at (3.2), WithinAbs (-3.2, 1.0e-5));
+    CHECK_THAT (*at (3.16), WithinAbs (-3.2, 1.0e-5));
+    CHECK_THAT (*at (-30.0), WithinAbs (24.0, 1.0e-5));
+    CHECK_THAT (*at (40.0), WithinAbs (-24.0, 1.0e-5));
+    CHECK_THAT (*at (-59.9), WithinAbs (24.0, 1.0e-5));
+
+    // A peak at 0 dBFS gives exactly 0 dB (bit-transparent), not −0.
+    REQUIRE (params::inputForPeak (1.0f).has_value());
+    CHECK (juce::exactlyEqual (*params::inputForPeak (1.0f), 0.0f));
+    CHECK_FALSE (std::signbit (*params::inputForPeak (1.0f)));
+    CHECK (juce::exactlyEqual (*at (-0.01), 0.0f));
+    CHECK_THAT (*at (0.01), WithinAbs (-0.1, 1.0e-5));
+
+    // The learned peak lands at 0 dBFS or under it by less than a step, never over (but for the 10⁻⁴ dB).
+    for (int k = -2400; k <= 2400; ++k)
+    {
+        const auto peakDb = k / 100.0;
+        const auto input = (double) *at (peakDb);
+        INFO ("peak " << peakDb << " dBFS gives " << input);
+        CHECK (peakDb + input <= 1.0e-4);
+        CHECK (peakDb + input > -0.1 - 1.0e-4);
+    }
+
+    // Below −60 dBFS, or nothing measured: no Input.
+    CHECK_FALSE (at (-60.5).has_value());
+    CHECK_FALSE (params::inputForPeak (0.0f).has_value());
+    CHECK_FALSE (params::inputForPeak (std::numeric_limits<float>::quiet_NaN()).has_value());
+    CHECK (params::inputForPeak (std::numeric_limits<float>::infinity()).has_value());
+
+    // Every result lies on the parameter's own grid.
+    const juce::ScopedJuceInitialiser_GUI juce;
+    GalenaProcessor p;
+    auto& input = parameter (p, params::input);
+    for (int k = -599; k <= 300; ++k)
+    {
+        const auto v = at (k / 10.0 + 0.0123);
+        REQUIRE (v.has_value());
+        INFO ("peak " << k / 10.0 + 0.0123 << " dBFS gives " << *v);
+        CHECK_THAT (input.convertFrom0to1 (input.convertTo0to1 (*v)), WithinAbs (*v, 1.0e-5));
+    }
+}
+
+TEST_CASE ("Parameters: Auto Gain's amount is −Ceiling − Input dB", "[parameters]")
+{
+    CHECK (juce::exactlyEqual (params::autoGainDb (0.0f, 0.0f), 0.0f));
+    CHECK (juce::exactlyEqual (params::autoGainDb (-6.0f, 0.0f), 6.0f));
+    CHECK (juce::exactlyEqual (params::autoGainDb (-6.0f, 10.0f), -4.0f));
+    CHECK (juce::exactlyEqual (params::autoGainDb (-24.0f, -24.0f), 48.0f));
+    CHECK (juce::exactlyEqual (params::autoGainDb (0.0f, 24.0f), -24.0f));
 }

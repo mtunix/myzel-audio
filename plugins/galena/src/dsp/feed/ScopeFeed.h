@@ -16,12 +16,12 @@ namespace galena::dsp
 */
 struct ScopeColumn
 {
-    std::array<float, 2> inputMax {}, inputMin {};    // the latency-aligned input, as the clip received it
-    std::array<float, 2> keptMax {}, keptMin {};      // after the safety clip, before Auto Gain and Output
+    std::array<float, 2> inputMax {}, inputMin {};    // the latency-aligned input times Input: what the Ceiling clips
+    std::array<float, 2> keptMax {}, keptMin {};      // after the safety clip times Input, before Auto Gain and Output
     std::array<float, 2> keptRms {};                  // RMS of the kept signal over the column
     std::array<float, 2> outputPeak {};               // the largest |sample| the plugin sent (Output, Delta, Bypass)
     std::array<float, 2> outputRms {};                // RMS of what the plugin sent
-    float ceiling = 1.0f;                             // c the safety clip used at the column's last sample
+    float ceiling = 1.0f;                             // the Ceiling c at the column's last sample (smoothed, delayed with the audio)
 
     static constexpr int numFields = 15;
 };
@@ -136,12 +136,14 @@ public:
     void prepare (double sampleRate, int numChannels) noexcept;
 
     /**
-        Audio thread: n samples leaving the chain. `input`: the latency-aligned input as the clip
-        received it; `kept`: after the safety clip, before Auto Gain; `output`: what the plugin sends;
-        one or two channels each; `ceiling`: c the safety clip used, per sample.
+        Audio thread: n samples leaving the chain. `input`: the latency-aligned raw input as the clip
+        received it; `kept`: after the safety clip, before the gain after it; `output`: what the plugin
+        sends; one or two channels each. Per sample, `ceiling`: the Ceiling c, `inputGain`: Input's g,
+        both as the audio was clipped with them. Input and kept are stored times g, so the columns
+        read on the scale of c (NOTES.md, Columns).
     */
     void write (const float* const* input, const float* const* kept, const float* const* output, const float* ceiling,
-                int numChannels, int n) noexcept;
+                const float* inputGain, int numChannels, int n) noexcept;
 
     /** Audio thread, once per block: the smoothed Ceiling at the block's end, not delayed (the knob's value as it glides). */
     void setCeiling (float linear) noexcept { ceilingNow.store (linear, std::memory_order_relaxed); }

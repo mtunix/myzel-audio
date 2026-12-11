@@ -39,6 +39,48 @@ void DcBlock::prepare (double rate, double cutoffHz) noexcept
     gain = g / (1.0 + g);
 }
 
+void Glide::prepare (double rate)
+{
+    ramp.reset (rate, GalenaChain::ceilingSeconds);
+    window.assign ((size_t) std::max (1, samplesFor (GalenaChain::ceilingRoundSeconds, rate)), 1.0f);
+    jumpTo (1.0f);
+}
+
+void Glide::jumpTo (float value) noexcept
+{
+    ramp.setCurrentAndTargetValue (value);
+    smoothed = value;
+    std::fill (window.begin(), window.end(), value);
+    sum = (double) value * (double) window.size();
+    same = (int) window.size();
+}
+
+float Glide::next() noexcept
+{
+    // JUCE's float multiplicative ramp drifts past its target before it lands (up to 2·10⁻⁴ relative at 192 kHz).
+    const auto target = ramp.getTargetValue();
+    auto value = ramp.getNextValue();
+    value = smoothed <= target ? std::min (value, target) : std::max (value, target);
+    smoothed = value;
+
+    // The ramp starts and stops with a step in slope, which the engines' interpolation of c and the
+    // host-rate gain would read differently (NOTES.md, Ceiling automation); averaged over 1 ms it
+    // bends instead. Settled, it is the ramp's value exactly.
+    const auto length = window.size();
+    same = isExactly (value, window[(at + length - 1) % length]) ? same + 1 : 1;
+    sum += (double) value - (double) window[at];
+    window[at] = value;
+    at = (at + 1) % length;
+
+    if (same >= (int) length)
+    {
+        same = (int) length;
+        sum = (double) value * (double) length;
+        return value;
+    }
+    return (float) (sum / (double) length);
+}
+
 GalenaChain::GalenaChain()
 {
     for (int f = 0; f < numOversamplingFilters; ++f)
@@ -61,6 +103,18 @@ float GalenaChain::gainFor (float db) noexcept
 float GalenaChain::ceilingFor (float db) noexcept
 {
     return gainFor (std::min (db, 0.0f));
+}
+
+float GalenaChain::effectiveCeilingFor (float ceilingDb, float inputDb) noexcept
+{
+    return quotientCeiling (ceilingFor (ceilingDb), gainFor (inputDb));
+}
+
+float GalenaChain::quotientCeiling (float c, float g) noexcept
+{
+    // One step always suffices: it takes c' below c / g, so the product rounds to c at most. Never at g = 1.
+    const auto quotient = c / g;
+    return quotient * g > c ? std::nextafter (quotient, 0.0f) : quotient;
 }
 
 void GalenaChain::prepare (double rate, int /*maximumBlockSize*/, int numChannels)
@@ -95,7 +149,8 @@ void GalenaChain::prepare (double rate, int /*maximumBlockSize*/, int numChannel
         for (auto* v : { &wet[c], &wetOther[c], &delta[c], &deltaOther[c], &before[c], &after[c] })
             v->assign ((size_t) maxChunk, 0.0f);
     }
-    ceilings.assign (span, 1.0f);
+    for (auto* v : { &ceilings, &inputGains, &clipCeilings })
+        v->assign (span, 1.0f);
     modeWeights.assign ((size_t) maxChunk + 1, 1.0f);
     for (auto* v : { &warmWeights, &gains, &deltaWeights, &bypassWeights, &levels, &engineWeights })
         v->assign ((size_t) maxChunk, 0.0f);
@@ -104,8 +159,8 @@ void GalenaChain::prepare (double rate, int /*maximumBlockSize*/, int numChannel
         f->setLength (samplesFor (fadeSeconds, rate));
     latencyLevel.setLength (samplesFor (latencyFadeSeconds, rate));
     outputGain.setTime (outputPoleMs, rate);
-    ceiling.reset (rate, ceilingSeconds);
-    ceilingWindow.assign ((size_t) std::max (1, samplesFor (ceilingRoundSeconds, rate)), 1.0f);
+    ceilingGlide.prepare (rate);
+    inputGlide.prepare (rate);
 
     for (auto& b : blocker)
         b.prepare (rate);
@@ -156,13 +211,12 @@ void GalenaChain::prime (const ChainSettings& s) noexcept
     bypassFade.jumpTo (s.bypass);
     outputGain.jumpTo (gainFor (s.outputDb));
 
-    const auto c = ceilingFor (s.ceilingDb);
-    ceiling.setCurrentAndTargetValue (c);
-    smoothedCeiling = c;
+    const auto c = ceilingFor (s.ceilingDb), g = gainFor (s.inputDb);
+    ceilingGlide.jumpTo (c);
+    inputGlide.jumpTo (g);
     std::fill (ceilings.begin(), ceilings.end(), c);
-    std::fill (ceilingWindow.begin(), ceilingWindow.end(), c);
-    ceilingSum = (double) c * (double) ceilingWindow.size();
-    ceilingSame = (int) ceilingWindow.size();
+    std::fill (inputGains.begin(), inputGains.end(), g);
+    std::fill (clipCeilings.begin(), clipCeilings.end(), quotientCeiling (c, g));
 
     for (size_t ch = 0; ch < 2; ++ch)
     {
@@ -231,7 +285,7 @@ void GalenaChain::process (float* const* io, int numChannels, int numSamples, co
     chainStatus.enginesRun.store (enginesRun, std::memory_order_relaxed);
     chainStatus.filter.store (static_cast<int> (filter), std::memory_order_relaxed);
     chainStatus.latencySamples.store (latency, std::memory_order_relaxed);
-    scope.setCeiling (smoothedCeiling);
+    scope.setCeiling (ceilingGlide.current());
 }
 
 void GalenaChain::decide (const ChainSettings& s) noexcept
@@ -328,9 +382,16 @@ void GalenaChain::processChunk (float* const* io, int numChannels, int n, const 
             input[c][history + i] = sanitise (io[c][i]);
         }
 
-    ceiling.setTargetValue (ceilingFor (s.ceilingDb));
+    // c and g glide on their own, and c' is their quotient, so g · c' never passes the Ceiling during a move.
+    ceilingGlide.setTarget (ceilingFor (s.ceilingDb));
+    inputGlide.setTarget (gainFor (s.inputDb));
     for (size_t i = 0; i < (size_t) n; ++i)
-        ceilings[history + i] = nextCeiling();
+    {
+        const auto c = ceilingGlide.next(), g = inputGlide.next();
+        ceilings[history + i] = c;
+        inputGains[history + i] = g;
+        clipCeilings[history + i] = quotientCeiling (c, g);
+    }
 
     clip::CurveBlend curves;
     curves.to = mode;
@@ -351,7 +412,7 @@ void GalenaChain::processChunk (float* const* io, int numChannels, int n, const 
         const float* in[2] { input[0].data() + history - (size_t) plan.padHost, input[1].data() + history - (size_t) plan.padHost };
         float* outs[2] { out[0].data(), out[1].data() };
         float* deltas[2] { d[0].data(), d[1].data() };
-        e.process (in, numChannels, n, ceilings.data() + history - (size_t) plan.curveDelay, curves, outs,
+        e.process (in, numChannels, n, clipCeilings.data() + history - (size_t) plan.curveDelay, curves, outs,
                    deltaRunning ? deltas : nullptr, scratch);
     };
 
@@ -372,8 +433,10 @@ void GalenaChain::processChunk (float* const* io, int numChannels, int n, const 
             }
     }
 
-    // The safety clip, Auto Gain and Delta's gain read the Ceiling the audio was clipped with: T ago.
-    const auto* clipCeiling = ceilings.data() + history - (size_t) latency;
+    // The safety clip and the gain after it (Delta's too) read the c' the audio was clipped with, and its c and g: T ago.
+    const auto* clipCeiling = clipCeilings.data() + history - (size_t) latency;
+    const auto* ceilingThen = ceilings.data() + history - (size_t) latency;
+    const auto* inputThen = inputGains.data() + history - (size_t) latency;
 
     autoGainFade.moveTo (s.autoGain);
     outputGain.setTarget (gainFor (s.outputDb));
@@ -382,8 +445,8 @@ void GalenaChain::processChunk (float* const* io, int numChannels, int n, const 
     for (size_t i = 0; i < (size_t) n; ++i)
     {
         warmWeights[i] = warmFade.next();
-        const auto inverse = 1.0f / clipCeiling[i];
-        const auto autoGain = blend (1.0f, inverse, autoGainFade.next());
+        const auto inverse = 1.0f / ceilingThen[i];
+        const auto autoGain = blend (inputThen[i], inverse, autoGainFade.next());
         const auto output = outputGain.next();
         gains[i] = isExactly (output, 1.0) ? autoGain : autoGain * output;
         deltaWeights[i] = deltaFade.next();
@@ -440,7 +503,7 @@ void GalenaChain::processChunk (float* const* io, int numChannels, int n, const 
     const float* aligned[2] { input[0].data() + history - (size_t) latency, input[1].data() + history - (size_t) latency };
     const float* kept[2] { after[0].data(), after[1].data() };
     const float* sent[2] { io[0], numChannels > 1 ? io[1] : io[0] };
-    scope.write (aligned, kept, sent, clipCeiling, numChannels, n);
+    scope.write (aligned, kept, sent, ceilingThen, inputThen, numChannels, n);
 
     shiftHistories (n);
 
@@ -455,32 +518,6 @@ void GalenaChain::processChunk (float* const* io, int numChannels, int n, const 
     }
 }
 
-float GalenaChain::nextCeiling() noexcept
-{
-    // JUCE's float multiplicative ramp drifts past its target before it lands (up to 2·10⁻⁴ relative at 192 kHz).
-    const auto target = ceiling.getTargetValue();
-    auto value = ceiling.getNextValue();
-    value = smoothedCeiling <= target ? std::min (value, target) : std::max (value, target);
-    smoothedCeiling = value;
-
-    // The smoother's ramp starts and stops with a step in slope, which the engines' interpolation of c
-    // and the host-rate Auto Gain would read differently (NOTES.md, Ceiling automation); averaged over
-    // 1 ms it bends instead. Settled, it is the smoother's value exactly.
-    const auto length = ceilingWindow.size();
-    ceilingSame = isExactly (value, ceilingWindow[(ceilingAt + length - 1) % length]) ? ceilingSame + 1 : 1;
-    ceilingSum += (double) value - (double) ceilingWindow[ceilingAt];
-    ceilingWindow[ceilingAt] = value;
-    ceilingAt = (ceilingAt + 1) % length;
-
-    if (ceilingSame >= (int) length)
-    {
-        ceilingSame = (int) length;
-        ceilingSum = (double) value * (double) length;
-        return value;
-    }
-    return (float) (ceilingSum / (double) length);
-}
-
 void GalenaChain::shiftHistories (int n) noexcept
 {
     const auto from = (size_t) n, length = (size_t) historyLength;
@@ -489,7 +526,8 @@ void GalenaChain::shiftHistories (int n) noexcept
         std::copy (input[c].begin() + (std::ptrdiff_t) from, input[c].begin() + (std::ptrdiff_t) (from + length), input[c].begin());
         std::copy (dry[c].begin() + (std::ptrdiff_t) from, dry[c].begin() + (std::ptrdiff_t) (from + length), dry[c].begin());
     }
-    std::copy (ceilings.begin() + (std::ptrdiff_t) from, ceilings.begin() + (std::ptrdiff_t) (from + length), ceilings.begin());
+    for (auto* v : { &ceilings, &inputGains, &clipCeilings })
+        std::copy (v->begin() + (std::ptrdiff_t) from, v->begin() + (std::ptrdiff_t) (from + length), v->begin());
 }
 
 } // namespace galena::dsp

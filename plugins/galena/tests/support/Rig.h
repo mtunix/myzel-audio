@@ -22,6 +22,7 @@ namespace galena::measure
 /** Every control in plain units (PLAN.md, Controls); the defaults are the plugin's. */
 struct Settings
 {
+    double inputDb = 0.0;
     double ceilingDb = 0.0;
     Mode mode = Mode::soft;
     bool autoGain = true;
@@ -43,7 +44,7 @@ Settings at (Mode, int factorIndex, OversamplingFilter, double ceilingDb = 0.0);
 struct Capture
 {
     Channels before, after, ceiling;
-    Samples requested;      // per input sample, the Ceiling the parameter asked for (ceilingNow), not delayed
+    Samples requested;      // per input sample, the c' = c / g the parameters asked for (ceilingNow), not delayed
 };
 
 using Automation = std::function<void (int position, Settings&)>;
@@ -82,7 +83,10 @@ public:
     double rate() const noexcept { return sampleRate; }
     int channels() const noexcept { return numChannels; }
 
-    /** The Ceiling's linear value as the processor holds it (its 0.1 dB steps), as the chain computes it. */
+    /**
+        The clip's Ceiling on the raw input, c' = c / g, from the Ceiling and Input as the processor holds
+        them (their 0.1 dB steps), as the chain computes it; c itself at Input 0 dB.
+    */
     float ceilingNow() const;
 
     GalenaProcessor& processor() noexcept { return *proc; }

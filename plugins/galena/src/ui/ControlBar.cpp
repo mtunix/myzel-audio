@@ -44,10 +44,30 @@ void LampButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 }
 
 //==============================================================================
+InputBinding::InputBinding (GalenaController& c)
+    : controller (c), binding (c, params::input)
+{
+}
+
+void InputBinding::begin()
+{
+    controller.stopLearn();
+    binding.begin();
+}
+
+void InputBinding::setFromText (const juce::String& typed)
+{
+    controller.stopLearn();
+    binding.setFromText (typed);
+}
+
+//==============================================================================
 ControlBar::ControlBar (GalenaController& c)
     : controller (c),
+      inputBinding (c),
       ceilingBinding (c, params::ceiling),
       outputBinding (c, params::output),
+      inputKnob (inputBinding, "Input"),
       ceilingKnob (ceilingBinding, "Ceiling"),
       outputKnob (outputBinding, "Output"),
       mode ("Mode", params::modeNames())
@@ -55,12 +75,20 @@ ControlBar::ControlBar (GalenaController& c)
     setTitle ("Controls");
     setFocusContainerType (FocusContainerType::focusContainer);
 
+    inputKnob.setHelp (c.help (params::input));
     ceilingKnob.setHelp (c.help (params::ceiling));
     outputKnob.setHelp (c.help (params::output));
-    // Output is a gain around 0 dB: its arc grows from the top either way.
+    // Input and Output are gains around 0 dB: their arcs grow from the top either way.
+    inputKnob.setArcOrigin (0.5f);
     outputKnob.setArcOrigin (0.5f);
-    for (auto* knob : { &ceilingKnob, &outputKnob })
+    for (auto* knob : { &inputKnob, &ceilingKnob, &outputKnob })
         knob->setOpenFocusRing (true);
+
+    learn.setHelp (c.help ("learn"));
+    learn.setLatched (Icon::none);
+    learn.setToggleable (true);
+    // A burst of wheel or arrow steps on Input closes first, so its gesture and Learn's never nest.
+    learn.onClick = [this] { inputKnob.endBurst(); controller.toggleLearn(); };
 
     mode.setHelp (c.help (params::mode));
     mode.getIndex = [this] { return (int) controller.mode(); };
@@ -87,36 +115,42 @@ ControlBar::ControlBar (GalenaController& c)
 
 std::vector<juce::Component*> ControlBar::controls()
 {
-    return { &ceilingKnob, &mode, &autoGain, &outputKnob, &delta };
+    return { &inputKnob, &learn, &ceilingKnob, &mode, &autoGain, &outputKnob, &delta };
 }
 
 void ControlBar::setCompact (bool c)
 {
     compact = c;
     ceilingKnob.setDiameter (c ? 60.0f : 76.0f, c);
-    outputKnob.setDiameter (c ? 46.0f : 56.0f, c);
+    for (auto* knob : { &inputKnob, &outputKnob })
+        knob->setDiameter (c ? 46.0f : 56.0f, c);
     mode.setCompact (c);
     resized();
 }
 
 void ControlBar::update()
 {
+    inputKnob.update();
     ceilingKnob.update();
     outputKnob.update();
     mode.update();
 
     autoGain.setLit (controller.autoGainOn());
 
-    const auto on = controller.deltaOn();
-    delta.setOn (on);
-    if (delta.getToggleState() != on)
-        delta.setToggleState (on, juce::dontSendNotification);
-
-    const auto ceiling = controller.plain (params::ceiling);
-    if (! juce::exactlyEqual (ceiling, shownAutoGainFor) || controller.autoGainOn() != shownAutoGainOn)
+    for (const auto& [button, on] : { std::pair (&learn, controller.isLearning()), std::pair (&delta, controller.deltaOn()) })
     {
-        shownAutoGainFor = ceiling;
-        shownAutoGain = controller.autoGainText();
+        button->setOn (on);
+        if (button->getToggleState() != on)
+            button->setToggleState (on, juce::dontSendNotification);
+    }
+
+    const auto ceiling = controller.plain (params::ceiling), input = controller.plain (params::input);
+    if (! juce::exactlyEqual (ceiling, shownAutoGainCeiling) || ! juce::exactlyEqual (input, shownAutoGainInput)
+        || controller.autoGainOn() != shownAutoGainOn)
+    {
+        shownAutoGainCeiling = ceiling;
+        shownAutoGainInput = input;
+        shownAutoGain = GalenaController::autoGainText (ceiling, input);
         shownAutoGainOn = controller.autoGainOn();
         repaint (autoGainReadout.getSmallestIntegerContainer().expanded (2));
     }
@@ -132,44 +166,53 @@ void ControlBar::resized()
 
     const auto labelFont = fonts->sans (type::label);
     const auto ceilingWidth = std::max (big + 8.0f, ceilingKnob.labelWidth() + 8.0f);
-    const auto outputWidth = std::max (small + 16.0f, 72.0f);
+    const auto smallWidth = std::max (small + 16.0f, 72.0f);
+    const auto learnWidth = learn.idealWidth();
+    const auto inputWidth = smallWidth + learnGap + learnWidth;
     const auto modeWidth = mode.wellWidth();
     const auto autoGainWidth = (float) autoGain.idealWidth();
     const auto deltaButtonWidth = std::ceil (textWidth (fonts->sans (type::button), "Delta")) + 36.0f;
     const auto deltaWidth = std::max (deltaButtonWidth, std::ceil (textWidth (labelFont, deltaCaptionText)) + 2.0f);
-    const float widths[] { ceilingWidth, modeWidth, autoGainWidth, outputWidth, deltaWidth };
+    const float widths[] { inputWidth, ceilingWidth, modeWidth, autoGainWidth, smallWidth, deltaWidth };
+    constexpr auto cells = std::size (widths);
 
     auto total = 0.0f;
     for (const auto cw : widths)
         total += cw;
 
     // The mock's 40 px at each end, less on a narrow window; what is left spreads evenly between the cells.
-    const auto edge = juce::jlimit (12.0f, 40.0f, (w - total) / 6.0f);
-    const auto gap = std::max (8.0f, (w - 2.0f * edge - total) / 4.0f);
+    const auto edge = juce::jlimit (12.0f, 40.0f, (w - total) / (float) (cells + 1));
+    const auto gap = std::max (8.0f, (w - 2.0f * edge - total) / (float) (cells - 1));
     auto x = edge;
-    std::array<float, 5> left {};
-    for (size_t i = 0; i < 5; ++i)
+    std::array<float, cells> left {};
+    for (size_t i = 0; i < cells; ++i)
     {
         left[i] = std::round (x);
         x += widths[i] + gap;
     }
 
-    ceilingKnob.setBounds (juce::Rectangle<float> (left[0], top, ceilingWidth, bigHeight).toNearestInt());
+    const auto smallTop = std::round (cy - small * 0.5f);
+    const auto smallHeight = (float) RingKnob::heightFor (small, compact);
+    inputKnob.setBounds (juce::Rectangle<float> (left[0], smallTop, smallWidth, smallHeight).toNearestInt());
+    // Beside the disc, level with its centre: clear of the read-out, which starts under the disc.
+    learn.setBounds (juce::Rectangle<float> (left[0] + smallWidth + learnGap, std::round (cy - learnHeight * 0.5f), learnWidth, learnHeight)
+                         .toNearestInt());
+
+    ceilingKnob.setBounds (juce::Rectangle<float> (left[1], top, ceilingWidth, bigHeight).toNearestInt());
 
     const auto modeTop = std::round (cy - Segmented::wellHeight * 0.5f);
-    mode.setBounds (juce::Rectangle<float> (left[1], modeTop, modeWidth, Segmented::wellHeight).toNearestInt());
-    modeCaption = { left[1], modeTop + Segmented::wellHeight + 6.0f, modeWidth, 14.0f };
+    mode.setBounds (juce::Rectangle<float> (left[2], modeTop, modeWidth, Segmented::wellHeight).toNearestInt());
+    modeCaption = { left[2], modeTop + Segmented::wellHeight + 6.0f, modeWidth, 14.0f };
 
     const auto pillTop = std::round (cy - (float) LampButton::height * 0.5f);
-    autoGain.setBounds (juce::Rectangle<float> (left[2], pillTop, autoGainWidth, (float) LampButton::height).toNearestInt());
-    autoGainReadout = { left[2], pillTop + (float) LampButton::height + 5.0f, autoGainWidth, 15.0f };
+    autoGain.setBounds (juce::Rectangle<float> (left[3], pillTop, autoGainWidth, (float) LampButton::height).toNearestInt());
+    autoGainReadout = { left[3], pillTop + (float) LampButton::height + 5.0f, autoGainWidth, 15.0f };
 
-    const auto smallHeight = (float) RingKnob::heightFor (small, compact);
-    outputKnob.setBounds (juce::Rectangle<float> (left[3], std::round (cy - small * 0.5f), outputWidth, smallHeight).toNearestInt());
+    outputKnob.setBounds (juce::Rectangle<float> (left[4], smallTop, smallWidth, smallHeight).toNearestInt());
 
-    delta.setBounds (juce::Rectangle<float> (left[4] + (deltaWidth - deltaButtonWidth) * 0.5f, pillTop, deltaButtonWidth, (float) LampButton::height)
+    delta.setBounds (juce::Rectangle<float> (left[5] + (deltaWidth - deltaButtonWidth) * 0.5f, pillTop, deltaButtonWidth, (float) LampButton::height)
                          .toNearestInt());
-    deltaCaption = { left[4], pillTop + (float) LampButton::height + 5.0f, deltaWidth, 15.0f };
+    deltaCaption = { left[5], pillTop + (float) LampButton::height + 5.0f, deltaWidth, 15.0f };
 }
 
 void ControlBar::paint (juce::Graphics& g)

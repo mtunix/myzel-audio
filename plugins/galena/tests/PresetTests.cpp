@@ -18,6 +18,7 @@ namespace
     /** Every stored control away from its default, Delta and Bypass on. */
     void setAwayFromDefaults (GalenaProcessor& p)
     {
+        setParam (p, params::input, 7.6f);
         setParam (p, params::ceiling, -8.4f);
         setParam (p, params::mode, 3.0f);
         setParam (p, params::autoGain, 0.0f);
@@ -43,7 +44,7 @@ TEST_CASE ("Presets: no factory presets, the list holds Default", "[presets]")
     const auto format = presetFormat();
     CHECK (format.pluginName == "Galena");
     CHECK (format.presetType.toString() == "GalenaPreset");
-    CHECK (format.parameterIds == juce::StringArray { "ceiling", "mode", "autoGain", "output" });
+    CHECK (format.parameterIds == juce::StringArray { "input", "ceiling", "mode", "autoGain", "output" });
     CHECK (format.lockableIds.isEmpty());
 
     REQUIRE (format.factory.size() == 1);
@@ -75,6 +76,7 @@ TEST_CASE ("Presets: Default sets the sound and the oversampling to their defaul
     CHECK (pm.isModified());
 
     pm.load (0);
+    CHECK (juce::exactlyEqual (plainValue (p, params::input), 0.0f));
     CHECK (juce::exactlyEqual (plainValue (p, params::ceiling), 0.0f));
     CHECK (juce::exactlyEqual (plainValue (p, params::mode), 1.0f));
     CHECK (plainValue (p, params::autoGain) > 0.5f);
@@ -92,6 +94,7 @@ TEST_CASE ("Presets: Default sets the sound and the oversampling to their defaul
     REQUIRE (p.getUndoManager().canUndo());
     p.getUndoManager().undo();
     CHECK_FALSE (p.getUndoManager().canUndo());
+    CHECK_THAT (plainValue (p, params::input), WithinAbs (7.6, 1.0e-5));
     CHECK_THAT (plainValue (p, params::ceiling), WithinAbs (-8.4, 1.0e-5));
     CHECK (juce::exactlyEqual (plainValue (p, params::mode), 3.0f));
     CHECK (plainValue (p, params::autoGain) < 0.5f);
@@ -122,6 +125,7 @@ TEST_CASE ("Presets: a user preset round-trips through its file, with the oversa
     const auto xml = juce::XmlDocument::parse (file);
     REQUIRE (xml != nullptr);
     CHECK (xml->hasTagName ("GalenaPreset"));
+    CHECK_THAT (xml->getDoubleAttribute ("input"), WithinAbs (7.6, 1.0e-5));
     CHECK_THAT (xml->getDoubleAttribute ("ceiling"), WithinAbs (-8.4, 1.0e-5));
     CHECK (xml->getIntAttribute ("mode") == 3);
     CHECK (xml->getIntAttribute ("autoGain", -1) == 0);
@@ -146,6 +150,7 @@ TEST_CASE ("Presets: a user preset round-trips through its file, with the oversa
     q.getUndoManager().clearUndoHistory();
     qm.load (index);
 
+    CHECK_THAT (plainValue (q, params::input), WithinAbs (7.6, 1.0e-5));
     CHECK_THAT (plainValue (q, params::ceiling), WithinAbs (-8.4, 1.0e-5));
     CHECK (juce::exactlyEqual (plainValue (q, params::mode), 3.0f));
     CHECK (plainValue (q, params::autoGain) < 0.5f);
@@ -182,6 +187,7 @@ TEST_CASE ("Presets: a preset file with missing or unreadable oversampling value
 
     GalenaProcessor p;
     auto& pm = p.getPresets();
+    setParam (p, params::input, 12.0f);     // a preset from before Input sets it to 0 dB
     p.getOversampling().setLive (0);
     p.getOversampling().setRender (0);
     p.getOversampling().setFilter (OversamplingFilter::minimum);
@@ -192,6 +198,7 @@ TEST_CASE ("Presets: a preset file with missing or unreadable oversampling value
     pm.load (index);
 
     CHECK_THAT (plainValue (p, params::ceiling), WithinAbs (-3.0, 1.0e-5));
+    CHECK (juce::exactlyEqual (plainValue (p, params::input), 0.0f));
     CHECK (juce::exactlyEqual (plainValue (p, params::mode), 1.0f));
     CHECK (p.getOversampling().current().live == 2);
     CHECK (p.getOversampling().current().render == 4);
@@ -206,6 +213,7 @@ TEST_CASE ("Presets: a preset file with missing or unreadable oversampling value
     CHECK (p.getOversampling().current().live == 0);
     CHECK (p.getOversampling().current().render == 0);
     CHECK (p.getOversampling().current().filter == OversamplingFilter::minimum);
+    CHECK_THAT (plainValue (p, params::input), WithinAbs (12.0, 1.0e-5));
 }
 
 TEST_CASE ("Presets: A/B carries the oversampling state, not Delta or Bypass", "[presets]")

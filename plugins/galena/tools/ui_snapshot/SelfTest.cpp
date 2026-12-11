@@ -71,6 +71,31 @@ struct Gestures
     GestureRecorder recorder;
 };
 
+/** A parameter's gestures in order, "B" for each begin and "E" for each end. */
+struct GestureOrder final : juce::AudioProcessorParameter::Listener
+{
+    GestureOrder (GalenaProcessor& p, const char* id) : param (p.getState().getParameter (id)) { param->addListener (this); }
+    ~GestureOrder() override { param->removeListener (this); }
+    void parameterValueChanged (int, float) override {}
+    void parameterGestureChanged (int, bool starting) override { sequence << (starting ? "B" : "E"); }
+
+    juce::AudioProcessorParameter* param;
+    juce::String sequence;
+};
+
+/** The distinct values a parameter took while it lived. */
+struct ValueRecorder final : juce::AudioProcessorParameter::Listener
+{
+    ValueRecorder (GalenaProcessor& p, const char* id) : param (p.getState().getParameter (id)) { param->addListener (this); }
+    ~ValueRecorder() override { param->removeListener (this); }
+    void parameterValueChanged (int, float v) override { values.insert (v); }
+    void parameterGestureChanged (int, bool) override {}
+    int distinct() const { return (int) values.size(); }
+
+    juce::AudioProcessorParameter* param;
+    std::set<float> values;
+};
+
 int menuItemTicked (const juce::PopupMenu& menu, int id)
 {
     for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
@@ -179,7 +204,8 @@ void checkLayout (GalenaEditor& editor)
 {
     std::printf ("Layout\n");
     struct Size { int w, h; };
-    const Size sizes[] { { 720, 420 }, { 800, 488 }, { 920, 560 }, { 1150, 700 }, { 1380, 840 }, { 720, 900 }, { 2400, 600 }, { 3840, 2400 } };
+    const Size sizes[] { { GalenaEditor::minWidth, GalenaEditor::minHeight }, { 800, 488 }, { 920, 560 }, { 1150, 700 }, { 1380, 840 },
+                         { GalenaEditor::minWidth, 900 }, { 2400, 600 }, { 3840, 2400 } };
 
     juce::StringArray overlapping, outside, tight, toolbarBad, barBad;
     for (const auto& s : sizes)
@@ -225,12 +251,14 @@ void checkLayout (GalenaEditor& editor)
 
     check (overlapping.isEmpty(), str ("header, toolbar, scope, meters and control bar never overlap", overlapping.isEmpty() ? "8 sizes" : overlapping.joinIntoString (", ")));
     check (outside.isEmpty(), str ("every part lies inside the window", outside.isEmpty() ? "8 sizes" : outside.joinIntoString (", ")));
-    check (tight.isEmpty(), str ("the scope keeps at least 400 x 150 px", tight.isEmpty() ? "from 720 x 420 up" : tight.joinIntoString (", ")));
+    editor.setSize (GalenaEditor::minWidth, GalenaEditor::minHeight);
+    frames (editor, 1);
+    const auto smallest = editor.getLayout().scope;
+    check (tight.isEmpty(), str ("the scope keeps at least 400 x 150 px", tight.isEmpty() ? "at the minimum " + juce::String (smallest.getWidth()) + " x " + juce::String (smallest.getHeight())
+                                                                                        : tight.joinIntoString (", ")));
     check (toolbarBad.isEmpty(), str ("the toolbar's fields, titles and latency fit without overlapping", toolbarBad.isEmpty() ? "8 sizes" : toolbarBad.joinIntoString (", ")));
     check (barBad.isEmpty(), str ("the control bar's controls, read-out and captions fit without overlapping", barBad.isEmpty() ? "8 sizes" : barBad.joinIntoString (", ")));
 
-    editor.setSize (720, 420);
-    frames (editor, 1);
     check (editor.getLayout().compact && editor.getControlBar().preferredHeight() == 112, "a low window tightens the header and the bar");
     editor.setSize (GalenaEditor::defaultWidth, GalenaEditor::defaultHeight);
     frames (editor, 1);
@@ -271,8 +299,8 @@ void checkFocusAndAccessibility (GalenaEditor& editor)
     auto& tb = editor.getToolbar();
     auto& bar = editor.getControlBar();
     std::vector<juce::Component*> expected { &h.getPresetName(), &h.getNext(), &h.getBypass(), &h.getSettings(), &tb.getWindow(), &tb.getLive(),
-                                             &tb.getRender(), &tb.getFilter(), &bar.getCeiling(), &bar.getMode().segment (0), &bar.getAutoGain(),
-                                             &bar.getOutput(), &bar.getDelta() };
+                                             &tb.getRender(), &tb.getFilter(), &bar.getInput(), &bar.getLearn(), &bar.getCeiling(),
+                                             &bar.getMode().segment (0), &bar.getAutoGain(), &bar.getOutput(), &bar.getDelta() };
     juce::StringArray missing;
     for (auto* c : expected)
         if (indexOf (*c) < 0)
@@ -281,12 +309,12 @@ void checkFocusAndAccessibility (GalenaEditor& editor)
                                                                              + (missing.isEmpty() ? juce::String() : "; missing " + missing.joinIntoString (", "))));
 
     const auto preset = indexOf (h.getPresetName()), settings = indexOf (h.getSettings()), window = indexOf (tb.getWindow()),
-               live = indexOf (tb.getLive()), filter = indexOf (tb.getFilter()), ceiling = indexOf (bar.getCeiling()),
-               mode = indexOf (bar.getMode().segment (0)), autoGain = indexOf (bar.getAutoGain()), output = indexOf (bar.getOutput()),
-               delta = indexOf (bar.getDelta());
-    check (preset < settings && settings < window && window < live && live < filter && filter < ceiling && ceiling < mode && mode < autoGain
-               && autoGain < output && output < delta,
-           "Tab runs the header, the toolbar, then the bar: Ceiling, Mode, Auto Gain, Output, Delta");
+               live = indexOf (tb.getLive()), filter = indexOf (tb.getFilter()), input = indexOf (bar.getInput()), learn = indexOf (bar.getLearn()),
+               ceiling = indexOf (bar.getCeiling()), mode = indexOf (bar.getMode().segment (0)), autoGain = indexOf (bar.getAutoGain()),
+               output = indexOf (bar.getOutput()), delta = indexOf (bar.getDelta());
+    check (preset < settings && settings < window && window < live && live < filter && filter < input && input < learn && learn < ceiling
+               && ceiling < mode && mode < autoGain && autoGain < output && output < delta,
+           "Tab runs the header, the toolbar, then the bar as the signal runs: Input, Learn, Ceiling, Mode, Auto Gain, Output, Delta");
     check (indexOf (editor.getScope()) < 0, "the scope is no stop of its own: its lines are the Ceiling knob's");
 
     juce::StringArray untitled, unexplained;
@@ -304,13 +332,20 @@ void checkFocusAndAccessibility (GalenaEditor& editor)
     check (scopeHandler != nullptr && scopeHandler->getRole() == juce::AccessibilityRole::image, "assistive tech reads the scope as a picture");
     auto* deltaHandler = bar.getDelta().getAccessibilityHandler();
     auto* autoGainHandler = bar.getAutoGain().getAccessibilityHandler();
-    check (deltaHandler != nullptr && autoGainHandler != nullptr && deltaHandler->getCurrentState().isCheckable()
-               && autoGainHandler->getCurrentState().isCheckable() && autoGainHandler->getCurrentState().isChecked(),
-           "Delta and Auto Gain are toggles to assistive tech");
+    auto* learnHandler = bar.getLearn().getAccessibilityHandler();
+    check (deltaHandler != nullptr && autoGainHandler != nullptr && learnHandler != nullptr && deltaHandler->getCurrentState().isCheckable()
+               && autoGainHandler->getCurrentState().isCheckable() && autoGainHandler->getCurrentState().isChecked()
+               && learnHandler->getCurrentState().isCheckable() && ! learnHandler->getCurrentState().isChecked(),
+           "Learn, Delta and Auto Gain are toggles to assistive tech");
+    auto* inputHandler = bar.getInput().getAccessibilityHandler();
+    check (inputHandler != nullptr && inputHandler->getTitle() == "Input" && inputHandler->getValueInterface() != nullptr
+               && inputHandler->getValueInterface()->getCurrentValueAsString().contains ("0.0"),
+           str ("Input is a slider to assistive tech, its value the read-out", inputHandler != nullptr && inputHandler->getValueInterface() != nullptr
+                                                                                   ? inputHandler->getValueInterface()->getCurrentValueAsString() : juce::String ("none")));
 
     // The focus ring stops above the read-out: everything from the read-out down paints as it does unfocused.
     juce::StringArray crossed;
-    for (auto* knob : { &bar.getCeiling(), &bar.getOutput() })
+    for (auto* knob : { &bar.getInput(), &bar.getCeiling(), &bar.getOutput() })
     {
         for (const auto scale : { 1.0f, 2.0f })
         {
@@ -328,7 +363,7 @@ void checkFocusAndAccessibility (GalenaEditor& editor)
                 crossed.add (knob->getTitle() + " at " + juce::String (scale) + "x");
         }
     }
-    check (crossed.isEmpty(), str ("a knob's focus ring stays clear of its read-out and label", crossed.isEmpty() ? "Ceiling, Output at 1x, 2x" : "crosses: " + crossed.joinIntoString (", ")));
+    check (crossed.isEmpty(), str ("a knob's focus ring stays clear of its read-out and label", crossed.isEmpty() ? "Input, Ceiling, Output at 1x, 2x" : "crosses: " + crossed.joinIntoString (", ")));
 
     juce::StringArray notOneSentence;
     for (const auto& id : ui::helpIds())
@@ -581,6 +616,19 @@ void checkScopeDrawing (GalenaEditor& editor, GalenaProcessor& p, Programme& pro
     playFrames (editor, programme, p, 30);
     check (editor.getModel().clipHoldDb() < 0.05f, str ("and the Clip meter stays at 0", juce::String (editor.getModel().clipHoldDb(), 2) + " dB"));
 
+    // Input scales what comes from now on; the history stays as it was read (the feed carries each record's gain).
+    const auto inputRedraws = scope.fullRedraws();
+    setParam (p, params::input, 12.0f);
+    frames (editor, 2);
+    juce::ignoreUnused (scope.createComponentSnapshot (scope.getLocalBounds(), true, 1.0f));
+    check (scope.fullRedraws() == inputRedraws && removedPixels (scope, 0.9f) == 0, "turning Input up redraws nothing of the past");
+    playFrames (editor, programme, p, 60 * 2);
+    juce::ignoreUnused (scope.createComponentSnapshot (scope.getLocalBounds(), true, 1.0f));
+    const auto pushed = removedPixels (scope, 0.9f);
+    check (pushed > 200 && editor.getModel().clipHoldDb() > 3.0f,
+           str ("Input +12 dB pushes the quiet programme into the Ceiling", juce::String (pushed) + " px removed, Clip " + juce::String (editor.getModel().clipHoldDb(), 1) + " dB"));
+    setParam (p, params::input, 0.0f);
+
     programme.setLevel (1.0f);
     playFrames (editor, programme, p, 60 * 4);
     setParam (p, params::bypass, 1.0f);
@@ -672,6 +720,31 @@ void checkMeters (GalenaEditor& editor, GalenaProcessor& p, Programme& programme
     check (! bar.getAutoGain().isLit() && bar.autoGainShown() == "+6.0 dB", "off, the lamp goes dark and the read-out stays, quieter");
     setParam (p, params::autoGain, 1.0f);
 
+    // −Ceiling − Input dB: the user's −10 dBFS bus brought up 10 dB into a −6 dB Ceiling comes back down 4 dB.
+    const auto minus = juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92"));
+    setParam (p, params::input, 10.0f);
+    frames (editor, 1);
+    check (bar.autoGainShown() == minus + "4.0 dB", str ("at Input +10 dB and Ceiling −6 dB Auto Gain reads −4.0 dB", bar.autoGainShown()));
+    setParam (p, params::ceiling, 0.0f);
+    setParam (p, params::input, -3.0f);
+    frames (editor, 1);
+    check (bar.autoGainShown() == "+3.0 dB", str ("at Input −3 dB and Ceiling 0 dB, +3.0 dB", bar.autoGainShown()));
+    setParam (p, params::input, 6.0f);
+    setParam (p, params::ceiling, -6.0f);
+    frames (editor, 1);
+    check (bar.autoGainShown() == "0.0 dB", str ("Input +6 dB into a −6 dB Ceiling: 0.0 dB, no sign", bar.autoGainShown()));
+    juce::StringArray misread;
+    for (auto ceilingDb = 0.0f; ceilingDb >= -24.0f; ceilingDb -= 1.7f)
+        for (auto inputDb = -24.0f; inputDb <= 24.0f; inputDb += 2.3f)
+        {
+            const auto text = ui::GalenaController::autoGainText (ceilingDb, inputDb);
+            const auto shown = text.replace (minus, "-").upToFirstOccurrenceOf (" ", false, false).getFloatValue();
+            if (std::abs (shown - params::autoGainDb (ceilingDb, inputDb)) > 0.051f || ! text.endsWith (" dB"))
+                misread.add (juce::String (ceilingDb, 1) + "/" + juce::String (inputDb, 1) + ": " + text);
+        }
+    check (misread.isEmpty(), str ("the read-out is −Ceiling − Input dB to 0.1 dB over both ranges", misread.isEmpty() ? "15 x 21 pairs" : misread.joinIntoString (", ")));
+    setParam (p, params::input, 0.0f);
+
     check (juce::approximatelyEqual (bar.getOutput().getArcOrigin(), 0.5f) && juce::approximatelyEqual (bar.getCeiling().getArcOrigin(), 0.0f),
            "Output's arc grows from 0 dB at the top, Ceiling's from the start");
 
@@ -739,6 +812,221 @@ void checkControls (GalenaProcessor& p, GalenaEditor& editor)
     editor.keyPressed (juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0));
     check (std::abs (valueOf (p, params::ceiling)) < 0.01f, str ("Ctrl/Cmd+Z undoes the last edit, the burst of arrow keys", juce::String (valueOf (p, params::ceiling), 2)));
     resetParams (p);
+}
+
+void checkInputAndLearn (GalenaProcessor& p, GalenaEditor& editor, Programme& programme)
+{
+    std::printf ("Input and Learn\n");
+    auto& bar = editor.getControlBar();
+    auto& c = editor.getController();
+    auto& undo = c.getUndoManager();
+    auto& knob = bar.getInput();
+    auto& learn = bar.getLearn();
+    resetParams (p);
+    frames (editor, 1);
+
+    check (juce::approximatelyEqual (knob.getArcOrigin(), 0.5f) && knob.getBinding().text().contains ("0.0"), "Input's arc grows from 0 dB at the top; it reads 0.0 dB");
+
+    // The keyboard: half a dB an arrow, Shift a fifth, the burst one gesture and one undo step.
+    undo.clearUndoHistory();
+    {
+        Gestures g (p, params::input);
+        knob.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
+        knob.keyPressed (juce::KeyPress (juce::KeyPress::upKey, juce::ModifierKeys::shiftModifier, 0));
+        knob.endBurst();
+        check (std::abs (valueOf (p, params::input) - 0.6f) < 0.01f && g.recorder.begins == 1 && g.recorder.ends == 1,
+               str ("Up raises Input 0.5 dB, Shift-Up 0.1 dB, one gesture", juce::String (valueOf (p, params::input), 2) + " dB"));
+    }
+    frames (editor, 1);
+    check (knob.getBinding().text().contains ("+0.6"), str ("the read-out shows the sign", knob.getBinding().text()));
+    undo.undo();
+    check (std::abs (valueOf (p, params::input)) < 0.01f && ! undo.canUndo(), "and one undo step takes it back");
+
+    // A drag is one gesture and one undo step.
+    {
+        Gestures g (p, params::input);
+        const auto centre = knob.ringArea().getCentre();
+        dragFromTo (knob, centre, centre.translated (0.0f, -24.0f));
+        check (valueOf (p, params::input) > 1.0f && g.recorder.begins == 1 && g.recorder.ends == 1, "dragging Input up is one gesture");
+    }
+    undo.undo();
+    check (std::abs (valueOf (p, params::input)) < 0.01f, "and one undo step");
+
+    // Learn: a sine peaking at exactly −10 dBFS sets Input to +10.0 dB.
+    programme.setTone (1000.0);
+    programme.setLevel (juce::Decibels::decibelsToGain (-10.0f));
+    playFrames (editor, programme, p, 20);
+    undo.clearUndoHistory();
+    {
+        Gestures g (p, params::input);
+        learn.triggerClick();
+        pump (20);
+        frames (editor, 1);
+        check (c.isLearning() && learn.isOn() && learn.getToggleState() && g.recorder.begins == 1,
+               "Learn latches on and opens one gesture on Input");
+        playFrames (editor, programme, p, 30);
+        check (std::abs (valueOf (p, params::input) - 10.0f) < 0.051f,
+               str ("a programme peaking at −10 dBFS: Learn sets Input to +10.0 dB", juce::String (valueOf (p, params::input), 2) + " dB"));
+        playFrames (editor, programme, p, 60);
+        check (c.isLearning() && std::abs (valueOf (p, params::input) - 10.0f) < 0.051f, "it listens on, Input steady, until pressed again");
+        learn.triggerClick();
+        pump (20);
+        frames (editor, 1);
+        check (! c.isLearning() && ! learn.isOn() && ! learn.getToggleState() && g.recorder.begins == 1 && g.recorder.ends == 1,
+               "pressed again it stops, closing its one gesture");
+    }
+    playFrames (editor, programme, p, 30);
+    check (std::abs (valueOf (p, params::input) - 10.0f) < 0.051f, "nothing moves Input afterwards");
+    undo.undo();
+    check (std::abs (valueOf (p, params::input)) < 0.01f && ! undo.canUndo(), "the Learn is one undo step");
+
+    // The groove: Input follows the louder hits as they come, still one undo step for the whole Learn.
+    programme.setTone (0.0);
+    programme.setLevel (0.18f);
+    playFrames (editor, programme, p, 20);
+    undo.clearUndoHistory();
+    {
+        ValueRecorder values (p, params::input);
+        learn.triggerClick();
+        pump (20);
+        for (int i = 0; i < 8; ++i)
+        {
+            playFrames (editor, programme, p, 30);
+            pump (5);
+        }
+        learn.triggerClick();
+        pump (20);
+        const auto learned = valueOf (p, params::input);
+        check (values.distinct() >= 2 && learned > 6.0f && learned < 14.0f,
+               str ("a quiet groove: Input follows its louder hits", juce::String (values.distinct()) + " values, ending at " + juce::String (learned, 1) + " dB"));
+    }
+    undo.undo();
+    check (std::abs (valueOf (p, params::input)) < 0.01f && ! undo.canUndo(), "and the whole Learn is still one undo step");
+
+    // Bypass on: Learn still listens to the input.
+    programme.setTone (1000.0);
+    programme.setLevel (juce::Decibels::decibelsToGain (-16.0f));
+    setParam (p, params::bypass, 1.0f);
+    playFrames (editor, programme, p, 20);
+    c.startLearn();
+    playFrames (editor, programme, p, 30);
+    c.stopLearn();
+    check (std::abs (valueOf (p, params::input) - 16.0f) < 0.051f, str ("in Bypass Learn still reads the input: −16 dBFS sets +16.0 dB", juce::String (valueOf (p, params::input), 2) + " dB"));
+    setParam (p, params::bypass, 0.0f);
+
+    // Silence sets nothing.
+    setParam (p, params::input, 2.0f);
+    programme.setLevel (0.0f);
+    playFrames (editor, programme, p, 20);
+    undo.clearUndoHistory();
+    c.startLearn();
+    playFrames (editor, programme, p, 60);
+    c.stopLearn();
+    check (std::abs (valueOf (p, params::input) - 2.0f) < 0.01f && ! undo.canUndo(), "silence changes nothing and leaves no undo step");
+
+    // The knob, an undo, or anything else moving Input takes it back from Learn.
+    programme.setLevel (juce::Decibels::decibelsToGain (-10.0f));
+    setParam (p, params::input, 0.0f);
+    {
+        Gestures g (p, params::input);
+        c.startLearn();
+        playFrames (editor, programme, p, 20);
+        knob.keyPressed (juce::KeyPress (juce::KeyPress::downKey));
+        knob.endBurst();
+        frames (editor, 1);
+        check (! c.isLearning() && g.recorder.begins == 2 && g.recorder.ends == 2 && std::abs (valueOf (p, params::input) - 9.5f) < 0.051f,
+               "a hand on the Input knob ends Learn first: two gestures, one after the other");
+    }
+    c.startLearn();
+    playFrames (editor, programme, p, 10);
+    setParam (p, params::input, -4.0f);
+    frames (editor, 1);
+    check (! c.isLearning() && std::abs (valueOf (p, params::input) + 4.0f) < 0.01f, "Input set from elsewhere (the host, a preset) ends Learn");
+
+    // Another control edited while Learn listens: Learn goes on, and stops as a step of its own, after the edit.
+    setParam (p, params::input, 0.0f);
+    setParam (p, params::mode, 1.0f);
+    frames (editor, 1);
+    undo.clearUndoHistory();
+    c.startLearn();
+    playFrames (editor, programme, p, 10);
+    bar.getMode().setIndex (0);
+    playFrames (editor, programme, p, 10);
+    check (c.isLearning() && (int) valueOf (p, params::mode) == 0, "a Mode change while Learn listens leaves it listening");
+    c.stopLearn();
+    undo.undo();
+    const auto inputBack = std::abs (valueOf (p, params::input)) < 0.01f, modeKept = (int) valueOf (p, params::mode) == 0;
+    undo.undo();
+    check (inputBack && modeKept && (int) valueOf (p, params::mode) == 1 && ! undo.canUndo(),
+           "Learn with a Mode change inside it is two undo steps: Learn's Input first, then Mode");
+
+    // An arrow-key burst on Input, then Learn at once: the knob's gesture closes before Learn's opens.
+    setParam (p, params::input, 0.0f);
+    frames (editor, 1);
+    undo.clearUndoHistory();
+    {
+        GestureOrder order (p, params::input);
+        knob.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
+        learn.triggerClick();
+        pump (20);
+        playFrames (editor, programme, p, 20);
+        learn.triggerClick();
+        pump (20);
+        check (order.sequence == "BEBE", "a key burst on Input and then Learn are two gestures, never nested: " + order.sequence);
+    }
+    undo.undo();
+    const auto afterLearnUndo = valueOf (p, params::input);
+    undo.undo();
+    check (std::abs (afterLearnUndo - 0.5f) < 0.01f && std::abs (valueOf (p, params::input)) < 0.01f && ! undo.canUndo(),
+           str ("and two undo steps: Learn's, then the key's", juce::String (afterLearnUndo, 2) + " dB between"));
+
+    // Ctrl/Cmd+Z while Learn listens ends it and takes back what it set; redo brings it again.
+    setParam (p, params::ceiling, 0.0f);
+    setParam (p, params::input, 0.0f);
+    frames (editor, 1);
+    undo.clearUndoHistory();
+    c.setPlain (params::ceiling, -6.0f);
+    c.startLearn();
+    playFrames (editor, programme, p, 20);
+    editor.keyPressed (juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0));
+    frames (editor, 1);
+    check (! c.isLearning() && std::abs (valueOf (p, params::input)) < 0.01f && std::abs (valueOf (p, params::ceiling) + 6.0f) < 0.01f,
+           str ("Ctrl/Cmd+Z while Learn listens ends it and undoes its Input, not the Ceiling before it",
+                juce::String (valueOf (p, params::input), 2) + " dB, Ceiling " + juce::String (valueOf (p, params::ceiling), 2)));
+    editor.keyPressed (juce::KeyPress ('z', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0));
+    check (std::abs (valueOf (p, params::input) - 10.0f) < 0.051f, "and redo sets it again");
+    undo.undo();
+    undo.undo();
+    check (std::abs (valueOf (p, params::ceiling)) < 0.01f && ! undo.canUndo(), "the Ceiling's step is still there below it");
+
+    // The header's Undo does the same.
+    undo.clearUndoHistory();
+    c.startLearn();
+    playFrames (editor, programme, p, 20);
+    frames (editor, 1);
+    editor.getHeader().getUndo().onClick();
+    check (! c.isLearning() && std::abs (valueOf (p, params::input)) < 0.01f, "the header's Undo ends Learn and undoes it too");
+
+    // The editor closing ends Learn and its gesture.
+    {
+        Gestures g (p, params::input);
+        auto other = std::make_unique<GalenaEditor> (p);
+        other->getController().startLearn();
+        playFrames (*other, programme, p, 10);
+        other.reset();
+        check (g.recorder.begins == 1 && g.recorder.ends == 1, "closing the editor ends Learn's gesture");
+    }
+
+    check (params::inputForPeak (juce::Decibels::decibelsToGain (-70.0f)) == std::nullopt
+               && params::inputForPeak (juce::Decibels::decibelsToGain (-30.0f)) == std::optional<float> (24.0f)
+               && params::inputForPeak (juce::Decibels::decibelsToGain (6.04f)) == std::optional<float> (-6.1f),
+           "Learn's Input: nothing under −60 dBFS, clamped to +24 dB, rounded down to 0.1 dB");
+
+    programme.setTone (0.0);
+    programme.setLevel (1.0f);
+    resetParams (p);
+    undo.clearUndoHistory();
+    frames (editor, 1);
 }
 
 void checkSessionAndTheme (GalenaProcessor& p, GalenaEditor& editor)
@@ -878,6 +1166,7 @@ int runUiSelfTest (const ScratchSession&)
     checkScopeDrawing (*editor, p, programme);
     checkMeters (*editor, p, programme);
     checkControls (p, *editor);
+    checkInputAndLearn (p, *editor, programme);
     checkSessionAndTheme (p, *editor);
     editor->removeFromDesktop();
     editor.reset();

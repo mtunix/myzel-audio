@@ -52,11 +52,9 @@ namespace
         else
         {
             auto resampler = dsp::clip::makeResampler (filter, factorIndex, block);
-            juce::AudioBuffer<float> silence (2, block);
-            silence.clear();
-            const auto top = resampler->processSamplesUp (juce::dsp::AudioBlock<const float> (silence));
-            auto* x = top.getChannelPointer (0);
-            juce::AudioBuffer<float> out (2, block);
+            auto* x = resampler->top (0);
+            std::vector<float> out ((size_t) block);
+            float* outs[] { out.data() };
 
             for (int p = 0; p < factor; ++p)
             {
@@ -65,13 +63,11 @@ namespace
                 for (int start = 0; start < length; start += block)
                 {
                     std::fill (x, x + block * factor, 0.0f);
-                    std::fill (top.getChannelPointer (1), top.getChannelPointer (1) + block * factor, 0.0f);
                     if (start == 0)
                         x[p] = 1.0f;
-                    juce::dsp::AudioBlock<float> down (out);
-                    resampler->processSamplesDown (down);
+                    resampler->down (outs, 1, block);
                     for (int i = 0; i < block; ++i)
-                        h[(size_t) (start + i)] = out.getSample (0, i);
+                        h[(size_t) (start + i)] = out[(size_t) i];
                 }
                 phases.push_back (std::move (h));
             }

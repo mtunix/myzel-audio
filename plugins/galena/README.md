@@ -65,9 +65,10 @@ How it's built, building, testing and measuring. Setup for the whole repository:
 - **Memoryless curves at the oversampled rate,** antialiased per factor: Off the bare curve (so idle is
   bit-identical), 2× first-order ADAA after an 8-tap pre-filter, 4× and up second-order ADAA after a
   5-tap pre-filter. ADAA averages the curve, so it stays within the Ceiling.
-- **JUCE's oversampler with hand-specified stages** (Linear FIR, Minimum IIR, −110 dB), one engine per
-  factor and filter, all built in `prepareToPlay`; a factor or Live/Render change warms the new engine
-  up unheard and crossfades over 20 ms; every engine padded to the slowest one's delay.
+- **Half-band oversampling with hand-specified stages** (Linear: Galena's own equiripple FIRs, −116 dB;
+  Minimum: JUCE's IIR, −110 dB), one engine per factor and filter, all built in `prepareToPlay`; a
+  factor or Live/Render change warms the new engine up unheard and crossfades over 20 ms; every engine
+  padded to the slowest one's delay.
 - **The safety clip** after the down-sampler (and Warm's 5 Hz DC blocker) holds the Ceiling; it costs
   aliasing where the filters overshoot, gated before it and reported after it.
 - **Gated against the task** (`GalenaMeasure`, 44.1, 48 and 96 kHz, both filters, every factor and

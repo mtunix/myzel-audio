@@ -426,8 +426,9 @@ nothing changes, bit for bit.
   averages the curve over each sample's interval, so it stays within the Ceiling too. At 2× and 4× the
   pre-filter lifts high frequencies before the curve, so Hard clips them below the Ceiling, a
   20 kHz tone by up to 2.4 dB (2×) and 1.5 dB (4×) at 44.1 kHz; under 0.4 dB from 8×.
-- **Oversampling filters:** JUCE's polyphase half-band filters with stages specified for Galena:
-  Linear phase FIR, Minimum phase IIR, each stage specified at −110 dB in its stop band.
+- **Oversampling filters:** polyphase half-band stages specified for Galena: Linear phase, Galena's
+  own equiripple FIRs (−116 dB in the first stage's stop band, −136 dB in the others); Minimum phase,
+  JUCE's IIR, each stage at −110 dB.
 - **DC blocker:** first order at 5 Hz, Warm only (at 20 Hz: −0.26 dB, 14°). It fades in and out with
   Warm over 20 ms.
 - **Idle:** with nothing over the knee, the Ceiling and Output at 0 dB, and Auto Gain on or Input at
@@ -440,7 +441,7 @@ nothing changes, bit for bit.
 | What | Measured |
 |---|---|
 | Samples over the Ceiling | 0 |
-| Aliasing before the safety clip, Hard, the worst of 1–15 kHz tones 12 dB over the Ceiling, 48 kHz | Off −9.0, 2× −35.5, 4× −80.3, 8× −101.5, 16× −110.9, 32× −111.0 dB (44.1 kHz: −9.0, −29.3, −70.5, −98.6, −111.1, −111.1); the other modes lower |
+| Aliasing before the safety clip, Hard, the worst of 1–15 kHz tones 12 dB over the Ceiling, 48 kHz | Off −9.0, 2× −35.5, 4× −80.3, 8× −101.6, 16× −117.4, 32× −117.5 dB (44.1 kHz: −9.0, −29.3, −70.5, −98.6, −117.1, −117.7); the other modes lower |
 | Aliasing after the safety clip (same test) | Linear −20.7 … −21.5 dB, Minimum −17.4 … −18.4 dB (44.1, 48 kHz); 96 kHz −30.2 … −32.4 and −25.1 … −26.9 dB |
 | Frequency response with nothing over the knee | Off bit-identical; oversampled ±0.0072 dB to 20 kHz at worst (2×), less from 4× |
 | Auto Gain | exactly −Ceiling − Input dB, within 0.000003 dB, over both ranges in 0.1 dB steps |

@@ -357,10 +357,10 @@ double aliasingLimitDb (Mode mode, int factorIndex)
     // NOTES.md, Aliasing, Gate limits: each mode's worst over 44.1, 48, 96 kHz and both filters, plus 3 dB;
     // where the resampler's stop band sets the figure (16×, 32×, and 8× but Hard), the product's.
     static constexpr double limits[numModes][numOversamplingFactors] {
-        { -6.0, -26.0, -67.0, -95.0, -107.0, -107.0 },     // Hard
-        { -6.0, -27.0, -71.0, -107.0, -108.0, -108.0 },    // Soft
-        { -6.0, -27.0, -76.0, -107.0, -108.0, -108.0 },    // Smooth
-        { -6.0, -27.0, -73.0, -107.0, -108.0, -108.0 },    // Warm
+        { -6.0, -26.0, -67.0, -95.0, -114.0, -114.0 },     // Hard
+        { -6.0, -27.0, -71.0, -110.0, -114.0, -114.0 },    // Soft
+        { -6.0, -27.0, -76.0, -108.0, -114.0, -114.0 },    // Smooth
+        { -6.0, -27.0, -73.0, -110.0, -114.0, -114.0 },    // Warm
     };
     return limits[(int) mode][std::clamp (factorIndex, 0, numOversamplingFactors - 1)];
 }

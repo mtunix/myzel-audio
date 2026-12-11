@@ -4,12 +4,16 @@ A clipper by **Myzel Audio** for making things louder. Pull the **Ceiling** down
 the peaks off at exactly that level; leave **Auto Gain** on and it turns the result back up by the
 same amount, so the peaks stay where they were and the music gets denser.
 
-**Status: in development. M1: DSP and gates; generic editor until M2.** The whole signal chain runs
-on JUCE's generic editor: the four modes with antialiasing per factor, oversampling Off to 32× with Linear or
-Minimum phase filters, the safety clip at the Ceiling, Auto Gain, Output, Delta and Bypass, at a
-constant latency per Filter (94 samples Linear, 7 Minimum, at 48 kHz). `GalenaMeasure` measures
-every gate of PLAN.md; the editor comes next. The plan, the modes and every gate: [PLAN.md](PLAN.md); the DSP:
-[src/dsp/clip/NOTES.md](src/dsp/clip/NOTES.md).
+![Galena](docs/screenshots/01-default-dark.png)
+
+**Status: in development. M2: the editor.** The whole signal chain: the four modes with antialiasing per
+factor, oversampling Off to 32× with Linear or Minimum phase filters, the safety clip at the Ceiling, Auto
+Gain, Output, Delta and Bypass, at a constant latency per Filter (94 samples Linear, 7 Minimum, at 48 kHz),
+every gate of PLAN.md measured by `GalenaMeasure`. The workbench editor (layout A, "Scope"): a scope showing
+the input and, in the accent, what the clip removes, with the Ceiling as two lines you can drag; Clip and Out
+meters; Live, Render and Filter in the toolbar with the latency; Dark and Light; free resizing. The plan, the
+modes and every gate: [PLAN.md](PLAN.md); the DSP: [src/dsp/clip/NOTES.md](src/dsp/clip/NOTES.md); the
+editor: [src/ui/DESIGN.md](src/ui/DESIGN.md).
 
 Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
 Licence: AGPLv3. Third plugin of the tools lane after [Halite](../halite) and [Basalt](../basalt);
@@ -55,7 +59,7 @@ build/plugins/galena/tests/GalenaTests "[clip]"                   # curves, anti
 build/plugins/galena/tests/GalenaTests "[engine]"                 # rate cap, stage widths, D(M), the latency table, pads, every engine's delay and passband
 build/plugins/galena/tests/GalenaTests "[chain]"                  # the Ceiling (never past the one asked for), Auto Gain, Delta, switches, block sizes, bad input, mono
 build/plugins/galena/tests/GalenaTests "[feed]"                   # the scope and meter columns, the ring, the epoch
-build/plugins/galena/tests/GalenaTests "[state]"                  # session round trips, the oversampling state, the UI state, foreign, damaged and older state, restores off the message thread
+build/plugins/galena/tests/GalenaTests "[state]"                  # session round trips, the oversampling state, the UI state, foreign, damaged and older state, restores off the message thread, saves on a host thread during edits
 build/plugins/galena/tests/GalenaTests "[presets]"                # Default only; user presets and A/B carry the oversampling state, not Delta or Bypass
 build/plugins/galena/tests/GalenaTests "[latency]"                # the reported latency at every rate, filter and factor, after a restore or a Filter change
 build/plugins/galena/tests/GalenaTests "[realtime]"               # no allocation in processBlock while every parameter, factor, filter and mode moves
@@ -65,6 +69,20 @@ build/plugins/galena/tests/GalenaTests "[measure]"                # GalenaMeasur
 taskset -c 5 build/plugins/galena/tests/GalenaTests "[.perf]"     # % of one core per factor, filter, mode, Delta (note the load average)
 xvfb-run -a tools/pluginval.sh galena build 10 vst3,lv2            # pluginval, strictness 10, VST3 and LV2
 ```
+
+The editor: `GalenaUiSnapshot` renders its scenes through the real processor and checks it
+(src/ui/DESIGN.md, *Snapshot tool and self-test*):
+
+```sh
+cmake --build build --target GalenaUiSnapshot
+xvfb-run -a build/plugins/galena/tools/GalenaUiSnapshot_artefacts/Release/GalenaUiSnapshot <dir> --selftest   # the self-test
+xvfb-run -a build/plugins/galena/tools/GalenaUiSnapshot_artefacts/Release/GalenaUiSnapshot <dir>              # the scenes as PNGs, then the timing
+GALENA_TIMING_ONLY=1 xvfb-run -a build/plugins/galena/tools/GalenaUiSnapshot_artefacts/Release/GalenaUiSnapshot <dir>   # the timing alone
+```
+
+The scenes are deterministic (two runs give the same bytes) and end with a `scenes: PASS` line (the help-card
+scenes must show their card); the timing covers the programme playing, no audio and silence playing.
+`docs/screenshots` keeps a few of its scenes; the music in them is the tool's synthetic drums and bass.
 
 Golden files are re-recorded only for an intended sound change, and the commit says so:
 `GALENA_UPDATE_GOLDEN=1 build/plugins/galena/tests/GalenaTests "[golden]"` (or `GalenaMeasure

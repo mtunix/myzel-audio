@@ -161,6 +161,14 @@ public:
     /** The control's ink for the value arc (and the large knob's read-out); the accent's ink without it. */
     std::function<juce::Colour()> accent;
 
+    /** Where the value arc starts, in travel: 0, the default, fills from the start; a bipolar knob (a gain around
+        0 dB) sets its centre and fills from there either way. */
+    void setArcOrigin (float travel) { arcOrigin = juce::jlimit (0.0f, 1.0f, travel); repaint(); }
+    float getArcOrigin() const noexcept { return arcOrigin; }
+
+    /** Draws the keyboard focus ring open at the bottom like the track, clear of the read-out; off, a full circle. */
+    void setOpenFocusRing (bool open) { openFocusRing = open; repaint(); }
+
     juce::Rectangle<float> ringArea() const;
     juce::Rectangle<float> readoutArea() const;
 
@@ -180,8 +188,8 @@ private:
     static constexpr float discInset = 8.0f;    // the disc's radius under the ring's: room for the arc and a gap
 
     juce::String label;
-    float diameter = 56.0f;
-    bool compact = false;
+    float diameter = 56.0f, arcOrigin = 0.0f;
+    bool compact = false, openFocusRing = false;
 };
 
 /** A typed field: label on the left, the value in a box (Detect Low/High, Freq/Width, the Advanced row). */

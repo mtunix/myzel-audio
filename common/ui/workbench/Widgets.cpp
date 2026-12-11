@@ -441,7 +441,22 @@ void RingKnob::paint (juce::Graphics& g)
     g.strokePath (track, arcStroke);
 
     juce::Path value;
-    value.addCentredArc (centre.x, centre.y, arcRadius, arcRadius, 0.0f, start, start + std::max (0.0075f, position) * (end - start), true);
+    if (arcOrigin <= 0.0f)
+    {
+        value.addCentredArc (centre.x, centre.y, arcRadius, arcRadius, 0.0f, start, start + std::max (0.0075f, position) * (end - start), true);
+    }
+    else
+    {
+        // Bipolar: from the origin to the value either way; at the origin itself a dot as long as the start's.
+        constexpr auto dot = 0.0075f;
+        auto from = std::min (arcOrigin, position), to = std::max (arcOrigin, position);
+        if (to - from < dot)
+        {
+            from = arcOrigin - dot * 0.5f;
+            to = arcOrigin + dot * 0.5f;
+        }
+        value.addCentredArc (centre.x, centre.y, arcRadius, arcRadius, 0.0f, start + from * (end - start), start + to * (end - start), true);
+    }
     g.setColour (dimmed ? t.faint : ink);
     g.strokePath (value, arcStroke);
 
@@ -475,7 +490,20 @@ void RingKnob::paint (juce::Graphics& g)
                 juce::Justification::centredTop, false);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, ring.reduced (1.0f), diameter * 0.5f);
+    {
+        if (openFocusRing)
+        {
+            // Open where the track is, so the ring stops above the read-out instead of crossing it.
+            juce::Path focusArc;
+            focusArc.addCentredArc (centre.x, centre.y, diameter * 0.5f + 1.0f, diameter * 0.5f + 1.0f, 0.0f, start, end, true);
+            g.setColour (t.focus);
+            g.strokePath (focusArc, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        else
+        {
+            draw::focusRing (g, ring.reduced (1.0f), diameter * 0.5f);
+        }
+    }
 }
 
 //==============================================================================

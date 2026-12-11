@@ -43,7 +43,8 @@ The editors embed fonts under the SIL Open Font License 1.1, which comes with ea
 Inter, Copyright 2016-2023 The Inter Project Authors (common/ui/assets/fonts/OFL.txt), in every
 plugin, and JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors
 (plugins/inkcap/src/ui/assets/fonts/OFL.txt), in Inkcap. The workbench kit carries its own copies
-of both (common/ui/workbench/assets/fonts/OFL.txt, Inter 4.1 and JetBrains Mono 2.304), in Halite.
+of both (common/ui/workbench/assets/fonts/OFL.txt, Inter 4.1 and JetBrains Mono 2.304), in Halite,
+Calcite and Galena.
 The fonts are embedded unmodified, with their own copyright and licence metadata; they are not sold on
 their own. The installers and the release tarballs carry these licences in LICENSES.txt, beside
 this notice and the AGPL.

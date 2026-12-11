@@ -42,7 +42,7 @@ How to use it: the [manual](MANUAL.md).
 
 | System | Formats | State |
 |---|---|---|
-| Linux x86_64 | VST3, CLAP, LV2, Standalone | built and tested in this repository; pluginval passes at strictness 10 on the VST3 and the LV2, clap-validator 0.4.1 on the CLAP (no failures; one warning, *Known issues*); the Standalone starts and runs. Needs glibc 2.35 or newer (the installer is built on Ubuntu 22.04). Not yet tried in a host |
+| Linux x86_64 | VST3, CLAP, LV2, Standalone | built and tested in this repository; pluginval passes at strictness 10 on the VST3 and the LV2, clap-validator 0.4.1 on the CLAP (no failures; one warning, *Known issues*); the Standalone starts and runs. Needs glibc 2.35 or newer (the installer is built on Ubuntu 22.04). Tried in Reaper (VST3, CLAP) |
 | Windows x64 | VST3, CLAP, Standalone | built by CI, unsigned; not yet tried in a host |
 | macOS (Apple Silicon and Intel) | VST3, CLAP, AU, Standalone | built by CI, unsigned; not yet tried in a host |
 
@@ -74,8 +74,7 @@ Through the plugin as a host drives it, at 44.1, 48 and 96 kHz, both filters, ev
 - **Warm on heavy bass** leans on the safety clip, which then hard-clips some of that bass.
 - **At the defaults** (Soft, Ceiling 0 dB) anything above −6 dBFS is already rounded; Hard leaves
   everything under the Ceiling alone.
-- **Not yet tried in a DAW**, and not yet through a listening pass on real material: the modes and
-  defaults follow from the design and the measurements. Windows and macOS are untested by hand.
+- **Tried in one DAW only**, Reaper on Linux (VST3, CLAP). Windows and macOS are untested by hand.
 - **Delta is loud at a low Ceiling:** it carries Auto Gain and is not clipped, so with peaks at
   0 dBFS after Input it passes the input's own peak below a Ceiling of about −6 dB (9.5 dB over it
   at −12 dB). The session saves it, as it saves Bypass.

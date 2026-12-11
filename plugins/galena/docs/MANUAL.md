@@ -467,12 +467,9 @@ How each figure was taken: `plugins/galena/src/dsp/clip/NOTES.md` in the reposit
   modes*).
 - **At the defaults, Soft touches the signal from −6 dBFS** (6 dB under a 0 dB Ceiling). Choose Hard
   for a clipper that leaves everything under the Ceiling alone.
-- **Not listened through yet.** The modes and defaults follow from the design and the measurements; a
-  listening pass on real material is still to come. If something sounds wrong to you, it probably
-  is: [issues](https://github.com/mtunix/myzel-audio/issues).
 - **Hosts:** pluginval passes at its strictest level on the VST3 and the LV2, clap-validator on the
-  CLAP. Galena has not been tried in a DAW yet. The Windows and macOS builds come from CI, unsigned,
-  and are untested by hand.
+  CLAP. Galena has been tried in Reaper on Linux (VST3, CLAP). The Windows and macOS builds come from
+  CI, unsigned, and are untested by hand.
 - **A Filter change** reaches some hosts only at the next transport stop.
 - **Offline renders** start at the Live factor for about 25 ms in a host that does not restart the
   plugin for the render (*Oversampling*).

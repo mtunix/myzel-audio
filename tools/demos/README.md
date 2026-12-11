@@ -7,7 +7,7 @@ regenerate them when a plugin's sound changes enough that they no longer tell th
 
 ```sh
 cmake -S . -B build-dev -DMYZEL_BUILD_DEMOS=ON
-cmake --build build-dev --target CeruleanDemo MulberryDemo UmberDemo HaliteDemo
+cmake --build build-dev --target CeruleanDemo MulberryDemo UmberDemo HaliteDemo GalenaDemo
 python3 -I tools/demos/make.py build-dev                # every demo
 python3 -I tools/demos/make.py build-dev umber          # one
 tools/site.sh build-site && python3 -m http.server -d build-site   # listen
@@ -26,7 +26,7 @@ albumdb-stems guitar-techs`).
 | `title`, `credit` | shown above and under the player; `credit` is the source's attribution |
 | `source.parts` | files under the cache, each balanced to its own `lufs` over the window, then summed |
 | `source.start`, `length`, `pad` | the window in seconds, and silence appended (for tails and repeats) |
-| `source.level` | the input level in LUFS the plugin sees (−18, a usual mixing level) |
+| `source.level` | the input level in LUFS the plugin sees (−18, a usual mixing level; Galena's −20, so its peaks stay under full scale) |
 | `versions[]` | `label`, and `dry: true` or a factory `preset` and/or `params` |
 | `params` | parameter ID → value: numbers in the parameter's units, strings as its choice or text (`"Valve"`, `"Removed"`), booleans |
 | `events` | `{ "at": s, "params": {…} }` sets, `{ "ramp": id, "from": s, "to": s, "start": v, "end": v }` sweeps |
@@ -34,8 +34,8 @@ albumdb-stems guitar-techs`).
 | `note` | a line under the player for that version; defaults to the preset's name |
 
 `make.py` cuts the source, and `<Name>Demo` (`Render.cpp`, built per plugin with a spec) runs each
-version through the plugin's own processor, offline (`isNonRealtime`, so Umber uses its render
-oversampling), after a second of silence so parameter smoothing has settled, with the latency
+version through the plugin's own processor, offline (`isNonRealtime`, so Umber and Galena use their
+render oversampling), after a second of silence so parameter smoothing has settled, with the latency
 taken out so every version lines up with the dry to the sample. `make.py` then matches every
 version's integrated loudness to −16 LUFS (louder must not win the comparison), lowers the whole
 demo together if a version would peak above −1 dBFS, fades the last second so the loop wraps

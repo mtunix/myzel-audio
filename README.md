@@ -8,7 +8,7 @@
 VST3, CLAP and Standalone everywhere (Calcite: no Standalone), plus LV2 on Linux and AU on macOS.
 No account, no licence key.
 
-[![Myzel Audio: Cerulean Reverb, Umber Saturator, Mulberry Delay, Halite De-Esser and Calcite Switch](docs/brand/social-preview.png)](#the-plugins)
+[![Myzel Audio: Cerulean Reverb, Umber Saturator, Mulberry Delay, Halite De-Esser, Calcite Switch and Galena Clipper](docs/brand/social-preview.png)](#the-plugins)
 
 **[Download for your system](https://github.com/mtunix/myzel-audio/releases/latest)** ·
 [Website](https://mtunix.github.io/myzel-audio/) · [How to install](#installing) ·
@@ -16,7 +16,7 @@ No account, no licence key.
 
 Runs on 64-bit Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, current Fedora and
 Arch), macOS 11 or later (Apple Silicon and Intel) and Windows 10 and 11 (x64). Tested in Reaper,
-Cubase and Logic Pro.
+Cubase and Logic Pro (Galena not in a DAW yet).
 
 > **Beta.** Until a plugin reaches 1.0, its parameters, presets and sound may change from one
 > release to the next, and a saved session or its automation may not come back the same. Don't
@@ -40,14 +40,18 @@ Cubase and Logic Pro.
 - **[Calcite Tap and Switch](plugins/calcite)**: a reference switch for the master bus. Keep a
   commercial track on the grid in your project, press one button and hear it alone, without your
   mastering chain, in place of your mix, matched in loudness. [Manual](plugins/calcite/docs/MANUAL.md)
+- **[Galena Clipper](plugins/galena)**: pull the Ceiling down and it shaves the peaks off at
+  exactly that level, in one of four modes, then turns the result back up by the same amount.
+  Oversampling set separately for playing and for rendering. [Manual](plugins/galena/docs/MANUAL.md)
 
-Every plugin has a resizable window; all but Calcite also have factory presets, A/B and undo/redo.
+Every plugin has a resizable window; all but Calcite also have presets, A/B and undo/redo, with
+factory presets in all but Galena.
 Cerulean, Umber and Mulberry pair a hardware-style panel with a flat studio view showing exact
 values.
 
-**In the works:** Basalt Compressor, Galena Clipper, Viridian EQ, Inkcap Degrader and Agate
-Sampler; [where each one stands](#in-development). To hear when
-they land, click **Watch → Custom → Releases** at the top of this page.
+**In the works:** Basalt Compressor, Viridian EQ, Inkcap Degrader and Agate Sampler;
+[where each one stands](#in-development). To hear when they land, click **Watch → Custom →
+Releases** at the top of this page.
 
 ## In development
 
@@ -59,7 +63,6 @@ Not in the installers yet; each one builds from source with the rest (see [DEVEL
 | **[Viridian EQ](plugins/viridian)** | A circuit-modelled analogue EQ: five models, each its real network with its own amplifier stages and transformers. | Early. One of the five models (Console) is built and measured; the other four pass audio through unchanged. Next: two more models. No interface of its own yet: the host shows a plain list of parameters. |
 | **[Basalt Compressor](plugins/basalt)** | A compressor: six models (Clean, VCA, FET, Opto, Vari-mu, Upward) and a Character section for analogue colour. | About halfway. All six models work. Next: the Character section and Learn (automatic threshold), then its own interface; until then the host shows a plain list of parameters. |
 | **[Agate Sampler](plugins/agate)** | A sampler: drop a folder and it maps the keys, finds each file's pitch, stacks velocity layers and loops what sustains. | Early. The sound engine works, but you cannot build an instrument from your own samples yet. Next: the sample analysis and time-stretching, then import from other sampler formats, then its own interface. |
-| **[Galena Clipper](plugins/galena)** | A clipper: pull the Ceiling down and it shaves the peaks off at exactly that level, in one of four modes, with peak-matched Auto Gain and oversampling set separately for playing and for rendering. | Nearly there. The clip, the four modes, Auto Gain, Delta and the oversampling work and are measured, and it has its own interface: a scope showing what is shaved off, with the Ceiling drawn on it to drag. Next: the manual, the listening pass and a release. |
 
 ## Installing
 

@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <numeric>
 #include <numbers>
 #include <stdexcept>
 
@@ -688,6 +689,347 @@ std::vector<Row> finalStages (const Options& o)
             std::fclose (g);
         }
     }
+    return rows;
+}
+
+namespace
+{
+    /** Kaiser window's I0, by its series. */
+    double besselI0 (double x)
+    {
+        auto sum = 1.0, term = 1.0;
+        for (int k = 1; k < 64 && term > 1.0e-17 * sum; ++k)
+        {
+            term *= (x / (2.0 * k)) * (x / (2.0 * k));
+            sum += term;
+        }
+        return sum;
+    }
+
+    /**
+        The corpus at another rate: a windowed sinc (Kaiser, β 10, 64 zero crossings a side), cut at 0.97 of the lower
+        Nyquist, so the source brings no aliasing of its own to a listening test about aliasing. Integer rates only.
+    */
+    Samples resampled (const Samples& x, double from, double to)
+    {
+        const auto in = (long) std::lround (from), out = (long) std::lround (to);
+        if (in == out)
+            return x;
+        const auto g = std::gcd (in, out);
+        const auto up = out / g, down = in / g;
+        const auto cutoff = 0.97 * std::min (1.0, (double) up / (double) down);
+        const auto half = (int) std::ceil (64.0 / cutoff);
+        const auto beta = 10.0, norm = besselI0 (beta);
+
+        std::vector<double> table ((size_t) (up * 2 * half));
+        for (long p = 0; p < up; ++p)
+            for (int j = -half + 1; j <= half; ++j)
+            {
+                const auto tau = (double) j - (double) p / (double) up;
+                const auto r = tau / half;
+                const auto w = std::abs (r) < 1.0 ? besselI0 (beta * std::sqrt (1.0 - r * r)) / norm : 0.0;
+                const auto a = std::numbers::pi * cutoff * tau;
+                table[(size_t) (p * 2 * half + j + half - 1)] = cutoff * (std::abs (a) < 1.0e-12 ? 1.0 : std::sin (a) / a) * w;
+            }
+
+        const auto n = (long) ((double) x.size() * (double) up / (double) down);
+        Samples y ((size_t) n);
+        for (long i = 0; i < n; ++i)
+        {
+            const auto position = i * down;
+            const auto k0 = position / up, p = position % up;
+            const auto* h = table.data() + p * 2 * half;
+            auto sum = 0.0;
+            for (int j = -half + 1; j <= half; ++j)
+            {
+                const auto k = k0 + j;
+                if (k >= 0 && k < (long) x.size())
+                    sum += h[j + half - 1] * (double) x[(size_t) k];
+            }
+            y[(size_t) i] = (float) sum;
+        }
+        return y;
+    }
+
+    /** Raised-cosine fades over `fadeSamples` at both ends. */
+    void faded (Samples& x, int fadeSamples)
+    {
+        const auto n = (int) x.size();
+        for (int i = 0; i < std::min (fadeSamples, n / 2); ++i)
+        {
+            const auto w = (float) (0.5 - 0.5 * std::cos (std::numbers::pi * (i + 0.5) / fadeSamples));
+            x[(size_t) i] *= w;
+            x[(size_t) (n - 1 - i)] *= w;
+        }
+    }
+
+    struct Material
+    {
+        std::string name;
+        bool programme = false;     // in the level and true-peak figures of #52's programme table
+        Channels in;                // peaks 12 dB over the Ceiling
+    };
+
+    std::vector<Material> listeningMaterial (double rate, double c, const std::vector<Excerpt>& corpus)
+    {
+        const auto over = c * gainOf (12.0);
+        std::vector<Material> list;
+        for (const auto& e : corpus)
+        {
+            auto l = resampled (e.audio[0], e.rate, rate), r = resampled (e.audio[1], e.rate, rate);
+            const auto peak = std::max (peakOf (l), peakOf (r));
+            list.push_back ({ e.category, true, { scaled (l, over / peak), scaled (r, over / peak) } });
+        }
+        const auto noise = samplesFor (3.0, rate);
+        list.push_back ({ "pink-noise", true, { pinkNoise (noise, over, 51u), pinkNoise (noise, over, 52u) } });
+
+        auto s = sweep (1000.0, 16000.0, samplesFor (8.0, rate), rate, over);
+        faded (s, samplesFor (0.01, rate));
+        list.push_back ({ "sweep", false, { s, s } });
+
+        // 8 and 12 kHz sit at fs/6 and fs/4 at 48 kHz, the true-peak limiter's weakest; 11 and 15 kHz the safety clip's.
+        Samples tones;
+        for (const auto hz : { 8000.0, 11000.0, 12000.0, 15000.0 })
+        {
+            auto t = sine (hz, samplesFor (1.0, rate), rate, over);
+            faded (t, samplesFor (0.01, rate));
+            append (tones, t);
+            append (tones, silence (samplesFor (0.25, rate)));
+        }
+        list.push_back ({ "tones", false, { tones, tones } });
+        return list;
+    }
+
+    struct Stage
+    {
+        std::string file, name;
+        int latency = 0;
+        double margin = 0.0;
+        bool limiter = false;
+    };
+
+    std::vector<Stage> stagesFor (OversamplingFilter filter)
+    {
+        std::vector<Stage> list { { "today", "today: the safety clip", 0, 0.0, false } };
+        // The margins that leave no aliasing from the safety clip on sines from 4x (NOTES, Final stages).
+        const auto chosen = filter == OversamplingFilter::linear ? std::vector<double> { 2.0, 3.0 } : std::vector<double> { 4.5 };
+        for (const auto m : chosen)
+            list.push_back ({ kit::format ("margin-%gdB", m), kit::format ("margin %g dB", m), 0, m, false });
+        list.push_back ({ "truepeak-limiter", "true-peak limiter 32, 50 ms release", 32 - 1 + 7, 0.0, true });
+        return list;
+    }
+
+    struct Heard
+    {
+        std::string folder, material, file, stage;
+        int latency = 0;
+        double peakDb = 0.0, truePeakDb = 0.0, rmsDb = 0.0, levelDb = 0.0, matchedDb = 0.0;
+    };
+
+    struct Pooled
+    {
+        double energy = 0.0, todayEnergy = 0.0, programmeTruePeak = 0.0, signalTruePeak = 0.0, peak = 0.0;
+    };
+
+}
+
+std::vector<Row> finalStagesListen (const Options& o)
+{
+    if (o.outDir.empty())
+        throw std::runtime_error ("finalstages-listen needs --out DIR");
+    const std::filesystem::path root (o.outDir);
+    std::filesystem::create_directories (root);
+    const auto corpus = loadCorpus (o.corpusDir);
+
+    std::vector<Config> configs;
+    const auto modes = o.modes.empty() ? std::vector<Mode> { Mode::hard, Mode::warm } : o.modes;
+    for (const auto rate : kit::ratesFor (o, { 44100.0, 48000.0 }, { 48000.0 }))
+        for (const auto filter : kit::filtersFor (o))
+            for (const auto mode : modes)
+                for (const auto factor : o.factors.empty() ? std::vector<int> { 4 } : kit::factorsFor (o, rate))
+                    configs.push_back ({ rate, filter, mode, factor });
+
+    std::map<double, std::vector<Material>> material;
+    for (const auto& k : configs)
+        if (! material.contains (k.rate))
+        {
+            Rig rig (k.rate, 2, 512);
+            rig.set (at (Mode::hard, 0, OversamplingFilter::linear, ceilingDb));
+            material[k.rate] = listeningMaterial (k.rate, (double) rig.ceilingNow(), corpus);
+            const auto dir = root / "sources" / kit::format ("%gk", k.rate / 1000.0);
+            std::filesystem::create_directories (dir);
+            for (const auto& m : material[k.rate])
+            {
+                const auto peak = std::max (peakOf (m.in[0]), peakOf (m.in[1]));
+                kit::writeWav ((dir / (m.name + ".wav")).string(), { scaled (m.in[0], 1.0 / peak), scaled (m.in[1], 1.0 / peak) }, k.rate);
+            }
+        }
+
+    const char* modeNames[] { "hard", "soft", "smooth", "warm" };
+    std::vector<std::vector<Heard>> heard (configs.size());
+    std::vector<kit::Job> jobs;
+    for (size_t ci = 0; ci < configs.size(); ++ci)
+        jobs.push_back ([&, ci]
+        {
+            const auto& k = configs[ci];
+            const auto folder = kit::format ("%gk-%s-%s-%dx", k.rate / 1000.0, k.filter == OversamplingFilter::linear ? "linear" : "minimum",
+                                             modeNames[(int) k.mode], oversamplingFactor (k.factor));
+            const auto label = kit::format ("%s, %s, %s, %dx", kit::rateName (k.rate).c_str(), filterName (k.filter), modeNames[(int) k.mode],
+                                            oversamplingFactor (k.factor));
+            Rig rig (k.rate, 2, 512);
+            rig.set (at (k.mode, 0, k.filter, ceilingDb));
+            const auto c = rig.ceilingNow();
+            const auto stages = stagesFor (k.filter);
+            std::vector<Pooled> pooled (stages.size());
+            std::vector<Row> rows;
+            auto worstToday = 0.0;
+            const auto skip = (size_t) samplesFor (0.05, k.rate);
+
+            for (const auto& m : material.at (k.rate))
+            {
+                // A tail as long as the latency and the limiter's look-ahead, so the files end where the material does.
+                const auto length = m.in[0].size();
+                Channels in = m.in;
+                for (auto& ch : in)
+                    ch.resize (length + (size_t) (rig.latency() + 64), 0.0f);
+
+                RenderOptions ro;
+                ro.capture = true;
+                std::map<double, Rendered> renders;
+                for (const auto& st : stages)
+                    if (! renders.contains (st.margin))
+                        renders[st.margin] = rig.render (at (k.mode, k.factor, k.filter, ceilingDb - st.margin), in, ro);
+                const auto latency = (size_t) renders.at (0.0).latency;
+
+                std::vector<Channels> outs;
+                for (const auto& st : stages)
+                {
+                    Channels y (2);
+                    for (size_t ch = 0; ch < 2; ++ch)
+                    {
+                        const auto& v = renders.at (st.margin).capture.before[ch];
+                        std::vector<float> full;
+                        if (st.limiter)
+                            lookAhead (v, truePeakNeeds (v, c), c, 32, limiterRelease, k.rate, full);
+                        else
+                        {
+                            full = v;
+                            clipAll (full, c);
+                        }
+                        // Auto Gain: −Ceiling dB, the gain after the safety clip at the defaults.
+                        y[ch].assign (full.begin() + (long) latency, full.begin() + (long) (latency + length));
+                        for (auto& s : y[ch])
+                            s /= c;
+                    }
+                    outs.push_back (std::move (y));
+                }
+
+                // Today's offline stage against the processor's own output: the two paths must agree.
+                for (size_t ch = 0; ch < 2; ++ch)
+                    for (size_t i = 0; i < length; ++i)
+                        worstToday = std::max (worstToday, (double) std::abs (outs[0][ch][i] - renders.at (0.0).out[ch][i + latency]));
+
+                const auto energyOf = [skip] (const Channels& x)
+                {
+                    auto e = 0.0;
+                    for (const auto& ch : x)
+                        for (size_t i = skip; i < ch.size(); ++i)
+                            e += (double) ch[i] * ch[i];
+                    return e;
+                };
+                const auto todayEnergy = energyOf (outs[0]);
+                std::vector<double> gains;
+                auto loudestMatched = 0.0;
+                for (const auto& y : outs)
+                {
+                    const auto gain = std::sqrt (todayEnergy / std::max (energyOf (y), 1.0e-30));
+                    gains.push_back (gain);
+                    loudestMatched = std::max (loudestMatched, gain * std::max (peakOf (y[0]), peakOf (y[1])));
+                }
+                // One trim for the whole matched set: equal RMS, the loudest sample at −1 dBFS.
+                const auto trim = gainOf (-1.0) / loudestMatched;
+
+                const auto dir = root / folder / m.name;
+                std::filesystem::create_directories (dir / "matched");
+                for (size_t si = 0; si < stages.size(); ++si)
+                {
+                    const auto& y = outs[si];
+                    const auto name = stages[si].file + ".wav";
+                    kit::writeWav ((dir / name).string(), y, k.rate);
+                    kit::writeWav ((dir / "matched" / name).string(), { scaled (y[0], gains[si] * trim), scaled (y[1], gains[si] * trim) }, k.rate);
+
+                    Heard h { folder, m.name, name, stages[si].name, stages[si].latency };
+                    const auto peak = std::max (peakOf (y[0]), peakOf (y[1]));
+                    const auto tp = std::max (truePeak (y[0], 0, y[0].size()), truePeak (y[1], 0, y[1].size()));
+                    const auto energy = energyOf (y);
+                    const auto samples = 2.0 * (double) (length - skip);
+                    h.peakDb = kit::db (peak);
+                    h.truePeakDb = kit::db (tp);
+                    h.rmsDb = 10.0 * std::log10 (std::max (energy / samples, 1.0e-40));
+                    h.levelDb = 10.0 * std::log10 (std::max (energy, 1.0e-40) / std::max (todayEnergy, 1.0e-40));
+                    h.matchedDb = kit::db (gains[si] * trim);
+                    heard[ci].push_back (h);
+
+                    auto& p = pooled[si];
+                    p.peak = std::max (p.peak, peak);
+                    if (m.programme)
+                    {
+                        p.energy += energy;
+                        p.todayEnergy += todayEnergy;
+                        p.programmeTruePeak = std::max (p.programmeTruePeak, tp);
+                    }
+                    else
+                        p.signalTruePeak = std::max (p.signalTruePeak, tp);
+                }
+            }
+
+            rows.push_back (kit::atMost ("finalstages-listen", label, "today's offline stage against the processor's output", kit::db (worstToday), -120.0, "dBFS",
+                                         "the largest difference, after Auto Gain"));
+            for (size_t si = 0; si < stages.size(); ++si)
+            {
+                const auto& p = pooled[si];
+                rows.push_back (kit::atMost ("finalstages-listen", label, stages[si].name + ": sample peak", kit::db (p.peak), 0.0, "dBFS",
+                                             kit::format ("level on programme %.2f dB re today; true peak %.2f dBTP (programme), %.2f dBTP (sweep, tones)",
+                                                          10.0 * std::log10 (std::max (p.energy, 1.0e-40) / std::max (p.todayEnergy, 1.0e-40)),
+                                                          kit::db (p.programmeTruePeak), kit::db (p.signalTruePeak))));
+            }
+            return rows;
+        });
+    auto rows = kit::runJobs (jobs, o.jobs);
+
+    std::string readme;
+    readme += "# Galena: the final-stage candidates, for listening (#55, #48)\n\n";
+    readme += "Written by `GalenaMeasure finalstages-listen`. The candidates of `src/dsp/clip/NOTES.md`, *Final stages against the\n"
+              "safety clip (#52)*, run on what Galena's safety clip sees (the processor's own render up to it), each file\n"
+              "aligned (the latency removed) and at Auto Gain's gain (+6 dB for the Ceiling of -6 dB): what Galena would play\n"
+              "with that final stage at the defaults.\n\n"
+              "- **today.wav**: today's chain, the hard safety clip at the Ceiling after the down-sampler\n"
+              "- **margin-*dB.wav**: the oversampled stage at the Ceiling minus the margin, then the safety clip at the Ceiling\n"
+              "  (Linear 2 and 3 dB, Minimum 4.5 dB); quieter by the margin, by design\n"
+              "- **truepeak-limiter.wav**: a 32-sample look-ahead limiter on the BS.1770-5 (4x) true peak, 50 ms release, then\n"
+              "  the safety clip (which it leaves nothing to do); +38 samples of latency in the product\n\n"
+              "Material, at 12 dB over a Ceiling of -6 dB: the four corpus excerpts (CC BY 4.0, `plugins/galena/tests/corpus`,\n"
+              "resampled by a windowed sinc where the rate is not theirs), 3 s of pink noise, a 1-16 kHz sweep and tones of\n"
+              "8, 11, 12 and 15 kHz. `sources/` holds each at a 0 dBFS peak. Each folder is `rate-filter-mode-factor`; every\n"
+              "file is also in `matched/`, at today's RMS, the set then lowered together until its loudest sample sits at -1\n"
+              "dBFS: listen there first, so the margins' lost level does not decide.\n\n"
+              "What to listen for: on the sweep and tones, inharmonic whistles (aliasing) that move against the sweep or sit\n"
+              "under a tone; on the overheads and the mix, grit in the cymbals. Against it, on the limiter: dulled or\n"
+              "pumping transients (gain riding); on the margins: a softer, lower clip.\n\n"
+              "32-bit float WAV. Peak dBFS is the sample peak, TP the BS.1770 true peak in dBTP, RMS from 50 ms on, Level\n"
+              "against today's file, Matched the gain of the `matched/` copy.\n\n"
+              "| Folder | Material | File | Stage | Latency added | Peak dBFS | TP dBTP | RMS dBFS | Level dB | Matched dB |\n"
+              "|---|---|---|---|---|---|---|---|---|---|\n";
+    for (const auto& list : heard)
+        for (const auto& h : list)
+            readme += kit::format ("| %s | %s | %s | %s | %d | %.2f | %.2f | %.2f | %+.2f | %+.2f |\n", h.folder.c_str(), h.material.c_str(), h.file.c_str(),
+                                   h.stage.c_str(), h.latency, h.peakDb, h.truePeakDb, h.rmsDb, h.levelDb, h.matchedDb);
+    const auto readmePath = root / "README.md";
+    FILE* f = std::fopen (readmePath.string().c_str(), "w");
+    if (f == nullptr)
+        throw std::runtime_error ("cannot write " + readmePath.string());
+    std::fputs (readme.c_str(), f);
+    std::fclose (f);
     return rows;
 }
 

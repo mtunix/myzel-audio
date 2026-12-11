@@ -14,4 +14,10 @@ namespace galena::measure
 */
 std::vector<Row> finalStages (const Options&);
 
+/**
+    The two candidates left for #48 (a Ceiling margin, the true-peak limiter) beside today's safety clip, as WAV
+    files in o.outDir for listening, each also at today's RMS, with a README of their levels and peaks (issue #55).
+*/
+std::vector<Row> finalStagesListen (const Options&);
+
 } // namespace galena::measure

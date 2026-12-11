@@ -14,27 +14,28 @@
 namespace galena::measure
 {
 
+void kit::writeWav (const std::string& path, const Channels& audio, double rate)
+{
+    const juce::File file (path);
+    file.deleteFile();
+    juce::WavAudioFormat wav;
+    auto stream = file.createOutputStream();
+    if (stream == nullptr)
+        throw std::runtime_error ("cannot write " + path);
+    std::unique_ptr<juce::OutputStream> out (std::move (stream));
+    const auto options = juce::AudioFormatWriterOptions {}.withSampleRate (rate).withNumChannels ((int) audio.size()).withBitsPerSample (32)
+                            .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
+    auto writer = wav.createWriterFor (out, options);
+    if (writer == nullptr)
+        throw std::runtime_error ("cannot write " + path);
+    std::vector<const float*> channels;
+    for (const auto& c : audio)
+        channels.push_back (c.data());
+    writer->writeFromFloatArrays (channels.data(), (int) channels.size(), (int) audio[0].size());
+}
+
 namespace
 {
-    void writeWav (const juce::File& file, const Channels& audio, double rate)
-    {
-        file.deleteFile();
-        juce::WavAudioFormat wav;
-        auto stream = file.createOutputStream();
-        if (stream == nullptr)
-            throw std::runtime_error ("cannot write " + file.getFullPathName().toStdString());
-        std::unique_ptr<juce::OutputStream> out (std::move (stream));
-        const auto options = juce::AudioFormatWriterOptions {}.withSampleRate (rate).withNumChannels ((int) audio.size()).withBitsPerSample (32)
-                                .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
-        auto writer = wav.createWriterFor (out, options);
-        if (writer == nullptr)
-            throw std::runtime_error ("cannot write " + file.getFullPathName().toStdString());
-        std::vector<const float*> channels;
-        for (const auto& c : audio)
-            channels.push_back (c.data());
-        writer->writeFromFloatArrays (channels.data(), (int) channels.size(), (int) audio[0].size());
-    }
-
     double rmsDb (const Channels& x, size_t from = 0)
     {
         auto sum = 0.0;
@@ -85,7 +86,7 @@ std::vector<Row> listen (const Options& o)
         dir.createDirectory();
         const auto peak = std::max (peakOf (e.audio[0]), peakOf (e.audio[1]));
         const Channels source { scaled (e.audio[0], 1.0 / peak), scaled (e.audio[1], 1.0 / peak) };
-        writeWav (dir.getChildFile ("00-source.wav"), source, e.rate);
+        kit::writeWav (dir.getChildFile ("00-source.wav").getFullPathName().toStdString(), source, e.rate);
         const auto sourceRms = rmsDb (source);
         readme << "| " << e.name << " | 00-source.wav | " << juce::String (peakDb (source), 2) << " | " << juce::String (sourceRms, 2) << " | 0.00 |\n";
 
@@ -98,7 +99,7 @@ std::vector<Row> listen (const Options& o)
             Channels aligned (2);
             for (size_t c = 0; c < 2; ++c)
                 aligned[c].assign (r.out[c].begin() + r.latency, r.out[c].end());
-            writeWav (dir.getChildFile (name), aligned, e.rate);
+            kit::writeWav (dir.getChildFile (name).getFullPathName().toStdString(), aligned, e.rate);
             const auto level = rmsDb (aligned);
             readme << "| " << e.name << " | " << name << " | " << juce::String (peakDb (aligned), 2) << " | " << juce::String (level, 2) << " | "
                    << (level - sourceRms >= 0.0 ? "+" : "") << juce::String (level - sourceRms, 2) << " |\n";

@@ -4,6 +4,7 @@
 #include "support/ProcessorHelpers.h"
 
 #include "dsp/chain/EngineDesign.h"
+#include "dsp/clip/HalfBand.h"
 #include "dsp/clip/Resampler.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -77,8 +78,42 @@ TEST_CASE ("Engines: the stages are Galena's, not JUCE's constructor's", "[engin
     for (int i = 1; i < numOversamplingFactors; ++i)
     {
         const auto os = dsp::clip::makeResampler (linearPhase, i, 64);
-        CHECK ((int) os->getOversamplingFactor() == oversamplingFactor (i));
+        CHECK (os->factor() == oversamplingFactor (i));
     }
+}
+
+TEST_CASE ("Engines: Linear's half-band taps meet their stop bands", "[engine]")
+{
+    // NOTES.md, Linear's own stages: −116.04 dB (stage 1) and −136.07 dB (inner stages) as float taps.
+    const auto check = [] (const auto& outer, double tw, double stopDb)
+    {
+        const auto p = outer.size();
+        std::vector<double> h (4 * p - 1, 0.0);
+        for (size_t i = 0; i < p; ++i)
+            h[2 * i] = h[h.size() - 1 - 2 * i] = (double) outer[i];
+        h[2 * p - 1] = 0.5;
+
+        auto worstStop = -400.0, worstPass = 0.0;
+        for (int i = 0; i <= 8000; ++i)
+        {
+            const auto f = 0.5 * i / 8000.0;
+            std::complex<double> sum;
+            for (size_t n = 0; n < h.size(); ++n)
+                sum += std::polar (h[n], -2.0 * std::numbers::pi * f * (double) n);
+            const auto db = 20.0 * std::log10 (std::abs (sum));
+            if (f >= 0.25 + tw / 2.0)
+                worstStop = std::max (worstStop, db);
+            if (f <= 0.25 - tw / 2.0)
+                worstPass = std::max (worstPass, std::abs (db));
+        }
+        INFO ("taps " << h.size() << ": stop band " << worstStop << " dB, passband " << worstPass << " dB");
+        CHECK (worstStop <= stopDb);
+        CHECK (worstPass <= 1.0e-4);
+    };
+    check (dsp::clip::halfBandFirst, dsp::clip::transitionWidth (linearPhase, 1), -115.9);
+    check (dsp::clip::halfBandInner, dsp::clip::transitionWidth (linearPhase, 2), -135.9);
+    CHECK (dsp::clip::HalfBand<dsp::clip::halfBandFirst>::taps == 159);
+    CHECK (dsp::clip::HalfBand<dsp::clip::halfBandInner>::taps == 31);
 }
 
 TEST_CASE ("Engines: D(M) per factor and filter, as NOTES measured", "[engine][latency]")

@@ -2,8 +2,7 @@
 
 #include "dsp/Modes.h"
 #include "dsp/clip/CurveStage.h"
-
-#include <juce_dsp/juce_dsp.h>
+#include "dsp/clip/Resampler.h"
 
 #include <array>
 #include <memory>
@@ -61,7 +60,7 @@ public:
     int factor() const noexcept { return oversamplingFactor (index); }
     bool isPrepared() const noexcept { return prepared; }
 
-    /** The resampler's own latency, host samples, as JUCE reports it (0 at Off). */
+    /** The resampler's own latency, host samples (0 at Off). */
     double resamplerLatency() const noexcept;
 
 private:
@@ -70,8 +69,7 @@ private:
     bool prepared = false, deltaRunning = false;
     EnginePlan where;
 
-    std::unique_ptr<juce::dsp::Oversampling<float>> resampler, deltaResampler;
-    std::array<float*, 2> deltaInput {};        // the last up stage's buffer of Delta's resampler
+    std::unique_ptr<clip::Resampler> resampler, deltaResampler;    // Delta's runs down only
     std::array<clip::CurveStage, 2> stages;
 };
 

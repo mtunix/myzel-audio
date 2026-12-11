@@ -56,7 +56,7 @@ Through the plugin as a host drives it, at 44.1, 48 and 96 kHz, both filters, ev
 - zero samples over the Ceiling, on sine sweeps up to 24 dB over it, square waves, impulse trains,
   full-scale noise, music excerpts and an automated Ceiling and Input;
 - aliasing before the safety clip, Hard, the worst of 1–15 kHz tones 12 dB over the Ceiling at
-  48 kHz: −35.5 dB at 2×, −80.3 dB at 4×, −110.9 dB at 16×;
+  48 kHz: −35.5 dB at 2×, −80.3 dB at 4×, −117.4 dB at 16×;
 - with nothing over the knee, oversampled, the level within ±0.0072 dB to 20 kHz; at Off, bit for
   bit;
 - Auto Gain exactly −Ceiling − Input dB within 0.000003 dB; every switch (Mode, factor, Filter,

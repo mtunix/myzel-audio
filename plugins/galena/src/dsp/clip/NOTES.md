@@ -25,10 +25,10 @@ the figures measured with the product code, marked **measured (product)**); Inpu
 |---|---|---|
 | Curves | PLAN's, unchanged; its table is right | Soft peak at the Ceiling −1.160 dB, Smooth −1.804 dB, knee ends +3.52 dB, +4.86 dB |
 | Antialiasing | **Off: the bare curve. 2×: first-order ADAA after an 8-tap droop pre-filter C8. 4× and up: second-order ADAA after the 5-tap pre-filter C5** | Off bit-identical when idle; passband ±0.0072 dB (2×), ±0.0019 (4×), ±0.0001 (8×–32×); worst aliasing before the safety clip, Hard, 48 kHz: −35.5 (2×), −80.3 (4×), −101.5 (8×), −114.0 dBc (16×) |
-| Oversampler | **JUCE `dsp::Oversampling<float>`, stages added one by one with Galena's specifications** (not the constructor's) | Linear: ±0.0001 dB to 20 kHz, ≥ 109.3 dB rejection at every factor; Minimum: ≥ 115.2 dB. The constructor's max-quality settings measure ±0.08–0.12 dB and −40.8 dB at 44.1 kHz |
+| Oversampler | **JUCE `dsp::Oversampling<float>`, stages added one by one with Galena's specifications** (not the constructor's); **since #47 Linear runs Galena's own equiripple half-band FIRs at JUCE's lengths** (*Linear's own stages*) | Linear: ±0.0001 dB to 20 kHz, ≥ 109.3 dB rejection at every factor with JUCE's taps, 116.1 dB with Galena's, the same delay; Minimum: ≥ 115.2 dB. The constructor's max-quality settings measure ±0.08–0.12 dB and −40.8 dB at 44.1 kHz |
 | Latency | Linear **94** samples at 44.1/48 kHz, 93 at 88.2/96, 91 at 176.4/192; Minimum **7** at every rate | 1.958 ms Linear, 0.146 ms Minimum at 48 kHz |
 | Safety clip | Keep it (Settled 5) but **gate aliasing before it** and report what it adds; the PLAN's "a little aliasing" is not what it measures | Overshoot after ↓OS up to +2.3 dB (Linear) and +4.6 dB (Minimum) on sines, +4.5 / +9.0 dB on white noise; with the clip, Hard at +12 dB measures −20.7 dBc at every factor from 2× (Linear, 48 kHz) |
-| Aliasing gate | Before the safety clip, per mode and factor (*Aliasing*, table) | Hard: Off −6, 2× −26, 4× −67, 8× −95, 16× −111, 32× −108 dBc; the other modes tighter |
+| Aliasing gate | Before the safety clip, per mode and factor (*Aliasing*, table) | Hard: Off −6, 2× −26, 4× −67, 8× −95, 16× −111, 32× −108 dBc; the other modes tighter. As built since #47: 16× and 32× −114 dBc for every mode (*Aliasing*, *The stop-band floor*) |
 | DC blocker | First-order TPT high-pass at 5 Hz (`myzel::dsp::DcBlocker`), Warm only; a second one on the Delta path | −0.263 dB, +14.0° at 20 Hz; Warm's DC ≤ −34.4 dB re Ceiling on sines; its tilt of clipped bass takes Warm up to +2.54 dB past the Ceiling before the safety clip (20 Hz sine, +24 dB) |
 | Delta | L − y in the oversampled domain (the scheme's own linear part), down-sampled by a resampler of its own, DC-blocked in Warm, plus the safety residue | Exactly 0 below the knee; Output + Delta = L within −133 dB |
 | Ceiling automation | A host-rate multiplicative smoother; its value travels with the audio: to the curve delayed by the up-path, to the safety clip and Auto Gain by the engine delay | Sweep residue peak −19.7 dB re Ceiling aligned, −12.9 unaligned (Hard, 4×, Linear); Auto Gain on the undelayed Ceiling overshoots by up to +2.35 dB (Linear, derived) |
@@ -359,8 +359,10 @@ dB passband), and so does the rate-scaled width of the Minimum row (0.9·…: �
 0.25 is the widest that met its specification. At −100 dB on every stage Linear costs 73 / 79.5 /
 82.75 / 84.375 / 85.1875 samples (T = 86) but rejects only −95.6 dB; at −120 dB stage 1 alone
 costs 87 samples. −110 dB keeps the resampler under the 16× curve aliasing (≈ −114 dBc).
-JUCE stores FIR taps as float, which plausibly sets the floor near the measured −109.5 dB (not
-checked against a double build).
+JUCE's FIR design does not quite reach its −110 dB: it sets the order from a closed-form fit and
+builds an approximately equiripple filter, measured (#47) −109.48 dB over stage 1's stop band with
+float taps and −109.57 dB with double ones, so float is not what sets the floor. *Linear's own
+stages* (below) replace those taps.
 
 `common/dsp/Oversampler2x.h` was measured as the alternative (`LinearPhaseHalfBand<34, 6, 4, 3>`
 and `HalfBandPair<8>(0.04), <4>(0.22), <2>(0.3)`, per sample in double): Linear 68.5 / 74.75 /
@@ -372,6 +374,30 @@ these stage settings meets every figure, so PLAN's fallback to `common/dsp` is n
 **Rates and the cap** (Settled 27): 32× runs at 44.1 and 48 kHz (1.411 and 1.536 MHz), 16× at 88.2
 and 96, 8× at 176.4 and 192. The stage designs are normalised, so their delays in host samples are
 the same at every rate (measured identical at 44.1, 48 and 96 kHz).
+
+### Linear's own stages (#47)
+
+Since #47 Linear phase runs Galena's own half-band FIRs (`clip/HalfBand.h`), not JUCE's
+`filterHalfBandFIREquiripple`; Minimum keeps JUCE's IIR. Same lengths as JUCE's design gives the
+same specification (JUCE's order n = 39 for stage 1 at tw 0.045, 7 for an inner stage at 0.25:
+4n + 3 = 159 and 31 taps), so each stage delays by exactly JUCE's 79 and 30·2⁻ⁿ host samples and
+every D(M), pad and T stays as *Latency* tables it (Settled 18). The taps are true equiripple
+(Parks–McClellan, the half-band trick: `scipy.signal.remez (L/2 + ½ taps, [0, 0.5 − tw], [1], fs = 1)`
+for g, then h = g upsampled by 2 and halved, 0.5 at the centre; SciPy 1.11.4, grid density 64),
+stored as float:
+
+| Stage | Taps | Stop band, JUCE's design | Galena's (float taps) | Passband ripple, JUCE's / Galena's |
+|---|---|---|---|---|
+| 1 (host ↔ 2×), tw 0.045 | 159 | −109.48 dB | **−116.14** (−116.04) dB | ±2.9·10⁻⁵ / ±1.4·10⁻⁵ dB |
+| 2 … 5, tw 0.25 | 31 | −87.23 dB at the stop edge (−136.8 above 0.396, where audio folds at stage 2) | **−136.51** (−136.07) dB | ±3.8·10⁻⁴ / ±1·10⁻⁶ dB |
+
+Polyphase, per sample, two ring buffers per direction written twice so the branch is contiguous:
+one multiply per stored tap pair and the centre tap as a delay. The output does not depend on the
+block size. Delta's decimator writes L − y into the cascade's top buffer and runs `down()` alone
+(`Resampler::top`, `down`), as it did with JUCE. The decimator's L1 norm moves by under 0.01 dB
+(residue bounds, measured by `GalenaMeasure residue`: −0.564, +1.145, +1.513, +1.602, +1.624 dB re c,
+2×–32×). CPU: not yet measured on a quiet machine (perf is void above load average 2, Settled 73);
+the same multiplies as JUCE's FIR, without its shift of the whole history every sample.
 
 ## Latency
 
@@ -566,13 +592,50 @@ limits are regression guards at the measured level, not audibility claims: wheth
 clip can only pin today's figures (−20.7 dBc Hard, Linear; per frequency in `out/gridA.csv`):
 propose it as a reported figure, not a limit, unless *Proposed changes* 1 is decided otherwise.
 
-**Gate limits as built (M1, PLAN Settled 72).** M1's resampler sets a floor about 3 dB higher than
-the study's (Linear, 16× and 32×: −110.9 dBc against −114.0, the same at both factors, one aliased
-harmonic through the last stage's stop band), so the entries above that sit on the stop band are
-re-derived by the same rule from the product's full grid (`GalenaMeasure aliasing`, 2026-12-11):
-**Hard 16× −107, 32× −107; Soft, Smooth, Warm 8× −107, 16× −108, 32× −108 dBc.** The entries the
-curve sets (Off, 2×, 4×, Hard 8×) are unchanged; the product reads within 0.4 dB of the study
-there (*Measured in M1*).
+**Gate limits as built (PLAN Settled 72, then 121).** M1's chain read a floor about 3 dB above the
+study's (Linear, 16× and 32×: −110.9 dBc against −114.0), so the entries on the stop band were
+re-derived from the product (Hard 16×, 32× −107; Soft, Smooth, Warm 8× −107, 16× and 32× −108).
+*The stop-band floor* (below) found why and lowered the floor with Linear's own stages; the same
+rule on the full grid after it (`GalenaMeasure aliasing`, 2026-12-11) gives **16× −114 and 32× −114
+dBc for every mode, 8× Soft −110, Smooth −108, Warm −110 dBc**. The entries the curve sets (Off,
+2×, 4×, Hard 8×) are unchanged; the product reads within 0.4 dB of the study there (*Measured in
+M1*).
+
+### The stop-band floor (#47)
+
+Why M1's 16× floor read −110.9 dBc against the study's −114.0 with the same JUCE stages. **Measured
+(study)**, a scratch harness (not kept) in `GalenaTests`: the product's `CurveStage` between JUCE
+resamplers built as M1's, one channel, the *Aliasing* method, Hard, 48 kHz, 16×, with the up path
+or the down path swapped for an exact one (the sine computed at the oversampled rate; a brick wall,
+the oversampled spectrum read under 20 kHz):
+
+| Up / down | Worst over 1–15 kHz, pad 0 | 12.0 kHz, pad 0 / pad 27 |
+|---|---|---|
+| JUCE float / JUCE float | **−114.02 dBc** (9.5 kHz): the study | −114.06 / **−110.92**: M1's chain |
+| JUCE double / JUCE double | −114.04 | |
+| JUCE float / exact | −113.84 (12.0 kHz) | −113.84 / −113.84 |
+| exact / JUCE float | −120.01 (12.0 kHz) | −120.01 / −120.01 |
+| exact / exact (the curve alone) | −126.12 (14.0 kHz) | −133.74 |
+
+- **Not float against double**: JUCE's `Oversampling<double>` reads within 0.02 dB.
+- **Not the window**: the processor (through `Rig`) and the harness read the same bins within
+  0.01 dB at 9.5, 12 and 13 kHz once the harness has the product's pad.
+- **The pad.** At 12 kHz the worst bin is fs − 3f (11 991 Hz), where two leaks through stage 1's
+  stop band land together: the up-sampler's image at fs − f, which the curve intermodulates with the
+  fundamental's harmonics (alone −113.8 dBc), and the down-sampler's alias of the third harmonic at
+  3f (alone −120.0 dBc). Their relative phase follows the pad between them modulo M (the decimator
+  keeps one oversampled phase in M): over pads 0 … 15, 12 kHz reads −116.84 … −110.92 dBc, worst at
+  11, and the product's pad at 16× is 27 ≡ 11 (*Latency*). 9.5 and 13 kHz move under 0.4 dB. The
+  study ran without pads, at a phase where the two half cancel.
+
+So M1's −110.9 was the honest figure for JUCE's stages (the study's −114.0 a favourable phase),
+and the floor itself is JUCE's stage 1 at −109.5 dB. The latency fixes the lengths and the pads
+(Settled 18), so the remedy is a better filter at the same length: *Linear's own stages*, 6.7 dB
+deeper. With them (harness, the same grid): pad 0 −118.75 dBc, pad 11 −117.37 (12.0 kHz, worst);
+the up path alone −120.21, the down path alone −123.98. Through the processor, worst over every
+mode and both filters (full grid): 16× −117.13 (44.1 kHz) and −117.37 dBc (48 kHz), 32× −117.49,
+Hard, Linear; Minimum, untouched, now reads within 1 dB of Linear (−117.81 … −119.42 dBc at 16× and
+32×). The floor is restored and sits 3.1 dB under the study's.
 
 ## DC blocker
 
@@ -997,7 +1060,8 @@ Built 2026-12-10 to this file's *Recommended scheme*, *Pre-filters*, *Recommende
 | `clip/Adaa.h` | `adaa1`, `adaa2` with ε₁ = 10⁻⁶, ε₂ = 10⁻⁵; `Region` per sample (linear, knee, clipped, each side), the shortcuts, the clamp to ±1 |
 | `clip/PreFilters.h` | C8 (2×) and C5 per factor (4×–32×) |
 | `clip/CurveStage.{h,cpp}` | one channel's oversampled pad, pre-filter, curve (`Scheme` bare, first, second) and L; a mode crossfade of two curves on one history (`CurveBlend`) |
-| `clip/Resampler.{h,cpp}` | `makeResampler (filter, factorIndex, maxBlock)`: `juce::dsp::Oversampling<float>`, two channels, stages added by hand (Linear FIR 0.045 then 0.25; Minimum IIR 0.045 then 0.9·(0.5 − 0.4535/2ⁿ⁻¹)), −110 dB, integer latency off |
+| `clip/Resampler.{h,cpp}` | `Resampler` (up into `top()`, down from it, latency) and `makeResampler (filter, factorIndex, maxBlock)`, two channels: Linear the cascade of `HalfBand` stages; Minimum `juce::dsp::Oversampling<float>` with its IIR stages added by hand (0.045 then 0.9·(0.5 − 0.4535/2ⁿ⁻¹), −110 dB), integer latency off |
+| `clip/HalfBand.h` | Linear's half-band FIR taps (stage 1, inner stages) and one polyphase stage, both directions (*Linear's own stages*, #47) |
 | `chain/Engine.{h,cpp}` | one factor × filter: up, two curve stages, down, Delta's decimator; `EnginePlan` (pads, the Ceiling's delay to the curve) |
 | `chain/EngineDesign.{h,cpp}` | `design::`: the 1.6 MHz cap, D(M), T, pads, warm-up lengths, measured once per process from the engines' impulse responses |
 | `chain/GalenaChain.{h,cpp}` | the chain: histories, the Ceiling's and Input's glides (`Glide`) and c' = c / g, engine and mode crossfades, Filter change, DC blockers, safety clip, Auto Gain or Input's gain, Output, Delta, Bypass; `ChainStatus`; the probe; the feed |
@@ -1035,13 +1099,14 @@ is T within 10⁻³ samples; Minimum's at 100 Hz within 0.1; Off exactly T.
   ADAA2 take an exact closed form when every point of the interval or simplex lies in one knee: g is
   quadratic there, so its mean needs only E[v] and E[v²] ((Σp² + Σpq)/6 on the simplex, (p² + pq +
   q²)/3 on the interval). Checked against the exact reference with the general formula.
-- **Delta's decimator** is a second JUCE instance per engine driven **down only**: `prepare` runs
-  its up path once on silence to find the last stage's buffer; each block writes L − y there and
-  calls `processSamplesDown`, which reads only that buffer. No up pass, so Delta costs its decimator
-  only (table below; *CPU* expected a full pass).
+- **Delta's decimator** is a second resampler per engine driven **down only**: each block writes
+  L − y into its `top()` buffer and calls `down()`, which reads only that buffer (for JUCE's
+  Minimum cascade, `top()` is its last up stage's buffer, found once by an up pass on silence). No up
+  pass, so Delta costs its decimator only (table below; *CPU* expected a full pass).
 - **Warm-up.** An engine that starts (a factor or Live/Render change) runs unheard until its impulse
-  tail is under 10⁻⁵ of its L1 norm, then crossfades in over 20 ms: Linear 136, 140, 140, 144, 147
-  host samples (2×–32×), Minimum 289, 284, 249, 240, 239. Delta's decimators warm up the same way
+  tail is under 10⁻⁵ of its L1 norm, then crossfades in over 20 ms: Linear 136, 139, 140, 143, 147
+  host samples (2×–32×; 136, 140, 140, 144, 147 with JUCE's taps), Minimum 292, 288, 273, 252, 249
+  (measured again with #47; M1 listed 289, 284, 249, 240, 239). Delta's decimators warm up the same way
   before Delta fades in; after a Filter change the new engine warms up while the output is silent,
   then fades in. A switch asked for during a crossfade waits for it to end.
 - **Delta's DC blocker** starts from minus the main blocker's state when Delta comes in: in Warm the
@@ -1182,13 +1247,15 @@ load average 4.2 at the start and 5.0 at the end, on 24 cores): 44.1, 48 and 96 
 rates), both filters, every factor the rate allows, every mode: 3 031 gated rows, **all pass**. **Quick
 grids** (`--quick`, the CI form in `GalenaTests "[gates]"`, 5 s, load average 3.8): 521 gated rows, all
 pass. Figures **measured (product)**; M0's study
-beside them.
+beside them. **After #47** (Linear's own stages; `all --jobs 2`, 2026-12-11, load average 9–12, the grids
+grown with Input): 4 095 gated rows, all pass, the four 4× Linear goldens re-recorded (the old ones read
+−45.3 dB re the change at worst, overheads in Hard); the rows #47 moved say so below.
 
 | Gate | Measured, full grid (worst) | Limit | M0 study |
 |---|---|---|---|
 | Self-test | every primitive on its known answer, and ADAA1 / ADAA2 against the exact mean (29 gated rows, 1 reported): ADAA2 ≤ 4.9·10⁻⁶ (Smooth, spacings about ε₂), ADAA1 ≤ 1.1·10⁻⁷ | 10⁻⁵ | |
 | Ceiling | **0 samples over c**, and **0 samples whose c leaves the Ceiling asked for** (static: the parameter's c as the same float; automated: within the steps asked T + 50 ms before), 136 rows each (mode × factor × filter × rate) on sweeps 20 Hz–20 kHz at +6 / +12 / +24 dB, squares 100 Hz / 1 kHz / 3 kHz and impulse trains at +12 / +24 dB, white noise +6 / +12 dB and full scale, noise low-passed at 100 Hz +6 / +24 dB, the four excerpts at +12 dB, the Ceiling automated 0 … −24 dB | 0 | 0 |
-| Residue peak, Linear | −2.39 (2×), −1.29, −0.95, −0.88, −0.86 dB re c (32×); Warm −2.58 … −1.09 | its bound −0.56 … +1.63; Warm +5.72 … +6.82 | ≤ bound |
+| Residue peak, Linear | −2.39 (2×), −1.29, −0.95, −0.88, −0.86 dB re c (32×); Warm −2.58 … −1.09 | its bound −0.56 … +1.63 (#47: −0.56 … +1.62); Warm +5.72 … +6.82 | ≤ bound |
 | Residue peak, Minimum | +4.14 (2×), +4.40, +4.61, +4.59, +4.67 dB re c; Warm +3.96 … +4.48 | +9.14 … +9.42; Warm +11.61 … +11.78 | ≤ bound |
 | Residue, Off | Hard, Soft, Smooth: nothing over c before the clip; Warm −6.23 dB re c | Warm −0.003 dB | Warm −8.6 |
 | Pre-clip peak (reported) | Linear +4.83 … +5.60 dB re c, Minimum +8.23 … +8.67, Warm Off +3.45 | the L1 bounds +5.75 … +6.87, +11.74 … +11.95 | *As built*'s milder material: ≤ +3.80, ≤ +8.50 |
@@ -1198,35 +1265,38 @@ beside them.
 | Passband / idle | Off (Hard, Soft, Smooth) bit-identical to the input delayed by T; magnitude to 20 kHz ±0.0072 dB worst (2×), 7·10⁻⁷ best; Linear phase against a delay of T ≤ 3.9·10⁻¹² degrees; Minimum group delay at 100 Hz D(M) + pad within 0.01 (6.938 … 7.087 samples) | ±0.01 dB; 0.01° | ±0.0072 dB; 0.0000° |
 | Minimum group delay at 20 kHz (reported) | 22.75 … 23.01 (44.1 kHz), 16.00 … 16.20 (48), 7.95 … 8.05 samples (96) | | 15.91 … 16.18 (48 kHz) |
 | Auto Gain | −Ceiling dB within 2.0·10⁻⁶ dB at every 0.1 dB step 0 … −24 dB, every factor; under a Ceiling stepping 0 / −24 / −6 / −12 / −3 / −9 dB, the output peak 1.000000 of the 0 dBFS reference | 10⁻⁵ dB; ≤ 1 + 10⁻⁶ | |
-| Delta | Output + Delta − L −131.5 dB worst (Warm, 32×, Linear, 48 kHz), −144.5 best, re L's peak; Delta exactly 0 below the knee, every case | −100 dB; 0 | −133.6 |
-| Clicks | Ceiling sweeps −89.4 dB (Smooth, 2×, Minimum, 44.1 kHz); Filter change −97.9; Auto Gain −100.4; Delta −101.1; Bypass −109.9; mode −112.6; factor −127.1; Live/Render −137.1 (1 456 rows) | −60 dB | |
+| Delta | Output + Delta − L −131.5 dB worst (Warm, 32×, Linear, 48 kHz), −144.5 best, re L's peak; Delta exactly 0 below the knee, every case. #47: −129.3 dB worst (Hard, 8×, Linear, Input +7.5 dB; −132.0 with JUCE's taps on that grid), the float FIR's rounding | −100 dB; 0 | −133.6 |
+| Clicks | Ceiling sweeps −89.4 dB (Smooth, 2×, Minimum, 44.1 kHz); Filter change −97.9; Auto Gain −100.4; Delta −101.1; Bypass −109.9; mode −112.6; factor −127.1; Live/Render −137.1 (1 456 rows). #47: Linear's Live/Render −131.0 (none or −142.7 with JUCE's taps), factor −127.6; the rest unchanged | −60 dB | |
 | Ceiling glide (70 configurations × 5 rows) | gain ride −72.6 dB worst (Soft, 8×, Minimum, 44.1 kHz); c at 99 % of a step after 20.33 … 20.36 ms; 0 samples turning back; Δ³ ln c 1.07 … 1.13 × the design, every window from the first that holds a sample of the step (a 1 % jump at the step's start, tried by hand, reads 2985×; read only from the fourth sample on, it read 1.07×) | −60 dB; 15–25 ms; 0; ≤ 2 | |
 | Factor crossfade near 20 kHz (reported) | Minimum −0.05 dB deepest (15 kHz, 2× → 4×, 44.1 kHz), as the steady engines' phase difference (≤ 12°) predicts; Linear ≤ 0.004 dB (the passband) | | not measured |
 | Latency | reported = the table at every rate and filter; 0 of 72 Live × Render × playing/rendering combinations differ; Off's impulse exactly at T; Linear engines T within 10⁻³ at 100 Hz and 10 kHz (measured 0.0); Minimum 6.938 … 7.087 at 100 Hz; a render (Live Off, Render top) the same | ±0.1 (Minimum) | |
 | Determinism | the 8 goldens (tests/golden) −273 … −334 dB re what the render changes (identical); bit-identical across blocks of 1, 333, 4096, 17, 512, 2048, 64, 1000 | −60 dB; 0 | |
 | Perf (`GalenaMeasure perf --cpu 5`, alone, load average 3.1–5.3) | Linear Warm Delta off 1.07–1.17 % (4×), 2.93–3.21 % (16×) over nine runs (`[.perf]`: 1.14 / 3.32 %); the same with the Ceiling moving every block 1.26–1.33 % / 3.53–3.61 %; the blocks running two engines (Live 4× ↔ 16× every 50 ms, 180 of 281 blocks; 120 of 187 in `--quick`) 3.37–3.71 %; every other case reported (Delta on, 32×, Minimum) | still 1.3 / 3.7 % (Settled 68), automated 1.5 / 4.0 % (Settled 80); ≤ 2 × 16× | 1.36 / 4.42 |
 
-**Aliasing before the safety clip**, worst over 1–15 kHz in 500 Hz steps and both filters, dBc
-(Linear sets every entry but where noted; Minimum is 6–8 dB lower from 16×):
+**Aliasing before the safety clip**, worst over 1–15 kHz in 500 Hz steps and both filters, dBc,
+after #47 (Linear sets every entry but those marked ᴹ, Minimum's):
 
 | Rate | Mode | Off | 2× | 4× | 8× | 16× | 32× |
 |---|---|---|---|---|---|---|---|
-| 44.1 kHz | Hard | −9.0 | −29.3 | −70.5 | −98.6 | −111.1 | −111.1 |
-| | Soft | −9.4 | −30.0 | −73.9 | −111.1 | −111.3 | −111.3 |
-| | Smooth | −9.7 | −30.9 | −79.2 | −110.8 | −111.4 | −111.5 |
-| | Warm | −9.5 | −30.4 | −76.0 | −111.2 | −111.3 | −111.4 |
-| 48 kHz | Hard | −9.0 | −35.5 | −80.3 | −101.5 | **−110.9** | −111.0 |
-| | Soft | −9.4 | −36.7 | −84.1 | −110.9 | −111.1 | −111.1 |
-| | Smooth | −9.7 | −38.2 | −88.8 | −111.1 | −111.3 | −111.3 |
-| | Warm | −9.5 | −37.5 | −83.5 | −111.0 | −111.2 | −111.2 |
-| 96 kHz | Hard | −20.8 | −58.1 | −101.7 | −118.6 | −118.9 | — |
-| | Soft | −22.3 | −65.0 | −115.7 | −119.7 | −119.9 | — |
-| | Smooth | −24.0 | −77.8 | −117.3 | −121.0 | −121.2 | — |
-| | Warm | −23.1 | −65.5 | −117.0 | −120.3 | −120.5 | — |
+| 44.1 kHz | Hard | −9.0 | −29.3 | −70.5 | −98.6 | −117.1 | −117.7 |
+| | Soft | −9.4 | −30.0 | −73.9 | −113.4 ᴹ | −117.9 | −117.9 |
+| | Smooth | −9.7 | −30.9 | −79.2 | −111.0 ᴹ | −118.1 | −118.1 |
+| | Warm | −9.5 | −30.4 | −76.0 | −113.3 ᴹ | −118.0 | −118.0 |
+| 48 kHz | Hard | −9.0 | −35.5 | −80.3 | −101.6 | **−117.4** | −117.5 |
+| | Soft | −9.4 | −36.7 | −84.1 | −114.5 ᴹ | −117.6 | −117.6 |
+| | Smooth | −9.7 | −38.2 | −88.8 | −116.1 ᴹ | −117.8 | −117.8 |
+| | Warm | −9.5 | −37.5 | −83.5 | −116.7 ᴹ | −117.7 | −117.7 |
+| 96 kHz | Hard | −20.8 | −58.1 | −101.7 | −122.8 ᴹ | −125.2 | — |
+| | Soft | −22.3 | −65.0 | −115.9 ᴹ | −126.0 | −126.2 | — |
+| | Smooth | −24.0 | −77.8 | −117.3 | −127.2 ᴹ | −127.5 | — |
+| | Warm | −23.1 | −65.5 | −118.1 | −126.6 | −126.8 | — |
 
-Against the study (*Aliasing*): the same within 0.4 dB where the curve sets the figure; from 16×
-(and 8× but Hard) about 3 dB higher, the product resampler's floor. Hard 16× at 48 kHz, −110.9,
-missed the study's −111 by 0.08 dB, which led to the as-built limits (*Aliasing*, Settled 72).
+Against the study (*Aliasing*): the same within 0.4 dB where the curve sets the figure; lower where
+the stop band set it, Linear's own stages: 16× and 32× by 3.1–5.9 dB (4.2 dB at 96 kHz), 8× but
+Hard by 0.3–3.7 dB. With JUCE's taps (M1) the
+floor read about 3 dB above the study (Linear: 16× −111.1 / −110.9, 32× −111.1 / −111.0 dBc at
+44.1 / 48 kHz, Hard; Minimum 6–8 dB lower), Hard 16× at 48 kHz missing the study's −111 limit by
+0.08 dB, which led to Settled 72; *The stop-band floor* found why.
 
 **Clicks, the gate before and after it found the Ceiling's timing** (quick grid, 48 kHz, worst
 Ceiling sweep): the chain as first built −51.4 … −54.1 dB, both filters; the

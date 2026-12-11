@@ -1,7 +1,5 @@
 #include "dsp/chain/Engine.h"
 
-#include "dsp/clip/Resampler.h"
-
 #include <algorithm>
 
 namespace galena::dsp
@@ -19,18 +17,8 @@ void Engine::prepare (int maxBlock, bool withDelta)
     if (index > 0)
     {
         resampler = clip::makeResampler (filterType, index, maxBlock);
-
         if (withDelta)
-        {
-            // JUCE has no down-only path, but its down path reads only the last up stage's buffer,
-            // which stays where initProcessing put it: Delta writes there and runs the down half.
             deltaResampler = clip::makeResampler (filterType, index, maxBlock);
-            juce::AudioBuffer<float> silence (2, maxBlock);
-            silence.clear();
-            const auto top = deltaResampler->processSamplesUp (juce::dsp::AudioBlock<const float> (silence));
-            for (size_t c = 0; c < 2; ++c)
-                deltaInput[c] = top.getChannelPointer (c);
-        }
     }
 
     prepared = true;
@@ -62,7 +50,7 @@ void Engine::reset() noexcept
 
 double Engine::resamplerLatency() const noexcept
 {
-    return resampler != nullptr ? (double) resampler->getLatencyInSamples() : 0.0;
+    return resampler != nullptr ? resampler->latency() : 0.0;
 }
 
 void Engine::process (const float* const* in, int numChannels, int n, const float* ceiling, const clip::CurveBlend& blend,
@@ -86,27 +74,22 @@ void Engine::process (const float* const* in, int numChannels, int n, const floa
         return;
     }
 
-    const auto top = resampler->processSamplesUp (juce::dsp::AudioBlock<const float> (in, (size_t) numChannels, (size_t) n));
+    resampler->up (in, numChannels, n);
     const auto total = n * factor();
 
     for (int c = 0; c < numChannels; ++c)
     {
-        auto* y = top.getChannelPointer ((size_t) c);
-        auto* linear = wantDelta ? deltaInput[(size_t) c] : nullptr;
+        auto* y = resampler->top (c);
+        auto* linear = wantDelta ? deltaResampler->top (c) : nullptr;
         stages[(size_t) c].process (y, ceiling, n, blend, linear, scratch);
         if (wantDelta)
             for (int i = 0; i < total; ++i)
                 linear[i] -= y[i];
     }
 
-    juce::dsp::AudioBlock<float> down (out, (size_t) numChannels, (size_t) n);
-    resampler->processSamplesDown (down);
-
+    resampler->down (out, numChannels, n);
     if (wantDelta)
-    {
-        juce::dsp::AudioBlock<float> deltaDown (delta, (size_t) numChannels, (size_t) n);
-        deltaResampler->processSamplesDown (deltaDown);
-    }
+        deltaResampler->down (delta, numChannels, n);
 }
 
 } // namespace galena::dsp

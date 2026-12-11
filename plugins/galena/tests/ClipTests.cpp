@@ -3,6 +3,7 @@
 
 #include "dsp/clip/Adaa.h"
 #include "dsp/clip/CurveStage.h"
+#include "dsp/clip/HalfBand.h"
 #include "dsp/clip/PreFilters.h"
 #include "support/AdaaCheck.h"
 #include "support/AdaaReference.h"
@@ -356,4 +357,64 @@ TEST_CASE ("Clip: a mode crossfade stays under the Ceiling and lands on the new 
         REQUIRE (std::abs (v) <= 0.5f);
     // The block's last host sample has weight 1 on its last oversampled sample.
     CHECK (juce::exactlyEqual (x.back(), copy.back()));
+}
+
+TEST_CASE ("Clip: the half-band stages equal direct convolution in any block sizes", "[clip]")
+{
+    const auto check = [] (auto& whole, auto& pieces, const auto& outer)
+    {
+        const auto p = outer.size();
+        std::vector<double> h (4 * p - 1, 0.0);
+        for (size_t i = 0; i < p; ++i)
+            h[2 * i] = h[h.size() - 1 - 2 * i] = (double) outer[i];
+        h[2 * p - 1] = 0.5;
+
+        constexpr int n = 1000;
+        std::mt19937 rng (47);
+        std::uniform_real_distribution<float> dist (-1.0f, 1.0f);
+        std::vector<float> x (n), w (2 * n);
+        for (auto& v : x)
+            v = dist (rng);
+        for (auto& v : w)
+            v = dist (rng);
+
+        // Up: 2 · (h * x zero-stuffed); down: (h * w) at the even samples.
+        std::vector<double> upRef (2 * n, 0.0), downRef (n, 0.0);
+        for (int m = 0; m < 2 * n; ++m)
+            for (size_t j = 0; j < h.size(); ++j)
+                if (const auto k = m - (int) j; k >= 0 && k % 2 == 0)
+                    upRef[(size_t) m] += 2.0 * h[j] * (double) x[(size_t) (k / 2)];
+        for (int i = 0; i < n; ++i)
+            for (size_t j = 0; j < h.size(); ++j)
+                if (const auto k = 2 * i - (int) j; k >= 0)
+                    downRef[(size_t) i] += h[j] * (double) w[(size_t) k];
+
+        std::vector<float> up (2 * n), down (n), upPieces (2 * n), downPieces (n);
+        whole.up (0, x.data(), n, up.data());
+        whole.down (1, w.data(), n, down.data());
+        const int sizes[] { 1, 7, 333, 17, 64 };
+        for (int pos = 0, s = 0; pos < n; ++s)
+        {
+            const auto len = std::min (sizes[s % 5], n - pos);
+            pieces.up (0, x.data() + pos, len, upPieces.data() + 2 * pos);
+            pieces.down (1, w.data() + 2 * pos, len, downPieces.data() + pos);
+            pos += len;
+        }
+
+        auto upError = 0.0, downError = 0.0;
+        for (int m = 0; m < 2 * n; ++m)
+            upError = std::max (upError, std::abs ((double) up[(size_t) m] - upRef[(size_t) m]));
+        for (int i = 0; i < n; ++i)
+            downError = std::max (downError, std::abs ((double) down[(size_t) i] - downRef[(size_t) i]));
+        INFO ("taps " << h.size() << ": up " << upError << ", down " << downError);
+        CHECK (upError <= 1.0e-6);
+        CHECK (downError <= 1.0e-6);
+        CHECK (up == upPieces);
+        CHECK (down == downPieces);
+    };
+
+    HalfBand<halfBandFirst> first, firstPieces;
+    check (first, firstPieces, halfBandFirst);
+    HalfBand<halfBandInner> inner, innerPieces;
+    check (inner, innerPieces, halfBandInner);
 }

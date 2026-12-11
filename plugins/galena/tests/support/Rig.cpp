@@ -73,6 +73,8 @@ void Rig::set (const Settings& s)
     const auto first = fresh;
     const auto changed = [&] (auto a, auto b) { return first || a != b; };
 
+    if (first || ! isExactly (s.inputDb, current.inputDb))
+        setParameter (params::input, (float) s.inputDb);
     if (first || ! isExactly (s.ceilingDb, current.ceilingDb))
         setParameter (params::ceiling, (float) s.ceilingDb);
     if (changed (s.mode, current.mode))
@@ -113,7 +115,8 @@ int Rig::latency() const
 
 float Rig::ceilingNow() const
 {
-    return dsp::GalenaChain::ceilingFor (proc->readSettings().ceilingDb);
+    const auto s = proc->readSettings();
+    return dsp::GalenaChain::effectiveCeilingFor (s.ceilingDb, s.inputDb);
 }
 
 Rendered Rig::render (const Settings& start, const Channels& in, const RenderOptions& ro)

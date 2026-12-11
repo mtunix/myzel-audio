@@ -67,8 +67,8 @@ namespace
         return std::round (value * scale) / scale;
     }
 
-    /** Never "0.0" for a value that is not exactly 0: Output is bit-transparent only there, and a
-        Ceiling below 0 clips. */
+    /** Never "0.0" for a value that is not exactly 0: Input and Output are bit-transparent only there,
+        and a Ceiling below 0 clips. */
     String dbText (float db)
     {
         if (exactlyEqual (db, 0.0f))
@@ -129,7 +129,7 @@ juce::StringArray modeNames() { return { "Hard", "Soft", "Smooth", "Warm" }; }
 
 const juce::StringArray& allParameterIds()
 {
-    static const juce::StringArray ids { ceiling, mode, autoGain, output, delta, bypass };
+    static const juce::StringArray ids { input, ceiling, mode, autoGain, output, delta, bypass };
     return ids;
 }
 
@@ -149,6 +149,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 {
     Layout layout;
 
+    addDb (layout, input, "Input", -inputRangeDb, inputRangeDb, 0.0f);
     addDb (layout, ceiling, "Ceiling", ceilingMinDb, 0.0f, 0.0f);
     addChoice (layout, mode, "Mode", modeNames(), static_cast<int> (Mode::soft));
     addBool (layout, autoGain, "Auto Gain", true);
@@ -157,6 +158,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     addBool (layout, bypass, "Bypass", false);
 
     return layout;
+}
+
+std::optional<float> inputForPeak (float peak)
+{
+    if (! (peak >= juce::Decibels::decibelsToGain (learnFloorDb, -1000.0f)))
+        return std::nullopt;
+    const auto db = 20.0 * std::log10 ((double) std::min (peak, 1.0e6f));
+    // Down to the step: a Hard 0 dB Ceiling never shaves the learned peak. The 10⁻⁴ dB keeps an exact
+    // −10 dBFS, read through log10's rounding, at +10.0 rather than +9.9.
+    const auto steps = std::floor (-db / (double) dbStep + 1.0e-3);
+    return juce::jlimit (-inputRangeDb, inputRangeDb, (float) (steps / 10.0)) + 0.0f;   // + 0 turns −0 into 0
+}
+
+float autoGainDb (float ceilingDb, float inputDb)
+{
+    return -std::min (ceilingDb, 0.0f) - inputDb;
 }
 
 } // namespace params
@@ -172,7 +189,8 @@ namespace
 }
 
 ParameterRefs::ParameterRefs (juce::AudioProcessorValueTreeState& apvts)
-    : ceiling  (raw (apvts, params::ceiling)),
+    : input    (raw (apvts, params::input)),
+      ceiling  (raw (apvts, params::ceiling)),
       mode     (raw (apvts, params::mode)),
       autoGain (raw (apvts, params::autoGain)),
       output   (raw (apvts, params::output)),

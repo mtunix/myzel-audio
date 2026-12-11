@@ -1,9 +1,11 @@
 # Galena Clipper
 
-A clipper by **Myzel Audio** for making things louder. Pull the **Ceiling** down and Galena shaves
-the peaks off at exactly that level; leave **Auto Gain** on and it turns the result back up by the
-same amount, so the peaks stay where they were and the music gets denser. No sample before Auto Gain
-and Output is ever above the Ceiling, in any mode, at any oversampling factor.
+A clipper by **Myzel Audio** for making things louder. Bring the loudest peaks to 0 dBFS with
+**Input** (or press **Learn** and play the loudest part), pull the **Ceiling** down and Galena shaves
+the peaks off at exactly that level; leave **Auto Gain** on and it takes Input and the Ceiling back
+off, so the peaks stay where they were and the music gets denser. No sample of the signal after
+Input, before Auto Gain and Output, is ever above the Ceiling, in any mode, at any oversampling
+factor.
 
 ![Galena](docs/screenshots/01-default-dark.png)
 
@@ -31,11 +33,13 @@ the guarantee holds for sample peaks (not true peaks).
 
 ## Controls
 
-**Ceiling** (0 … −24 dB, default 0) · **Mode** (Hard, Soft, Smooth, Warm; default Soft) · **Auto
-Gain** (on: exactly −Ceiling dB of gain) · **Output** (±24 dB, after Auto Gain) · **Delta** (hear what
-the clip removes, at the output's gain) · **Bypass** (latency-aligned). Header: your presets (no
-factory presets; the list holds Default), A/B, undo/redo, Bypass and ⚙ (theme, window size, help).
-Every range and default: the manual's *Controls*.
+**Input** (±24 dB before the clip, default 0) and **Learn** (sets Input so the loudest peak played
+sits at 0 dBFS) · **Ceiling** (0 … −24 dB, default 0) · **Mode** (Hard, Soft, Smooth, Warm; default
+Soft) · **Auto Gain** (on: exactly −Ceiling − Input dB of gain after the clip, so the output peaks
+where the input did; off: Input is the drive) · **Output** (±24 dB, after Auto Gain) · **Delta**
+(hear what the clip removes, at the output's gain) · **Bypass** (latency-aligned). Header: your
+presets (no factory presets; the list holds Default), A/B, undo/redo, Bypass and ⚙ (theme, window
+size, help). Every range and default: the manual's *Controls*.
 
 **Oversampling** is a session setting, not a parameter: **Live** while you play (Off, 2×, 4×, 8×, 16×,
 32×; default 4×), **Render** when the host renders offline (default 16×), capped at 1.6 MHz, and
@@ -43,7 +47,7 @@ Every range and default: the manual's *Controls*.
 phase** (7 samples at every rate). The latency depends on the Filter only. It is saved with the session
 and in your presets.
 
-The editor is one resizable view (from 720 × 420, no fixed aspect) in a dark and a light theme: a
+The editor is one resizable view (from 760 × 420, no fixed aspect) in a dark and a light theme: a
 scrolling scope with what the clip removes in colour and the Ceiling as two lines you drag, Clip and
 Out meters, and the oversampling with the latency in the toolbar (`src/ui/DESIGN.md`).
 
@@ -69,15 +73,15 @@ How it's built, building, testing and measuring. Setup for the whole repository:
 - **Gated against the task** (`GalenaMeasure`, 44.1, 48 and 96 kHz, both filters, every factor and
   mode): zero samples over the Ceiling; the safety clip's residue under its bound; aliasing per mode
   and factor before the safety clip; passband ±0.01 dB and Off bit-identical; Auto Gain exactly
-  −Ceiling dB; Output + Delta = the linear part within −100 dB; clicks under −60 dB; latency as
-  reported; goldens.
+  −Ceiling − Input dB; Output + Delta = the linear part within −100 dB; clicks under −60 dB; latency as
+  reported; goldens. The ceiling, autogain, delta and clicks gates run Input over its range too.
 - **CPU budget**, at 48 kHz stereo, one core, Linear, Warm, Delta off: 1.3 % at 4×, 3.7 % at 16×
   (1.5 / 4.0 % with the Ceiling automated); measured 1.07–1.17 % and 2.93–3.21 %. The editor's budget
-  is 5 % of a core at 200 %; measured 1.50 %.
+  is 5 % of a core at 200 %; measured 1.53–1.66 %.
 
 ### Status
 
-Version 0.1.0 ([release notes](docs/RELEASE_NOTES.md)). Verified on Linux: every test suite (84 cases),
+Version 0.1.0 ([release notes](docs/RELEASE_NOTES.md)). Verified on Linux: every test suite (96 cases),
 every gate of `GalenaMeasure` on its full grids, the editor's self-test, pluginval at strictness 10 on
 the VST3 and the LV2, clap-validator 0.4.1 on the CLAP (no failures; one warning, the release notes'
 *Known issues*), the Standalone starting and running under a virtual display, the release tarball and
@@ -103,13 +107,15 @@ Plugins land in `build/plugins/galena/Galena_artefacts/Release/{VST3,CLAP,LV2,St
 ```sh
 ctest --test-dir build/plugins/galena --output-on-failure        # every Galena suite
 build/plugins/galena/tests/GalenaTests                            # everything but [.perf]
-build/plugins/galena/tests/GalenaTests "[parameters]"             # the frozen IDs, order, host names, ranges, steps, defaults, choices, read-outs
+build/plugins/galena/tests/GalenaTests "[parameters]"             # the frozen IDs, order, host names, ranges, steps, defaults, choices, read-outs, Learn's Input, Auto Gain's amount
 build/plugins/galena/tests/GalenaTests "[processor]"              # the processor through the host API: metadata, buses, idle, Output, Bypass, block sizes, latency, state, no allocation
 build/plugins/galena/tests/GalenaTests "[buses]"                  # mono -> mono, stereo -> stereo, no side chain
 build/plugins/galena/tests/GalenaTests "[identity]"               # below the knee at Off the input delayed by the latency, bit for bit, every layout, rate, filter and block size 1 … 4096
 build/plugins/galena/tests/GalenaTests "[clip]"                   # curves, antiderivatives, ADAA against exact references ("[adaa]"), pre-filters, the curve stage
 build/plugins/galena/tests/GalenaTests "[engine]"                 # rate cap, stage widths, D(M), the latency table, pads, every engine's delay and passband
 build/plugins/galena/tests/GalenaTests "[chain]"                  # the Ceiling (never past the one asked for), Auto Gain, Delta, switches, block sizes, bad input, mono
+build/plugins/galena/tests/GalenaTests "[input]"                  # Input: Auto Gain −Ceiling − Input dB, a clipped bus at its own peak, Input as the Ceiling over g, under automation, Delta, the feed's scale
+build/plugins/galena/tests/GalenaTests "[learn]"                  # Learn's peak: the raw input, the louder channel, reset, silence, NaN and inf
 build/plugins/galena/tests/GalenaTests "[feed]"                   # the scope and meter columns, the ring, the epoch
 build/plugins/galena/tests/GalenaTests "[state]"                  # session round trips, the oversampling state, the UI state, foreign, damaged and older state, restores off the message thread, saves on a host thread during edits
 build/plugins/galena/tests/GalenaTests "[presets]"                # Default only; user presets and A/B carry the oversampling state, not Delta or Bypass
@@ -152,7 +158,7 @@ each gate as a table with a PASS/FAIL line and the worst figure; the methods and
 row passes, 1 when one fails, 2 on a usage error.
 
 ```sh
-build/plugins/galena/tools/GalenaMeasure all --jobs 2             # every gate but perf, full grids (44.1, 48, 96 kHz; about 75 s)
+build/plugins/galena/tools/GalenaMeasure all --jobs 2             # every gate but perf, full grids (44.1, 48, 96 kHz; about 2 min)
 build/plugins/galena/tools/GalenaMeasure all --quick --jobs 2     # the grids CI runs
 build/plugins/galena/tools/GalenaMeasure aliasing --rate 44100 --filter linear --mode hard --factor 2
 build/plugins/galena/tools/GalenaMeasure clicks --all-rows --tsv clicks.tsv

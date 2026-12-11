@@ -3,6 +3,7 @@
 // L, DC-blocked in Warm, within −100 dB of L's peak. Below every knee the chain is that linear part
 // alone, and scaling by a power of two is exact through every stage, so L is the render of the
 // input scaled by 2⁻⁸ (under Smooth's knee after C5), scaled back by 2⁸. Delta exactly 0 below the knee.
+// Again with Input +7.5 dB and Auto Gain off, so the gain after the clip is Input's (PLAN.md Settled 108).
 
 #include "support/MeasureKit.h"
 #include "support/Rig.h"
@@ -31,22 +32,32 @@ namespace
         for (const auto factor : kit::factorsFor (o, rate))
         {
             auto s = at (mode, factor, filter, ceilingDb);
-            const auto output = rig.render (s, loud);
-            s.delta = true;
-            const auto removed = rig.render (s, loud);
-            s.delta = false;
-            const auto linear = rig.render (s, quiet);
-
-            auto worst = 0.0, peak = 0.0;
-            for (size_t ch = 0; ch < 2; ++ch)
-                for (int i = 0; i < n; ++i)
+            for (const auto withInput : { false, true })
+            {
+                auto t = s;
+                if (withInput)
                 {
-                    const auto l = (double) linear.out[ch][(size_t) i] / down;
-                    worst = std::max (worst, std::abs ((double) output.out[ch][(size_t) i] + removed.out[ch][(size_t) i] - l));
-                    peak = std::max (peak, std::abs (l));
+                    t.inputDb = 7.5;
+                    t.autoGain = false;
                 }
-            rows.push_back (kit::atMost ("delta", group, kit::format ("%s: Output + Delta - L", factorName (factor)), kit::db (worst / peak), -100.0, "dB re L's peak",
-                                         "uniform noise +-4c, Ceiling -6 dB, Auto Gain on"));
+                const auto output = rig.render (t, loud);
+                t.delta = true;
+                const auto removed = rig.render (t, loud);
+                t.delta = false;
+                const auto linear = rig.render (t, quiet);
+
+                auto worst = 0.0, peak = 0.0;
+                for (size_t ch = 0; ch < 2; ++ch)
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const auto l = (double) linear.out[ch][(size_t) i] / down;
+                        worst = std::max (worst, std::abs ((double) output.out[ch][(size_t) i] + removed.out[ch][(size_t) i] - l));
+                        peak = std::max (peak, std::abs (l));
+                    }
+                rows.push_back (kit::atMost ("delta", group, kit::format ("%s: Output + Delta - L%s", factorName (factor), withInput ? ", Input +7.5 dB" : ""),
+                                             kit::db (worst / peak), -100.0, "dB re L's peak",
+                                             withInput ? "uniform noise +-4c, Ceiling -6 dB, Input +7.5 dB, Auto Gain off" : "uniform noise +-4c, Ceiling -6 dB, Auto Gain on"));
+            }
 
             // Below every knee after the pre-filter: ±0.24c at Off, ±0.072c with oversampling.
             const auto level = factor == 0 ? 0.24 : 0.072;

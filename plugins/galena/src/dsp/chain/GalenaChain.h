@@ -20,6 +20,7 @@ namespace galena::dsp
 /** Plain-value snapshot of every control the chain reads, taken once per block. */
 struct ChainSettings
 {
+    float inputDb = 0.0f;
     float ceilingDb = 0.0f;
     Mode mode = Mode::soft;
     bool autoGain = true;
@@ -62,18 +63,50 @@ private:
 };
 
 /**
+    The Ceiling's and Input's glide (NOTES.md, Ceiling automation): a 20 ms multiplicative ramp, each
+    value held on its target's side, then a 1 ms moving average; settled, exactly the target.
+*/
+class Glide
+{
+public:
+    /** Not real-time safe: sizes the average's window. */
+    void prepare (double sampleRate);
+
+    void jumpTo (float value) noexcept;
+    void setTarget (float value) noexcept { ramp.setTargetValue (value); }
+    float next() noexcept;
+
+    /** The ramp's last value, before the average: the control as it glides. */
+    float current() const noexcept { return smoothed; }
+
+private:
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> ramp;
+    float smoothed = 1.0f;          // held on its target's side
+    std::vector<float> window;      // the ramp's last values, a ring
+    double sum = 0.0;
+    size_t at = 0;
+    int same = 0;                   // how many of the last values equal the newest
+};
+
+/**
     The Galena signal path (PLAN.md, Signal flow; src/dsp/clip/NOTES.md):
 
       in ─┬─ delay T ──────────────────────────────────────────────────────────────── Bypass dry
           └─ engine (pad, ↑OS, pre-filter, curve with ADAA, ↓OS) ─ DC block (Warm) ─ safety clip ─
-             Auto Gain ─ Output ─ Delta? ─ Bypass ─ latency fade ─ out
+             Auto Gain or Input ─ Output ─ Delta? ─ Bypass ─ latency fade ─ out
                 └─ L − y ─ Delta's ↓OS ─ DC block (Warm) ─ + safety residue ─┘
+
+    Input g and Ceiling c fold into one effective Ceiling c' = c / g on the raw input (clipping g·x
+    at c is g times clipping x at c / g; PLAN.md Settled 108): the curve and the safety clip use c',
+    and after them the gain is 1/c with Auto Gain on (−Ceiling − Input dB on the Input-scaled
+    signal) or g with it off.
 
     One pre-allocated engine per factor and filter, every one padded to the same delay T; Live and
     Render and a factor change crossfade between engines after the incoming one has warmed up
     unheard; a mode switch crossfades two curves on the same history; a Filter change fades out,
-    switches and fades in. The Ceiling is smoothed at the host rate and delayed with the audio: to
-    the curve by its engine's up path, to the safety clip, Auto Gain and Delta by T. Below every knee
+    switches and fades in. The Ceiling and Input are smoothed at the host rate and delayed with the
+    audio: c' to the curve by its engine's up path, c' to the safety clip and c and g to the gain
+    after it by T. Below every knee
     at Off (Hard, Soft, Smooth) the output is the input delayed by T, bit for bit.
 */
 class GalenaChain
@@ -93,7 +126,7 @@ public:
     /** What the host is told: constant per filter and rate (PLAN.md, Latency). Not real-time safe on its first call. */
     static int latencySamples (OversamplingFilter, double sampleRate);
 
-    /** Output's and the Ceiling's linear gain: exactly 1 at 0 dB, never 10^(0/20) computed. */
+    /** Input's, Output's and the Ceiling's linear gain: exactly 1 at 0 dB, never 10^(0/20) computed. */
     static float gainFor (float db) noexcept;
 
     const ChainStatus& status() const noexcept { return chainStatus; }
@@ -111,8 +144,14 @@ public:
     static constexpr double outputPoleMs = 3.0;         // each of Output's two poles: 99 % of a step in 19.9 ms
     static constexpr float maxInput = 1000.0f;          // +60 dBFS: larger samples and ±inf are taken as this, NaN as 0
 
-    /** The safety clip's Ceiling for a dB value: what the curve and the clip compare against. */
+    /** The Ceiling's linear value for a dB value, on the Input-scaled signal. */
     static float ceilingFor (float db) noexcept;
+
+    /** c' = c / g: the Ceiling on the raw input, what the curve and the safety clip compare against. */
+    static float effectiveCeilingFor (float ceilingDb, float inputDb) noexcept;
+
+    /** c / g, a float step down where the quotient's rounding would put g · c' over c (clip/NOTES.md, Input). */
+    static float quotientCeiling (float c, float g) noexcept;
 
 private:
     void decide (const ChainSettings&) noexcept;
@@ -150,20 +189,13 @@ private:
     bool deltaRunning = false;
     Crossfade deltaFade, autoGainFade, bypassFade;
     GainSmoother outputGain;
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> ceiling;
-    float smoothedCeiling = 1.0f;       // the smoother's last value, held on its target's side
-    std::vector<float> ceilingWindow;   // the smoother's last values, a ring
-    double ceilingSum = 0.0;
-    size_t ceilingAt = 0;
-    int ceilingSame = 0;                // how many of the last values equal the newest
-
-    float nextCeiling() noexcept;
+    Glide ceilingGlide, inputGlide;
 
     std::array<DcBlock, 2> blocker, deltaBlocker;
 
     // Histories: historyLength samples before the block, then the block.
     std::array<std::vector<float>, 2> input, dry;
-    std::vector<float> ceilings;
+    std::vector<float> ceilings, inputGains, clipCeilings;     // c, g and c' = c / g
 
     // Per block.
     clip::StageScratch scratch;

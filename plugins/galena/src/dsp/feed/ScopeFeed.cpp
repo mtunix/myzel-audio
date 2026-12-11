@@ -37,7 +37,7 @@ void ScopeFeed::prepare (double sampleRate, int numChannels) noexcept
 }
 
 void ScopeFeed::write (const float* const* input, const float* const* kept, const float* const* output, const float* ceiling,
-                       int numChannels, int n) noexcept
+                       const float* inputGain, int numChannels, int n) noexcept
 {
     numChannels = std::clamp (numChannels, 1, 2);
 
@@ -63,15 +63,18 @@ void ScopeFeed::write (const float* const* input, const float* const* kept, cons
             const auto* in = input[c] + start;
             const auto* k = kept[c] + start;
             const auto* out = output[c] + start;
+            const auto* g = inputGain + start;
 
             for (int i = 0; i < take; ++i)
             {
-                inHigh = std::max (inHigh, in[i]);
-                inLow = std::min (inLow, in[i]);
-                keptHigh = std::max (keptHigh, k[i]);
-                keptLow = std::min (keptLow, k[i]);
+                // Times exactly 1 at Input 0 dB: the raw samples bit for bit.
+                const auto x = in[i] * g[i], y = k[i] * g[i];
+                inHigh = std::max (inHigh, x);
+                inLow = std::min (inLow, x);
+                keptHigh = std::max (keptHigh, y);
+                keptLow = std::min (keptLow, y);
                 outPeak = std::max (outPeak, std::abs (out[i]));
-                keptSum += (double) k[i] * (double) k[i];
+                keptSum += (double) y * (double) y;
                 outSum += (double) out[i] * (double) out[i];
             }
 

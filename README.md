@@ -40,9 +40,10 @@ Cubase and Logic Pro (Galena not in a DAW yet).
 - **[Calcite Tap and Switch](plugins/calcite)**: a reference switch for the master bus. Keep a
   commercial track on the grid in your project, press one button and hear it alone, without your
   mastering chain, in place of your mix, matched in loudness. [Manual](plugins/calcite/docs/MANUAL.md)
-- **[Galena Clipper](plugins/galena)**: pull the Ceiling down and it shaves the peaks off at
-  exactly that level, in one of four modes, then turns the result back up by the same amount.
-  Oversampling set separately for playing and for rendering. [Manual](plugins/galena/docs/MANUAL.md)
+- **[Galena Clipper](plugins/galena)**: bring the loudest peak to 0 dBFS (Learn does it for you),
+  pull the Ceiling down and it shaves the peaks off at exactly that level, in one of four modes,
+  then puts the peaks back where they were, so the music gets denser. Oversampling set separately
+  for playing and for rendering. [Manual](plugins/galena/docs/MANUAL.md)
 
 Every plugin has a resizable window; all but Calcite also have presets, A/B and undo/redo, with
 factory presets in all but Galena.

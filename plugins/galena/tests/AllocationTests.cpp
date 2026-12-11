@@ -34,6 +34,8 @@ TEST_CASE ("Allocation: processBlock allocates nothing while every parameter is 
             // Parameter and state changes come from the host's and the message thread, outside the count.
             for (int k = 0; k < 3; ++k)
                 parameters[(int) (unit (rng) * (float) parameters.size()) % parameters.size()]->setValueNotifyingHost (unit (rng));
+            if (block % 13 == 0)
+                p.resetLearnPeak();
             if (block % 37 == 0)
             {
                 p.getOversampling().setLive (block % 6);

@@ -7,6 +7,9 @@
 namespace galena
 {
 
+static_assert (! (dsp::LearnPeak::limit < dsp::GalenaChain::maxInput) && ! (dsp::GalenaChain::maxInput < dsp::LearnPeak::limit),
+               "Learn reads ±inf as the chain takes it");
+
 namespace
 {
     /** A session saved before a parameter existed gives it its default, not whatever this instance had. */
@@ -82,6 +85,7 @@ dsp::ChainSettings GalenaProcessor::readSettings() const noexcept
     const auto on = [] (const std::atomic<float>* p) { return p->load() >= 0.5f; };
 
     dsp::ChainSettings s;
+    s.inputDb = params.input->load();
     s.ceilingDb = params.ceiling->load();
     s.mode = static_cast<Mode> (juce::jlimit (0, numModes - 1, juce::roundToInt (params.mode->load())));
     s.autoGain = on (params.autoGain);
@@ -98,6 +102,7 @@ void GalenaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     juce::ScopedNoDenormals noDenormals;
 
     const auto numChannels = std::min (buffer.getNumChannels(), getMainBusNumOutputChannels());
+    learn.measure (buffer.getArrayOfReadPointers(), numChannels, buffer.getNumSamples());
     chain.process (buffer.getArrayOfWritePointers(), numChannels, buffer.getNumSamples(), readSettings());
 }
 

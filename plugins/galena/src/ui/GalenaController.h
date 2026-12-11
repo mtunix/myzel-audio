@@ -53,8 +53,22 @@ public:
     juce::String latencyText() const;
     static juce::String latencyText (OversamplingFilter, double sampleRate);
 
-    /** Auto Gain's gain for the current Ceiling, "+6.0 dB": what it adds when on, would add when off. */
+    /** Auto Gain's gain for the current Input and Ceiling, "+6.0 dB", "−4.0 dB": what it adds when on, would add when off. */
     juce::String autoGainText() const;
+    static juce::String autoGainText (float ceilingDb, float inputDb);
+
+    /**
+        Learn (PLAN.md, Controls): while it listens, each frame sets Input so the raw input's peak since the press
+        sits at 0 dBFS. One host gesture on Input from start to stop, one undo step of its own when it stops;
+        anything else moving Input ends it, and so do undo, redo and the editor closing (src/ui/DESIGN.md, Controls).
+    */
+    void startLearn();
+    void stopLearn();
+    void toggleLearn() { learning ? stopLearn() : startLearn(); }
+    bool isLearning() const noexcept { return learning; }
+
+    /** The frame clock's: reads the processor's peak and writes Input. */
+    void tickLearn();
 
     // UI state (stored in the session; never undoable)
     float getScopeWindow() const;           // seconds
@@ -67,6 +81,9 @@ private:
     juce::ValueTree ui() const;
 
     GalenaProcessor& processor;
+
+    float learnValue = 0.0f;        // Input, normalised, as Learn last left it
+    bool learning = false, learnWrote = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GalenaController)
 };

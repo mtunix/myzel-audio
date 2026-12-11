@@ -2,20 +2,26 @@
 
 ## 0.1.0: the first release
 
-Galena is a clipper for making things louder: pull the Ceiling down and it shaves the peaks off at
-exactly that level, and Auto Gain turns the result back up by the same amount, so the peaks stay
-where they were and the music gets denser. How to use it: the [manual](MANUAL.md).
+Galena is a clipper for making things louder: bring the loudest peaks to 0 dBFS with Input (or let
+Learn set it), pull the Ceiling down and it shaves the peaks off at exactly that level, and Auto Gain
+takes Input and the Ceiling back off, so the peaks stay where they were and the music gets denser.
+How to use it: the [manual](MANUAL.md).
 
 ### What is in it
 
-- **The Ceiling is a guarantee:** no sample before Auto Gain and Output is ever above it, in any
-  mode, at any oversampling factor, with either filter. A safety clip at the session's rate takes off
-  what the oversampling filters ring past it. Sample peaks, not true peaks.
+- **The Ceiling is a guarantee:** no sample of the signal after Input, before Auto Gain and Output,
+  is ever above it, in any mode, at any oversampling factor, with either filter. A safety clip at
+  the session's rate takes off what the oversampling filters ring past it. Sample peaks, not true
+  peaks.
 - **Four modes**, each a fixed curve that lands exactly on the Ceiling: **Hard**, a plain hard clip;
   **Soft** (the default), rounding the top 6 dB; **Smooth**, rounding the top 12 dB; **Warm**, Soft
   above and Smooth below, for even harmonics too. Mode changes crossfade over 20 ms.
-- **Auto Gain**, peak-matched: it adds exactly as many dB as the Ceiling is below 0, so with Output at
-  0 dB the sample peaks stay at or under 0 dBFS. **Output** ±24 dB after it.
+- **Input** ±24 dB before the clip, and **Learn**: press it, play the loudest part, and Input is set
+  so that peak sits at 0 dBFS (one undo step; nothing moves afterwards, so a render sounds as the
+  playback did).
+- **Auto Gain**, peak-matched: exactly −Ceiling − Input dB after the clip, so the output's peaks land
+  where the input's were; with Output at 0 dB they stay at or under −Input dBFS. Off, Input is the
+  drive. **Output** ±24 dB after it.
 - **Delta:** hear only what the clip removes, at the main output's gain, Auto Gain included, so at a
   low Ceiling it is much louder than the output.
 - **Oversampling** from Off to 32×, separately for playing (**Live**, 4× by default) and for offline
@@ -23,9 +29,10 @@ where they were and the music gets denser. How to use it: the [manual](MANUAL.md
   capped at 1.6 MHz. **Filter:** Linear phase (94 samples of latency at 44.1 and 48 kHz) or Minimum
   phase (7 samples). The latency depends on the Filter only, so changing factors or rendering never
   moves anything in time.
-- **Idle is identity:** with oversampling Off, nothing over the knee and the Ceiling and Output at
-  0 dB, the output is the input, delayed by the latency, bit for bit (Hard, Soft and Smooth).
-- **The workbench window,** freely resizable from 720 × 420, in a dark and a light theme: a
+- **Idle is identity:** with oversampling Off, nothing over the knee, the Ceiling and Output at
+  0 dB and Auto Gain on (or Input at 0 dB), the output is the input, delayed by the latency, bit for
+  bit (Hard, Soft and Smooth).
+- **The workbench window,** freely resizable from 760 × 420, in a dark and a light theme: a
   scrolling scope with what the clip removes in colour and the Ceiling as two lines you drag, Clip and
   Out meters, the oversampling and the latency in the toolbar, and a help card on every control.
 - **Presets:** your own, A/B and undo; no factory presets (the list holds Default). A preset carries
@@ -47,13 +54,13 @@ for your system ([Installing](https://github.com/mtunix/myzel-audio#installing))
 Through the plugin as a host drives it, at 44.1, 48 and 96 kHz, both filters, every factor and mode:
 
 - zero samples over the Ceiling, on sine sweeps up to 24 dB over it, square waves, impulse trains,
-  full-scale noise, music excerpts and an automated Ceiling;
+  full-scale noise, music excerpts and an automated Ceiling and Input;
 - aliasing before the safety clip, Hard, the worst of 1–15 kHz tones 12 dB over the Ceiling at
   48 kHz: −35.5 dB at 2×, −80.3 dB at 4×, −110.9 dB at 16×;
 - with nothing over the knee, oversampled, the level within ±0.0072 dB to 20 kHz; at Off, bit for
   bit;
-- Auto Gain exactly −Ceiling dB within 0.000002 dB; every switch (Mode, factor, Filter, Auto Gain,
-  Delta, Bypass) at least 97 dB under the programme;
+- Auto Gain exactly −Ceiling − Input dB within 0.000003 dB; every switch (Mode, factor, Filter,
+  Auto Gain, Delta, Bypass) at least 97 dB under the programme, an Input sweep 89 dB;
 - CPU at 48 kHz stereo on an Intel i9-12900K, Linear phase, Warm: about 1.15 % of one core at 4×,
   3.2 % at 16×; Minimum phase about half that.
 
@@ -70,8 +77,10 @@ Through the plugin as a host drives it, at 44.1, 48 and 96 kHz, both filters, ev
 - **Not yet tried in a DAW**, and not yet through a listening pass on real material: the modes and
   defaults follow from the design and the measurements. Windows and macOS are untested by hand.
 - **Delta is loud at a low Ceiling:** it carries Auto Gain and is not clipped, so with peaks at
-  0 dBFS it passes 0 dBFS below a Ceiling of about −6 dB (+9.5 dBFS at −12 dB). The session saves
-  it, as it saves Bypass.
+  0 dBFS after Input it passes the input's own peak below a Ceiling of about −6 dB (9.5 dB over it
+  at −12 dB). The session saves it, as it saves Bypass.
+- **Auto Gain does not measure:** it undoes Input and the Ceiling, so on a bus whose peaks stay under
+  the Ceiling after Input it adds gain without clipping. Learn sets Input from the bus's peak.
 - Many hosts take up a change of latency (the Filter) only at the next transport stop.
 - **clap-validator** gives one warning, not a fault in Galena: a state of random bytes counts as
   loaded, because the CLAP wrapper cannot report that Galena ignored it.

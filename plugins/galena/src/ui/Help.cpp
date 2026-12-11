@@ -15,9 +15,11 @@ namespace
 
         // One sentence each: what the control does to the sound, then which way to turn it (src/ui/DESIGN.md, Parts: the help card).
         static const std::map<juce::String, HelpText> all {
+            { input,         { "Input", "The level into the clip: turn it up to push more into the Ceiling, and Auto Gain takes it back off afterwards." } },
+            { "learn",       { "Learn", juce::String (juce::CharPointer_UTF8 ("Play the loudest part: Input is set so its peak sits at 0\xc2\xa0" "dBFS; click again to stop, then adjust Input by hand.")) } },
             { ceiling,       { "Ceiling", "The level the peaks are clipped at; pull it down to shave more off, and Auto Gain turns the result back up." } },
             { mode,          { "Mode", "How the corner is turned: Hard clips flat, Soft rounds the top 6 dB, Smooth the top 12 dB, Warm is Soft above and Smooth below." } },
-            { autoGain,      { "Auto Gain", "Turns the clipped signal up by as much as the Ceiling went down, so the peaks stay where they were." } },
+            { autoGain,      { "Auto Gain", "Undoes Input and the Ceiling after the clip, so the peaks land where the input's were, only denser." } },
             { output,        { "Output", "The level after Auto Gain, to match the bypassed signal or trim the result." } },
             { delta,         { "Delta", "Hear only what the clip removes, at the output's gain; click again to go back." } },
             { bypass,        { "Bypass", "Compare with the unprocessed signal, kept in time." } },
@@ -28,7 +30,7 @@ namespace
             { "osRender",    { "Render", "Oversampling when the host renders offline, where time does not matter; shown as the factor in effect." } },
             { "osFilter",    { "Filter", "Linear phase keeps the timing exact at about 2 ms of latency; Minimum phase has almost none but shifts the phase." } },
             { "latency",     { "Latency", "The delay Galena adds, which the host makes up for; the Filter sets it." } },
-            { "scope",       { "Scope", "The input scrolling right to left, what the clip removes in colour; the dashed lines are the Ceiling." } },
+            { "scope",       { "Scope", "The signal after Input scrolling right to left, what the clip removes in colour; the dashed lines are the Ceiling." } },
             { "meterClip",   { "Clip", "How much the clip takes off the peaks now; the figure is the most since you clicked." } },
             { "meterOut",    { "Out", "Output level, left and right; the figure is the highest peak since you clicked." } },
         };

@@ -25,7 +25,7 @@ namespace ui
 /**
     Galena's editor: the workbench, layout A "Scope" (src/ui/DESIGN.md). The kit's header; the toolbar over the scope
     and the meters; the control bar. No status line: help comes as a card beside the control (PLAN.md, Settled 84).
-    A free layout computed from the window's real size, from 720 × 420 with no fixed aspect; the window size and the
+    A free layout computed from the window's real size, from 760 × 420 with no fixed aspect; the window size and the
     theme are the user's settings (UserSettings), never the session's.
 */
 class GalenaEditor final : public juce::AudioProcessorEditor,
@@ -50,7 +50,7 @@ public:
 
     const Layout& getLayout() const noexcept { return layout; }
 
-    static constexpr int minWidth = 720, minHeight = 420, maxWidth = 3840, maxHeight = 2400;
+    static constexpr int minWidth = 760, minHeight = 420, maxWidth = 3840, maxHeight = 2400;
     static constexpr int defaultWidth = 920, defaultHeight = 560;
     static constexpr int compactHeight = 480;       // lower: the header and the bar tighten, the discs shrink
 
@@ -101,6 +101,9 @@ public:
     void hideHelp (const juce::Component*, bool fromFocus) override;
 
 private:
+    void undoEdit();
+    void redoEdit();
+
     void uiChanged() override;
     void valueTreeRedirected (juce::ValueTree&) override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;

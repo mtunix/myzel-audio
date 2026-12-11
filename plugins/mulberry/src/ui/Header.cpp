@@ -23,6 +23,7 @@ myzel::ui::HeaderConfig headerConfig (MulberryProcessor&)
     c.mixLockOffTooltip = tips::mixLockOff();
     c.mixLockOnTooltip = tips::mixLockOn();
     c.hasViews = true;
+    c.startWet = true;
     return c;
 }
 

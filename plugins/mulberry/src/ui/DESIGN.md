@@ -288,7 +288,10 @@ nothing measurable to it, with the reduction moving every frame or not.
 
 ## UI state keys
 
-Shared keys (`common/plugin/UiState.h`: scale, view) plus `advancedOpen` (`UiState.h`). Frozen.
+Shared keys (`common/plugin/UiState.h`: scale, view, preset name, A/B, mix lock) plus `advancedOpen`
+(`UiState.h`). Frozen. Not UI state, the user's in `Mulberry.settings`
+(`common/plugin/SettingsFile.h`): `defaultView` and `startWet` (⚙ › Start Wet: On return tracks,
+Always, Never; whether a new instance starts Wet with the mix lock on, `common/DESIGN.md`, *Start Wet*).
 
 ## Snapshot tool
 

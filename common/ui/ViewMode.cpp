@@ -1,25 +1,13 @@
 #include "common/ui/ViewMode.h"
 
+#include "common/plugin/SettingsFile.h"
+
 namespace myzel::ui
 {
 
 namespace
 {
     const juce::String defaultViewKey { "defaultView" };
-
-    juce::File& settingsOverride()
-    {
-        static juce::File file;
-        return file;
-    }
-
-    juce::PropertiesFile::Options settingsOptions()
-    {
-        juce::PropertiesFile::Options o;
-        o.storageFormat = juce::PropertiesFile::storeAsXML;
-        o.millisecondsBeforeSaving = -1;     // saved explicitly
-        return o;
-    }
 }
 
 juce::String toString (ViewMode mode)
@@ -42,18 +30,12 @@ namespace viewPreference
 {
     juce::File getSettingsFile (const juce::String& pluginName)
     {
-        if (settingsOverride() != juce::File())
-            return settingsOverride();
-
-        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-            .getChildFile ("Myzel Audio")
-            .getChildFile (pluginName)
-            .getChildFile (pluginName + ".settings");
+        return plugin::settingsFile::get (pluginName);
     }
 
     void setSettingsFileOverride (const juce::File& file)
     {
-        settingsOverride() = file;
+        plugin::settingsFile::setOverride (file);
     }
 
     ViewMode getDefault (const juce::String& pluginName)
@@ -63,7 +45,7 @@ namespace viewPreference
         if (! file.existsAsFile())
             return ViewMode::panel;
 
-        juce::PropertiesFile props (file, settingsOptions());
+        juce::PropertiesFile props (file, plugin::settingsFile::options());
         return viewModeFromString (props.getValue (defaultViewKey), ViewMode::panel);
     }
 
@@ -72,7 +54,7 @@ namespace viewPreference
         const auto file = getSettingsFile (pluginName);
         file.getParentDirectory().createDirectory();
 
-        juce::PropertiesFile props (file, settingsOptions());
+        juce::PropertiesFile props (file, plugin::settingsFile::options());
 
         if (props.getValue (defaultViewKey) == toString (mode))
             return;

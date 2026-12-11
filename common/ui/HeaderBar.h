@@ -24,6 +24,7 @@ struct HeaderConfig
     juce::String mixLockLabel = "Lock Mix";
     Tip mixLockOffTooltip, mixLockOnTooltip;   // on the padlock after Mix, per state
     bool hasViews = false;              // show the PANEL | STUDIO switch
+    bool startWet = false;              // ⚙ › Start Wet, for the send effects (common/plugin/StartWet.h)
 
     /** Adds the plugin's own entries at the top of the settings menu. Each item carries its own
         action and an ID from firstPluginItemId up (JUCE only runs actions of items with an ID). */
@@ -34,7 +35,7 @@ struct HeaderConfig
 /**
     The header rail: name, preset browser (with SAVE while there are unsaved changes), bypass,
     A/B compare, undo/redo, the view switch (PANEL | STUDIO, plugins with two views) and the
-    settings menu (the plugin's own settings, mix lock, window size).
+    settings menu (the plugin's own settings, mix lock, Start Wet, window size).
 
     The editor owns one header and shows it over both views: nothing moves when the view
     changes, so Bypass and A/B stay where the hand expects them. View-specific keys (the panel's
@@ -56,6 +57,7 @@ public:
     juce::PopupMenu settingsMenu() const;
     void performSettingsItem (int itemId);
     static constexpr int mixLockItemId = 10006;
+    static constexpr int startWetItemId = 10010;   // + plugin::StartWetMode
 
     // Test hooks.
     HeaderButton& getBypassButton() noexcept { return bypassButton; }

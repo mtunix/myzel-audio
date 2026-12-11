@@ -293,6 +293,10 @@ panel it hangs from just above the MIX legend (where the Mix knob stops taking t
 DUCK's key (which takes the mouse 4 px around its face); in the studio it is the empty stretch of
 Mix's name line and the gap above the row (`common/DESIGN.md`).
 
+⚙ › **Start Wet** (after the lock; On return tracks, Always, Never) decides whether a new instance
+starts Wet with the lock on (`common/DESIGN.md`, *Start Wet*). It is the user's choice, in
+`Cerulean.settings`, not UI state.
+
 ## Scaling
 
 The editor holds the shown view (`MainPanel` or `StudioPanel`) at the base size, with its header,
@@ -327,7 +331,8 @@ offers 75–200 % in 25 % steps. The scale is stored in `getUiState()` and resto
   undoable. "A→B" copies the live sound to the other slot.
 
 UI state keys (`UiState.h`, never rename): `scale`, `advancedOpen`, `presetName`,
-`presetIsUser`, `abActive`, and the `SlotA` / `SlotB` children.
+`presetIsUser`, `abActive`, `mixLock`, `view`, and the `SlotA` / `SlotB` children. Not UI state, the
+user's in `Cerulean.settings` (`common/plugin/SettingsFile.h`): `defaultView` and `startWet`.
 
 ## Files
 

@@ -550,6 +550,17 @@ void checkAttachments (HaliteProcessor& p, HaliteEditor& editor)
         pump (20);
         frames (editor, 1);
         check (listenIs (Listen::essTrigger) && essSolo.isLit(), "Return on a solo in keyboard focus toggles it");
+        static_cast<juce::Component&> (essSolo).keyStateChanged (false);
+        static_cast<juce::Component&> (essSolo).keyPressed (juce::KeyPress (juce::KeyPress::spaceKey));
+        pump (20);
+        frames (editor, 1);
+        check (listenIs (Listen::output) && ! essSolo.isLit(), "Space toggles it too");
+        static_cast<juce::Component&> (essSolo).keyStateChanged (false);
+        static_cast<juce::Component&> (essSolo).keyPressed (juce::KeyPress (juce::KeyPress::spaceKey));
+        pump (20);
+        frames (editor, 1);
+        static_cast<juce::Component&> (essSolo).keyStateChanged (false);
+        check (listenIs (Listen::essTrigger) && essSolo.isLit(), "and back");
         if (const auto handler = static_cast<juce::Component&> (harshSolo).createAccessibilityHandler())
         {
             check (handler->getRole() == juce::AccessibilityRole::toggleButton && handler->getTitle() == "Harsh solo"

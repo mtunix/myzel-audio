@@ -800,6 +800,40 @@ void checkControls (GalenaProcessor& p, GalenaEditor& editor)
     frames (editor, 1);
     check (bar.getAutoGain().isLit(), "and undo lights it again");
 
+    // The buttons' keyboard (common/DESIGN.md, Workbench, Controls): Space and Return click once per press, a held
+    // key's repeats change nothing.
+    auto& delta = bar.getDelta();
+    for (const auto code : { juce::KeyPress::spaceKey, juce::KeyPress::returnKey })
+    {
+        const auto taken = delta.keyPressed (juce::KeyPress (code));
+        delta.keyPressed (juce::KeyPress (code));
+        pump (20);
+        const auto latched = valueOf (p, params::delta) > 0.5f;
+        delta.keyStateChanged (false);
+        delta.keyPressed (juce::KeyPress (code));
+        pump (20);
+        delta.keyStateChanged (false);
+        check (taken && latched && valueOf (p, params::delta) < 0.5f,
+               code == juce::KeyPress::spaceKey ? "Space latches Delta once while held, and releases it"
+                                                : "Return latches Delta once while held, and releases it");
+    }
+    delta.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey));
+    pump (150);
+    delta.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey));
+    pump (20);
+    delta.keyStateChanged (false);
+    check (valueOf (p, params::delta) < 0.5f, "a release the button never saw (a menu took it) still ends the press");
+    auto& autoGainButton = bar.getAutoGain();
+    const auto spaceTaken = autoGainButton.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey));
+    autoGainButton.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey));
+    pump (20);
+    autoGainButton.keyStateChanged (false);
+    frames (editor, 1);
+    check (spaceTaken && valueOf (p, params::autoGain) < 0.5f && ! autoGainButton.isLit(), "a held Space switches Auto Gain off once");
+    undo.undo();
+    frames (editor, 1);
+    check (autoGainButton.isLit(), "and one undo lights it again");
+
     // The knob's keyboard: an arrow is half a dB, Shift a fifth.
     auto& knob = bar.getCeiling();
     knob.keyPressed (juce::KeyPress (juce::KeyPress::downKey));

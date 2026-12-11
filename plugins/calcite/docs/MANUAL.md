@@ -98,9 +98,9 @@ From the top:
   pointer. At its right end, **Placement**: *Master bus* or *Any track +20 ms*, a click to change it
   (*Switch on another track*).
 
-**Space** toggles Listen while Switch's window has keyboard focus (click a panel first); holding it
-toggles once. To switch from anywhere, map the **Listen** parameter to a key or a controller button
-in your host.
+**Space** toggles Listen while Switch's window has keyboard focus (click a panel first), even with a
+button in focus (Return clicks that); holding it toggles once. To switch from anywhere, map the
+**Listen** parameter to a key or a controller button in your host.
 
 The window resizes freely from 420 × 240 to 1260 × 720; ⚙ › Window size has three presets. Tap's
 from 320 × 140 to 960 × 420. Both remember their size; the theme (Dark, Light or System) is shared

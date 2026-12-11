@@ -215,8 +215,8 @@ private:
     float labelWidth = 40.0f, boxWidth = 64.0f;
 };
 
-/** A button that reports its help and draws the workbench's focus ring. */
-class HelpedButton : public juce::Button
+/** A button that reports its help and draws the workbench's focus ring; Space or Return clicks it, once per press. */
+class HelpedButton : public juce::Button, private juce::Timer
 {
 public:
     explicit HelpedButton (const juce::String& name);
@@ -224,16 +224,27 @@ public:
     void setHelp (HelpText h) { help = std::move (h); setDescription (help.text); }
     const HelpText& getHelp() const noexcept { return help; }
 
+    /** Off, Space goes on to the parent (Calcite's Switch keeps it for Listen); Return still clicks. */
+    void setTakesSpace (bool shouldTake) noexcept { takesSpace = shouldTake; }
+
     virtual void update() {}
 
     void mouseEnter (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void focusGained (FocusChangeType) override;
     void focusLost (FocusChangeType) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    bool keyStateChanged (bool keyDown) override;
 
 protected:
     juce::SharedResourcePointer<Fonts> fonts;
     HelpText help;
+
+private:
+    void timerCallback() override;
+    void releaseKey();
+
+    bool takesSpace = true, keyHeld = false;
 };
 
 /**

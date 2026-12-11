@@ -12,15 +12,15 @@ using dsp::clip::shapeOf;
 AdaaErrors adaa1Errors (Mode m, int trials)
 {
     const auto s = shapeOf (m);
-    std::mt19937 rng (11u);
-    std::uniform_real_distribution<double> wide (-3.0, 3.0);
+    myzel::testing::PortableRandom rng (11u);
+    const auto wide = [&rng] { return rng.uniform (-3.0, 3.0); };
     NearBoundary near (s, 12u);
 
     Real worstUniform = 0, worstNear = 0, worstEdge = 0;
     auto largest = 0.0;
     for (int k = 0; k < trials; ++k)
     {
-        const auto a = wide (rng), b = wide (rng);
+        const auto a = wide(), b = wide();
         worstUniform = std::max (worstUniform, std::abs (dsp::clip::adaa1 (s, a, b) - adaa1Ref (s, a, b)));
 
         const auto p = near.point();
@@ -42,15 +42,15 @@ AdaaErrors adaa1Errors (Mode m, int trials)
 AdaaErrors adaa2Errors (Mode m, int trials)
 {
     const auto s = shapeOf (m);
-    std::mt19937 rng (21u);
-    std::uniform_real_distribution<double> wide (-3.0, 3.0);
+    myzel::testing::PortableRandom rng (21u);
+    const auto wide = [&rng] { return rng.uniform (-3.0, 3.0); };
     NearBoundary near (s, 22u);
 
     Real worstUniform = 0, worstNear = 0, worstFallback = 0, worstEdge = 0;
     auto largest = 0.0;
     for (int k = 0; k < trials; ++k)
     {
-        const auto a = wide (rng), b = wide (rng), d = wide (rng);
+        const auto a = wide(), b = wide(), d = wide();
         worstUniform = std::max (worstUniform, std::abs (dsp::clip::adaa2 (s, a, b, d) - adaa2Ref (s, a, b, d)));
 
         const auto p = near.point();
@@ -63,7 +63,7 @@ AdaaErrors adaa2Errors (Mode m, int trials)
         const auto f = near.point();
         const auto fb = f + near.offset();
         const auto sign = near.offset() < 0.0 ? -1.0 : 1.0;
-        const auto fd = f + sign * 1.0e-12 * std::uniform_real_distribution<double> (0.0, 1.0e5) (rng);
+        const auto fd = f + sign * 1.0e-12 * rng.uniform (0.0, 1.0e5);
         worstFallback = std::max (worstFallback, std::abs (dsp::clip::adaa2 (s, f, fb, fd) - adaa2Ref (s, f, fb, fd)));
 
         // Every spacing either side of ε2 = 10⁻⁵, where the quotients and the fallback are worst conditioned.

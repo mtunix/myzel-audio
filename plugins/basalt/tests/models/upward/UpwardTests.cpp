@@ -379,7 +379,7 @@ TEST_CASE ("Upward: the attack means the knob", "[upward][ballistics]")
     std::printf ("Upward attack, worst |measured/knob - 1| from 3 ms %.2f %%, worst |measured/specified - 1| %.4f %%\n", 100.0 * worstKnob,
                  100.0 * worstSpec);
 
-    SECTION ("A small step waits for the detector: 6 dB from T − 6 to T at Attack 0.5 ms")
+    SECTION ("A small step waits for the detector: 6 dB from T - 6 to T at Attack 0.5 ms")
     {
         // NOTES.md, Detector: M0 read 6.8 ms (τ_RMS 10 ms); the target only reaches 0 as the RMS
         // settles on T, so the detector, not Attack, sets this time.
@@ -485,7 +485,7 @@ TEST_CASE ("Upward: Auto slows the lift-in after time above Threshold", "[upward
         REQUIRE (withinTimeGate (measured, 0.150, rate));
     }
 
-    SECTION ("The slowest is 5 × Release")
+    SECTION ("The slowest is 5 x Release")
     {
         const auto measured = liftIn (60.0, true, nullptr, 4096);
         std::printf ("Upward Auto, after 60 s above T: %.1f ms per 10 dB (5 x Release = 750 ms; h decays during the lift-in)\n", measured * 1000.0);
@@ -668,7 +668,7 @@ namespace
 
 TEST_CASE ("Upward: Floor fades the lift without a step", "[upward][floor]")
 {
-    SECTION ("A level sweeping 1 dB/s through F … F + 12: the gain's slope stays continuous")
+    SECTION ("A level sweeping 1 dB/s through F ... F + 12: the gain's slope stays continuous")
     {
         // NOTES.md, Gates, Floor. Up and down through the fade at 20:1 (the steepest fade), the
         // reduction's second difference stays at the scale of the curve's own curvature: no step
@@ -704,7 +704,7 @@ TEST_CASE ("Upward: Floor fades the lift without a step", "[upward][floor]")
         }
     }
 
-    SECTION ("Floor −90 <-> −30 at 10 dB of lift")
+    SECTION ("Floor -90 <-> -30 at 10 dB of lift")
     {
         // NOTES.md, Gates, Clicks: Floor glides over 20 ms (Settled 67), the lift goes away on
         // Attack and comes back at the Release rate; no step artefact above −60 dB on the probe.

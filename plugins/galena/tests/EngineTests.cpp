@@ -99,7 +99,7 @@ TEST_CASE ("Engines: Linear's half-band taps meet their stop bands", "[engine]")
             const auto f = 0.5 * i / 8000.0;
             std::complex<double> sum;
             for (size_t n = 0; n < h.size(); ++n)
-                sum += std::polar (h[n], -2.0 * std::numbers::pi * f * (double) n);
+                sum += h[n] * std::polar (1.0, -2.0 * std::numbers::pi * f * (double) n);   // libc++: no negative magnitude
             const auto db = 20.0 * std::log10 (std::abs (sum));
             if (f >= 0.25 + tw / 2.0)
                 worstStop = std::max (worstStop, db);
@@ -242,7 +242,7 @@ TEST_CASE ("Engines: the resamplers' passband and rejection", "[engine]")
                 std::complex<double> sum;
                 const auto w = 2.0 * std::numbers::pi * f / 44100.0;
                 for (size_t n = 0; n < h.size(); ++n)
-                    sum += std::polar (h[n], -w * (double) n);
+                    sum += h[n] * std::polar (1.0, -w * (double) n);   // libc++: no negative magnitude
                 worst = std::max (worst, std::abs (20.0 * std::log10 (std::abs (sum))));
             }
             INFO ((filter == linearPhase ? "Linear" : "Minimum") << ", factor index " << i << ": " << worst << " dB");

@@ -201,7 +201,7 @@ TEST_CASE ("Chain: the Ceiling holds before Auto Gain and Output, every mode, fa
             }
 }
 
-TEST_CASE ("Chain: Auto Gain is exactly −Ceiling dB and keeps the peak under automation", "[chain][ceiling]")
+TEST_CASE ("Chain: Auto Gain is exactly -Ceiling dB and keeps the peak under automation", "[chain][ceiling]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
     constexpr double rate = 48000.0;
@@ -278,7 +278,7 @@ TEST_CASE ("Chain: a Ceiling moving up never passes the user's Ceiling", "[chain
     }
 }
 
-TEST_CASE ("Chain: Delta plus the output is the linear part, within −100 dB", "[chain][delta]")
+TEST_CASE ("Chain: Delta plus the output is the linear part, within -100 dB", "[chain][delta]")
 {
     // PLAN.md, Gates, Delta: from reset, both at the same gain; the reference is the chain's own
     // linear response (the input 2⁻¹⁰ as loud, below every knee, scaled back: exact in float).
@@ -546,7 +546,7 @@ TEST_CASE ("Chain: mono runs as stereo's first channel", "[chain]")
 // Input (PLAN.md, Settled 108): Input g and Ceiling c fold into c' = c / g on the raw input; after the
 // clip the gain is 1/c with Auto Gain on (−Ceiling − Input dB on the Input-scaled signal), g with it off.
 
-TEST_CASE ("Chain: Auto Gain is −Ceiling − Input dB on the Input-scaled signal, Input alone with it off", "[chain][input]")
+TEST_CASE ("Chain: Auto Gain is -Ceiling - Input dB on the Input-scaled signal, Input alone with it off", "[chain][input]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
     constexpr double rate = 48000.0;
@@ -624,7 +624,7 @@ TEST_CASE ("Chain: with Auto Gain on, a clipped bus comes out at its own peak (t
             }
 }
 
-TEST_CASE ("Chain: g · c' never passes c, and c' is c / g to one float step", "[chain][input]")
+TEST_CASE ("Chain: g times c' never passes c, and c' is c / g to one float step", "[chain][input]")
 {
     using dsp::GalenaChain;
     auto over = 0, stepped = 0, far = 0;

@@ -113,7 +113,7 @@ namespace
     }
 }
 
-TEST_CASE ("Loudness: after 30 s the reference plays within 0.5 LU of the mix, and the gain stays in −24 … +6 dB", "[loudness][match][gates]")
+TEST_CASE ("Loudness: after 30 s the reference plays within 0.5 LU of the mix, and the gain stays in -24 ... +6 dB", "[loudness][match][gates]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
 

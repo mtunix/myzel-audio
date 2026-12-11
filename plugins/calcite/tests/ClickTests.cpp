@@ -45,7 +45,7 @@ namespace
     }
 }
 
-TEST_CASE ("Clicks: Listen, Reference, Match, Trim and Bypass switch without a step above −60 dB", "[clicks][gates]")
+TEST_CASE ("Clicks: Listen, Reference, Match, Trim and Bypass switch without a step above -60 dB", "[clicks][gates]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
     Pair pair (Set::stereo(), Set::stereo(), rate, 256);
@@ -127,7 +127,7 @@ TEST_CASE ("Clicks: the first match reading arrives while the reference plays", 
     CHECK (pair.sw.getReadouts().matchDb.load() < -10.0f);
 }
 
-TEST_CASE ("Clicks: a change of Placement dips and comes back without a step above −60 dB, on Mix and on Reference", "[clicks][gates][placement]")
+TEST_CASE ("Clicks: a change of Placement dips and comes back without a step above -60 dB, on Mix and on Reference", "[clicks][gates][placement]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
     Pair pair (Set::stereo(), Set::stereo(), rate, 256);

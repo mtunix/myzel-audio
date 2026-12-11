@@ -372,7 +372,7 @@ TEST_CASE ("Release: decay in dB per second held, and the -96 dB floor", "[relea
     REQUIRE (startsOfGroup (rig.log, 1).size() == 1);
     CHECK_THAT (rig.voice (startsOfGroup (rig.log, 1)[0].slot).left, WithinRel (std::pow (10.0, -10.0 / 20.0), 1.0e-5));
 
-    SECTION ("at or below −96 dB no voice starts")
+    SECTION ("at or below -96 dB no voice starts")
     {
         i.groups[1].rules.releaseDecay = 96.0f;
         Rig floor;

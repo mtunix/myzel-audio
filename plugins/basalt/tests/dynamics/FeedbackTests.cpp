@@ -157,14 +157,14 @@ TEST_CASE ("Feedback: Range sits on the state, so it caps without slowing the at
     FeedbackHarness h;
     constexpr double t = -30.0;
 
-    SECTION ("∞ (the cap), 30 dB over, Range 10: 10 dB")
+    SECTION ("inf (the cap), 30 dB over, Range 10: 10 dB")
     {
         const auto p = params (t, 0.0, 0.0, 10.0, 5.0, 150.0);
         const auto r = h.run (p, carrier (amplitudeFor (t + 30.0), samplesFor (0.5, rate)))[0];
         REQUIRE_THAT (r.back(), WithinAbs (10.0, 0.05));
     }
 
-    SECTION ("A demand beyond Range 40 still attacks at the knob (NOTES.md: 1.000 × with the state clamped)")
+    SECTION ("A demand beyond Range 40 still attacks at the knob (NOTES.md: 1.000 x with the state clamped)")
     {
         for (const auto& [ratio, over] : { std::pair { 20.0, 12.0 }, std::pair { 50.0, 12.0 }, std::pair { 50.0, 30.0 } })
         {

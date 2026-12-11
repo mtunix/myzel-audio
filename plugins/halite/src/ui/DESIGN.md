@@ -177,7 +177,7 @@ Dark, so the part still to come takes `text`). Two controls are Halite's own:
 | Control | Looks | Mouse | Keyboard |
 |---|---|---|---|
 | **Band pill** (`BandPill`) | fully round, `raised`, a hollow dot in the band's ink; selected: `selectedTint`, a 1 px border, SemiBold text and a filled dot in the band's ink (*Settled* 153); from the left: dot, name, Harsh's switch, the solo in the pill's round end. Two sizes: the bar's (30 px, 12 px edge, 7 px dot, name at 11.5) and the spectrum's chip (22 px, 8 px edge, 6 px dot, name at 10.5) | click selects the band | Space / Return |
-| **Solo** (`SoloButton`, the "S" in each band pill and chip) | a 16 px disc centred in the pill's round end (a 22 × 22 px hit area): off, a `track` well with a `line` rim (`zeroLine` under the pointer) and "S" in `secondary` (`text` under the pointer), SemiBold 10; lit, the band's ink with the "S" in `surface`. Dimmed while its band is off (Harsh's), a step quieter: off, a `lineSoft` rim and "S" in `faint` (`line` and `secondary` under the pointer); lit, the well with a rim and "S" in the band's ink | click sets Listen to the band's trigger, or back to Output when it already is; it lights whenever Listen is that trigger (the menu, automation); it never selects the band | Return; an accessible toggle (press and toggle click it) |
+| **Solo** (`SoloButton`, the "S" in each band pill and chip) | a 16 px disc centred in the pill's round end (a 22 × 22 px hit area): off, a `track` well with a `line` rim (`zeroLine` under the pointer) and "S" in `secondary` (`text` under the pointer), SemiBold 10; lit, the band's ink with the "S" in `surface`. Dimmed while its band is off (Harsh's), a step quieter: off, a `lineSoft` rim and "S" in `faint` (`line` and `secondary` under the pointer); lit, the well with a rim and "S" in the band's ink | click sets Listen to the band's trigger, or back to Output when it already is; it lights whenever Listen is that trigger (the menu, automation); it never selects the band | Space / Return; an accessible toggle (press and toggle click it) |
 
 Both are in the kit's `Widgets` with the rest; their look is written here, where they are used.
 
@@ -610,7 +610,7 @@ parts tile the window without overlap, the spectrum and main-view minimums, the 
 control inside its part with none overlapping, the preset field clear of its neighbours); every one of
 the 25 parameters attached, each value control moving its parameters by its drag in one gesture and one
 undo step; segments, pills, the switch, Bypass and Listen (not undoable); the solos (each to its trigger and back, one
-lit at a time, lit by the menu and by automation, Harsh's dimmed while Harsh is off, Return and the accessible press,
+lit at a time, lit by the menu and by automation, Harsh's dimmed while Harsh is off, Return, Space and the accessible press,
 named and in Tab order after their pill); the spectrum's chips (following the selection, Harsh's switch and dimmed
 solo; their solo, switch and click driving Listen, `harshOn` (one undo step) and the band with the bar following;
 apart and inside the plot for four close band placements; in Tab order after the toolbar); every knob's label and every pill's contents fitting; wheel, Shift, double-click,

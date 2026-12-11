@@ -147,10 +147,11 @@ what's clipped").
 | Delete or Backspace | Reset to default |
 | Page Up / Down, Home / End | Ten steps, minimum, maximum |
 
-**Mode** takes Left and Right; **Learn**, **Auto Gain**, **Delta** and **Bypass** take Return. A drag,
-or a burst of wheel or arrow steps, is one undo step. **Ctrl/Cmd + Z** undoes, **Ctrl/Cmd + Shift + Z**
-(or Ctrl + Y) redoes; Escape closes a dialog, then the help card. **Tab** moves through every control:
-the header, the toolbar, then the control bar from Input to Delta. **⚙ › Help** sums this up.
+**Mode** takes Left and Right (Space or Return chooses the focused segment); **Learn**, **Auto Gain**,
+**Delta** and **Bypass** take Space or Return. A drag, or a burst of wheel or arrow steps, is one undo
+step. **Ctrl/Cmd + Z** undoes, **Ctrl/Cmd + Shift + Z** (or Ctrl + Y) redoes; Escape closes a dialog,
+then the help card. **Tab** moves through every control: the header, the toolbar, then the control bar
+from Input to Delta. **⚙ › Help** sums this up.
 
 **Help:** rest the pointer or the keyboard focus on anything for a moment and a card beside it says
 what it does.

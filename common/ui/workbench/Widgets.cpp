@@ -8,6 +8,11 @@ namespace myzel::workbench
 namespace
 {
     constexpr float fieldCorner = 5.0f, segmentCorner = 4.0f;
+
+    bool clickKeyDown()
+    {
+        return juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::spaceKey) || juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::returnKey);
+    }
 }
 
 void reportHelp (juce::Component& source, const HelpText& help, bool shown, bool fromFocus)
@@ -584,9 +589,46 @@ void HelpedButton::focusGained (FocusChangeType cause)
 
 void HelpedButton::focusLost (FocusChangeType cause)
 {
+    releaseKey();
     juce::Button::focusLost (cause);
     reportHelp (*this, help, false, true);
     repaint();
+}
+
+bool HelpedButton::keyPressed (const juce::KeyPress& key)
+{
+    const auto clicks = key.isKeyCode (juce::KeyPress::returnKey) || (takesSpace && key.isKeyCode (juce::KeyPress::spaceKey));
+    if (! clicks || ! isEnabled())
+        return false;
+
+    // A held key repeats: one click per press, so a toggle does not flutter or fill the undo history.
+    if (! keyHeld)
+    {
+        triggerClick();
+        keyHeld = true;
+        // A menu the click opens takes the key's release; polling the key notices it all the same.
+        startTimer (50);
+    }
+    return true;
+}
+
+bool HelpedButton::keyStateChanged (bool keyDown)
+{
+    if (! keyDown || ! clickKeyDown())
+        releaseKey();
+    return false;
+}
+
+void HelpedButton::timerCallback()
+{
+    if (! clickKeyDown())
+        releaseKey();
+}
+
+void HelpedButton::releaseKey()
+{
+    keyHeld = false;
+    stopTimer();
 }
 
 //==============================================================================

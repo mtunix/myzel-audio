@@ -72,6 +72,11 @@ SwitchEditor::SwitchEditor (SwitchProcessor& p)
     header.getSettings().setHelp (controller.help ("settings"));
     placementButton.setHelp (controller.help ("placement"));
 
+    // Space is Listen's in the whole window (src/ui/DESIGN.md, Controls); these take Return.
+    for (auto* b : std::initializer_list<wb::HelpedButton*> { &mixPanel, &referencePanel, &referenceButton, &matchSwitch,
+                                                            &placementButton, &header.getBypass(), &header.getSettings() })
+        b->setTakesSpace (false);
+
     // The panels never take focus (the kit's rule), but a click on one gives the editor Space.
     mixPanel.onClick = [this] { setListen (false); takeKeys(); };
     referencePanel.onClick = [this] { setListen (true); takeKeys(); };

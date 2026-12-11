@@ -294,7 +294,8 @@ knob, or Input set from elsewhere, ending Learn; a Mode change leaving it listen
 Input first; an arrow key on Input then Learn at once as two gestures, never nested ("BEBE"), and two undo steps;
 Ctrl/Cmd+Z while Learn listens ending it and undoing its Input, not the edit before it, redo setting it again; the
 header's Undo the same; the editor closing ending its gesture; `inputForPeak`'s floor, clamp and rounding down); the
-controls (Mode, Delta latching as a gesture and no undo step, Auto Gain an undo step, arrow keys, Ctrl/Cmd+Z);
+controls (Mode, Delta latching as a gesture and no undo step, Auto Gain an undo step, Space and Return on Delta and
+Auto Gain once per press, a held key's repeats and a release a menu took, arrow keys, Ctrl/Cmd+Z);
 a restored session bringing the window, the preset menu, the theme (the scope redrawn once), the window sizes;
 no repaint in two seconds of frames with no audio, nor with silence playing, and the scope moving again when
 audio returns; the editor opened and closed between blocks, reading on each time (a new block size between); a

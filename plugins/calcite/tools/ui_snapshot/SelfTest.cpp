@@ -219,6 +219,19 @@ void checkInteraction()
     editor.keyStateChanged (false);
     check (editor.keyPressed (space) && valueOf (state, params::listen) < 0.5f, "pressed again, the mix");
     editor.keyStateChanged (false);
+    {
+        auto& header = editor.getHeader();
+        auto leavesSpace = true;
+        for (auto* b : std::initializer_list<wb::HelpedButton*> { &editor.getMixPanel(), &editor.getReferencePanel(),
+                                                                       &editor.getReferenceButton(), &editor.getMatchSwitch(),
+                                                                       &editor.getPlacementButton(), &header.getBypass(),
+                                                                       &header.getSettings() })
+            leavesSpace = leavesSpace && ! b->keyPressed (space);
+        pump (20);
+        check (leavesSpace && valueOf (state, params::listen) < 0.5f && valueOf (state, params::match) > 0.5f
+                   && valueOf (state, params::bypass) < 0.5f,
+               "Switch's buttons leave Space to Listen (none clicks)");
+    }
 
     editor.getMatchSwitch().triggerClick();
     pump (20);

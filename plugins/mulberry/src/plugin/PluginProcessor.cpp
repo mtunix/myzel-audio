@@ -108,6 +108,7 @@ void MulberryProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
     machineHoldLimit = std::max (1, juce::roundToInt (0.1 * sampleRate));
     monoScratch.assign ((size_t) std::max (maximumBlockSize, 1) * 2, 0.0f);
     setLatencySamples (0);
+    startWet.prepared();
 }
 
 void MulberryProcessor::reset()
@@ -402,6 +403,8 @@ void MulberryProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void MulberryProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
+    startWet.stateRestored();
+
     auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
 
     if (! state.isValid())

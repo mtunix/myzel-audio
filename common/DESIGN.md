@@ -18,7 +18,7 @@ own JUCE configuration, exactly like its own sources, so JUCE is never linked tw
 | Target | Contents |
 |---|---|
 | `MyzelDsp` | `dsp/`: header-only DSP blocks (below) |
-| `MyzelPlugin` | `plugin/`: undo, presets, A/B, UI state keys, session state |
+| `MyzelPlugin` | `plugin/`: undo, presets, A/B, UI state keys, session state, the settings file, Start Wet; links `clap_juce_extensions` for Start Wet's CLAP query, in every format |
 | `MyzelUiAssets` | the Inter typeface (SIL OFL 1.1, `ui/assets/fonts/OFL.txt`) |
 | `MyzelUi` | `ui/`: theme, widgets, header, two-view editor, studio controls |
 | `MyzelWorkbenchAssets` | Inter and JetBrains Mono for the workbench (SIL OFL 1.1, `ui/workbench/assets/fonts/ATTRIBUTION.md`) |
@@ -144,7 +144,8 @@ The header is the same in every plugin, and the editor shows one header over bot
 and version, preset browser (SAVE appears in the field with unsaved changes), Bypass, A/B,
 undo/redo, PANEL | STUDIO (plugins with two views) and ⚙. The ⚙ menu holds the plugin's own
 settings (`HeaderConfig::addSettings`, item IDs from `firstPluginItemId`: JUCE runs an item's
-action only if it has an ID), the mix lock and the window size. `HeaderConfig` also carries the
+action only if it has an ID), the mix lock, on the send effects a **Start Wet** submenu after it
+(`HeaderConfig::startWet`; *Start Wet* below) and the window size. `HeaderConfig` also carries the
 mix lock's texts (menu label, the padlock's tooltip while off and while on).
 `HeaderBar::settingsMenu()` builds the menu and `performSettingsItem()` runs an item, so the
 self-test reaches both without opening it.
@@ -450,6 +451,47 @@ shows a help card of its own from `HelpHost::showHelp` / `hideHelp` (`HelpCard`;
   values on switches that `replaceState()` would skip, and gives a stored value that is not
   finite (a damaged session) the parameter's default.
 - `UiState.h`: the shared UI state keys (scale, view, preset name, A/B, mix lock).
+- `SettingsFile`: the user's settings, never the session's: `userApplicationDataDirectory/Myzel
+  Audio/<plugin>/<plugin>.settings`, opened afresh by every reader so open instances agree. The
+  default view (`viewPreference`), Start Wet and the workbench's `UserSettings` keep their keys
+  there; `ScratchSession` redirects it.
+
+## Start Wet
+
+Cerulean and Mulberry are send effects: a new instance can start Wet with the mix lock on (issue
+#12; research in `docs/research/return-track-detection.md`). The lock comes with it because a preset
+browse would otherwise bring the dry back.
+
+- **The choice**, ⚙ › Start Wet: **On return tracks** (the default), **Always**, **Never**. The
+  user's, in the settings file (key `startWet`: `returnTracks`, `always`, `never`; frozen), shared by
+  every instance and read when an instance decides. Choosing changes no open instance.
+- **The rule** (`StartWet`, `plugin/StartWet.h`, a member of the processor declared after its
+  presets): the processor calls `stateRestored()` first in `setStateInformation` and `prepared()` in
+  `prepareToPlay`. The first `prepared()` decides, once per instance, on the message thread's next
+  turn, never at once: LV2 and AU prepare while they instantiate, before the host restores, and a
+  Standalone prepares on its audio device's thread. The decision does nothing if a state was
+  restored by then (checked again right before the write); otherwise it turns Wet and the mix lock
+  on when the choice is Always, or On return tracks and the CLAP host flags
+  `CLAP_TRACK_INFO_IS_FOR_RETURN_TRACK`. The lock goes on first, so the preset does not read as
+  modified; no gesture, so no undo step. The host sees one parameter change.
+- **A session wins**: a restore, a duplicate or a host's default preset before the decision means
+  no decision; a restore after it writes the saved Wet and lock over it (the session carries
+  both). Only a restore on another thread that starts and finishes between the second check and
+  the write could lose to it. Later track-info changes are never read. The bus and master flags and track names are not
+  used (the research's reasons).
+- **The CLAP query** (`clapTrackInfo`) is the one place that asks a host about its track:
+  clap-juce-extensions passes on only the name and colour. The wrapper hands the host to the
+  processor only while building it, through a private static read in `StartWet.cpp`
+  (`hostBeingCreated()`); `StartWet` keeps it (`getClapHost()`) and queries when it decides, on the
+  main thread after `activate()` (`clap.track-info/1`, then the draft ID). An instance counts as
+  CLAP by that host or by `clap_properties::building_clap`, which the wrapper sets around the same
+  call, so Always still works if the host is lost.
+- **Only in a plugin wrapper**: a processor built in a test or a tool (wrapper type undefined, no CLAP
+  host) never starts Wet, so the user's choice never reaches a measurement or a golden file. Tests
+  build it as a format (`AudioProcessor::setTypeOfNextNewPlugin`) or for a stub host
+  (`clapTrackInfo::ScopedHostForTests`, `testing/ClapHostStub.h`), and run a waiting decision with
+  the processor's `processPendingRequests()`. The cases both plugins share are in
+  `testing/StartWetChecks.h`, each called from a `[startwet]` test of the plugin's.
 
 ## Tests and tools
 
@@ -459,9 +501,11 @@ Each plugin's `tools/ui_snapshot` is a snapshot renderer and an editor self-test
 | File | Role |
 |---|---|
 | `UiTestKit` | `check`, mouse events and drags, gesture recorder, parameter helpers, `saveSnapshot`, `brightRows` (where a lit key's LED and label caps sit, for placement checks), `stripPixels` (what a `ReductionStrip` draws in its parent's render: the lit run, anything lit outside its window, the unlit window's brightness) |
-| `ScratchSession` | redirects every file written for the user (user presets, the default-view setting) to a fresh temp folder, and deletes it afterwards. Create it before any processor: the `PresetManager` scans its folder when it is built |
+| `ScratchSession` | redirects every file written for the user (user presets, the settings file) to a fresh temp folder, and deletes it afterwards. Create it before any processor: the `PresetManager` scans its folder when it is built |
 | `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, `--tips` (only the tooltip sheet: `saveTipSheet` draws the plugin's representative tips with the real `KitLookAndFeel` into `tooltips.png` and `tooltips@2x.png`), all in a scratch session. The plugin brings its scenes, meter seeding, self-test and tips |
-| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), tooltips (`checkPlainTooltips`, both views: no tooltip, accessible help or title holds the markup, every stored tip matches its tooltip, and the editor's `TipWindow` shows a tip in sections), and the two views (switching, header keys, session and default view, following a restored session) |
+| `StartWetChecks` | Start Wet's cases through a send effect's processor (return track, other tracks, Always and Never, restores in every order, a prepare on another thread, later track changes, outside a wrapper), called from each plugin's `StartWetTests.cpp` |
+| `ClapHostStub` | a CLAP host serving only track info (`clap.track-info/1`, or the draft ID alone) with the flags a test sets, counting the queries (Start Wet's tests) |
+| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), ⚙ › Start Wet where the header has it (On return tracks by default, each choice stored and ticked, the open instance's mix lock left alone), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), tooltips (`checkPlainTooltips`, both views: no tooltip, accessible help or title holds the markup, every stored tip matches its tooltip, and the editor's `TipWindow` shows a tip in sections), and the two views (switching, header keys, session and default view, following a restored session) |
 
 `Tip` has unit tests in Mulberry's suite (`plugins/mulberry/tests/TipTests.cpp`, `[tips]`: markup
 round trip, plain text, a plain string as description only, setTip and the window's choice), the

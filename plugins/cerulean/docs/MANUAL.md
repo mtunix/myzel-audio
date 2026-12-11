@@ -21,6 +21,8 @@ To install it, use the Myzel Audio installer for your system: [Installing](../..
 5. Hit **Freeze** to hold the current tail forever and play over it.
 
 On a send/return bus, press **Wet**: Cerulean then outputs only the reverb whatever Mix says.
+On a return track, or everywhere if you choose so in ⚙, a new Cerulean can start that way by
+itself: see **Start Wet** under [Header](#header).
 
 ## The algorithms
 
@@ -106,7 +108,7 @@ you have changed the sound), **SAVE** (appears while there are unsaved changes: 
 preset in place, or asks for a name for a factory preset), **Bypass** (lights amber, and the tail
 display says BYPASSED), **A/B** compare (A→B copies the current setting to the other slot), undo
 and redo, the view switch (**PANEL** | **STUDIO**, see [Studio view](#studio-view)) and ⚙ for the
-mix lock and the window size (75–200 %; you can also resize the window in your host, which keeps the
+mix lock, Start Wet and the window size (75–200 %; you can also resize the window in your host, which keeps the
 proportions). The header is the same in both views: nothing moves when you switch.
 
 Loading a preset or switching A/B behaves like changing algorithm: the old sound rings out.
@@ -117,6 +119,20 @@ bring the dry back, or when you have set the balance for a song and only want to
 sound. The small padlock next to MIX shows it, dim while the lock is off and lit while it is on;
 click it (or Tab to it, right after MIX, and press Space) to lock or unlock, as the ⚙ entry does.
 The lock is saved with the session.
+
+**Start Wet** (⚙ menu): how a new Cerulean starts.
+
+- **On return tracks** (the default): Cerulean starts with **Wet** and the mix lock on when you
+  insert it on a return (FX) track, if your host tells plugins that a track is one. Only the CLAP
+  version can learn this, and only from a host that reports it; anywhere else it starts as usual.
+- **Always**: every new Cerulean starts with Wet and the mix lock on, in any host and format,
+  unless your host loads a saved state into it (below). For when you use it only on sends.
+- **Never**: Cerulean never starts Wet by itself.
+
+The choice is yours, not the session's: it applies to every Cerulean you insert from then on, and
+changes none that is already open. Opening a saved session, duplicating an instance or loading
+your host's default preset for Cerulean keeps Wet and the lock as they were saved. Starting Wet adds
+no undo step, and the preset does not count as changed.
 
 ### Advanced deck
 

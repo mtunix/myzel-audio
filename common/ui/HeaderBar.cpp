@@ -1,5 +1,6 @@
 #include "common/ui/HeaderBar.h"
 
+#include "common/plugin/StartWet.h"
 #include "common/ui/Theme.h"
 
 namespace myzel::ui
@@ -20,6 +21,7 @@ namespace
         revealId,
         rescanId,
         mixLockId = HeaderBar::mixLockItemId,
+        startWetBase = HeaderBar::startWetItemId,
         scaleBase = 20000       // + index into scales
     };
 }
@@ -436,6 +438,20 @@ juce::PopupMenu HeaderBar::settingsMenu() const
     {
         menu.addSectionHeader ("Presets");
         menu.addItem (mixLockId, config.mixLockLabel, true, presets.isMixLocked());
+
+        if (config.startWet)
+        {
+            using plugin::StartWetMode;
+            const auto chosen = plugin::startWetPreference::get (presets.getPluginName());
+
+            juce::PopupMenu startWet;
+            for (const auto& [mode, label] : { std::pair (StartWetMode::onReturnTracks, "On return tracks"),
+                                               std::pair (StartWetMode::always, "Always"),
+                                               std::pair (StartWetMode::never, "Never") })
+                startWet.addItem (startWetBase + (int) mode, label, true, mode == chosen);
+
+            menu.addSubMenu ("Start Wet", startWet);
+        }
     }
 
     menu.addSectionHeader ("Window size");
@@ -454,6 +470,12 @@ void HeaderBar::performSettingsItem (int itemId)
     if (itemId == mixLockId)
     {
         presets.setMixLocked (! presets.isMixLocked());
+        return;
+    }
+
+    if (config.startWet && itemId >= startWetBase && itemId <= startWetBase + (int) plugin::StartWetMode::never)
+    {
+        plugin::startWetPreference::set (presets.getPluginName(), static_cast<plugin::StartWetMode> (itemId - startWetBase));
         return;
     }
 

@@ -25,7 +25,7 @@ ViewMode viewModeFromString (const juce::String& text, ViewMode fallback);
 
 /**
     The view a new editor opens in when its session has none stored yet: the view the user chose
-    last, in any instance of the plugin. Kept in userApplicationDataDirectory/Myzel Audio/<plugin>/<plugin>.settings,
+    last, in any instance of the plugin. Kept in the plugin's settings file (common/plugin/SettingsFile.h),
     re-read on every call so all open instances agree.
 */
 namespace viewPreference

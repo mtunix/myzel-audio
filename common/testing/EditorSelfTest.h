@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/plugin/StartWet.h"
 #include "common/plugin/UiState.h"
 #include "common/testing/ScratchSession.h"
 #include "common/testing/UiTestKit.h"
@@ -519,6 +520,43 @@ inline void checkPlainTooltipsInViews (ui::PluginEditor& editor)
     editor.setView (ui::ViewMode::panel);
 }
 
+/** ⚙ › Start Wet, where the header offers it: ticks the stored choice, and a choice is stored for every instance. */
+inline void checkStartWetMenu (ui::PluginEditor& editor, const EditorCheckSpec& spec)
+{
+    using plugin::StartWetMode;
+    auto& header = editor.getHeader();
+    auto& presets = editor.getController().getPresets();
+    constexpr auto first = ui::HeaderBar::startWetItemId;
+    auto ticked = [&header] (StartWetMode mode) { return detail::menuItemTicked (header.settingsMenu(), first + (int) mode); };
+
+    if (ticked (StartWetMode::onReturnTracks) < 0)
+        return;
+
+    std::printf ("Start Wet\n");
+    const auto onlyTicked = [&ticked] (StartWetMode mode)
+    {
+        for (const auto m : { StartWetMode::onReturnTracks, StartWetMode::always, StartWetMode::never })
+            if (ticked (m) != (m == mode ? 1 : 0))
+                return false;
+
+        return true;
+    };
+
+    check (plugin::startWetPreference::get (spec.pluginName) == StartWetMode::onReturnTracks && onlyTicked (StartWetMode::onReturnTracks),
+           "On return tracks by default, ticked in ⚙ › Start Wet");
+
+    const auto locked = presets.isMixLocked();
+
+    for (const auto mode : { StartWetMode::always, StartWetMode::never, StartWetMode::onReturnTracks })
+    {
+        header.performSettingsItem (first + (int) mode);
+        check (plugin::startWetPreference::get (spec.pluginName) == mode && onlyTicked (mode),
+               "a choice is stored in the settings file and ticked");
+    }
+
+    check (presets.isMixLocked() == locked, "choosing leaves the open instance's mix lock alone");
+}
+
 /** Every check of the shared editor code, in order. Starts and ends in the panel view. */
 template <typename Processor, typename Editor>
 void runEditorChecks (Processor& processor, Editor& editor, const ScratchSession& scratch, const EditorCheckSpec& spec)
@@ -527,6 +565,7 @@ void runEditorChecks (Processor& processor, Editor& editor, const ScratchSession
     checkAbCompare (processor, editor, spec);
     checkMixLock (processor, editor, spec);
     checkMixLockPadlock (editor);
+    checkStartWetMenu (editor, spec);
     checkLampKeys (editor);
     checkPlainTooltipsInViews (editor);
     checkTwoViews (processor, editor, spec);

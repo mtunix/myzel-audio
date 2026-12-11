@@ -24,6 +24,8 @@ To install it, use the Myzel Audio installer for your system: [Installing](../..
    empty the echoes at once.
 
 On a send/return bus, press **WET**: Mulberry then outputs only the echoes, whatever Mix says.
+On a return track, or everywhere if you choose so in ⚙, a new Mulberry can start that way by
+itself: see **Start Wet** under [Header](#header).
 
 ## The machines
 
@@ -185,13 +187,27 @@ way, the echo's line gets shorter as the ramps grow; at full Reverse only the ra
 Presets (‹ › step through them; the field shows the category, and a green dot after the name
 when you have changed the sound), **SAVE**, **Bypass** (lights amber), **A/B** compare (A→B
 copies the current setting to the other slot), undo and redo, the view switch (**PANEL** |
-**STUDIO**) and ⚙ for the mix lock and the window size (75–200 %).
+**STUDIO**) and ⚙ for the mix lock, Start Wet and the window size (75–200 %).
 
 Loading a preset or switching A/B behaves like changing machine: the old echoes ring out.
 
 **Lock Mix and Wet** (⚙ menu): loading a preset or switching A/B then leaves Mix and Wet where
 they are. The small padlock next to MIX shows it, dim while off and lit while on; click it to lock
 or unlock, as the ⚙ entry does.
+
+**Start Wet** (⚙ menu): how a new Mulberry starts.
+
+- **On return tracks** (the default): Mulberry starts with **Wet** and the mix lock on when you
+  insert it on a return (FX) track, if your host tells plugins that a track is one. Only the CLAP
+  version can learn this, and only from a host that reports it; anywhere else it starts as usual.
+- **Always**: every new Mulberry starts with Wet and the mix lock on, in any host and format,
+  unless your host loads a saved state into it (below). For when you use it only on sends.
+- **Never**: Mulberry never starts Wet by itself.
+
+The choice is yours, not the session's: it applies to every Mulberry you insert from then on, and
+changes none that is already open. Opening a saved session, duplicating an instance or loading
+your host's default preset for Mulberry keeps Wet and the lock as they were saved. Starting Wet adds
+no undo step, and the preset does not count as changed.
 
 ### Advanced deck
 

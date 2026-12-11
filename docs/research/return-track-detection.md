@@ -4,6 +4,12 @@ Research for [issue #12](https://github.com/mtunix/myzel-audio/issues/12): can C
 Mulberry learn that they sit on a return (send) or bus track, so they can start fully wet there?
 Research only; building the behaviour is a follow-up issue (sketch at the end).
 
+**Built** 2026-12-11 in issue #12 as recommended, the spike (#21) still open: `common/DESIGN.md`,
+*Start Wet*. One correction to *Extra code* below: `getExtension()` returns the extension but not the
+host pointer its `get()` needs, so the processors do not derive from the capabilities class; the
+helper keeps the host the wrapper hands out during construction (`clapHostStatic`) and asks one
+message-loop turn after the first `prepareToPlay` (LV2 and AU prepare before they restore).
+
 Researched 2026-12-03 against the dependencies the root `CMakeLists.txt` pins: JUCE 9.0.5,
 clap-juce-extensions `6bde108`, which bundles CLAP 1.2.7 and clap-helpers. Local paths below are
 relative to those checkouts (`~/.cache/CPM/juce/6c6f/`, `~/.cache/CPM/clap-juce-extensions/c01a/`).

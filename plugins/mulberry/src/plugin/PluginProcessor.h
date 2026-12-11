@@ -3,6 +3,7 @@
 #include "dsp/chain/EchoChain.h"
 #include "common/plugin/ParameterUndo.h"
 #include "common/plugin/PresetManager.h"
+#include "common/plugin/StartWet.h"
 #include "dsp/NoteValues.h"
 #include "plugin/Parameters.h"
 
@@ -108,9 +109,13 @@ public:
     /** Called by the preset manager when the mix lock changes (programs read it off-thread). */
     void mixLockChanged (bool isLocked) override { mixLocked.store (isLocked, std::memory_order_relaxed); }
 
-    /** Carries out requests that arrived off the message thread (program changes) right now
-        instead of on the next message loop turn. Tests. */
-    void processPendingRequests() { handleUpdateNowIfNeeded(); }
+    /** Carries out requests that arrived off the message thread (program changes) and a waiting
+        Start Wet decision right now instead of on the next message loop turn. Tests. */
+    void processPendingRequests()
+    {
+        handleUpdateNowIfNeeded();
+        startWet.decidePending();
+    }
 
     /** Undo history of user edits only (see ParameterUndoRecorder). Message thread only. */
     juce::UndoManager& getUndoManager() noexcept override { return undoManager; }
@@ -210,6 +215,7 @@ private:
     std::vector<juce::RangedAudioParameter*> soundParams;
     std::atomic<int> currentProgram { 0 };
     std::atomic<bool> mixLocked { false };
+    myzel::plugin::StartWet startWet { *this, *presets, *apvts.getParameter (params::wetOnly) };
 
     // Requests from other threads, carried out on the message thread (handleAsyncUpdate).
     std::atomic<bool> pendingUndoClear { false };

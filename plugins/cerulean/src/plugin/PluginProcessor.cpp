@@ -70,6 +70,7 @@ void CeruleanProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
 {
     chain.prepare (sampleRate, maximumBlockSize);
     setLatencySamples (0);
+    startWet.prepared();
 }
 
 void CeruleanProcessor::reset()
@@ -280,6 +281,8 @@ void CeruleanProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void CeruleanProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
+    startWet.stateRestored();
+
     const auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
 
     if (! state.isValid())

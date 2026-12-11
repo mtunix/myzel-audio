@@ -109,7 +109,7 @@ namespace cerulean::ui::tips
     inline Tip bypass()         { return titled ("Bypass", "Bypass the reverb.")
                                          .withState (Tip::State::button)
                                          .withContext ("With Trails on, the tail rings out naturally."); }
-    inline Tip settings()       { return titled ("Settings", "Mix lock and window size."); }
+    inline Tip settings()       { return titled ("Settings", "Mix lock, Start Wet and window size."); }
     inline Tip mixLockOff()     { return titled ("Mix lock", "Keep Mix and Wet as they are when you change presets or switch A/B.")
                                          .withState (Tip::State::button)
                                          .withContext ("Useful on a send."); }

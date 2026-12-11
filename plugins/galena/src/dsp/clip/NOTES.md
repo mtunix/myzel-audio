@@ -943,7 +943,16 @@ with Delta (IronClip, OpenClip), with 32× (PeakEater; OpenClip 64×), or with l
   at small spacings (*Antialiasing*). **As built (M1):** in `GalenaMeasure selftest` (group *ADAA
   against the exact mean*: uniform, near the breaks, the A2 fallback, spacings either side of ε, and
   every value within ±1; uniform A1 ≤ 10⁻¹², A2 ≤ 10⁻⁹) and `GalenaTests "[clip][adaa]"`, both from
-  `tests/support/AdaaCheck.cpp` against the long-double reference in `AdaaReference.h`.
+  `tests/support/AdaaCheck.cpp` against the reference in `AdaaReference.h`. **The reference is exact
+  in double** (#54): Simpson's weight at each midpoint (u − x₀ or x₂ − u) is the mean of its ends, not
+  the weight of the rounded midpoint. Built in long double before, which is double on arm64 macOS and
+  MSVC: next to 1 the rounded midpoint lost the weight's digits over a 10⁻¹² span, 1.0·10⁻⁴ near the
+  boundaries (Hard, Soft; against the 10⁻⁵ bound) and 2.1·10⁻¹⁴ in the knee check (against 10⁻¹⁴).
+  Against a `__float128` build of the same code, on 200 000 points per mode and class (near, uniform,
+  fallback, about ε2): ≤ 5.0·10⁻¹⁶ in double, ≤ 2.4·10⁻¹⁹ in long double, as the old long-double form.
+  The algorithm's own error against it is as against the long-double one; the self-test now draws its
+  points through `PortableRandom`, the same on every platform (*Measured (product)*, the ADAA2 row). Over
+  3.2 million triples near the boundaries and about ε2 from ten other seeds, ≤ 5.3·10⁻⁶.
 
 ## Measured in M0: the study
 
@@ -1092,7 +1101,9 @@ crossfade; Bypass's crossfade with the raw input delayed by T; the Filter change
 T and the pads are as *Latency*: Linear 94 / 93 / 91 at 48 / 96 / 192 kHz, Minimum 7, checked by
 `[engine]` against the table. D(M) as built: Linear 81, 87.25, 90.625, 92.3125, 93.15625 (2×–32×;
 JUCE's delay plus the curve stage's 4 / 3 oversampled samples, exact); Minimum 6.087, 6.188, 6.363,
-6.454, 6.461, group delay at 100 Hz measured from each engine's impulse response. Pads, oversampled
+6.454, 6.461, group delay at 100 Hz measured from each engine's impulse response (each signed tap times
+a unit phasor: libc++'s `std::polar` returns NaN for a negative magnitude, which made D(M), Minimum's
+latency, pads and every gate on them NaN on macOS, #54). Pads, oversampled
 samples, 48 kHz: Linear 94 (Off, host samples), 26, 27, 27, 27, 27; Minimum 7, 2, 3, 5, 9, 17. Each
 pad is split into whole host samples read from the input history and the rest (< M) in front of the
 pre-filter. Measured through the processor: every Linear engine's group delay at 100 Hz and 10 kHz
@@ -1140,7 +1151,7 @@ is T within 10⁻³ samples; Minimum's at 100 Hz within 0.1; Off exactly T.
 
 | What | Figure |
 |---|---|
-| ADAA2 against the exact reference | ≤ 7.3·10⁻¹² uniform, ≤ 4.5·10⁻⁶ near t, e, ±1 (Smooth), ≤ 2.1·10⁻⁶ in the ε₂ fallback (Warm, \|d − a\| under 10⁻⁷), ≤ 4.9·10⁻⁶ with every spacing in 10⁻⁷ … 10⁻³ around ε₂ (Smooth) (`GalenaMeasure selftest` and `[adaa]`, one implementation in `tests/support/AdaaCheck.cpp`; 20 000 to 80 000 points per mode and kind); the M1 review found 4.7·10⁻⁶ (Smooth near +e, 400 000 triples), so ≈ 5·10⁻⁶ worst, inside the 10⁻⁵ bound. ADAA1 ≤ 4.8·10⁻¹⁵ uniform, ≤ 1.0·10⁻⁷ near the boundaries, ≤ 1.1·10⁻⁷ around ε₁. Every value within ±1 |
+| ADAA2 against the exact reference | ≤ 7.3·10⁻¹² uniform, ≤ 3.0·10⁻⁶ near t, e, ±1 (Soft), ≤ 2.9·10⁻⁶ in the ε₂ fallback (Soft, \|d − a\| under 10⁻⁷), ≤ 4.6·10⁻⁶ with every spacing in 10⁻⁷ … 10⁻³ around ε₂ (Smooth, Warm) (`GalenaMeasure selftest` and `[adaa]`, one implementation in `tests/support/AdaaCheck.cpp`; 20 000 to 80 000 points per mode and kind, drawn through `PortableRandom`, so the same points on every platform, #54); the M1 review found 4.7·10⁻⁶ (Smooth near +e, 400 000 triples) and #54 5.3·10⁻⁶ (3.2 million triples, ten other seeds), so ≈ 5·10⁻⁶ worst, inside the 10⁻⁵ bound. ADAA1 ≤ 4.9·10⁻¹⁵ uniform, ≤ 6.3·10⁻⁸ near the boundaries, ≤ 9.7·10⁻⁸ around ε₁. Every value within ±1 |
 | Off below the knee (Hard, Soft, Smooth) | the input delayed by T bit for bit, denormals and −0 included, both filters, 44.1–192 kHz, mono and stereo, blocks of 1, 333, 4096 and random 1–4096 |
 | Engine magnitude to 20 kHz at 44.1 kHz | Linear ±0.0072, 0.0019, 8·10⁻⁵, 7·10⁻⁵, 7·10⁻⁵ dB (2×–32×); Minimum ±0.0072, 0.0018, 1.5·10⁻⁴, 5·10⁻⁵, 4·10⁻⁵ dB |
 | L·C passband (the pre-filter against ADAA's average) | 0.0072, 0.0018, 2.6·10⁻⁵, 4·10⁻⁷, 6·10⁻⁹ dB (2×–32×) |
@@ -1448,7 +1459,7 @@ grown with Input): 4 095 gated rows, all pass, the four 4× Linear goldens re-re
 
 | Gate | Measured, full grid (worst) | Limit | M0 study |
 |---|---|---|---|
-| Self-test | every primitive on its known answer, and ADAA1 / ADAA2 against the exact mean (29 gated rows, 1 reported): ADAA2 ≤ 4.9·10⁻⁶ (Smooth, spacings about ε₂), ADAA1 ≤ 1.1·10⁻⁷ | 10⁻⁵ | |
+| Self-test | every primitive on its known answer, and ADAA1 / ADAA2 against the exact mean (29 gated rows, 1 reported): ADAA2 ≤ 4.6·10⁻⁶ (Smooth, Warm, spacings about ε₂), ADAA1 ≤ 9.7·10⁻⁸ | 10⁻⁵ | |
 | Ceiling | **0 samples over c**, and **0 samples whose c leaves the Ceiling asked for** (static: the parameter's c as the same float; automated: within the steps asked T + 50 ms before), 136 rows each (mode × factor × filter × rate) on sweeps 20 Hz–20 kHz at +6 / +12 / +24 dB, squares 100 Hz / 1 kHz / 3 kHz and impulse trains at +12 / +24 dB, white noise +6 / +12 dB and full scale, noise low-passed at 100 Hz +6 / +24 dB, the four excerpts at +12 dB, the Ceiling automated 0 … −24 dB | 0 | 0 |
 | Residue peak, Linear | −2.39 (2×), −1.29, −0.95, −0.88, −0.86 dB re c (32×); Warm −2.58 … −1.09 | its bound −0.56 … +1.63 (#47: −0.56 … +1.62); Warm +5.72 … +6.82 | ≤ bound |
 | Residue peak, Minimum | +4.14 (2×), +4.40, +4.61, +4.59, +4.67 dB re c; Warm +3.96 … +4.48 | +9.14 … +9.42; Warm +11.61 … +11.78 | ≤ bound |

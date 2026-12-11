@@ -46,7 +46,7 @@ TEST_CASE ("Vari-mu curve: the model's d(x) is the NOTES' formula", "[varimu][cu
         REQUIRE (worstSlope < 1.0e-6);
     }
 
-    SECTION ("Ratio 1 is the identity; Ratio 20 and ∞ are eq. 4 at 20:1 with no rise")
+    SECTION ("Ratio 1 is the identity; Ratio 20 and inf are eq. 4 at 20:1 with no rise")
     {
         for (auto x = -90.0; x <= 30.0; x += 0.5)
         {
@@ -67,7 +67,7 @@ TEST_CASE ("Vari-mu curve: the model's d(x) is the NOTES' formula", "[varimu][cu
                     REQUIRE (1.0 - curve::evaluate (curve::Shape::of (curveOf (-30.0, ratio, knee)), x).slope >= 1.0 / 20.0 - 1.0e-12);
     }
 
-    SECTION ("Below both T − W/2 and T − 13 dB the curve is under 10⁻⁶ dB at every Ratio (NOTES.md, Identity)")
+    SECTION ("Below both T - W/2 and T - 13 dB the curve is under 1e-6 dB at every Ratio (NOTES.md, Identity)")
     {
         for (auto ratio = 1.0; ratio <= 20.0; ratio *= 1.01)
             for (const auto knee : knees)

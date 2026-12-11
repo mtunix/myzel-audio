@@ -67,7 +67,7 @@ TEST_CASE ("Gain computer: eq. 4, its slope and the exact zeros", "[dynamics][cu
         }
     }
 
-    SECTION ("∞:1 is flat above the knee, and Range caps")
+    SECTION ("inf:1 is flat above the knee, and Range caps")
     {
         const Curve c { -20.0, 0.0, 0.0, 10.0 };
         REQUIRE_THAT (curveOutput (c, -15.0), WithinAbs (-20.0, 1.0e-12));
@@ -278,7 +278,7 @@ TEST_CASE ("Detectors: RMS on the detector scale, the crest factor and its guard
         REQUIRE (isExactly (meanSquareDb (0.0), silentDb));
     }
 
-    SECTION ("C² is 2 on a sine, 1 on the carrier, held through silence, 2 after a reset")
+    SECTION ("C^2 is 2 on a sine, 1 on the carrier, held through silence, 2 after a reset")
     {
         CrestFactor crest;
         crest.setTimeConstant (CrestFactor::defaultMs, rate);
@@ -471,7 +471,7 @@ TEST_CASE ("Stereo: layouts, the key matrix, the link and the gains", "[dynamics
     encodeKey (StereoMode::side, 0.75, 0.25, d);
     REQUIRE (isExactly (d[0], 0.25));
 
-    SECTION ("(1 − λ)·r + λ·max: λ = 1 gives both the louder one to the bit, λ = 0 changes nothing")
+    SECTION ("(1 - lambda) r + lambda max: lambda = 1 gives both the louder one to the bit, lambda = 0 changes nothing")
     {
         std::mt19937 rng (11u);
         std::uniform_real_distribution<double> r (0.0, 40.0);

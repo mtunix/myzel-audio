@@ -349,7 +349,7 @@ TEST_CASE ("Parameters: Learn's Input puts the peak at 0 dBFS, in 0.1 dB steps w
     }
 }
 
-TEST_CASE ("Parameters: Auto Gain's amount is −Ceiling − Input dB", "[parameters]")
+TEST_CASE ("Parameters: Auto Gain's amount is -Ceiling - Input dB", "[parameters]")
 {
     CHECK (juce::exactlyEqual (params::autoGainDb (0.0f, 0.0f), 0.0f));
     CHECK (juce::exactlyEqual (params::autoGainDb (-6.0f, 0.0f), 6.0f));

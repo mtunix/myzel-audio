@@ -101,7 +101,7 @@ TEST_CASE ("Clip: G and G2 are the antiderivatives of g", "[clip]")
         const auto s = shapeOf (m);
         for (auto u = -5.3; u <= 4.0; u += 0.37)
         {
-            const auto first = integrate (s, std::min<Real> (0, u), std::max<Real> (0, u), [&s] (Real v) { return gRef (s, v); });
+            const auto first = integrate (s, std::min<Real> (0, u), std::max<Real> (0, u), [] (Real) { return Real (1); });
             CHECK_THAT (G (s, u), WithinAbs ((double) (u >= 0 ? first : -first), 1.0e-14));
 
             // G2 = ∫₀ᵘ G: G is piecewise cubic in u, so Simpson on a fine split is exact to rounding.
@@ -158,15 +158,15 @@ TEST_CASE ("Clip: the knee shortcuts equal the general formula", "[clip][adaa]")
     {
         INFO (nameOf (m));
         const auto s = shapeOf (m);
-        std::mt19937 rng (31u);
+        myzel::testing::PortableRandom rng (31u);
         for (const auto positive : { true, false })
         {
             const auto& side = positive ? s.pos : s.neg;
-            std::uniform_real_distribution<double> knee (side.t + 0.01, side.e - 0.01);
+            const auto knee = [&rng, &side] { return rng.uniform (side.t + 0.01, side.e - 0.01); };
             for (int k = 0; k < 2000; ++k)
             {
                 const auto sign = positive ? 1.0 : -1.0;
-                const auto a = sign * knee (rng), b = sign * knee (rng), d = sign * knee (rng);
+                const auto a = sign * knee(), b = sign * knee(), d = sign * knee();
                 CHECK_THAT (kneeMean1 (side, positive, a, b), WithinAbs ((double) adaa1Ref (s, a, b), 1.0e-14));
                 CHECK_THAT (kneeMean2 (side, positive, a, b, d), WithinAbs ((double) adaa2Ref (s, a, b, d), 1.0e-14));
             }
@@ -200,7 +200,7 @@ TEST_CASE ("Clip: the pre-filters sum to 1, are symmetric and flatten ADAA's dro
     {
         std::complex<double> h;
         for (size_t k = 0; k < taps.size(); ++k)
-            h += std::polar (taps[k], -2.0 * std::numbers::pi * f / rate * (double) k);
+            h += taps[k] * std::polar (1.0, -2.0 * std::numbers::pi * f / rate * (double) k);   // libc++: no negative magnitude
         return 20.0 * std::log10 (std::abs (h));
     };
     const auto convolve = [] (const std::vector<double>& a, const std::vector<double>& b)

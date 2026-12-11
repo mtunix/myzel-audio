@@ -116,7 +116,8 @@ double groupDelay (const std::vector<double>& impulse, double frequency, double 
     std::complex<double> h, nh;
     for (size_t n = 0; n < impulse.size(); ++n)
     {
-        const auto e = std::polar (impulse[n], -w * (double) n);
+        // The taps are signed: libc++ returns NaN from std::polar for a negative magnitude.
+        const auto e = impulse[n] * std::polar (1.0, -w * (double) n);
         h += e;
         nh += (double) n * e;
     }

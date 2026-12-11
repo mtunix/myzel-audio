@@ -29,12 +29,16 @@ namespace wb = myzel::workbench;
 
 constexpr double uiBudgetPercent = 5.0;
 
-/** This thread's CPU time: what the editor costs the message thread, whatever else the machine does. */
+/** This thread's CPU time where the system gives it (the editor's own cost, whatever else the machine does), else wall time. */
 double cpuMs()
 {
+   #if JUCE_LINUX
     timespec ts {};
     clock_gettime (CLOCK_THREAD_CPUTIME_ID, &ts);
     return (double) ts.tv_sec * 1000.0 + (double) ts.tv_nsec * 1.0e-6;
+   #else
+    return juce::Time::getMillisecondCounterHiRes();
+   #endif
 }
 
 struct Scene

@@ -244,7 +244,7 @@ TEST_CASE ("Clean: Auto release follows the crest factor at half strength", "[cl
 {
     constexpr double t = -40.0;
 
-    SECTION ("A sine releases in 1.00 × Release, the carrier in 1.41 ×")
+    SECTION ("A sine releases in 1.00 x Release, the carrier in 1.41 x")
     {
         for (const auto& [attackMs, releaseMs] : { std::pair { 1.0, 50.0 }, std::pair { 1.0, 150.0 }, std::pair { 1.0, 500.0 },
                                                    std::pair { 10.0, 150.0 }, std::pair { 10.0, 500.0 } })
@@ -264,7 +264,7 @@ TEST_CASE ("Clean: Auto release follows the crest factor at half strength", "[cl
         }
     }
 
-    SECTION ("Pink noise releases in √(2/C²) × Release, C² from a reference crest detector")
+    SECTION ("Pink noise releases in sqrt(2/C^2) x Release, C^2 from a reference crest detector")
     {
         for (const auto releaseMs : { 150.0, 500.0 })
         {
@@ -339,7 +339,7 @@ TEST_CASE ("Clean: Auto release follows the crest factor at half strength", "[cl
         REQUIRE_THAT (m.crestSquared (0), WithinAbs (1.0, 1.0e-6));
     }
 
-    SECTION ("The first release after a reset uses Release (C² = 2)")
+    SECTION ("The first release after a reset uses Release (C^2 = 2)")
     {
         const auto p = params (t, 0.0, 0.0, 40.0, 1.0, 150.0, true);
         auto m = prepared();

@@ -137,6 +137,20 @@ foreach(plugin IN LISTS MYZEL_PLUGINS)
     add_subdirectory(plugins/${plugin})
 endforeach()
 
+# Catch test and section names stay ASCII (common/DESIGN.md): Windows re-encodes the rest between ctest
+# and Catch, so the test matches nothing there. Checked here so a Linux run catches it.
+if(MYZEL_BUILD_TESTS)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        list(TRANSFORM MYZEL_PLUGINS PREPEND plugins/ OUTPUT_VARIABLE myzel_test_name_dirs)
+        add_test(NAME "test names are ASCII"
+                 COMMAND ${Python3_EXECUTABLE} tools/check_test_names.py common ${myzel_test_name_dirs}
+                 WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+    else()
+        message(STATUS "Python 3 not found: the ASCII test-name check is skipped")
+    endif()
+endif()
+
 if(MYZEL_BUILD_DEMOS)
     add_subdirectory(tools/demos)
 endif()

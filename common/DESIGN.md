@@ -533,7 +533,7 @@ mix lock itself instead of calling `runEditorChecks` (and `checkPlainTooltips` o
 `testing/PortableRandom.h` gives seeded uniform and Gaussian test noise that is the same on every
 platform. The std distributions differ between libstdc++, libc++ and MSVC; this one follows
 libstdc++ draw for draw, so a test signal measured on Linux is the one Windows and macOS see. A
-test signal whose measurement sits near a margin uses it (Halite's signals do).
+test signal whose measurement sits near a margin uses it (Halite's signals do, and Galena's ADAA samplers).
 
 `testing/Allocations.h` is the counter behind every "no allocation on the audio thread" test:
 `CountAllocations` counts operator new and its bytes on the calling thread from construction until
@@ -545,10 +545,14 @@ The root `CMakeLists.txt` builds with `-ffp-contract=off` on Clang and GCC: Appl
 otherwise fuses `a * b + c`, which rounds differently from the Linux and Windows builds and breaks
 the bit-exact identity tests.
 
-Test case names are ASCII: ctest hands each name to Catch on the command line, and Windows
-re-encodes anything else, so the test matches nothing. Function arguments that read and move the
-same object are split into statements: Clang evaluates arguments left to right, GCC and MSVC
-right to left.
+Test case and section names are ASCII (-, ..., x, inf, sqrt): ctest hands each name to Catch on
+the command line, and Windows re-encodes anything else, so the test matches nothing. The root
+`CMakeLists.txt` registers `tools/check_test_names.py` with ctest ("test names are ASCII") over
+`common` and the plugins in the build, so a Linux run fails on one. It is a root-level test: the
+full gate and CI run it, a single plugin's `ctest --test-dir build/plugins/<name>` does not.
+
+Function arguments that read and move the same object are split into statements: Clang evaluates
+arguments left to right, GCC and MSVC right to left.
 
 `tools/ui_diff.py` renders a plugin's snapshots and compares them pixel by pixel with a recorded
 baseline: run it before and after any change to shared UI code, for **every** plugin (for

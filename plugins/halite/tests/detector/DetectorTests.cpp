@@ -1179,7 +1179,7 @@ TEST_CASE ("Detector: Harsh holds during an ess and on noise in its band", "[det
         CHECK (essHops > hopAt (0.1, rate));
     }
 
-    SECTION ("noise in the Harsh band (an /ʃ/) holds it without the Ess band, in Voice only")
+    SECTION ("noise in the Harsh band (an /sh/) holds it without the Ess band, in Voice only")
     {
         s.thresholdDb = 24.0f;      // the Ess band never fires
         s.thresholdAbsDb = 0.0f;

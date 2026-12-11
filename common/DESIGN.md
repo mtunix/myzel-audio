@@ -276,9 +276,12 @@ widgets or the studio view.
   by parameter ID or by a name; the kit's own texts cover the header (`preset`, `presetPrev`, `presetNext`,
   `ab`, `undo`, `redo`, `latency`, `settings`), and a plugin falls back to them for what it does not say
   itself (Halite says all of them); `step (id)`, one wheel notch or arrow key in travel (default a fortieth);
-  `modeSummary()`, the status line's right side (default none). The kit's half: parameter access, every
-  edit a host gesture and an undo step, a drag or a wheel burst one gesture, the status line's help and
-  short messages (`flash`, 3 s), and `notifyUiChanged` for anything every part may show.
+  `modeSummary()`, the status line's right side (default none); `undo()`, `redo()`, `canUndo()` and `canRedo()`,
+  which the header's buttons run and read (default the history's; a plugin holding an edit the history records
+  only when it ends closes it in the first two and counts it in the others, and its keys call the same two). The
+  kit's half: parameter access, every edit a host gesture and an undo step, a drag or a wheel burst one gesture,
+  the status line's help and short messages (`flash`, 3 s), and `notifyUiChanged` for anything every part may
+  show.
 - **The editor** implements `HelpHost` (a control finds it among its parents and reports hover and focus),
   sets the `WorkbenchLook`, applies the theme (`theme::apply (theme::resolve (userSettings::theme()))`) and
   passes the Header its bypass parameter ID and, where it has one, a latency read-out

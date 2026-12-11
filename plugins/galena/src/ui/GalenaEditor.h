@@ -101,9 +101,6 @@ public:
     void hideHelp (const juce::Component*, bool fromFocus) override;
 
 private:
-    void undoEdit();
-    void redoEdit();
-
     void uiChanged() override;
     void valueTreeRedirected (juce::ValueTree&) override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;

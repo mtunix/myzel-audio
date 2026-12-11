@@ -1027,13 +1027,52 @@ void checkInputAndLearn (GalenaProcessor& p, GalenaEditor& editor, Programme& pr
     undo.undo();
     check (std::abs (valueOf (p, params::ceiling)) < 0.01f && ! undo.canUndo(), "the Ceiling's step is still there below it");
 
-    // The header's Undo does the same.
+    // The header's Undo does the same, and is offered while the first Learn of an empty history listens, though
+    // Learn's step reaches the history only when it ends; Redo, which would find nothing after it, is not.
+    auto& headerUndo = editor.getHeader().getUndo();
+    auto& headerRedo = editor.getHeader().getRedo();
     undo.clearUndoHistory();
+    c.setPlain (params::ceiling, -3.0f);
+    undo.undo();
     c.startLearn();
+    frames (editor, 1);
+    check (c.isLearning() && ! headerUndo.isEnabled() && headerRedo.isEnabled(),
+           "Learn listening with nothing set yet and nothing to undo: Undo greyed, Redo offered");
     playFrames (editor, programme, p, 20);
     frames (editor, 1);
-    editor.getHeader().getUndo().onClick();
-    check (! c.isLearning() && std::abs (valueOf (p, params::input)) < 0.01f, "the header's Undo ends Learn and undoes it too");
+    check (c.isLearning() && std::abs (valueOf (p, params::input) - 10.0f) < 0.051f && headerUndo.isEnabled() && ! headerRedo.isEnabled(),
+           "once it sets Input, Undo is offered and Redo greyed");
+    headerUndo.triggerClick();
+    pump (20);
+    frames (editor, 1);
+    check (! c.isLearning() && std::abs (valueOf (p, params::input)) < 0.01f && std::abs (valueOf (p, params::ceiling)) < 0.01f,
+           "the header's Undo ends Learn and undoes it, as Ctrl/Cmd+Z does");
+    check (! headerUndo.isEnabled() && headerRedo.isEnabled() && ! undo.canUndo(), "then Undo is greyed again and Redo offered");
+    headerRedo.triggerClick();
+    pump (20);
+    frames (editor, 1);
+    check (std::abs (valueOf (p, params::input) - 10.0f) < 0.051f && headerUndo.isEnabled(), "and the header's Redo brings Learn's Input back");
+
+    // A Learn back at the Input it started from holds no step (the recorder keeps only a gesture that moved its
+    // parameter): nothing for Undo, and Redo stays. Input is put back under the listening Learn and the header read
+    // before the frame clock's Learn would notice and stop.
+    undo.clearUndoHistory();
+    setParam (p, params::input, 0.0f);
+    c.setPlain (params::ceiling, -3.0f);
+    undo.undo();
+    c.startLearn();
+    playFrames (editor, programme, p, 20);
+    const auto learnMoved = std::abs (valueOf (p, params::input) - 10.0f) < 0.051f;
+    setParam (p, params::input, 0.0f);
+    editor.getHeader().update();
+    check (learnMoved && c.isLearning() && ! headerUndo.isEnabled() && headerRedo.isEnabled(),
+           "a listening Learn back where it started: Undo greyed, Redo offered");
+    c.stopLearn();
+    check (! undo.canUndo() && undo.canRedo(), "and it ends leaving no step, the redo still there");
+    undo.redo();
+    frames (editor, 1);
+    check (std::abs (valueOf (p, params::ceiling) + 3.0f) < 0.01f, "which redoes the Ceiling");
+    setParam (p, params::ceiling, 0.0f);
 
     // The editor closing ends Learn and its gesture.
     {

@@ -28,6 +28,14 @@ public:
     /** The status line's right side; empty for none. */
     virtual juce::String modeSummary() const { return {}; }
 
+    /** Undo and redo as the header's buttons run them, and whether it offers them: the history's, unless the plugin
+        holds an edit the history records only when it ends, which these close or count first. A plugin's keys call
+        the same two, so they and the buttons agree. */
+    virtual void undo() { getUndoManager().undo(); }
+    virtual void redo() { getUndoManager().redo(); }
+    virtual bool canUndo() { return getUndoManager().canUndo(); }
+    virtual bool canRedo() { return getUndoManager().canRedo(); }
+
     float plain (const char* id) const;
     float normalised (const char* id) const;
     juce::String text (const char* id) const;       // the parameter's read-out, minus sign typeset

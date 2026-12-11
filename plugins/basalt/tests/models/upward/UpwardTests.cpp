@@ -873,7 +873,7 @@ TEST_CASE ("Upward: a seed starts the ballistics at the applied reduction", "[up
     SECTION ("Seeded with a reduction, the gain rises at the Release rate")
     {
         // From another model's 6 dB of reduction to Upward's 15 dB of lift: 21 dB at 10 dB per
-        // Release, a straight line in dB.
+        // Release, a straight line in dB, then the core's landing.
         const auto p = params (t, 0.25, 0.0, 40.0, -70.0, 10.0, 500.0);
         auto m = prepared();
         m.follow (p, key);
@@ -884,7 +884,9 @@ TEST_CASE ("Upward: a seed starts the ballistics at the applied reduction", "[up
         REQUIRE_THAT (r[0], WithinAbs (6.0 - perSample, 1.0e-9));
         const auto reached = (size_t) std::ceil (21.0 / perSample);
         REQUIRE_THAT (r[reached / 2], WithinAbs (6.0 - perSample * (double) (reached / 2 + 1), 1.0e-6));
-        REQUIRE_THAT (r[reached + 1], WithinAbs (-15.0, 1.0e-9));
+        const auto landing = perSample / (1.0 - poleFor (landingMs, rate));
+        REQUIRE_THAT (r[reached + 1], WithinAbs (-15.0, landing));
+        REQUIRE_THAT (r[reached + (size_t) samplesFor (10.0 * landingMs * 0.001, rate)], WithinAbs (-15.0, 1.0e-9));
     }
 
     SECTION ("follow() reads the key as if it had always run")

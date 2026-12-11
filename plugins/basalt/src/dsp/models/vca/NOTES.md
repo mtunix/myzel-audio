@@ -256,7 +256,8 @@ dims (`PLAN.md`, *VCA detector*). Per channel (linked as in *1. Detector*):
 τ_RMS = Attack / 0.45442                     the detector (1. Detector)
 r_t   = r(L_R)                               the static reduction, 2. Gain computer
 y     = r_t                          if r_t ≥ y        (attack: the detector alone)
-y     = max(r_t, y − 10·Release⁻¹/fs) otherwise        (release: at most 10 dB per Release)
+y     = max(r_t, y − 10·Release⁻¹/fs) otherwise        (release: at most 10 dB per Release,
+                                                         landing on r_t: core, Clicks, Landings)
 ```
 
 - **Attack mapping:** 0.45442 is the time, in units of τ, for a one-pole on the square to move the
@@ -286,7 +287,8 @@ y     = max(r_t, y − 10·Release⁻¹/fs) otherwise        (release: at most 1
   the floor (M4).
 - **Auto release dims**: a constant-rate release already lengthens with depth (8 ms for 1 dB,
   400 ms for 50 dB at 125 dB/s), and the 160A has no other program dependence.
-- **Snap:** the limiter reaches the target in finite time, and the target reaches exactly 0 below
+- **Snap:** the limiter reaches the target in finite time (its landing ends within 10⁻⁴ dB of it),
+  and the target reaches exactly 0 below
   T_eff − W/2, so the reduction is exactly 0 without needing the core's snap; the snap stays as a
   guard.
 
@@ -396,8 +398,10 @@ reductions `VcaModel` returns, no chain.
   formula gives −67.3. The gates run at or below the floor, where the model is the 2252's one
   time constant.
 - **Corners the specification makes** (not steps): RMS's attack is the detector alone, so the
-  hard knee and Range reach the reduction as slope corners, and its release ends at its target
-  with a corner of 10 dB per Release a sample; Peak Auto's rectifier catches the falling small
+  hard knee and Range reach the reduction as slope corners, and so does a rising target that
+  catches the release limiter (the attack takes over within a sample); its release landed on its
+  target with a corner of 10 dB per Release a sample until issue #1 rounded it (core, *Clicks*,
+  Landings); Peak Auto's rectifier catches the falling small
   capacitor at the target, a corner of (v1 − v2)/τ1. Through the processor the click gate
   decides whether either shows; at model level the largest is 1.39·10⁻³ dB.
 - **Cost** (`[.perf]`, the model with the gain conversion and the matrix, as Clean's; 20 s of pink
@@ -428,15 +432,33 @@ reductions `VcaModel` returns, no chain.
   6, 12, 24 dB deep within 0.01 %; Auto release changes nothing on RMS, bit for bit.
 - **Clicks:** the detector switch both ways at Attack 0.02, 10 and 300 ms and every model switch
   pass (worst −75.5 dB), no swell on the 1 kHz sine or the carrier. Peak passes every knob row.
-  **RMS fails 16 rows**, the detector being the attack: Look-ahead 0 ↔ 10 ms at Attack 0.02 ms
-  reads −11.7 dB (the 50 ms tap glide reads the Nyquist-rate key through the interpolator; the
-  0.044 ms mean square follows the dips and the limiter lets the reduction fall about 2 dB),
-  −58.8 dB at 10 ms; the key EQ rows at Attack 10 ms −30.3 (Bell Freq), −33.3 (Bell Gain), −55.0
-  (Bell Q), −59.95 dB (HPF), a key jump reaching the gain through the single pole's program
-  dependent attack; Release 5 ↔ 5000 ms in the releases −42 to −49 dB (the limiter's landing on
-  its target is a corner of 10 dB per Release per sample, 0.04 dB at 5 ms); Key Internal ↔
-  External at 0.02 ms −54.4 dB. These are the specified detector's behaviour, not wiring: the
-  options are a window on the key's square before the pole (look-ahead) and a rounded landing.
+  **RMS failed 16 rows** in M2, the detector being the attack. Issue #1 fixed six at their cause:
+  Look-ahead 0 ↔ 10 ms (−11.7 dB at Attack 0.02 ms, −58.8 at 10 ms: the tap glide read the
+  Nyquist-rate key through the interpolator and the 0.044 ms mean square followed the dips; the
+  tap now glides on whole samples, core *Look-ahead*) and Release 5 ↔ 5000 ms in the releases
+  (−42 to −49 dB: the limiter landed on its target with a corner of 0.042 dB a sample at 5 ms;
+  it now lands on the core's 0.5 ms one-pole). Peak's Look-ahead row at 44.1 kHz (−59.3 dB) passes
+  with them. **Ten rows still fail** (2026-12-11, Normal and Live alike, dB at 44.1 / 48 / 96 kHz):
+
+  | Row | 44.1 | 48 | 96 | Cause |
+  |---|---|---|---|---|
+  | Key Bell Gain −18 ↔ +18, Attack 10 ms | −32.8 | −33.6 | −41.9 | the target r_t rises through a held release at 0.06 dB a sample: on a 36 dB key jump the single pole's mean square climbs fastest in dB first (its program-dependent attack), the in-cycle ripple of the 1 kHz key has put the limiter on hold, and the attack takes over within a sample |
+  | Key Bell Freq 40 Hz ↔ 16 kHz, Attack 10 ms | −31.7 | −30.3 | −37.3 | no limiter: on a 16 kHz key the pole's per-sample increment follows k², so during the fast rise the reduction's slope alternates 0.02 / 0.096 dB a sample at fs/3 |
+  | Key Bell Q 0.3 ↔ 6, Attack 10 ms | −53.7 | −55.0 | pass | as Bell Gain, a corner of 0.0086 dB a sample |
+  | Key HPF Off ↔ 2 kHz, Attack 10 ms | −58.1 | −59.8 | pass | as Bell Gain, 0.0065 dB a sample |
+  | Key Internal ↔ External, Attack 0.02 ms | −54.5 | −54.4 | −58.5 | the internal key's own in-cycle re-topping at each 330 Hz crest (0.0036 dB, the 5 s hold sagging between crests), the baseline's −59.1 dB read 4.7 dB higher against this render's lower RMS |
+
+  These are the specified detector and its limiter, not wiring: a target rising through a held
+  release meets an attack that is the detector alone, so the reduction turns within a sample
+  whatever rounds the release. Tried and rejected: a smoothing of the reduction after the
+  ballistics (a one-pole of the few samples Bell Gain needs moves the ripple's third harmonic
+  outside ±1 dB of the formula, needing τ ≤ 0.04 ms, and the 30 dB attack of 0.178 ms at Attack
+  1 ms outside ±10 %); a rounded max inside the limiter (biased or crossed within a sample, core
+  *Clicks*, Landings); a 4th-order low-pass near 5 kHz on the reduction against the fs/3 pattern
+  (delays Attack 1 ms past ±10 %). Passing them needs a specification change, PLAN.md *Build
+  handoff*: an attack slew on RMS (the attack no longer the detector alone), a two-pole mean
+  square (the 2252's single time constant and its gated attack times change), or the gate
+  reporting VCA RMS's key-EQ rows at Attack 10 ms as it reports every model's at 0.02 ms.
 - **Distortion:** Peak and RMS within the gate where gated (worst −92.9 dBc for RMS at Attack
   300 ms); the RMS ripple's third harmonic −67.32 and −77.33 dBc at Attack 15.79 and 50 ms
   against the formula's −67.34 and −77.35.

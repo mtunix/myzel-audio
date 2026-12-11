@@ -69,13 +69,13 @@ TEST_CASE ("Gates: ballistics, Vari-mu, Auto tiers", "[gates][ballistics][varimu
 TEST_CASE ("Gates: ballistics, Upward, lift and Auto", "[gates][ballistics][upward]") { checkGate (ballistics, Model::upward); }
 
 // Every knob and switch, the model and detector switches with their no-swell rows, Upward's Floor.
-// [!mayfail] marks the four models still red after M2 (PLAN.md, Build handoff); drop it when they pass.
+// [!mayfail] marks the models still red (PLAN.md, Build handoff); drop it when they pass.
 TEST_CASE ("Gates: clicks, Clean", "[gates][clicks][clean]") { checkGate (clicks, Model::clean); }
 TEST_CASE ("Gates: clicks, VCA, both detectors", "[gates][clicks][vca][!mayfail]") { checkGate (clicks, Model::vca); }
 TEST_CASE ("Gates: clicks, FET", "[gates][clicks][fet]") { checkGate (clicks, Model::fet); }
 TEST_CASE ("Gates: clicks, Opto", "[gates][clicks][opto][!mayfail]") { checkGate (clicks, Model::opto); }
 TEST_CASE ("Gates: clicks, Vari-mu", "[gates][clicks][varimu][!mayfail]") { checkGate (clicks, Model::variMu); }
-TEST_CASE ("Gates: clicks, Upward, with Floor", "[gates][clicks][upward][!mayfail]") { checkGate (clicks, Model::upward); }
+TEST_CASE ("Gates: clicks, Upward, with Floor", "[gates][clicks][upward]") { checkGate (clicks, Model::upward); }
 
 TEST_CASE ("Gates: stereo, Clean", "[gates][stereo][clean]") { checkGate (stereo, Model::clean); }
 TEST_CASE ("Gates: stereo, VCA, both detectors", "[gates][stereo][vca]") { checkGate (stereo, Model::vca); }

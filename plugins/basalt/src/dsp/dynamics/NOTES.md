@@ -193,15 +193,20 @@ sees the audio.
   of look-ahead plus the feedback hold, *Feedback*), never resized on the audio thread. With
   LA = 0 and no hold the window is one sample, which passes each value through (M1 keeps pushing
   it, so a Look-ahead change finds the wedge current).
-- **Changing Look-ahead** glides the key tap to its new position over 50 ms (linear, fractional
-  read with linear interpolation on the key only), and the window length follows the glide
-  (**Basalt's design**). The audio never moves. A jump would hand the gain computer a level step
-  that a fast Attack passes as a gain step (*Clicks*).
-- **The tap settles on whole samples** (M1): the target is round(LA·fs), within half a sample of
-  the knob (11 µs at 44.1 kHz). A settled fractional tap reads the key through the linear
-  interpolator, a low-pass that nulls a Nyquist-rate key at half a sample: measured (M1),
-  Look-ahead 3 ms at 44.1 kHz (132.3 samples) read the carrier 5.46 dB low and moved the release
-  side of the shift gate by 5.46 dB; on a 10 kHz key the same tap reads −1.9 dB (computed).
+- **Changing Look-ahead** glides the key tap to its new position over 50 ms, linearly, and the
+  window length follows the glide (**Basalt's design**). The audio never moves. A jump would hand
+  the gain computer a level step that a fast Attack passes as a gain step (*Clicks*).
+- **The tap sits on whole samples**, settled (M1) and while it glides (issue #1): the target is
+  round(LA·fs), within half a sample of the knob (11 µs at 44.1 kHz), and the gliding tap is read
+  at the nearest whole sample, so it steps one sample at a time (one step per 5 samples for
+  0 ↔ 10 ms at 48 kHz). A fractional tap reads the key through the linear interpolator, a
+  low-pass that nulls a Nyquist-rate key at half a sample: measured (M1), Look-ahead 3 ms at
+  44.1 kHz (132.3 samples) read the carrier 5.46 dB low and moved the release side of the shift
+  gate by 5.46 dB; on a 10 kHz key the same tap reads −1.9 dB (computed). Read fractionally while
+  gliding, the carrier dipped to nothing every sample of travel, and VCA RMS's 0.044 ms mean
+  square followed the dips: the click gate's Look-ahead row read −11.7 dB there, −54.8 dB on Upward
+  and −59.3 dB on VCA Peak at 44.1 kHz. On whole samples every one of them passes; a step skips or
+  repeats one key sample, which no detector reads as a level.
 
 Measured (simulation): a 1 kHz tone burst 15 dB over Threshold, 200 ms long, feedback loop of
 *Feedback* (Ratio 4, Attack 5 ms, Release 100 ms), audio delayed by 10 ms, LA = 0 and 3 ms:
@@ -267,7 +272,8 @@ design**, measured):
 - **Feed-forward:** on the static reduction, before the ballistics: `r = min(r(x), Range)`. The
   ballistics then smooth into and out of the cap, and the static curve is `min(x − G(x), Range)`.
 - **Feedback:** on the detector state after each update, `s = min(s, Range)`, not on the loop's
-  demand. The static curve is the same, `min(x − G(x), Range)` (inference: when r(x) > Range the
+  demand. Vari-mu's attack lands on it rather than stopping there in one sample (*Clicks*,
+  Landings); FET's still stops. The static curve is the same, `min(x − G(x), Range)` (inference: when r(x) > Range the
   loop rests at s = Range with y = x − Range, and the demand there exceeds Range, so the cap holds).
   Clamping the demand instead saturates the loop on every large overshoot: measured (simulation,
   constant-magnitude step, Attack 5 ms, Range 40), the attack took **3.98×** the set time at
@@ -550,7 +556,31 @@ like Live) is not needed.
   −27.2 dB (Clean's b also moves the target there); Release changed at once in mid-release reads
   −58.2 dB at Attack 0.02 ms (the click gate's release rows, *Through the processor*).
 - **Gain, Output, Auto Gain's make-up:** two 8 ms one-poles, as Halite's Output.
-- **Look-ahead:** the 50 ms key-tap glide (*Look-ahead*).
+- **Look-ahead:** the 50 ms key-tap glide, on whole samples (*Look-ahead*).
+- **Landings** (**Basalt's design**, issue #1): a state that moves at a limited rate and then meets
+  its target turns in one sample, a corner of the rate in the gain. The click gate read it on VCA
+  RMS's release limiter (−42 to −49 dB with Release moved to 5 ms in a release: 10 dB per Release
+  is 0.04 dB per sample there), on Upward's constant-rate lift-in (−57.2 dB: the lift rising at
+  10 dB per 150 ms when a louder key takes it away), and on Vari-mu where its state meets a memory
+  (r = max(s, m, ℓ), −40 to −59 dB) or Range (−58.8 dB, the incoming loop of a Threshold fade
+  reaching 40 dB at 0.04 dB per sample). `Landing` (`Ballistics.h`) rounds the rate limits: once a
+  state has fallen `landingMs` (0.5 ms) of its rate behind, it lands on a one-pole of 0.5 ms, so
+  its slope eases into the target's; nearer than that it moves at the rate, so a limit that only
+  just engages is unchanged, and a state is bit for bit as before while it never lags its target
+  by step/c (0.034 dB at Release 150 ms, 0.005 dB at 1 s; VCA RMS following its detector, the
+  distortion gate's ripple). A ripple that dips further arms the landing: at Release 150 ms on a
+  1 kHz key's ±0.05 dB ripple, 12 % of samples move, by up to 0.015 dB. Where the target crosses a rising state
+  (Upward's lift), the rise it carried eases to 0 over 0.5 ms on top of the attack's one-pole,
+  at most half what the rate covers in 0.5 ms of extra lift, for 0.5 ms (0.017 dB at Release
+  150 ms, 0.5 dB at 5 ms). Vari-mu rounds its max over 0.5 dB on a C² polynomial (exact where
+  the two meet and 0.5 dB apart, at most 0.035 dB under between,
+  `../models/varimu/NOTES.md`), and its loop's attack lands on Range the same way, the attack's
+  rise as the rate (`FeedbackLoop::Coefficients::rangeLanding`; FET keeps 1, a stop in one
+  sample). Rejected: smoothing the reduction after the
+  ballistics (a one-pole of a few samples moves VCA RMS's ripple outside the distortion gate and its
+  30 dB attack of 0.18 ms at Attack 1 ms outside ±10 %), and a rounded max inside a rate limit (the
+  limited value and the target are within a step of each other whenever the state follows, so any
+  rounding there biases the state or is crossed within a sample).
 - **Key EQ:** the 20 ms glides of *Key path and key EQ*. At Attack 0.02 ms a key EQ move still
   reaches the gain as the attack it causes (the gain follows its key); the click gate reports those
   rows there and gates them at 10 ms.
@@ -889,11 +919,26 @@ NOTES (*Through the processor (M2)*). What concerns the core:
   so a step past Range reads 63 % of Range at 0.25–0.32 × the knob (FET and Vari-mu, R ∞, 30 dB
   over, Range 10). The gate for the loops is therefore that the clamp does not slow an attack
   whose demand passes Range (R 20 to 9 dB under Range 10: 10.0 ms for 10 ms), PLAN.md Settled 76.
-- **The look-ahead glide on a Nyquist-rate key** reads it through the linear interpolator, which
-  nulls it at half a sample (*Look-ahead*): the windowed peak models hold over the dips, but VCA
-  RMS's 0.044 ms mean square at Attack 0.02 ms follows them and its release limiter lets the
-  reduction fall about 2 dB during the 50 ms glide, which the click gate reads at −11.7 dB
-  (`../models/vca/NOTES.md`, *Through the processor (M2)*).
+- **The look-ahead glide on a Nyquist-rate key** read it through the linear interpolator, which
+  nulls it at half a sample: VCA RMS's 0.044 ms mean square at Attack 0.02 ms followed the dips and
+  the click gate read −11.7 dB. The tap now glides on whole samples (*Look-ahead*, issue #1).
+- **The click gate reads the carrier where a render starts loud** (issue #1, measured): the crest
+  is the 3rd difference's peak over the RMS of the whole render after the 0.3 s settle, and a
+  330 Hz sine's own 3rd difference reads −78.9 dB against its RMS at 48 kHz (−76.7 at 44.1). A row
+  whose render is compressed 15–24 dB everywhere except a stretch at its start reads that stretch's
+  carrier near −60 dB with no click in it. Key Bell Gain's first move (+18 dB, every 0.29 s) is
+  7 ms old when the window opens (its block starts at 0.293 s), and Opto at Attack 10 ms has
+  reduced 0.75 dB: −59.98 dB at 48 kHz and −58.0 at 44.1 are the input's 3rd difference times the
+  gain, to 0.2 % (VCA Peak passes at −60.9). Vari-mu's −57.2 dB at 48 kHz is not the carrier
+  alone: its crest sits 0.7 ms into the window, where the carrier times the gain reads −60.3 dB,
+  and the other 3 dB is the attack moving the gain from 0.4 to 10 dB in 9 ms; against the local
+  level it would read about −68 dB.
+  The option is the gate's: the crest against the local level, or with the carrier's own 3rd
+  difference taken out, rather than the whole render's RMS. Trials outside the
+  gate (reverted): the first move at 0.31 s still left a loud start (Opto −59.8 at 44.1 kHz), and
+  every knob starting at its second value passed Bell Gain but turned Threshold's start loud
+  instead (Opto −51.4 to −57.2, Vari-mu −52.7 to −58.3 dB). The fix is the gate's (`PLAN.md`,
+  *Build handoff*).
 
 ## Changes to PLAN.md
 

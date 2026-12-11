@@ -72,6 +72,7 @@ void VcaModel::prepare (double sampleRate)
         c.window.prepare (capacity);
 
     linkedWindow.prepare (capacity);
+    landingCoefficient = Landing::coefficientFor (sampleRate);
     fade.prepare (sampleRate);
     attackGlide.prepare (timeGlideMs, sampleRate);
     releaseGlide.prepare (timeGlideMs, sampleRate);
@@ -408,13 +409,13 @@ void VcaModel::runRms (const ModelParams& p, const KeyBlock& key, double* const*
 
                 if (fading)
                 {
-                    const auto from = ch.meter.process (std::min (before[(size_t) c], fade.source().rangeDb), releaseStep);
-                    const auto to = ch.meterIncoming.process (target, releaseStep);
+                    const auto from = ch.meter.process (std::min (before[(size_t) c], fade.source().rangeDb), releaseStep, landingCoefficient);
+                    const auto to = ch.meterIncoming.process (target, releaseStep, landingCoefficient);
                     ch.applied = from + weight * (to - from);
                 }
                 else
                 {
-                    ch.applied = ch.meter.process (target, releaseStep);
+                    ch.applied = ch.meter.process (target, releaseStep, landingCoefficient);
                 }
 
                 reductionDb[c][i] = ch.applied;

@@ -246,7 +246,8 @@ through a resistor, so short peaks barely reach them and a sustained level fills
 memories:
 
 ```
-r   = max(s, m, ℓ)                                    the reduction the loop and the audio use
+r   = max(s, m, ℓ)                                    the reduction the loop and the audio use,
+                                                      the max rounded over 0.5 dB (Clicks below)
 m  ← m + (1 − e^(−1/(0.3 s·fs)))·(s − m)   if s > m and the demand exceeded s within the last 25 ms
      m·e^(−1/(min(5·Release, 25 s)·fs))    otherwise
 ℓ  ← the same with charging 5 s and release min(12.5·Release, 25 s)
@@ -467,8 +468,9 @@ over Threshold −18, knobs jumping between their ends every 0.31 s, Auto off): 
 Ratio 1 ↔ ∞ and 1.5 ↔ 20, Knee 0 ↔ 24, Range 0 ↔ 40 at Attack 0.1 and 10 ms: steps ≤ 0.063 dB,
 second differences ≤ 2.6·10⁻⁴ dB (the raised cosine's order, as Clean's). Attack 300 → 0.1 ms
 mid-attack: 0.031 dB, 3.0·10⁻⁴; Release 5 s → 5 ms mid-release: 0.023 dB, 9.3·10⁻⁵; Auto off while
-the 5 × memory holds the release: 7·10⁻⁴ dB, 1.0·10⁻⁶. Two corners are the model's own, not a
-knob's, and reported:
+the 5 × memory holds the release: 7·10⁻⁴ dB, 1.0·10⁻⁶. Two corners were the model's own, not a
+knob's; the click gate showed both through the processor, and since issue #1 both are rounded
+(*Through the processor (M2)*):
 
 - **A memory taking over the release:** where the loop's state falls under a charged memory the
   release slope changes within a sample, 1.2·10⁻³ dB (1 s at 14 dB over, Release 150 ms, Auto on,
@@ -478,8 +480,9 @@ knob's, and reported:
   key 56 dB over Threshold asks for hundreds of dB (the 20:1 top inverted), and the state arrives at
   Range 40 with its slope: 3.1 dB per sample at Attack 0.1 ms (after 0.12 ms), 0.024 at 10 ms,
   7.8·10⁻⁴ at 300 ms. This is why the Threshold row jumps to −40, not −60: at −60 it read a second
-  difference of 0.022 dB at Attack 10 ms. FET's loop does the same at its cap; the processor's
-  click gate decides whether it matters (*Not verified*).
+  difference of 0.022 dB at Attack 10 ms. Since issue #1 the loop's attack lands on Range on the
+  core's 0.5 ms one-pole (`rangeLanding`); FET's loop still stops at its cap, and its click rows
+  pass.
 
 **Distortion** (THD+N of a 1 kHz sine at 6 dB of static reduction, Ratio 4, hard knee, Auto off and
 on alike): at 48 kHz under −200 dBc, since the 5 ms pre-hold reads the sampled peak exactly and the
@@ -500,11 +503,30 @@ gain holds still; at 44.1 kHz, where the sampled crest moves from period to peri
   release 1.000 × the knob; every Auto row equal to the transcription (Release 2 s: 2.00, 3.75,
   6.46, 8.05, 9.99, 24.95 s; Release 0.3 s: 0.30, 0.36, 0.63, 0.74, 1.50, 3.75 s), growing with
   the peaks.
-- **Clicks:** every model switch (−75.6 dB) and no-swell row pass. **18 knob rows fail**, all at
-  Attack 10 ms or in releases: Threshold −60 ↔ 0 dB −49.4 dB (the state reaching Range at speed,
-  *Implementation (M2)*), Ratio 1 ↔ ∞ −59.1 dB, the key EQ rows −40.9 (Bell Freq) to −54.1 dB (a
-  key jump past the calibration point attacks at the rising loop gain, faster than Attack), and
-  Release 5 ↔ 5000 ms in the releases −51 to −54 dB.
+- **Clicks:** every model switch (−75.6 dB) and no-swell row pass. M2 failed **18 knob rows**, all
+  at Attack 10 ms or in releases: Threshold −60 ↔ 0 dB −49.4 dB, Ratio 1 ↔ ∞ −59.1 dB, the key EQ
+  rows −40.9 (Bell Freq) to −54.1 dB, and Release 5 ↔ 5000 ms in the releases −51 to −54 dB.
+  Their cause (issue #1, from the renders): the reduction r = max(s, m, ℓ) turned within a sample
+  where the state crossed a memory, rising through it on an attack (Threshold: −0.0006 to
+  +0.0124 dB a sample; Bell Gain −0.0004 to +0.0278) or falling under it in a release (Release
+  5 ms: −0.0233 to −0.0042), and Threshold's incoming loop also stopped at Range 40 at 0.04 dB a
+  sample. Fixed at their cause: the max is rounded over 0.5 dB on a C² polynomial (`roundedMax`:
+  exact where the state and the memory meet and from 0.5 dB apart, at most 0.035 dB under the max
+  between, so up to that while a charging memory is within 0.5 dB of the state; not monotone in
+  the smaller input, ∂r/∂m down to −0.17, so a memory rising towards the state first lowers r, as
+  any rounding exact where the two meet must), and the loop's
+  attack lands on Range on the core's 0.5 ms one-pole (core *Clicks*, Landings). Static curve
+  and ballistics (Auto tiers included) pass, and the chain's goldens stayed inside their −60 dB;
+  the model's `varimu-mix-bus` golden moved 0.042 dB against its 0.001 dB and is re-recorded for
+  this change, with the chain's `varimu-mix`. Rejected: the same rounding one-sided (exact while the memory is under
+  the state, rounded only above it): its third derivative jumps where they meet, so Threshold
+  and Bell Gain read −58.3 and −52.6 dB at 44.1 kHz, and at 1 dB wide it moved the Auto release
+  times 17 % and the golden 0.2 dB. Since then (2026-12-11, dB at 44.1 / 48 / 96 kHz) every row
+  passes except Key Bell Gain at Attack 10 ms, −57.2 / −57.2 / pass, the render's loud start: the
+  carrier times the gain reads −60.3 dB at the crest, 0.7 ms into the window, and the attack moving
+  the gain from 0.4 to 10 dB in 9 ms adds about 3 dB (core *Through the processor, M2*), and Key Bell Freq at Attack 10 ms in Live at 44.1 kHz, −59.99 dB (Normal
+  passes): the 5 ms pre-hold's running maximum climbs in steps on the gliding 16 kHz key, each
+  step a step in the attack's slope (1.8·10⁻³ dB a sample).
 - **Cost:** 0.379 % of a core at the defaults, 0.412 % with the whole key path.
 
 ## Proposed changes to PLAN.md

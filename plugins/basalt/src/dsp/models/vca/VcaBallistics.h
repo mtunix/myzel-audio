@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/dynamics/Ballistics.h"
 #include "dsp/dynamics/Levels.h"
 
 #include <algorithm>
@@ -101,16 +102,33 @@ private:
 /**
     RMS's ballistics: the detector alone attacks (the reduction follows a rising target at once),
     and the reduction recovers at most `step` dB per sample, 10 dB per Release (the 160A's
-    constant rate). A target below the knee is exactly 0, so the release lands on exactly 0.
+    constant rate), landing on its target on the core's rounded landing. A target below the knee
+    is exactly 0, so the release lands on exactly 0.
 */
 class RateLimitedRelease
 {
 public:
-    void reset (double reductionDb = 0.0) noexcept { y = reductionDb; }
-
-    double process (double r, double step) noexcept
+    void reset (double reductionDb = 0.0) noexcept
     {
-        y = dynamics::snapState (r >= y ? r : std::max (r, y - step), r);
+        y = reductionDb;
+        landing.land();
+    }
+
+    double process (double r, double step, double landingCoefficient) noexcept
+    {
+        const auto next = r >= y ? r : y - landing.move (y - r, step, landingCoefficient);
+
+        if (next - r < dynamics::landedDb)
+        {
+            y = r;
+            landing.land();
+        }
+        else
+        {
+            y = next;
+        }
+
+        y = dynamics::snapState (y, r);
         return y;
     }
 
@@ -118,6 +136,7 @@ public:
 
 private:
     double y = 0.0;
+    dynamics::Landing landing;
 };
 
 } // namespace basalt::models

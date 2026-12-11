@@ -296,9 +296,10 @@ TEST_CASE ("Vari-mu: Range sits on the loop's state, Auto Gain inverts the curve
     const auto r = reductionFor (m, p, carrier (amplitudeFor (0.0), samplesFor (1.0, rate)));
     REQUIRE_THAT (r.back(), WithinAbs (10.0, 0.05));
 
-    // Range on the state never slows the attack: until the state reaches Range the clamped trace
-    // is the unclamped one, sample for sample; then it holds Range. (The 63 % time itself is
-    // shorter clamped, since on the rising curve a shallower step attacks faster.)
+    // Range on the state never slows the attack: until the state lands on Range (the core's
+    // landing, within 0.5 ms of its rise) the clamped trace is the unclamped one, sample for
+    // sample; then it holds Range. (The 63 % time itself is shorter clamped, since on the rising
+    // curve a shallower step attacks faster.)
     for (const auto ratio : { 4.0, 20.0 })
     {
         const auto clamped = params (-30.0, 1.0 / ratio, 0.0, 40.0, 5.0, 150.0);
@@ -311,16 +312,20 @@ TEST_CASE ("Vari-mu: Range sits on the loop's state, Auto Gain inverts the curve
         m.reset();
         const auto b = reductionFor (m, free, key);
 
-        size_t reached = 0;
+        size_t landing = 0;
+        while (landing < a.size() && myzel::dsp::isExactly (a[landing], b[landing]))
+            ++landing;
+        size_t reached = landing;
         while (reached < a.size() && a[reached] < 40.0)
             ++reached;
-        auto worst = 0.0;
-        for (size_t i = 0; i < reached; ++i)
-            worst = std::max (worst, std::abs (a[i] - b[i]));
-        std::printf ("Vari-mu Range 40 against none, Ratio %g, 60 dB over: identical for %.2f ms until Range (worst %.1e dB), then %.2f dB (free: %.2f)\n",
-                     ratio, 1000.0 * (double) reached / rate, worst, a.back(), b.back());
-        REQUIRE (reached > 16);
-        REQUIRE (myzel::dsp::isExactly (worst, 0.0));
+        std::printf ("Vari-mu Range 40 against none, Ratio %g, 60 dB over: identical for %.2f ms, on Range %.3f ms later, then %.2f dB (free: %.2f)\n",
+                     ratio, 1000.0 * (double) landing / rate, 1000.0 * (double) (reached - landing) / rate, a.back(), b.back());
+        REQUIRE (landing > 16);
+        REQUIRE (reached < a.size());
+        const auto landingCoefficient = 1.0 - basalt::dynamics::poleFor (basalt::dynamics::landingMs, rate);
+        REQUIRE ((40.0 - a[landing - 1]) * landingCoefficient < b[landing] - b[landing - 1]);
+        REQUIRE ((double) (reached - landing) / rate < 10.0 * basalt::dynamics::landingMs * 0.001);
+        REQUIRE (*std::max_element (a.begin(), a.end()) <= 40.0);
         REQUIRE_THAT (a.back(), WithinAbs (40.0, 1.0e-9));
         REQUIRE (b.back() > 45.0);
     }

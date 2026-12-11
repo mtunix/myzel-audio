@@ -47,6 +47,9 @@ public:
     /** The memories charge only while the demand reached the state within this long (one cycle of 40 Hz). */
     static constexpr double callingMs = 25.0;
 
+    /** The band, in dB, over which the reduction applied turns between the state and a memory. */
+    static constexpr double memoryRoundingDb = 0.5;
+
     /** h = min(Release/10, 5 ms), the core's pre-hold. */
     static double holdMs (double releaseMs) noexcept;
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/dynamics/Ballistics.h"
 #include "dsp/dynamics/GainComputer.h"
 #include "dsp/dynamics/Levels.h"
 
@@ -72,6 +73,7 @@ public:
     {
         double attackStep = 1.0;    // 1 − α_A' = (1 − e^(−1/(Attack·fs))) / R_set
         double releasePole = 0.0;   // α_R' = e^(−1/((Release − h)·fs)), uncompensated
+        double rangeLanding = 1.0;  // the attack's landing on Range (NOTES.md, Clicks: Landings); 1 stops at once
     };
 
     /**
@@ -82,13 +84,22 @@ public:
     static Coefficients coefficientsFor (double attackMs, double releaseMs, double holdMs, double inverseRatioSet, double sampleRate) noexcept
     {
         return { (1.0 - poleFor (attackMs, sampleRate)) * inverseRatioSet,
-                 poleFor (std::max (releaseMs - holdMs, 0.0), sampleRate) };
+                 poleFor (std::max (releaseMs - holdMs, 0.0), sampleRate),
+                 Landing::coefficientFor (sampleRate) };
     }
 
-    void reset() noexcept { state.fill (0.0); }
+    void reset() noexcept
+    {
+        state.fill (0.0);
+        rangeLandings = {};
+    }
 
     /** Starts a channel at the reduction applied (Settled 33). */
-    void seed (int channel, double reductionDb) noexcept { state[(size_t) channel] = reductionDb; }
+    void seed (int channel, double reductionDb) noexcept
+    {
+        state[(size_t) channel] = reductionDb;
+        rangeLandings[(size_t) channel].land();
+    }
 
     double reduction (int channel) const noexcept { return state[(size_t) channel]; }
 
@@ -123,7 +134,28 @@ public:
         {
             auto& s = state[(size_t) c];
             const auto d = demand[(size_t) c];
-            s = d > s ? s + k.attackStep * (d - s) : k.releasePole * s + (1.0 - k.releasePole) * d;
+            auto& landing = rangeLandings[(size_t) c];
+
+            if (d > s)
+            {
+                const auto rise = k.attackStep * (d - s);
+                if (k.rangeLanding < 1.0)
+                {
+                    s += landing.move (curve.rangeDb - s, rise, k.rangeLanding);
+                    if (curve.rangeDb - s < landedDb)
+                        s = curve.rangeDb;
+                }
+                else
+                {
+                    s += rise;
+                }
+            }
+            else
+            {
+                landing.land();
+                s = k.releasePole * s + (1.0 - k.releasePole) * d;
+            }
+
             s = snapState (std::min (s, curve.rangeDb), d);
             reductionDb[c] = s;
             if (linkedDemandDb != nullptr)
@@ -133,6 +165,7 @@ public:
 
 private:
     std::array<double, maxDetectorChannels> state {};
+    std::array<Landing, maxDetectorChannels> rangeLandings {};
 };
 
 } // namespace basalt::dynamics

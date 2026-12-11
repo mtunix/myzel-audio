@@ -149,7 +149,10 @@ TEST_CASE ("Vari-mu switch: a seed starts the loop at the applied reduction, the
         REQUIRE (isExactly (m.reduction (0), 10.0));
         REQUIRE (isExactly (m.memory (0, 0), 0.0));
         const auto r = reductionFor (m, p, level);
-        REQUIRE_THAT (*std::min_element (r.begin(), r.end()), WithinAbs (10.0, 1.0e-6));
+        // With Auto on the memories charge towards the state, and the rounded max reads under it
+        // while they are within 0.5 dB (NOTES.md, Through the processor (M2)): at most 0.071 of that.
+        const auto rounding = autoRelease ? 0.071 * VariMuModel::memoryRoundingDb : 1.0e-6;
+        REQUIRE_THAT (*std::min_element (r.begin(), r.end()), WithinAbs (10.0, rounding));
         REQUIRE_THAT (*std::max_element (r.begin(), r.end()), WithinAbs (10.0, 1.0e-6));
     }
 }

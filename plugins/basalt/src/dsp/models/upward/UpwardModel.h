@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/dynamics/Ballistics.h"
 #include "dsp/dynamics/Detectors.h"
 #include "dsp/dynamics/GainComputer.h"
 #include "dsp/dynamics/Glide.h"
@@ -55,6 +56,7 @@ private:
         dynamics::RunningMax window;
         double lift = 0.0;              // y, the lift the ballistics hold
         double incoming = 0.0;          // the new curve's y while a curve change fades in
+        dynamics::Landing liftLanding, incomingLanding;
         double applied = 0.0;           // the reduction handed out last, −y or the fade's blend
         double memory = 0.0;            // h, from this channel's level
     };
@@ -91,6 +93,7 @@ private:
     double rate = 48000.0;
     double attackPole = 0.0;
     double liftStep = 0.0;          // dB per sample at k = 1
+    double landingCoefficient = 1.0;
     double memoryPole = 0.0;
     Bounds targetBounds, sourceBounds;
     bool primed = false, inFade = false, boundsStale = true;

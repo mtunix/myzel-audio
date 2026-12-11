@@ -386,7 +386,14 @@ the transcription is `tests/models/opto/Reference.h`, written from this file:
   ballistics --model opto`, R 2.5, 4, 10, 20): 2.370–9.751, the lowest 2.370 at R 2.5, Release
   30 ms; every row passes.
 - **Clicks:** every model switch (−77.1 dB) and no-swell row pass; Key Bell Gain at Attack 10 ms
-  reads −59.98 dB against −60 (a 36 dB key jump through τ_on), the one failing row with Live's.
+  reads −59.98 dB against −60 (Normal and Live), the one failing row, −58.0 dB at 44.1 kHz and
+  passing at 96. Issue #1 found no click in it: the crest sits on the window's first samples,
+  where the knob's first move (+18 dB at 0.29 s) is 7 ms old and the cell has reduced 0.75 dB,
+  and it equals the input's own 3rd difference times the gain to 0.2 % (1.84·10⁻⁵ against
+  1.84·10⁻⁵); a window opening 30 ms later reads −72.7 dB against its own RMS (Live, 48 kHz;
+  −73.5 dB in Normal, the review). The rest of the render is compressed 15–24 dB, so a loud
+  carrier at its start reads near −60 dB alone (core *Through the processor, M2*). Only a faster cell would pass it; the fix is the gate's (`PLAN.md`, *Build handoff*). No
+  Opto code changed.
 - **Stereo:** Link blends the levels before the cells, so Link 50 % puts the quiet channel's cell
   at the mean of the two levels in dB: within the gate.
 - **Cost:** 0.253 % of a core at the defaults, 0.336 % with the whole key path, 0.395 % Mid/Side

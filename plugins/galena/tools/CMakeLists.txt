@@ -13,3 +13,13 @@ if(GALENA_MEASURE_SOURCES)
         JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0
         GALENA_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests")
 endif()
+
+# The editor's snapshots: scenes as PNGs, the paint and frame timings, the self-test (src/ui/DESIGN.md,
+# Snapshot tool). Opens windows: run it under xvfb-run where there is no display.
+file(GLOB GALENA_UI_SNAPSHOT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/ui_snapshot/*.cpp)
+if(GALENA_UI_SNAPSHOT_SOURCES)
+    juce_add_console_app(GalenaUiSnapshot PRODUCT_NAME "GalenaUiSnapshot")
+    target_sources(GalenaUiSnapshot PRIVATE ${GALENA_UI_SNAPSHOT_SOURCES})
+    target_link_libraries(GalenaUiSnapshot PRIVATE GalenaShared)
+    target_compile_definitions(GalenaUiSnapshot PRIVATE JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+endif()

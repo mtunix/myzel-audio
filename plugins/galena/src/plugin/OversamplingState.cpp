@@ -66,6 +66,14 @@ OversamplingSettings OversamplingState::current() const noexcept
     return s;
 }
 
+void OversamplingState::writeTo (juce::ValueTree& savedState) const
+{
+    const auto s = current();
+    savedState.setProperty (stateKeys::osLive, s.live, nullptr);
+    savedState.setProperty (stateKeys::osRender, s.render, nullptr);
+    savedState.setProperty (stateKeys::osFilter, static_cast<int> (s.filter), nullptr);
+}
+
 void OversamplingState::setLive (int factorIndex)
 {
     set (stateKeys::osLive, juce::jlimit (0, numOversamplingFactors - 1, factorIndex), "Live oversampling");

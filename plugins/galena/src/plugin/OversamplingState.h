@@ -39,6 +39,10 @@ public:
     /** The settings in effect. Any thread. */
     OversamplingSettings current() const noexcept;
 
+    /** Writes the settings in effect into a saved state (getStateInformation, any thread): the atomics are
+        the session's truth, never the live tree a host thread must not read (PLAN.md, Settled 81). */
+    void writeTo (juce::ValueTree& savedState) const;
+
     void setLive (int factorIndex);
     void setRender (int factorIndex);
     void setFilter (OversamplingFilter);

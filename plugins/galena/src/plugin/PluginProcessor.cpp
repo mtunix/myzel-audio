@@ -2,6 +2,7 @@
 
 #include "common/plugin/SessionState.h"
 #include "plugin/Presets.h"
+#include "ui/GalenaEditor.h"
 
 namespace galena
 {
@@ -102,12 +103,24 @@ void GalenaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
 juce::AudioProcessorEditor* GalenaProcessor::createEditor()
 {
-    return new juce::GenericAudioProcessorEditor (*this);
+    return new GalenaEditor (*this);
 }
 
+// A host may save on any thread: read the published copy, never the live tree (PLAN.md, Settled 81).
 void GalenaProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    myzel::plugin::sessionState::write (apvts, stateVersion, destData);
+    auto state = snapshot.copy();
+
+    for (auto* p : getParameters())
+        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
+            if (auto child = state.getChildWithProperty ("id", ranged->getParameterID()); child.isValid())
+                child.setProperty ("value", ranged->convertFrom0to1 (ranged->getValue()), nullptr);
+
+    oversampling.writeTo (state);
+    state.setProperty (myzel::plugin::sessionState::versionId, stateVersion, nullptr);
+
+    if (const auto xml = state.createXml())
+        copyXmlToBinary (*xml, destData);
 }
 
 void GalenaProcessor::setStateInformation (const void* data, int sizeInBytes)

@@ -5,6 +5,7 @@
 #include "dsp/chain/GalenaChain.h"
 #include "plugin/OversamplingState.h"
 #include "plugin/Parameters.h"
+#include "plugin/SessionSnapshot.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -34,7 +35,7 @@ public:
     using AudioProcessor::processBlock;
 
     //==============================================================================
-    /** JUCE's generic editor until M2 (PLAN.md, Milestones). */
+    /** The workbench editor (src/ui/DESIGN.md). */
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
@@ -81,6 +82,9 @@ public:
     /** The current chain settings as the audio thread reads them (tests, tools). */
     dsp::ChainSettings readSettings() const noexcept;
 
+    /** The copy of the state tree getStateInformation reads (tests: Settled 81). */
+    const SessionSnapshot& getSessionSnapshot() const noexcept { return snapshot; }
+
     /** Carries out requests that arrived off the message thread (an undo-history clear) now. Tests. */
     void processPendingRequests() { handleUpdateNowIfNeeded(); }
 
@@ -97,6 +101,7 @@ private:
     ParameterRefs params;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::delta, params::bypass } };
     OversamplingState oversampling { *this };
+    SessionSnapshot snapshot { apvts };         // after the oversampling state, which repairs the tree first
     std::unique_ptr<myzel::plugin::PresetManager> presets;
     dsp::GalenaChain chain;
     std::atomic<bool> pendingUndoClear { false };

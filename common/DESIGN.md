@@ -256,8 +256,8 @@ The tools lane's face: a flat, software-style display that is the whole window,
 freely resizable, in a dark and a light theme, with the Navy canvas every tool shares and an accent each
 plugin brings. The kit lives in `ui/workbench/` (`myzel::workbench`, target `MyzelWorkbench`), built in
 Halite and moved here when the second tool needed it (Galena M2, step 1, 2026-12-10), pixel for pixel:
-`tools/ui_diff.py halite` showed no difference. Halite and Calcite use it; Galena and Basalt build their
-editors on it. A workbench plugin keeps its editor (layout, reflow, frame clock, menus), its displays,
+`tools/ui_diff.py halite` showed no difference. Halite, Calcite and Galena use it; Basalt builds its
+editor on it. A workbench plugin keeps its editor (layout, reflow, frame clock, menus), its displays,
 its toolbar and meters, its help texts and its UI state; it does not use `PluginEditor`, the panel
 widgets or the studio view.
 
@@ -350,7 +350,7 @@ mono; meters 8; knob values 13 / 11 mono (11.5 / 10 on compact knobs); totals 17
 
 | Control | Looks | Mouse | Keyboard |
 |---|---|---|---|
-| **Disc knob** (`RingKnob`) | a 2 px 270° track in `line` (`zeroLine` under the pointer), the value arc over it in the control's ink (`accent`, the accent's ink by default); inside, a disc in `raised` with a 1 px `zeroLine` rim (the ink while dragged) and a 2 px notch in `text` from 30 % of its radius to its edge; under the disc the read-out in mono (the large knob short, in the ink; the small ones with their unit where it fits, in `text`), the label under that. Ring 76 / 56 px (compact 60 / 46), the knob 100 / 80 px tall (81 / 67); typed entry opens over the read-out | drag up or right (240 px is the whole travel; Shift a fifth); wheel one step a notch (Shift a fifth); **double-click resets**; Alt, Ctrl or Cmd-click types a value; right-click: Type a value…, Reset to default | arrows step (Shift a fifth), Page Up / Down ten steps, Home / End the ends, Delete or Backspace the default, Return or a digit opens typed entry |
+| **Disc knob** (`RingKnob`) | a 2 px 270° track in `line` (`zeroLine` under the pointer), the value arc over it in the control's ink (`accent`, the accent's ink by default), from the start or, on a bipolar knob, from its origin either way (`setArcOrigin`: Galena's Output fills from 0 dB at the top); inside, a disc in `raised` with a 1 px `zeroLine` rim (the ink while dragged) and a 2 px notch in `text` from 30 % of its radius to its edge; under the disc the read-out in mono (the large knob short, in the ink; the small ones with their unit where it fits, in `text`), the label under that. Ring 76 / 56 px (compact 60 / 46), the knob 100 / 80 px tall (81 / 67); typed entry opens over the read-out. The focus ring is a circle round the ring, which crosses the read-out; `setOpenFocusRing` draws it open at the bottom like the track instead, ending above the read-out (Galena's knobs; off by default) | drag up or right (240 px is the whole travel; Shift a fifth); wheel one step a notch (Shift a fifth); **double-click resets**; Alt, Ctrl or Cmd-click types a value; right-click: Type a value…, Reset to default | arrows step (Shift a fifth), Page Up / Down ten steps, Home / End the ends, Delete or Backspace the default, Return or a digit opens typed entry |
 | **Typed field** (`ValueField`) | label left, the value right-aligned in a raised box (5 px corners); dimmed, the value turns `secondary` | as the knob, but **double-click opens typed entry** | as the knob |
 | **Segmented** (`Segmented`) | a `track` well, no outline, the chosen segment in `trackActive` (4 px corners inside 2 px of well), its text `text`, the rest `secondary`; a segment that does nothing now is faint, and if chosen its text is secondary | click; a right-click opens its menu where it has one (A/B) and chooses nothing | Left / Right move the choice; each segment is a button for Tab |
 | **Tool button** (`ToolButton`) | bordered and `raised`, icon or word; "on" in `trackActive` (`track` in Light); a latched one on: the accent's border and ink on `selectedTint`, and its own icon; Bypass engaged in caution | click | Space / Return |
@@ -416,15 +416,17 @@ mono; meters 8; knob values 13 / 11 mono (11.5 / 10 on compact knobs); totals 17
 The display toolbar and the meter strip stayed in Halite: their content is Halite's (the Timeline and Cloud
 tabs, legend, zoom, freeze and sidebar; In, Out and the two-band Cut). Galena's toolbar (scope window,
 oversampling drop-downs, latency) and meters (a reduction from the top, L and R output) are its own,
-copied and adapted from Halite's, built from the kit's widgets.
+copied and adapted from Halite's, built from the kit's widgets, with two controls of Galena's own: the labelled
+drop-down field (`FieldButton`: "Live 4×") and the lamp button (`LampButton`: Auto Gain). The kit takes them when
+a second plugin needs them (Galena's PLAN.md, Settled 91).
 
 Calcite's windows (420 and 320 px wide) are too small for the kit's `Header` and keep no presets: they draw
 a header of their own and give the kit's `Controller` an empty preset host (Calcite's `src/ui/DESIGN.md`).
 
 The kit has no tooltips: its controls carry their help as an accessible description and report hover and
-focus to the editor's `HelpHost`, which Halite shows in the status line. An editor without a status line
-(Galena's layout A) draws its own hover text from `HelpHost::showHelp` / `hideHelp`, or the kit gains a
-workbench tooltip; the family's `Tip` is for `PluginEditor` and its look.
+focus to the editor's `HelpHost`, which Halite shows in the status line. Galena has no status line: its editor
+shows a help card of its own from `HelpHost::showHelp` / `hideHelp` (`HelpCard`; its `src/ui/DESIGN.md`, Settled
+84). The family's `Tip` is for `PluginEditor` and its look.
 
 ## Presets, A/B, session
 

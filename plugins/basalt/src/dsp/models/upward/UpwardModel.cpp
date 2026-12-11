@@ -18,11 +18,25 @@ namespace
 
     /**
         One sample of the lift's ballistics (NOTES.md, Ballistics): above the target it decays on
-        the attack's one-pole, below it rises at most `step` dB and lands on the target exactly.
+        the attack's one-pole, below it rises at most `step` dB; the core's landing rounds both
+        turns of the rise (dynamics/NOTES.md, Clicks: Landings).
     */
-    double moveLift (double lift, double target, double attackPole, double step) noexcept
+    double moveLift (double lift, double target, double attackPole, double step, double landingCoefficient, Landing& landing) noexcept
     {
-        lift = target < lift ? attackPole * lift + (1.0 - attackPole) * target : std::min (target, lift + step);
+        if (target < lift)
+        {
+            lift = attackPole * lift + (1.0 - attackPole) * target + landing.turn (step, landingCoefficient);
+        }
+        else
+        {
+            lift += landing.move (target - lift, step, landingCoefficient);
+            if (target - lift < landedDb)
+            {
+                lift = target;
+                landing.land();
+            }
+        }
+
         return snapState (lift, target);
     }
 
@@ -80,6 +94,7 @@ void UpwardModel::prepare (double sampleRate)
     }
 
     memoryPole = poleFor (autoMemoryMs, sampleRate);
+    landingCoefficient = Landing::coefficientFor (sampleRate);
     fade.prepare (sampleRate);
     attackGlide.prepare (timeGlideMs, sampleRate);
     releaseGlide.prepare (timeGlideMs, sampleRate);
@@ -95,6 +110,7 @@ void UpwardModel::reset() noexcept
         c.rms.reset();
         c.window.reset();
         c.lift = c.incoming = c.applied = 0.0;
+        c.liftLanding = c.incomingLanding = {};
         c.memory = 0.0;
     }
 
@@ -113,6 +129,7 @@ void UpwardModel::seed (const double* reductionDb, int numChannels) noexcept
     {
         auto& ch = channels[(size_t) c];
         ch.lift = ch.incoming = 0.0 - reductionDb[c];
+        ch.liftLanding = ch.incomingLanding = {};
         ch.applied = reductionDb[c];
     }
 }
@@ -189,7 +206,10 @@ void UpwardModel::run (const ModelParams& p, const KeyBlock& key, double* const*
         if (inFade)
         {
             for (auto& c : channels)
+            {
                 c.lift = c.incoming;
+                c.liftLanding = c.incomingLanding;
+            }
             inFade = false;
         }
     }
@@ -296,9 +316,15 @@ void UpwardModel::runSamples (const ModelParams& p, const KeyBlock& key, double*
                 {
                     auto& ch = channels[(size_t) c];
                     if (fading)
+                    {
                         ch.incoming = ch.lift;
+                        ch.incomingLanding = ch.liftLanding;
+                    }
                     else
+                    {
                         ch.lift = ch.incoming;
+                        ch.liftLanding = ch.incomingLanding;
+                    }
                 }
                 inFade = fading;
             }
@@ -314,13 +340,13 @@ void UpwardModel::runSamples (const ModelParams& p, const KeyBlock& key, double*
                 double applied;
                 if (fading)
                 {
-                    const auto from = ch.lift = moveLift (ch.lift, before[(size_t) c], attackPole, step);
-                    const auto to = ch.incoming = moveLift (ch.incoming, target[(size_t) c], attackPole, step);
+                    const auto from = ch.lift = moveLift (ch.lift, before[(size_t) c], attackPole, step, landingCoefficient, ch.liftLanding);
+                    const auto to = ch.incoming = moveLift (ch.incoming, target[(size_t) c], attackPole, step, landingCoefficient, ch.incomingLanding);
                     applied = from + weight * (to - from);
                 }
                 else
                 {
-                    applied = ch.lift = moveLift (ch.lift, target[(size_t) c], attackPole, step);
+                    applied = ch.lift = moveLift (ch.lift, target[(size_t) c], attackPole, step, landingCoefficient, ch.liftLanding);
                 }
 
                 ch.applied = 0.0 - applied;

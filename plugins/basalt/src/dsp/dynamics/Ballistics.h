@@ -71,4 +71,48 @@ private:
     double held = 0.0, smooth = 0.0;
 };
 
+/** A rate-limited state lands on its target on a one-pole of this long (NOTES.md, Clicks: Landings). */
+inline constexpr double landingMs = 0.5;
+
+/** A landing ends, the state taking its target, once within this many dB of it. */
+inline constexpr double landedDb = 1.0e-4;
+
+/**
+    How far a state limited to `step` dB per sample moves towards a target `distance` dB away, never
+    past it (NOTES.md, Clicks: Landings). Once it has fallen landingMs of its rate behind, it lands
+    on a one-pole of landingMs, so its slope eases into the target's instead of turning in one
+    sample; nearer than that it moves `step`, as the limit alone does.
+*/
+class Landing
+{
+public:
+    static double coefficientFor (double sampleRate) noexcept { return 1.0 - poleFor (landingMs, sampleRate); }
+
+    double move (double distance, double step, double coefficient) noexcept
+    {
+        armed = armed || distance * coefficient >= step;
+        carried = std::min (distance, armed ? std::min (step, distance * coefficient) : step);
+        return carried;
+    }
+
+    /** The target crossed the state: the move the limit still carries, easing to 0 over landingMs. */
+    double turn (double step, double coefficient) noexcept
+    {
+        armed = false;
+        carried = std::max (carried - step * coefficient, 0.0);
+        return carried;
+    }
+
+    /** The state has taken its target. */
+    void land() noexcept
+    {
+        armed = false;
+        carried = 0.0;
+    }
+
+private:
+    double carried = 0.0;
+    bool armed = false;
+};
+
 } // namespace basalt::dynamics

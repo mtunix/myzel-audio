@@ -114,6 +114,7 @@ private:
     double rate = 48000.0;
     PeakBallistics::Coefficients peakCoefficients;
     double releaseStep = 0.0;                   // RMS: dB per sample
+    double landingCoefficient = 1.0;            // RMS: the release's landing one-pole
     double footMagnitude = 0.0;                 // Peak: |k| at T_eff − W/2, under which the reduction is 0
     double footMeanSquare = 0.0;                // RMS: the mean square there
     bool primed = false, footStale = true, inFade = false;

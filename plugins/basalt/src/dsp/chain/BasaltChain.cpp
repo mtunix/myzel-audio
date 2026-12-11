@@ -392,10 +392,11 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
             }
 
         // The audio is delayed by the whole latency, Character's share included, so the key is
-        // read at that delay less the look-ahead.
+        // read at that delay less the look-ahead. The gliding tap steps a whole sample at a time:
+        // read between two samples, a Nyquist-rate key nulls (dynamics/NOTES.md, Look-ahead).
         const auto la = lookahead.next();
         tap[(size_t) i] = la;
-        const auto delay = (double) latency - la;
+        const auto delay = (double) latency - std::round (la);
 
         std::array<double, 2> d {};
         tapKey (active, delay, d);

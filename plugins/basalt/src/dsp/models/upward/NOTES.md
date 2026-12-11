@@ -102,7 +102,8 @@ Attack is how fast the lift goes away, Release how fast it comes in (`PLAN.md`).
 
 ```
 if ℓ < y:  y = α_A·y + (1 − α_A)·ℓ                     lift goes away: one-pole, τ = Attack
-else:      y = min(ℓ, y + 10 dB / (Release·fs·k))     lift comes in: at most 10 dB per Release·k
+else:      y = min(ℓ, y + 10 dB / (Release·fs·k))     lift comes in: at most 10 dB per Release·k,
+                                                       landing on ℓ (core, Clicks: Landings)
 k = 1                                                  Auto off
 k = 1 + 4·h,  h[n] = α_h·h[n−1] + (1 − α_h)·[L > T],   τ_h = 2 s     Auto on
 ```
@@ -228,9 +229,16 @@ choice open or proved wrong in the code):
   which comes back at the Release rate like any lift-in: the gain rises as Upward's gain always
   rises, instead of jumping inside the 30 ms crossfade. `settleMs` is 5·τ_RMS = 50 ms.
 - **Fades and glides:** the curve fade runs a second y with the new curve and blends the lifts
-  (Clean's pattern); Attack and Release glide in ln ms, Floor in dB (Settled 67). A lift coming
-  in at the Release rate lands on its target with a corner of that rate, 10 dB/(Release·fs) per
-  sample (the constant-rate law's own; VCA RMS has the same).
+  (Clean's pattern); Attack and Release glide in ln ms, Floor in dB (Settled 67).
+- **Landing** (issue #1): the constant rate turned in one sample where the lift met its target, a
+  corner of 10 dB/(Release·fs) per sample, and where a louder key took the lift away mid-rise (the
+  rise stopped dead and the attack's one-pole started from zero slope). The click gate read the
+  second at −57.2 dB on Key Bell Gain at Attack 10 ms (a 1.39·10⁻³ dB corner at Release 150 ms, on
+  a stretch lifted 20 dB). The lift-in now lands on the core's `Landing` (a one-pole of 0.5 ms
+  once 0.5 ms of the rate behind) and, when the target crosses it, carries its rise on top of the
+  one-pole, easing to 0 over 0.5 ms (at most 0.017 dB more lift at Release 150 ms, 0.5 dB at 5 ms,
+  for half a millisecond). Settled lifts, the attack and lift-in rows and the static curve are
+  unchanged.
 - **Not in the core:** nothing was missing; the model uses `RmsDetector`, `RunningMax`,
   `CurveFade`, `SmoothGlide`, `snapState`, `flushLevel` as they are.
 - **The chain** (for the integrator; nothing there needs changing): `gainFor` turns −y into a
@@ -284,8 +292,12 @@ choice open or proved wrong in the code):
   lift-in 1.000 × max(Release, the detector's floor) over R 1.5 … ∞, Release 5 ms … 5 s, Attack
   1 and 30 ms; Auto 208.6 and 606.2 ms after 0.2 and 6 s above Threshold.
 - **Clicks:** Floor −90 ↔ −30 at 10 dB of lift −68.8 dB, the 1 dB/s Floor sweep passes, every model
-  switch (−67.6 dB) and no-swell row passes. Fails: Key Bell Gain at Attack 10 ms −57.2 dB (Normal
-  and Live), Look-ahead 0 ↔ 10 ms at Attack 0.02 ms −59.2 dB.
+  switch (−67.6 dB) and no-swell row passes. M2 failed Key Bell Gain at Attack 10 ms −57.2 dB
+  (Normal and Live; the lift-in's corner, *Implementation (M2)*, Landing) and Look-ahead 0 ↔ 10 ms
+  at Attack 0.02 ms −59.2 dB (−54.8 at 44.1 kHz; the tap glide's fractional read of the Nyquist
+  key, core *Look-ahead*). Since issue #1 every row passes at 44.1, 48 and 96 kHz (2026-12-11),
+  and the goldens `upward-speech` and `upward-piano` are re-recorded for the landing (−56.9 and
+  −57.7 dB against what they change, the rounded turns of the lift-in on program).
 - **Stereo:** the loud channel over Threshold untouched when Unlinked (from 0.3 s, the onset), the
   quiet one's own lift; Linked takes the louder's lift.
 - **Cost:** 0.181 % of a core at the defaults, 0.243 % with the whole key path.

@@ -21,6 +21,20 @@ namespace
         1.0, 1.0, 0.9956, 0.9755, 0.9560, 0.9319, 0.9089, 0.8931, 0.8869, 0.8892,
         0.8974, 0.9090, 0.9222, 0.9357, 0.9489, 0.9613, 0.9726, 0.9828, 0.9920, 1.0,
     };
+
+    /**
+        max(a, b) rounded over |a − b| < w on a C² polynomial (NOTES.md, Through the processor
+        (M2)): exact where the two meet and from w apart, at most 0.071·w under the max between.
+    */
+    double roundedMax (double a, double b, double w) noexcept
+    {
+        const auto x = a - b;
+        if (std::abs (x) >= w)
+            return std::max (a, b);
+
+        const auto u2 = x * x / (w * w);
+        return 0.5 * (a + b) + w * u2 * (15.0 / 16.0 - u2 * (5.0 / 8.0 - u2 * (3.0 / 16.0)));
+    }
 }
 
 double VariMuModel::holdMs (double releaseTimeMs) noexcept
@@ -226,7 +240,8 @@ void VariMuModel::step (Loop& loop, const Calibration& c, double link, const dou
         const auto charging = memoryK.charge && m.calling > 0;
         m.fast = charging && s > m.fast ? m.fast + memoryK.fastCharge * (s - m.fast) : snapState (std::min (memoryK.fastRelease * m.fast, rangeDb), 0.0);
         m.slow = charging && s > m.slow ? m.slow + memoryK.slowCharge * (s - m.slow) : snapState (std::min (memoryK.slowRelease * m.slow, rangeDb), 0.0);
-        loop.applied[(size_t) ch] = std::max ({ s, m.fast, m.slow });
+        // Rounded, so the state crossing a memory turns the reduction over a band instead of in one sample.
+        loop.applied[(size_t) ch] = roundedMax (s, std::max (m.fast, m.slow), memoryRoundingDb);
     }
 }
 

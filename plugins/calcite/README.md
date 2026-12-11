@@ -1,10 +1,10 @@
 # Calcite Tap and Calcite Switch
 
 A one-button reference switch for the master bus, by **Myzel Audio**. Put a commercial track on its
-own track in your project, on the grid next to your song, with **Calcite Tap** last on that track.
-**Calcite Switch**, last on the master bus, has one button: press it and you hear the reference
-alone, without your mastering chain, in place of your mix, matched in loudness. Press it again and
-you are back on the mix.
+own track in your project, lined up with your song, with **Calcite Tap** last on that track.
+**Calcite Switch** goes last on the master bus and has one button. Press it and you hear the
+reference instead of your mix, at the same loudness and without your mastering chain on it. Press it
+again and you're back on your mix.
 
 ![Calcite Switch](docs/screenshots/02-switch-reference-dark.png)
 ![Calcite Tap](docs/screenshots/20-tap-linked-dark.png)

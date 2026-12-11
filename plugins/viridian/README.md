@@ -1,8 +1,9 @@
 # Viridian EQ
 
-A circuit-modelled analogue equaliser by **Myzel Audio**: five EQ models, each its real network
-with its own amplifier stages and transformers, behind one panel layout that every model
-relabels.
+An analogue EQ plugin by **Myzel Audio** with five circuit models, from a passive valve program EQ
+and console modules to a clean mastering parametric. Each model is built from its real circuit, with
+its own amplifier stages and transformers where the original has them, so the curves, the way the
+knobs interact and the colour all come out of that circuit. All five share one panel layout.
 
 **Status: in development.** The full signal chain runs, and **Console** is built end to end: both
 of its cards' networks generated from their netlists, its control laws and its op-amp stages,

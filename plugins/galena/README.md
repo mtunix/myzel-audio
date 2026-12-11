@@ -1,11 +1,9 @@
 # Galena Clipper
 
-A clipper by **Myzel Audio** for making things louder. Bring the loudest peaks to 0 dBFS with
-**Input** (or press **Learn** and play the loudest part), pull the **Ceiling** down and Galena shaves
-the peaks off at exactly that level; leave **Auto Gain** on and it takes Input and the Ceiling back
-off, so the peaks stay where they were and the music gets denser. No sample of the signal after
-Input, before Auto Gain and Output, is ever above the Ceiling, in any mode, at any oversampling
-factor.
+A clipper plugin by **Myzel Audio** for drums, buses and the master. Set **Input** so the loudest
+peaks hit 0 dBFS (or press **Learn** and play the loudest part), then pull the **Ceiling** down and
+Galena cuts the peaks off right there. Whatever mode or oversampling you pick, no sample gets past
+the Ceiling.
 
 ![Galena](docs/screenshots/01-default-dark.png)
 

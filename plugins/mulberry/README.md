@@ -1,8 +1,10 @@
 # Mulberry Delay
 
-An echo plugin by **Myzel Audio**: eight delay machines, each modelled from how it works, an
-ideal digital memory, an early rack unit, a bucket-brigade chip, a 1-bit delta codec, an oil-can
-drum, a magnetic drum, a tape loop and a studio tape deck. Each one repeats, darkens, wobbles, changes time and runs away in its own way.
+A delay plugin by **Myzel Audio** with eight machines, each modelled on how the original stores
+sound: a clean digital memory, an early rack unit, a bucket-brigade chip, a 1-bit delta codec, an
+oil-can drum, a magnetic drum, a tape loop and a studio tape deck. Each one darkens, wobbles and
+bends in its own way when you change the time, and they'll all run away into feedback if you let
+them.
 
 ![Mulberry](docs/screenshots/01-default.png)
 

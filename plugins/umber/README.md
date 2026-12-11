@@ -1,7 +1,7 @@
 # Umber Saturator
 
-An analog-modelled saturation plugin by **Myzel Audio**. Five circuit-level models on one
-screen.
+A saturation plugin by **Myzel Audio** with five circuits modelled part by part: tape, console,
+Class A, valve and fuzz.
 
 ![Umber](docs/screenshots/02-valve-slam-hot.png)
 

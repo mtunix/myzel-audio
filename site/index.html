@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Myzel Audio · Open-source audio plugins</title>
-<meta name="description" content="Free, open-source audio plugins for Windows, macOS and Linux: VST3, CLAP, AU, LV2 and Standalone. Three lanes from one root system: pigments, mushrooms and minerals.">
+<meta name="description" content="Free, open-source audio plugins for Windows, macOS and Linux: reverb, delay, saturation, a de-esser, a clipper and a reference A/B switch, as VST3, CLAP, AU, LV2 and Standalone.">
 <meta name="theme-color" content="#ece3d2">
 <meta property="og:title" content="Myzel Audio">
-<meta property="og:description" content="Free, open-source audio plugins for Windows, macOS and Linux.">
+<meta property="og:description" content="Free, open-source audio plugins for Windows, macOS and Linux: reverb, delay, saturation, a de-esser, a clipper and a reference A/B switch.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/Archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -40,9 +40,9 @@
     <h1>MYZEL<span>AUDIO</span></h1>
     <p class="lede">What you hear is the mushroom. Myzel is what grows underneath: free,
       cross-platform plugins sharing one open root system.</p>
-    <p class="sub">Three lanes grow from it: circuit-modelled hardware named after earth
-      pigments, playful effects named after mushrooms, and precise studio tools named after
-      minerals.</p>
+    <p class="sub">Three lanes grow from it. Reverb, delay and saturation modelled on old
+      hardware. Effects that mess a sound up on purpose. And plain tools for mixing and
+      mastering.</p>
     <div class="actions">
       <a class="btn solid" href="#download">Download</a>
       <a class="btn" href="https://github.com/mtunix/myzel-audio" aria-label="Source on GitHub"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Source</a>
@@ -59,9 +59,9 @@
     <article class="lane">
       <p class="lane-kind">Pigments</p>
       <h3>The analogue family</h3>
-      <p class="lane-text">Named after earth pigments. Hardware-style panels with character:
-        each model is a real circuit, measured and rebuilt, and a studio view opens every
-        detail.</p>
+      <p class="lane-text">Named after earth pigments. Reverb, delay, saturation and EQ modelled
+        on real gear: tape machines, valves, springs, bucket-brigade chips. The panels look and
+        play like hardware, and a flat studio view gives you exact numbers when you need them.</p>
       <ul class="roster">
         <li><a href="#cerulean">Cerulean</a><span class="what">Reverb · ten algorithms</span><span class="tag on">Available</span></li>
         <li><a href="#mulberry">Mulberry</a><span class="what">Delay · eight machines</span><span class="tag on">Available</span></li>
@@ -73,9 +73,10 @@
     <article class="lane">
       <p class="lane-kind">Mushrooms</p>
       <h3>Character effects</h3>
-      <p class="lane-text">Named after mushrooms, the part that fruits above ground. Playful
-        effects behind one dark glass display: colour, wear and chaos, every random thing
-        drawn from a seed you can keep.</p>
+      <p class="lane-text">Named after mushrooms, the part you see above ground. Effects for
+        wrecking a sound in nice ways: tape that skips and wobbles, crunch, lo-fi bits, hiss.
+        It's random, but you can repeat it: the same seed puts the same glitch on the same bar
+        every time you press play.</p>
       <ul class="roster">
         <li><a href="https://github.com/mtunix/myzel-audio/tree/main/plugins/inkcap">Inkcap</a><span class="what">Degrader · colour &amp; damage, six modules</span><span class="tag">In development</span></li>
       </ul>
@@ -84,12 +85,12 @@
     <article class="lane">
       <p class="lane-kind">Minerals</p>
       <h3>Studio tools</h3>
-      <p class="lane-text">Named after minerals, the rock beneath it all. Clean, precise tools
-        for everyday mixing, in resizable workbench windows that show what they do.</p>
+      <p class="lane-text">Named after minerals, the rock underneath. Tools for the jobs you do
+        in every mix and master, with windows that show you what the plugin is actually doing.</p>
       <ul class="roster">
         <li><a href="#halite">Halite</a><span class="what">De-Esser · with a Harsh band</span><span class="tag on">Available</span></li>
-        <li><a href="#calcite">Calcite</a><span class="what">Reference switch · one button</span><span class="tag on">Available</span></li>
         <li><a href="#galena">Galena</a><span class="what">Clipper · four modes</span><span class="tag on">Available</span></li>
+        <li><a href="#calcite">Calcite</a><span class="what">Reference A/B · one button</span><span class="tag on">Available</span></li>
         <li><a href="https://github.com/mtunix/myzel-audio/tree/main/plugins/basalt">Basalt</a><span class="what">Compressor · six models</span><span class="tag">In development</span></li>
         <li><a href="https://github.com/mtunix/myzel-audio/tree/main/plugins/agate">Agate</a><span class="what">Sampler · drop a folder, play</span><span class="tag">In development</span></li>
       </ul>
@@ -106,8 +107,10 @@
     <div>
       <p class="lane-kind">Pigments</p>
       <h3>Cerulean Reverb</h3>
-      <p>A creative reverb. Ten algorithms, from honest rooms and plates to huge modulated
-        clouds, shimmering halos, swells, blooms, voices and tape echoes.</p>
+      <p>Ten reverbs: natural rooms and a bright plate, a spring tank that drips and splashes, a
+        dark cloud that never quite ends, shimmer that climbs in fifths and octaves, notes that
+        swell in like a bow, voices singing vowels in the tail, and a wobbly tape echo smearing
+        into a plate. Freeze turns any of them into a pad you can play over.</p>
       <div class="listen" data-demo="cerulean" hidden></div>
       <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/cerulean/docs/MANUAL.md">Manual →</a>
     </div>
@@ -118,9 +121,10 @@
     <div>
       <p class="lane-kind">Pigments</p>
       <h3>Mulberry Delay</h3>
-      <p>Eight delay machines, each modelled from its medium: clean memory, an early rack
-        unit, a bucket-brigade chip, a 1-bit delta codec, an oil-can drum, a magnetic drum, a tape
-        loop and a studio deck.</p>
+      <p>Eight delays, each modelled on a real way of storing sound: digital memory, an early
+        rack unit, a bucket-brigade chip, a 1-bit codec, an oil-can drum, a magnetic drum, a
+        tape loop and a studio tape deck. They all darken and wobble in their own way, and
+        they'll all run away into feedback if you let them.</p>
       <div class="listen" data-demo="mulberry" hidden></div>
       <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/mulberry/docs/MANUAL.md">Manual →</a>
     </div>
@@ -131,9 +135,7 @@
     <div>
       <p class="lane-kind">Pigments</p>
       <h3>Umber Saturator</h3>
-      <p>A saturator with five real circuits simulated at component level: tape, console,
-        Class A, valve and fuzz. Auto gain keeps the level steady, so you hear the colour, not
-        just louder.</p>
+      <p>Five saturation circuits modelled part by part: tape, console, Class A, valve and fuzz.</p>
       <div class="listen" data-demo="umber" hidden></div>
       <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/umber/docs/MANUAL.md">Manual →</a>
     </div>
@@ -146,8 +148,9 @@
     <div>
       <p class="lane-kind">Minerals</p>
       <h3>Halite De-Esser</h3>
-      <p>Measures each ess against the voice around it and takes out only what sticks out,
-        with an optional band for a harsh upper-mid edge.</p>
+      <p>A de-esser that compares each ess to the rest of the voice instead of reacting to a
+        fixed treble level. Quiet and loud lines get treated the same, and it only takes off the
+        part that pokes out. A second band does the same for harshness in the upper mids.</p>
       <div class="theme-switch" role="group" aria-label="Halite's theme" hidden>
         <button type="button" aria-pressed="true" data-shot="shots/halite-light.png">Light</button>
         <button type="button" aria-pressed="false" data-shot="shots/halite-dark.png">Dark</button>
@@ -157,38 +160,38 @@
     </div>
   </article>
 
-  <article id="calcite" class="plugin">
-    <img class="small" src="shots/calcite-light.png" alt="Calcite Switch playing the reference" width="840" height="480" loading="lazy">
-    <div>
-      <p class="lane-kind">Minerals</p>
-      <h3>Calcite Tap and Switch</h3>
-      <p>A reference switch for the master bus. Keep a commercial track on the grid in your
-        project with Calcite Tap on it; press the one button in Calcite Switch and you hear it
-        alone, without your mastering chain, in place of your mix, matched in loudness.</p>
-      <div class="theme-switch" role="group" aria-label="Calcite's theme" hidden>
-        <button type="button" aria-pressed="true" data-shot="shots/calcite-light.png">Light</button>
-        <button type="button" aria-pressed="false" data-shot="shots/calcite-dark.png">Dark</button>
-      </div>
-      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/calcite/docs/MANUAL.md">Manual →</a>
-    </div>
-  </article>
-
   <article id="galena" class="plugin">
     <img src="shots/galena-light.png" alt="Galena's workbench clipping drums and bass" width="1840" height="1120" loading="lazy">
     <div>
       <p class="lane-kind">Minerals</p>
       <h3>Galena Clipper</h3>
-      <p>Bring the loudest peak to 0 dBFS with Input, or press Learn and play it; pull the
-        Ceiling down and Galena shaves the peaks off at exactly that level, in one of four modes.
-        Auto Gain takes Input and the Ceiling back off, so the music gets denser at the same
-        peak. A scope shows what is cut, and the oversampling is set separately for playing and
-        for rendering.</p>
+      <p>A clipper for drums, buses and the master. Press Learn, play the loudest part, then
+        pull the Ceiling down: everything above it gets cut off, in one of four shapes from hard
+        to soft. The scope shows what you're cutting, and you can set the oversampling
+        separately for playback and for the final render.</p>
       <div class="theme-switch" role="group" aria-label="Galena's theme" hidden>
         <button type="button" aria-pressed="true" data-shot="shots/galena-light.png">Light</button>
         <button type="button" aria-pressed="false" data-shot="shots/galena-dark.png">Dark</button>
       </div>
       <div class="listen" data-demo="galena" hidden></div>
       <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/galena/docs/MANUAL.md">Manual →</a>
+    </div>
+  </article>
+
+  <article id="calcite" class="plugin">
+    <img class="small" src="shots/calcite-light.png" alt="Calcite Switch playing the reference" width="840" height="480" loading="lazy">
+    <div>
+      <p class="lane-kind">Minerals</p>
+      <h3>Calcite Tap and Switch</h3>
+      <p>Compare your mix to a reference track with one button. Put the reference on its own
+        track with Calcite Tap, and Calcite Switch on your master. Press the button and you hear
+        the reference instead of your mix, at the same loudness and without your mastering chain
+        on it.</p>
+      <div class="theme-switch" role="group" aria-label="Calcite's theme" hidden>
+        <button type="button" aria-pressed="true" data-shot="shots/calcite-light.png">Light</button>
+        <button type="button" aria-pressed="false" data-shot="shots/calcite-dark.png">Dark</button>
+      </div>
+      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/calcite/docs/MANUAL.md">Manual →</a>
     </div>
   </article>
 </section>
@@ -218,7 +221,7 @@
     </a>
   </div>
 
-  <p class="fine">Calcite has no Standalone: it only works inside a host. The installers are not signed, so your system will ask once before it runs
+  <p class="fine">Calcite has no Standalone: it only works inside your DAW. The installers are not signed, so your system will ask once before it runs
     them; the <a href="https://github.com/mtunix/myzel-audio#installing">install guide</a> shows
     each step. Every file comes with a SHA-256 sum and a build attestation from this
     repository's CI.</p>

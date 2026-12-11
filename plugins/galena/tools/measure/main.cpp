@@ -9,6 +9,7 @@
 //     GalenaMeasure listen --out DIR             the listening kit
 //     GalenaMeasure --help                       every option
 
+#include "FinalStages.h"
 #include "support/MeasureKit.h"
 
 #include <juce_events/juce_events.h>
@@ -46,6 +47,8 @@ Gates (PLAN.md, Measurement and quality gates; src/dsp/clip/NOTES.md, Gates)
   perf         % of one core at 48 kHz against PLAN's budget (a failing row above load average 2 is void)
   selftest     every measurement on a known answer; ADAA1 and ADAA2 against an exact reference
   listen       the listening kit: the excerpts per mode at -3, -6, -12 dB and Delta, as WAV in --out
+  finalstages  study (NOTES, Final stages against the safety clip): candidates for the stage after the down-sampler
+               on sines and programme; finalstages.csv, finalstages_sines.csv (and, in full, finalstages_cpu.csv) in --out
   all          selftest, ceiling, residue, aliasing, passband, autogain, delta, clicks, latency, determinism
 
 Options
@@ -58,7 +61,7 @@ Options
   --corpus DIR       the excerpts (default plugins/galena/tests/corpus)
   --golden DIR       the goldens (default plugins/galena/tests/golden)
   --update-golden    determinism: re-record the goldens
-  --out DIR          listen: where to write the kit
+  --out DIR          listen, finalstages: where to write the kit or the CSVs
   --cpu N            perf: pin the measuring thread to core N
   --tsv FILE         every row as TSV (- for stdout)
   --all-rows         print every row; by default a group whose rows all pass is one line
@@ -68,7 +71,7 @@ Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error
 )";
 
     const std::vector<std::string> gateNames { "ceiling", "residue", "aliasing", "passband", "autogain", "delta", "clicks",
-                                               "latency", "determinism", "perf", "selftest", "listen" };
+                                               "latency", "determinism", "perf", "selftest", "listen", "finalstages" };
 
     std::vector<Row> run (const std::string& gate, const Options& o)
     {
@@ -83,6 +86,7 @@ Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error
         if (gate == "determinism") return determinism (o);
         if (gate == "perf") return perf (o);
         if (gate == "listen") return listen (o);
+        if (gate == "finalstages") return finalStages (o);
         return selfTest (o);
     }
 

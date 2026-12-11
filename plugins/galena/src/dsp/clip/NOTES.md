@@ -10,7 +10,8 @@ automation, CPU, a survey of open-source clippers, and the changes this asks of 
 
 Status: M0 specification, built in M1 (*As built (M1)*, at the end: the files, what deviates, and
 the figures measured with the product code, marked **measured (product)**); Input added after M3
-(*Input: the effective Ceiling*). Marks:
+(*Input: the effective Ceiling*); the final-stage study after it (*Final stages against the safety
+clip*, #52). Marks:
 
 - **measured (study)**: run in M0 through the study tool (*Measured in M0: the study*): JUCE 9.0.5's
   `dsp::Oversampling<float>` (the product's class), the curves in double, the chain in 512-sample
@@ -28,6 +29,7 @@ the figures measured with the product code, marked **measured (product)**); Inpu
 | Oversampler | **JUCE `dsp::Oversampling<float>`, stages added one by one with Galena's specifications** (not the constructor's); **since #47 Linear runs Galena's own equiripple half-band FIRs at JUCE's lengths** (*Linear's own stages*) | Linear: ±0.0001 dB to 20 kHz, ≥ 109.3 dB rejection at every factor with JUCE's taps, 116.1 dB with Galena's, the same delay; Minimum: ≥ 115.2 dB. The constructor's max-quality settings measure ±0.08–0.12 dB and −40.8 dB at 44.1 kHz |
 | Latency | Linear **94** samples at 44.1/48 kHz, 93 at 88.2/96, 91 at 176.4/192; Minimum **7** at every rate | 1.958 ms Linear, 0.146 ms Minimum at 48 kHz |
 | Safety clip | Keep it (Settled 5) but **gate aliasing before it** and report what it adds; the PLAN's "a little aliasing" is not what it measures | Overshoot after ↓OS up to +2.3 dB (Linear) and +4.6 dB (Minimum) on sines, +4.5 / +9.0 dB on white noise; with the clip, Hard at +12 dB measures −20.7 dBc at every factor from 2× (Linear, 48 kHz) |
+| Final stage (#52, study) | The user's choice for #48: **a margin under the Ceiling for the oversampled stage** (Linear 2–3 dB, Minimum 4.5 dB) or **a true-peak look-ahead limiter** (BS.1770-5 Annex 2 reading, H = 32, 50 ms release) before the safety clip; recommended the limiter, on level and true peak (it also answers #51); polyBLAMP rejected | Gate / far from 4×: margins −62.3 … −97.7 dBc at 4×, the limiter −59.9 … −61.1 (44.1 kHz) but −26.4 … −32.6 at 48 kHz gate, −65.8 … −72.0 far (the clip: −17.4 … −30.2); level −1.1 … −3.1 dB (margins), −0.14 … −1.06 dB (limiter); limiter +38 samples, BS.1770 true peak ≤ +0.005 dB as measured |
 | Aliasing gate | Before the safety clip, per mode and factor (*Aliasing*, table) | Hard: Off −6, 2× −26, 4× −67, 8× −95, 16× −111, 32× −108 dBc; the other modes tighter. As built since #47: 16× and 32× −114 dBc for every mode (*Aliasing*, *The stop-band floor*) |
 | DC blocker | First-order TPT high-pass at 5 Hz (`myzel::dsp::DcBlocker`), Warm only; a second one on the Delta path | −0.263 dB, +14.0° at 20 Hz; Warm's DC ≤ −34.4 dB re Ceiling on sines; its tilt of clipped bass takes Warm up to +2.54 dB past the Ceiling before the safety clip (20 Hz sine, +24 dB) |
 | Delta | L − y in the oversampled domain (the scheme's own linear part), down-sampled by a resampler of its own, DC-blocked in Warm, plus the safety residue | Exactly 0 below the knee; Output + Delta = L within −133 dB |
@@ -292,8 +294,11 @@ Ceiling itself is untouched: the curve is still bounded by c.
   the linear region exact (so Off could stay idle-identical with a one- or two-sample delay) and is
   stated not to overshoot the clipping level. It needs each crossing's fractional position and
   slope, covers the hard corner only, and the soft knees (C¹, a jump in g″ at t and e) need the
-  integrated BLAMP of the EUSIPCO 2015 paper. **Not implemented, not measured**; the one candidate
-  left for antialiasing at Off, for 1.1.
+  integrated BLAMP of the EUSIPCO 2015 paper. As the safety clip's correction, rejected by #52 (*Final
+  stages against the safety clip*): worse than the bare clip at its worst on the band-limited tones it
+  gets. **For Off, deferred to 1.1**: on plain host-rate sines (#52's code, 48 kHz, two-point) it
+  improves every frequency at +12 dB (9 kHz −15.0 → −32.7 dBc, 15 kHz −9.9 → −18.6) and at +2 dB up
+  to 9 kHz (−28.7 → −36.2), worse from 11–12 kHz at +2 dB (12 kHz −20.4 → −16.6).
 - **Higher than second order** (and IIR kernels): not tried; at 16× second order already sits at
   the filters' floor.
 
@@ -528,9 +533,9 @@ fundamentals 1–15 kHz in 2 kHz steps; `out/alias_lim*.csv`, `out/alias_safety1
 it over 4× and 16×, Hard / Soft: **H = 8: −38.7 / −39.5 dBc; H = 32 (0.67 ms): −39.2 / −42.6;
 H = 128: −42.0 / −46.8; H = 480 (10 ms): −58.9 / −59.2**, against −20.7 / −20.8 with the clip.
 Better by 18–38 dB, never near the pre-clip figures: the gain the limiter must apply on a high
-sine depends on where its peaks fall between samples, which modulates it (an explanation, not
-measured separately). It costs H − 1 samples of latency and is a limiter (gain riding) on
-programme.
+sine depends on where its peaks fall between samples, which modulates it (#52: most of what it
+leaves lies within ±100 Hz of the tone and its harmonics; *Final stages against the safety clip*).
+It costs H − 1 samples of latency and is a limiter (gain riding) on programme.
 
 ## Aliasing
 
@@ -1236,6 +1241,196 @@ Smooth, Delta and a Ceiling sweep through two passes, factor-crossfade clicks wi
 dispersion, programme material, listening, and a sparse correction-only second pass (down (clip (up v)
 − up v) where v overshoots: cheap on quiet passages, a full pass under dense clipping, so its worst
 case is V1's).
+
+## Final stages against the safety clip (#52)
+
+Issue #52 measured four candidates for the stage after the down-sampler against today's safety clip,
+whose aliasing on high, heavily clipped content (−20.7 dBc Linear, −17.4 Minimum at 44.1 and 48 kHz;
+*What the safety clip does to aliasing*) is issue #48: polyBLAMP on the safety clip, the look-ahead
+limiter on programme, a margin under the Ceiling for the oversampled stage, and a final stage driven by
+a BS.1770-5 Annex 2 true-peak reading (issue #51). **Measured (study)**: `GalenaMeasure finalstages
+--out DIR` (`tools/measure/FinalStages.cpp`), the product chain through the measure tool's rig; the
+shipped chain, its goldens and gates unchanged. It writes `finalstages.csv` (every rate, filter, mode,
+factor and candidate), `finalstages_sines.csv` (aliasing per fundamental, Hard, 48 kHz, 4×) and
+`finalstages_cpu.csv`; not committed, the tool reproduces them bit for bit.
+
+**Method.**
+
+- Every candidate runs offline on v, what the safety clip sees (the probe's "before"), so the product
+  code stays as it is; a margin's v is a second render with the Ceiling lowered by m, clipped at the
+  original c. Ceiling −6 dBFS, 512-sample blocks.
+- Sines: *Aliasing*'s method (4c on an odd bin of N = 16384, 1–15 kHz in 500 Hz steps, P = 1, Warm
+  3); the last N samples of v, tiled three times through the candidate, the middle period read. Two
+  figures: the gate's non-harmonic energy re the fundamental (**gate**, the yardstick of the gate and
+  of Settled 41), and the same without the bins within ±100 Hz of the fundamental and its harmonics
+  (**far**). Far drops a limiter's sidebands beside the tone, and with them any aliasing that happens
+  to land within 100 Hz of a harmonic: at 48 kHz the bare safety clip reads gate −21.1 / far −58.0
+  dBc at 12 kHz and −35.3 / −77.7 at 8 kHz, where its aliases fold onto the harmonics' neighbours.
+- Programme: the four corpus excerpts (5 s, run at the configuration's rate whatever they were
+  recorded at) and 3 s of pink noise (Kellet's filter), peaks +12 dB over the Ceiling, the first 50 ms
+  skipped. Read: the largest sample, the true peak, the level (RMS) against today's output, what the
+  stage removes (v − y, RMS and peak re c) and the difference from today's output (RMS re c). **The
+  aliasing on programme is not measured, for any candidate.**
+- True peak: BS.1770-5 Annex 2, its 48-tap four-phase interpolator from the Recommendation's table, in
+  double, at every rate (the Recommendation allows 2× at 96 kHz; 4× is used there too).
+- Grid: 44.1, 48 and 96 kHz × both filters × four modes × every factor the rate allows, 136
+  configurations, 8.5 min on two threads.
+
+| Candidate | What | Added latency (host samples) |
+|---|---|---|
+| safety clip | today: the hard clip at c | 0 |
+| polyBLAMP 2 / 4 | the safety clip plus the polyBLAMP residual (Esqueda, Bilbao, Välimäki 2016; two-point: linear B-spline, four-point: cubic B-spline kernel) around each crossing of ±c, located on the cubic through four samples and scaled by the slope there; then the hard clip | 2 / 3 |
+| limiter H | the look-ahead limiter of *What the safety clip does to aliasing* (the minimum over H samples of min(1, c/\|v\|), two box filters, B1 + B2 − 1 = H, on v delayed by H − 1), then the safety clip | H − 1 |
+| limiter H release | the same, its minimum recovering through a 50 ms one-pole; it never rises above the minimum, so the guarantee holds as before | H − 1 |
+| true-peak limiter H (release) | the gain each sample needs from its own value and from every BS.1770 point near it: a point between samples k and k + 1 sets k − 1 … k + 2, 4 of the 12 samples it is made from, so the true-peak hold is measured, not guaranteed by construction | H − 1 + 7 |
+| margin m | the oversampled stage at c·10^(−m/20), the safety clip at c | 0 |
+
+H is 8, 32, 128 and 480; m is 1, 2, 3, 4.5, 6, 9 and 12 dB.
+
+**The sample-peak guarantee holds for every candidate**: the largest sample is ≤ c in every row, by
+the closing hard clip. Behind a limiter that clip never acts (no sample in any row); behind
+two-point polyBLAMP it takes 348 (Linear) and 356 (Minimum) samples over the whole grid.
+
+Aliasing after the final stage, worst over the four modes, dBc, gate / far where they differ by more
+than 0.05 dB (8× and 32× in the CSV):
+
+| Linear | 44.1: 2× | 4× | 16× | 48: 2× | 4× | 16× | 96: 2× | 4× | 16× |
+|---|---|---|---|---|---|---|---|---|---|
+| before the stage | −29.3 | −70.5 | −117.1 | −35.5 | −80.3 | −117.4 / −119.9 | −58.1 | −101.7 | −125.2 / −128.2 |
+| safety clip | −21.2 | −20.9 | −20.7 | −21.2 | −20.9 | −20.7 | −31.2 | −30.7 | −30.2 |
+| polyBLAMP 2 | −12.3 | −12.0 | −11.8 | −13.7 / −13.8 | −13.4 / −13.5 | −13.2 / −13.3 | −24.1 | −23.2 | −22.3 |
+| polyBLAMP 4 | −7.9 | −7.5 | −7.1 | −9.5 | −9.0 | −8.7 / −8.8 | −19.9 | −19.0 | −18.1 |
+| limiter 32 | −22.9 / −29.3 | −22.0 / −28.8 | −21.7 / −28.2 | −22.5 / −35.5 | −21.7 / −46.4 | −21.3 / −46.2 | −28.9 / −37.5 | −28.2 / −37.9 | −27.7 / −36.7 |
+| limiter 32 release | −29.3 | −43.6 / −52.1 | −43.4 / −51.3 | −29.5 / −35.5 | −28.6 / −63.4 | −28.4 / −63.1 | −44.6 / −58.1 | −44.6 / −58.5 | −43.9 / −57.9 |
+| limiter 480 release | −29.3 | −52.3 / −70.5 | −52.2 / −117.0 | −32.0 / −35.5 | −30.7 / −76.8 | −30.6 / −77.1 | −47.9 / −58.1 | −48.5 / −69.1 | −47.5 / −68.3 |
+| true-peak limiter 32 | −29.3 | −38.6 / −41.0 | −38.6 / −40.8 | −28.6 / −35.5 | −27.9 / −48.6 | −27.6 / −48.3 | −41.7 / −45.4 | −41.6 / −46.3 | −41.1 / −47.1 |
+| true-peak limiter 8 release | −29.3 | −57.0 / −64.7 | −57.0 / −64.0 | −32.9 / −35.5 | −32.5 / −70.5 | −32.4 / −69.9 | −55.6 / −58.1 | −56.7 / −71.9 | −55.7 / −71.2 |
+| **true-peak limiter 32 release** | −29.3 | **−59.9 / −66.7** | **−60.0 / −65.8** | −32.9 / −35.5 | **−32.6 / −71.7** | **−32.4 / −70.6** | −55.8 / −58.1 | **−56.9 / −72.0** | **−55.9 / −71.3** |
+| true-peak limiter 480 release | −29.3 | −60.8 / −70.5 | −60.8 / −111.2 | −33.9 / −35.5 | −33.7 / −80.3 | −33.5 / −84.8 | −57.9 / −58.1 | −61.1 / −75.3 | −60.9 / −75.3 |
+| **margin 2 dB** | −28.6 | **−65.2** | −59.3 | −33.3 | **−73.3** | −59.4 | −58.5 | **−97.7** | −123.6 / −127.0 |
+| **margin 3 dB** | −27.9 | **−63.7** | **−116.9** | −32.6 | **−70.7** | **−117.1 / −118.4** | −53.4 | **−97.0** | **−123.1 / −126.6** |
+| margin 6 dB | −27.2 | −61.4 | −115.8 | −31.3 | −66.8 | −116.9 / −117.1 | −47.0 | −99.1 | −122.1 / −126.0 |
+
+| Minimum | 44.1: 2× | 4× | 16× | 48: 2× | 4× | 16× | 96: 2× | 4× | 16× |
+|---|---|---|---|---|---|---|---|---|---|
+| before the stage | −29.3 | −70.5 | −117.8 / −118.2 | −35.5 | −80.3 | −117.9 / −118.7 | −58.1 | −101.7 | −125.6 |
+| safety clip | −18.0 | −17.7 | −17.4 | −18.0 | −17.7 | −17.4 | −25.6 | −25.4 | −25.1 |
+| polyBLAMP 2 | −12.2 | −12.0 | −11.8 | −13.7 / −13.8 | −13.4 / −13.5 | −13.2 / −13.3 | −25.7 | −25.4 | −25.0 |
+| limiter 32 release | −29.3 | −43.7 / −47.4 | −43.5 / −47.3 | −25.1 / −35.5 | −24.8 / −57.4 | −24.6 / −57.3 | −36.2 / −54.1 | −36.1 / −55.1 | −35.9 / −55.0 |
+| true-peak limiter 8 release | −29.3 | −58.0 | −57.9 | −26.6 / −35.5 | −26.7 / −62.2 | −26.4 / −62.0 | −50.6 / −58.1 | −50.6 / −60.2 | −50.6 / −60.0 |
+| **true-peak limiter 32 release** | −29.3 | **−61.1 / −67.7** | **−61.1 / −67.7** | −26.7 / −35.5 | **−26.7 / −69.9** | **−26.4 / −69.8** | −50.7 / −58.1 | **−51.0 / −68.0** | **−51.0 / −68.0** |
+| margin 3 dB | −25.5 | −24.9 | −24.2 | −25.6 | −24.9 | −24.2 | −30.4 | −30.1 | −29.4 |
+| **margin 4.5 dB** | −27.5 | **−62.3** | **−116.3 / −117.1** | −31.9 | **−68.3** | **−116.3 / −117.2** | −49.4 | **−96.9** | **−122.3** |
+| margin 9 dB | −26.9 | −60.4 | −113.4 | −30.7 | −65.2 | −114.6 | −44.5 | −92.9 | −118.9 / −119.2 |
+
+At 2× the curve's own aliasing before the stage (−29.3, −35.5, −58.1 dBc) bounds every candidate. Per
+fundamental (Hard, Linear, 48 kHz, 4×; gate / far, `finalstages_sines.csv`):
+
+| | 3 kHz | 5 kHz | 8 kHz | 9 kHz | 11 kHz | 12 kHz | 15 kHz |
+|---|---|---|---|---|---|---|---|
+| safety clip | −38.7 / −57.6 | −30.7 | −35.3 / −77.7 | −28.7 | −21.1 | −21.1 / −58.0 | −22.2 |
+| polyBLAMP 2 | −30.0 / −39.3 | −26.7 | | −36.3 / −36.6 | −18.3 | | −13.4 / −13.5 |
+| limiter 32 release | −59.7 / −69.8 | −80.2 / −91.6 | | −61.5 / −75.9 | −77.5 / −80.8 | | −61.6 / −75.2 |
+| true-peak limiter 32 | −47.4 / −55.3 | −61.5 / −76.2 | | −57.3 / −65.8 | −66.1 / −78.9 | | −61.2 / −67.0 |
+| true-peak limiter 32 release | −62.2 / −71.7 | −80.4 / −91.6 | −32.6 / −77.6 | −73.9 / −82.2 | −79.0 / −80.8 | −44.9 / −71.9 | −75.1 / −80.0 |
+| margin 2 dB | −102.4 | −91.5 | −98.4 / −147.7 | −85.8 | −96.3 | −83.4 / −119.2 | −95.5 |
+
+- **polyBLAMP on the safety clip is worse at its worst**, by up to 14 dB, at every rate, filter and
+  factor (two-point at 96 kHz, Minimum: equal); better at some fundamentals (9 kHz, two-point: −36.3
+  against −28.7 dBc). v is not the smooth signal meeting a flat ceiling once that polyBLAMP models: a
+  band-limited, clipped tone crosses ±c on the ripple of its flat tops, and on high tones the clipped
+  stretch is shorter than the kernel, so neighbouring corrections overlap (inferred, not isolated).
+  Rejected as the safety clip's replacement; for Off see *Rejected and deferred*.
+- **The sample-peak limiter's gate figure hardly moves** (−21.3 dBc at H = 32): its gain follows where
+  a high tone's peaks fall between samples. Far reads −46 (H = 32) to −68 dBc (H = 480), 48 kHz; a
+  50 ms release, holding the gain across the tone's cycles, −63 … −77 dBc far, −28.4 … −30.6 gate. It
+  leaves true peaks +1.2 dB over the Ceiling.
+- **The true-peak limiter with the release**, by the gate: −59.9 … −61.1 dBc at 44.1 kHz and −50.7 …
+  −56.9 at 96 kHz from 4×, but −32.4 … −32.6 (Linear) and −26.4 … −26.7 (Minimum) at 48 kHz, 11.6–11.8
+  and 9.0 dB better than the clip there, under Settled 41's 15 dB bar. At 8 kHz, 48 kHz, Linear, it
+  reads −32.6 dBc against the bare clip's −35.3: worse there. By far: −65.8 … −72.0 (Linear), −67.7 …
+  −69.9 (Minimum) from 4× at every rate. What the 48 kHz gate figure holds sits beside 8 kHz (fs/6)
+  and 12 kHz (fs/4), where the true-peak values beat with the sample grid more slowly than the release
+  recovers. H = 8 is within 2 dB far on Linear and 7.7–9.7 dB worse on Minimum; without the release,
+  −41 … −49 dBc far at H = 32.
+- **A margin matches or beats it on sines, by both figures**, at the cost of level. Gate at 4×
+  (44.1 / 48 / 96 kHz): Linear 2 dB −65.2 / −73.3 / −97.7 dBc, Linear 3 dB −63.7 / −70.7 / −97.0
+  (and the oversampled stage's own −116.9 … −117.1 at 16×, where 2 dB leaves −59), Minimum 4.5 dB
+  −62.3 / −68.3 / −96.9. The aliasing left is the oversampled stage's, raised by the louder drive into
+  the lowered stage (4×, 48 kHz: −80.3 → −70.7 at 3 dB, −65.2 at 9 dB). Short of the overshoot the
+  safety clip still acts (Minimum 3 dB: −24.2). For no clip action on programme as well (every mode
+  from 2×) it takes Linear 3 dB (Hard, Soft, Smooth; 2 dB at 96 kHz), Warm 6 dB (4.5 at 96 kHz),
+  Minimum 9 dB; the limiters were not held to that test.
+
+On programme (every rate, mode and factor from 2×; true peak dB TP re the Ceiling, sines / programme;
+level and RMS dB, re today's output or re c):
+
+| Candidate | Latency | True peak | Level against today | Removed RMS / peak | Difference from today |
+|---|---|---|---|---|---|
+| before the stage, Linear | — | +2.23 / +4.48 | | | |
+| before the stage, Minimum | — | +4.26 / +6.04 | | | |
+| safety clip, Linear | 0 | +2.20 / +2.46 | 0 | −34.3 / −4.4 | 0 |
+| safety clip, Minimum | 0 | +2.20 / +3.36 | 0 | −31.9 / +0.2 | 0 |
+| polyBLAMP 2, Linear | 2 | +2.26 / +2.27 | −0.01 … −0.03 | −33.5 / −4.4 | −40.4 |
+| limiter 32 release, Linear | 31 | +1.18 / +1.27 | −0.10 … −0.57 | −24.9 / −4.4 | −25.9 |
+| true-peak limiter 8 release, Linear | 14 | 0.00 / +0.01 | −0.14 … −0.60 | −24.5 / −3.9 | −25.5 |
+| true-peak limiter 32, Linear | 38 | 0.00 / 0.00 | −0.06 … −0.23 | −29.2 / −4.1 | −31.6 |
+| **true-peak limiter 32 release, Linear** | **38** | **0.00 / 0.00** | **−0.14 … −0.62** | −24.3 / −3.8 | −25.2 |
+| **true-peak limiter 32 release, Minimum** | **38** | **0.00 / 0.00** | **−0.44 … −1.06** | −18.7 / +0.2 | −19.4 |
+| **margin 2 dB, Linear** | **0** | +0.26 / +2.05 | **−1.12 … −1.29** | −46.9 / −9.5 (Warm; none in the other modes) | −20.3 |
+| **margin 3 dB, Linear** | **0** | −0.73 / +1.49 | **−1.78 … −2.00** | −56.0 / −12.9 (Warm; none in the other modes) | −17.0 |
+| margin 6 dB, Linear | 0 | −3.71 / −0.39 | −3.97 … −4.28 | none | −11.8 |
+| **margin 4.5 dB, Minimum** | **0** | −0.06 / +2.63 | **−2.82 … −3.07** | −54.0 / −6.6 | −14.1 |
+| margin 9 dB, Minimum | 0 | −4.50 / −0.38 | −6.31 … −6.68 | none | −9.4 |
+
+A limiter removes more than the clip in RMS but as gain, a slow change spread over the programme; the
+clip removes less, as corners. The true peak is BS.1770's 4× reading, which can under-read a tone by
+up to 0.55 dB at 0.45·fs (the Recommendation's Attachment 1 to Annex 2, **source**): a stage held to
+that reading is true-peak safe as BS.1770 meters measure it, not to the continuous waveform.
+
+**Latency and CPU.** Each candidate's added latency is a constant number of samples, the same for
+both filters and every rate (table above; the true-peak reading's latest point for a sample comes 7
+samples later): with the true-peak limiter at H = 32, T Linear 94 → 132 at 44.1 and 48 kHz (93 →
+131 at 96 kHz), Minimum 7 → 45. CPU is **not measured**: the only run stood at load average 9 and
+timed study code (PLAN Settled 73). The cost structure: the true-peak reading is 48 multiply-adds per
+sample and channel (four phases of 12 taps) at the host rate, whatever the factor; the limiter adds
+O(1) per sample (a running minimum, two box filters, the release's one-pole); the margin costs
+nothing; polyBLAMP a cubic root-find and two to four table reads per crossing. To be measured on a
+quiet machine.
+
+**The choice for #48 is the user's, between two stages, side by side:**
+
+| | Margin (Linear 2–3 dB, Minimum 4.5 dB) | True-peak limiter, H = 32, 50 ms release |
+|---|---|---|
+| Aliasing on sines, gate / far, from 4× | as good or better: −62.3 … −97.7 dBc at 4×, −116.3 … −123.1 at 16× (3 dB / 4.5 dB), gate and far alike | −59.9 … −61.1 at 44.1, −50.7 … −56.9 at 96, but −26.4 … −32.6 at 48 kHz (gate); −65.8 … −72.0 far |
+| Level on programme | −1.1 … −2.0 dB (Linear), −2.8 … −3.1 dB (Minimum) | −0.14 … −0.62 dB (Linear), −0.44 … −1.06 dB (Minimum) |
+| Latency | none | 38 samples, both filters |
+| Gain riding | none: a fixed lower Ceiling for the curve | yes, 50 ms release |
+| True peak (BS.1770) | not held: up to +2.05 / +2.63 dB on programme | held as measured: ≤ +0.005 dB |
+| Sample peak | exact (the safety clip behind it, still acting on what the margin leaves) | exact (the safety clip behind it never acted) |
+| Aliasing on programme | not measured | not measured |
+
+**Recommended: the true-peak limiter, on level and true peak**, not on aliasing: it costs less level
+(at most 0.62 dB against the margins' 1.12–2.00 on Linear, 1.06 against 2.82–3.07 on Minimum), holds
+the BS.1770 true peak the margins do not, and its far figure reaches the margins' range; against that,
+38 samples, gain riding, and a gate figure at 48 kHz (−32.6 / −26.7 dBc) that misses Settled 41's 15
+dB and is worse than the clip at 8 kHz. If #48 is about aliasing alone, a margin wins it. Reading
+#48's gate after the stage with the far figure (the ±100 Hz guard) would pass the limiter, but it
+would also call the bare clip's 12 kHz −21.1 dBc a −58.0: it hides near-harmonic aliasing as well as
+sidebands, so whether that is acceptable is a listening decision for the user, not a finding. Not
+measured: listening, aliasing on programme, Delta and Auto Gain behind either stage, Ceiling
+automation and the clicks gate through it, release times other than 50 ms, CPU.
+
+**What it means for #51:** if #48 takes the true-peak limiter, it already holds true peaks under the
+Ceiling **as measured** (0.00 dB TP on sines, ≤ +0.005 dB on programme, every mode, factor, filter and
+rate), not by construction (each BS.1770 point sets the gain of 4 of its 12 samples); #51 then needs
+no second stage, only its control (always on, or a sample-peak / true-peak choice where sample peak
+runs the same limiter on the sample alone: +1.2 dB TP) and its gate (`ceiling` with a BS.1770
+reading), at #48's latency (+38 samples: Linear 132, Minimum 45 at 48 kHz) and cost (48
+multiply-adds per sample and channel, to be measured). If #48 takes a margin, #51 needs its own stage:
+the margins leave +2.05 dB (Linear 2 dB) to +2.63 dB (Minimum 4.5 dB) on programme. The 4× reading's
+under-read (≤ 0.55 dB on the highest tones) is the Recommendation's, a meter's verdict and not a
+continuous-waveform bound.
 
 ## Measured in M1: the gates
 

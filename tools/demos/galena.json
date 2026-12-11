@@ -1,0 +1,24 @@
+{
+  "title": "Drums and bass, Ceiling −6 dB, matched in loudness",
+  "credit": "Raw stems from “Extraordinary” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut and balanced.",
+  "source": {
+    "parts": [
+      { "file": "basalt-corpus/albumdb/stems_raw/01 Extraordinary/drums_kick.wav", "lufs": -20 },
+      { "file": "basalt-corpus/albumdb/stems_raw/01 Extraordinary/drums_snare.wav", "lufs": -21 },
+      { "file": "basalt-corpus/albumdb/stems_raw/01 Extraordinary/drums_overheads.wav", "lufs": -23 },
+      { "file": "basalt-corpus/albumdb/stems_raw/01 Extraordinary/bass.wav", "lufs": -20 }
+    ],
+    "start": 48.0,
+    "length": 12.0,
+    "level": -20
+  },
+  "versions": [
+    { "label": "Dry", "dry": true },
+    { "label": "Soft", "params": { "ceiling": -6, "mode": "Soft", "autoGain": true }, "note": "The default mode at Ceiling −6 dB: the top 6 dB of the peaks rounded off; 5.6 LU louder than Dry at the same peak" },
+    { "label": "Hard", "params": { "ceiling": -6, "mode": "Hard", "autoGain": true }, "note": "Ceiling −6 dB: a plain hard clip, untouched below the Ceiling; 5.7 LU louder than Dry at the same peak" },
+    { "label": "Smooth", "params": { "ceiling": -6, "mode": "Smooth", "autoGain": true }, "note": "Ceiling −6 dB: rounding from 12 dB under it, the gentlest; 5.5 LU louder than Dry at the same peak" },
+    { "label": "Warm", "params": { "ceiling": -6, "mode": "Warm", "autoGain": true }, "note": "Ceiling −6 dB: Soft above, Smooth below, for even harmonics too; 5.5 LU louder than Dry at the same peak" },
+    { "label": "Delta", "params": { "ceiling": -6, "mode": "Soft", "autoGain": true, "delta": true },
+      "match": false, "note": "Soft at −6 dB, Delta on: only what the clip removes, with Auto Gain’s +6 dB, as the plugin plays it" }
+  ]
+}

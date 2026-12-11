@@ -41,6 +41,43 @@
       }
     ]
   },
+  "galena": {
+    "title": "Drums and bass, Ceiling −6 dB, matched in loudness",
+    "credit": "Raw stems from “Extraordinary” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut and balanced.",
+    "seconds": 12.0,
+    "versions": [
+      {
+        "label": "Dry",
+        "file": "audio/galena/00.mp3",
+        "note": ""
+      },
+      {
+        "label": "Soft",
+        "file": "audio/galena/01.mp3",
+        "note": "The default mode at Ceiling −6 dB: the top 6 dB of the peaks rounded off; 5.6 LU louder than Dry at the same peak"
+      },
+      {
+        "label": "Hard",
+        "file": "audio/galena/02.mp3",
+        "note": "Ceiling −6 dB: a plain hard clip, untouched below the Ceiling; 5.7 LU louder than Dry at the same peak"
+      },
+      {
+        "label": "Smooth",
+        "file": "audio/galena/03.mp3",
+        "note": "Ceiling −6 dB: rounding from 12 dB under it, the gentlest; 5.5 LU louder than Dry at the same peak"
+      },
+      {
+        "label": "Warm",
+        "file": "audio/galena/04.mp3",
+        "note": "Ceiling −6 dB: Soft above, Smooth below, for even harmonics too; 5.5 LU louder than Dry at the same peak"
+      },
+      {
+        "label": "Delta",
+        "file": "audio/galena/05.mp3",
+        "note": "Soft at −6 dB, Delta on: only what the clip removes, with Auto Gain’s +6 dB, as the plugin plays it"
+      }
+    ]
+  },
   "halite": {
     "title": "Sung lead vocal",
     "credit": "Raw lead vocal stem from “Extraordinary” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut.",

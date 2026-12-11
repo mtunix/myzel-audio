@@ -59,7 +59,7 @@ The installers come from `.github/workflows/release.yml` on a `release-<version>
 on the matching system:
 
 ```sh
-for p in cerulean mulberry umber halite calcite; do tools/stage.sh $p build stage; done
+for p in cerulean mulberry umber halite calcite galena; do tools/stage.sh $p build stage; done
 tools/installer.sh linux stage                  # dist/MyzelAudio-<version>-linux-x86_64.run
 installer/linux/test.sh dist/MyzelAudio-*.run stage
 ```

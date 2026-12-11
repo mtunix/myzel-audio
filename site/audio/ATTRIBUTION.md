@@ -11,6 +11,7 @@ cuts of two public datasets, both under the
 | `mulberry` | Guitar-TECHS, `P3_music/audio/micamp/micamp_11.wav` | 0.00–6.40 s, 5.60 s of silence added |
 | `umber` | AlbumDB, “Extraordinary”, raw stems `drums_kick`, `drums_snare`, `drums_overheads`, `bass` | 50.00–62.00 s |
 | `halite` | AlbumDB, “Extraordinary”, raw stem `vox_lead` | 40.00–52.00 s |
+| `galena` | AlbumDB, “Extraordinary”, raw stems `drums_kick`, `drums_snare`, `drums_overheads`, `bass` | 48.00–60.00 s |
 
 ## Sources
 
@@ -25,9 +26,10 @@ cuts of two public datasets, both under the
 
 ## What was changed
 
-Each window cut with 10 ms fades; the Umber stems balanced against each other by loudness and
-summed; mono sources doubled to two channels; the whole set to −18 LUFS, then rendered through the
-plugin named by its folder with the settings `tools/demos/<plugin>.json` lists. Every version is
-loudness-matched to −16 LUFS (lowered together where a version would peak above −1 dBFS), except
-Umber's Delta and Halite's Removed, which keep the dry's gain (Removed raised 12 dB). The last
-second fades out. Encoded as MP3.
+Each window cut with 10 ms fades; the Umber and Galena stems balanced against each other by
+loudness and summed; mono sources doubled to two channels; the whole set to −18 LUFS (Galena's to
+−20 LUFS, so its peaks stay under full scale), then rendered through the plugin named by its folder
+with the settings `tools/demos/<plugin>.json` lists. Every version is loudness-matched to −16 LUFS
+(lowered together where a version would peak above −1 dBFS), except Umber's and Galena's Delta and
+Halite's Removed, which keep the dry's gain (Removed raised 12 dB). The last second fades out.
+Encoded as MP3.

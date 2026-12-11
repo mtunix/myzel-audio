@@ -3,11 +3,12 @@
 The Myzel Audio download: one installer per OS with every released plugin. Each plugin keeps its
 own notes in full: [Cerulean](plugins/cerulean/docs/RELEASE_NOTES.md),
 [Mulberry](plugins/mulberry/docs/RELEASE_NOTES.md), [Umber](plugins/umber/docs/RELEASE_NOTES.md),
-[Halite](plugins/halite/docs/RELEASE_NOTES.md), [Calcite](plugins/calcite/docs/RELEASE_NOTES.md).
+[Halite](plugins/halite/docs/RELEASE_NOTES.md), [Calcite](plugins/calcite/docs/RELEASE_NOTES.md),
+[Galena](plugins/galena/docs/RELEASE_NOTES.md).
 
 ## 0.3.0
 
-Cerulean 0.2.0, Mulberry 0.2.0, Umber 0.2.0, Halite 0.2.1, Calcite 0.1.0.
+Cerulean 0.2.0, Mulberry 0.2.0, Umber 0.2.0, Halite 0.2.1, Calcite 0.1.0, Galena 0.1.0.
 
 - **Calcite, new:** a reference switch for the master bus, in two plugins. **Calcite Tap** goes last
   on a track holding a commercial reference, on the grid next to your song; **Calcite Switch** goes
@@ -15,6 +16,10 @@ Cerulean 0.2.0, Mulberry 0.2.0, Umber 0.2.0, Halite 0.2.1, Calcite 0.1.0.
   place of your mix, matched in loudness. Switch can also sit on any other track, for 20 ms of
   latency the host compensates. No Standalone: the pair only works inside a host.
   [Manual](plugins/calcite/docs/MANUAL.md)
+- **Galena, new:** a clipper for making things louder. Pull the Ceiling down and it shaves the
+  peaks off at exactly that level, in one of four modes (Hard, Soft, Smooth, Warm); Auto Gain turns
+  the result back up by the same amount. Oversampling up to 32×, set separately for playing and for
+  rendering, and Delta to hear what the clip removes. [Manual](plugins/galena/docs/MANUAL.md)
 - **Halite:** the settings button is a gear; its old icon looked like a theme switch.
 - Cerulean, Mulberry and Umber are unchanged.
 

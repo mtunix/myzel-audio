@@ -2,57 +2,109 @@
 
 A clipper by **Myzel Audio** for making things louder. Pull the **Ceiling** down and Galena shaves
 the peaks off at exactly that level; leave **Auto Gain** on and it turns the result back up by the
-same amount, so the peaks stay where they were and the music gets denser.
+same amount, so the peaks stay where they were and the music gets denser. No sample before Auto Gain
+and Output is ever above the Ceiling, in any mode, at any oversampling factor.
 
 ![Galena](docs/screenshots/01-default-dark.png)
 
-**Status: in development. M2: the editor.** The whole signal chain: the four modes with antialiasing per
-factor, oversampling Off to 32× with Linear or Minimum phase filters, the safety clip at the Ceiling, Auto
-Gain, Output, Delta and Bypass, at a constant latency per Filter (94 samples Linear, 7 Minimum, at 48 kHz),
-every gate of PLAN.md measured by `GalenaMeasure`. The workbench editor (layout A, "Scope"): a scope showing
-the input and, in the accent, what the clip removes, with the Ceiling as two lines you can drag; Clip and Out
-meters; Live, Render and Filter in the toolbar with the latency; Dark and Light; free resizing. The plan, the
-modes and every gate: [PLAN.md](PLAN.md); the DSP: [src/dsp/clip/NOTES.md](src/dsp/clip/NOTES.md); the
-editor: [src/ui/DESIGN.md](src/ui/DESIGN.md).
+**[Download](https://github.com/mtunix/myzel-audio/releases/latest)** · **[Manual](docs/MANUAL.md)** ·
+[How to install](../../README.md#installing) · [All Myzel Audio plugins](../../README.md)
 
-Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
-Licence: AGPLv3. Third plugin of the tools lane after [Halite](../halite) and [Basalt](../basalt);
-sibling of [Umber](../umber), [Cerulean](../cerulean), [Mulberry](../mulberry),
-[Viridian](../viridian) and [Inkcap](../inkcap).
+Free and open source (AGPLv3). VST3, CLAP and Standalone on Linux, macOS and Windows, plus LV2 on
+Linux and AU on macOS, from one installer per system that holds every Myzel Audio plugin. In beta
+until 1.0: presets and saved sessions may change between releases.
+
+What is in this version and what is not yet verified: [release notes](docs/RELEASE_NOTES.md).
+
+## The modes
+
+| Mode | Starts to bend | Sound |
+|---|---|---|
+| **Hard** | at the Ceiling | a plain hard clip: clean until it isn't, the most odd harmonics |
+| **Soft** (default) | 6 dB under the Ceiling | the corner rounded over the top 6 dB |
+| **Smooth** | 12 dB under the Ceiling | thickens early, the gentlest |
+| **Warm** | Soft above, Smooth below | asymmetric: even harmonics too, both sides still at the Ceiling |
+
+Each is a fixed curve that lands exactly on the Ceiling: no attack, no release, no filter inside the
+clip. A safety clip at the session's rate takes off what the oversampling filters ring past it, so
+the guarantee holds for sample peaks (not true peaks).
 
 ## Controls
 
-Frozen from M0 (PLAN.md, *Controls* and *Parameter IDs*), in the host's order:
+**Ceiling** (0 … −24 dB, default 0) · **Mode** (Hard, Soft, Smooth, Warm; default Soft) · **Auto
+Gain** (on: exactly −Ceiling dB of gain) · **Output** (±24 dB, after Auto Gain) · **Delta** (hear what
+the clip removes, at the output's gain) · **Bypass** (latency-aligned). Header: your presets (no
+factory presets; the list holds Default), A/B, undo/redo, Bypass and ⚙ (theme, window size, help).
+Every range and default: the manual's *Controls*.
 
-**Ceiling** (0 … −24 dB, default 0, 0.1 dB steps) · **Mode** (Hard, Soft, Smooth, Warm; default
-Soft) · **Auto Gain** (on) · **Output** (±24 dB, 0.1 dB steps) · **Delta** (off) · **Bypass**.
+**Oversampling** is a session setting, not a parameter: **Live** while you play (Off, 2×, 4×, 8×, 16×,
+32×; default 4×), **Render** when the host renders offline (default 16×), capped at 1.6 MHz, and
+**Filter**: **Linear phase** (94 samples at 44.1/48 kHz, 93 at 88.2/96, 91 at 176.4/192) or **Minimum
+phase** (7 samples at every rate). The latency depends on the Filter only. It is saved with the session
+and in your presets.
 
-**Oversampling** is state, not a parameter, so hosts cannot automate it: **Live** (Off, 2×, 4×, 8×,
-16×, 32×; default 4×), **Render** (the same; default 16×) and **Filter** (Linear phase, Minimum
-phase). It is saved with the session and in user presets. Delta and Bypass are in neither presets
-nor the undo history.
-
-Presets: user presets, A/B and undo; no factory presets, the list holds Default.
+The editor is one resizable view (from 720 × 420, no fixed aspect) in a dark and a light theme: a
+scrolling scope with what the clip removes in colour and the Ceiling as two lines you drag, Clip and
+Out meters, and the oversampling with the latency in the toolbar (`src/ui/DESIGN.md`).
 
 Buses: **Input** and **Output**, mono or stereo, the same on both; no side chain.
 
-## Building
+## For developers
 
-From the repository root (see [DEVELOPMENT.md](../../DEVELOPMENT.md)):
+How it's built, building, testing and measuring. Setup for the whole repository:
+[DEVELOPMENT.md](../../DEVELOPMENT.md). The DSP, its measurements and every gate:
+[src/dsp/clip/NOTES.md](src/dsp/clip/NOTES.md) and the meters' feed
+[src/dsp/feed/NOTES.md](src/dsp/feed/NOTES.md); the editor: [src/ui/DESIGN.md](src/ui/DESIGN.md).
+
+### How it's built
+
+- **Memoryless curves at the oversampled rate,** antialiased per factor: Off the bare curve (so idle is
+  bit-identical), 2× first-order ADAA after an 8-tap pre-filter, 4× and up second-order ADAA after a
+  5-tap pre-filter. ADAA averages the curve, so it stays within the Ceiling.
+- **JUCE's oversampler with hand-specified stages** (Linear FIR, Minimum IIR, −110 dB), one engine per
+  factor and filter, all built in `prepareToPlay`; a factor or Live/Render change warms the new engine
+  up unheard and crossfades over 20 ms; every engine padded to the slowest one's delay.
+- **The safety clip** after the down-sampler (and Warm's 5 Hz DC blocker) holds the Ceiling; it costs
+  aliasing where the filters overshoot, gated before it and reported after it.
+- **Gated against the task** (`GalenaMeasure`, 44.1, 48 and 96 kHz, both filters, every factor and
+  mode): zero samples over the Ceiling; the safety clip's residue under its bound; aliasing per mode
+  and factor before the safety clip; passband ±0.01 dB and Off bit-identical; Auto Gain exactly
+  −Ceiling dB; Output + Delta = the linear part within −100 dB; clicks under −60 dB; latency as
+  reported; goldens.
+- **CPU budget**, at 48 kHz stereo, one core, Linear, Warm, Delta off: 1.3 % at 4×, 3.7 % at 16×
+  (1.5 / 4.0 % with the Ceiling automated); measured 1.07–1.17 % and 2.93–3.21 %. The editor's budget
+  is 5 % of a core at 200 %; measured 1.50 %.
+
+### Status
+
+Version 0.1.0 ([release notes](docs/RELEASE_NOTES.md)). Verified on Linux: every test suite (84 cases),
+every gate of `GalenaMeasure` on its full grids, the editor's self-test, pluginval at strictness 10 on
+the VST3 and the LV2, clap-validator 0.4.1 on the CLAP (no failures; one warning, the release notes'
+*Known issues*), the Standalone starting and running under a virtual display, the release tarball and
+its `install.sh`. Not yet verified: a DAW, a listening pass on real material, Windows and macOS by
+hand, the editor's CPU on a real desktop, a screen reader. Known issues: the manual's *Limits and
+known issues*.
+
+### Building
+
+From the repository root (`../..`); dependencies: [DEVELOPMENT.md](../../DEVELOPMENT.md).
+`-DMYZEL_PLUGINS=galena` builds only Galena:
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMYZEL_PLUGINS=galena
 cmake --build build
 ```
 
-Plugins land in `build/plugins/galena/Galena_artefacts/Release/` (VST3, LV2, CLAP, Standalone).
+Plugins land in `build/plugins/galena/Galena_artefacts/Release/{VST3,CLAP,LV2,Standalone}`.
+`tools/package.sh galena build` builds a release tarball in `dist/` with an `install.sh`.
 
-## Testing
+### Testing
 
 ```sh
 ctest --test-dir build/plugins/galena --output-on-failure        # every Galena suite
 build/plugins/galena/tests/GalenaTests                            # everything but [.perf]
 build/plugins/galena/tests/GalenaTests "[parameters]"             # the frozen IDs, order, host names, ranges, steps, defaults, choices, read-outs
+build/plugins/galena/tests/GalenaTests "[processor]"              # the processor through the host API: metadata, buses, idle, Output, Bypass, block sizes, latency, state, no allocation
 build/plugins/galena/tests/GalenaTests "[buses]"                  # mono -> mono, stereo -> stereo, no side chain
 build/plugins/galena/tests/GalenaTests "[identity]"               # below the knee at Off the input delayed by the latency, bit for bit, every layout, rate, filter and block size 1 … 4096
 build/plugins/galena/tests/GalenaTests "[clip]"                   # curves, antiderivatives, ADAA against exact references ("[adaa]"), pre-filters, the curve stage
@@ -68,10 +120,14 @@ build/plugins/galena/tests/GalenaTests "[golden]"                 # the committe
 build/plugins/galena/tests/GalenaTests "[measure]"                # GalenaMeasure's self-test: every measurement on a known answer, ADAA against an exact reference
 taskset -c 5 build/plugins/galena/tests/GalenaTests "[.perf]"     # % of one core per factor, filter, mode, Delta (note the load average)
 xvfb-run -a tools/pluginval.sh galena build 10 vst3,lv2            # pluginval, strictness 10, VST3 and LV2
+xvfb-run -a clap-validator validate build/plugins/galena/Galena_artefacts/Release/CLAP/Galena.clap   # clap-validator 0.4.1 (a release binary from free-audio/clap-validator)
 ```
 
+Run anything that loads the plugin (pluginval, clap-validator, the Standalone) with a scratch `HOME`
+when a Myzel Audio installation is present: an installed copy in `~/.lv2` shadows the build.
+
 The editor: `GalenaUiSnapshot` renders its scenes through the real processor and checks it
-(src/ui/DESIGN.md, *Snapshot tool and self-test*):
+(`src/ui/DESIGN.md`, *Snapshot tool and self-test*):
 
 ```sh
 cmake --build build --target GalenaUiSnapshot
@@ -88,11 +144,11 @@ Golden files are re-recorded only for an intended sound change, and the commit s
 `GALENA_UPDATE_GOLDEN=1 build/plugins/galena/tests/GalenaTests "[golden]"` (or `GalenaMeasure
 determinism --update-golden`).
 
-## Measuring
+### Measuring
 
 `GalenaMeasure` renders through the processor, its controls set as a host sets them, and prints
-each gate of PLAN.md (*Measurement and quality gates*) as a table with a PASS/FAIL line and the
-worst figure; the methods and limits are in `src/dsp/clip/NOTES.md`. Exit status 0 when every gated
+each gate as a table with a PASS/FAIL line and the worst figure; the methods and limits are in
+`src/dsp/clip/NOTES.md` (*Gates*, *Measured in M1*). Exit status 0 when every gated
 row passes, 1 when one fails, 2 on a usage error.
 
 ```sh
@@ -100,7 +156,7 @@ build/plugins/galena/tools/GalenaMeasure all --jobs 2             # every gate b
 build/plugins/galena/tools/GalenaMeasure all --quick --jobs 2     # the grids CI runs
 build/plugins/galena/tools/GalenaMeasure aliasing --rate 44100 --filter linear --mode hard --factor 2
 build/plugins/galena/tools/GalenaMeasure clicks --all-rows --tsv clicks.tsv
-build/plugins/galena/tools/GalenaMeasure perf --cpu 5             # PLAN's budget; alone, a failing row above load average 2 is void
+build/plugins/galena/tools/GalenaMeasure perf --cpu 5             # the CPU budget; alone, a failing row above load average 2 is void
 build/plugins/galena/tools/GalenaMeasure listen --out <dir>       # the listening kit
 build/plugins/galena/tools/GalenaMeasure --help                   # gates and options
 ```
@@ -114,6 +170,22 @@ normalised to a 0 dBFS peak, through every mode at Ceilings of −3, −6 and �
 the AlbumDB multitracks under CC BY 4.0, the same files as Basalt's; provenance, licence and
 checksums in `tests/corpus/excerpts.tsv` and `ATTRIBUTION.md`.
 
+### References
+
+- J. D. Parker, V. Zavalishin, E. Le Bivic, *Reducing the Aliasing of Nonlinear Waveshaping Using
+  Continuous-Time Convolution*, DAFx-16, 2016: first-order ADAA.
+- S. Bilbao, F. Esqueda, J. D. Parker, V. Välimäki, *Antiderivative Antialiasing for Memoryless
+  Nonlinearities*, IEEE Signal Processing Letters 24 (7), 2017: second-order ADAA.
+- elphnt's CLIP (a Max for Live device): the inspiration for a Ceiling with peak-matched Auto Gain and
+  an activity scope. The names, look, curves and DSP are Galena's own.
+- The open-source clippers in the survey of `src/dsp/clip/NOTES.md` (OpenClip Multiband, IronClip,
+  PeakEater, LSP Clipper, Airwindows ClipOnly2 and ADClip8) were read on their pages; no code was
+  taken from them.
+
 ## Licence
 
 AGPLv3. See [LICENSE](../../LICENSE). Built with [JUCE](https://juce.com) under its AGPLv3 option.
+The editor's typefaces, Inter and JetBrains Mono, are under the SIL Open Font License 1.1
+(`common/ui/workbench/assets/fonts/OFL.txt` at the repository root, the workbench kit's; versions,
+sources and checksums in `ATTRIBUTION.md` beside it). The committed test excerpts are CC BY 4.0 cuts
+of AlbumDB's multitracks (`tests/corpus/ATTRIBUTION.md`); nothing from them is shipped in a plugin.

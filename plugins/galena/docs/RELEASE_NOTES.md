@@ -1,0 +1,87 @@
+# Galena release notes
+
+## 0.1.0: the first release
+
+Galena is a clipper for making things louder: pull the Ceiling down and it shaves the peaks off at
+exactly that level, and Auto Gain turns the result back up by the same amount, so the peaks stay
+where they were and the music gets denser. How to use it: the [manual](MANUAL.md).
+
+### What is in it
+
+- **The Ceiling is a guarantee:** no sample before Auto Gain and Output is ever above it, in any
+  mode, at any oversampling factor, with either filter. A safety clip at the session's rate takes off
+  what the oversampling filters ring past it. Sample peaks, not true peaks.
+- **Four modes**, each a fixed curve that lands exactly on the Ceiling: **Hard**, a plain hard clip;
+  **Soft** (the default), rounding the top 6 dB; **Smooth**, rounding the top 12 dB; **Warm**, Soft
+  above and Smooth below, for even harmonics too. Mode changes crossfade over 20 ms.
+- **Auto Gain**, peak-matched: it adds exactly as many dB as the Ceiling is below 0, so with Output at
+  0 dB the sample peaks stay at or under 0 dBFS. **Output** ±24 dB after it.
+- **Delta:** hear only what the clip removes, at the main output's gain, Auto Gain included, so at a
+  low Ceiling it is much louder than the output.
+- **Oversampling** from Off to 32×, separately for playing (**Live**, 4× by default) and for offline
+  renders (**Render**, 16× by default), with antialiased curves from 2× up and the oversampled rate
+  capped at 1.6 MHz. **Filter:** Linear phase (94 samples of latency at 44.1 and 48 kHz) or Minimum
+  phase (7 samples). The latency depends on the Filter only, so changing factors or rendering never
+  moves anything in time.
+- **Idle is identity:** with oversampling Off, nothing over the knee and the Ceiling and Output at
+  0 dB, the output is the input, delayed by the latency, bit for bit (Hard, Soft and Smooth).
+- **The workbench window,** freely resizable from 720 × 420, in a dark and a light theme: a
+  scrolling scope with what the clip removes in colour and the Ceiling as two lines you drag, Clip and
+  Out meters, the oversampling and the latency in the toolbar, and a help card on every control.
+- **Presets:** your own, A/B and undo; no factory presets (the list holds Default). A preset carries
+  the sound and the oversampling settings; Delta and Bypass stay as they are.
+
+### Formats and platforms
+
+| System | Formats | State |
+|---|---|---|
+| Linux x86_64 | VST3, CLAP, LV2, Standalone | built and tested in this repository; pluginval passes at strictness 10 on the VST3 and the LV2, clap-validator 0.4.1 on the CLAP (no failures; one warning, *Known issues*); the Standalone starts and runs. Needs glibc 2.35 or newer (the installer is built on Ubuntu 22.04). Not yet tried in a host |
+| Windows x64 | VST3, CLAP, Standalone | built by CI, unsigned; not yet tried in a host |
+| macOS (Apple Silicon and Intel) | VST3, CLAP, AU, Standalone | built by CI, unsigned; not yet tried in a host |
+
+Mono or stereo in and out, no side chain. 44.1 to 192 kHz. Install with the Myzel Audio installer
+for your system ([Installing](https://github.com/mtunix/myzel-audio#installing)).
+
+### Measured
+
+Through the plugin as a host drives it, at 44.1, 48 and 96 kHz, both filters, every factor and mode:
+
+- zero samples over the Ceiling, on sine sweeps up to 24 dB over it, square waves, impulse trains,
+  full-scale noise, music excerpts and an automated Ceiling;
+- aliasing before the safety clip, Hard, the worst of 1–15 kHz tones 12 dB over the Ceiling at
+  48 kHz: −35.5 dB at 2×, −80.3 dB at 4×, −110.9 dB at 16×;
+- with nothing over the knee, oversampled, the level within ±0.0072 dB to 20 kHz; at Off, bit for
+  bit;
+- Auto Gain exactly −Ceiling dB within 0.000002 dB; every switch (Mode, factor, Filter, Auto Gain,
+  Delta, Bypass) at least 97 dB under the programme;
+- CPU at 48 kHz stereo on an Intel i9-12900K, Linear phase, Warm: about 1.15 % of one core at 4×,
+  3.2 % at 16×; Minimum phase about half that.
+
+### Known issues
+
+- **Sample peak only:** inter-sample (true) peaks can pass the Ceiling. Put a true-peak limiter after
+  Galena where a delivery needs one.
+- **The safety clip aliases** where the oversampling filters overshoot the Ceiling: on a high tone
+  hard-clipped 12 dB over it, −20.7 dB under the tone with Linear phase and −17.4 dB with Minimum
+  phase at 44.1 and 48 kHz, at every factor from 2×.
+- **Warm on heavy bass** leans on the safety clip, which then hard-clips some of that bass.
+- **At the defaults** (Soft, Ceiling 0 dB) anything above −6 dBFS is already rounded; Hard leaves
+  everything under the Ceiling alone.
+- **Not yet tried in a DAW**, and not yet through a listening pass on real material: the modes and
+  defaults follow from the design and the measurements. Windows and macOS are untested by hand.
+- **Delta is loud at a low Ceiling:** it carries Auto Gain and is not clipped, so with peaks at
+  0 dBFS it passes 0 dBFS below a Ceiling of about −6 dB (+9.5 dBFS at −12 dB). The session saves
+  it, as it saves Bypass.
+- Many hosts take up a change of latency (the Filter) only at the next transport stop.
+- **clap-validator** gives one warning, not a fault in Galena: a state of random bytes counts as
+  loaded, because the CLAP wrapper cannot report that Galena ignored it.
+
+### Credits and licences
+
+- Galena is free software under the GNU Affero General Public License v3 (`LICENSE`), built with
+  [JUCE](https://juce.com) under its AGPLv3 option, with the CLAP extensions for JUCE.
+- The editor embeds **Inter** 4.1 (The Inter Project Authors) and **JetBrains Mono** 2.304 (The
+  JetBrains Mono Project Authors), unmodified, under the SIL Open Font License 1.1.
+- The gates run on four excerpts from **AlbumDB** (T. McKenzie, E. Moliner, A. Wright; the album
+  *Extraordinary* by Tom McKenzie), CC BY 4.0 (`plugins/galena/tests/corpus/ATTRIBUTION.md`); none
+  of this material is in the plugin.

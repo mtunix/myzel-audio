@@ -1,0 +1,2 @@
+# JUCE patches carry JUCE's own CRLF lines; keep them byte for byte.
+cmake/patches/*.patch -text

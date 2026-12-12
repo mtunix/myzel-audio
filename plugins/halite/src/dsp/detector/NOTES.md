@@ -1872,7 +1872,7 @@ checks; the committed tier's bound also on the share and the floor).
 2026-11-15, M3 voicing part 2: Learn built and tuned, the defaults from it, the Focus curve
 measured. Chosen on the `tune` split by measurement (nobody listened); `holdout` was read at the final
 defaults and chose nothing. It is M3's third holdout reading, not its only one (the neutral curve's
-check, *M3: Speed*'s gates at −17.6 dB, this one; PLAN.md, *Measured status*): this part moved four
+check, *M3: Speed*'s gates at −17.6 dB, this one; HISTORY.md, *Measured status*): this part moved four
 defaults after part 1 had read holdout, every choice on tune numbers. This reading is the milestone's
 final one. Every number was printed by `HaliteMeasure` (`--learn`, the
 detection gates, `--reduction`) from the plugin's own `Detector`, `Learn` and chain, or by the tests
@@ -2158,7 +2158,7 @@ the candidate test, a histogram bin or two and the live ring's expiry.
 2026-12-07, issue #35: the default of `focus` moved from 70 to 50 % (PLAN.md, Settled 167), the maintainer's
 decision; the detector and its constants did not change. The M3 gates re-read at 50 % on both halves (`HaliteMeasure
 --stream --level`, `--reduction`, `--learn`) with a 70 % run beside them for the per-phoneme rows M3 did not print;
-the table is PLAN.md's (*Measured status*, *Vowel Guard 50 %*). What *Focus* above predicted holds: no gate that
+the table is HISTORY.md's (*Measured status*, *Vowel Guard 50 %*). What *Focus* above predicted holds: no gate that
 passed at 70 % fails; decisions rise 0.08 points on tune (0.43 → 0.51 %); VocalSet's bright failure keeps its size
 (3.38 / 8.0 dB) on one recording more per half; the flat spectrum, reported apart, is cut again (5.3 dB on tune).
 The /ʃ/ class gains little on English speech: /ʃ/ detected at the default 69.9 → 70.4 %, /dʒ/ 56.6 → 59.0 %, their

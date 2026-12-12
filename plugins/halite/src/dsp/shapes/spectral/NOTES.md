@@ -559,7 +559,7 @@ report"` prints the tables. Nothing changed in the sound; Speed Auto's change re
   or report it late, were not tried.
 - The Warm-up gate on real recordings: measured on a synthetic singer only.
 - The neutral curve on LibriSpeech (16 kHz: no band above 8 kHz). Holdout was read for this check
-  once (*M3: the constants*), one of M3's three holdout readings (PLAN.md, *Measured status*). It is frozen in the golden renders; changing it is a sound change.
+  once (*M3: the constants*), one of M3's three holdout readings (HISTORY.md, *Measured status*). It is frozen in the golden renders; changing it is a sound change.
 - The learning guard and the voiced rule on real recordings: measured on synthetic signals with
   the detector's own targets (*M3: the constants*); the chain runs the plugin's constants, so
   `HaliteMeasure` cannot vary them.

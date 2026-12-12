@@ -410,7 +410,7 @@ Spectral ran 12 frames at once.
 
 ## After the review (2026-11-14)
 
-Three reviews of M2; the findings that changed code (`PLAN.md`, *Measured status*):
+Three reviews of M2; the findings that changed code (`HISTORY.md`, *Measured status*):
 
 - **Spectral starts without catching up.** A lane that starts Spectral replayed three frames of
   input in one block, and a transport start or jump did the same for every Spectral lane: 12 frames

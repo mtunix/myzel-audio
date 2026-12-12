@@ -200,7 +200,7 @@ SpectrumTarget hitTest (const SpectrumGeometry& g, const BandMarks& m, juce::Poi
         const auto essCentre = g.xOf (std::sqrt (m.bands.essLow * m.bands.essHigh));
         const auto harshCentre = g.xOf (m.harshCentre());
         const auto toHarsh = std::abs (p.x - harshCentre), toEss = std::abs (p.x - essCentre);
-        return toHarsh < toEss || (toHarsh == toEss && harshSelected) ? T::harshBand : T::essBand;
+        return toHarsh < toEss || (juce::exactlyEqual (toHarsh, toEss) && harshSelected) ? T::harshBand : T::essBand;
     }
 
     if (inEss)

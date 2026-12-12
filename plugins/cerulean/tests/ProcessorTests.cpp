@@ -124,7 +124,7 @@ TEST_CASE ("Processor: restoring a state undoes raw host values on switches", "[
 
         p.setStateInformation (state.getData(), (int) state.getSize());
         INFO (id);
-        CHECK (param->getValue() == saved);
+        CHECK (juce::exactlyEqual (param->getValue(), saved));
     }
 }
 

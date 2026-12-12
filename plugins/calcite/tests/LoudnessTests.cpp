@@ -200,7 +200,7 @@ TEST_CASE ("Loudness: on the committed masters, after 30 s the reference plays w
     double rate = 0, otherRate = 0;
     const auto open = loadExcerpt ("albumdb-it-aint-easy-mix", rate);
     const auto dense = loadExcerpt ("albumdb-diva-mix", otherRate);
-    REQUIRE (rate == otherRate);
+    REQUIRE (juce::exactlyEqual (rate, otherRate));
 
     // A quieter mix against a loud master, the usual case, and the other way round.
     struct Case { const char* name; const juce::AudioBuffer<float>& mix; float mixDb; const juce::AudioBuffer<float>& ref; };

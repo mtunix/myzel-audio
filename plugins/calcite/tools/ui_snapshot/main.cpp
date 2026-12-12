@@ -35,8 +35,8 @@ struct SwitchScene
     int width = 420, height = 240;
     T theme = T::dark;
     bool withTap = true, tapRuns = true;
-    std::function<void (Bench&)> setup;
-    std::function<void (SwitchEditor&)> after;
+    std::function<void (Bench&)> setup {};
+    std::function<void (SwitchEditor&)> after {};
     bool retina = false;
 };
 
@@ -64,7 +64,7 @@ struct TapScene
     int width = 320, height = 140;
     T theme = T::dark;
     bool read = true;
-    juce::String tapName;
+    juce::String tapName {};
 };
 
 void render (const TapScene& s, const juce::File& dir)

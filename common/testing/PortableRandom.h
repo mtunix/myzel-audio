@@ -52,7 +52,7 @@ public:
             x = 2.0 * uniform() - 1.0;
             y = 2.0 * uniform() - 1.0;
             r2 = x * x + y * y;
-        } while (r2 > 1.0 || r2 == 0.0);
+        } while (r2 > 1.0 || r2 <= 0.0);
         const auto scale = std::sqrt (-2.0 * std::log (r2) / r2);
         spare = x * scale;
         hasSpare = true;

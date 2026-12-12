@@ -1,8 +1,8 @@
 name: CI
 
 # Every push to main or dev runs Linux, Windows and macOS (standard runners, free on a public repo);
-# a push that only touches the website does not. A push to dev builds on macOS only the plugins it
-# changes (macos-plugins).
+# a push that only touches the website does not. A push to dev builds only the plugins it changes
+# (the plugins job), on every system.
 on:
   push:
     branches: [main, dev]
@@ -20,96 +20,9 @@ concurrency:
 # One job per plugin and platform: each builds only its plugin (-DMYZEL_PLUGINS), so the
 # artefacts and failures stay separate.
 jobs:
-  linux:
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        plugin: [agate, basalt, calcite, cerulean, galena, halite, inkcap, mulberry, umber, viridian]
-    env:
-      CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/CPM
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev \
-            libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
-            libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev xvfb
-
-      - name: Cache CPM downloads
-        uses: actions/cache@v4
-        with:
-          path: .cache/CPM
-          key: cpm-${{ hashFiles('CMakeLists.txt', 'cmake/patches/**') }}
-
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMYZEL_ENABLE_LTO=OFF -DMYZEL_PLUGINS=${{ matrix.plugin }}
-
-      - name: Build
-        run: cmake --build build
-
-      - name: Tests
-        run: ctest --test-dir build --output-on-failure -j 4
-
-      # The screen must be larger than the editor, or JUCE shrinks the window. A plugin still on
-      # the generic editor has no snapshot tool yet.
-      - name: UI self-test
-        if: hashFiles(format('plugins/{0}/tools/ui_snapshot/**', matrix.plugin)) != ''
-        run: |
-          name="${{ matrix.plugin }}"
-          name="${name^}"
-          xvfb-run -a -s "-screen 0 3000x2000x24" \
-            "build/plugins/${{ matrix.plugin }}/tools/${name}UiSnapshot_artefacts/Release/${name}UiSnapshot" --selftest
-
-      # Halite, Basalt, Agate, Galena and Calcite validate their LV2 as well (the others: not yet measured); pluginval loads no CLAP.
-      - name: pluginval (strictness 10)
-        run: xvfb-run -a tools/pluginval.sh ${{ matrix.plugin }} build 10 ${{ (matrix.plugin == 'halite' || matrix.plugin == 'basalt' || matrix.plugin == 'agate' || matrix.plugin == 'galena' || matrix.plugin == 'calcite') && 'vst3,lv2' || 'vst3' }}
-
-      - name: Package
-        run: tools/package.sh ${{ matrix.plugin }} build
-
-      - name: Upload package
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.plugin }}-linux-x86_64
-          path: dist/*.tar.gz
-
-  # Unsigned builds: no code signing or notarisation (out of scope for now).
-  windows:
-    runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        plugin: [agate, basalt, calcite, cerulean, galena, halite, inkcap, mulberry, umber, viridian]
-    env:
-      CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/CPM
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: .cache/CPM
-          key: cpm-win-${{ hashFiles('CMakeLists.txt', 'cmake/patches/**') }}
-      - name: Configure
-        run: cmake -S . -B build -DMYZEL_ENABLE_LTO=OFF -DMYZEL_PLUGINS=${{ matrix.plugin }}
-      - name: Build
-        run: cmake --build build --config Release --parallel
-      - name: Tests
-        run: ctest --test-dir build -C Release --output-on-failure -j 4
-      - name: Upload plugins
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.plugin }}-windows-x64-unsigned
-          path: |
-            build/plugins/${{ matrix.plugin }}/*_artefacts/Release/VST3
-            build/plugins/${{ matrix.plugin }}/*_artefacts/Release/CLAP
-            build/plugins/${{ matrix.plugin }}/*_artefacts/Release/Standalone
-
-  # macOS runners are scarce. The base is the branch's last green CI run, not the previous push, so
-  # the plugins of a push cancelled by a newer one still build; main, pull requests and manual runs
-  # build every plugin.
-  macos-plugins:
+  # The base is the branch's last green CI run, not the previous push, so the plugins of a push
+  # cancelled by a newer one still build; main, pull requests and manual runs build every plugin.
+  plugins:
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -134,14 +47,135 @@ jobs:
           echo "Base ${base:-none}: $plugins"
           echo "plugins=$plugins" >> "$GITHUB_OUTPUT"
 
+  linux:
+    needs: plugins
+    if: needs.plugins.outputs.plugins != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: ${{ fromJSON(needs.plugins.outputs.plugins) }}
+    env:
+      CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/CPM
+      CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+      CCACHE_MAXSIZE: 500M
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev \
+            libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
+            libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev xvfb ccache
+
+      - name: Cache CPM downloads
+        uses: actions/cache@v4
+        with:
+          path: .cache/CPM
+          key: cpm-${{ hashFiles('CMakeLists.txt', 'cmake/patches/**') }}
+
+      # The root CMakeLists.txt compiles through ccache when it finds it (MYZEL_CCACHE). Each run saves a
+      # new entry; the newest of the plugin's restores.
+      - name: Cache compiled objects
+        uses: actions/cache@v4
+        with:
+          path: .cache/ccache
+          key: ccache-linux-${{ matrix.plugin }}-${{ github.sha }}
+          restore-keys: ccache-linux-${{ matrix.plugin }}-
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMYZEL_ENABLE_LTO=OFF -DMYZEL_PLUGINS=${{ matrix.plugin }}
+
+      - name: Build
+        run: |
+          cmake --build build
+          ccache --show-stats
+
+      - name: Tests
+        run: ctest --test-dir build --output-on-failure -j 4
+
+      # The screen must be larger than the editor, or JUCE shrinks the window. A plugin still on
+      # the generic editor has no snapshot tool yet.
+      - name: UI self-test
+        if: hashFiles(format('plugins/{0}/tools/ui_snapshot/**', matrix.plugin)) != ''
+        run: |
+          name="${{ matrix.plugin }}"
+          name="${name^}"
+          xvfb-run -a -s "-screen 0 3000x2000x24" \
+            "build/plugins/${{ matrix.plugin }}/tools/${name}UiSnapshot_artefacts/Release/${name}UiSnapshot" --selftest
+
+      # pluginval loads no CLAP.
+      - name: pluginval (strictness 10)
+        run: xvfb-run -a tools/pluginval.sh ${{ matrix.plugin }} build 10 vst3,lv2
+
+      - name: Package
+        run: tools/package.sh ${{ matrix.plugin }} build
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.plugin }}-linux-x86_64
+          path: dist/*.tar.gz
+
+  # Unsigned builds: no code signing or notarisation (out of scope for now).
+  windows:
+    needs: plugins
+    if: needs.plugins.outputs.plugins != '[]'
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: ${{ fromJSON(needs.plugins.outputs.plugins) }}
+    env:
+      CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/CPM
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .cache/CPM
+          key: cpm-win-${{ hashFiles('CMakeLists.txt', 'cmake/patches/**') }}
+      - name: Configure
+        run: cmake -S . -B build -DMYZEL_ENABLE_LTO=OFF -DMYZEL_PLUGINS=${{ matrix.plugin }}
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Tests
+        run: ctest --test-dir build -C Release --output-on-failure -j 4
+      # Same pluginval release as tools/pluginval.sh, which downloads only the Linux build (release.yml does the same).
+      - name: Download pluginval
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path tools/pluginval.sh -Pattern '^version="(.*)"$').Matches[0].Groups[1].Value
+          $dir = Join-Path $env:RUNNER_TEMP pluginval
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/download/$version/pluginval_Windows.zip" -OutFile "$dir\pluginval.zip"
+          Expand-Archive -Force -Path "$dir\pluginval.zip" -DestinationPath $dir
+          "PLUGINVAL=$dir\pluginval.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      # One VST3 per plugin the folder builds.
+      - name: pluginval (strictness 10)
+        shell: pwsh
+        run: |
+          foreach ($vst3 in (Resolve-Path "build/plugins/${{ matrix.plugin }}/*_artefacts/Release/VST3/*.vst3").Path) {
+            & $env:PLUGINVAL --strictness-level 10 --validate-in-process --timeout-ms 600000 --validate $vst3
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Upload plugins
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.plugin }}-windows-x64-unsigned
+          path: |
+            build/plugins/${{ matrix.plugin }}/*_artefacts/Release/VST3
+            build/plugins/${{ matrix.plugin }}/*_artefacts/Release/CLAP
+            build/plugins/${{ matrix.plugin }}/*_artefacts/Release/Standalone
+
   macos:
-    needs: macos-plugins
-    if: needs.macos-plugins.outputs.plugins != '[]'
+    needs: plugins
+    if: needs.plugins.outputs.plugins != '[]'
     runs-on: macos-15
     strategy:
       fail-fast: false
       matrix:
-        plugin: ${{ fromJSON(needs.macos-plugins.outputs.plugins) }}
+        plugin: ${{ fromJSON(needs.plugins.outputs.plugins) }}
     env:
       CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/CPM
     steps:

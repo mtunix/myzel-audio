@@ -10,9 +10,9 @@ CMakeLists.txt      builds every plugin; dependencies (CPM) and shared compile s
 plugins/<name>/     one directory per plugin: source, tests, tools, docs, presets
 common/             code shared by every plugin: UI kit, two-view editor, presets, DSP blocks (see common/DESIGN.md)
 installer/          the per-system installers: plan, plugin list, Linux/Windows/macOS sources (see installer/PLAN.md)
-tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), check_test_names.py (ASCII test names, run by ctest), release.py (prepare, check, ship and publish a release), site.sh (website), brand.sh (docs/brand images), demos/ (the website's audio demos)
+tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), check_test_names.py (ASCII test names, run by ctest), release.py (prepare, check, ship and publish a release), site.sh (website), brand.sh (docs/brand images), demos/ (the website's audio demos), lv2host/ (the LV2 bypass test's host)
 site/               the website (GitHub Pages, .github/workflows/pages.yml); preview: tools/site.sh build-site
-cmake/              CPM and myzel_add_plugin() (MyzelPlugin.cmake)
+cmake/              CPM, myzel_add_plugin() (MyzelPlugin.cmake) and patches/ (fixes applied to JUCE)
 ```
 
 ## Building
@@ -26,7 +26,12 @@ sudo apt install build-essential cmake ninja-build git pkg-config \
     libxinerama-dev libxrandr-dev libxrender-dev
 ```
 
-JUCE, the CLAP extensions, melatonin_blur, chowdsp_wdf and Catch2 are fetched by CPM:
+JUCE, the CLAP extensions, melatonin_blur, chowdsp_wdf and Catch2 are fetched by CPM. JUCE gets the
+patches in [`cmake/patches/`](cmake/patches) (each named in the root `CMakeLists.txt` with its reason);
+CPM keys the patched copy by the patch's path, so a changed patch takes a new file name. The patches
+keep JUCE's CRLF line endings (`.gitattributes`). When the JUCE copy changes (a patch or a version),
+an existing build dir needs `rm -rf <build>/_deps/juce-build/tools <build>/vst3_helpers` and a
+reconfigure: those sub-builds keep the old source path in their caches.
 
 ```sh
 export CPM_SOURCE_CACHE=~/.cache/CPM   # optional: share downloads between build dirs

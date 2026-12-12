@@ -86,7 +86,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/CPM
-          key: cpm-win-${{ hashFiles('CMakeLists.txt') }}
+          key: cpm-win-${{ hashFiles('CMakeLists.txt', 'cmake/patches/**') }}
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMYZEL_ENABLE_LTO=ON -DMYZEL_BUILD_TOOLS=OFF "-DMYZEL_PLUGINS=$PLUGIN"
@@ -152,7 +152,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/CPM
-          key: cpm-mac-${{ hashFiles('CMakeLists.txt') }}
+          key: cpm-mac-${{ hashFiles('CMakeLists.txt', 'cmake/patches/**') }}
 
       # JUCE 9 supports macOS 10.11 and up; 11.0 is the first macOS on Apple Silicon.
       - name: Configure
@@ -267,7 +267,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/CPM
-          key: cpm-${{ hashFiles('CMakeLists.txt') }}
+          key: cpm-${{ hashFiles('CMakeLists.txt', 'cmake/patches/**') }}
 
       # github.workspace is the host's path inside a container, so the cache path comes from $PWD.
       # gcc-ar-13: plain ar may load another GCC's LTO plugin, or none, for GCC 13's LTO objects.

@@ -47,11 +47,15 @@ endforeach()
 # Set CPM_SOURCE_CACHE (e.g. ~/.cache/CPM) to share downloads between build dirs.
 include(cmake/CPM.cmake)
 
+# juce-lv2-bypass.patch: the LV2 wrapper reset the bypass parameter from lv2:enabled on every block
+# (#39; still in JUCE's develop). CPM keys the patched copy by the patch's path, not its contents: a
+# changed patch takes a new file name.
 CPMAddPackage(
     NAME JUCE
     GITHUB_REPOSITORY juce-framework/JUCE
     GIT_TAG 9.0.5
-    GIT_SHALLOW ON)
+    GIT_SHALLOW ON
+    PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/juce-lv2-bypass.patch)
 
 CPMAddPackage(
     NAME clap-juce-extensions
@@ -131,6 +135,11 @@ endif()
 # Shared code -----------------------------------------------------------------
 add_subdirectory(common)
 include(cmake/MyzelPlugin.cmake)
+
+# Each plugin's "<Name> LV2 bypass" test loads its LV2 binary with dlopen (Linux).
+if(MYZEL_BUILD_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_subdirectory(tools/lv2host)
+endif()
 
 # Plugins ---------------------------------------------------------------------
 foreach(plugin IN LISTS MYZEL_PLUGINS)

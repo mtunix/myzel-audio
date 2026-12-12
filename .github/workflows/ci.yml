@@ -42,7 +42,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/CPM
-          key: cpm-${{ hashFiles('CMakeLists.txt') }}
+          key: cpm-${{ hashFiles('CMakeLists.txt', 'cmake/patches/**') }}
 
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMYZEL_ENABLE_LTO=OFF -DMYZEL_PLUGINS=${{ matrix.plugin }}
@@ -90,7 +90,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/CPM
-          key: cpm-win-${{ hashFiles('CMakeLists.txt') }}
+          key: cpm-win-${{ hashFiles('CMakeLists.txt', 'cmake/patches/**') }}
       - name: Configure
         run: cmake -S . -B build -DMYZEL_ENABLE_LTO=OFF -DMYZEL_PLUGINS=${{ matrix.plugin }}
       - name: Build
@@ -149,7 +149,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/CPM
-          key: cpm-mac-${{ hashFiles('CMakeLists.txt') }}
+          key: cpm-mac-${{ hashFiles('CMakeLists.txt', 'cmake/patches/**') }}
       - name: Configure
         run: cmake -S . -B build -G Xcode -DMYZEL_ENABLE_LTO=OFF -DMYZEL_PLUGINS=${{ matrix.plugin }} -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
       - name: Build

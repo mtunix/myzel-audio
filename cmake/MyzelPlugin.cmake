@@ -157,6 +157,11 @@ function(myzel_add_plugin name)
             VERBATIM)
     endif()
 
+    if(TARGET MyzelLv2Bypass)
+        add_test(NAME "${name} LV2 bypass" COMMAND MyzelLv2Bypass "$<TARGET_FILE:${name}_LV2>")
+        set_tests_properties("${name} LV2 bypass" PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+
     # Tools and tests may compile the DSP sources on their own (e.g. a measurement tool).
     set(${upper}_DSP_SOURCES ${ARG_DSP_SOURCES})
 

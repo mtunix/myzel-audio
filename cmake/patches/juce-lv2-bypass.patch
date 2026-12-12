@@ -1,0 +1,27 @@
+--- a/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp
++++ b/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp
+@@ -661,7 +661,15 @@
+ 
+                 if (auto* param = processor->getBypassParameter())
+                 {
+-                    param->setValueNotifyingHost (isEnabled ? 0.0f : 1.0f);
++                    // Forward only changes of lv2:enabled, so a bypass set through the parameter itself sticks.
++                    if (lastEnabled != isEnabled)
++                    {
++                        if (lastEnabled.has_value() || ! isEnabled)
++                            param->setValueNotifyingHost (isEnabled ? 0.0f : 1.0f);
++
++                        lastEnabled = isEnabled;
++                    }
++
+                     processor->processBlock (audio, midi);
+                 }
+                 else if (isEnabled)
+@@ -882,6 +890,7 @@
+                   processor->getTotalNumOutputChannels() };
+     lv2_shared::PatchSetHelper patchSetHelper { mapFeature, JucePlugin_LV2URI };
+     PlayHead playHead;
++    std::optional<bool> lastEnabled;
+     MidiBuffer midi;
+     AudioBuffer<float> audio;
+     std::atomic<bool> shouldSendStateChange { false };

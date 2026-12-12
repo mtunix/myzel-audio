@@ -47,9 +47,13 @@ endforeach()
 # Set CPM_SOURCE_CACHE (e.g. ~/.cache/CPM) to share downloads between build dirs.
 include(cmake/CPM.cmake)
 
-# CPM takes the first patch on PATH; on Windows that can be Strawberry Perl's patch 2.5.9, which
-# crashes on JUCE's CRLF sources. Git for Windows ships a current GNU patch: take that one first.
-if(CMAKE_HOST_WIN32 AND NOT PATCH_EXECUTABLE)
+# juce-lv2-bypass.patch: the LV2 wrapper reset the bypass parameter from lv2:enabled on every block
+# (#39; still in JUCE's develop). CPM keys the patched copy by the patch's path, not its contents: a
+# changed patch takes a new file name.
+set(juce_patch ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/juce-lv2-bypass.patch)
+if(CMAKE_HOST_WIN32)
+    # Git for Windows' patch first: Strawberry Perl's 2.5.9, often earlier on PATH, crashes on it.
+    # --binary keeps the patch's CRLF lines; without it Windows patch strips them and every hunk fails.
     find_package(Git QUIET)
     if(GIT_EXECUTABLE)
         get_filename_component(git_dir "${GIT_EXECUTABLE}" DIRECTORY)
@@ -57,17 +61,18 @@ if(CMAKE_HOST_WIN32 AND NOT PATCH_EXECUTABLE)
             HINTS "${git_dir}/../usr/bin" "${git_dir}/../../usr/bin"
             NO_DEFAULT_PATH)
     endif()
+    find_program(PATCH_EXECUTABLE patch REQUIRED)
+    set(juce_patch_args PATCH_COMMAND "${PATCH_EXECUTABLE}" -p1 --binary -i "${juce_patch}")
+else()
+    set(juce_patch_args PATCHES "${juce_patch}")
 endif()
 
-# juce-lv2-bypass.patch: the LV2 wrapper reset the bypass parameter from lv2:enabled on every block
-# (#39; still in JUCE's develop). CPM keys the patched copy by the patch's path, not its contents: a
-# changed patch takes a new file name.
 CPMAddPackage(
     NAME JUCE
     GITHUB_REPOSITORY juce-framework/JUCE
     GIT_TAG 9.0.5
     GIT_SHALLOW ON
-    PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/juce-lv2-bypass.patch)
+    ${juce_patch_args})
 
 CPMAddPackage(
     NAME clap-juce-extensions

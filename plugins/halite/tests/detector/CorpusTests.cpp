@@ -3,7 +3,7 @@
 // (tests/corpus) in CI; [m1] (hidden) runs the m1 subset from the cache and skips without it. The
 // gates that pass are checked as gates; the cases named "regression bound" hold the detector to its
 // measured values; the bright gate still fails on a sung excerpt's cold start and shows under
-// [!mayfail], so the run reports it without failing (PLAN.md, Open 2).
+// [!mayfail], so the run reports it without failing (#56; PLAN.md, Open 2).
 
 #include "Signals.h"
 #include "support/Corpus.h"

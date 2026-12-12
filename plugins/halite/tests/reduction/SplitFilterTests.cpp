@@ -618,7 +618,7 @@ TEST_CASE ("Split near Nyquist: within 0.5 dB of the analog bell and shelf up to
 
 TEST_CASE ("Split collateral at the deepest cuts near Nyquist: within 0.1 dB a third of an octave past the band", "[split][collateral][!mayfail]")
 {
-    // The gate as written, at every depth: the analog prototype is 0.1 dB a third of an octave out
+    // Fails as written (#56). The gate as written, at every depth: the analog prototype is 0.1 dB a third of an octave out
     // at the deepest cut by design, and the digital cut adds to it near 0.45 fs, where the edge's
     // first-order base no longer follows the analog shelf. The worst bands of the sixth-of-an-octave grids.
     for (const auto& [rate, low, high] : std::vector<std::tuple<double, double, double>> { { 44100.0, 5345.0, 15119.0 }, { 48000.0, 6000.0, 16971.0 } })

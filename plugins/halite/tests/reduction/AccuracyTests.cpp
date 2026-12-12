@@ -687,7 +687,7 @@ TEST_CASE ("Accuracy: every shape takes the same off the band at 44.1 to 192 kHz
 
 TEST_CASE ("Accuracy: Split's and Spectral's landing on B across rates, as first written", "[accuracy][rates][!mayfail]")
 {
-    // The rates check as M2 wrote it for every shape: the ess lands within 0.15 dB of where it lands
+    // Fails as written (#56). The rates check as M2 wrote it for every shape: the ess lands within 0.15 dB of where it lands
     // at 48 kHz, and B loses what it loses there within 0.1 dB. Both shapes leave the test ess's
     // skirts past the band, whose share of B changes with the rate, so their landing moves with
     // them; their own band does not (above).

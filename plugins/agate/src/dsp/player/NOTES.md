@@ -653,8 +653,9 @@ Built and tested 2026-12-03 (`AgateTests_player`: 36 test cases and 639 assertio
   almost no movement, and loop length was not modulated, though the engine NOTES name it; now LFO 2
   (position) and LFO 3 (length ×2^±0.1 at 0.2 Hz) start at a quarter cycle, at full depth: **4 of 92
   fail** at 1.031–1.035 (the trumpet's jump at r 0.5, the viola's at r 4.3), the rest pass. These
-  rows run in their own `[!mayfail]` case in the default tests (`Options::seamSet`, so neither case
-  renders the other's rows); the jump is not measurable on the trumpet's loop above r = 2 (fewer
+  rows run in their own case in the default tests (`Options::seamSet`, so neither case renders the
+  other's rows); its reduced grid (r 0.97, 1, 2.71, loops under 20 000 samples) holds none of the four,
+  so it gates, and the full grid (`AgateMeasure seams`) shows them (#4); the jump is not measurable on the trumpet's loop above r = 2 (fewer
   than four body frames between seams). The periodic rows check that the looped voice ends inside
   its loop (the engine's telemetry), so a loop that never engaged cannot pass as identical.
 - **Gate 7:** identical at blocks 1, 7, 64, 512, every tier.

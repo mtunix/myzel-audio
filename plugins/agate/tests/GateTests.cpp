@@ -65,9 +65,9 @@ TEST_CASE ("Gates: loop seams, periodic material and the VSCO loops", "[gates][s
     check (seams (ci (true, Options::SeamSet::unmodulated)));
 }
 
-// Measured above 1 on some rows (src/dsp/player/NOTES.md, M1 status, Gate 5): a loop moved by
-// modulation lands on unmatched points, and a vibrato spreads the body's own statistics.
-TEST_CASE ("Gates: loop seams, the crossfade under modulation", "[gates][seams][!mayfail]")
+// The full grid still measures above 1 on some rows (#4; src/dsp/player/NOTES.md, M1 status, Gate 5);
+// the reduced grid passes and gates.
+TEST_CASE ("Gates: loop seams, the crossfade under modulation", "[gates][seams]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
     check (seams (ci (true, Options::SeamSet::modulated)));

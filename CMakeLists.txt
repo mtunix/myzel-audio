@@ -47,6 +47,18 @@ endforeach()
 # Set CPM_SOURCE_CACHE (e.g. ~/.cache/CPM) to share downloads between build dirs.
 include(cmake/CPM.cmake)
 
+# CPM takes the first patch on PATH; on Windows that can be Strawberry Perl's patch 2.5.9, which
+# crashes on JUCE's CRLF sources. Git for Windows ships a current GNU patch: take that one first.
+if(CMAKE_HOST_WIN32 AND NOT PATCH_EXECUTABLE)
+    find_package(Git QUIET)
+    if(GIT_EXECUTABLE)
+        get_filename_component(git_dir "${GIT_EXECUTABLE}" DIRECTORY)
+        find_program(PATCH_EXECUTABLE patch
+            HINTS "${git_dir}/../usr/bin" "${git_dir}/../../usr/bin"
+            NO_DEFAULT_PATH)
+    endif()
+endif()
+
 # juce-lv2-bypass.patch: the LV2 wrapper reset the bypass parameter from lv2:enabled on every block
 # (#39; still in JUCE's develop). CPM keys the patched copy by the patch's path, not its contents: a
 # changed patch takes a new file name.

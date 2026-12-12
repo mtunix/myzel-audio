@@ -3,6 +3,8 @@
 #include "plugin/FactoryPresets.h"
 #include "plugin/PluginProcessor.h"
 
+#include "common/testing/ProcessorHelpers.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 /** What the processor tests share: parameter access the way our editor and hosts do it, a scratch preset folder. */
@@ -55,26 +57,6 @@ inline juce::MemoryBlock saveState (InkcapProcessor& p)
     return state;
 }
 
-/**
-    Redirects user presets to a fresh folder for the lifetime of a test. Create it before the
-    processor. ctest runs test cases as parallel processes: the name is random and the folder
-    exists from the start, so no two of them ever share one.
-*/
-struct ScratchPresetFolder
-{
-    juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                         .getChildFile ("inkcap-preset-tests-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
-
-    ScratchPresetFolder()
-    {
-        dir.createDirectory();
-        PresetManager::setUserPresetDirectoryOverride (dir);
-    }
-    ~ScratchPresetFolder()
-    {
-        dir.deleteRecursively();
-        PresetManager::setUserPresetDirectoryOverride ({});
-    }
-};
+using ScratchPresetFolder = myzel::testing::ScratchPresets;
 
 } // namespace inkcap::testing

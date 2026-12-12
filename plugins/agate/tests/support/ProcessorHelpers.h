@@ -2,45 +2,22 @@
 
 #include "support/ProcessorRig.h"
 
-#include "common/testing/PortableRandom.h"
+#include "common/testing/ProcessorHelpers.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 namespace agate::testing
 {
 
-inline juce::RangedAudioParameter& parameter (AgateProcessor& p, const char* id)
-{
-    auto* rp = p.getState().getParameter (id);
-    REQUIRE (rp != nullptr);
-    return *rp;
-}
-
-inline void setParam (AgateProcessor& p, const char* id, float plainValue)
-{
-    auto& rp = parameter (p, id);
-    rp.setValueNotifyingHost (rp.convertTo0to1 (plainValue));
-}
-
-inline float plainValue (AgateProcessor& p, const char* id)
-{
-    return p.getState().getRawParameterValue (id)->load();
-}
-
-inline juce::String idOf (juce::AudioProcessorParameter* param)
-{
-    return dynamic_cast<juce::HostedAudioProcessorParameter*> (param)->getParameterID();
-}
-
-inline juce::AudioBuffer<float> noise (int channels, int samples, unsigned seed)
-{
-    myzel::testing::PortableRandom rng (seed);
-    juce::AudioBuffer<float> b (channels, samples);
-    for (int ch = 0; ch < channels; ++ch)
-        for (int i = 0; i < samples; ++i)
-            b.setSample (ch, i, rng.uniformFloat (-1.0f, 1.0f));
-    return b;
-}
+using myzel::testing::idOf;
+using myzel::testing::noise;
+using myzel::testing::parameter;
+using myzel::testing::plainValue;
+using myzel::testing::restore;
+using myzel::testing::save;
+using myzel::testing::setParam;
+using myzel::testing::stateOf;
+using myzel::testing::treeOf;
 
 /** Every sample of every channel is +0.0f, bit for bit. */
 inline bool allZero (const juce::AudioBuffer<float>& b)
@@ -71,32 +48,6 @@ inline juce::MidiBuffer busyMidi (int samples, unsigned seed)
     midi.addEvent (juce::MidiMessage::aftertouchChange (4, 60, 70), at());
     midi.addEvent (juce::MidiMessage::controllerEvent (5, 1, 64), at());
     return midi;
-}
-
-inline juce::MemoryBlock stateOf (AgateProcessor& p)
-{
-    juce::MemoryBlock m;
-    p.getStateInformation (m);
-    return m;
-}
-
-inline void restore (AgateProcessor& p, const juce::MemoryBlock& m)
-{
-    p.setStateInformation (m.getData(), (int) m.getSize());
-}
-
-inline juce::ValueTree treeOf (const juce::MemoryBlock& m)
-{
-    const auto xml = juce::AudioProcessor::getXmlFromBinary (m.getData(), (int) m.getSize());
-    REQUIRE (xml != nullptr);
-    return juce::ValueTree::fromXml (*xml);
-}
-
-inline juce::MemoryBlock save (const juce::ValueTree& t)
-{
-    juce::MemoryBlock m;
-    juce::AudioProcessor::copyXmlToBinary (*t.createXml(), m);
-    return m;
 }
 
 } // namespace agate::testing

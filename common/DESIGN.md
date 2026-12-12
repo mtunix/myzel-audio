@@ -538,6 +538,13 @@ platform. The std distributions differ between libstdc++, libc++ and MSVC; this 
 libstdc++ draw for draw, so a test signal measured on Linux is the one Windows and macOS see. A
 test signal whose measurement sits near a margin uses it (Halite's signals do, and Galena's ADAA samplers).
 
+`testing/ProcessorHelpers.h` holds what the processor tests share: parameters by ID (for a processor
+with `getState()`), seeded noise, running a buffer in blocks of cycled sizes, the bit-identity checks
+(whole, from a sample on, delayed, aligned), state round trips, and `ScratchPresets`, a randomly named
+user preset folder for parallel ctest processes. A plugin's `tests/support/ProcessorHelpers.h` brings
+in the ones it uses with using-declarations, beside its own (`layout()` stays per plugin: it differs
+by bus set).
+
 `testing/Allocations.h` is the counter behind every "no allocation on the audio thread" test:
 `CountAllocations` counts operator new and its bytes on the calling thread from construction until
 `stop()` or destruction, and nests. Its `.cpp` replaces the global operator new and delete (the

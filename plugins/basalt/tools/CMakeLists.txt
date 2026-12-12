@@ -9,7 +9,7 @@ if(BASALT_MEASURE_SOURCES)
     add_executable(BasaltMeasure ${BASALT_MEASURE_SOURCES} ${BASALT_GATE_SOURCES})
     target_include_directories(BasaltMeasure PRIVATE ${PROJECT_SOURCE_DIR}/tests)
     target_link_libraries(BasaltMeasure PRIVATE BasaltShared)
+    myzel_prebuilt_juce(BasaltMeasure test)
     target_compile_definitions(BasaltMeasure PRIVATE
-        JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0
         BASALT_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests")
 endif()

@@ -1,8 +1,7 @@
 # Catch2 and include(Catch) come from the root CMakeLists.txt.
 
-# Non-plugin JUCE executables: no JucePlugin_* defines exist here, which keeps
-# the processor/DSP code honest about not depending on them.
-set(HALITE_TEST_DEFINITIONS JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0)
+# Non-plugin JUCE executables on the prebuilt JUCE (myzel_prebuilt_juce, cmake/MyzelJuce.cmake): no
+# JucePlugin_* defines exist here, which keeps the processor/DSP code honest about not depending on them.
 
 # Whole-plugin tests: tests/*.cpp
 file(GLOB HALITE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
@@ -10,8 +9,8 @@ file(GLOB HALITE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cp
 add_executable(HaliteTests ${HALITE_TEST_SOURCES})
 target_include_directories(HaliteTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(HaliteTests PRIVATE HaliteShared MyzelAllocations Catch2::Catch2WithMain)
+myzel_prebuilt_juce(HaliteTests test)
 target_compile_definitions(HaliteTests PRIVATE
-    ${HALITE_TEST_DEFINITIONS}
     HALITE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 catch_discover_tests(HaliteTests)
 
@@ -28,8 +27,8 @@ add_executable(HaliteTests_detector ${HALITE_DETECTOR_TESTS} ${HALITE_DETECTOR_S
     ${CMAKE_CURRENT_SOURCE_DIR}/support/Gates.cpp)
 target_include_directories(HaliteTests_detector PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
 target_link_libraries(HaliteTests_detector PRIVATE HaliteJuceConfig juce::juce_dsp Catch2::Catch2WithMain)
+myzel_prebuilt_juce(HaliteTests_detector dsp)
 target_compile_definitions(HaliteTests_detector PRIVATE
-    ${HALITE_TEST_DEFINITIONS}
     HALITE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 catch_discover_tests(HaliteTests_detector TEST_PREFIX "detector: ")
 
@@ -40,7 +39,7 @@ file(GLOB HALITE_REDUCTION_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/r
 add_executable(HaliteTests_reduction ${HALITE_REDUCTION_TESTS} ${CMAKE_CURRENT_SOURCE_DIR}/support/Corpus.cpp)
 target_include_directories(HaliteTests_reduction PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
 target_link_libraries(HaliteTests_reduction PRIVATE HaliteDsp Catch2::Catch2WithMain)
+myzel_prebuilt_juce(HaliteTests_reduction dsp)
 target_compile_definitions(HaliteTests_reduction PRIVATE
-    ${HALITE_TEST_DEFINITIONS}
     HALITE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 catch_discover_tests(HaliteTests_reduction TEST_PREFIX "reduction: ")

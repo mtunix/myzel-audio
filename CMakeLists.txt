@@ -25,6 +25,7 @@ option(MYZEL_ENABLE_LTO "Link-time optimisation (slow links; for release builds)
 option(MYZEL_COPY_PLUGINS "Install built plugins into ~/.vst3, ~/.lv2, ~/.clap after building" OFF)
 option(MYZEL_BUILD_DEMOS "Build the website's audio demo renderers (tools/demos)" OFF)
 option(MYZEL_STATIC_RUNTIME "Link libstdc++ and libgcc statically (Linux release builds)" OFF)
+option(MYZEL_CCACHE "Compile through ccache when it is installed" ON)
 option(MYZEL_LOG_TRACK_INFO "Diagnostic build: log what CLAP hosts report about the track to ~/myzel-track-info.log" OFF)
 
 if(MYZEL_LOG_TRACK_INFO)
@@ -42,6 +43,15 @@ foreach(plugin IN LISTS MYZEL_PLUGINS)
         message(FATAL_ERROR "Unknown plugin '${plugin}' in MYZEL_PLUGINS (known: ${MYZEL_ALL_PLUGINS})")
     endif()
 endforeach()
+
+# Before any target exists: a target takes its launcher when it is created. Ninja and Makefiles only.
+if(MYZEL_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
+    find_program(MYZEL_CCACHE_PROGRAM ccache)
+    if(MYZEL_CCACHE_PROGRAM)
+        set(CMAKE_C_COMPILER_LAUNCHER ${MYZEL_CCACHE_PROGRAM})
+        set(CMAKE_CXX_COMPILER_LAUNCHER ${MYZEL_CCACHE_PROGRAM})
+    endif()
+endif()
 
 # Dependencies ----------------------------------------------------------------
 # Set CPM_SOURCE_CACHE (e.g. ~/.cache/CPM) to share downloads between build dirs.
@@ -148,6 +158,8 @@ endif()
 if(MYZEL_ENABLE_LTO)
     target_link_libraries(MyzelJuceConfig INTERFACE juce::juce_recommended_lto_flags)
 endif()
+
+include(cmake/MyzelJuce.cmake)
 
 # Shared code -----------------------------------------------------------------
 add_subdirectory(common)

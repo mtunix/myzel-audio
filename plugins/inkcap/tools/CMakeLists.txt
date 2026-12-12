@@ -29,6 +29,5 @@ if(INKCAP_UI_SNAPSHOT_SOURCES)
     juce_add_console_app(InkcapUiSnapshot PRODUCT_NAME "InkcapUiSnapshot")
     target_sources(InkcapUiSnapshot PRIVATE ${INKCAP_UI_SNAPSHOT_SOURCES})
     target_link_libraries(InkcapUiSnapshot PRIVATE InkcapShared)
-    # Modal loops: the self-test pumps the message loop for asynchronous work (menus, dialogs).
-    target_compile_definitions(InkcapUiSnapshot PRIVATE JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+    myzel_prebuilt_juce(InkcapUiSnapshot console_modal)
 endif()

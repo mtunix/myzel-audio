@@ -6,8 +6,7 @@ if(UMBER_UI_SNAPSHOT_SOURCES)
     juce_add_console_app(UmberUiSnapshot PRODUCT_NAME "UmberUiSnapshot")
     target_sources(UmberUiSnapshot PRIVATE ${UMBER_UI_SNAPSHOT_SOURCES})
     target_link_libraries(UmberUiSnapshot PRIVATE UmberShared)
-    # Modal loops: the self-test pumps the message loop to check asynchronous view switching.
-    target_compile_definitions(UmberUiSnapshot PRIVATE JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+    myzel_prebuilt_juce(UmberUiSnapshot console_modal)
 endif()
 
 # Calibration: measures every model through the full chain and writes the Auto gain tables.
@@ -16,5 +15,5 @@ if(UMBER_CALIBRATE_SOURCES)
     juce_add_console_app(UmberCalibrate PRODUCT_NAME "UmberCalibrate")
     target_sources(UmberCalibrate PRIVATE ${UMBER_CALIBRATE_SOURCES})
     target_link_libraries(UmberCalibrate PRIVATE UmberShared)
-    target_compile_definitions(UmberCalibrate PRIVATE JUCE_STANDALONE_APPLICATION=1)
+    myzel_prebuilt_juce(UmberCalibrate console)
 endif()

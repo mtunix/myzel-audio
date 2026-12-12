@@ -17,8 +17,7 @@ if(MULBERRY_UI_SNAPSHOT_SOURCES)
     juce_add_console_app(MulberryUiSnapshot PRODUCT_NAME "MulberryUiSnapshot")
     target_sources(MulberryUiSnapshot PRIVATE ${MULBERRY_UI_SNAPSHOT_SOURCES})
     target_link_libraries(MulberryUiSnapshot PRIVATE MulberryShared)
-    # Modal loops: the self-test pumps the message loop to check asynchronous view switching.
-    target_compile_definitions(MulberryUiSnapshot PRIVATE JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+    myzel_prebuilt_juce(MulberryUiSnapshot console_modal)
 endif()
 
 # Drive fits: fits the Drive stage's circuits to Umber's and calibrates their make-up

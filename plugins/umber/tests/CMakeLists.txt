@@ -1,8 +1,7 @@
 # Catch2 and include(Catch) come from the root CMakeLists.txt.
 
-# Non-plugin JUCE executables: no JucePlugin_* defines exist here, which keeps
-# the processor/DSP code honest about not depending on them.
-set(UMBER_TEST_DEFINITIONS JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0)
+# Non-plugin JUCE executables on the prebuilt JUCE (myzel_prebuilt_juce, cmake/MyzelJuce.cmake): no
+# JucePlugin_* defines exist here, which keeps the processor/DSP code honest about not depending on them.
 
 # Whole-plugin tests: tests/*.cpp -------------------------------------------
 file(GLOB UMBER_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
@@ -10,8 +9,8 @@ file(GLOB UMBER_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
 add_executable(UmberTests ${UMBER_TEST_SOURCES})
 target_include_directories(UmberTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(UmberTests PRIVATE UmberShared Catch2::Catch2WithMain)
+myzel_prebuilt_juce(UmberTests test)
 target_compile_definitions(UmberTests PRIVATE
-    ${UMBER_TEST_DEFINITIONS}
     UMBER_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 catch_discover_tests(UmberTests)
 
@@ -36,6 +35,6 @@ foreach(model reel desk classa valve fuzz)
         juce::juce_dsp
         chowdsp::chowdsp_wdf
         Catch2::Catch2WithMain)
-    target_compile_definitions(${target} PRIVATE ${UMBER_TEST_DEFINITIONS})
+    myzel_prebuilt_juce(${target} dsp)
     catch_discover_tests(${target} TEST_PREFIX "${model}: ")
 endforeach()

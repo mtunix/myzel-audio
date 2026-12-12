@@ -6,6 +6,5 @@ if(CALCITE_UI_SNAPSHOT_SOURCES)
     juce_add_console_app(CalciteUiSnapshot PRODUCT_NAME "CalciteUiSnapshot")
     target_sources(CalciteUiSnapshot PRIVATE ${CALCITE_UI_SNAPSHOT_SOURCES})
     target_link_libraries(CalciteUiSnapshot PRIVATE CalciteTapShared CalciteSwitchShared)
-    # Modal loops: the self-test pumps the message loop for asynchronous work (menus, dialogs).
-    target_compile_definitions(CalciteUiSnapshot PRIVATE JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+    myzel_prebuilt_juce(CalciteUiSnapshot console_modal)
 endif()

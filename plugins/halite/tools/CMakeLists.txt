@@ -11,8 +11,8 @@ if(HALITE_MEASURE_SOURCES)
         ${PROJECT_SOURCE_DIR}/tests/support/Gates.cpp)
     target_include_directories(HaliteMeasure PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(HaliteMeasure PRIVATE HaliteDsp)
+    myzel_prebuilt_juce(HaliteMeasure dsp)
     target_compile_definitions(HaliteMeasure PRIVATE
-        JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0
         HALITE_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests")
 endif()
 
@@ -22,6 +22,5 @@ if(HALITE_UI_SNAPSHOT_SOURCES)
     juce_add_console_app(HaliteUiSnapshot PRODUCT_NAME "HaliteUiSnapshot")
     target_sources(HaliteUiSnapshot PRIVATE ${HALITE_UI_SNAPSHOT_SOURCES})
     target_link_libraries(HaliteUiSnapshot PRIVATE HaliteShared)
-    # Modal loops: the self-test pumps the message loop for asynchronous work (menus, dialogs).
-    target_compile_definitions(HaliteUiSnapshot PRIVATE JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+    myzel_prebuilt_juce(HaliteUiSnapshot console_modal)
 endif()

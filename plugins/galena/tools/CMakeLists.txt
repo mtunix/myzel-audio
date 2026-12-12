@@ -9,8 +9,8 @@ if(GALENA_MEASURE_SOURCES)
     add_executable(GalenaMeasure ${GALENA_MEASURE_SOURCES} ${GALENA_GATE_SOURCES})
     target_include_directories(GalenaMeasure PRIVATE ${PROJECT_SOURCE_DIR}/tests)
     target_link_libraries(GalenaMeasure PRIVATE GalenaShared)
+    myzel_prebuilt_juce(GalenaMeasure test)
     target_compile_definitions(GalenaMeasure PRIVATE
-        JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0
         GALENA_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests")
 endif()
 
@@ -21,5 +21,5 @@ if(GALENA_UI_SNAPSHOT_SOURCES)
     juce_add_console_app(GalenaUiSnapshot PRODUCT_NAME "GalenaUiSnapshot")
     target_sources(GalenaUiSnapshot PRIVATE ${GALENA_UI_SNAPSHOT_SOURCES})
     target_link_libraries(GalenaUiSnapshot PRIVATE GalenaShared)
-    target_compile_definitions(GalenaUiSnapshot PRIVATE JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+    myzel_prebuilt_juce(GalenaUiSnapshot console_modal)
 endif()

@@ -12,7 +12,7 @@ common/             code shared by every plugin: UI kit, two-view editor, preset
 installer/          the per-system installers: plan, plugin list, Linux/Windows/macOS sources (see installer/PLAN.md)
 tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), check_test_names.py (ASCII test names, run by ctest), release.py (prepare, check, ship and publish a release), site.sh (website), brand.sh (docs/brand images), demos/ (the website's audio demos), lv2host/ (the LV2 bypass test's host)
 site/               the website (GitHub Pages, .github/workflows/pages.yml); preview: tools/site.sh build-site
-cmake/              CPM, myzel_add_plugin() (MyzelPlugin.cmake) and patches/ (fixes applied to JUCE)
+cmake/              CPM, myzel_add_plugin() (MyzelPlugin.cmake), the tests' and tools' prebuilt JUCE (MyzelJuce.cmake) and patches/ (fixes applied to JUCE)
 ```
 
 ## Building
@@ -46,6 +46,7 @@ ctest --test-dir build --output-on-failure
 | `MYZEL_ENABLE_LTO` | ON | Link-time optimisation; turn off for faster development builds |
 | `MYZEL_BUILD_TESTS` | ON | Catch2 test suites |
 | `MYZEL_BUILD_TOOLS` | ON | Measurement, calibration and UI snapshot tools |
+| `MYZEL_CCACHE` | ON | Compile through ccache when it is installed (Ninja and Makefile generators) |
 | `MYZEL_COPY_PLUGINS` | OFF | Install into `~/.vst3`, `~/.lv2` and `~/.clap` after each build |
 | `MYZEL_BUILD_DEMOS` | OFF | The website's audio demo renderers ([`tools/demos`](tools/demos/README.md)) |
 | `MYZEL_STATIC_RUNTIME` | OFF | Link libstdc++ and libgcc statically, symbols hidden (Linux; the release workflow turns it on) |

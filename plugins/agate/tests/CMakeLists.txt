@@ -1,9 +1,8 @@
 # Catch2 and include(Catch) come from the root CMakeLists.txt.
 # Test names stay ASCII: on Windows ctest hands them to the executable through the ANSI code page.
 
-# Non-plugin JUCE executables: no JucePlugin_* defines exist here, which keeps
-# the processor/DSP code honest about not depending on them.
-set(AGATE_TEST_DEFINITIONS JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0)
+# Non-plugin JUCE executables on the prebuilt JUCE (myzel_prebuilt_juce, cmake/MyzelJuce.cmake): no
+# JucePlugin_* defines exist here, which keeps the processor/DSP code honest about not depending on them.
 
 # Tests tagged [paced] keep time with the wall clock and run alone: beside the other suites on a
 # runner with few cores (macOS: three) they underrun. The label lets CI run them apart (ci.yml).
@@ -20,8 +19,8 @@ file(GLOB AGATE_SUPPORT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/su
 add_executable(AgateTests ${AGATE_TEST_SOURCES} ${AGATE_SUPPORT_SOURCES})
 target_include_directories(AgateTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(AgateTests PRIVATE AgateShared MyzelAllocations Catch2::Catch2WithMain)
+myzel_prebuilt_juce(AgateTests test)
 target_compile_definitions(AgateTests PRIVATE
-    ${AGATE_TEST_DEFINITIONS}
     AGATE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 agate_discover_paced_tests(AgateTests)
 
@@ -64,8 +63,8 @@ foreach(area IN LISTS AGATE_AREAS)
         ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
     target_link_libraries(AgateTests_${area} PRIVATE
         AgateJuceConfig MyzelDsp juce::juce_audio_formats juce::juce_dsp Catch2::Catch2WithMain)
+    myzel_prebuilt_juce(AgateTests_${area} dsp)
     target_compile_definitions(AgateTests_${area} PRIVATE
-        ${AGATE_TEST_DEFINITIONS}
         AGATE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     if(area STREQUAL "stream")
         # The sample store hands finished loads to the message thread (MessageManager::callAsync).

@@ -1,8 +1,7 @@
 # Catch2 and include(Catch) come from the root CMakeLists.txt.
 
-# Non-plugin JUCE executables: no JucePlugin_* defines exist here, which keeps
-# the processor/DSP code honest about not depending on them.
-set(CERULEAN_TEST_DEFINITIONS JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0)
+# Non-plugin JUCE executables on the prebuilt JUCE (myzel_prebuilt_juce, cmake/MyzelJuce.cmake): no
+# JucePlugin_* defines exist here, which keeps the processor/DSP code honest about not depending on them.
 
 # Whole-plugin tests: tests/*.cpp -------------------------------------------
 file(GLOB CERULEAN_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
@@ -10,8 +9,8 @@ file(GLOB CERULEAN_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.
 add_executable(CeruleanTests ${CERULEAN_TEST_SOURCES})
 target_include_directories(CeruleanTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(CeruleanTests PRIVATE CeruleanShared Catch2::Catch2WithMain)
+myzel_prebuilt_juce(CeruleanTests test)
 target_compile_definitions(CeruleanTests PRIVATE
-    ${CERULEAN_TEST_DEFINITIONS}
     CERULEAN_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 catch_discover_tests(CeruleanTests)
 

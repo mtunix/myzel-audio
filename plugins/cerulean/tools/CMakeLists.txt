@@ -20,6 +20,5 @@ if(CERULEAN_UI_SNAPSHOT_SOURCES)
     juce_add_console_app(CeruleanUiSnapshot PRODUCT_NAME "CeruleanUiSnapshot")
     target_sources(CeruleanUiSnapshot PRIVATE ${CERULEAN_UI_SNAPSHOT_SOURCES})
     target_link_libraries(CeruleanUiSnapshot PRIVATE CeruleanShared)
-    # Modal loops: the self-test pumps the message loop to check asynchronous view switching.
-    target_compile_definitions(CeruleanUiSnapshot PRIVATE JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+    myzel_prebuilt_juce(CeruleanUiSnapshot console_modal)
 endif()

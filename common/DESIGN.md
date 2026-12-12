@@ -13,7 +13,10 @@ uses the kit unqualified.
 ## Build
 
 All targets are source-only (CMake `INTERFACE` libraries): each plugin compiles them with its
-own JUCE configuration, exactly like its own sources, so JUCE is never linked twice.
+own JUCE configuration, exactly like its own sources, so JUCE is never linked twice. A test or
+tool executable takes the JUCE modules' compiled code from one static library per configuration
+instead (`myzel_prebuilt_juce`, `cmake/MyzelJuce.cmake`): the modules' sources are skipped in a
+target that links it, so there too JUCE is linked once.
 
 | Target | Contents |
 |---|---|

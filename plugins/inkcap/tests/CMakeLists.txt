@@ -5,9 +5,8 @@
 # (a definition, an extra library) puts it in tests/modules/<m>/module.cmake, included below with
 # the target in `target`.
 
-# Non-plugin JUCE executables: no JucePlugin_* defines exist here, which keeps
-# the processor/DSP code honest about not depending on them.
-set(INKCAP_TEST_DEFINITIONS JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0)
+# Non-plugin JUCE executables on the prebuilt JUCE (myzel_prebuilt_juce, cmake/MyzelJuce.cmake): no
+# JucePlugin_* defines exist here, which keeps the processor/DSP code honest about not depending on them.
 
 set(INKCAP_JUCE_FREE_LIBRARIES
     juce::juce_recommended_config_flags
@@ -20,8 +19,8 @@ file(GLOB INKCAP_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cp
 add_executable(InkcapTests ${INKCAP_TEST_SOURCES})
 target_include_directories(InkcapTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(InkcapTests PRIVATE InkcapShared Catch2::Catch2WithMain)
+myzel_prebuilt_juce(InkcapTests test)
 target_compile_definitions(InkcapTests PRIVATE
-    ${INKCAP_TEST_DEFINITIONS}
     INKCAP_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 catch_discover_tests(InkcapTests)
 

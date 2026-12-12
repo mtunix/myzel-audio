@@ -13,8 +13,8 @@ foreach(plugin IN LISTS MYZEL_PLUGINS)
     juce_add_console_app(${name}Demo PRODUCT_NAME "${name}Demo" VERSION 1.0.0)
     target_sources(${name}Demo PRIVATE Render.cpp)
     target_link_libraries(${name}Demo PRIVATE ${name}Shared)
+    myzel_prebuilt_juce(${name}Demo console)
     target_compile_definitions(${name}Demo PRIVATE
-        JUCE_STANDALONE_APPLICATION=1
         DEMO_PROCESSOR_HEADER="plugin/PluginProcessor.h"
         DEMO_PROCESSOR=${plugin}::${name}Processor)
 endforeach()

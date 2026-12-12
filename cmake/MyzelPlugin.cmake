@@ -34,7 +34,8 @@
 #                     its tests and its tools
 #   <Name>            the plugin: VST3, LV2, CLAP and Standalone (plus AU on Apple), vendor IDs from the
 #                     root CMakeLists.txt
-# and adds tools/ and tests/ when MYZEL_BUILD_TOOLS / MYZEL_BUILD_TESTS ask for them.
+# and adds tools/ and tests/ when MYZEL_BUILD_TOOLS / MYZEL_BUILD_TESTS ask for them. Their executables
+# link JUCE with myzel_prebuilt_juce() (cmake/MyzelJuce.cmake) rather than compiling it each.
 function(myzel_add_plugin name)
     cmake_parse_arguments (ARG "GENERIC_EDITOR;INSTRUMENT;NO_STANDALONE;KEYBOARD_FOCUS" "TYPE;PLUGIN_NAME;CODE;LV2_CLASS;PLUGIN_DIR;UI_DIR" "VST3_CATEGORIES;CLAP_FEATURES;DSP_SOURCES;DSP_LIBRARIES;DSP_DEFINITIONS" ${ARGN})
     if(ARG_TYPE AND ARG_PLUGIN_NAME)
@@ -164,6 +165,10 @@ function(myzel_add_plugin name)
 
     # Tools and tests may compile the DSP sources on their own (e.g. a measurement tool).
     set(${upper}_DSP_SOURCES ${ARG_DSP_SOURCES})
+
+    # They change how JUCE compiles: the tests' and tools' prebuilt JUCE takes them (cmake/MyzelJuce.cmake).
+    set(MYZEL_JUCE_DEFINITIONS ${ARG_DSP_DEFINITIONS})
+    list(FILTER MYZEL_JUCE_DEFINITIONS INCLUDE REGEX "^JUCE_")
 
     get_directory_property(subdirs_added MYZEL_SUBDIRS_ADDED)
     if(subdirs_added)

@@ -1,8 +1,7 @@
 # Catch2 and include(Catch) come from the root CMakeLists.txt.
 
-# Non-plugin JUCE executables: no JucePlugin_* defines exist here, which keeps
-# the processor/DSP code honest about not depending on them.
-set(BASALT_TEST_DEFINITIONS JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0)
+# Non-plugin JUCE executables on the prebuilt JUCE (myzel_prebuilt_juce, cmake/MyzelJuce.cmake): no
+# JucePlugin_* defines exist here, which keeps the processor/DSP code honest about not depending on them.
 
 # Whole-plugin tests: tests/*.cpp. The gate measurements (support/*.cpp) are shared with tools/measure.
 file(GLOB BASALT_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
@@ -11,8 +10,8 @@ file(GLOB BASALT_SUPPORT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/s
 add_executable(BasaltTests ${BASALT_TEST_SOURCES} ${BASALT_SUPPORT_SOURCES})
 target_include_directories(BasaltTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(BasaltTests PRIVATE BasaltShared MyzelAllocations Catch2::Catch2WithMain)
+myzel_prebuilt_juce(BasaltTests test)
 target_compile_definitions(BasaltTests PRIVATE
-    ${BASALT_TEST_DEFINITIONS}
     BASALT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 catch_discover_tests(BasaltTests)
 

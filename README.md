@@ -55,50 +55,60 @@ two settings and undo/redo, with factory presets in all but Galena.
 Cerulean, Umber and Mulberry pair a hardware-style panel with a flat studio view showing exact
 values.
 
-**In the works:** Basalt Compressor, Viridian EQ, Inkcap Degrader and Agate Sampler;
-[where each one stands](#in-development). To hear when they land, click **Watch → Custom →
-Releases** at the top of this page.
+**[Listen to them on the website](https://mtunix.github.io/myzel-audio/#cerulean):** one audio clip 
+per plugin through several settings.
 
 ## Why these exist
 
-For years I kept dual-booting Windows (and having it install unwanted updates ...) only for music. Eventually I didn't want to deal with it anymore and moved to Linux. Most of the plugins I'd relied on for years (Soundtoys, FabFilter, iZotope etc.) didn't come with me. So I started building my own. They're the tools I am missing, built properly, plus a few that friends asked for.
+For years I kept dual-booting Windows (and having it install unwanted updates ...) only for music. Eventually I didn't want to deal with it anymore and moved my music making over to Linux. Most of the plugins I'd relied on for years (Soundtoys, FabFilter, iZotope etc.) didn't come with me, because there are no Linux releases. So I started building my own. They're the tools I am missing, built properly, plus a few that friends asked for.
 
 This is also how I'm learning audio programming. I'm a software engineer, but I'd done very little DSP before this, and these plugins are where I'm learning it. Since I'm building them for myself anyway, I might as well share them. They're free and open source, Linux is supported as fully as Windows and macOS. No annoying login/registration or dongle.
 
-If something sounds wrong to you, or doesn't work in your setup, please [open an issue](https://github.com/mtunix/myzel-audio/issues/new/choose). I'm still learning, and reports help more than anything.
+If something sounds wrong to you, or doesn't work in your setup, please [open an issue](https://github.com/mtunix/myzel-audio/issues/new/choose). I'm still learning and can't cover all possible setups. Reports help me more than anything to make these robust plugins.
 
 ## AI usage
 
-These plugins are built together with AI agents. AI agents (Claude) write the code: the DSP, the interfaces, the tests, the build and the installers. They also draft most of the documentation. The commits carry no AI co-author line, so don't read the history as hand-written.
+These plugins are built together with AI agents. AI agents (Claude) write the code: the DSP, the interfaces, the tests, the build and the installers. They also draft most of the documentation, including the research and measurement notes beside the code. Commits from 13 December 2026 on name Claude as co-author. Earlier commits don't, but they were made the same way.
 
-My part: I decide what each plugin should be and how it should sound, steer the research, review what the agents propose, listen to every change, and choose what ships.
+My part: I decide what each plugin should be and how it should sound, steer the research, check the measurements, listen to every change, and choose what ships. I don't read every line the agents write, I looked into DSP code mostly. I judge most of the code by what it does: its tests, user interface, its agreement with independent simulations, and how it sounds.
 
 Nothing ships just because the AI says it works:
 
-- each analogue model is checked against an independent simulation of the same circuit (Python,
-  ngspice)
-- each plugin has its own test suite and passes pluginval at strictness 10
-- releases are built by CI, with checksums and build attestations
-- I listen to everything before it releases
+- **Umber's five circuits are each checked against a separate simulation of the same netlist**,
+  written in Python (SciPy) apart from the C++ code. Results, and how to rerun them:
 
-## In development
+  | Circuit | Reference | Agreement |
+  |---|---|---|
+  | Reel | tape core integrated with SciPy's DOP853, record amp solved by root finding | fundamental within 0.006 dB ([notes](plugins/umber/src/dsp/models/reel/NOTES.md#validation-independent-python-reference), [script](plugins/umber/tests/models/reel/validation/reel_reference.py)) |
+  | Desk | both transformers and the line amp as one continuous ODE at 4 MHz | THD within 0.02 points, H3 within 0.01 dB ([notes](plugins/umber/src/dsp/models/desk/NOTES.md#validation), [scripts](plugins/umber/src/dsp/models/desk/reference)) |
+  | Class A | hand-written nodal equations, SciPy's Radau | 0.002 dB from 2 Hz to 40 kHz, THD within 0.01 points ([notes](plugins/umber/src/dsp/models/classa/NOTES.md#validation-independent-python-reference), [script](plugins/umber/src/dsp/models/classa/validation/reference.py)) |
+  | Valve | the netlist as a stiff ODE, exact Koren triode equations | error −92 dB up to 0 dBFS, harmonics within 0.1 dB ([notes](plugins/umber/src/dsp/models/valve/NOTES.md#validation-against-an-independent-reference), [script](plugins/umber/tests/models/valve/reference/validate_valve.py)) |
+  | Fuzz | the netlist as a DAE, exact Koren equations | error −89 dB at 0 dBFS, harmonics within 0.1 dB ([notes](plugins/umber/src/dsp/models/fuzz/NOTES.md#validation-against-an-independent-reference), [script](plugins/umber/tests/models/fuzz/reference/validate_fuzz.py)) |
 
-Not in the installers yet; each one builds from source with the rest (see [DEVELOPMENT.md](DEVELOPMENT.md)).
+- **Mulberry:** three machines have parts checked against Python references: the bucket-brigade
+  chip ([notes](plugins/mulberry/src/dsp/machines/bucket/NOTES.md#validation)), the delta codec
+  ([notes](plugins/mulberry/src/dsp/machines/delta/NOTES.md#validation)), and the tape loop's
+  losses and Doppler ([scripts](plugins/mulberry/tests/machines/loop/validation)). The other
+  five are checked by measurement only: echo time, loss per repeat, flutter, distortion,
+  aliasing and runaway, the same gates for all eight.
+- Each plugin has its own test suite and passes pluginval at strictness 10. The effects also
+  have golden files that catch any unintended change in sound (Calcite has none: it switches
+  between your mix and a reference, and its tests check both come through bit for bit when no
+  level match is applied).
+- Releases are built by CI, with checksums and build attestations.
+- I listen to everything before it releases. You can listen to some audio, too: the
+  [website's demos](https://mtunix.github.io/myzel-audio/#cerulean).
 
-| | | Where it stands |
-|---|---|---|
-| **[Inkcap Degrader](plugins/inkcap)** | Wrecks a sound in nice ways: skipping and stalling tape, wow and flutter, crunch, lo-fi sampler bits, hiss and small rooms, all on two knobs, Damage and Chaos. The randomness comes from a seed, so the same glitch lands on the same bar every time. | A prototype: all six modules, its interface and its presets exist, but it does not meet my quality standards yet. |
-| **[Viridian EQ](plugins/viridian)** | An analogue EQ with five circuit models, from a passive valve program EQ and console modules to a clean mastering parametric. Each one runs its own amplifier stages, plus transformers where the original has them. | Early. One of the five models (Console) is built and measured; the other four pass audio through unchanged. Next: two more models. No interface of its own yet: the host shows a plain list of parameters. |
-| **[Basalt Compressor](plugins/basalt)** | A compressor for anything from a vocal to the master bus. Six models (Clean, VCA, FET, Opto, Vari-mu, Upward) that each behave like that kind of hardware, plus a Character section for some analogue colour. | About halfway. All six models work. Next: the Character section and Learn (automatic threshold), then its own interface; until then the host shows a plain list of parameters. |
-| **[Agate Sampler](plugins/agate)** | A sampler. Drop a folder of samples on it and it lays them out across the keys, works out each file's pitch, sorts the velocity layers and loops the ones that sustain. | Early. The sound engine works, but you cannot build an instrument from your own samples yet. Next: the sample analysis and time-stretching, then import from other sampler formats, then its own interface. |
+The `NOTES.md` and `MEASURED.md` files beside the code are the agents' working records: research,
+design and measurements. They cite the plugins' plans (`PLAN.md`, *Settled N*), which are not
+in the repository.
 
 ## Installing
 
 Download the installer for your system from the
 [latest release](https://github.com/mtunix/myzel-audio/releases/latest). It lists every plugin
 with what is already installed: tick what to install or update, tick what to remove. Your
-presets and settings are never touched. Next to its uninstaller each installer leaves
-`LICENSES.txt`: the licence, the notice and the licences of the fonts the plugins embed.
+presets and settings are never touched.
 
 The installers are not signed: I have no paid Apple or Microsoft certificate. Each file comes
 with a SHA-256 sum in `SHA256SUMS` and a build attestation, so you can check it was built by this
@@ -177,6 +187,18 @@ To remove plugins: run the installer again and tick them under *Remove*, or in T
 
 To remove one plugin: Settings → Apps → *Myzel Audio \<plugin>*, or run the installer again and
 tick it under *Remove*. *Myzel Audio* in the same list removes everything.
+
+## In development
+
+Not in the installers yet; each one builds from source with the rest (see [DEVELOPMENT.md](DEVELOPMENT.md)).
+To hear when one lands, click **Watch → Custom → Releases** at the top of this page.
+
+| | | Where it stands |
+|---|---|---|
+| **[Inkcap Degrader](plugins/inkcap)** | Wrecks a sound in nice ways: skipping and stalling tape, wow and flutter, crunch, lo-fi sampler bits, hiss and small rooms, all on two knobs, Damage and Chaos. The randomness comes from a seed, so the same glitch lands on the same bar every time. | A prototype: all six modules, its interface and its presets exist, but it does not meet my quality standards yet. |
+| **[Viridian EQ](plugins/viridian)** | An analogue EQ with five circuit models, from a passive valve program EQ and console modules to a clean mastering parametric. Each one runs its own amplifier stages, plus transformers where the original has them. | Early. One of the five models (Console) is built and measured; the other four pass audio through unchanged. Next: two more models. No interface of its own yet: the host shows a plain list of parameters. |
+| **[Basalt Compressor](plugins/basalt)** | A compressor for anything from a vocal to the master bus. Six models (Clean, VCA, FET, Opto, Vari-mu, Upward) that each behave like that kind of hardware, plus a Character section for some analogue colour. | About halfway. All six models work. Next: the Character section and Learn (automatic threshold), then its own interface; until then the host shows a plain list of parameters. |
+| **[Agate Sampler](plugins/agate)** | A sampler. Drop a folder of samples on it and it lays them out across the keys, works out each file's pitch, sorts the velocity layers and loops the ones that sustain. | Early. The sound engine works, but you cannot build an instrument from your own samples yet. Next: the sample analysis and time-stretching, then import from other sampler formats, then its own interface. |
 
 ## Building from source
 

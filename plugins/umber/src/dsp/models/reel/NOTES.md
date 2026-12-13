@@ -1,5 +1,9 @@
 # Reel: tape record electronics + magnetic tape
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 The gentlest model in Umber. It is the record path of a generic vintage 15 ips tape machine:
 a tube record amplifier, NAB-style record pre-emphasis, the record head, the tape coating
 (Jiles–Atherton hysteresis), and the playback head response. There is no wow, flutter or noise,

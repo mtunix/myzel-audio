@@ -1,5 +1,9 @@
 # Loop: a tape-loop echo
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 A loop of tape running past an erase head, a record head and three playback heads. Time is the
 capstan speed: change it and the motor bends every echo already on the tape. The heads, the
 transport, the record path and the losses are shared with Reel (`../TapeMachine.{h,cpp}`).

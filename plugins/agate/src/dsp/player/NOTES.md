@@ -1,5 +1,9 @@
 # Player: interpolation, tiers, position, loops
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 The specification of Agate's sample player (`PLAN.md`, *Interpolation*, *Performance budget*,
 *Gates* 1–3, 5, 7, 12): the M0 interpolation study and what it measured, the four quality tiers, the
 2× source, the play position, the ratio and its modulation, start, end, reverse, loops and release

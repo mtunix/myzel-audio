@@ -1,5 +1,9 @@
 # Fuzz — 12AX7 driver into a slammed single-ended EL84 with output transformer
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 The most aggressive model: a triode driver into a power pentode with its output transformer,
 both tubes coupled in one circuit solve. The fuzz is emergent: the pentode squares the wave
 off between cutoff and plate saturation (odd harmonics), the driver and the cold bias add the

@@ -1,5 +1,9 @@
 # Umber release notes
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 ## 0.2.0
 
 - **M/S stereo** with **Side Drive:** a fourth Stereo choice runs the centre and the sides through

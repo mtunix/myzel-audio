@@ -1,5 +1,9 @@
 # Inductor: British class-A console module
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 A transformer-coupled discrete class-A channel amplifier with an active shelving EQ, an
 inductor-tuned presence (mid) band and a passive third-order inductor high-pass. Behaviour
 reference: the **Neve 1073** channel amplifier (EQ, filters, amplifiers, transformers) and the

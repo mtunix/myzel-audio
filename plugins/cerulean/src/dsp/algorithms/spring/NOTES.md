@@ -1,5 +1,9 @@
 # Spring
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 The boingy guitar-amp tank: drips, chirps, splash. A parametric model after Välimäki, Parker &
 Abel (dispersive stretched-allpass cascades inside a delay loop), built as 1-3 springs with two
 pickups each, a weak high-frequency "sizzle" loop and a soft, anti-aliased drive into the tank.

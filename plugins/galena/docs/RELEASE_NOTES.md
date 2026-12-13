@@ -1,5 +1,9 @@
 # Galena release notes
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 ## 0.1.0: the first release
 
 Galena is a clipper for making things louder: bring the loudest peaks to 0 dBFS with Input (or let

@@ -1,5 +1,9 @@
 # Plate
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 Bright, dense, instantly diffuse. A Dattorro figure-of-eight plate tank, extended for an
 instant onset, exact decay and a playable Density/Metal pair. Fastest-diffusing algorithm.
 

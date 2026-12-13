@@ -1,5 +1,9 @@
 # Diode bridge (1.1): the progressive feedback compressor
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 A specification only: Diode bridge is built in 1.1 (`PLAN.md`, *Milestones*, M6), in the frozen
 place it already holds in the `model` list. A balanced diode bridge, forward-biased by a control
 voltage, is the gain cell; both side chains listen after it; the compressor's curve is soft and

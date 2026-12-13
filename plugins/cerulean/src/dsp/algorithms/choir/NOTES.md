@@ -1,5 +1,9 @@
 # Choir
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 Vowel-like voices emerging from the tail: a hall whose decay is sung back by up to four formant
 "singers", each hearing its own part of the tank.
 

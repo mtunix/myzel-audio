@@ -1,5 +1,9 @@
 # Analysis: root key, layers, loops, crop, slicing, loudness
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 The offline jobs that run when files are dropped, sent from the browser or asked for by a command
 (`PLAN.md`, *Analysis*, *Browser*, *Formats*): root key and fine tune, velocity layers, auto-loop,
 crop and fades, slicing, zone per note, normalise, and the file-name and header reading that comes

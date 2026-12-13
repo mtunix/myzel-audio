@@ -1,5 +1,9 @@
 # Clean: ideal memory
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 A delay line that does nothing to the sound until it has to: exact repeats, a chorus as its
 wobble, a soft ceiling for the dub runaway, the one machine that lets you choose how Time
 changes, and the one that can play its echoes backwards.

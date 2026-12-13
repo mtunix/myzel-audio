@@ -1,5 +1,9 @@
 # Passive: tube program EQ with a mid dip
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 A passive LCR equaliser in front of a two-stage push-pull valve amplifier that makes up its
 insertion loss. Behaviour reference: the Pulse Techniques **Pultec EQP-1A** program equaliser for
 the low shelf boost/attenuate, the resonant high boost and the high shelf attenuator, plus the

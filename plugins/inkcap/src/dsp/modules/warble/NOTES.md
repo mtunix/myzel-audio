@@ -1,5 +1,9 @@
 # Warble
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 Module 2: pitch wander from a short modulated delay. **Status: voiced (M3)** by measurement
 (*Voicing*); nothing has been judged by ear yet.
 

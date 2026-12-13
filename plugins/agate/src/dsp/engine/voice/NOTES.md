@@ -1,5 +1,9 @@
 # Voice DSP: filters, drive, envelopes, LFOs, the matrix's evaluation
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 What the implementation in this folder adds to `../NOTES.md` (*The voice*, *Mod matrix*,
 *Click-free events*), which stays the design. Built in M1 part a; tested in `tests/voice/`
 (`AgateTests_voice`). Every figure below is from that suite in C++ unless it says *simulation*.

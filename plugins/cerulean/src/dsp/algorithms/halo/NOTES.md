@@ -1,5 +1,9 @@
 # Halo
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 Shimmer: octaves (or fourths, fifths, an octave plus a twelfth) rising into the tail. The pitch
 shifter lives only inside the feedback loop, so the first arrival is the plain reverb and every
 trip through a shifted line climbs one more interval.

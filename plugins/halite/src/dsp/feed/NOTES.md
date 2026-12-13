@@ -1,5 +1,9 @@
 # The display feed
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 What the workbench display reads from the audio thread (PLAN.md, *Signal flow*, Display data; *UI*,
 *Parts*), built in M4 before the editor. `HaliteChain` owns a `DisplayFeed` and writes it inside
 `process()`; the editor reads it through `processor.getChain().feed()` from the message thread. Beside

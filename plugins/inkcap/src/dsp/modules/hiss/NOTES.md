@@ -1,5 +1,9 @@
 # Hiss
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 Module 5: the noise floor of old media, synthesised from the seed and the song position (no
 recordings in v1, PLAN.md *Settled* 10), added to the signal after Bits (so the floor itself is
 not bit-crushed) and before Room (so it sits in the same space). **Status: voiced (M3)** by

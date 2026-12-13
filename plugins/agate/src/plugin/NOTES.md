@@ -1,5 +1,9 @@
 # Hosting: buses, parameters, state, and what each format delivers
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 Notes for Agate's processor layer (`src/plugin/`): how the plugin meets VST3, CLAP, LV2 and the
 Standalone, its frozen parameters and how they combine with the instrument's groups and zones, the
 session state, and what each host format and wrapper actually delivers to the processor (`PLAN.md`,

@@ -1,5 +1,9 @@
 # Pumping: a recovery shaped to breathe (1.1, specification only)
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 A compressor built to pump: the gain drops fast on a loud event and then swells back on a shaped
 curve, slow at first and quickest in the middle, landing softly at full gain. With Auto release
 the swell follows the beat. There is no reference unit: Pumping is **Basalt's design** on the

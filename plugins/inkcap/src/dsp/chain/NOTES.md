@@ -1,5 +1,9 @@
 # The chain, the module interface and the display's telemetry
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 `InkcapChain` runs the six modules in the plan's fixed order (PLAN.md, *Signal flow*):
 
 ```

@@ -1,5 +1,9 @@
 # Stream: sample memory, loading and disk streaming
 
+> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
+> not user documentation (that is each plugin's README and manual). The plan they cite
+> (`PLAN.md`, *Settled N*) is not in the repository.
+
 How Agate gets sample frames to the player without the audio thread ever waiting (`PLAN.md`,
 *Streaming*, *Interpolation*, *Gates* 1, 6, 7, 12): what the player sees, the load path and its
 conversions, the resident regions, the per-voice rings and the loader pool, the queues, underruns,

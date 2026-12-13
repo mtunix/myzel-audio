@@ -2,8 +2,8 @@
 // revised them; NOTES.md, Measured (M1) and M1b). [committed] runs the committed tier
 // (tests/corpus) in CI; [m1] (hidden) runs the m1 subset from the cache and skips without it. The
 // gates that pass are checked as gates; the cases named "regression bound" hold the detector to its
-// measured values; the bright gate still fails on a sung excerpt's cold start and shows under
-// [!mayfail], so the run reports it without failing (#58; PLAN.md, Open 2).
+// measured values. The bright gate reads once a voice has been heard; the sung excerpts' cold
+// starts are held to their measured value (#58; PLAN.md, Settled 171).
 
 #include "Signals.h"
 #include "support/Corpus.h"
@@ -175,8 +175,8 @@ TEST_CASE ("Corpus: level independence on the committed tier", "[corpus][committ
 
 TEST_CASE ("Corpus: bright regression bound: sung excerpts after the first 300 ms", "[corpus][committed]")
 {
-    // Each excerpt starts cold, cut out of a scale, and its first note can be caught before V
-    // knows the voice (measured: 1.9 dB within 0.25 s). After that nothing is reduced.
+    // The plan's bright gate (Settled 171): each excerpt starts cold, cut out of a scale, and its
+    // first note can be caught before V knows the voice (the case below). After that nothing is reduced.
     for (const auto& r : committedTier())
     {
         if (! r.entry.sung)
@@ -219,12 +219,13 @@ TEST_CASE ("Corpus: bright regression bound: synthetic vowels at every tilt", "[
         }
 }
 
-TEST_CASE ("Corpus: the plan's bright gate on the committed sung excerpts, cold starts included", "[corpus][committed][!mayfail]")
+TEST_CASE ("Corpus: bright regression bound: the sung excerpts' cold starts", "[corpus][committed]")
 {
-    // Expected to fail (NOTES.md, M1b): the f2 scale's first note, before V knows the voice, 1.62 dB at the M3 defaults.
+    // Reported, not gated (Settled 171; inaudible to the maintainer, 2026-12-13): the f2 scale's first note, before V
+    // knows the voice, measured 1.62 dB at the defaults.
     const auto s = summarise (committedTier(), defaults(), true);
     INFO ("largest reduction in sung vowels " << s.brightMaxDb << " dB");
-    CHECK (s.brightMaxDb <= gates::reducedDb);
+    CHECK (s.brightMaxDb <= 1.72);
 }
 
 TEST_CASE ("Corpus: the m1 subset, both halves", "[.corpus][m1]")

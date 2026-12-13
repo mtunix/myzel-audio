@@ -1490,8 +1490,8 @@ a hold against a fresh detector. The corpus cases: separability on the committed
 and a regression bound of 66 decisions of 11400 frames, measured 58), the default's regression
 bounds in frames (34 decisions and 470 reduced of 11400, bounds 40 and 520), level independence per
 gain (−10 dB carries it; the −30 dB reading is checked only when its range holds an event), bright on
-the sung excerpts after 300 ms and on every synthetic tilt (the flat spectrum included), the bright
-gate on the sung excerpts' cold start under `[!mayfail]`, and `[m1]`: the plan's gates on both
+the sung excerpts after 300 ms and on every synthetic tilt (the flat spectrum included), the sung
+excerpts' cold start held to its measured value (*Cold starts* below), and `[m1]`: the plan's gates on both
 halves, regression bounds on `tune` only.
 
 **Mutations.** As built, M1b claimed that 11 of 12 single-line mutations of the new code were
@@ -2165,3 +2165,13 @@ The /ʃ/ class gains little on English speech: /ʃ/ detected at the default 69.9
 label frames reduced +0.8 / +1.5 points. Lowering Focus scales the shape cue down but does not move the presence
 band off the /ʃ/ peak (issue #36). Learn over tune reads −16.98 dB, so the Threshold default stays.
 
+## Cold starts
+
+2026-12-13, issue #58: the bright gate reads once a voice has been heard (PLAN.md, Settled 171), the maintainer's
+decision after listening. The committed f2 scale, cut mid-scale, loses up to 1.62 dB on its first note within 0.25 s,
+before `V` knows the voice; nothing after. Inaudible to the maintainer (Halite at its defaults, played from the clip's
+start, Listen Removed and bypass). The rule that would remove it (no ess until a voice has been heard, *M1b*,
+*Proposals* 1) is not built: it would move the separability and release-tail readings and every golden. The cold start
+is held to its measured value (`"[committed]"`, 1.72 dB) and the gate to the excerpts after 300 ms. `HaliteMeasure`'s
+bright column still counts cold starts; the mid-take misses on VocalSet (PLAN.md, *Open* 2) are not cold starts and
+stay open.

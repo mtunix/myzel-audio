@@ -136,7 +136,7 @@ build/plugins/halite/tests/HaliteTests_detector                   # the detector
 build/plugins/halite/tests/HaliteTests_detector "[noise]"         # the two noise-cue candidates
 build/plugins/halite/tests/HaliteTests_detector "[shape]"         # the shape cue, a voiced /z/
 build/plugins/halite/tests/HaliteTests_detector "[learn]"         # Learn's histograms, rule, ess candidates and captures on the detector's hops; a capture's edges; a prepare during and after one
-build/plugins/halite/tests/HaliteTests_detector "[committed]"     # the committed corpus tier (CI): separability, regression bounds; the failing bright gate shows as [!mayfail]
+build/plugins/halite/tests/HaliteTests_detector "[committed]"     # the committed corpus tier (CI): separability, regression bounds (the sung excerpts' cold starts among them)
 build/plugins/halite/tests/HaliteTests_detector "[m1]"            # the m1 subset from the cache: the gates on both halves, regression bounds on tune (hidden; without it the case skips and Catch2 exits 4)
 taskset -c 2 build/plugins/halite/tests/HaliteTests_detector "[.perf]"    # detector CPU at 48/96 kHz, every cue, with the load average
 build/plugins/halite/tests/HaliteTests_detector "[.report]"       # raw noise-cue values on NOTES.md's signals

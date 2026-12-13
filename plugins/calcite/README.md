@@ -6,6 +6,8 @@ own track in your project, lined up with your song, with **Calcite Tap** last on
 reference instead of your mix, at the same loudness and without your mastering chain on it. Press it
 again and you're back on your mix.
 
+I built it for a friend who'd rather press one button than route his project to check a reference.
+
 ![Calcite Switch](docs/screenshots/02-switch-reference-dark.png)
 ![Calcite Tap](docs/screenshots/20-tap-linked-dark.png)
 

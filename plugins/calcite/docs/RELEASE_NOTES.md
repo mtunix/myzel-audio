@@ -7,6 +7,8 @@ reference track in your project, **Calcite Switch** last on the master bus. One 
 reference alone, without your mastering chain, in place of your mix, matched in loudness. How to
 use it: the [manual](MANUAL.md).
 
+I built it for a friend who'd rather press one button than route his project to check a reference.
+
 ### What is in it
 
 - **The reference stays on the grid.** It is an ordinary track in your project: it follows the

@@ -5,6 +5,8 @@ peaks hit 0 dBFS (or press **Learn** and play the loudest part), then pull the *
 Galena cuts the peaks off right there. Whatever mode or oversampling you pick, no sample gets past
 the Ceiling.
 
+I built it for a friend who was looking for a nice soft clipper.
+
 ![Galena](docs/screenshots/01-default-dark.png)
 
 **[Download](https://github.com/mtunix/myzel-audio/releases/latest)** · **[Manual](docs/MANUAL.md)** ·

@@ -7,6 +7,8 @@ Learn set it), pull the Ceiling down and it shaves the peaks off at exactly that
 takes Input and the Ceiling back off, so the peaks stay where they were and the music gets denser.
 How to use it: the [manual](MANUAL.md).
 
+I built it for a friend who was looking for a nice soft clipper.
+
 ### What is in it
 
 - **The Ceiling is a guarantee:** no sample of the signal after Input, before Auto Gain and Output,

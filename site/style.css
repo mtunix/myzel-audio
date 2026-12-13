@@ -216,6 +216,8 @@ h1 span {
     line-height: 1.7;
 }
 
+.sub.tight { margin-bottom: 1rem; }
+
 .actions { display: flex; flex-wrap: wrap; gap: 0.9rem; }
 
 .btn {
@@ -588,7 +590,7 @@ h3 {
 
 .facts {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 2.5rem;
 }
 
@@ -616,6 +618,7 @@ h3 {
 @media (max-width: 1000px) {
     .lanes, .systems { grid-template-columns: 1fr; }
     .lane-text { min-height: 0; }
+    .facts { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 760px) {

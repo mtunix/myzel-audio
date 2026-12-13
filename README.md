@@ -16,8 +16,11 @@ No account, no licence key.
 [Buy me a Ko-fi](https://ko-fi.com/mtunix)
 
 Runs on 64-bit Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, current Fedora and
-Arch), macOS 11 or later (Apple Silicon and Intel) and Windows 10 and 11 (x64). Tested in Reaper,
-Cubase and Logic Pro (Galena not in a DAW yet).
+Arch), macOS 11 or later (Apple Silicon and Intel) and Windows 10 and 11 (x64). Tested in Ardour, Reaper,
+Cubase and Logic Pro.
+
+**Made with AI.** AI coding agents write the code and most of the docs; I decide what each plugin
+should be, check it and listen to it. Details under [AI usage](#ai-usage).
 
 > **Beta.** Until a plugin reaches 1.0, its parameters, presets and sound may change from one
 > release to the next, and a saved session or its automation may not come back the same. Don't
@@ -55,6 +58,28 @@ values.
 **In the works:** Basalt Compressor, Viridian EQ, Inkcap Degrader and Agate Sampler;
 [where each one stands](#in-development). To hear when they land, click **Watch → Custom →
 Releases** at the top of this page.
+
+## Why these exist
+
+For years I kept dual-booting Windows (and having it install unwanted updates ...) only for music. Eventually I didn't want to deal with it anymore and moved to Linux. Most of the plugins I'd relied on for years (Soundtoys, FabFilter, iZotope etc.) didn't come with me. So I started building my own. They're the tools I am missing, built properly, plus a few that friends asked for.
+
+This is also how I'm learning audio programming. I'm a software engineer, but I'd done very little DSP before this, and these plugins are where I'm learning it. Since I'm building them for myself anyway, I might as well share them. They're free and open source, Linux is supported as fully as Windows and macOS. No annoying login/registration or dongle.
+
+If something sounds wrong to you, or doesn't work in your setup, please [open an issue](https://github.com/mtunix/myzel-audio/issues/new/choose). I'm still learning, and reports help more than anything.
+
+## AI usage
+
+These plugins are built together with AI agents. AI agents (Claude) write the code: the DSP, the interfaces, the tests, the build and the installers. They also draft most of the documentation. The commits carry no AI co-author line, so don't read the history as hand-written.
+
+My part: I decide what each plugin should be and how it should sound, steer the research, review what the agents propose, listen to every change, and choose what ships.
+
+Nothing ships just because the AI says it works:
+
+- each analogue model is checked against an independent simulation of the same circuit (Python,
+  ngspice)
+- each plugin has its own test suite and passes pluginval at strictness 10
+- releases are built by CI, with checksums and build attestations
+- I listen to everything before it releases
 
 ## In development
 

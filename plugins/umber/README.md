@@ -1,7 +1,8 @@
 # Umber Saturator
 
-A saturation plugin by **Myzel Audio** with five circuits modelled part by part: tape, console,
-Class A, valve and fuzz.
+A saturation plugin by **Myzel Audio**. Five real circuits (tape, console, Class A, valve and
+fuzz) are simulated part by part. Push one with Drive, and Auto gain keeps the loudness steady,
+so you hear the colour instead of just "louder".
 
 ![Umber](docs/screenshots/02-valve-slam-hot.png)
 

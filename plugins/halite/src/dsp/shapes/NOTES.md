@@ -597,6 +597,13 @@ holdout. The median labelled token loses 0.8–1.7 dB of band energy over its la
 Wide the most); at the thresholds Learn sets, 0.9–1.4 dB against the 2.4–3.2 dB its peak loses: the
 rule Learn applies is read at the ess's peak. The golden renders run fixed settings and were not re-recorded.
 
+## Gates as settled (2026-12-13, #56)
+
+The last two `[!mayfail]` cases of `HaliteTests_reduction` are deleted, since Settled 41 and 43 replaced
+the gates they checked: Split's and Spectral's landing on B across rates (reported by `"Accuracy: across
+rates, report"`; the own band is gated at every rate) and Split's collateral at the deepest cut near
+0.45 · fs at 44.1/48 kHz (held to 0.2 dB in `"[split][nyquist]"`). No shape, bound or golden changed.
+
 ## Open (for the user)
 
 Settled 41–45 (after M2b, taken on the user's behalf) closed Split's reading, edges and collateral

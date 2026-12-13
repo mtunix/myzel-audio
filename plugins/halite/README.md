@@ -118,7 +118,7 @@ build/plugins/halite/tests/HaliteTests "[family]"                 # through the 
 build/plugins/halite/tests/HaliteTests "[display]"                # the display's mappings: the dB, frequency and column scales, the spectrum's hit-testing
 build/plugins/halite/tests/HaliteTests_reduction                  # the reduction (src/dsp/shapes, src/dsp/chain): every gate below
 build/plugins/halite/tests/HaliteTests_reduction "[identity]"     # no esses: the aligned input bit for bit, every shape, stereo mode, latency
-build/plugins/halite/tests/HaliteTests_reduction "[accuracy]"     # accuracy (Split and Spectral on the band's own power, Wide on the landing, Harsh on its band's power) and collateral; [rates]: 44.1–192 kHz, the landing on B across rates as [!mayfail]
+build/plugins/halite/tests/HaliteTests_reduction "[accuracy]"     # accuracy (Split and Spectral on the band's own power, Wide on the landing, Harsh on its band's power) and collateral; [rates]: 44.1–192 kHz
 build/plugins/halite/tests/HaliteTests_reduction "[golden]"       # every shape × detection × band against its recorded render of the committed excerpts
 build/plugins/halite/tests/HaliteTests_reduction "[clicks]"       # 3rd-difference crest through changes and fast automation
 build/plugins/halite/tests/HaliteTests_reduction "[stereo]"       # stereo modes; a Stereo change crossfades, each lane on its own mode's reductions

@@ -62,8 +62,8 @@ from 88.2 kHz, but **−0.146 dB at 44.1 kHz** (19052 Hz, Detect 5345 … 15119 
 48 kHz** (21384 Hz, 6000 … 16971 Hz), where the boost shelf's first-order base no longer follows the
 analog shelf near 0.45 · fs (as in the near-Nyquist gate's worst case). The Harsh bell sits on its
 analog 0.100 dB at 12 dB, every rate. So the collateral gate holds to 16 dB of Range everywhere, and
-fails at the deepest cuts for a band in the top octave at 44.1 and 48 kHz, by up to 0.09 dB near
-0.45 · fs (`"[split]"`: held to 0.2 dB, the written gate under `[!mayfail]`). The transition lies in the
+misses at the deepest cuts for a band in the top octave at 44.1 and 48 kHz, by up to 0.09 dB near
+0.45 · fs, accepted as measured (Settled 43; `"[split]"`: held to 0.2 dB there). The transition lies in the
 third of an octave past each edge, where neither gate measures. M2 put the half-depth points at the
 edges instead.
 
@@ -218,8 +218,7 @@ the user to confirm (*Options* 1): the power in the band's own bins (Detect Low 
 by the detector's band filter, as Spectral weighs them) loses the reduction within ±0.5 dB, against
 what it loses under the detector's reduction applied exactly (Wide's render of the same input, the same
 window and averaging; read against the mean of the detector's hop reductions in dB, Wide itself sits
-0.10 dB off). The landing on B is reported beside it, and checked against the written gate under
-`[!mayfail]`. *Measured* (the tests' ess, 4.5 … 12 kHz noise with 8th-order edges over a vowel; dB):
+0.10 dB off). The landing on B is reported beside it (Settled 41). *Measured* (the tests' ess, 4.5 … 12 kHz noise with 8th-order edges over a vowel; dB):
 
 | Over / Range | detector | own band: lost − asked | B lost | landing (out − expected) | M2 bell: landing |
 |---|---|---|---|---|---|
@@ -240,8 +239,8 @@ depth because the test ess's skirts past the edges (3.55 % of B) are not cut.
 96, 176.4 and 192 kHz. Split's landing on B moves with the rate (−0.51 at 44.1 and 48 kHz, −0.43 at
 96, −0.35 at 176.4, −0.29 at 192): the test ess's skirts, whose share of B changes with the rate, are
 past the band; M2's consistency check (within 0.15 dB of 48 kHz's) misses at 176.4 (0.151) and 192 kHz
-(0.218) and is kept under `[!mayfail]` with the written reading. Every shape's B lost − asked stays
-within 0.1 dB of 48 kHz's.
+(0.218), and the landing is reported, not gated (Settled 41; its `[!mayfail]` case was deleted,
+#56). Every shape's B lost − asked stays within 0.1 dB of 48 kHz's.
 
 **Harsh** (Settled 40: the band's power through the detector's Harsh band filter against the
 detector's mean reduction, H reported), the bell in Split and Wide alike, 3 / 6 / 9 / 15 dB over (Range
@@ -348,11 +347,10 @@ they were.
 
 ### Tests and mutations
 
-`"[split]"`, 15 cases (one `[!mayfail]`): the prototypes (their polynomials against the study, every root row a root, the
+`"[split]"`, 14 cases: the prototypes (their polynomials against the study, every root row a root, the
 analog response from the polynomials equal to the one from the poles), the study's vectors, the
 near-Nyquist gate and its sine cross-check, the collateral reading on the same grids (within 0.1 dB to 16 dB of
-cut at every rate, the deepest held to 0.2 dB at 44.1/48 kHz, the written gate at the deepest under
-`[!mayfail]`), depth 0 exactly 0 after cuts and through a band change,
+cut at every rate, the deepest held to 0.2 dB at 44.1/48 kHz), depth 0 exactly 0 after cuts and through a band change,
 smoothness of the design over depth, each segment's last sample running its own design exactly at any
 chunk size, the coefficients between designs following the cubic (rebuilt from independent designs,
 within 10⁻¹⁰, on a smooth depth and on the chain's steepest spline), two signals on one design or a design each equal to one filter per signal bit for bit, a

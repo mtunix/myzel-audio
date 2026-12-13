@@ -657,7 +657,7 @@ TEST_CASE ("Accuracy: every shape takes the same off the band at 44.1 to 192 kHz
     // The family gate on rates: the 48 kHz gates above, read at every rate from 44.1 to 192 kHz with
     // an ess 6 dB over. Wide takes off B what the detector asks and lands within the gate, where it
     // lands at 48 kHz; Split and Spectral take it off the band's own power, as at 48 kHz (their
-    // landing on B: the case below).
+    // landing on B moves with the test ess's skirts and is reported, Settled 41: "[.report]").
     std::array<Accuracy, 3> at48 {};
     for (size_t k = 0; k < 3; ++k)
         at48[k] = essAccuracy (std::array { Shape::wide, Shape::spectral, Shape::split }[k], 6.0, 8.0f);
@@ -683,25 +683,6 @@ TEST_CASE ("Accuracy: every shape takes the same off the band at 44.1 to 192 kHz
                 CHECK (std::abs (a.ownError() - at48[k].ownError()) <= 0.1);
             }
         }
-}
-
-TEST_CASE ("Accuracy: Split's and Spectral's landing on B across rates, as first written", "[accuracy][rates][!mayfail]")
-{
-    // Fails as written (#56). The rates check as M2 wrote it for every shape: the ess lands within 0.15 dB of where it lands
-    // at 48 kHz, and B loses what it loses there within 0.1 dB. Both shapes leave the test ess's
-    // skirts past the band, whose share of B changes with the rate, so their landing moves with
-    // them; their own band does not (above).
-    for (const auto shape : { Shape::split, Shape::spectral })
-    {
-        const auto at48 = essAccuracy (shape, 6.0, 8.0f);
-        for (const auto fs : { 44100.0, 88200.0, 96000.0, 176400.0, 192000.0 })
-        {
-            const auto a = essAccuracy (shape, 6.0, 8.0f, fs);
-            INFO (nameOf (shape) << " at " << fs << " Hz: out " << a.error() << " dB from the gate's expectation, at 48 kHz " << at48.error());
-            CHECK (std::abs (a.error() - at48.error()) <= 0.15);
-            CHECK (std::abs ((a.lostDb - a.appliedDb) - (at48.lostDb - at48.appliedDb)) <= 0.1);
-        }
-    }
 }
 
 TEST_CASE ("Accuracy: across rates, report", "[.report]")

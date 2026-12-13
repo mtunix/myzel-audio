@@ -426,8 +426,8 @@ warm start, Live's fallback and the frame count per block are untouched (their t
 - **Across rates** (6 dB over, Range 8): own band −0.01 … −0.07 dB at 44.1–192 kHz, within 0.06 dB of
   48 kHz's. The landing on `B` moves with the skirts' share of the test ess (−0.02, +0.01, +0.23, +0.28,
   +0.38, +0.37 dB at 44.1 … 192 kHz), as Split's does: M2's 0.15 dB check on the landing, and its 0.1 dB
-  check on what `B` lost, now sit with Split's under `[!mayfail]` (`"Accuracy: Split's and Spectral's
-  landing on B across rates*"`, Settled 41).
+  check on what `B` lost, are reported, not gated, as Split's (Settled 41; their `[!mayfail]` case was
+  deleted, #56).
 - **Harsh** (Settled 40, the band's power through its filter): +0.01, −0.02, +0.02, −0.02 dB at 3, 6, 9,
   15 dB over (own bins +0.04, 0.00, +0.07, 0.00 against the detector's mean); `H` −0.33, +0.01, −0.45,
   +0.01 (M2b −0.36, +0.01, −0.51, +0.01).

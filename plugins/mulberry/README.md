@@ -100,7 +100,8 @@ build/plugins/mulberry/tools/MulberryMeasure                       # every gate 
 build/plugins/mulberry/tools/MulberryMeasure loop --quick          # one machine, without the long gates, on its own Drive circuit only
 build/plugins/mulberry/tools/MulberryFit report                    # the Drive fits against Umber's circuits
 build/plugins/mulberry/tools/MulberryFit fit plugins/mulberry/src/dsp/drive/DriveTables.h [desk]   # refit (all, or one), recalibrate (a sound change)
-xvfb-run -a build/plugins/mulberry/tools/MulberryUiSnapshot_artefacts/Release/MulberryUiSnapshot docs/screenshots
+xvfb-run -a build/plugins/mulberry/tools/MulberryUiSnapshot_artefacts/Release/MulberryUiSnapshot /tmp/snap   # every scene, for review
+tools/release.py screenshots mulberry --build build                # the committed screenshots, through oxipng
 xvfb-run -a build/plugins/mulberry/tools/MulberryUiSnapshot_artefacts/Release/MulberryUiSnapshot /tmp/snap --selftest
 xvfb-run -a tools/pluginval.sh mulberry build                      # pluginval, strictness 10
 MULBERRY_UPDATE_GOLDEN=1 build/plugins/mulberry/tests/MulberryTests "[golden]"   # re-record after an intended sound change

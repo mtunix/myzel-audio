@@ -126,8 +126,8 @@ xvfb-run -a build/plugins/calcite/tools/CalciteUiSnapshot_artefacts/Release/Calc
 xvfb-run -a build/plugins/calcite/tools/CalciteUiSnapshot_artefacts/Release/CalciteUiSnapshot <dir>              # both editors to PNG
 ```
 
-`docs/screenshots` keeps a few of the snapshot tool's scenes at 1×; the loudness figures come from
-noise on both sides, not from music.
+`docs/screenshots` keeps only the scenes the docs and the website show (`tools/release.py screenshots
+calcite` re-renders them); the loudness figures come from noise on both sides, not from music.
 
 ### References
 

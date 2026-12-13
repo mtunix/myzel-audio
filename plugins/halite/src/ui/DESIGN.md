@@ -657,8 +657,8 @@ HALITE_TIMING_ONLY=1 xvfb-run -a -s "-screen 0 2560x1600x24" build-dev/plugins/h
 To time on performance cores only, put `taskset -c 2,4` between `xvfb-run …` and the tool (on the i9-12900K
 the performance cores are CPUs 0–15, the efficiency cores 16–23).
 
-`docs/screenshots/` keeps a small set from it (11 PNGs at 1×: the default in both themes, the minimum size,
-the wrapped bar, Harsh, the Advanced row, Spectral, both Cloud bands, Learn listening and learned).
+`docs/screenshots/` keeps only the scenes the docs and the website show; `tools/release.py screenshots halite`
+re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 
 ## Files
 

@@ -152,8 +152,8 @@ xvfb-run -a build/plugins/halite/tools/HaliteUiSnapshot_artefacts/Release/Halite
 HALITE_TIMING_ONLY=1 xvfb-run -a -s "-screen 0 2560x1600x24" build/plugins/halite/tools/HaliteUiSnapshot_artefacts/Release/HaliteUiSnapshot <dir>   # the timing alone, also in a real window at 200 % and 100 % with its clock and cycles (HALITE_TIMING_ONLY=window for that part alone; pin with taskset -c 2,4 on a hybrid CPU)
 ```
 
-`docs/screenshots` keeps a small set of the snapshot tool's scenes at 1×; they show its synthetic
-voice, not a recording.
+`docs/screenshots` keeps only the scenes the docs and the website show (`tools/release.py screenshots
+halite` re-renders them); they show its synthetic voice, not a recording.
 
 #### Golden renders
 

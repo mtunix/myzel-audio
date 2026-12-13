@@ -45,11 +45,29 @@ choose another). With the decisions, `prepare` writes:
   quotes the section in the draft), with the commit subjects under `TODO(release)` markers;
 - the intro's release-note link for a new plugin, the plugins' README *Status* version lines, the
   issue forms' placeholders;
-- the changed plugins' screenshots, re-rendered (`<Name>UiSnapshot`, `--build build-dev`), only the
-  files already committed; the social preview when it shows one of them (`tools/brand.sh`, needs
+- the changed plugins' screenshots, re-rendered (`<Name>UiSnapshot`, `--build build-dev`) and
+  recompressed with oxipng, only the files already committed (*The screenshots* below); the social preview when it shows one of them (`tools/brand.sh`, needs
   google-chrome); the website preview in `build-site/`.
 
-Run it again at any time: it adds nothing twice. `--no-render` skips the images.
+Run it again at any time: it adds nothing twice. `--no-render` skips the images; without it, `prepare`
+stops before writing anything when oxipng is missing.
+
+### The screenshots
+
+`plugins/<id>/docs/screenshots/` keeps only the screenshots a doc (README, manual, `src/ui/DESIGN.md`),
+the website (`tools/site.sh`) or the social preview shows: each one is committed again whenever the UI
+changes visibly, so the snapshot tools' full scene sets stay in a scratch folder. `check` fails on a
+committed screenshot nothing shows, and on a doc showing one that is not committed.
+
+A fresh render goes through oxipng (`-o 2 --strip safe`) before it is compared with the committed file,
+so an unchanged screenshot stays byte for byte the same. The version matters, since another may write
+other bytes: `tools/release.py` names it (10.2.1, `cargo install oxipng --locked --version 10.2.1`) and
+warns when the installed one differs.
+
+`tools/release.py screenshots <id> …` re-renders a plugin's committed screenshots outside a release
+(released or not), as `prepare` does. To show another scene: reference it, copy its render in from a
+scratch run, then run `tools/release.py screenshots <id>` so it goes through oxipng too. Never render
+straight into `docs/screenshots/`.
 
 ## 2. Write
 
@@ -72,7 +90,7 @@ Replace every `TODO(release)` (`check` fails while one is left):
 | `CHANGELOG.md` | a *new* bullet in the section (`prepare` adds the intro link) |
 | `README.md` (root) | *The plugins*: a bullet with its manual; out of *In the works* and *In development*; the banner's alt text; any "every plugin has …" sentence it breaks (Calcite has no presets, no Standalone) |
 | `site/index.html` | its lane's roster entry tagged `Available` and linked to `#<id>`; a card in the showcase (screenshot, two sentences, a light/dark switch for workbench plugins, the manual link; `class="small"` on a small window's screenshot); the download fine print if its formats differ |
-| `tools/site.sh` | the screenshots the card uses (`plugin shot name`); a 2× render reads best |
+| `tools/site.sh` | the screenshots the card uses (`plugin shot name`), committed as in *1. Prepare*, *The screenshots*; a 2× render reads best |
 | `site/audio/demos.json` | a listening demo, where one makes sense (`tools/demos/README.md`); a utility like Calcite has none |
 | `.github/ISSUE_TEMPLATE/bug-report.yml`, `feature-request.yml` | its name in the *Plugin* dropdown |
 | `docs/brand/social-preview.html` | its screenshot and its kind in the text, then `tools/brand.sh social-preview` |
@@ -83,7 +101,7 @@ plugin already, released or not.
 
 ## 4. Verify
 
-- `tools/release.py check` with no errors. Its warnings: a plugin changed without a bump, a bumped
+- `tools/release.py check` with no errors (one is a committed screenshot nothing shows). Its warnings: a plugin changed without a bump, a bumped
   plugin whose screenshots were not re-rendered.
 - The full gate (root `CLAUDE.md`, *Verify what you changed*): `cmake --build build-dev` and
   `ctest --test-dir build-dev -j 6`.

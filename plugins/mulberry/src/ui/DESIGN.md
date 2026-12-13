@@ -295,7 +295,10 @@ Always, Never; whether a new instance starts Wet with the mix lock on, `common/D
 
 ## Snapshot tool
 
-`MulberryUiSnapshot <dir>` renders the scenes into `docs/screenshots/` (panel 01–19, 31 and 32,
+`docs/screenshots/` keeps only the scenes the docs and the website show; `tools/release.py screenshots mulberry`
+re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
+
+`MulberryUiSnapshot <dir>` renders the scenes into `<dir>` (panel 01–19, 31 and 32,
 studio 20–30 and 33; 11 is Clean's Reverse at 75 %, spikes and swells, 15 Clean forward on a free
 time; 16 and 29 are the Drum with Swell, 32 Delta on 64k at 1/2, 33 Delta on 128k at Syllabic
 (the longest A and B read-outs in the studio's row), 17 and 18 Duck's strip at 9 dB of reduction, at 100 %

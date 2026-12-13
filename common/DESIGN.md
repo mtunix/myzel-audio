@@ -513,7 +513,9 @@ browse would otherwise bring the dry back.
 ## Tests and tools
 
 Each plugin's `tools/ui_snapshot` is a snapshot renderer and an editor self-test
-(`--selftest`), built on header-only helpers in `testing/`:
+(`--selftest`), built on header-only helpers in `testing/`. Its scenes render into a scratch folder: the
+plugin's `docs/screenshots/` keeps only those the docs and the website show, re-rendered through oxipng
+by `tools/release.py screenshots <id>` (`docs/RELEASING.md`, *The screenshots*).
 
 | File | Role |
 |---|---|

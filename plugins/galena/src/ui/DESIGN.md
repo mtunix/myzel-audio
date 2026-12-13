@@ -314,9 +314,8 @@ xvfb-run -a build-dev/plugins/galena/tools/GalenaUiSnapshot_artefacts/Release/Ga
 GALENA_TIMING_ONLY=1 xvfb-run -a build-dev/plugins/galena/tools/GalenaUiSnapshot_artefacts/Release/GalenaUiSnapshot <scratch dir>
 ```
 
-`docs/screenshots/` keeps 14 of its images at 1× (and the default at 2×): `01-default-dark`, `01-default-light`
-(each also `@2x`), `02-minimum-dark`, `03-ceiling-low-dark`, `03-ceiling-low-light`, `04-delta-light`,
-`05-bypass-dark`, `13-help-card`, `15-menu-live`, `16-menu-filter-light`, `17-capped-96k`, `21-input-learn-dark`.
+`docs/screenshots/` keeps only the scenes the docs and the website show; `tools/release.py screenshots galena`
+re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 
 ## Files
 

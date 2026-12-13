@@ -121,7 +121,8 @@ build/plugins/inkcap/tools/InkcapCalibrate --voicing           # each module at 
 build/plugins/inkcap/tools/InkcapCalibrate --report            # Match's gate: loudness over the Damage range, every type
 (cd plugins/inkcap && ../../build/plugins/inkcap/tools/InkcapCalibrate)   # re-measure Match's tables after a sound change
 xvfb-run -a tools/pluginval.sh inkcap build                    # pluginval, strictness 10
-xvfb-run -a build/plugins/inkcap/tools/InkcapUiSnapshot_artefacts/Release/InkcapUiSnapshot docs/screenshots
+xvfb-run -a build/plugins/inkcap/tools/InkcapUiSnapshot_artefacts/Release/InkcapUiSnapshot /tmp/snap   # every scene, for review
+tools/release.py screenshots inkcap --build build              # the committed screenshots, through oxipng
 xvfb-run -a build/plugins/inkcap/tools/InkcapUiSnapshot_artefacts/Release/InkcapUiSnapshot /tmp/snap --selftest
 ```
 

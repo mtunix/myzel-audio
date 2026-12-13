@@ -143,7 +143,8 @@ GALENA_TIMING_ONLY=1 xvfb-run -a build/plugins/galena/tools/GalenaUiSnapshot_art
 
 The scenes are deterministic (two runs give the same bytes) and end with a `scenes: PASS` line (the help-card
 scenes must show their card); the timing covers the programme playing, no audio and silence playing.
-`docs/screenshots` keeps a few of its scenes; the music in them is the tool's synthetic drums and bass.
+`docs/screenshots` keeps only the scenes the docs and the website show (`tools/release.py screenshots galena`
+re-renders them); the music in them is the tool's synthetic drums and bass.
 
 Golden files are re-recorded only for an intended sound change, and the commit says so:
 `GALENA_UPDATE_GOLDEN=1 build/plugins/galena/tests/GalenaTests "[golden]"` (or `GalenaMeasure

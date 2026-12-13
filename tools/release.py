@@ -4,16 +4,18 @@
   tools/release.py check      versions, notes and every list of released plugins agree; no TODO(release) left
   tools/release.py prepare    bump, add the notes' sections, update the version lines, re-render the screenshots
       [--bump <id>=patch|minor|major|none …] [--suite X.Y.Z] [--build build-dev] [--no-render]
+  tools/release.py screenshots <id> …   re-render the plugins' committed screenshots [--build build-dev]
   tools/release.py ship       push dev to main, tag release-<suite>, follow the run, show the draft
       [--dry-run] [--retag] [--yes]
   tools/release.py publish    publish the draft [--yes]
 
-Standard library only; git, gh, cmake, xvfb-run and google-chrome where a step needs them.
+Standard library only; git, gh, cmake, xvfb-run, oxipng and google-chrome where a step needs them.
 """
 
 import argparse
 import datetime
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -26,6 +28,10 @@ ROOT = Path(__file__).resolve().parent.parent
 TODO = "TODO(release)"
 VERSION_RE = r"\d+\.\d+\.\d+"
 LEVELS = ["patch", "minor", "major"]
+# Fresh renders go through oxipng before they are compared with the committed ones; another version may write
+# other bytes, which would make every screenshot count as changed.
+OXIPNG_VERSION = "10.2.1"
+OXIPNG_ARGS = ["-q", "-o", "2", "--strip", "safe"]
 
 # Files whose change can break the installers: worth a dry run before tagging.
 INSTALLER_PATHS = ["installer", "tools/stage.sh", "tools/installer.sh", ".github/workflows/release.yml",
@@ -281,6 +287,35 @@ def check_lists(r, ps):
                 r.error(f".github/ISSUE_TEMPLATE/{form}.yml: {p.name} is not in the Plugin dropdown")
 
 
+def screenshot_references():
+    """The screenshots the docs, the social preview and the website show: repo path -> the first file showing it."""
+    refs = {}
+    for f in git("ls-files", "*.md", "*.html").splitlines():
+        for m in re.finditer(r'\]\(<?([^)\s>]+\.png)>?(?:\s+"[^"]*")?\)|src="([^"]+\.png)"', read(f)):
+            target = m.group(1) or m.group(2)
+            if "://" in target:
+                continue
+            path = Path(os.path.normpath(Path(f).parent / target)).as_posix()
+            if re.fullmatch(r"plugins/[^/]+/docs/screenshots/[^/]+", path):
+                refs.setdefault(path, f)
+    for line in read("tools/site.sh").splitlines():
+        parts = line.split()
+        if len(parts) == 3 and (ROOT / "plugins" / parts[0]).is_dir():
+            refs.setdefault(f"plugins/{parts[0]}/docs/screenshots/{parts[1]}", "tools/site.sh")
+    return refs
+
+
+def check_screenshots(r):
+    """docs/screenshots keeps only what something shows: every render committed there is committed again on change."""
+    committed = set(git("ls-files", "plugins/*/docs/screenshots/*.png").splitlines())
+    refs = screenshot_references()
+    for path, where in sorted(refs.items()):
+        if path not in committed and where != "tools/site.sh":   # check_lists reports site.sh's
+            r.error(f"{where} shows {path}, which is not committed")
+    for path in sorted(committed - refs.keys()):
+        r.error(f"{path}: no doc, website or tool shows it: delete it")
+
+
 def check_placeholders(r, ps, suite):
     mac = read(".github/ISSUE_TEMPLATE/macos-install-report.yml")
     if f"MyzelAudio-{suite}-macos-universal.pkg" not in mac:
@@ -351,6 +386,7 @@ def check(args=None, quiet=False):
     check_versions(r, ps, suite)
     check_todo(r, ps)
     check_lists(r, ps)
+    check_screenshots(r)
     check_placeholders(r, ps, suite)
     check_installers_name_no_plugin(r, ps)
     check_history(r, ps, suite)
@@ -368,14 +404,27 @@ def insert_after_title(text, block):
     return "\n".join(lines[:i + 1] + block.rstrip("\n").split("\n") + [""] + lines[i + 1:])
 
 
+def oxipng():
+    exe = shutil.which("oxipng")
+    if exe is None and (Path.home() / ".cargo/bin/oxipng").exists():
+        exe = str(Path.home() / ".cargo/bin/oxipng")
+    if exe is None:
+        sys.exit(f"no oxipng, which the screenshots go through: cargo install oxipng --locked --version {OXIPNG_VERSION}")
+    version = run([exe, "--version"]).split()[-1]
+    if version != OXIPNG_VERSION:
+        print(f"warning: oxipng {version}, not {OXIPNG_VERSION}: unchanged screenshots may come out as changed")
+    return exe
+
+
 def render(ps, build):
-    """Re-renders each plugin's screenshots and copies over the committed ones; returns the files that changed."""
+    """Re-renders each plugin's committed screenshots through oxipng and copies the changed ones over; returns them."""
     tools = [p for p in ps if (ROOT / f"plugins/{p.id}/tools/ui_snapshot").is_dir()]
     if not tools:
         return []
     if shutil.which("xvfb-run") is None:
         print("warning: no xvfb-run: screenshots not rendered")
         return []
+    exe = oxipng()
     run(["cmake", "--build", build, "-j", "8", "--target", *[f"{p.project}UiSnapshot" for p in tools]],
          capture=False)
     changed = []
@@ -386,7 +435,11 @@ def render(ps, build):
         tool = ROOT / build / f"plugins/{p.id}/tools/{p.project}UiSnapshot_artefacts/Release/{p.project}UiSnapshot"
         print(f"rendering {p.project}'s screenshots", flush=True)
         run(["xvfb-run", "-a", "-s", "-screen 0 3000x2000x24", str(tool), str(out)])
-        for shot in sorted((ROOT / f"plugins/{p.id}/docs/screenshots").glob("*.png")):
+        shots = sorted((ROOT / f"plugins/{p.id}/docs/screenshots").glob("*.png"))
+        renders = [str(out / s.name) for s in shots if (out / s.name).exists()]
+        if renders:
+            run([exe, *OXIPNG_ARGS, *renders])
+        for shot in shots:
             fresh = out / shot.name
             if not fresh.exists():
                 print(f"warning: {p.project}UiSnapshot rendered no {shot.name}; left as it was")
@@ -411,6 +464,8 @@ def prepare(args):
         if pid not in {p.id for p in ps} or level not in LEVELS + ["none"]:
             sys.exit(f"--bump {b}: expected <id>=patch|minor|major|none with an id from installer/plugins.tsv")
         bumps[pid] = level
+    if not args.no_render:
+        oxipng()   # before anything is written
 
     plan, undecided = [], []
     for p in ps:
@@ -523,6 +578,17 @@ def prepare(args):
     print("the lists below. Then `tools/release.py check` until it has no errors.\n")
     check()
 
+
+
+def screenshots(args):
+    released = {p.id: p for p in plugins()}
+    ps = []
+    for pid in args.ids:
+        if not (ROOT / f"plugins/{pid}/tools/ui_snapshot").is_dir():
+            sys.exit(f"{pid}: no snapshot tool (plugins/{pid}/tools/ui_snapshot)")
+        ps.append(released.get(pid) or Plugin(pid, pid, ""))
+    for c in render(ps, args.build):
+        print(f"  {c}")
 
 
 def confirm(args, question):
@@ -677,6 +743,9 @@ def main():
     p.add_argument("--suite", metavar="X.Y.Z", help="the download's version, if not the largest bump's")
     p.add_argument("--build", default="build-dev")
     p.add_argument("--no-render", action="store_true")
+    r = sub.add_parser("screenshots")
+    r.add_argument("ids", nargs="+", metavar="ID")
+    r.add_argument("--build", default="build-dev")
     s = sub.add_parser("ship")
     s.add_argument("--dry-run", action="store_true")
     s.add_argument("--retag", action="store_true")
@@ -686,7 +755,7 @@ def main():
     args = parser.parse_args()
     if args.command == "check":
         sys.exit(1 if check().errors else 0)
-    {"prepare": prepare, "ship": ship, "publish": publish}[args.command] (args)
+    {"prepare": prepare, "screenshots": screenshots, "ship": ship, "publish": publish}[args.command] (args)
 
 
 if __name__ == "__main__":

@@ -216,6 +216,9 @@ buttons; the browser's list is a `ListBox`.
 
 ## Snapshot tool and self-test
 
+`docs/screenshots/` keeps only the scenes the docs and the website show; `tools/release.py screenshots inkcap`
+re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
+
 `InkcapUiSnapshot <dir>` plays two seconds of a drum-like signal through the processor (real
 telemetry), then renders: each page at Damage 0, 62 and 100 (`01-main`, `02-glitch-page`,
 `03-presets`), the default, the other five module pages, Bypass, the locks, every module off,

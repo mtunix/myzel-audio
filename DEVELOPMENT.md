@@ -10,7 +10,7 @@ CMakeLists.txt      builds every plugin; dependencies (CPM) and shared compile s
 plugins/<name>/     one directory per plugin: source, tests, tools, docs, presets
 common/             code shared by every plugin: UI kit, two-view editor, presets, DSP blocks (see common/DESIGN.md)
 installer/          the per-system installers: plan, plugin list, Linux/Windows/macOS sources (see installer/PLAN.md)
-tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), check_test_names.py (ASCII test names, run by ctest), release.py (prepare, check, ship and publish a release), backup_local_docs.sh (commits the docs .gitignore keeps local to a separate repository), site.sh (website), brand.sh (docs/brand images), demos/ (the website's audio demos), lv2host/ (the LV2 bypass test's host)
+tools/              pluginval.sh, package.sh, stage.sh and installer.sh (installers), ui_diff.py (pixel comparison of UI snapshots), check_test_names.py (ASCII test names, run by ctest), release.py (prepare, check, ship and publish a release; re-render the committed screenshots), backup_local_docs.sh (commits the docs .gitignore keeps local to a separate repository), site.sh (website), brand.sh (docs/brand images), demos/ (the website's audio demos), lv2host/ (the LV2 bypass test's host)
 site/               the website (GitHub Pages, .github/workflows/pages.yml); preview: tools/site.sh build-site
 cmake/              CPM, myzel_add_plugin() (MyzelPlugin.cmake), the tests' and tools' prebuilt JUCE (MyzelJuce.cmake) and patches/ (fixes applied to JUCE)
 ```
@@ -78,7 +78,9 @@ Each plugin's README has its own test and tool commands.
 Releases are beta until a plugin reaches 1.0 (see the [README](README.md)). `tools/release.py`
 bumps the versions, adds the notes' and [`CHANGELOG.md`](CHANGELOG.md)'s sections and re-renders the
 screenshots (`prepare`), checks that everything agrees (`check`), pushes `dev` to `main`, tags
-`release-<version>` and follows the run to its draft (`ship`), and publishes it (`publish`). Every step,
+`release-<version>` and follows the run to its draft (`ship`), and publishes it (`publish`). The
+screenshots go through oxipng 10.2.1 (`cargo install oxipng --locked --version 10.2.1`), and each
+plugin's `docs/screenshots/` keeps only what the docs and the website show. Every step,
 and what a plugin's first release adds (website, README, issue forms, social preview):
 [`docs/RELEASING.md`](docs/RELEASING.md).
 

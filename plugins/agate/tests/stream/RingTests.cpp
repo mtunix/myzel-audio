@@ -491,6 +491,7 @@ TEST_CASE ("Ring: a port hands its last pool out again while a snapshot holds it
     REQUIRE (first != nullptr);
     const auto poolBytes = first->memoryBytes();
     CHECK (poolBytes == (long long) rings * 2 * 2 * (32768 + ringGuardFrames) * (long long) sizeof (float));
+    CHECK (rig.port->memoryBytes (*first) == poolBytes);
 
     // A voice of the first snapshot streams while the next one is built.
     auto* ring = rig.port->startStream (*first, *data, 0, 1);
@@ -529,4 +530,14 @@ TEST_CASE ("Ring: a port hands its last pool out again while a snapshot holds it
     rig.loader->service();
     rig.port->syncWithLoader();
     CHECK (rig.port->allRingsFree (*second));
+}
+
+TEST_CASE ("Ring: a pool for slow files reports the memory it holds, at least 8192 frames a ring", "[ring]")
+{
+    Rig rig (unthreaded());
+    constexpr int rings = 8;
+    auto pool = rig.port->makeRingPool (rings, 6000.0);
+    REQUIRE (pool != nullptr);
+    CHECK (pool->ringFrames() == 8192);
+    CHECK (rig.port->memoryBytes (*pool) == (long long) rings * 2 * 2 * (8192 + ringGuardFrames) * (long long) sizeof (float));
 }

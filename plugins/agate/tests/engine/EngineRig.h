@@ -276,6 +276,7 @@ class ProbeStreamPort final : public stream::StreamPort
 {
 public:
     std::shared_ptr<stream::RingPool> makeRingPool (int, double) override { return {}; }
+    std::int64_t memoryBytes (const stream::RingPool&) const override { return 0; }
     bool allRingsFree (const stream::RingPool&) const override { return true; }
     stream::StreamRing* startStream (stream::RingPool&, const stream::SampleData&, std::int64_t, int) noexcept override { return nullptr; }
     void restartStream (stream::StreamRing&, std::int64_t, int) noexcept override {}

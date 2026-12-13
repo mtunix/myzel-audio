@@ -44,6 +44,9 @@ public:
     */
     virtual std::shared_ptr<RingPool> makeRingPool (int numRings, double highestFileRate) = 0;
 
+    /** Any thread but the audio thread: the bytes a pool holds (both planes, the guard included), for the memory read-out. */
+    virtual std::int64_t memoryBytes (const RingPool&) const = 0;
+
     /** Any thread but the audio thread: true once every ring of the pool is free (the tests' and measurements' question). */
     virtual bool allRingsFree (const RingPool&) const = 0;
 

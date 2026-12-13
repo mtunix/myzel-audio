@@ -3,6 +3,7 @@
 #include "dsp/engine/Mpe.h"
 #include "dsp/engine/Selection.h"
 #include "dsp/engine/SnapshotBuild.h"
+#include "dsp/stream/VoiceSource.h"
 
 #include "common/dsp/Blocks.h"
 
@@ -99,7 +100,7 @@ namespace
 
     struct Slot
     {
-        std::unique_ptr<player::SamplePlayer> player;
+        stream::VoiceSource source;
         std::unique_ptr<voice::VoiceProcessor> dsp;
 
         SlotState state = SlotState::idle;
@@ -123,10 +124,7 @@ namespace
         float staticNoVelocity = 1.0f;
 
         const stream::SampleData* data = nullptr;
-        stream::StreamRing* ring = nullptr;
-        stream::SampleView view;
         player::PlayRegion region;
-        bool underrun = false, starvedCounted = false;
         player::LoopSpec loop;
 
         voice::VoiceControl control;
@@ -174,8 +172,7 @@ struct Engine::Impl
     ~Impl()
     {
         for (auto& v : slots)
-            if (v.ring != nullptr && parts.stream != nullptr)
-                parts.stream->stopStream (*v.ring);
+            v.source.stop();
 
         if (parts.stream != nullptr)
             parts.stream->syncWithLoader();
@@ -202,14 +199,13 @@ struct Engine::Impl
         parts.voices->prepare (rate, maxBlock);
 
         for (auto& v : slots)
-            if (v.ring != nullptr && parts.stream != nullptr)
-                parts.stream->stopStream (*v.ring);
+            v.source.stop();
 
         slots.clear();
         slots.resize ((size_t) maxPoolVoices);
         for (auto& v : slots)
         {
-            v.player = parts.players->create();
+            v.source = stream::VoiceSource (parts.players->create(), parts.stream.get());
             v.dsp = parts.voices->createVoice();
             v.dsp->prepare (rate, maxBlock);
         }
@@ -319,9 +315,7 @@ struct Engine::Impl
         for (int i = 0; i < numActive; ++i)
         {
             auto& v = slots[(size_t) active[(size_t) i]];
-            if (v.ring != nullptr && parts.stream != nullptr)
-                parts.stream->stopStream (*v.ring);
-            v.ring = nullptr;
+            v.source.stop();
             v.state = SlotState::idle;
         }
 
@@ -627,7 +621,7 @@ struct Engine::Impl
         {
             const auto s = active[(size_t) i];
             auto& v = slots[(size_t) s];
-            if (v.state != SlotState::killing && v.player->finished())
+            if (v.state != SlotState::killing && v.source.finished())
                 kill (s, killSamples, VoiceEvent::Reason::sampleEnd, t);
 
             tickSlot (v, s, t);
@@ -683,7 +677,7 @@ struct Engine::Impl
         if (v.zone < 0)
         {
             v.dsp->tick (v.control, sources, *v.settings->matrix, sums);
-            v.player->beginTick (v.ratio);
+            v.source.beginTick (v.ratio);
             v.dsp->setGains (v.gainL, v.gainR);
             return;
         }
@@ -693,17 +687,18 @@ struct Engine::Impl
 
         const auto previousRatio = v.ratio;
         applyTargets (v, false);
-        v.player->beginTick (v.ratio);
+        v.source.beginTick (v.ratio);
         v.level = v.dsp->amplitudeEnvelope() * v.staticNoVelocity;
 
-        if (v.player->starved() && ! v.starvedCounted)
-        {
-            v.starvedCounted = true;
+        if (v.source.newlyStarved())
             telemetry.hardUnderruns.fetch_add (1, std::memory_order_relaxed);
-        }
 
-        if (v.state != SlotState::killing && ! v.underrun && v.data != nullptr && ! v.data->wholeFile)
-            checkUnderrun (v, s, t, std::max (previousRatio, v.ratio));
+        if (v.state != SlotState::killing
+            && v.source.ahead (std::max (previousRatio, v.ratio), underrunSamples, context.offline) == stream::VoiceSource::Ahead::fade)
+        {
+            telemetry.underruns.fetch_add (1, std::memory_order_relaxed);
+            kill (s, underrunSamples, VoiceEvent::Reason::underrun, t);
+        }
     }
 
     /** Pitch, ratio, gains and loop from the current zone and group and the matrix sums (NOTES.md, The voice). */
@@ -781,31 +776,10 @@ struct Engine::Impl
             }
 
             if (! atStart && ! sameLoop (loop, v.loop))
-                v.player->setLoop (loop);
+                v.source.setLoop (loop);
 
             v.loop = loop;
         }
-    }
-
-    void checkUnderrun (Slot& v, int s, std::int64_t t, double ratio) noexcept
-    {
-        const auto ahead = v.player->framesAhead();
-        auto need = (std::int64_t) std::ceil (1.25 * ratio * (double) (tickSamples + underrunSamples));
-
-        const auto position = player::intOf (v.player->position());
-        const auto direction = v.region.reverse ? -1 : 1;
-        if (v.loop.mode == LoopMode::off)
-            need = std::min (need, std::max<std::int64_t> (0, direction > 0 ? v.region.end - position : position - v.region.start + 1));
-
-        if (ahead >= need)
-            return;
-
-        if (context.offline && parts.stream != nullptr && parts.stream->waitForData (v.view, position, direction, need))
-            return;
-
-        v.underrun = true;
-        telemetry.underruns.fetch_add (1, std::memory_order_relaxed);
-        kill (s, underrunSamples, VoiceEvent::Reason::underrun, t);
     }
 
     //==============================================================================
@@ -817,7 +791,7 @@ struct Engine::Impl
         for (int i = 0; i < numActive; ++i)
         {
             auto& v = slots[(size_t) active[(size_t) i]];
-            v.player->render (in, length);
+            v.source.render (in, length);
 
             const auto bus = (size_t) busMap[(size_t) v.bus];
             v.dsp->render (in, out.channels[bus][0] + pos, out.channels[bus][1] + pos, length, ! written[bus]);
@@ -1888,10 +1862,7 @@ struct Engine::Impl
         const auto direction = v.region.reverse ? -1 : 1;
         const auto playFrom = v.region.reverse ? v.region.end - 1 - offset : v.region.start + offset;
 
-        v.ring = (! data->wholeFile && snap.rings != nullptr && parts.stream != nullptr)
-                     ? parts.stream->startStream (*snap.rings, *data, playFrom, direction)
-                     : nullptr;
-        v.view = stream::SampleView (data, v.ring);
+        v.source.open (*data, snap.rings.get(), playFrom, direction);
         v.data = data;
         v.owner = current;
         v.settings = current;
@@ -1909,7 +1880,6 @@ struct Engine::Impl
         v.releaseGain = a.releaseGain;
         v.startTime = t;
         v.serial = serial++;
-        v.underrun = v.starvedCounted = false;
         v.glideKeys = a.glide ? a.glideFrom - (double) note.key : 0.0;
         v.glideSpan = std::abs (v.glideKeys);
 
@@ -1956,12 +1926,11 @@ struct Engine::Impl
         v.level = v.dsp->amplitudeEnvelope() * v.staticNoVelocity;
 
         player::StartParams params;
-        params.view = v.view;
         params.region = v.region;
         params.tier = tier;
         params.ratio = v.ratio;
         params.offset = v.offset;
-        v.player->start (params);
+        v.source.start (params);
     }
 
     /** CLAP: an expression at the note-on's sample applies from its first sample (events.h). Nothing has rendered yet. */
@@ -2034,41 +2003,16 @@ struct Engine::Impl
         if (! v.ungated)
         {
             v.dsp->release();
-            v.player->release();
-
-            if (v.ring != nullptr && v.region.playToEnd && v.region.loop.mode != LoopMode::off)
-                restartForRunOut (v);
+            v.source.release();
         }
 
         notify (VoiceEvent::Kind::release, VoiceEvent::Reason::none, s, t);
     }
 
-    /** Play to end: the run-out after the loop streams from the end of the loop's resident region (../stream/NOTES.md, Rings). */
-    void restartForRunOut (Slot& v) noexcept
-    {
-        const auto reverse = v.region.reverse;
-        const auto edge = reverse ? v.region.loop.start : v.region.loop.end - 1;
-
-        for (int i = 0; i < v.data->numRegions; ++i)
-        {
-            const auto& r = v.data->regions[(size_t) i];
-            if (edge < r.first || edge >= r.first + r.count)
-                continue;
-
-            if (reverse ? r.first > v.region.start : r.first + r.count < v.region.end)
-                parts.stream->restartStream (*v.ring, reverse ? r.first + stream::padFrames : r.first + r.count - stream::padFrames, reverse ? -1 : 1);
-            return;
-        }
-    }
-
     void endSlot (int s, std::int64_t t, VoiceEvent::Reason reason) noexcept
     {
         auto& v = slots[(size_t) s];
-        if (v.ring != nullptr && parts.stream != nullptr)
-            parts.stream->stopStream (*v.ring);
-
-        v.ring = nullptr;
-        v.view = {};
+        v.source.stop();
         v.state = SlotState::idle;
 
         for (int i = 0; i < numActive; ++i)
@@ -2135,7 +2079,7 @@ struct Engine::Impl
             }
 
             count += counting (v) ? 1 : 0;
-            out.zoneAndFrame.store (VoiceTelemetry::pack (v.zoneHandle, player::intOf (v.player->position())), std::memory_order_relaxed);
+            out.zoneAndFrame.store (VoiceTelemetry::pack (v.zoneHandle, player::intOf (v.source.position())), std::memory_order_relaxed);
             out.level.store (v.level, std::memory_order_relaxed);
         }
 

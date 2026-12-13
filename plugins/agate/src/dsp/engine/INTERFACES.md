@@ -10,7 +10,8 @@ only by agreement, reported with the change; private members and helpers are the
 | `player/PlayRegion.h` | `Pos` (32.32), `Tier`, `LoopMode`, `LoopSpec`, `PlayRegion` | header-only | any |
 | `player/Player.h` | `SamplePlayer` (one per voice), `PlayerFactory` (kernels of a host rate), `makePlayerFactory()` | player | factory: message; player: audio |
 | `stream/SampleData.h` | `SampleData`, `Region` (P = 400, planes E and O), `StreamRing` (layout and atomics), `SampleView`, `FrameRun` | header-only (the read protocol) | audio reads, loader writes |
-| `stream/Stream.h` | `StreamPort` (rings, start, restart, stop, offline wait), `SampleStore`, `planResidency()` | stream | as marked per call |
+| `stream/Stream.h` | `StreamPort` (rings and their memory, start, restart, stop, offline wait), `SampleStore`, `planResidency()` | stream | as marked per call |
+| `stream/VoiceSource.h` | `VoiceSource` (one per pool voice: its player and ring, the run-out restart, the underrun margin `framesNeeded` and the offline wait behind one verdict per tick) | header-only (stream) | audio; built on message |
 | `stream/Store.h` | `Store` (the `SampleStore`), `sharedStore()` (one per process while an instance lives) | stream | message |
 | `engine/Modulation.h` | sources, targets with ids, units, limits, rates; `InstrumentSources`, `NoteSources`, `TargetSums` | header-only | any |
 | `engine/Instrument.h` | `Instrument`, `Group`, `Zone`, `Rules`, `MatrixSlot`, settings, `Globals`, `Handle` | header-only; the instrument area adds message-thread helpers in `Instrument*.cpp` | message |
@@ -49,25 +50,26 @@ Headers are shared, so a contract header must compile after every edit. `AgateDs
   (`../../plugin/NOTES.md`, *Offline render*).
 - **Each tick** (audio, absolute 16-sample grid): the engine writes `InstrumentSources`, calls
   `InstrumentModulation::tick`, then per voice `VoiceProcessor::tick` (matrix Σm for every target),
-  computes pitch and gains, `SamplePlayer::beginTick (ratio)` (it publishes the ring's rate),
-  `VoiceProcessor::setGains`, `setLoop` when the loop moved, and the underrun check on `framesAhead()`.
+  computes pitch and gains, `VoiceSource::beginTick (ratio)` (the player publishes the ring's rate),
+  `VoiceProcessor::setGains`, `setLoop` when the loop moved, and `VoiceSource::ahead`: a fade when
+  the frames ahead no longer cover the margin.
 - **Render** (audio, segments inside one tick, split at events): `SamplePlayer::render` into the
   voice's scratch, then `VoiceProcessor::render` into its bus, `replace` for the bus's first voice
   in the segment (a −0.0 or denormal sample survives, Gate 1), else add. Buses no voice wrote are
   cleared; Volume and CC 7/11 apply after the voices.
 - **Note-on** at sample t: `VoiceFactory::evaluateNoteOn` per candidate group (Sample select and
-  start), zone selection, then per voice `StreamPort::startStream` if the sample streams (it takes
-  back a stopped ring no job is writing when none is free), `SamplePlayer::start`,
+  start), zone selection, then per voice `VoiceSource::open` (`StreamPort::startStream` if the
+  sample streams; it takes back a stopped ring no job is writing when none is free), `VoiceSource::start`,
   `VoiceProcessor::start`, `tick`, `setGains`, all at t (off the grid).
-- **Release, end:** `release()` on both; `restartStream` for play to end on a streaming zone;
-  `fadeOut` for kills, chokes and underruns; at the end `stopStream`, and a `NoteEnd` when it was
+- **Release, end:** `release()` on both (the source restarts the ring for play to end on a looped
+  streaming zone); `fadeOut` for kills, chokes and underruns; at the end `VoiceSource::stop`, and a `NoteEnd` when it was
   the note's last voice and its gate has closed (a note that started nothing ends at its note-off).
 
 ## Choices this contract makes
 
 Where the NOTES were open (each listed as provisional in the M1 report): the engine owns the
 snapshot release queue; the player publishes the ring's consumption rate and moves its trailing
-edge; the engine decides underrun fades from `framesAhead()`; `SampleView` is header-only; zones
+edge; the voice's `VoiceSource` decides underrun fades from `framesAhead()` and the engine applies them; `SampleView` is header-only; zones
 nest in their group (no `groupId` field); `Trigger` folds the note-context rule (`first`,
 `legato`) as the `.agate` spelling does; loop points are whole frames (importers round); a group
 carries `crossfadeSource` and `releaseVelocity`, which `../../formats/NOTES.md` does not spell yet.

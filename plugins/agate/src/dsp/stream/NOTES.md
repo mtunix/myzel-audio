@@ -367,9 +367,13 @@ area gives it `syncWithLoader` and the lifetime rule under *Rings*.
   Gate 6 requires to stay 0.
 - **Counters:** per instance, `std::atomic<uint32>` underruns and hard underruns, read by the status
   line (`PLAN.md`, *UI*) and `AgateMeasure`; reset when the user clicks them.
-- *(M1)* The engine applies the margin and the fade (`Engine.cpp`, `checkUnderrun`, on the
-  player's `framesAhead()`) and owns the counters (`Telemetry.h`); the stream area's tests drive the
-  same margin through a test voice that reads as the player does.
+- *(M1)* A voice's `VoiceSource` (`VoiceSource.h`, header-only) owns its player and ring: it
+  takes and stops the ring, restarts it for a play-to-end run-out, applies the margin
+  (`framesNeeded`) on the player's `framesAhead()` and the offline wait, and answers once per tick
+  whether there is enough ahead; the engine fades on its verdict and owns the counters
+  (`Telemetry.h`). The stream area's tests drive the same `VoiceSource` over a checking player that
+  reads as the player does (`tests/stream/StreamHarness.h`, `CheckingPlayer`, `TestVoice`), and its
+  own cases (`VoiceSourceTests.cpp`, `[source]`) cover the run-out restart, the verdict and the end.
 - **Offline render** (`isNonRealtime()`, `../../plugin/NOTES.md` (g)): a voice whose data are not
   there **waits** instead of fading: the block waits for the loader (a timed wait in steps of 1 ms,
   no limit), because the host is not waiting on a sound card. This is the one place the audio
@@ -430,7 +434,10 @@ Arithmetic on the layouts above, float32, both planes (**measured** as arithmeti
 Every figure is twice what a 1× store would take: the price of the 2× source, which the player's
 study chose for every tier (`../player/NOTES.md`, *The 2× source*). Rings exist only while
 something streams. The header's read-out (`23 / 64 · 412 MB`, `PLAN.md`, *UI*) sums regions, rings
-and Flex slots.
+and Flex slots. The engine's figure for the rings is the port's
+(`StreamPort::memoryBytes`, the pool's own allocation), so it holds for the 8 192-frame floor of slow
+files too (#59: the engine's own arithmetic had started at 1 frame and reported 4 096-frame rings
+below 6.8 kHz).
 
 ## The fault-injecting reader (Gate 6)
 
@@ -495,7 +502,8 @@ stand in. Whether GitHub's Ubuntu 24.04 runners carry Clang 20 is not verified.
 
 `AgateTests_stream`, Release, on this machine (24 hardware threads, shared with other sessions).
 The rows run on a real-time paced audio thread (256-sample blocks at 48 kHz) with voices that read
-as the player does and fade on the engine's margin (`tests/stream/StreamHarness.h`, `TestVoice`):
+as the player does and fade on the engine's margin (`tests/stream/StreamHarness.h`, `TestVoice`, on
+the real `VoiceSource` since #59):
 16-bit stereo 20 s files, eight of them, notes of 4 s on random keys, every frame a voice passes
 compared with the file (plane E exactly, one plane-O value per tick). Loader CPU is the process's
 CPU time minus the audio thread's; "busy" is the workers' time in jobs, the reader's sleeps

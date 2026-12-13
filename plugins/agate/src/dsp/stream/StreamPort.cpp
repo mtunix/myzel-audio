@@ -85,6 +85,8 @@ namespace
             return pool;
         }
 
+        std::int64_t memoryBytes (const RingPool& pool) const override { return pool.memoryBytes(); }
+
         bool allRingsFree (const RingPool& pool) const override { return pool.allFree(); }
 
         void syncWithLoader() override { loader->waitForRound(); }

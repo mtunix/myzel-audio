@@ -79,15 +79,6 @@ namespace
     }
 } // namespace
 
-std::int64_t ringPoolBytes (int numRings, double highestFileRate) noexcept
-{
-    std::int64_t frames = 1;
-    while ((double) frames < 0.6 * highestFileRate)
-        frames <<= 1;
-
-    return (std::int64_t) numRings * 2 * 2 * (frames + stream::ringGuardFrames) * (std::int64_t) sizeof (float);
-}
-
 std::unique_ptr<EngineSnapshot> buildEngineSnapshot (const Instrument& instrument, std::span<const ResolvedSample> samples,
                                                      const voice::VoiceFactory& voices, stream::StreamPort* stream)
 {
@@ -251,7 +242,7 @@ std::unique_ptr<EngineSnapshot> buildEngineSnapshot (const Instrument& instrumen
                 s->memoryBytes += data->residentBytes;
 
     if (s->rings != nullptr)
-        s->memoryBytes += ringPoolBytes (numRings, highestStreamingRate);
+        s->memoryBytes += stream->memoryBytes (*s->rings);
 
     return s;
 }

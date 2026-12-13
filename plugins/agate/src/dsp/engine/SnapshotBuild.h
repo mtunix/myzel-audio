@@ -19,7 +19,4 @@ namespace agate::engine
 std::unique_ptr<EngineSnapshot> buildEngineSnapshot (const Instrument&, std::span<const ResolvedSample>,
                                                      const voice::VoiceFactory&, stream::StreamPort*);
 
-/** The memory of a ring pool (../stream/NOTES.md, Rings, Memory): stereo, both planes, F + G floats each. */
-std::int64_t ringPoolBytes (int numRings, double highestFileRate) noexcept;
-
 } // namespace agate::engine

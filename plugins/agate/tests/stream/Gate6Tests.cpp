@@ -148,7 +148,6 @@ namespace
                                        p.ratio = std::exp2 (random.uniform (-config.semitones, config.semitones) / 12.0);
                                        p.reach = std::min (392, (int) std::ceil (16.0 * std::max (1.0, p.ratio)));
                                        p.lengthSamples = (int) (config.noteSeconds * 48000.0);
-                                       v = TestVoice();
                                        v.start (p, *rig.port, &pool);
                                        result.notes[numNotes] = { s, file, t, false, {} };
                                        current[(size_t) s] = (int) numNotes++;

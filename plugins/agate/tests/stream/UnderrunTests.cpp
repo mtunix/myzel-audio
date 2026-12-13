@@ -189,7 +189,6 @@ TEST_CASE ("Realtime: streaming voices start, read, keep, publish, fade and stop
                          const auto k = (block + (int) i) % 4;
                          auto p = paramsFor (*rig.files[(size_t) k], *data[(size_t) k], 0.75 + 0.1 * (double) (i % 8));
                          p.lengthSamples = 48000;
-                         v = TestVoice();
                          v.start (p, *rig.port, &pool);
                      }
                      for (int t = 0; t < run.blockSamples / TestVoice::tickSamples; ++t)

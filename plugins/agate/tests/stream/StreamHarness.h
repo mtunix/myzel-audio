@@ -5,6 +5,7 @@
 #include "dsp/stream/HalfBand.h"
 #include "dsp/stream/Loader.h"
 #include "dsp/stream/Store.h"
+#include "dsp/stream/VoiceSource.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -186,16 +187,131 @@ struct VoiceCounts
 };
 
 /**
-    One voice as the engine and player drive it, on the audio thread: per 16-sample tick it publishes
-    its rate and keeps padFrames behind (SampleView::keep), checks the engine's underrun margin
-    (need = ⌈1.25·r·(16 + fade)⌉ against the frames ahead of its kernel), and reads the whole window
-    its kernel would read, comparing every frame it passes, and one plane-O value, with the file.
-    A window that is not there is a hard underrun.
+    A player for the stream tests (the real one is the player area's): per tick it publishes its
+    rate and keeps padFrames behind (SampleView::keep), as ZonePlayer does; its framesAhead() is the
+    frames before a kernel of half-width `reach` would read outside the view; and its render moves
+    the position and compares every frame it passes, and one plane-O value, with the file. A window
+    that is not there sets starved().
+*/
+class CheckingPlayer final : public player::SamplePlayer
+{
+public:
+    struct Params
+    {
+        const TestFile* file = nullptr;
+        std::int64_t start = 0, end = 0;
+        int direction = 1;
+        double hostRate = 48000.0;
+        int reach = 64;
+    };
+
+    void configure (const Params& params) noexcept { p = params; }
+
+    void start (const player::StartParams& s) noexcept override
+    {
+        view = s.view;
+        ratio = s.ratio;
+        pos = (double) (p.direction > 0 ? p.start : p.end - 1);
+        hungry = false;
+        found = {};
+    }
+
+    void beginTick (double r) noexcept override
+    {
+        ratio = r;
+        if (auto* ring = view.streamRing())
+        {
+            const auto x = (std::int64_t) std::floor (pos);
+            ring->rate.store ((float) (ratio * p.hostRate), std::memory_order_relaxed);
+            view.keep (x - padFrames, x + padFrames + 1);
+        }
+    }
+
+    void setLoop (const player::LoopSpec&) noexcept override {}
+    void release() noexcept override {}
+
+    void render (float* const*, int numSamples) noexcept override
+    {
+        const auto from = pos;
+        pos += (double) p.direction * ratio * numSamples;
+        check (from, pos);
+    }
+
+    bool finished() const noexcept override { return p.direction > 0 ? pos >= (double) p.end : pos < (double) p.start; }
+    int channels() const noexcept override { return view.sample() != nullptr ? view.sample()->channels : 0; }
+    player::Pos position() const noexcept override { return (player::Pos) ((std::int64_t) std::floor (pos) * player::posOne); }
+
+    std::int64_t framesAhead() const noexcept override
+    {
+        const auto x = (std::int64_t) std::floor (pos);
+        if (p.direction > 0)
+        {
+            const auto end = x - p.reach + view.availableFrom (x - p.reach, 1);
+            return std::max<std::int64_t> (0, end - p.reach - 1 - x);
+        }
+
+        const auto first = x + p.reach + 1 - view.availableFrom (x + p.reach, -1);
+        return std::max<std::int64_t> (0, x - (first + p.reach));
+    }
+
+    bool starved() const noexcept override { return hungry; }
+
+    double where() const noexcept { return pos; }
+    StreamRing* streamRing() const noexcept { return view.streamRing(); }
+    void forget() noexcept { view = {}; }
+
+    VoiceCounts found;
+
+private:
+    void check (double from, double to) noexcept
+    {
+        if (hungry || view.sample() == nullptr)
+            return;
+
+        const auto a = (std::int64_t) std::floor (std::min (from, to));
+        const auto b = (std::int64_t) std::floor (std::max (from, to));
+        const auto lo = std::max (a, p.start) - p.reach;
+        const auto hi = std::min (b, p.end - 1) + p.reach + 1;
+
+        FrameRun run;
+        if (! view.findWindow (lo, hi, run))
+        {
+            hungry = true;
+            return;
+        }
+
+        const auto& ref = p.file->reference;
+        const auto channelCount = view.sample()->channels;
+        for (auto f = std::max (a, p.start); f <= std::min (b, p.end - 1); ++f)
+            for (int c = 0; c < channelCount; ++c)
+            {
+                ++found.framesChecked;
+                if (! juce::exactlyEqual (*run.evenAt (c, f), referenceEven (ref, c, f)))
+                    ++found.mismatches;
+            }
+
+        const auto o = std::clamp (b, p.start, p.end - 1);
+        ++found.oddChecked;
+        if (! juce::exactlyEqual (*run.oddAt (0, o), referenceOdd (ref, 0, o)))
+            ++found.mismatches;
+    }
+
+    Params p;
+    SampleView view;
+    double pos = 0.0, ratio = 1.0;
+    bool hungry = false;
+};
+
+/**
+    One voice as the engine drives it, on the audio thread, through the real VoiceSource over a
+    CheckingPlayer: per 16-sample tick the source's verdict on what is ahead (the engine's
+    underrun margin; offline, the wait), a 2 ms fade on an underrun, and a hard underrun when a
+    window the player reads is not there. Built off the audio thread; start() resets it.
 */
 class TestVoice
 {
 public:
-    static constexpr int tickSamples = 16;
+    static constexpr int tickSamples = player::tickSamples;
 
     struct Params
     {
@@ -211,24 +327,47 @@ public:
         bool offline = false;                   // waits for data instead of fading
     };
 
+    TestVoice()
+        : spare (std::make_unique<CheckingPlayer>()), checker (spare.get())
+    {
+    }
+
     bool active() const noexcept { return playing; }
-    const VoiceCounts& counts() const noexcept { return tally; }
     bool fading() const noexcept { return fadeLeft >= 0; }
-    double position() const noexcept { return pos; }
-    StreamRing* streamRing() const noexcept { return ring; }
+    double position() const noexcept { return checker->where(); }
+    StreamRing* streamRing() const noexcept { return playing ? checker->streamRing() : nullptr; }
+
+    VoiceCounts counts() const noexcept
+    {
+        auto c = tally;
+        c.mismatches += checker->found.mismatches;
+        c.framesChecked += checker->found.framesChecked;
+        c.oddChecked += checker->found.oddChecked;
+        return c;
+    }
 
     void setRatio (double r) noexcept { p.ratio = r; }
 
-    /** Audio thread. Streams when the data are not whole and a pool is given. */
+    /** Audio thread (no allocation). Streams when the data are not whole and a pool is given; the port stays the first start's. */
     void start (const Params& params, StreamPort& port, RingPool* pool) noexcept
     {
         p = params;
-        streamPort = &port;
-        pos = (double) (p.direction > 0 ? p.start : p.end - 1);
-        ring = (! p.data->wholeFile && pool != nullptr) ? port.startStream (*pool, *p.data, (std::int64_t) pos, p.direction) : nullptr;
-        if (! p.data->wholeFile && ring == nullptr)
+        if (spare != nullptr)
+            source = VoiceSource (std::move (spare), &port);
+
+        tally = {};
+        checker->found = {};
+        checker->configure ({ p.file, p.start, p.end, p.direction, p.hostRate, p.reach });
+        if (! source.open (*p.data, pool, p.direction > 0 ? p.start : p.end - 1, p.direction) && ! p.data->wholeFile)
             ++tally.noRing;
-        view = SampleView (p.data, ring);
+
+        player::StartParams s;
+        s.region.start = p.start;
+        s.region.end = p.end;
+        s.region.reverse = p.direction < 0;
+        s.ratio = p.ratio;
+        source.start (s);
+
         playing = true;
         fadeLeft = -1;
         played = 0;
@@ -240,37 +379,31 @@ public:
         if (! playing)
             return;
 
-        const auto x = (std::int64_t) std::floor (pos);
-        if (ring != nullptr)
-        {
-            ring->rate.store ((float) (p.ratio * p.hostRate), std::memory_order_relaxed);
-            view.keep (x - padFrames, x + padFrames + 1);
-        }
-
+        source.beginTick (p.ratio);
         if (fadeLeft < 0)
         {
-            const auto remaining = p.direction > 0 ? p.end - x : x - p.start + 1;
-            const auto need = std::min<std::int64_t> ((std::int64_t) std::ceil (1.25 * p.ratio * (double) (tickSamples + p.fadeSamples)), std::max<std::int64_t> (0, remaining));
-            if (ahead (x) < need)
+            const auto ahead = source.ahead (p.ratio, p.fadeSamples, p.offline);
+            if (ahead == VoiceSource::Ahead::waited)
+                ++tally.offlineWaits;
+            else if (ahead == VoiceSource::Ahead::fade)
             {
-                if (p.offline && streamPort->waitForData (view, x, p.direction, need))
-                    ++tally.offlineWaits;
-                else
-                {
-                    ++tally.underruns;
-                    fadeLeft = p.fadeSamples;
-                }
+                ++tally.underruns;
+                fadeLeft = p.fadeSamples;
             }
         }
 
-        const auto from = pos;
-        pos += (double) p.direction * p.ratio * tickSamples;
+        source.render (nullptr, tickSamples);
         played += tickSamples;
-        check (from, pos);
+        if (source.newlyStarved())
+        {
+            ++tally.hardUnderruns;
+            finish();
+            return;
+        }
 
         if (fadeLeft >= 0 && (fadeLeft -= tickSamples) <= 0)
             finish();
-        else if (p.direction > 0 ? pos >= (double) p.end : pos < (double) p.start)
+        else if (source.finished())
             finish();
         else if (p.lengthSamples > 0 && played >= p.lengthSamples)
             finish();
@@ -278,63 +411,16 @@ public:
 
     void finish() noexcept
     {
-        if (ring != nullptr)
-            streamPort->stopStream (*ring);
-        ring = nullptr;
-        view = {};
+        source.stop();
+        checker->forget();
         playing = false;
     }
 
 private:
-    /** Frames the position can advance before the kernel reads outside what the view holds (the player's framesAhead()). */
-    std::int64_t ahead (std::int64_t x) const noexcept
-    {
-        if (p.direction > 0)
-        {
-            const auto end = x - p.reach + view.availableFrom (x - p.reach, 1);
-            return std::max<std::int64_t> (0, end - p.reach - 1 - x);
-        }
-
-        const auto first = x + p.reach + 1 - view.availableFrom (x + p.reach, -1);
-        return std::max<std::int64_t> (0, x - (first + p.reach));
-    }
-
-    void check (double from, double to) noexcept
-    {
-        const auto a = (std::int64_t) std::floor (std::min (from, to));
-        const auto b = (std::int64_t) std::floor (std::max (from, to));
-        const auto lo = std::max (a, p.start) - p.reach;
-        const auto hi = std::min (b, p.end - 1) + p.reach + 1;
-
-        FrameRun run;
-        if (! view.findWindow (lo, hi, run))
-        {
-            ++tally.hardUnderruns;
-            finish();
-            return;
-        }
-
-        const auto& ref = p.file->reference;
-        const auto channels = p.data->channels;
-        for (auto f = std::max (a, p.start); f <= std::min (b, p.end - 1); ++f)
-            for (int c = 0; c < channels; ++c)
-            {
-                ++tally.framesChecked;
-                if (! juce::exactlyEqual (*run.evenAt (c, f), referenceEven (ref, c, f)))
-                    ++tally.mismatches;
-            }
-
-        const auto o = std::clamp (b, p.start, p.end - 1);
-        ++tally.oddChecked;
-        if (! juce::exactlyEqual (*run.oddAt (0, o), referenceOdd (ref, 0, o)))
-            ++tally.mismatches;
-    }
-
     Params p;
-    StreamPort* streamPort = nullptr;
-    StreamRing* ring = nullptr;
-    SampleView view;
-    double pos = 0.0;
+    std::unique_ptr<CheckingPlayer> spare;     // until the first start hands it to the source
+    CheckingPlayer* checker = nullptr;
+    VoiceSource source;
     bool playing = false;
     int fadeLeft = -1;
     int played = 0;

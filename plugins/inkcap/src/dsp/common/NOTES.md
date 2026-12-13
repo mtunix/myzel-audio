@@ -1,8 +1,8 @@
 # Seeds, the clock and the capture: src/dsp/common
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 Everything random in Inkcap comes from one 32-bit seed and the song position (PLAN.md, *Seeds
 and determinism*). This folder holds what every module shares: `SeedRng` and `SeedCode` (the

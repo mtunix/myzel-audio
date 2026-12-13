@@ -1,8 +1,8 @@
 # Crush
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 Module 3: saturation, the only part of the chain at 2x (`Oversampler2x`, polyphase IIR, minimum
 phase). **Status: voiced (M3)** by measurement (*Voicing*); nothing has been judged by ear yet.

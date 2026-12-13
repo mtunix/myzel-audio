@@ -1,8 +1,8 @@
 # Proportional: American discrete console EQ
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 A stepped, reciprocal console equaliser built around discrete op-amps, whose bandwidth narrows as
 the boost or cut rises (proportional Q), with a transformer-coupled output. Behaviour reference:

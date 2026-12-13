@@ -1,8 +1,8 @@
 # Vari-mu: Measured
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 The measurement records moved out of NOTES.md, verbatim and in their order there: what was measured,
 how, and the figures. NOTES.md holds the design and the implementation as built; read this for a

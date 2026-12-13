@@ -1,8 +1,8 @@
 # Console: British console channel EQ, two curve families
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 The measurement records are in `MEASURED.md` beside this file; each section moved there keeps a stub
 heading here.

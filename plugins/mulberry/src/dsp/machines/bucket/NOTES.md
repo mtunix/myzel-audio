@@ -1,8 +1,8 @@
 # Bucket: a bucket-brigade delay
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 A BBD chip with its input (anti-aliasing) and output (reconstruction) filters and an
 NE570-style compander. The chip is sampled at its own clock through the shared clocked domain

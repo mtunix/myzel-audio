@@ -1,8 +1,8 @@
 # Drive stage: a fitted circuit in front of the loop
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 Drive 0–10 into a simplified model of one of Umber's circuits, at constant loudness, before the
 TapPlan routing (PLAN.md, *Drive stage*; issue #25). The loop never sees Drive: the machines'

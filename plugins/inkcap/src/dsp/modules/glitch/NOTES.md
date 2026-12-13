@@ -1,8 +1,8 @@
 # Glitch
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 Module 1, first in the chain: the malfunction happens to the source, everything after it is the
 medium playing it back. **Status: voiced (M3).** Every type plays end to end; the Damage curve,

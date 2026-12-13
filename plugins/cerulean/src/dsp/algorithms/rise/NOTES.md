@@ -1,8 +1,8 @@
 # Rise
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 Volume swells into a slow, lush cathedral: notes fade in with no attack ("slow gear" into a big
 hall), and each new note blooms in on top of the previous note's tail, which keeps ringing.

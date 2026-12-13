@@ -1,8 +1,8 @@
 # Engine: instrument, voices, modulation, events
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 The specification of Agate's engine (`PLAN.md`, *Engine*, *Expression*, *Two depths*, *Gates* 1, 4,
 5, 7, 12): the data model handed to the audio thread, note-on and zone selection, the voice and its

@@ -1,8 +1,8 @@
 # Mastering: clean discrete parametric
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 A transformerless, all-discrete, fully parametric equaliser with continuous controls and symmetric
 boost and cut: the reference for transparency. Behaviour reference: the **GML Model 8200**

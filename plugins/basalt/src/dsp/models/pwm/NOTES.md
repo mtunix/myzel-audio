@@ -1,8 +1,8 @@
 # PWM: broadcast compressor-limiter (1.1, specification only)
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 A program compressor with a peak limiter riding on top, whose releases are rates (seconds per
 10 dB) and whose automatic releases follow the program: the compressor's the crest factor, the

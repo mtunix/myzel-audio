@@ -1,8 +1,8 @@
 # Reel: a studio tape deck
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 A deck at a fixed speed with a playback head that slides along the tape: Time moves the head (it
 glides, so a change bends in pitch) while the tape speed, and so the tone, stays put. Transport,

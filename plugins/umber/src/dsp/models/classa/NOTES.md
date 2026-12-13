@@ -1,8 +1,8 @@
 # Class A — single-ended discrete transistor console stage
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 A generic two-transistor class-A line/preamp stage of the British discrete-console school:
 a degenerated common-emitter voltage amplifier (Q1), DC-coupled to a class-A emitter

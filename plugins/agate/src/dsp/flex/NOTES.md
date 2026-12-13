@@ -1,8 +1,8 @@
 # Flex: time-stretch per voice
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 The time-stretch study for Agate's Flex (`PLAN.md`, *Flex*, *Performance budget*, *Gates* 8, *Open*
 2): three libraries measured on real and synthetic material, the choice, how a Flex voice is built

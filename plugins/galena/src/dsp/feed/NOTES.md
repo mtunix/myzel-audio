@@ -1,8 +1,8 @@
 # Feed: what the scope and the meters read
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 The editor (M2) draws the scope (input and kept waveform, the Ceiling line) and the meter strip
 (input, clip, output) from one lock-free feed the chain writes on the audio thread (and Learn reads

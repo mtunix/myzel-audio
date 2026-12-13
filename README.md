@@ -100,8 +100,9 @@ Nothing ships just because the AI says it works:
   [website's demos](https://mtunix.github.io/myzel-audio/#cerulean).
 
 The `NOTES.md` and `MEASURED.md` files beside the code are the agents' working records: research,
-design and measurements. They cite the plugins' plans (`PLAN.md`, *Settled N*), which are not
-in the repository.
+design and measurements. They cite each plugin's plan (`PLAN.md`, beside its README) and its
+decisions (*Settled N*, in `DECISIONS.md` where the plugin has one). The agents' instructions are
+in [CLAUDE.md](CLAUDE.md).
 
 ## Installing
 

@@ -1,8 +1,8 @@
 # Hall
 
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite
-> (`PLAN.md`, *Settled N*) is not in the repository.
+> not user documentation (that is each plugin's README and manual). The plan they cite is the
+> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 A big, smooth, gently modulated concert hall. The reference algorithm: the others are measured
 against the same gates (`tests/support/EngineGates.h`).

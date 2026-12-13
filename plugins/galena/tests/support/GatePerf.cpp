@@ -127,7 +127,7 @@ namespace
         auto r = kit::atMost ("perf", group, item, measured, limit, "% of a core", note);
         if (r.verdict == Verdict::fail && load > 2.0)
         {
-            r.verdict = Verdict::voided;
+            r.verdict = Verdict::notGated;
             r.note += kit::format ("; void: load average %.2f above 2", load);
         }
         return r;

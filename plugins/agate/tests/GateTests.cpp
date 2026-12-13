@@ -5,15 +5,16 @@
 
 #include "support/Measure.h"
 
+#include "common/testing/GateChecks.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdlib>
 
 #include <juce_events/juce_events.h>
 
-#include <functional>
-
 using namespace agate::measure;
+using myzel::testing::gates::checkRows;
 
 namespace
 {
@@ -26,32 +27,11 @@ namespace
         return o;
     }
 
-    /** Every failing row the filter keeps as a failed check of its own (the first 40), then the verdict. */
-    void check (const std::vector<Row>& rows, const std::function<bool (const Row&)>& keep = {})
-    {
-        REQUIRE_FALSE (rows.empty());
-        auto shown = 0;
-        auto ok = true;
-        for (const auto& r : rows)
-        {
-            if (keep && ! keep (r))
-                continue;
-            if (r.verdict == Verdict::fail)
-            {
-                ok = false;
-                if (shown++ < 40)
-                    FAIL_CHECK (describe (r));
-            }
-        }
-        CHECK (ok);
-    }
-
     void checkGate (std::vector<Row> (*gate) (const Options&), bool quick = true)
     {
         const juce::ScopedJuceInitialiser_GUI juce;
-        check (gate (ci (quick)));
+        checkRows (gate (ci (quick)));
     }
-
 }
 
 TEST_CASE ("Gates: identity, engine and processor, every tier, resident and streaming", "[gates][identity][paced]") { checkGate (identity); }
@@ -62,7 +42,7 @@ TEST_CASE ("Gates: clicks at every voice event", "[gates][clicks]") { checkGate 
 TEST_CASE ("Gates: loop seams, periodic material and the VSCO loops", "[gates][seams]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
-    check (seams (ci (true, Options::SeamSet::unmodulated)));
+    checkRows (seams (ci (true, Options::SeamSet::unmodulated)));
 }
 
 // The full grid still measures above 1 on some rows (#4; src/dsp/player/NOTES.md, M1 status, Gate 5);
@@ -70,7 +50,7 @@ TEST_CASE ("Gates: loop seams, periodic material and the VSCO loops", "[gates][s
 TEST_CASE ("Gates: loop seams, the crossfade under modulation", "[gates][seams]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
-    check (seams (ci (true, Options::SeamSet::modulated)));
+    checkRows (seams (ci (true, Options::SeamSet::modulated)));
 }
 
 TEST_CASE ("Gates: streaming, nominal, stalled and failing, paced in real time", "[gates][stream][paced]") { checkGate (streaming); }
@@ -90,8 +70,8 @@ TEST_CASE ("Gates: the full grids", "[.slow][gates-full]")
         checkGate (gate, false);
 
     const juce::ScopedJuceInitialiser_GUI juce;
-    check (seams (ci (false, Options::SeamSet::unmodulated)));
-    check (streaming (ci (false)));
+    checkRows (seams (ci (false, Options::SeamSet::unmodulated)));
+    checkRows (streaming (ci (false)));
 }
 
 TEST_CASE ("Gates: perf, cycles per voice and streaming from disk", "[.perf]")
@@ -101,5 +81,5 @@ TEST_CASE ("Gates: perf, cycles per voice and streaming from disk", "[.perf]")
     if (const auto* cpu = std::getenv ("AGATE_PERF_CPU"))
         o.cpu = std::atoi (cpu);
     const juce::ScopedJuceInitialiser_GUI juce;
-    check (perf (o));
+    checkRows (perf (o));
 }

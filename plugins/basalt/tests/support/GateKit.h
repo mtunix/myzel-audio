@@ -4,7 +4,6 @@
 
 #include "support/Gates.h"
 
-#include <functional>
 #include <limits>
 #include <string>
 #include <vector>
@@ -12,21 +11,14 @@
 namespace basalt::measure::kit
 {
 
-using Job = std::function<std::vector<Row>()>;
+using myzel::testing::gates::Job;
+using myzel::testing::gates::runJobs;
+using myzel::testing::gates::format;
+using myzel::testing::gates::gated;
+using myzel::testing::gates::reported;
+using myzel::testing::gates::percentile;
 
-/** Runs the jobs on `threads` threads and returns their rows in job order; a job that throws gives a failing row. */
-std::vector<Row> runJobs (const std::vector<Job>&, int threads);
-
-std::string format (const char* text, ...)
-#if defined(__GNUC__)
-    __attribute__ ((format (printf, 1, 2)))
-#endif
-    ;
-
-Row gated (const std::string& gate, const std::string& group, const std::string& item, double measured, double target,
-           double low, double high, const std::string& unit, const std::string& note = {});
-Row reported (const std::string& gate, const std::string& group, const std::string& item, double measured, double target,
-              const std::string& unit, const std::string& note = {});
+/** A row BasaltMeasure has no specification for yet. */
 Row unspecified (const std::string& gate, const std::string& group, const std::string& item, const std::string& note);
 
 /** The models v1 builds, in list order. */
@@ -43,9 +35,6 @@ bool distinctDetectors();
 
 /** The mean of x[from, to); NaN if the range is empty or holds a NaN. */
 double mean (const std::vector<double>& x, int from, int to);
-
-/** The p-th percentile (0 … 100) of a copy of v; NaN if empty. */
-double percentile (std::vector<double> v, double p);
 
 /** The Settings every curve and step starts from: Auto release off, Release 1 s, Knee 0, Range 40, Look-ahead 0. */
 Settings measurementBase (Model);

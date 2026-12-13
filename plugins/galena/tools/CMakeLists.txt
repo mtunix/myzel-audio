@@ -8,7 +8,7 @@ if(GALENA_MEASURE_SOURCES)
     file(GLOB GALENA_GATE_SOURCES CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/support/*.cpp)
     add_executable(GalenaMeasure ${GALENA_MEASURE_SOURCES} ${GALENA_GATE_SOURCES})
     target_include_directories(GalenaMeasure PRIVATE ${PROJECT_SOURCE_DIR}/tests)
-    target_link_libraries(GalenaMeasure PRIVATE GalenaShared)
+    target_link_libraries(GalenaMeasure PRIVATE GalenaShared MyzelGates)
     myzel_prebuilt_juce(GalenaMeasure test)
     target_compile_definitions(GalenaMeasure PRIVATE
         GALENA_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests")

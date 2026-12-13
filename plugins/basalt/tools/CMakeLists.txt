@@ -8,7 +8,7 @@ if(BASALT_MEASURE_SOURCES)
     file(GLOB BASALT_GATE_SOURCES CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/support/*.cpp)
     add_executable(BasaltMeasure ${BASALT_MEASURE_SOURCES} ${BASALT_GATE_SOURCES})
     target_include_directories(BasaltMeasure PRIVATE ${PROJECT_SOURCE_DIR}/tests)
-    target_link_libraries(BasaltMeasure PRIVATE BasaltShared)
+    target_link_libraries(BasaltMeasure PRIVATE BasaltShared MyzelGates)
     myzel_prebuilt_juce(BasaltMeasure test)
     target_compile_definitions(BasaltMeasure PRIVATE
         BASALT_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests")

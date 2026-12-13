@@ -8,7 +8,7 @@ if(AGATE_MEASURE_SOURCES)
     file(GLOB AGATE_GATE_SOURCES CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/support/*.cpp)
     add_executable(AgateMeasure ${AGATE_MEASURE_SOURCES} ${AGATE_GATE_SOURCES})
     target_include_directories(AgateMeasure PRIVATE ${PROJECT_SOURCE_DIR}/tests)
-    target_link_libraries(AgateMeasure PRIVATE AgateShared MyzelAllocations)
+    target_link_libraries(AgateMeasure PRIVATE AgateShared MyzelAllocations MyzelGates)
     myzel_prebuilt_juce(AgateMeasure test)
     target_compile_definitions(AgateMeasure PRIVATE
         AGATE_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests")

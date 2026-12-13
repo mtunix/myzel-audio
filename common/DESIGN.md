@@ -26,6 +26,7 @@ target that links it, so there too JUCE is linked once.
 | `MyzelUi` | `ui/`: theme, widgets, header, two-view editor, studio controls |
 | `MyzelWorkbenchAssets` | Inter and JetBrains Mono for the workbench (SIL OFL 1.1, `ui/workbench/assets/fonts/ATTRIBUTION.md`) |
 | `MyzelWorkbench` | `ui/workbench/`: the tools lane's kit (*Workbench*), on `MyzelUi`; linked by a workbench plugin's own CMake |
+| `MyzelGates` | `testing/Gates.cpp`: the measurement tools' gate-row kit (*Tests and tools*), JUCE-free; linked by each `<Name>Measure` and the test executable that runs its gates |
 | `MyzelStandalone` | `standalone/`: the Standalone app, linked into each `<Name>_Standalone` only |
 
 `cmake/MyzelPlugin.cmake` defines `myzel_add_plugin()`, which turns a `plugins/<name>/`
@@ -552,6 +553,20 @@ by bus set).
 `stop()` or destruction, and nests. Its `.cpp` replaces the global operator new and delete (the
 unaligned forms), so it is a CMake target of its own, `MyzelAllocations`, linked only by test
 executables and tools, each once. It is JUCE-free, for the JUCE-free suites too.
+
+`testing/Gates.h` is the gate-row kit of the measurement tools (Agate, Basalt, Galena): a gate
+returns `Row`s (gate, group, item, measured against target and bounds, unit, verdict, note), built
+with `gated`, `atMost`, `reported` or `notGated`. A gated row passes when low ≤ measured ≤ high: NaN
+fails, and an infinity compares as a number, so it passes against an open side (perfect rejection
+against a floor). `notGated` sets a row aside with its reason in the note ("not built: M2", "not
+specified: …", "void: load average 3.1 above 2"). `runJobs` runs a gate's jobs on worker threads in job
+order; `worstRow` finds the row closest to its bounds. `runMeasureTool` is a tool's `main()`: the
+plugin's `MeasureTool` names its gates, what `all` runs, its own options, the report's header line
+and any TSV columns of its own. The kit handles the gate names, `--tsv`, `--all-rows`, `--help`, the
+tables (a passing group collapses to its row closest to its bounds), the summary and the exit status.
+`testing/GateChecks.h` is its Catch side: `checkRows` fails each failing row (the first 40),
+and a held row ("group | item") warns instead, then warns again once it passes, so it leaves the list.
+The kit's own tests are in Galena's suite (`plugins/galena/tests/GateKitTests.cpp`, `[gatekit]`).
 
 The root `CMakeLists.txt` builds with `-ffp-contract=off` on Clang and GCC: Apple's arm64 Clang
 otherwise fuses `a * b + c`, which rounds differently from the Linux and Windows builds and breaks

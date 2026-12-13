@@ -18,7 +18,7 @@ file(GLOB AGATE_SUPPORT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/su
 
 add_executable(AgateTests ${AGATE_TEST_SOURCES} ${AGATE_SUPPORT_SOURCES})
 target_include_directories(AgateTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(AgateTests PRIVATE AgateShared MyzelAllocations Catch2::Catch2WithMain)
+target_link_libraries(AgateTests PRIVATE AgateShared MyzelAllocations MyzelGates Catch2::Catch2WithMain)
 myzel_prebuilt_juce(AgateTests test)
 target_compile_definitions(AgateTests PRIVATE
     AGATE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

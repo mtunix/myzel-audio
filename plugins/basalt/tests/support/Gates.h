@@ -6,6 +6,8 @@
 
 #include "support/Rig.h"
 
+#include "common/testing/Gates.h"
+
 #include <functional>
 #include <limits>
 #include <string>
@@ -14,38 +16,12 @@
 namespace basalt::measure
 {
 
-enum class Verdict
-{
-    pass,
-    fail,
-    reported,       // measured and shown, not gated
-    notSpecified    // BasaltMeasure has no specification for this case yet
-};
-
-const char* verdictName (Verdict);
-
-struct Row
-{
-    std::string gate;   // identity, static, ballistics, clicks, stereo, distortion, perf, corpus, selftest
-    std::string group;  // rows of a group collapse into one line of the readable table while they all pass
-    std::string item;
-    double measured = std::numeric_limits<double>::quiet_NaN();
-    double target = std::numeric_limits<double>::quiet_NaN();
-    double low = -std::numeric_limits<double>::infinity();     // a gated row passes if low <= measured <= high
-    double high = std::numeric_limits<double>::infinity();
-    std::string unit;
-    Verdict verdict = Verdict::reported;
-    std::string note;
-};
-
-/** True when no gated row failed. */
-bool passed (const std::vector<Row>&);
-
-/** The bounds as text: "[-0.25, 0.25]", "<= -60", ">= 0.75", "= 0". */
-std::string boundsText (const Row&);
-
-/** One line: gate, group, item, measured against target and bounds, verdict, note. */
-std::string describe (const Row&);
+using myzel::testing::gates::Verdict;
+using myzel::testing::gates::Row;
+using myzel::testing::gates::verdictName;
+using myzel::testing::gates::passed;
+using myzel::testing::gates::boundsText;
+using myzel::testing::gates::describe;
 
 //==============================================================================
 enum class Signal

@@ -5,13 +5,15 @@
 
 #include "support/Measure.h"
 
+#include "common/testing/GateChecks.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <juce_events/juce_events.h>
 
-
 using namespace galena;
 using namespace galena::measure;
+using myzel::testing::gates::checkRows;
 
 namespace
 {
@@ -23,21 +25,10 @@ namespace
         return o;
     }
 
-    /** Every failing row as a failed check of its own (the first 40), then the verdict. */
-    void check (const std::vector<Row>& rows)
-    {
-        REQUIRE_FALSE (rows.empty());
-        auto shown = 0;
-        for (const auto& r : rows)
-            if (r.verdict == Verdict::fail && shown++ < 40)
-                FAIL_CHECK (describe (r));
-        CHECK (passed (rows));
-    }
-
     void checkGate (std::vector<Row> (*gate) (const Options&))
     {
         const juce::ScopedJuceInitialiser_GUI juce;
-        check (gate (ci()));
+        checkRows (gate (ci()));
     }
 }
 
@@ -53,5 +44,5 @@ TEST_CASE ("Gates: latency reported, tabled and measured alike", "[gates][latenc
 TEST_CASE ("GalenaMeasure: every measurement reads its known answer", "[measure]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
-    check (selfTest (ci()));
+    checkRows (selfTest (ci()));
 }

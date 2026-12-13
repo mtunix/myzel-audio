@@ -11,15 +11,12 @@
 
 #include <algorithm>
 #include <array>
-#include <atomic>
 #include <cctype>
 #include <cmath>
-#include <cstdarg>
 #include <cstdint>
 #include <cstring>
 #include <stdexcept>
 #include <memory>
-#include <thread>
 
 namespace basalt::measure
 {
@@ -27,77 +24,9 @@ namespace basalt::measure
 //==============================================================================
 namespace kit
 {
-    std::vector<Row> runJobs (const std::vector<Job>& jobs, int threads)
-    {
-        std::vector<std::vector<Row>> results (jobs.size());
-        std::atomic<size_t> next { 0 };
-        const auto work = [&]
-        {
-            for (auto i = next++; i < jobs.size(); i = next++)
-            {
-                try
-                {
-                    results[i] = jobs[i]();
-                }
-                catch (const std::exception& e)
-                {
-                    results[i] = { gated ("error", "error", e.what(), std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0, 0.0, "") };
-                }
-            }
-        };
-
-        std::vector<std::thread> pool;
-        for (int t = 1; t < std::min<int> (threads, (int) jobs.size()); ++t)
-            pool.emplace_back (work);
-        work();
-        for (auto& t : pool)
-            t.join();
-
-        std::vector<Row> rows;
-        for (auto& r : results)
-            rows.insert (rows.end(), std::make_move_iterator (r.begin()), std::make_move_iterator (r.end()));
-        return rows;
-    }
-
-    std::string format (const char* text, ...)
-    {
-        char buffer[1024];
-        va_list args;
-        va_start (args, text);
-        std::vsnprintf (buffer, sizeof (buffer), text, args);
-        va_end (args);
-        return buffer;
-    }
-
-    Row gated (const std::string& gate, const std::string& group, const std::string& item, double measured, double target,
-               double low, double high, const std::string& unit, const std::string& note)
-    {
-        Row r { gate, group, item, measured, target, low, high, unit, Verdict::fail, note };
-        if (std::isfinite (measured) && measured >= low && measured <= high)
-            r.verdict = Verdict::pass;
-        return r;
-    }
-
-    Row reported (const std::string& gate, const std::string& group, const std::string& item, double measured, double target,
-                  const std::string& unit, const std::string& note)
-    {
-        Row r;
-        r.gate = gate;
-        r.group = group;
-        r.item = item;
-        r.measured = measured;
-        r.target = target;
-        r.unit = unit;
-        r.note = note;
-        r.verdict = Verdict::reported;
-        return r;
-    }
-
     Row unspecified (const std::string& gate, const std::string& group, const std::string& item, const std::string& note)
     {
-        auto r = reported (gate, group, item, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), "", note);
-        r.verdict = Verdict::notSpecified;
-        return r;
+        return myzel::testing::gates::notGated (gate, group, item, "not specified: " + note);
     }
 
     bool distinctEngines (Model a, Model b)
@@ -128,16 +57,6 @@ namespace kit
         return sum / (to - from);
     }
 
-    double percentile (std::vector<double> v, double p)
-    {
-        if (v.empty())
-            return std::numeric_limits<double>::quiet_NaN();
-        std::sort (v.begin(), v.end());
-        const auto at = std::clamp (p / 100.0, 0.0, 1.0) * (double) (v.size() - 1);
-        const auto i = (size_t) at;
-        return i + 1 < v.size() ? v[i] + (at - (double) i) * (v[i + 1] - v[i]) : v[i];
-    }
-
     Settings measurementBase (Model m)
     {
         Settings s;
@@ -152,46 +71,6 @@ namespace kit
 }
 
 using namespace kit;
-
-const char* verdictName (Verdict v)
-{
-    switch (v)
-    {
-        case Verdict::pass: return "pass";
-        case Verdict::fail: return "FAIL";
-        case Verdict::reported: return "reported";
-        case Verdict::notSpecified: return "not specified";
-    }
-    return "";
-}
-
-bool passed (const std::vector<Row>& rows)
-{
-    return std::none_of (rows.begin(), rows.end(), [] (const Row& r) { return r.verdict == Verdict::fail; });
-}
-
-std::string boundsText (const Row& r)
-{
-    const auto lowSet = std::isfinite (r.low), highSet = std::isfinite (r.high);
-    if (r.verdict == Verdict::reported || r.verdict == Verdict::notSpecified || (! lowSet && ! highSet))
-        return "";
-    if (lowSet && highSet)
-        return myzel::dsp::isExactly (r.low, r.high) ? format ("= %.6g", r.low) : format ("[%.6g, %.6g]", r.low, r.high);
-    return lowSet ? format (">= %.6g", r.low) : format ("<= %.6g", r.high);
-}
-
-std::string describe (const Row& r)
-{
-    auto text = format ("%s | %s | %s: %.6g %s", r.gate.c_str(), r.group.c_str(), r.item.c_str(), r.measured, r.unit.c_str());
-    if (std::isfinite (r.target))
-        text += format (" (target %.6g)", r.target);
-    if (const auto b = boundsText (r); ! b.empty())
-        text += " " + b;
-    text += std::string (" ") + verdictName (r.verdict);
-    if (! r.note.empty())
-        text += "; " + r.note;
-    return text;
-}
 
 //==============================================================================
 double crossingSeconds (const std::vector<double>& r, int n0, double target, bool rising, double rate)

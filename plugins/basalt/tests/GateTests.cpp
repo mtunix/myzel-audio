@@ -5,17 +5,18 @@
 
 #include "support/Gates.h"
 
+#include "common/testing/GateChecks.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <juce_events/juce_events.h>
 
-#include <algorithm>
 #include <cstdio>
-#include <string>
-#include <string_view>
 
 using namespace basalt;
 using namespace basalt::measure;
+using myzel::testing::gates::checkRows;
+using myzel::testing::gates::Held;
 
 namespace
 {
@@ -29,48 +30,11 @@ namespace
         return o;
     }
 
-    /** Every failing row as a failed check of its own (the first 40), then the verdict. */
-    void check (const std::vector<Row>& rows)
-    {
-        REQUIRE_FALSE (rows.empty());
-        auto shown = 0;
-        for (const auto& r : rows)
-            if (r.verdict == Verdict::fail && shown++ < 40)
-                FAIL_CHECK (describe (r));
-        CHECK (passed (rows));
-    }
-
-    void checkGate (std::vector<Row> (*gate) (const Options&), Model model)
+    /** A gate's rows; held rows (GateChecks.h) warn instead of failing. */
+    void checkGate (std::vector<Row> (*gate) (const Options&), Model model, Held held = {})
     {
         const juce::ScopedJuceInitialiser_GUI juce;
-        check (gate (ci (model)));
-    }
-
-    /** "group | item" of a row that may still fail. */
-    using Known = std::initializer_list<std::string_view>;
-
-    /** The gate with its known failing rows held: those are shown as warnings, any other failing row fails. */
-    void checkHeld (std::vector<Row> (*gate) (const Options&), Model model, Known known)
-    {
-        const juce::ScopedJuceInitialiser_GUI juce;
-        const auto rows = gate (ci (model));
-        REQUIRE_FALSE (rows.empty());
-        for (const auto& r : rows)
-        {
-            const auto label = r.group + " | " + r.item;
-            const auto isKnown = std::find (known.begin(), known.end(), label) != known.end();
-            if (r.verdict == Verdict::fail)
-            {
-                if (isKnown)
-                    WARN ("known: " << describe (r));
-                else
-                    FAIL_CHECK (describe (r));
-            }
-            else if (isKnown)
-            {
-                WARN ("passes now, drop it from the known rows: " << label);
-            }
-        }
+        checkRows (gate (ci (model)), held);
     }
 }
 
@@ -79,7 +43,7 @@ TEST_CASE ("Gates: identity, every model, Normal and Live, every stereo mode, lo
     const juce::ScopedJuceInitialiser_GUI juce;
     auto o = ci();
     o.model.reset();
-    check (identity (o));
+    checkRows (identity (o));
 }
 
 // Each model's static curve on the reduced grid, with its own rows (coupling, rising ratio, Upward's shape, pink noise).
@@ -104,7 +68,7 @@ TEST_CASE ("Gates: ballistics, Upward, lift and Auto", "[gates][ballistics][upwa
 TEST_CASE ("Gates: clicks, Clean", "[gates][clicks][clean]") { checkGate (clicks, Model::clean); }
 TEST_CASE ("Gates: clicks, VCA, both detectors", "[gates][clicks][vca]")
 {
-    checkHeld (clicks, Model::vca, { "vca rms, Normal, Attack 0.02 ms | Key Internal <-> External",
+    checkGate (clicks, Model::vca, { "vca rms, Normal, Attack 0.02 ms | Key Internal <-> External",
                                      "vca rms, Live, Attack 0.02 ms | Key Internal <-> External",
                                      "vca rms, Normal, Attack 10 ms | Key HPF Off <-> 2 kHz (1 kHz key)",
                                      "vca rms, Live, Attack 10 ms | Key HPF Off <-> 2 kHz (1 kHz key)",
@@ -118,12 +82,12 @@ TEST_CASE ("Gates: clicks, VCA, both detectors", "[gates][clicks][vca]")
 TEST_CASE ("Gates: clicks, FET", "[gates][clicks][fet]") { checkGate (clicks, Model::fet); }
 TEST_CASE ("Gates: clicks, Opto", "[gates][clicks][opto]")
 {
-    checkHeld (clicks, Model::opto, { "opto, Normal, Attack 10 ms | Key Bell Gain -18 <-> +18 dB (1 kHz key)",
+    checkGate (clicks, Model::opto, { "opto, Normal, Attack 10 ms | Key Bell Gain -18 <-> +18 dB (1 kHz key)",
                                       "opto, Live, Attack 10 ms | Key Bell Gain -18 <-> +18 dB (1 kHz key)" });
 }
 TEST_CASE ("Gates: clicks, Vari-mu", "[gates][clicks][varimu]")
 {
-    checkHeld (clicks, Model::variMu, { "vari-mu, Normal, Attack 10 ms | Key Bell Gain -18 <-> +18 dB (1 kHz key)",
+    checkGate (clicks, Model::variMu, { "vari-mu, Normal, Attack 10 ms | Key Bell Gain -18 <-> +18 dB (1 kHz key)",
                                         "vari-mu, Live, Attack 10 ms | Key Bell Gain -18 <-> +18 dB (1 kHz key)" });
 }
 TEST_CASE ("Gates: clicks, Upward, with Floor", "[gates][clicks][upward]") { checkGate (clicks, Model::upward); }
@@ -146,7 +110,7 @@ TEST_CASE ("Gates: distortion, Upward (reported)", "[gates][distortion][upward]"
 TEST_CASE ("BasaltMeasure: every measurement reads its known answer", "[measure]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
-    check (selfTest (ci()));
+    checkRows (selfTest (ci()));
 }
 
 TEST_CASE ("Gates: perf, every model and stereo mode at 48 kHz (report)", "[.perf]")
@@ -159,7 +123,7 @@ TEST_CASE ("Gates: perf, every model and stereo mode at 48 kHz (report)", "[.per
     const auto rows = perf (o);
     for (const auto& r : rows)
         std::printf ("%s\n", describe (r).c_str());
-    check (rows);
+    checkRows (rows);
 }
 
 TEST_CASE ("Gates: corpus, every committed excerpt through Clean (report)", "[.corpus]")
@@ -168,5 +132,5 @@ TEST_CASE ("Gates: corpus, every committed excerpt through Clean (report)", "[.c
     const auto rows = corpus (ci());
     for (const auto& r : rows)
         std::printf ("%s\n", describe (r).c_str());
-    check (rows);
+    checkRows (rows);
 }

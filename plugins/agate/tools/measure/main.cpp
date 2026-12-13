@@ -17,13 +17,11 @@
 #include <juce_events/juce_events.h>
 
 #include <algorithm>
-#include <chrono>
-#include <cmath>
-#include <cstdio>
-#include <cstring>
-#include <map>
+#include <cstdlib>
+#include <functional>
 
 using namespace agate::measure;
+using myzel::testing::gates::UsageError;
 
 namespace
 {
@@ -70,10 +68,8 @@ Options
   --all-rows         print every row; by default a group whose rows all pass is one line
   --help
 
-Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error.
+Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error or a gate that throws.
 )";
-
-    const std::vector<std::string> gateNames { "identity", "aliasing", "passband", "clicks", "seams", "stream", "determinism", "perf", "selftest", "golden" };
 
     std::vector<Row> run (const std::string& gate, const Options& o)
     {
@@ -98,148 +94,9 @@ Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error
         return selfTest (o);
     }
 
-    std::string number (double v)
+    bool option (Options& o, const std::string& a, const std::function<std::string()>& value)
     {
-        if (std::isnan (v))
-            return "n/a";
-        if (std::isinf (v))
-            return v > 0 ? "inf" : "-inf";
-        char text[32];
-        std::snprintf (text, sizeof (text), std::abs (v) >= 1.0e6 || (! juce::exactlyEqual (v, 0.0) && std::abs (v) < 1.0e-3) ? "%.3g" : "%.4f", v);
-        auto s = std::string (text);
-        if (s.find ('.') != std::string::npos && s.find ('e') == std::string::npos)
-        {
-            while (s.back() == '0')
-                s.pop_back();
-            if (s.back() == '.')
-                s.pop_back();
-        }
-        return s;
-    }
-
-    /** How far a gated row is from failing, in units of its own tolerance (smaller is closer). */
-    double margin (const Row& r)
-    {
-        if (r.verdict != Verdict::pass)
-            return -1.0;
-        const auto width = std::isfinite (r.low) && std::isfinite (r.high) && r.high > r.low ? 0.5 * (r.high - r.low) : 1.0;
-        return std::min (r.measured - r.low, r.high - r.measured) / width;
-    }
-
-    std::string clean (std::string s)
-    {
-        for (auto& c : s)
-            if (c == '\t' || c == '\n' || c == '|')
-                c = c == '|' ? '/' : ' ';
-        return s;
-    }
-
-    void printTable (const std::string& gate, const std::vector<Row>& rows, bool allRows)
-    {
-        std::printf ("\n## %s\n\n| Group | Item | Measured | Target | Bounds | Verdict | Note |\n|---|---|---|---|---|---|---|\n", gate.c_str());
-        std::vector<std::string> order;
-        std::map<std::string, std::vector<const Row*>> groups;
-        for (const auto& r : rows)
-        {
-            if (! groups.contains (r.group))
-                order.push_back (r.group);
-            groups[r.group].push_back (&r);
-        }
-
-        const auto line = [] (const Row& r)
-        {
-            std::printf ("| %s | %s | %s %s | %s | %s | %s | %s |\n", clean (r.group).c_str(), clean (r.item).c_str(), number (r.measured).c_str(),
-                         r.unit.c_str(), number (r.target).c_str(), boundsText (r).c_str(), r.verdict == Verdict::fail ? "**FAIL**" : verdictName (r.verdict),
-                         clean (r.note).c_str());
-        };
-
-        for (const auto& g : order)
-        {
-            const auto& members = groups[g];
-            const auto failing = std::count_if (members.begin(), members.end(), [] (const Row* r) { return r->verdict == Verdict::fail; });
-            const auto gatedRows = std::count_if (members.begin(), members.end(), [] (const Row* r) { return r->verdict == Verdict::pass || r->verdict == Verdict::fail; });
-            if (allRows || members.size() == 1 || gatedRows < (long) members.size())
-            {
-                for (const auto* r : members)
-                    line (*r);
-                continue;
-            }
-            if (failing == 0)
-            {
-                const auto* closest = *std::min_element (members.begin(), members.end(), [] (const Row* a, const Row* b) { return margin (*a) < margin (*b); });
-                std::printf ("| %s | all %zu pass; closest to its bounds: %s | %s %s | %s | %s | pass | %s |\n", clean (g).c_str(), members.size(),
-                             clean (closest->item).c_str(), number (closest->measured).c_str(), closest->unit.c_str(), number (closest->target).c_str(),
-                             boundsText (*closest).c_str(), clean (closest->note).c_str());
-                continue;
-            }
-            std::printf ("| %s | %ld of %zu fail: | | | | | |\n", clean (g).c_str(), (long) failing, members.size());
-            auto shown = 0;
-            for (const auto* r : members)
-                if (r->verdict == Verdict::fail && shown++ < 25)
-                    line (*r);
-            if (shown > 25)
-                std::printf ("| %s | ... %d more failing rows (--all-rows or --tsv) | | | | | |\n", clean (g).c_str(), shown - 25);
-        }
-    }
-
-    void writeTsv (const std::string& path, const std::vector<std::pair<std::string, std::vector<Row>>>& results)
-    {
-        FILE* f = path == "-" ? stdout : std::fopen (path.c_str(), "w");
-        if (f == nullptr)
-        {
-            std::fprintf (stderr, "cannot write %s\n", path.c_str());
-            return;
-        }
-        std::fprintf (f, "gate\tgroup\titem\tmeasured\ttarget\tlow\thigh\tunit\tverdict\tnote\n");
-        for (const auto& [gate, rows] : results)
-            for (const auto& r : rows)
-                std::fprintf (f, "%s\t%s\t%s\t%.9g\t%.9g\t%.9g\t%.9g\t%s\t%s\t%s\n", gate.c_str(), clean (r.group).c_str(), clean (r.item).c_str(), r.measured,
-                              r.target, r.low, r.high, r.unit.c_str(), verdictName (r.verdict), clean (r.note).c_str());
-        if (f != stdout)
-            std::fclose (f);
-    }
-
-    int usageError (const std::string& message)
-    {
-        std::fprintf (stderr, "%s\n\n%s", message.c_str(), usage);
-        return 2;
-    }
-}
-
-int main (int argc, char** argv)
-{
-    // The processor's parameters and the instrument host expect JUCE's message manager; this thread is its message thread.
-    const juce::ScopedJuceInitialiser_GUI juce;
-
-    Options o;
-    std::vector<std::string> gates;
-    std::string tsv;
-    auto allRows = false;
-
-    for (int i = 1; i < argc; ++i)
-    {
-        const std::string a = argv[i];
-        auto missing = false;
-        const auto value = [&] () -> std::string
-        {
-            if (i + 1 >= argc || std::strncmp (argv[i + 1], "--", 2) == 0)
-            {
-                missing = true;
-                return {};
-            }
-            return argv[++i];
-        };
-
-        if (a == "--help" || a == "-h")
-        {
-            std::fputs (usage, stdout);
-            return 0;
-        }
-        if (a == "all")
-            gates.insert (gates.end(), { "identity", "aliasing", "passband", "clicks", "seams", "determinism" });
-        else if (std::find (gateNames.begin(), gateNames.end(), a) != gateNames.end())
-            gates.push_back (a);
-        else if (a == "--quick")
+        if (a == "--quick")
             o.quick = true;
         else if (a == "--jobs")
             o.jobs = std::max (1, std::atoi (value().c_str()));
@@ -247,7 +104,7 @@ int main (int argc, char** argv)
         {
             const auto rate = std::atof (value().c_str());
             if (rate < 8000.0 || rate > 384000.0)
-                return usageError ("rate out of range");
+                throw UsageError { "rate out of range" };
             o.hostRates.push_back (rate);
         }
         else if (a == "--corpus")
@@ -270,43 +127,25 @@ int main (int argc, char** argv)
             o.stallMs = std::max (0.0, std::atof (value().c_str()));
         else if (a == "--dump")
             o.dumpDir = value();
-        else if (a == "--tsv")
-            tsv = value();
-        else if (a == "--all-rows")
-            allRows = true;
         else
-            return usageError ("unknown argument " + a);
-
-        if (missing)
-            return usageError ("missing value for " + a);
+            return false;
+        return true;
     }
-    if (gates.empty())
-        return usageError ("no gate given");
+}
 
-    std::printf ("# AgateMeasure\n\n%s, %d jobs, load average %.2f\n", o.quick ? "quick grids" : "full grids", o.jobs, kit::loadAverage());
+int main (int argc, char** argv)
+{
+    // The processor's parameters and the instrument host expect JUCE's message manager; this thread is its message thread.
+    const juce::ScopedJuceInitialiser_GUI juce;
 
-    std::vector<std::pair<std::string, std::vector<Row>>> results;
-    auto ok = true;
-    for (const auto& gate : gates)
-    {
-        const auto t0 = std::chrono::steady_clock::now();
-        auto rows = run (gate, o);
-        const auto seconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
-        printTable (gate, rows, allRows);
-
-        std::map<Verdict, int> counts;
-        for (const auto& r : rows)
-            ++counts[r.verdict];
-        std::printf ("\n%s: %d pass, %d fail, %d reported, %d not built (%.1f s)\n", gate.c_str(), counts[Verdict::pass], counts[Verdict::fail],
-                     counts[Verdict::reported], counts[Verdict::notBuilt], seconds);
-        std::fflush (stdout);
-        ok = ok && passed (rows);
-        results.emplace_back (gate, std::move (rows));
-    }
-
-    if (! tsv.empty())
-        writeTsv (tsv, results);
-
-    std::printf ("\n%s\n", ok ? "Every gated row passes." : "Some gated rows FAIL.");
-    return ok ? 0 : 1;
+    Options o;
+    myzel::testing::gates::MeasureTool tool;
+    tool.name = "AgateMeasure";
+    tool.usage = usage;
+    tool.gates = { "identity", "aliasing", "passband", "clicks", "seams", "stream", "determinism", "perf", "selftest", "golden" };
+    tool.all = { "identity", "aliasing", "passband", "clicks", "seams", "determinism" };
+    tool.run = [&] (const std::string& gate) { return run (gate, o); };
+    tool.option = [&] (const std::string& a, const std::function<std::string()>& value) { return option (o, a, value); };
+    tool.header = [&] { return kit::format ("%s, %d jobs, load average %.2f", o.quick ? "quick grids" : "full grids", o.jobs, kit::loadAverage()); };
+    return myzel::testing::gates::runMeasureTool (tool, argc, argv);
 }

@@ -5,32 +5,22 @@
 #include "support/Measure.h"
 
 #include <cmath>
-#include <functional>
 #include <string>
 #include <vector>
 
 namespace agate::measure::kit
 {
 
-using Job = std::function<std::vector<Row>()>;
+using myzel::testing::gates::Job;
+using myzel::testing::gates::runJobs;
+using myzel::testing::gates::format;
+using myzel::testing::gates::gated;
+using myzel::testing::gates::reported;
+using myzel::testing::gates::percentile;
+using myzel::testing::gates::loadAverage;
 
-/** Runs the jobs on `threads` threads and returns their rows in job order; a job that throws gives a failing row. */
-std::vector<Row> runJobs (const std::vector<Job>&, int threads);
-
-std::string format (const char* text, ...)
-#if defined(__GNUC__)
-    __attribute__ ((format (printf, 1, 2)))
-#endif
-    ;
-
-Row gated (const std::string& gate, const std::string& group, const std::string& item, double measured, double target, double low, double high,
-           const std::string& unit, const std::string& note = {});
-Row reported (const std::string& gate, const std::string& group, const std::string& item, double measured, const std::string& unit,
-              const std::string& note = {});
+/** A row whose subject is not in this build yet (a later milestone). */
 Row notBuilt (const std::string& gate, const std::string& group, const std::string& item, const std::string& note);
-
-/** The p-th percentile (0 … 100) of a copy of v, linear between ranks (numpy's default); NaN if empty. */
-double percentile (std::vector<double> v, double p);
 
 inline double toDb (double amplitude) { return 20.0 * std::log10 (std::abs (amplitude) + 1.0e-300); }
 
@@ -42,9 +32,6 @@ std::string goldenDir (const Options&);
 
 /** "44.1k", "48k", "96k". */
 std::string rateName (double rate);
-
-/** The 1-minute load average, NaN where unknown. */
-double loadAverage();
 
 /**
     User-space core cycles of the calling thread (perf_event_open where Linux grants it), else

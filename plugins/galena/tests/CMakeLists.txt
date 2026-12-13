@@ -9,7 +9,7 @@ file(GLOB GALENA_SUPPORT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/s
 
 add_executable(GalenaTests ${GALENA_TEST_SOURCES} ${GALENA_SUPPORT_SOURCES})
 target_include_directories(GalenaTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(GalenaTests PRIVATE GalenaShared MyzelAllocations Catch2::Catch2WithMain)
+target_link_libraries(GalenaTests PRIVATE GalenaShared MyzelAllocations MyzelGates Catch2::Catch2WithMain)
 myzel_prebuilt_juce(GalenaTests test)
 target_compile_definitions(GalenaTests PRIVATE
     GALENA_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

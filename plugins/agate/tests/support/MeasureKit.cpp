@@ -2,13 +2,7 @@
 
 #include <juce_core/juce_core.h>
 
-#include <algorithm>
-#include <atomic>
 #include <chrono>
-#include <cstdarg>
-#include <cstdio>
-#include <stdexcept>
-#include <thread>
 
 #if defined(__linux__)
  #include <linux/perf_event.h>
@@ -21,132 +15,12 @@
  #include <ctime>
 #endif
 
-namespace agate::measure
+namespace agate::measure::kit
 {
-
-const char* verdictName (Verdict v)
-{
-    switch (v)
-    {
-        case Verdict::pass: return "pass";
-        case Verdict::fail: return "FAIL";
-        case Verdict::reported: return "reported";
-        case Verdict::notBuilt: return "not built";
-    }
-    return "?";
-}
-
-bool passed (const std::vector<Row>& rows)
-{
-    return std::none_of (rows.begin(), rows.end(), [] (const Row& r) { return r.verdict == Verdict::fail; });
-}
-
-std::string boundsText (const Row& r)
-{
-    const auto lowSet = std::isfinite (r.low), highSet = std::isfinite (r.high);
-    if (r.verdict == Verdict::reported || r.verdict == Verdict::notBuilt || (! lowSet && ! highSet))
-        return "";
-    if (lowSet && highSet)
-        return juce::exactlyEqual (r.low, r.high) ? kit::format ("= %.6g", r.low) : kit::format ("[%.6g, %.6g]", r.low, r.high);
-    return lowSet ? kit::format (">= %.6g", r.low) : kit::format ("<= %.6g", r.high);
-}
-
-std::string describe (const Row& r)
-{
-    auto text = kit::format ("%s | %s | %s: %.6g %s", r.gate.c_str(), r.group.c_str(), r.item.c_str(), r.measured, r.unit.c_str());
-    if (std::isfinite (r.target))
-        text += kit::format (" (target %.6g)", r.target);
-    if (const auto b = boundsText (r); ! b.empty())
-        text += " " + b;
-    text += std::string (" ") + verdictName (r.verdict);
-    if (! r.note.empty())
-        text += "; " + r.note;
-    return text;
-}
-
-namespace kit
-{
-
-std::vector<Row> runJobs (const std::vector<Job>& jobs, int threads)
-{
-    std::vector<std::vector<Row>> results (jobs.size());
-    std::atomic<size_t> next { 0 };
-    const auto work = [&]
-    {
-        for (auto i = next++; i < jobs.size(); i = next++)
-        {
-            try
-            {
-                results[i] = jobs[i]();
-            }
-            catch (const std::exception& e)
-            {
-                results[i] = { gated ("error", "error", e.what(), std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0, 0.0, "") };
-            }
-        }
-    };
-
-    std::vector<std::thread> pool;
-    for (int t = 1; t < std::min<int> (threads, (int) jobs.size()); ++t)
-        pool.emplace_back (work);
-    work();
-    for (auto& t : pool)
-        t.join();
-
-    std::vector<Row> rows;
-    for (auto& r : results)
-        rows.insert (rows.end(), std::make_move_iterator (r.begin()), std::make_move_iterator (r.end()));
-    return rows;
-}
-
-std::string format (const char* text, ...)
-{
-    char buffer[1024];
-    va_list args;
-    va_start (args, text);
-    std::vsnprintf (buffer, sizeof (buffer), text, args);
-    va_end (args);
-    return buffer;
-}
-
-Row gated (const std::string& gate, const std::string& group, const std::string& item, double measured, double target, double low, double high,
-           const std::string& unit, const std::string& note)
-{
-    Row r { gate, group, item, measured, target, low, high, unit, Verdict::fail, note };
-    if (! std::isnan (measured) && measured >= low && measured <= high)
-        r.verdict = Verdict::pass;
-    return r;
-}
-
-Row reported (const std::string& gate, const std::string& group, const std::string& item, double measured, const std::string& unit,
-              const std::string& note)
-{
-    Row r;
-    r.gate = gate;
-    r.group = group;
-    r.item = item;
-    r.measured = measured;
-    r.unit = unit;
-    r.note = note;
-    return r;
-}
 
 Row notBuilt (const std::string& gate, const std::string& group, const std::string& item, const std::string& note)
 {
-    auto r = reported (gate, group, item, std::numeric_limits<double>::quiet_NaN(), "", note);
-    r.verdict = Verdict::notBuilt;
-    return r;
-}
-
-double percentile (std::vector<double> v, double p)
-{
-    if (v.empty())
-        return std::numeric_limits<double>::quiet_NaN();
-    std::sort (v.begin(), v.end());
-    const auto rank = std::clamp (p, 0.0, 100.0) / 100.0 * (double) (v.size() - 1);
-    const auto lo = (size_t) std::floor (rank);
-    const auto hi = std::min (lo + 1, v.size() - 1);
-    return v[lo] + (rank - (double) lo) * (v[hi] - v[lo]);
+    return myzel::testing::gates::notGated (gate, group, item, "not built: " + note);
 }
 
 std::vector<double> ratesOr (const Options& o, std::vector<double> own)
@@ -171,16 +45,6 @@ std::string goldenDir (const Options& o)
 std::string rateName (double rate)
 {
     return format ("%gk", rate / 1000.0);
-}
-
-double loadAverage()
-{
-#if defined(__unix__) || defined(__APPLE__)
-    double load[1] {};
-    if (getloadavg (load, 1) == 1)
-        return load[0];
-#endif
-    return std::numeric_limits<double>::quiet_NaN();
 }
 
 CycleCounter::CycleCounter()
@@ -234,5 +98,4 @@ double processCpuSeconds()
     return std::numeric_limits<double>::quiet_NaN();
 }
 
-} // namespace kit
-} // namespace agate::measure
+} // namespace agate::measure::kit

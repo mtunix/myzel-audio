@@ -7,6 +7,8 @@
 
 #include "support/Measure.h"
 
+#include "common/testing/GateChecks.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <juce_events/juce_events.h>
@@ -21,10 +23,5 @@ TEST_CASE ("Golden: every mode's render of the committed excerpts matches its re
     Options o;
     o.jobs = 2;
     o.updateGolden = std::getenv ("GALENA_UPDATE_GOLDEN") != nullptr;
-    const auto rows = determinism (o);
-    REQUIRE_FALSE (rows.empty());
-    for (const auto& r : rows)
-        if (r.verdict == Verdict::fail)
-            FAIL_CHECK (describe (r));
-    CHECK (passed (rows));
+    myzel::testing::gates::checkRows (determinism (o));
 }

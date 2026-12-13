@@ -9,7 +9,7 @@ file(GLOB BASALT_SUPPORT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/s
 
 add_executable(BasaltTests ${BASALT_TEST_SOURCES} ${BASALT_SUPPORT_SOURCES})
 target_include_directories(BasaltTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(BasaltTests PRIVATE BasaltShared MyzelAllocations Catch2::Catch2WithMain)
+target_link_libraries(BasaltTests PRIVATE BasaltShared MyzelAllocations MyzelGates Catch2::Catch2WithMain)
 myzel_prebuilt_juce(BasaltTests test)
 target_compile_definitions(BasaltTests PRIVATE
     BASALT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

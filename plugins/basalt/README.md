@@ -12,7 +12,7 @@ modes and Link, look-ahead in Normal latency, Range, Floor (Upward), Gain, Auto 
 Output and Bypass, a model or detector switch crossfading over 30 ms, gated through the processor
 (PLAN.md, *Milestones*: where each gate stands). Diode bridge, PWM and Pumping run as Clean until
 1.1, and Character arrives in M3. The plan, the models' references and every gate:
-PLAN.md (kept local, not in the repository).
+[PLAN.md](PLAN.md).
 
 Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
 Licence: AGPLv3. Second plugin of the tools lane after [Halite](../halite); sibling of

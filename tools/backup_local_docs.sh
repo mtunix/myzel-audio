@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Copies the docs .gitignore keeps local (CLAUDE.md, every PLAN.md, HISTORY.md,
-# DECISIONS.md and REFERENCES.md, docs/agents/) into a
+# Copies the local docs (CLAUDE.md, LEGAL.md, every PLAN.md, HISTORY.md, DECISIONS.md and
+# REFERENCES.md, docs/agents/) into a
 # separate git repository and commits them there when they changed. Runs from the main checkout only:
 # a worktree's copies may be stale. A post-commit hook can call it with --quiet; a backup repository
 # with a remote is pushed after each commit.
@@ -30,6 +30,7 @@ fi
 cd "$root"
 mapfile -t files < <(
     { [ -f CLAUDE.md ] && echo CLAUDE.md
+      [ -f LEGAL.md ] && echo LEGAL.md
       [ -d docs/agents ] && find docs/agents -type f
       find . \( -path './build*' -o -path './.cache' -o -path './.git' \) -prune -o \
              -type f \( -name PLAN.md -o -name HISTORY.md -o -name DECISIONS.md -o -name REFERENCES.md \) -print | sed 's|^\./||'

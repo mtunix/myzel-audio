@@ -1,0 +1,171 @@
+# Calcite: Decisions
+
+The decision logs moved out of PLAN.md (*Agreed*, *Settled*): each entry with its date and reason,
+numbered as PLAN.md, the NOTES and the code cite them. Kept local beside PLAN.md (.gitignore). Where
+an entry and a PLAN.md section disagree, the entry rules. Search it for the area a task touches
+(`grep -n`) rather than reading it whole; new entries are appended here.
+
+## Agreed
+
+With the user, 2026-12-05:
+
+1. **A reference A/B for the master bus**, the reference as a track on the grid in the project.
+2. **Pressing the button plays only the reference** in place of the mix.
+3. **The reference bypasses the mastering chain**: it reaches the output after the chain's
+   plugins, through Switch.
+4. **Tap on the reference track outputs silence**, so the reference is never in the mix and never
+   goes through the chain; no routing or muting in the DAW.
+5. **Loudness matching** of the reference to the mix.
+6. **Click-free switching** by a short crossfade.
+
+Proposed on 2026-12-05 and confirmed by the user on 2026-12-10:
+
+7. **Two plugins**, Tap and Switch, rather than one plugin with a role switch. Clearer in the
+   host's list, and a wrongly set role (silencing a track by accident) cannot happen. Alternative:
+   one "Calcite" with a Tap/Switch selector, one binary to install.
+8. **In-process registry first**, cross-process shared memory only if M0's host study says a
+   common Linux setup needs it (*Open* 2).
+9. **Render safety**: offline renders always pass the mix.
+10. **No Standalone** format.
+11. **Several Taps**, chosen in Switch by name (one Tap: no choice to make).
+12. **Match window** 30 s sliding integrated loudness, gain −24 … +6 dB, 2 s smoothing, reference
+    only. Alternatives: whole-playback integrated; short-term; matching the mix down instead.
+13. **Accent** chosen from a mock canvas in M2.
+14. **Listen not stored**: a session always opens on Mix.
+
+Proposed after M0's host study and confirmed by the user on 2026-12-10 (*Host study (M0)*):
+
+15. **The handover is keyed by timeline position**, stream order only while stopped.
+16. **OS shared memory from v1**, one segment per user, so Taps pair across processes too.
+17. **The Handover gate** covers seeks, loops and render-ahead up to 1 s, aligned against the
+    playhead position.
+
+Chosen by the user on the mock canvas on 2026-12-10 (M2):
+
+18. **Accent B, pale amber** (`#efd59c` Dark; Light fill `#f1d8a2`, ink `#6e5522`). Alternatives on
+    the canvas: A honey `#efc35a` (too near Halite's amber), C mangano rose `#ee93b2`.
+19. **Switch layout B with A's Match:** Listen as two panels, each with its loudness, and under them
+    layout A's Match block: the switch and the match figure, the difference, shown whether Match is
+    on or off. Alternative: layout A, one wide two-half button over Reference, Match and a Trim knob.
+
+Chosen by the user on 2026-12-10 (M3):
+
+20. **The suite installers learn folders with several plugins and no Standalone**, and Calcite joins
+    `installer/plugins.tsv` as one entry. Alternatives: a Linux tarball only, the installers later; Tap
+    and Switch as two entries (two boxes to tick, one could be installed without the other).
+
+Chosen by the user on 2026-12-10, after the REAPER run on two plain tracks (*Placement*):
+
+21. **Any track is opt-in:** Switch on the master bus keeps no latency; a Placement setting, Any track,
+    adds a fixed delay so Switch works on any track. Alternative proposed: the delay always on (simpler,
+    but 20 ms of latency for everyone using Switch as intended).
+22. **Placement in sight, and a gear that reads as one** (the user, the same day: ⚙ looked like a sun, a
+    theme switch, with unrelated choices behind it). Placement is a drop-down at the right end of Switch's
+    status line, always naming the choice; the kit's gear gets six teeth, in Halite too. Alternatives: a
+    lit "Any track" button in the header beside Bypass; a three-dot menu icon in Calcite only.
+
+## Settled
+
+Decided in M1 (2026-12-10) under decide-and-report; each with the alternative left.
+
+1. **Segment layout:** 16 slots, 2¹⁸ frames each, ≈ 64 MB of address space per user, written pages
+   only (≈ 4 MB per Tap that played). Alternative: a ring sized per rate; more slots.
+2. **A tag per frame**, not per chunk: any block boundary, any seek point. Alternative: 64-frame
+   chunks with partial-fill masks (an eighth of the tag memory).
+3. **Liveness by process ID and its start time**, no heartbeat: a crashed host's slots are
+   reclaimed by the next Tap.
+4. **A duplicate link ID is renewed on the newcomer**, so the original keeps its Switch.
+5. **A bypassed Tap sends nothing** (and stays silent): Switch says No signal.
+6. **Stream order only while stopped or without a position**; Taps of other processes are listed
+   (marked as such for M2's list).
+7. **Auto choice** only with nothing chosen and exactly one live Tap; the choice is then stored.
+8. **Two Switches on one Tap** each read the whole reference (reads change nothing).
+9. **Every fade on a raised cosine** (crossfade angle, source fade, Trim, Match on/off): a linear one
+   reads about −53 dB on the click gate.
+10. **Match smoothing:** one-pole, 0.5 s time constant (98 % in 2 s); the first reading, and any
+    while the mix plays settled, taken as it is; the drift a line per block.
+11. **The loudness window holds non-silent blocks only** (the −70 LUFS gate decides entry), so a
+    pause keeps both readings.
+12. **A new Tap** fades the old one out over 10 ms, then in, and restarts the reference meter.
+13. **Rate mismatch** plays silence with its own status.
+14. **Mono Switch** plays `0.5 (L + R)` of the reference.
+
+Decided in M2 (2026-12-10) under decide-and-report; each with the alternative left.
+
+15. **A header of Calcite's own** (`MiniHeader`: cube, name, role, Bypass on Switch, ⚙). The kit's
+    `Header` is laid out for 720 px and carries a preset field Calcite has no use for. Alternative: give
+    the kit's `Header` a compact mode without presets (common code, Halite's pixels at stake).
+16. **An empty preset host for the kit's controller** (`KitHost`: no presets, no A/B, no undo history,
+    the processors unchanged). Alternative: the processors implement `PresetHost`, or the kit's
+    `Controller` stops requiring one (common code).
+17. **The match figure is published whether Match is on or not** (`Readouts::matchDb`), for Agreed 19;
+    no figure until both sides were measured once.
+18. **Tap's send meter** from `TapProcessor::takeSendLevels`: the largest peak since the editor's last
+    frame (compare-and-swap) and the last block's mean square; peak falls 26 dB/s, RMS over 300 ms,
+    −48 … 0 dBFS. Alternative: a level ring per block (more memory, nothing more to see).
+19. **Window sizes:** Switch 420 × 240 (minimum and default) to 1260 × 720, ⚙ S/M/L 420 × 240,
+    560 × 320, 700 × 400; Tap 320 × 140 to 960 × 420, S/M/L 320 × 140, 400 × 176, 480 × 210. The
+    loudness figures grow with the panels, 26 to 48 px; type otherwise keeps its size.
+20. **No undo keys, no Help on Tap:** a handful of controls and no presets leave nothing worth undoing;
+    Tap's window is too small for the kit's dialog. Alternative: the kit's undo and redo buttons.
+21. **The Reference list** reads the Taps four times a second and when the menu opens; two Taps of one
+    name read "Reference", "Reference (2)"; another process's Tap says so. Alternative: a Tap's link ID
+    beside its name (exact, but noise for the usual case).
+22. **The snapshot tool maps a segment of its own** (`/calcite-ui-<pid>`), so it never pairs with a
+    host the user has open, as the tests do.
+23. **Both plugins ask the host for keyboard focus** (a new opt-in `KEYBOARD_FOCUS` in
+    `myzel_add_plugin`; every other plugin keeps `EDITOR_WANTS_KEYBOARD_FOCUS FALSE`): JUCE's macOS
+    wrappers otherwise refuse the editor keys, Tap's name field and Space alike. A click on a Listen
+    panel gives the editor focus; a held Space toggles once.
+24. **The theme across the two binaries:** each window re-reads the stored theme once a second
+    (`followTheme`), since a theme chosen in Tap cannot reach Switch's copy of the kit's theme in
+    another shared library. Alternative: re-read on focus or visibility only (a window left open would
+    stay in the old theme).
+
+Decided in M3 (2026-12-10) under decide-and-report; each with the alternative left.
+
+25. **The loudness gate's music is Basalt's two AlbumDB masters**, copied byte for byte into
+    `tests/corpus` (git stores them once), each 5 s looped. Alternatives: longer excerpts of other songs
+    (several MB in the repository for a 30 s window); reading Basalt's folder (one plugin's tests
+    depending on another's files).
+26. **A write generation in every frame tag** (7 bits, counted per block of Tap's, positions keep 40
+    bits), layout 3. Alternatives: a count per frame from the old tag (one more load per frame); a
+    separate sequence word per frame (another 2 MB per slot).
+27. **clap-validator's findings are accepted:** Switch fails its three state-reproducibility checks
+    because Listen is not stored (Agreed 14); Tap's *param-conversions* crashes in the validator (a
+    division by zero for a plugin without parameters, `params.rs` line 82); the denormal timing and
+    random state warnings as Halite's (its Settled 137). Alternatives: storing Listen (against Agreed
+    14); a dummy parameter on Tap (noise in every host's list).
+28. **The manual promises one computer and one user account**, not one process: Agreed 16 made pairing
+    across processes work, so the plan's "one-process requirement" no longer applies. Sandboxed hosts
+    (Flatpak, GarageBand) are named as untried.
+29. **The release notes' platform lines assume a green CI run** on Windows and macOS (as Halite's did):
+    the Windows and macOS branches of `Segment.cpp` have never compiled.
+30. **The excerpt gate runs at the excerpts' 44.1 kHz,** which also gives the match a rate other than
+    48 kHz; the synthetic match gate stays at 48 kHz.
+31. **Tap's name has no automatic numbering** ("Reference 2"): the Reference list tells two of one name
+    apart (Settled 21); the manual describes that.
+32. **The removed layout-2 segment:** `/dev/shm/myzel-calcite-2-1000` (no process had it mapped) was
+    deleted; layout 3's is the live one.
+
+Decided after M3 (2026-12-10, Placement) under decide-and-report; each with the alternative left.
+
+33. **Any track's delay: 20 ms, or the host's largest block if longer** (960 samples at 48 kHz), so
+    a Tap a block behind has written all Switch reads. Alternatives: a delay measured at run time (a
+    latency that changes on its own); a fixed 1024 samples (shorter at high rates).
+34. **Placement is session state** (`anyTrack`), not a host parameter: an automatable latency would make
+    the host re-align mid-play. (First in the ⚙ menu; moved to the status line by Agreed 22.)
+35. **A change of Placement dips the output** for 10 ms on a raised cosine and swaps the delay at 0;
+    the delay line is fed all the time, so the new delay starts with its history. Alternative: a
+    crossfade between the two delays (two reads of the reference during the fade).
+36. **Tap late needs 0.25 s of misses on end** (or twice the delay, if longer), each one a frame the
+    running Tap had not reached yet: Any track's first reads, before the play position, and a host's
+    one-off reordering stay quiet. A Tap silent for 250 ms is No signal, not late.
+37. **No layout change:** "not reached yet" is read from the frame tags (an older position of this
+    epoch, another epoch, or none) and the Tap's last write time. Alternative: a timeline head in the
+    slot (layout 4; exact, but a new segment for every user).
+38. **Space stays Listen's in Switch, whatever has focus** (issue #45, 2026-12-11): the kit's buttons take
+    Space as well as Return, and Switch turns that off on its own (the panels, Reference, Match, Placement,
+    Bypass, ⚙; `HelpedButton::setTakesSpace (false)`), so Space toggles Listen even after Tab and those
+    buttons take Return. Tap's buttons keep the kit's Space. Alternative: Space clicks the focused button
+    (the usual rule; Space would bypass or open a menu where the manual promises Listen).

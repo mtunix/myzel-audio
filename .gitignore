@@ -9,13 +9,10 @@ compile_commands.json
 *.swp
 
 # Local only
-/CLAUDE.md
-**/PLAN.md
-**/HISTORY.md
-/plugins/*/DECISIONS.md
-/plugins/*/REFERENCES.md
+/LEGAL.md
 **/HANDOFF.md
+/plugins/ochre/PLAN.md
 /plugins/ochre/**/NOTES.md
-/docs/agents/
+/plugins/quartz/PLAN.md
 
 __pycache__/

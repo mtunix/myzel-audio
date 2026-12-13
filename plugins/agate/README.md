@@ -10,7 +10,7 @@ plays instruments: the sample player, the streaming store, the voices and the en
 processor, the session carries the `.agate` document, and CLAP note IDs, expressions, chokes and
 per-note macro modulation reach the voices. Instruments are built in code or opened from `.agate`
 files so far; the editor is JUCE's generic one until M4. The plan, the references and every gate:
-PLAN.md (kept local, not in the repository); how Agate meets each host format: [src/plugin/NOTES.md](src/plugin/NOTES.md).
+[PLAN.md](PLAN.md); how Agate meets each host format: [src/plugin/NOTES.md](src/plugin/NOTES.md).
 
 Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
 Licence: AGPLv3. Third plugin of the tools lane after [Halite](../halite) and [Basalt](../basalt);

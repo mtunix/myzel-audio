@@ -1,0 +1,117 @@
+# Calcite: History
+
+The full status entries PLAN.md summarises in one line each: what each step built, measured and
+decided, in the order it happened. Kept local beside PLAN.md (.gitignore). Read it when PLAN.md or
+a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions and where things stand.
+
+## Milestones
+
+- **M0 done 2026-12-10** (scaffold, host study in REAPER only, name screen on the web). Two plugins
+  from one folder: `myzel_add_plugin()` gained `PLUGIN_NAME` (instead of `TYPE`), `PLUGIN_DIR`,
+  `UI_DIR` and `NO_STANDALONE`, and adds `tests/`, `tools/` once per folder; targets `CalciteTap`
+  (`src/tap`) and `CalciteSwitch` (`src/switch`), one `project(Calcite VERSION 0.1.0)`, the link ID
+  in `src/dsp/link/LinkId.h` for both. `tools/pluginval.sh` and `tools/package.sh` take a folder
+  and handle every plugin it builds (one tarball, `Calcite-0.1.0-linux-x86_64`, both plugins, no
+  Standalone); CI's macOS `auval` loops over every `CODE`. Tap: no parameters, state `name`
+  (default "Reference", one line, ≤ 64 characters, never empty) and `linkId` (16 hex digits from
+  `std::random_device`; a damaged one keeps the instance's own); outputs exact zeros in
+  `processBlock` **and `processBlockBypassed`** (the host's bypass would otherwise put the reference
+  into the mix). Switch: `listen` (Mix/Reference), `match` (on), `trim` (±12 dB, 0.1 dB), `bypass`;
+  `referenceId` in the state; Listen forced to Mix on every restore; passes the input untouched
+  whatever Listen says until M1. `CalciteTests`: 20 test cases, 1 257 assertions, all pass.
+  pluginval strictness 10 passes on VST3 and LV2 for both. Read from the built artefacts: host
+  names "Calcite Tap" and "Calcite Switch", version 0.1.0, VST3 Sub Categories Fx, Tools, CIDs
+  ending `4D797A6C436C5470` ("MyzlClTp") and `4D797A6C436C5377` ("MyzlClSw"); CLAP
+  `com.myzelaudio.calcitetap` / `.calciteswitch` with `audio-effect`, `utility`, `mono`, `stereo`;
+  LV2 `a lv2:UtilityPlugin`, URIs `urn:myzelaudio:calcitetap` / `:calciteswitch`. Root
+  `MYZEL_ALL_PLUGINS`, the CI matrices (LV2 pluginval), the root README, `DEVELOPMENT.md` and
+  `CLAUDE.md` list Calcite. Host study: *Host study (M0)*, Agreed 15–17. For M1: a Tap
+  duplicated with its track carries the same link ID; the registry gives the second one a fresh
+  ID.
+- **M1 done 2026-12-10** (decide-and-report: the choices below are mine, *Settled* 1–14). The
+  handover as *The handover* and `src/dsp/NOTES.md`: one segment per user, 16 slots, rings of 2¹⁸
+  frames with a per-frame seqlock tag (epoch, clock, position), timeline reads while playing and a
+  stream-order FIFO while stopped; pairing by link ID, duplicate IDs renewed, Switch takes the only
+  Tap when none is chosen; status for both. Switch: loudness meters (BS.1770, any rate, 30 s window
+  of non-silent blocks), match, Trim, a 10 ms source fade, the 20 ms equal-power crossfade on a
+  raised cosine, render safety. Gates (`CalciteTests`, all pass):
+  **Identity** bit-exact on Mix with a Tap playing, Match on or off; **Reference fidelity**
+  bit-exact (mono, stereo, mono Tap into stereo Switch; 44.1, 48, 96 kHz; blocks 1 … 4096);
+  **Tap silence**; **Handover** (render-ahead to 1 s, random blocks per side, two seeks, a three-pass
+  loop, a pre-roll, 3 % of each side's blocks skipped: every sample the source at its position or
+  silence where Tap skipped; a replaced Tap's samples never played; stopped: a gapless copy, and a
+  reader away for half the ring skips to the newest); **Clicks** −95.6 dB worst (Reference change)
+  against −60; **Loudness** Tech 3341 cases 1–5 within 0.1 LU at three rates, matched within
+  0.15 LU after 30 s on synthetic programmes (white against low-passed noise; no committed excerpts
+  yet: M3), the +6 dB limit; **Render safety** bit-exact mix; **Pairing**; **Realtime** (no
+  allocation on either audio thread, linked, playing and stopped, Taps changing); **Perf** Tap
+  0.008 %, Switch 0.05–0.08 % of a core. An independent review found eight defects (the segment's
+  mutex on the audio thread, a slot changing hands mid-block, a reclaim race, a name seqlock that
+  could hang, process-ID reuse, the first match reading jumping, portability, a full `/dev/shm`):
+  all fixed, the testable ones tested (`NOTES`, *From the review*); 44 test cases, 1 954
+  assertions. pluginval strictness 10 passes, VST3 and LV2, both.
+  **DAW runs:** REAPER 7.85 on Linux (*NOTES*, Measured): bit-exact and aligned through
+  anticipative FX and two seeks; aligned with the real-time path. Not run: Bitwig, Ardour, REAPER's
+  dedicated-process bridging (not on this machine). Until M2's editors the Reference choice and the
+  Tap's name are not editable: with several Taps a Switch needs M2 (or a session) to choose.
+- **M2 done 2026-12-10.** The user chose accent B and Switch layout B with A's Match on the mock canvas
+  (Agreed 18, 19); the rest decide-and-report (*Settled* 15–24). Both editors on the workbench kit
+  (`src/ui/`, `src/ui/DESIGN.md`), `GENERIC_EDITOR` dropped: Switch with the two Listen panels and their
+  loudness, the Reference drop-down (every live Tap by name), Match with the difference shown on or off,
+  Trim, Bypass, the status line with the link's state; Tap with its name field, lamp and send meter
+  (`TapProcessor::takeSendLevels`). `CalciteUiSnapshot`: 20 scenes and the self-test (69 checks: both
+  editors, 169 Switch and 81 Tap sizes, interaction, Reference menu, status, Tap's name, theme across the
+  two binaries, 17 contrast pairs per theme, lifetime). An independent review found eight defects (keys
+  refused on macOS, a menu item choosing another Tap when the list changed, Tap's RMS reading low, the
+  theme not crossing to the other plugin, a typed name lost or a restored one overwritten, toggles
+  silent to accessibility, a held Space fluttering, the meter past 0 dBFS and "−0.0 dB"): all fixed,
+  each tested where the self-test reaches. pluginval strictness 10 passes, VST3 and LV2, both. Repaint 0.44 ms (Switch) and 0.19 ms (Tap) at 1×. Screenshots in
+  `docs/screenshots/`.
+- **M3 done locally 2026-12-10** (decide-and-report, *Settled* 25–32; the installers by the user's choice,
+  Agreed 20). `docs/MANUAL.md` (quick start, how the pair works, both windows, controls, status messages,
+  the match, rendering and the real-time bounce warning, latency, several Taps, measured, limits, CPU),
+  `docs/RELEASE_NOTES.md` for 0.1.0, `README.md` in the family's form; the root README's row and
+  `CLAUDE.md`'s docs list. **The loudness gate on music:** AlbumDB's open and dense masters (Basalt's
+  committed excerpts, the same files, `tests/corpus`), three cases at 44.1 kHz, within 0.061 LU (gate 0.5).
+  **A threaded handover test** (`[threads]`) found the frame seqlock taking torn frames when Tap rewrites
+  a position Switch is reading (1 in 20 000 under load): fixed with 7 bits of write generation in the tag,
+  layout 3 (`src/dsp/NOTES.md`, *M3*); REAPER re-run on layout 3: 304 448 of 304 448 frames exact.
+  **Validators:** pluginval strictness 10 passes, VST3 and LV2, both; clap-validator 0.4.1 (release binary,
+  sha256 checked) on both CLAPs: no fault in Calcite (Settled 27). **Tarball:** `tools/package.sh calcite
+  build-dev` gives `dist/Calcite-0.1.0-linux-x86_64.tar.gz`, 36.7 MB, both plugins in VST3, CLAP and LV2,
+  the manual, licences, no build path in the binaries; its `install.sh` installs, reinstalls and removes
+  all six byte for byte in a scratch home. `CalciteTests`: 46 test cases, 1 993 assertions, all pass.
+  **The installers** (Agreed 20; by an agent, reviewed): `installer/plugins.tsv` lists `calcite` as one
+  entry ("Calcite Tap and Switch"); `tools/stage.sh` stages every `myzel_add_plugin` of a folder, a
+  Standalone only without `NO_STANDALONE`; the three installers take the bundles from the stage and record
+  them in their receipts (Linux `bundles=`, Windows `Bundles`, macOS the uninstaller's table), reading
+  earlier receipts as one bundle of the receipt's name; `release.yml` validates every VST3 and auvals every
+  CODE. Linux: `installer/linux/test.sh` passes with a new multi-plugin section (install, detection,
+  update, removal, an earlier receipt), the smoke test loads 22 binaries; Windows: compiled and run
+  under Wine with stand-in binaries; macOS: generated and checked in parts only. Single-plugin stages
+  are byte-identical to before.
+  Left for the user: push (the first CI run is the first build of `Segment.cpp`'s Windows and macOS
+  branches), a release dry run (`release.yml` by hand) before a tag, *Open* 1 (the name), and a first
+  try in a host on Windows and macOS.
+- **Placement, after M3, 2026-12-10** (Agreed 21, the user's; *Settled* 33–37). In the user's REAPER, with
+  Tap and Switch on two plain tracks, Switch read every position before Tap wrote it and played nothing
+  (*DAW runs*); on the master it worked. Switch's ⚙ menu now has Placement, **Master bus** (default, no
+  latency) or **Any track** (20 ms, or a block, reported as latency; the mix and the reference that far
+  back), saved in the session; a new status, **Tap late**, says when Switch runs ahead of a running Tap.
+  `CalciteTests`: 50 test cases, 2 060 assertions, all pass (`[placement]` new; the click gate covers a
+  change of Placement, −95.9 … −101 dB). `CalciteUiSnapshot --selftest`: 78 checks pass; two new scenes
+  (Tap late, Any track). pluginval strictness 10 passes, VST3 and LV2, both (LV2 with a scratch `HOME`: an
+  installed copy in `~/.lv2` shadows the build's). Any track tried by the user in REAPER (Switch on a plain track): works.
+  Then (Agreed 22) Placement moved out of ⚙ into a drop-down at the right end of the status line, and the
+  kit's gear got teeth: `CalciteUiSnapshot --selftest` 82 checks pass; Halite's self-test passes and its
+  `ui_diff` shows 148 pixels changed per image, all inside the gear's 14 px box; both plugins'
+  screenshots re-rendered.
+- **Release preparation (2026-12-10):** Calcite 0.1.0 goes into the Myzel Audio 0.3.0 download (Halite
+  0.2.1 for the gear, the rest unchanged): `CHANGELOG.md`, the root README's plugin list, the website's
+  Minerals roster and a card with a light/dark switch (Switch on Reference at 2×, `tools/site.sh`), the
+  issue forms, the social preview; committed a0837b6, with `tools/release.py` febc697. **0.3.0 waits for
+  Galena** (the user, 2026-12-10: it ships in the same download); then `tools/release.py ship`.
+- **CI on Windows (#54), 2026-12-11:** three tests "failed" on Windows with *No test cases matched*: their
+  names held − and …, which Windows re-encodes between ctest and Catch (`ClickTests` ×2,
+  `LoudnessTests`). Renamed to ASCII; no code bug. The root ctest now runs `tools/check_test_names.py`
+  (`common/DESIGN.md`, *Tests and tools*). macOS and Linux passed already; Windows to be confirmed on CI.

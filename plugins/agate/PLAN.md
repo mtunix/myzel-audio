@@ -1,0 +1,697 @@
+# Agate: Project Plan (research draft)
+
+Beside this plan, read on demand: `DECISIONS.md` (the decision log, *Settled N*), `REFERENCES.md`
+(sources). Each section moved there keeps a stub heading here.
+
+> Plugin: **Agate** (`Agte`; chosen 2026-12-02, web-screened, registers unchecked, *Open* 1) · Vendor: **Myzel Audio** · Third
+> plugin of the **third lane** (the tools), after [Halite](../halite) and [Basalt](../basalt); the
+> lane's first instrument. Beside the family ([Umber](../umber), [Cerulean](../cerulean),
+> [Mulberry](../mulberry), [Viridian](../viridian), [Ochre](../ochre)) and the second lane
+> ([Inkcap](../inkcap))
+
+An open-source sampler. Drop one sound and play it, slice it or loop it; drop a folder and Agate
+maps it across the keys, finds each file's pitch, stacks the velocity layers by loudness and loops
+what sustains. Everything you map stays visible and editable in one window: the key map, the zone
+list and the waveform, on the lane's workbench, freely resizable.
+
+The capability target is the *category* of modern DAW samplers: Apple Logic Pro's Sampler and
+Quick Sampler (the user's reference, 2026-12-02), Ableton's Sampler and Simpler, Bitwig's Sampler.
+The DSP, names, look, presets and content are our own. Product names never appear in the product,
+presets or marketing; they appear here and in the NOTES as references.
+
+**Status (2026-12-03):** **M0 done, M1 done in part** (*Milestones*, the M0 and M1 status lines;
+Gates 5 and 12 open). The engine plays through the processor on the generic editor (MIDI, MPE and
+CLAP note expressions in, nine stereo outputs, 22 parameters frozen), with streaming, the player's
+four tiers, the voice DSP, the matrix, `.agate` save and load, and `AgateMeasure`. The user settled
+the shape, the name, Flex in v1 and a file browser (*Settled* 1–5); the manager and the milestone
+agents settled the rest (*Settled* 6–32). What is left in *Decisions* without a Settled number is a
+recommendation **to confirm**. The build is paused after M1 at the user's request; `HANDOFF.md`
+(local, beside this file) says where to resume: M2. Three research passes fed the first draft (*References*): Logic's Sampler in
+detail, the Linux and open-source landscape with the formats, and sampler engine engineering.
+
+## Why this sampler, on Linux, now
+
+The survey (2026-12-02, *References*) found no maintained, open sampler on Linux that maps inside
+the plugin with a modern interface:
+
+- **sfizz** (BSD-2), the reference open SFZ player, was **archived on 2026-06-21**. Its UI is a file
+  loader and a few knobs; there is no mapping editor, no global envelope over a library, no multi-out.
+- **Shortcircuit XT** (Surge Synth Team; MIT core, AGPL-3.0 binaries) is the closest open
+  competitor: deep (parts, groups, zones, processors, mod matrix, CLAP note expressions), in public
+  beta since January 2026 with nightlies only, its README still warning that much is incomplete;
+  time-stretch is deferred past 1.0. Dense, studio-console interface.
+- **Decent Sampler** is free but closed, its instruments authored in XML outside the DAW; Linux
+  users report crashes.
+- **TX16Wx** has a beta Linux build (free, Pro tier paid, closed); users call it the best native
+  sampler; host problems (blank VST3 GUI in Waveform, Reaper crashes).
+- **TAL-Sampler** is paid, closed, loved for its vintage converters; **samplv1** (GPL-2+) plays one
+  sample; **LSP Multi-Sampler** is complete but lab-like; **liquidsfz** and **LinuxSampler** are
+  players (LinuxSampler's licence forbids commercial reuse of its code); **Sitala** 2.0 dropped Linux.
+
+What Linux users say is missing (KVR, linuxmusicians, Ardour forum; Reddit was not reachable):
+mapping inside the DAW, drum pads with multi-out, a global envelope and performance controls on top
+of a library, stability in Linux hosts, a polished interface, open sample content, and slicing with
+time-stretch.
+
+**Agate's gap** is that combination: Logic-style mapping and analysis in a workbench interface,
+stable in Ardour, Bitwig, Reaper, Carla and Zrythm, VST3, CLAP, LV2 and Standalone, Linux first.
+It is not the first open multisampler (Shortcircuit XT, LSP), and the release text never says so.
+
+## What makes Logic's Sampler good (what we take)
+
+From the inventory (*References*, Apple's Logic Pro User Guide 13.0):
+
+1. **One window.** Synth, Mod Matrix, Modulators, Mapping and Zone panes in one scrolling window;
+   panes hide, solo (Option-click) and maximise. Reviews praise "big, clear controls" and mapping and
+   editing in one place.
+2. **Analysis on drop.** "Optimized" drop targets detect pitch, set the root, build velocity layers
+   by loudness, auto-loop, balance gain and crop silence. The root key comes from the file header,
+   the file name (60, 060, C3) or analysis, in a chosen order.
+3. **Bulk remapping.** Remap to notes, white or black keys, roots, evenly, to round robin; pivot
+   stacks into spreads; mirror velocities; fill gaps; normalise to −12 LUFS.
+4. **Groups that switch on rules.** "Enable by" key switch, CC range, articulation ID, MIDI channel,
+   bend, tempo, combinable; round robin, release triggers, exclusive (choke) classes, voice limits,
+   key and velocity crossfades with a curve choice.
+5. **A mod matrix with Via.** 20 slots, Source → Target × Amount scaled by a Via range; right-click
+   any knob to *Add Modulation*; sample start, loop position and sample select are targets.
+6. **Flex per zone:** a sample keeps its speed at every pitch, or follows the tempo.
+7. **Quick Sampler**, the one-file sibling: Classic, One Shot, Slice (transient, beat, equal,
+   manual) and Recorder modes; it upgrades into Sampler.
+
+What users miss in it, and Agate should not: zones don't light as they play; Zone per Note
+detection is hit and miss; Quick Sampler's 4 mod slots; no SFZ export or portability; two plugins
+where one would do.
+
+## The lane, applied
+
+The tools lane (`../halite/PLAN.md`, *The third lane: tools*) was written for effects. For an
+instrument:
+
+| Lane rule | For Agate |
+|---|---|
+| **Name** is a mineral or rock | **Agate**: banded chalcedony, cut into slices that show its layers. Velocity layers and slices are the sampler's two shapes (*Open* 1) |
+| **Measured against the task** | Interpolation aliasing and passband, clicks at every voice event, loop seams, streaming under a stalled disk, determinism across block sizes, and the analysis's accuracy on labelled material: root key, onsets, loop quality (*Gates*) |
+| **Transparent when idle** | **The identity gate:** a zone at its root key, filters off, amp envelope at full sustain and no modulation plays its file **bit-exactly** at the file's own rate. Colour (filter drive, vintage converters) is always a choice |
+| **Few main controls, the rest one click away; direct manipulation** | The display is the instrument: drag zones on the key map, markers on the waveform, curves on the envelopes. The control bar shows only the selected scope's main controls |
+| **The workbench, one view, free resizing** | The Navy canvas and kit (moved to `common/` by Agate or Basalt's M4a, whichever comes first, Settled 8), Agate's lavender accent, free resizing. One view with tabs inside the display, as Halite's Timeline and Cloud |
+
+## Decisions (Settled where marked, the rest recommended, to confirm)
+
+| Topic | Decision |
+|---|---|
+| Licence | **AGPLv3**, as the siblings. MIT and BSD code (Shortcircuit XT's core, sfizz, Signalsmith Stretch, r8brain) may be reused with attribution in `NOTICE`; Bungee (MPL-2.0) is linked unmodified with its licence text |
+| Framework | **JUCE 9**, C++20, CMake + CPM, Catch2, `myzel_add_plugin(… INSTRUMENT)` (*Shared infrastructure*) |
+| Platforms | **Linux first.** Windows and macOS from CI, unsigned |
+| Formats | VST3, CLAP, LV2, Standalone (MIDI device input, audio input for the recorder). AU later with macOS |
+| Shape | **One plugin, two depths** (Settled 2) (*Two depths*): a **Quick** page for one sound (Classic, One Shot, Slice, Record) and the **full instrument** (groups and zones). Quick is a view of a one-group instrument, so it grows into the full one without a conversion |
+| Engine | Groups of zones, rule-based group selection, per-voice sample player, two filters, envelopes, LFOs, a mod matrix (*Engine*) |
+| Interpolation | **Four tiers, measured in M0** (Settled 9): Draft linear, Standard, High and Render a 16-tap sinc on a 2× source up to a ratio rx and a ratio-scaled sinc above; Render whenever the host renders offline (*Interpolation*) |
+| Memory | **Streaming designed in from M1:** a preloaded head per sample, loops resident, a process-wide loader pool filling pooled rings; "load into RAM" is the same path with whole files (*Streaming*) |
+| Analysis | Pitch (root key and fine tune), loudness, auto-loop, silence crop, transient slicing, file-name parsing: **offline, on a worker thread, never on the audio thread** (*Analysis*) |
+| Native format | `.agate`, a versioned JSON instrument that references its samples; `.agatepack`, a zip (stored) bundle with the samples inside (*Formats*; the spelling: `src/formats/NOTES.md`) |
+| Import | **v1:** SFZ (v1 plus the common v2 and ARIA opcodes), SF2/SF3, Bitwig `.multisample`, Decent Sampler `.dspreset`. **1.1:** Logic `.exs`, best effort (*Open* 3) |
+| Export | SFZ and `.multisample`, so nothing made in Agate is locked in |
+| Audio files | WAV, AIFF, FLAC, Ogg Vorbis (JUCE's readers); WAV `smpl`/`inst` and AIFF `MARK`/`INST` for root and loops; `acid` for tempo |
+| Time-stretch | **Flex in v1** (Settled 4): per zone and per slice, **Bungee** (MPL-2.0), chosen by the M0 measurement (Settled 10), with two Flex types, Rhythmic and Tonal; Signalsmith Stretch (MIT) the fallback (*Flex*) |
+| MIDI and expression | Notes with velocity and release velocity, sustain and sostenuto, bend, mod wheel, CCs, channel and poly aftertouch, **MPE** in every format, CLAP note expressions and per-note macro modulation (*Expression*) |
+| Outputs | Stereo Main plus **8 stereo auxiliary outputs** (Out 2 … Out 9, drums to the mixer), assignable per group and zone |
+| Effects | **None in v1.** The siblings are the effects; per-group level, pan, filters and drive cover the instrument |
+| Content | A small factory library from openly licensed recordings, downloaded separately, not in the installer (*Content*) |
+| Browser | **A file browser in v1** (Settled 5): places, search, preview, load, and *Send to* the drop targets without dragging (*Browser*) |
+| UI | The workbench, **direction A (tabs), lavender accent** (Settled 6): Map, Wave and Mod views in one display, a sidebar with Groups or the Browser, an on-screen keyboard (*UI*) |
+
+## Two depths
+
+**Quick** (the default for a new instance with one sound): drop a file and choose how it plays.
+
+| Mode | What it does |
+|---|---|
+| **Classic** | Chromatic from its root, held while the key is held; loop with crossfade, forward, reverse or alternate |
+| **One Shot** | Plays start to end whatever the key does; fades; forward or reverse |
+| **Slice** | Cuts at transients (sensitivity), beats, equal divisions or by hand; one slice per key from a start key (chromatic, white or black keys); gate or play to end; slice fades; Flex keeps each slice at the host tempo; drag a slice's MIDI pattern out to the host where it accepts drops |
+| **Record** | Records the plugin's audio input, starting now or on a threshold, straight into Classic |
+
+Quick shows the waveform large, Pitch, Filter and Amp with their envelopes, and two LFOs. Under the
+hood it is a one-group instrument, so *More* opens the full instrument on the same sound with
+nothing converted, and a one-group instrument opens in Quick.
+
+**Full instrument:** any number of groups and zones, the key map, the zone list, every rule and the
+whole mod matrix. Drop a folder or a multisample format.
+
+## Engine
+
+Instrument → groups → zones. A zone is one audio file region; a group holds zones and the rules that
+decide whether they play.
+
+- **Zone:** root key and fine tune, key and velocity range, level, pan, key-scaled level, pitch
+  tracking (an amount, 0–200 %), reverse, one-shot; sample start and end, fade in and out, an
+  anchor (the frame that lands on the beat under Follow tempo); loop on, mode (forward, reverse,
+  alternate), start and end, crossfade length and shape (equal gain, equal power, or *correlated*
+  from Auto-loop), *play to end on release*; a round-robin position and a random range; offsets as
+  a group's; output.
+- **Group:** level, pan, output, mute and solo; key and velocity crossfades (linear dB, linear gain,
+  equal power) and a crossfade source (velocity, a CC or a macro, continuous, so the mod wheel can
+  morph dynamic layers); **selection rules**, combinable: key switch (a key range; last, down, up or
+  previous), up to four CC ranges, articulation, MIDI channel, bend range, tempo range, round robin
+  (chains of groups and positions within a group; cycle, or random without an immediate repeat),
+  release trigger (with decay), legato only, first note only; voice limit; **note polyphony** per
+  key with SFZ's velocity self-mask; a **directional choke** (a class and the classes that stop it,
+  with a fade or the release); offsets for the envelopes, the filters and drive, additive.
+- **Voice:** the sample player (*Interpolation*), two filters in series or parallel with a blend,
+  one drive stage before both (`tanh (d·x)/tanh d` at 2× with first-order ADAA), amp envelope, two
+  more envelopes, four LFOs (poly or mono, synced, delay, fade, phase); an amplitude velocity curve
+  per instrument (presets or breakpoints).
+- **Filters:** low-pass, band-pass, high-pass, notch and peak in 12 and 24 dB, TPT state-variable
+  (`common/dsp/Filters`) plus one character ladder (an LP 24); per-filter key tracking about a key
+  centre. Gate: each type matches its bilinear (prewarped) design within 0.01 dB to 0.45·fs, and
+  its analogue prototype within 0.1 dB in the passband for f ≤ 0.4 × Nyquist and cutoffs up to
+  4 kHz (the ladder 3 kHz: 0.101 dB at 4 kHz and 48 kHz, measured in M1); the stopband's warping is reported (the first wording, the prototype within 0.1 dB to
+  0.4 × Nyquist at every cutoff, is out of a bilinear filter's reach: measured in M0).
+- **Envelopes:** DAHDSR with a curve per attack, decay and release segment (exact laws in
+  `src/dsp/engine/NOTES.md`, *Envelopes*) and velocity sensitivity; ENV 1 drives the amplitude, and
+  its attack, decay, sustain and release are the host parameters. ENV 1's decay and release are
+  floored at 2 ms by the engine, with a two-pole output smoother (two one-poles of 0.5 ms: one alone
+  failed the click gate for a release at a sine's peak, M1).
+- **Mod matrix:** 24 slots (Logic 20, Quick 4: a fixed number, no "add" limit to explain).
+  Source (with a curve) → Target × Amount, scaled by a Via; invert on Source and Via; per-slot
+  bypass and scope (every voice, or one group's); amounts in the target's unit; three default
+  slots; right-click any control for *Add modulation*. Sources: velocity, release velocity, key,
+  random per note, envelopes, LFOs, bend, mod wheel, channel aftertouch, note pressure (poly
+  aftertouch, MPE and CLAP pressure), note slide, CLAP expression and vibrato, CCs, macros 1–8, a
+  constant. Targets: pitch, sample select, sample start (reach capped at 20 s), loop position
+  (±1 loop length) and length (×0.5…×2), filter cutoff and resonance, drive, blend, level, volume
+  (dB), pan, LFO rate and depth, envelope stages, glide, Flex speed. Units, limits and rates:
+  `src/dsp/engine/NOTES.md`, *Mod matrix*.
+- **Voices:** a polyphony cap (default 64, up to 256; instrument data, not a host parameter), mono,
+  legato (single trigger) and glide. The pool holds cap + 32 voices so fades never take a playing
+  voice; one note-on starts at most cap voices. Legato hands a line to a zone of another group when
+  the voice's own group selects none on the new key, so a split or a key switch never silences it. Stealing takes released voices first, the quietest; then held voices older than 50 ms, the
+  quietest; then the oldest; the stolen voice fades over 6 ms, raised-cosine (sfizz's fast-off
+  time, *References*). Note-on, release, steal and choke never click (*Gates*).
+- **Events** are sample-accurate: the block is split at every event; coefficients update on an
+  absolute 16-sample grid, gains smooth per sample.
+- **Macros:** 8, host-automatable, assignable in the matrix; the only automatable parameters
+  besides the global ones, because zones and groups come and go (*Parameters*).
+- **Instrument data** (fields, units, defaults, IDs) is specified once in
+  `src/dsp/engine/NOTES.md`; `src/formats/NOTES.md` spells it as `.agate` JSON.
+
+### Interpolation
+
+Playback ratio is one number, `r = 2^(semitones/12) · fileRate / hostRate`, so pitch and sample-rate
+conversion are one pass. Chosen in M0 by measurement (Settled 9; `src/dsp/player/NOTES.md`):
+
+| Tier | r ≤ rx | r > rx | Use |
+|---|---|---|---|
+| **Draft** | linear on the 2× source | the same (folds on pitch-up) | many voices on a weak machine |
+| **Standard** (default) | 16-tap Kaiser sinc on the 2× source | ratio-scaled Kaiser sinc on the file's samples: 16 taps at a 48 kHz host, 32 at 44.1, 8 at 96 | playing |
+| **High** | the same | 48 / 96 / 16 taps | mixing |
+| **Render** | the same | 64 / 96 / 24 taps | whenever the host renders offline |
+
+- **The 2× source** is made at load for every tier by the linear-phase half-band in
+  `common/dsp/Oversampler2x.h`, whose copied phase is the file itself, so Gate 1 holds bit-exactly
+  at every tier; it is stored as two planes in file frames (memory × 2, *Streaming*).
+- **rx** = max (1, (1 − b/hostRate)/0.5465), b the top of the audio band: 1.067 (+1.1 st) at 48 kHz,
+  1.0 at 44.1 kHz, 1.45 at 96 kHz. Up to rx the 2× path is alias-free; above it the scaled kernel's
+  cutoff follows the ratio (J. O. Smith), its stretch capped at 8 (+3 octaves). A voice crossing rx
+  crossfades the two paths linearly over one tick, with one semitone of hysteresis (measured in M1:
+  never worse than a hard switch, up to 12 dB better at 44.1 kHz; a ±50-cent vibrato about rx
+  switches once a second instead of 12 times). Running the 2× path above rx for band-limited files
+  is rejected: none of the 18 corpus excerpts is under −120 dB above 0.4535 · fileRate.
+- **Measured** (host 48 kHz, files 44.1/48/96 kHz): worst spur −131.8 dB at r ≤ rx (the float32
+  floor) for every tier but Draft; above rx Standard −46.8 dB, High −127.3, Render −135.8; passband
+  Standard ±0.034 dB, High and Render −0.00001 dB; Draft −23 dB spurs and −2.4 dB droop.
+- **Rejected:** the optimal polynomials on 2× (not interpolating, so no exact identity; droop that
+  needs pre-emphasis; slower than the 16-tap sinc), a fixed-cutoff sinc as the top tier (sfizz's:
+  folds on pitch-up), a scaled sinc on the raw file at r ≤ 1 (−20 to −46 dB at −12 st).
+- **Padding:** every resident region and ring carries P = 400 real frames on each side, both
+  planes, enough for the longest kernel at the stretch cap; loops wrap in position space (the
+  kernel reads the file's own frames; forward and reverse loops crossfade by a dual read, alternate
+  loops reflect). Loop points latch for a pass; a moved loop is taken at the seam
+  (`src/dsp/player/NOTES.md`, *The pass*).
+
+### Streaming
+
+`src/dsp/stream/NOTES.md`.
+
+- Each sample keeps a **preloaded head** (default 32 k frames, a user setting in Advanced) covering
+  the start and the reach of sample-start modulation (capped at 20 s, scaled by the slots that can
+  reach the zone); reverse zones keep the tail. **Loops** (and the run-out after *play to end*) are
+  always resident, widened when loop position or length is modulated, so only the run-up to a loop
+  streams.
+- A voice starts from the head at once; a **process-wide loader pool** (one dispatcher polling every
+  1 ms, 2–4 workers, one worker per file at a time) fills rings from a **pool of cap + 32 + 4**
+  taken only by streaming voices: 528 KiB per stereo ring up to 48 kHz files (both planes),
+  84.6 MiB for the pool at cap 128. The 4 spare rings and the audio thread taking back a stopped
+  ring no job writes guarantee every voice a ring, a whole chord replaced in one block included
+  (Settled 27). The pool is shared by the snapshots while the cap and the ring length stay, so an
+  edit allocates no rings (Settled 26). There is no request queue: the audio thread writes each
+  ring's stream under a generation count and sets its state, and the dispatcher scans the rings.
+  Old buffers are freed off the audio thread through the engine's release queue. Two workers hold
+  about 128 voices at 2 ± 2 ms a read, four about 256: `clamp (hardware / 4, 2, 4)` stays.
+- The sample store is process-wide, shared by instances while any lives; thread-safe, so an offline
+  render settles a fresh instrument itself before its first block (Settled 28).
+- **Underrun:** the voice fades out over 2 ms and a counter shows in the status line; the audio
+  thread never waits in real time. While the host renders offline, a voice waits for its data.
+- Memory-mapped reading is not used: a page fault on the audio thread is a blocking read.
+- "Load into RAM" is a user setting (`UserSettings`, never the session) with a per-instrument limit
+  (default 1 GiB, both planes); under it whole files load through the same path.
+- Later, not v1: `mlock` of rings and heads, after measuring whether swapping ever reaches them.
+
+### Flex
+
+A zone or a slice with **Flex** on keeps its original speed at every pitch (pitch and time
+decoupled), or with **Follow tempo** plays at the host tempo; **Speed** multiplies or divides the rate
+(½×, 1×, 2×) and is a mod target. Tempo comes from the file's `acid` chunk, the slice grid, or
+*Derive from loop length* (the user says how many bars).
+
+- **Library:** **Bungee** (MPL-2.0, grains; handles reverse and zero speed) at `61f52bf`
+  (v2.4.39), chosen by the M0 measurement (Settled 10; `src/dsp/flex/NOTES.md`); Signalsmith
+  Stretch (MIT) the fallback; Rubber Band (GPL-2+) the listening reference only. Bungee is built as
+  a static target from M1, with its MPL-2.0 text in `LICENSES.txt` and a NOTICE paragraph.
+- **Two Flex types**, a selector beside Follow tempo and Speed: **Rhythmic** (the default for every
+  zone, a 5.3 ms hop: slices, drums, speech, anything with attacks) and **Tonal** (opt-in, a longer
+  hop: sustained notes and chords).
+- **Per voice, real time:** Bungee stretches time only, and the player's interpolator does the
+  pitch, so every tier applies to Flex voices too (the 2× plane is made from Bungee's output in real
+  time). The stretcher's latency is hidden by a pre-roll computed at the note-on, not reported to
+  the host and not read early, so the zone's anchor is only the beat point. Speed modulation is
+  clamped to ±2 octaves, never 0. Flex voices have their own cap (default 16) and steal among
+  themselves first.
+- **Measured** (48 kHz, stereo, r = 1): a Flex voice costs 0.85–0.93 % of a core; Rhythmic keeps
+  drum onsets within 5 ms at 0.75–1.5× (≥ 91.7 % of strong onsets on the committed E-GMD excerpts,
+  worst 5.8 ms) and starts within 1 ms of a plain voice; transparency at Speed 1 (TLSD) 0.61 dB
+  Rhythmic, 0.09 dB Tonal. No render has been auditioned yet.
+- **Offline option:** *Render Flex* writes the stretched audio as a new file next to the instrument
+  for zones that never change tempo, and the zone plays it as plain audio.
+- **Off is untouched:** a zone with Flex off never passes through the stretcher (the identity gate
+  holds).
+
+### Expression
+
+`src/plugin/NOTES.md`, *What each format delivers*; `src/dsp/engine/NOTES.md`, *Expression*.
+
+- **CLAP** (clap-juce-extensions `6bde108`): note expressions, note IDs, chokes, note-end events,
+  per-note modulation of the macros and voice info, through the wrapper's capability interface
+  (M1); out of the box the wrapper drops them, so the processor opts in. Tuning, volume and pan
+  expressions apply to the voice directly; pressure, brightness, expression and vibrato are matrix
+  sources. Built in M1: per-note macro modulation applies at the sub-block's start (the wrapper
+  passes no time) and one without a note ID reaches every note; a note-on of velocity 0 plays at
+  1/127; note-offs and chokes take wildcards; every note, a key switch's included, gets its
+  `NOTE_END`.
+- **MPE** carries expression in every format (LV2, VST3 through JUCE's CC emulation, CLAP's MIDI
+  dialect, the Standalone), decoded by Agate (JUCE's `MPEInstrument` locks and allocates). MPE
+  settings (lower, upper or both zones; bend range, default 48 semitones) are instrument data; an
+  incoming MPE configuration message (RPN 6) overrides them for the session (Settled 16). MPE
+  pressure and poly aftertouch share *Note pressure*. Bend range up to ±96 semitones.
+- CC 7 and 11 act on the output buses and CC 10 on each voice's pan, by default.
+- VST3 note expressions are dropped by JUCE and stay out of scope.
+
+## Analysis
+
+All offline on a worker thread, results written into the zone, every result editable, the original
+file never changed (Crop writes a new file next to the instrument, as Logic does).
+
+| Job | Method | Gate (*Gates*) |
+|---|---|---|
+| **Root key and fine tune** | a pYIN-like tracker (Agate's constants, set on data) over the stable part, the median of the voiced frames, with an octave check; MPM (McLeod & Wyvill 2005) as the fallback; file-name parsing (note names, MIDI numbers) and header data first when present, in a user-set order | VSCO: correct note on ≥ 98 % of confident results, confident on ≥ 90 %; NSynth: pitch class ≥ 98 % per source on every label, exact-note floors per source (85 / 88 / 76 %), an exclusion list decided by ear in M2 (Settled 21); fine tune within 5 cents on synthetic tones |
+| **Velocity layers** | integrated loudness (BS.1770, attack-weighted window) sorts files dropped on one key; even or loudness-proportional ranges | layer order matches the labelled order (VSCO's low and high layers: NSynth notes are peak-normalised) |
+| **Auto-loop** | normalised cross-correlation near the end of the stable part, candidates ranked by seam error with longer loops preferred, the *correlated* crossfade (Fink, Holters & Zölzer 2016, eq. 17); "next candidate" on repeat | rank 0 passes the seam metrics (step and spectral jump within the loop body's own spread) on ≥ 80 % of sustained notes, a pass among the first three on ≥ 90 % |
+| **Crop and fades** | silence threshold relative to the file's peak, 1 ms fades | no clicks at the new ends |
+| **Slicing** | SuperFlux onsets (Böck & Widmer 2013) with a sensitivity, beat and equal divisions, manual markers | F-measure ≥ 0.9 at ±50 ms on the E-GMD holdout, after a lag audit |
+| **Zone per note** | split one long file at onsets, then root key per slice | as root key and slicing |
+| **Normalise** | per zone to a loudness target (default −12 LUFS integrated, as Logic); *Optimized* keeps a velocity stack's balance (one gain per stack) | within 0.1 LU |
+
+Labelled material, openly licensed only (the lane's rule; Settled 22): NSynth (CC BY 4.0) for root
+key and loops, VSCO 2 Community Edition (CC0) for root key, layer order and loops, E-GMD 1.0.0
+(CC BY 4.0) for slicing; a tune half and a holdout half of each, and 18 committed short excerpts
+for CI (`tests/corpus/`, attribution in its `ATTRIBUTION.md`), as Halite's two tiers. Measured on
+the tune half (`src/dsp/analysis/NOTES.md`): VSCO root 94 of 94 confident, NSynth pitch class
+98.3 / 100 / 99.2 % and exact note 87.4 / 90.6 / 78.6 % of confident results (acoustic,
+electronic, synthetic), slicing F 0.925, auto-loop rank 0 passing on 85.2 % of VSCO's sustained
+notes (94.3 % among the first three). The analysis cache is keyed by the formats fingerprint plus
+an analysis version.
+
+## Formats
+
+`src/formats/NOTES.md` (the spelling; the semantics are `src/dsp/engine/NOTES.md`'s).
+
+- **Native:** `.agate`, a versioned JSON document (`version` and `minReaderVersion`): the
+  instrument, its groups, zones and matrix, the host parameters' values as `globals`, the Quick
+  mode, the UI state that belongs to the instrument (selected view, zoom), and each sample as **a
+  relative path, an absolute path and a fingerprint**: size plus XXH64 over the first and the last
+  64 KiB, as 16 hex digits (Settled 17). `.agatepack` is a stored zip with the `.agate` and its
+  samples, for sharing, read in place, not unpacked; v1 refuses packs above 4 GiB − 1 or 65,535
+  entries (no Zip64 in JUCE's reader or writer).
+- **Host session state** (Settled 15): the scaffold's `AgateState` tree (the parameters, the UI
+  state) whose `Instrument` child holds the `.agate` text and its path; never the audio, unless the
+  user turns on *Embed samples in the session* (an instrument setting, off by default), which turns
+  the state into a stored zip of that tree and the samples. No wrapper tells project saves from
+  preset saves (clap-juce-extensions has no `state-context`), so the setting applies to every save
+  and the manual says so.
+- **Missing samples:** a relink dialog that searches chosen folders by name and fingerprint, fixes
+  every zone at once and remembers the folder. The instrument loads with the missing zones silent
+  and marked, never refuses to load.
+- **LV2:** JUCE 9.0.5's LV2 wrapper passes no state features and has no Worker, so `state:mapPath` is
+  out of reach; the fingerprint relink covers LV2 session moves and the manual says so (Settled 18).
+  Ardour sessions losing sfizz's paths after a rename stays a case for the M5 host runs.
+- **Import:**
+
+| Format | Status | Scope |
+|---|---|---|
+| SFZ | open spec (sfzformat.com) | v1 opcodes plus the v2 and ARIA ones free libraries use; unknown opcodes listed in a load report, never silently dropped |
+| SF2 / SF3 | published RIFF spec; SF3 adds Ogg Vorbis | one preset per instrument, its preset zones as groups, generators mapped to the engine; the browser lists a bank's presets |
+| Bitwig `.multisample` | open spec, MIT, with an XSD | complete; also exported |
+| Decent Sampler `.dspreset`, `.dslibrary` | documented XML | mapping, groups, envelopes, round robin; its custom UI not |
+| Logic `.exs` | undocumented binary, partially reverse-engineered (ConvertWithMoss, jpcima's notes) | 1.1, best effort (*Open* 3) |
+| Kontakt `.nki` | closed, encrypted for commercial libraries | **never** |
+
+ConvertWithMoss (LGPL-3.0) is the test oracle for the importers: its outputs are committed as
+expectations, so CI needs no Java; FluidSynth renders are a second oracle for SF2.
+
+## Browser
+
+Drag and drop is the fast way in; the browser is the reliable one, and the way libraries are opened.
+On Linux, dragging between applications is uneven (Ardour's GTK drag), and SFZ, SoundFont and Decent
+Sampler libraries live in folders. Logic 13 added a unified browser for the same reason: select loops
+or one-shots there and make an instrument from them.
+
+- **Where:** the sidebar's second mode, **Groups | Browser**. In Browser the sidebar widens from 280
+  to 360 px so the map stays in view beside it.
+- **Places:** favourite folders (added by the user; `UserSettings`, never the session), the factory
+  pack, recent files and instruments. **Search** over the places by name, type and root key.
+- **Everything Agate opens, side by side, tagged by type:** WAV, AIFF, FLAC, OGG; `.agate`,
+  `.agatepack`; SFZ, SF2/SF3, DS (`.dspreset`, `.dslibrary`), MULTI (`.multisample`). Files the
+  current instrument uses carry a dot.
+- **Preview:** a click plays the file on a **preview voice** outside the polyphony, at its own level
+  (default −12 dB) through Main; optionally at the host tempo (through Flex, when the file has a
+  tempo) or at the key last played. *Auto-preview* plays each file as it is selected. A host stop
+  stops it. An instrument previews by playing its middle-C zone.
+- **Load:** Enter or a double-click opens an instrument (asking first if the current one is
+  modified), or adds an audio file to the selected group at its detected root. **Multi-select and
+  *Send to*** one of the drop targets (Chromatic, Optimized, Velocity stack, Slice, Zone per note),
+  with the same analysis as a drop. Dragging from the browser onto the map works as from the file
+  manager.
+- **Info line:** length, rate, bit depth, channels; root key and tempo from the file header, the file
+  name or the cached analysis, saying which.
+- **Off the audio thread:** listing, header reads and analysis run on background threads, the
+  results kept in a small on-disk cache keyed by the sample fingerprint (*Formats*: the same one as
+  relink) and the analysis version. The preview voice sits outside the pool with a ring of its own.
+  The back end and Gate 13's measurements: `src/formats/NOTES.md`, *Browser back end*.
+- **Not in v1:** tags, ratings and collections; online libraries.
+
+## Content
+
+The ecosystem argument cuts both ways: Agate plays SFZ, SF2, Decent Sampler and Bitwig libraries
+from day one. For a first sound out of the box, a small factory library is built **only from
+openly licensed recordings**, each licence checked before any file enters the repository or the
+pack. The pack is a separate download (`.agatepack`), not part of the installer. Checked in M0
+(`src/formats/NOTES.md`, *Content*):
+
+| Candidate | Licence | Attribution |
+|---|---|---|
+| **VCSL**, Versilian Community Sample Library (orchestral, percussion; a superset of VSCO 2 CE) | CC0 1.0 | not required |
+| **Osiris Piano** (Versilian Studios and Karoryfer Samples) | CC0 1.0 | not required |
+| **Salamander Grand Piano V3** (Alexander Holm) | CC BY 3.0 Unported | required: the credit line and the licence URI in the pack |
+| VSCO 2 Community Edition | CC0 1.0; its readme asks for credit and no resale on its own | requested, not required |
+
+Recommendation: CC0 material first (VCSL for orchestral and percussion; Osiris or Salamander for the
+piano, chosen by listening in M5).
+
+## Parameters
+
+**22, frozen at M0** (Settled 12; the table with ranges, defaults and mappings:
+`src/plugin/NOTES.md`, *Parameters*, pinned by `tests/ParameterTests.cpp`): Volume, Pan, Tune,
+Glide, Poly Mode, the 8 macros, filter 1 and 2 cutoff and resonance, amp attack, decay, sustain and
+release, Quality. The parameters are the instrument's own values (the *Instrument* scope of *Edit
+at*); groups and zones add offsets. Zone and group settings are instrument data (saved in the
+`.agate`), not host parameters: their number changes with every instrument. Macro assignments are
+how a zone setting is automated. No polyphony-cap and no bypass parameter; Quality is saved with the
+session but not in instruments or A/B.
+
+## UI: the workbench
+
+Logic's one window, laid out as a workbench. **The display is the instrument.** **Direction A**
+(tabs inside one display) with the **lavender** accent (Settled 6), drawn 2026-12-02 in
+`docs/mocks/` (below).
+
+| Area | Contents |
+|---|---|
+| **Header** | as Halite and Basalt: wordmark, preset (instrument) field, A/B, undo, redo, voice and memory read-out (`23 / 64 · 412 MB`), ⚙. No Bypass: an instrument's bypass is the host's |
+| **Display toolbar** | **Quick · Map · Wave · Mod** tabs, the scope (Instrument, a group, a zone), zoom, snap, the sidebar toggle |
+| **Map** | key map: the keyboard across, velocity up; zones as rectangles in their group's tint, the root key marked, **zones light while they play** (Logic's missing feature); drag edges, move, stack, spread; drop files anywhere, with drop targets (Chromatic, Optimized, Velocity stack, Slice, Zone per note) shown while dragging |
+| **Wave** | the selected zone's waveform in the two Navy tones, markers for start, end, fades, loop and its crossfade, anchor; snap to zero crossings; the play position of every voice on this zone; Auto-loop and its candidates |
+| **Mod** | the matrix as rows, with a small curve per source; envelopes and LFOs drawn and draggable |
+| **Quick** | the one-sound page (*Two depths*): the waveform large, mode, slice markers, Pitch, Filter, Amp |
+| **Sidebar** (collapsible) | **Groups:** groups and zones as a sortable list (Logic's Group and Zone views); multi-select edits are relative; a group's rules. **Browser** (*Browser*): places, search, the file list, preview and Send to |
+| **Keyboard strip** | on-screen keys under the display: played notes, key switches in their own colour, the instrument's range |
+| **Control bar** | the selected scope's main controls: Pitch, Filter (type, cutoff, resonance, drive), Amp envelope, Glide, Macros |
+| **Advanced row** | polyphony, voice mode, quality tier, preload size, outputs, MPE |
+| **Status line** | help for the control under the pointer; on the right: quality tier, streaming underruns, missing samples |
+
+- **Mocks (2026-12-02), in `docs/mocks/`** (index and tokens: `docs/mocks/README.md`; sources and a
+  renderer in `docs/mocks/source/`).
+  Build M4 against these boards:
+
+  | Board | PNG | Shows |
+  |---|---|---|
+  | **A · Tabs, Map** | `01-a-map.png` | Direction A: key map, selected zone and handles, zones lit while playing, keyboard strip, Groups sidebar (groups, rules, zone list) |
+  | **B · One window** | `02-b-one-window.png` | Direction B, not chosen (kept for the record): group and zone tree, the map over the zone's waveform, folding panes |
+  | **A · Wave** | `03-a-wave.png` | Markers, voice playheads, loop seam, Auto-loop candidates, zone inspector |
+  | **A · Quick, Slice** | `04-a-quick-slice.png` | Quick's modes, 16 transient slices with their keys, Flex with Follow tempo and Speed, Drag MIDI, Open as instrument |
+  | **A · Mod** | `05-a-mod.png` | The matrix with Via and bypass; Envelope 2's editor |
+  | **A · Drop** | `06-a-drop.png` | The five drop targets over the map, root-key order, layering |
+  | **A · Browser** | `07-a-browser.png` | The sidebar in Browser mode (*Browser*): places, search, files, preview, Send to |
+  | **A · Map, Light** | `08-a-map-light.png` | Board 01 in the Light theme |
+
+  Shared parts on every board: header (no Bypass; voices and memory read-out), toolbar, control bar
+  with an *Edit at* Instrument · Group · Zone scope, status line, keyboard strip. Direction B (a
+  tree beside stacked panes, Logic's way) and the other accents (blue lace, carnelian) were not
+  chosen.
+- **Accent: lavender**, the mocks' `ACC` default (fill, ink and tint per theme in
+  `docs/mocks/source/`), beside Halite amber and Basalt olivine, the caution coral reserved;
+  contrast-checked in both themes as Halite's N7 when M4 writes `src/ui/DESIGN.md`. Group tints are
+  a second, muted palette for the key map (the mocks' `GT`), the one place a plugin in the lane
+  needs more than one hue.
+- **Free resizing, reflow, window sizes, themes, settings:** the kit's rules (Halite's
+  `src/ui/DESIGN.md`).
+- **File drops** from the file manager and from hosts that drag audio (Bitwig, Reaper; Ardour's GTK
+  drag is a known gap to test, and the browser's *Send to* is the way round it).
+
+## Shared infrastructure
+
+- **`myzel_add_plugin(… INSTRUMENT)`** in `cmake/MyzelPlugin.cmake`, **added by Agate in M0**
+  (Settled 7): `IS_SYNTH` and `NEEDS_MIDI_INPUT`, so VST3 lists Instrument first, LV2 makes the
+  class `InstrumentPlugin` and AU registers as `aumu` (CI's auval picks the type from the flag).
+  Extra output buses are the processor's. Ochre uses it.
+- **The workbench kit in `common/ui/workbench/`:** **Agate moves it** before its M4 (Settled 8),
+  reading every plugin's docs and running every plugin's self-test; if Basalt's M4a has moved it by
+  then, Agate uses it. The text parsers and read-outs Agate and Basalt share go to `common/plugin/`
+  in the same move.
+- **`common/plugin/`:** presets, A/B, undo, session. Agate's presets are instruments (`.agate`), so
+  the preset manager gains a file-backed kind beside the parameter-only one, backward-compatible
+  for every sibling; specified in `src/plugin/NOTES.md`, (i), built in M3.
+- **`common/dsp/`:** `Filters` (TPT SVF), `Blocks` (smoothers), `Oversampler2x` (the 2× source).
+  New, starting in Agate: the sample player, the streaming loader, the analysis jobs. They move to
+  `common/` if Ochre or a later instrument needs them.
+- **Code layout** (Settled 11): `src/dsp/player` (interpolation, loops), `src/dsp/stream` (sample
+  store, loader, rings), `src/dsp/engine` (instrument data, voices, filters, envelopes, matrix),
+  `src/dsp/flex` (Bungee voices), `src/dsp/analysis` (offline jobs), `src/formats` (`.agate`,
+  import, export, packs, relink, browser back end), `src/plugin` (processor, parameters, state),
+  `src/ui` from M4; a `NOTES.md` per area, one test executable per DSP area as the siblings'.
+
+## Performance budget
+
+At 48 kHz, one core, gated in cycles on the reference machine (i9-12900K) and reported on CI:
+
+- **The player alone**, stereo (`src/dsp/player/NOTES.md`, *Performance budget*): Standard ≤ 60
+  cycles per sample (0.06 %) at r ≤ rx, ≤ 160 at r = 2, ≤ 280 at r = 4; High ≤ 400 and ≤ 750; Draft
+  ≤ 40 everywhere; the copy path ≤ 30. **Measured in M1** (48 kHz): Standard 22.6 / 23.0 / 111.0 /
+  194.2 at r = 0.5 / 1 / 2 / 4, the copy 5.3: inside the budget. At a 44.1 kHz host, not
+  budgeted, Standard measures 202.5 at r = 2 and 371.1 at r = 4.
+- **A Standard voice** with two filters and three envelopes, ENV 2 and ENV 3 each moving a cutoff,
+  measured through the engine (Gate 12): **≤ 0.1 %** of a core at r ≤ rx (64 voices ≤ 6.4 %),
+  ≤ 0.2 % at r = 2, ≤ 0.35 % at r = 4. **Not met in M1:** 111–113 cycles at r 0.5 and 1.02
+  (≤ 97.9), 199 at r = 2 (≤ 195.8), 285 at r = 4 (passes); 64 voices 6.9 %; the verify run at load 1.56, valid under the rule below, confirmed it: 109.1 /
+  110.7 / 198.1 / 283.4 cycles, 6.96 %. The voice DSP alone went
+  from 79 to 48 cycles in M1 (fused SIMD filters, a tick that skips unchanged inputs, bit-exact;
+  64 with ENV 2 and 3 routed to the cutoffs), and the engine spends about 24 cycles per voice
+  besides. The budget stays: the next steps are the
+  engine's per-voice overhead and the voice's tick (`src/dsp/engine/voice/NOTES.md`, *Cost*).
+- **The load rule:** every cycle figure is taken with the measuring thread pinned to a P-core of the
+  reference and the 1-minute load average at or below 2; above, the run is void (Settled 23).
+- **A Flex voice:** ≤ 1 % at r = 1 and Speed 0.5–1, ≤ 1.2 % at Speed 2, scaling with r (≤ 4 % at
+  r = 4); 16 Flex voices' note-on ≤ 1.5 ms; measured locally under `[.perf]` with the load average
+  recorded (void above 2).
+- **Streaming:** zero underruns at a 32 k-frame head with 64 voices from an SSD; the loader's CPU
+  and the worst time to empty reported. **Measured in M1:** 0 underruns, the loader 28–35 % of a
+  core, worst time to empty 0.247 s (60 s, the page cache dropped); the verify run read 62–68 % with
+  a warm page cache, cause not investigated.
+- **The editor** ≤ 5 % (Halite's budget). No host thread pool reaches the plugin (the CLAP wrapper
+  has no `thread-pool`): the budget stays one core.
+
+## Gates
+
+Each gate's exact signals, measures and thresholds live in the NOTES of the areas it checks (each
+has a *Gates* table); this list is the summary.
+
+1. **Identity:** a zone at its root key, filters off, drive 0, amp at full sustain, no modulation,
+   file rate = host rate: output bit-exact to the file, at every tier, resident and streaming, with
+   FTZ and DAZ on (a neutral stage skips its multiply). M0: the processor's share passes (silence is
+   +0.0 on every channel); the player prototype is bit-exact. M1: passes through the engine and the
+   processor (1 242 rows).
+2. **Aliasing** per tier: steady sines at −24 … +36 st, files at 44.1, 48, 96 kHz, every host rate,
+   and r = 1.02 and 1.09 just above rx: worst spur ≤ −125 dB at r ≤ rx (every tier but Draft);
+   above rx High ≤ −120 dB and Render ≤ −125 dB to the cap r = 8, Standard ≤ −40 / −48 / −68 dB at
+   48 / 44.1 / 96 kHz hosts; the sweep reported.
+3. **Passband** to 20 kHz at 0 and −12 st: Draft ≥ −3 dB, Standard ±0.05 dB, High and Render
+   ±0.001 dB.
+4. **Clicks:** note-on at a non-zero start, release, steal, choke, mono re-trigger, round-robin
+   change, group crossfade, Flex Speed jumps: third-difference crest on a 220 Hz sine sample
+   ≤ −60 dB (the family's metric), at 44.1, 48, 96 kHz and blocks 1, 64, 512; fades are
+   raised-cosine (a 6 ms linear fade measures −46.9 dB); underrun, mute and edit rows reported. Each
+   row also checks that the expected kill happened and that the new voice sounds on its bus.
+5. **Loop seams:** periodic material at r = 0.5…7.9: forward X = 0 bit-exact, crossfaded ≤ −130 dB,
+   alternate ≤ −115 dB; real loops (the committed VSCO sustained excerpts through the engine, with
+   and without crossfade, under modulation of pitch, loop position and loop length) pass the
+   analysis seam metrics (step and jump ≤ 1); with X = 0 the step stays within 1.5× the same loop
+   baked into a file and played at the same ratio and tier (Settled 24).
+6. **Streaming:** a fault-injecting reader: 64 voices for 60 s with 0 underruns at nominal settings;
+   a 3 s stall gives each affected voice one clean fade (crest ≤ −60 dB) and one count, the others
+   none; a failing file fades and the instrument plays on; a chord of streaming voices at the cap
+   replaced within one block underruns nowhere; RealtimeSanitizer (`AGATE_RTSAN`) where Clang ≥ 20 is
+   present, the allocation counter always.
+7. **Determinism:** a fixed 20 s event script at block sizes 1, 7, 64, 512 and seeded random sizes
+   renders all 18 output channels identically, with static parameters (JUCE's formats deliver
+   automation per block or sub-block); goldens per tier, matched within −100 dB of their energy
+   (Settled 25). It needs an absolute 16-sample grid, sample-accurate events, no per-block state and
+   no underrun.
+8. **Flex** (`src/dsp/flex/NOTES.md`): (a) transparency at Speed 1 (Rhythmic TLSD ≤ 0.8 dB, Tonal
+   ≤ 0.2 dB); (b) onsets of synthetic material within 5 ms at 0.75–1.5×; (c) strong onsets of the
+   committed E-GMD excerpts at 0.75–1.5×, **Rhythmic** ≥ 90 % within 5 ms and none beyond 10 ms,
+   Tonal reported; (d) a Flex voice starts within 1 ms of a plain voice (Tonal +12 st within 2 ms);
+   (e) cost within budget, in cycles on the reference machine.
+9. **Analysis:** root key, layer order, slicing and loop gates (*Analysis*) on the holdout half of
+   the labelled material.
+10. **Formats:** import → export → import round trips; `.agate` save → load → save byte-identical
+    (1,000 generated documents); the importers against committed ConvertWithMoss expectations and
+    FluidSynth renders; load reports complete; parsers fuzzed (truncated, bit-flipped and size-lied
+    copies) without a crash or an over-read.
+11. **State:** save, move the session folder, reload: samples found by relative path or fingerprint;
+    renamed and moved files found, a replaced file marked, a deleted one silent; embedding
+    round-trips every sample's XXH64. M0: the session state's round trip and restore rules pass.
+12. **Perf:** cost per voice per tier at ratios 0.5, 1.02 (the 2× path), 2, 4 in cycles on the
+    reference machine, through the engine, the copy path at r = 1 reported (*Performance budget*,
+    its load rule); 64 voices at once; 64 streaming voices from disk with the loader's CPU and the
+    worst time to empty.
+13. **Browser** (`src/formats/NOTES.md`, *Browser back end*): a folder of 10,000 files lists with no
+    gap over 20 ms between the editor's frames and no audio-thread allocation; a preview starts
+    within 50 ms of the click from an SSD (first non-zero output sample, page cache dropped); the
+    preview voice never takes or changes a playing voice.
+
+## Milestones
+
+| Phase | Deliverable |
+|---|---|
+| **M0: Scaffold + research** | Name screen (*Open* 1); `INSTRUMENT` in the CMake (Settled 7); `plugins/agate` on the generic editor with MIDI in and the outputs; NOTES for the player and interpolation (the tier study, measured), streaming, voices, Flex (the stretch library study, measured), expression (what JUCE 9 and clap-juce-extensions expose for CLAP note expressions and LV2 paths), analysis, each format; the corpus and its licences; the content licences |
+| **M1: Engine** | Zones and groups with every rule, the player with its tiers (the rx crossfade and its hysteresis prototyped first), streaming, voices, filters, drive, envelopes, LFOs, matrix, macros, MIDI, MPE and CLAP note expressions, outputs; `.agate` save and load, the session's `Instrument` child; the **Bungee static target built on all three CI systems with one smoke test**, its NOTICE paragraph and MPL-2.0 text in `LICENSES.txt`; `AgateMeasure` with gates 1–7 and 12 |
+| **M2: Analysis, Flex and Quick** | Root key, layers, auto-loop, crop, slicing, zone per note, normalise, file-name parsing; the NSynth exclusion list by ear; Flex per zone and slice with both types, Follow tempo, Speed and Render Flex, and the FIFO's 2× plane; Quick's four modes and the record path; gates 8–9 and the listening pass for Flex |
+| **M3: Formats and state** | SFZ, SF2/SF3, `.multisample`, `.dspreset` import; SFZ and `.multisample` export; `.agatepack`; relink; session embedding; the preset manager's file-backed kind in `common/plugin/`; the browser's back end (listing, header reads, analysis cache, preview voice); the committed format test set with ConvertWithMoss expectations, parser fuzzing; gates 10–11, 13 |
+| **M4: UI** | The kit move to `common/ui/workbench/` if not done (Settled 8); direction A with the lavender accent (`docs/mocks/`, Settled 6); Map, Wave, Mod, Quick, sidebar with Groups and Browser, keyboard, control bar, Advanced, status line; drag and drop; both themes; `src/ui/DESIGN.md`; snapshot tool and self-test; screenshots; editor perf |
+| **M5: Ship v1.0** | Manual, release notes, the content pack, Linux tarball, installer entry, clap-validator, CI on three platforms, host runs (Ardour, Bitwig, Reaper, Carla, Zrythm), listening pass, release (pushing and tagging left to the user) |
+| **M6: 1.1** | `.exs` import if *Open* 3 clears |
+
+Each milestone ends with its gates measured and a status line here. As with Halite and Basalt, the
+build runs milestone by milestone by workflow (implement → independent reviews → fix → gate).
+
+- **M0 done 2026-12-02:** `plugins/agate` on the generic editor in every format, `INSTRUMENT` added to
+  `cmake/MyzelPlugin.cmake` (Settled 7), root CMake and CI matrices; MIDI in, a `Record` input
+  (off), `Main` and Out 2 … Out 9; the 22 frozen parameters; the session state with an empty
+  `Instrument` child. `AgateTests`: 24 test cases, 868 assertions, pass (identity silence over every
+  layout, rate and block size; state round trips; no allocation in `processBlock`); pluginval
+  strictness 10 passes on VST3 and LV2; the CLAP descriptor, extensions and ports read by a probe
+  host. NOTES for the player, streaming, the engine, Flex, analysis, formats and hosting, checked by
+  independent reviews whose findings were fixed in the NOTES or argued there (the instrument data
+  reconciled across engine and formats; Settled 6–22). Headline figures: the tiers' worst spur
+  −131.8 dB up to rx and High −127.3 dB above (48 kHz host), the player prototype bit-exact at
+  r = 1; Bungee Rhythmic ≥ 91.7 % of strong drum onsets within 5 ms at 0.75–1.5×, a Flex voice
+  0.85–0.93 % of a core; root key 94 / 94 confident on VSCO, slicing F 0.925, auto-loop rank 0
+  85.2 % on sustained notes (tune halves). The corpus: 18 committed excerpts from NSynth, E-GMD and
+  VSCO 2 CE with the full tier's fetcher. Every DSP figure is a Python or C++ prototype's, not
+  Agate's engine. Not done: the name check (*Open* 1), listening to any render,
+  RealtimeSanitizer (no Clang ≥ 20 here), a ConvertWithMoss run, clap-validator, Windows and macOS
+  CI (nothing pushed).
+- **M1 done in part 2026-12-03 (Gates 5 and 12 open):** the engine built in seven areas with their
+  own test targets (`interfaces`, `player`, `stream`, `voice`, `engine`, `formats`, `flex`) joined
+  through `Engine (EngineParts)`: zones and groups with every rule, round robin, crossfades,
+  release triggers, voices and stealing, choke, mono, legato and glide, pedals; the player's four
+  tiers with the rx crossfade and hysteresis; streaming from a shared ring pool with a polling
+  loader; two filters, drive, three envelopes, four LFOs, the 24-slot matrix, macros; MIDI, MPE
+  and CLAP note expressions, note IDs, chokes, `NOTE_END` and per-note macros; nine output buses;
+  `.agate` save and load, the session's `Instrument` child, offline renders that settle the
+  instrument first; Bungee and PFFFT as static targets with a smoke test (linked into the plugin in
+  M2), the NOTICE paragraph and the MPL-2.0 text; `AgateMeasure` (`tools/measure`: `identity`,
+  `aliasing`, `passband`, `clicks`, `seams`, `stream`, `determinism`, `golden`, `perf`, `selftest`,
+  `all`), its quick grids in the default tests. Two independent review rounds; their findings were
+  fixed with a test each (a CLAP note-off with wildcards ended nothing; a legato line fell silent at
+  a key switch; a chord replaced in one block left voices without a ring; an offline bounce right
+  after a load was silent; held-key counts drifted after a choke; round-robin counters survived a
+  chain's length change; key switches never got `NOTE_END`). Tests: 325 of 325 pass
+  (`ctest`); pluginval strictness 10 passes on VST3 and LV2. Full grids: **Gate 1 passes** (1 242
+  rows bit-exact, engine and processor); **Gate 2 passes** (r ≤ rx −131.7 dB every tier but Draft
+  −23.0; above rx Standard −54.0 / −45.6 / −75.3 dB at 44.1 / 48 / 96 kHz, High ≤ −127.3, Render
+  ≤ −135.8); **Gate 3 passes** (worst over the player's and the engine's suites: Draft −2.38 dB,
+  Standard −0.023…+0.027, High and Render within 1e-5 dB); **Gate 4 passes** (126 rows, worst
+  −66.9 dB, the 2 ms start ramp); **Gate 5 fails in part** (periodic material bit-exact and within
+  bounds; real loops with X = 0 at r = 0.5 step 2.5–3.8× their baked loop on three of four, the
+  case for the per-voice seam buffer, not built; the viola ensemble's own-crossfade jump 1.050 at
+  r = 2.71; under pitch, position and length modulation 4 of 92 rows at 1.031–1.035, on the full grid only: #4);
+  **Gate 6 passes** (64 voices × 60 s paced, 0 underruns; a 3 s stall one count per voice and a
+  −65.4 dB fade; a failing file fades, the rest plays on; a chord of 64 replaced at one sample, 0
+  underruns, 32 forced cuts); **Gate 7 passes** (164 rows identical across block sizes on all 18
+  channels; the four tier goldens recorded once and matched); **Gate 12 fails** (the Standard
+  budget voice 111–113 cycles per sample at r 0.5 and 1.02 against 97.9, 199 at r = 2 against
+  195.8, 285 at r = 4 within 342.6; 64 voices 6.9 % of a core against 6.4 %; confirmed at load 1.56 in the verify run (109.1 /
+  110.7 / 198.1 / 283.4 cycles, 6.96 %); 64 voices from disk 0 underruns, loader 28–35 %
+  of a core, worst time to empty 0.247 s). Figures: `src/dsp/engine/NOTES.md`, *Measured in M1b*;
+  `src/dsp/player/NOTES.md`, *Gates*; `src/dsp/stream/NOTES.md`, *Gate 6 through the engine*;
+  `src/dsp/engine/voice/NOTES.md`, *Cost*. Open: Gate 12 (the engine's per-voice overhead of about
+  24 cycles and the voice's tick), the seam buffer for Gate 5, cycle figures under load 2,
+  RealtimeSanitizer (no Clang ≥ 20 here), Flex Speed clicks (M2), listening to a render, Windows and
+  macOS CI (nothing pushed).
+
+## Plugin metadata (built in M0)
+
+`src/plugin/NOTES.md`, *Plugin metadata* and *Buses*.
+
+- **Code:** `Agte` (unused: Crln, Mlby, Umbr, Vrdn, Hlte, Bslt, Inkc, Ochr).
+- **Name in hosts:** Hosts list it as "Agate Sampler" (`TYPE Sampler`, issue #13, 2026-12-03); file names, IDs, presets and settings keep "Agate".
+- **VST3:** `Instrument|Sampler`.
+- **CLAP:** `instrument`, `sampler`, `stereo` (checked against CLAP 1.2.7).
+- **LV2:** `lv2:InstrumentPlugin` (from `INSTRUMENT`).
+- **Buses:** MIDI in; audio input `Record` (stereo, off by default, not a main input in CLAP and
+  VST3; LV2's ttl cannot say so); `Main` stereo out plus `Out 2` … `Out 9`, stereo, off by default.
+  In CLAP every port is always active; mono Main is refused; a zone routed to a disabled output plays
+  through Main.
+
+## References
+
+Moved to `REFERENCES.md`.
+
+## Settled
+
+Moved to `DECISIONS.md` (*Settled*), numbered as before: *Settled N* is entry N there. Where an
+entry and a section above disagree, the entry rules; search it for the area you touch (`grep -n`).
+New decisions are appended there.
+
+## Open
+
+1. **Name check for Agate** (Settled 3), the registers by hand: in the local `LEGAL.md` (*Agate*).
+2. **The stretch library: closed in M0** (Settled 10, Bungee).
+3. **Logic `.exs` import and Bungee's MPL-2.0 notice in binary releases:** in the local
+   `LEGAL.md` (*Agate*).
+4. **Who adds `INSTRUMENT`: closed in M0** (Settled 7, Agate did).
+5. **CLAP per-note modulation and note expressions: closed in M0** (*Expression*): the wrapper
+   exposes them when the processor opts in; MPE carries expression in every format.
+6. **LV2 sample paths: closed in M0** (Settled 18, the fingerprint relink).
+7. **Queue position:** after Basalt's M2–M5 or beside it. Agate moves the kit itself if needed
+   (Settled 8), so nothing blocks Agate's M4.

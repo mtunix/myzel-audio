@@ -1,6 +1,6 @@
 """Checks of the Console netlists: ngspice AC sweeps against the published figures (../NOTES.md).
 
-    python3 check.py              the full report (every table in NOTES.md, "ngspice results")
+    python3 check.py              the full report (every table in MEASURED.md, "ngspice results")
     python3 check.py --calibrate  solve the trimmers; print the values the netlists hold
 
 Two engines read the same files: ngspice 42 (the reference, AC sweeps) and a small nodal solver

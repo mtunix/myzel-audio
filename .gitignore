@@ -12,6 +12,10 @@ compile_commands.json
 /CLAUDE.md
 **/PLAN.md
 **/HISTORY.md
+/plugins/*/DECISIONS.md
+/plugins/*/REFERENCES.md
+**/HANDOFF.md
+/plugins/ochre/**/NOTES.md
 /docs/agents/
 
 __pycache__/

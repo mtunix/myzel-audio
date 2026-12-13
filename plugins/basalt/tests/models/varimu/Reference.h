@@ -170,7 +170,7 @@ inline double asymptoticRatio (double inverseRatio)
     return 1.0 / (1.0 / cappedRatio (inverseRatio) - riseScale (inverseRatio));
 }
 
-/** κ(Ratio) as NOTES.md (Measured in M2) tabulates it: Ratio 1 … 20 in 20 log steps, linear in log Ratio between them. */
+/** κ(Ratio) as MEASURED.md (Measured in M2) tabulates it: Ratio 1 … 20 in 20 log steps, linear in log Ratio between them. */
 inline constexpr double kappaTable[20] {
     1.0, 1.0, 0.9956, 0.9755, 0.9560, 0.9319, 0.9089, 0.8931, 0.8869, 0.8892,
     0.8974, 0.9090, 0.9222, 0.9357, 0.9489, 0.9613, 0.9726, 0.9828, 0.9920, 1.0,

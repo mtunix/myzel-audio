@@ -127,7 +127,7 @@ private:
 
 /**
     Noise-likeness 0 … 1 from each cue's raw value (1: noise, 0: harmonic), linear between the two
-    ends of DetectorTuning (NOTES.md, Measured (M1)).
+    ends of DetectorTuning (MEASURED.md, Measured (M1)).
 */
 struct NoiseMapping
 {

@@ -626,7 +626,7 @@ inline double worstAliasDbc (const dsp::ChainSettings& base, float driveDb = 24.
 /**
     Settings that drive T8, the card's output amp, harder than flat: each band at full boost at
     the ends and the middle of its travel (shapes and the mids' Q both ways) and every band
-    boosted at once. Aliasing there is reported (console NOTES.md, "Measured").
+    boosted at once. Aliasing there is reported (console MEASURED.md, "Measured").
 */
 inline std::vector<NamedSettings> boostedSettings (bool alt)
 {

@@ -15,7 +15,7 @@ namespace
 {
     // κ = R_ref/(Φ·R_∞) measured in M2 on this engine: Φ is what makes the reference step
     // (silence to the carrier at 10 dB of static reduction, hard knee) read Attack 30 ms at 48 kHz
-    // (NOTES.md, Measured in M2). Ratio 1 … 20 in 20 log steps; 1 at Ratio 1, where the curve
+    // (MEASURED.md, Measured in M2). Ratio 1 … 20 in 20 log steps; 1 at Ratio 1, where the curve
     // is one line, and at 20, where the loop is the core's.
     constexpr double kappaTable[VariMuModel::kappaRatios] {
         1.0, 1.0, 0.9956, 0.9755, 0.9560, 0.9319, 0.9089, 0.8931, 0.8869, 0.8892,

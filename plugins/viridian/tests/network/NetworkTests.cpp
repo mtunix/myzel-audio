@@ -509,7 +509,7 @@ TEST_CASE ("RootFinder: a finite root over a tiny leading coefficient is kept by
     // of every knob: its roots span eight decades and the leading coefficient is 9.3e-15 of the
     // largest. Dropped for its size, the real root at -292.6 kHz goes to infinity and the pair at
     // -141.8 +- 17.1i kHz comes out at -69.3 +- 63.2i kHz; the coefficients of two cascade stages
-    // jump (console NOTES.md, "Measured").
+    // jump (console MEASURED.md, "Measured").
     using Complex = std::complex<double>;
     const std::vector<Complex> c { -2.2110791000011382e-43, -1.4547003365228401e-37, -3.2171600314101634e-32, -2.7992700082377304e-27,
                                    -1.0507365164961678e-22, -1.6457987020872287e-18, -9.7032827569548735e-15, -2.5814446364256832e-11,

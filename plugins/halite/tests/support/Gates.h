@@ -12,7 +12,7 @@
 
 // The detection gates of PLAN.md (Measurement and quality gates) on labelled recordings, through
 // the plugin's own Detector (dsp::probe). Shared by tools/measure and the corpus tests; the
-// definitions are in NOTES.md, Measured (M1).
+// definitions are in MEASURED.md, Measured (M1).
 namespace halite::gates
 {
 

@@ -212,7 +212,7 @@ TEST_CASE ("FET: a knob jump fades instead of stepping, and so does the switch i
     // difference stays of the order of the raised cosine's own, 40 dB·(π/960)²/2 ≈ 2·10⁻⁴.
     // After the fade the loop moves on its own; where it attacks into Range with its demand still
     // past it, the state's clamp leaves a corner of slope (demand − Range)/τ_A, which a plain step
-    // gives as well (NOTES.md, Measured in M2), so it is reported, not counted as the fade's.
+    // gives as well (MEASURED.md, Measured in M2), so it is reported, not counted as the fade's.
     const auto period = samplesFor (0.31, rate);
     const auto fadeSamples = (size_t) samplesFor (CurveFade::fadeMs * 0.001, rate);
 

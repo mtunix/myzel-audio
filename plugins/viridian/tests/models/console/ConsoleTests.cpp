@@ -428,7 +428,7 @@ TEST_CASE ("Console: every pot jumped at once where roots of different cascade s
     // measureSeeds) as the cards' pots: two roots held in different stages meet in the glide
     // (early: a split pair meets a real pole, or two real poles of the back; later: two real poles
     // meet), and the later high-pass front has a root above 290 kHz under a leading coefficient
-    // 1e-14 of the largest (console NOTES.md, "Measured").
+    // 1e-14 of the largest (console MEASURED.md, "Measured").
     struct Jump
     {
         const char* name;

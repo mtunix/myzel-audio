@@ -599,7 +599,7 @@ TEST_CASE ("Opto: a seed starts the cell at the applied reduction", "[opto][swit
         const auto [low, high] = std::minmax_element (r.begin(), r.end());
         std::printf ("Opto seed at 10 dB, Attack 300 ms, Auto %s: %.6f … %.6f dB over 3 s\n", autoRelease ? "on" : "off", *low, *high);
         // With Auto on the empty memory charges, and the fast part follows it down only at τ_ff:
-        // F + S runs τ_ff·dS/dt over the light's conductance meanwhile (NOTES.md, Measured in M2).
+        // F + S runs τ_ff·dS/dt over the light's conductance meanwhile (MEASURED.md, Measured in M2).
         REQUIRE_THAT (*low, WithinAbs (10.0, autoRelease ? 0.05 : 1.0e-6));
         REQUIRE_THAT (*high, WithinAbs (10.0, autoRelease ? 0.05 : 1.0e-6));
     }

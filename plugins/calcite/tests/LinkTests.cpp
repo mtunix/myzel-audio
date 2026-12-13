@@ -662,3 +662,21 @@ TEST_CASE ("Pairing: a name a crashed writer left half-written heals at the next
     tap.setTapName ("Healed");
     CHECK (sw.getTaps()[0].name == "Healed");
 }
+
+TEST_CASE ("Handover: a frame tag tells 2^25 of Tap's blocks apart and keeps 40 bits of position", "[handover]")
+{
+    using namespace link;
+    constexpr auto mask40 = (std::int64_t { 1 } << 40) - 1;
+    const auto position = std::int64_t { 123456789 };
+    const auto tag = makeTag (7, Clock::timeline, position, 5);
+
+    // The 7-bit generation came round every 128 blocks: a stalled read took a torn frame (#61).
+    CHECK (makeTag (7, Clock::timeline, position, 5 + 128) != tag);
+    CHECK (makeTag (7, Clock::timeline, position, 5 + (1u << 25)) == tag);
+    CHECK ((tag & ~tagGenerationMask) == makeTag (7, Clock::timeline, position));
+    CHECK ((makeTag (7, Clock::stream, position, ~0u) & ~tagGenerationMask) == makeTag (7, Clock::stream, position));
+
+    CHECK (makeTag (7, Clock::timeline, position + ringFrames) != makeTag (7, Clock::timeline, position));
+    for (const auto p : { position, -position, std::int64_t { 0 }, mask40, mask40 + 1 + position })
+        CHECK (tagPosition (makeTag (7, Clock::timeline, p, 5), ringIndex (p)) == (p & mask40));
+}

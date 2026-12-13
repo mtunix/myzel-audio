@@ -115,3 +115,10 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
   names held − and …, which Windows re-encodes between ctest and Catch (`ClickTests` ×2,
   `LoudnessTests`). Renamed to ASCII; no code bug. The root ctest now runs `tools/check_test_names.py`
   (`common/DESIGN.md`, *Tests and tools*). macOS and Linux passed already; Windows to be confirmed on CI.
+- **Generation widened (#61), 2026-12-13** (*Settled* 39): the threaded handover test failed once in a
+  full parallel ctest run (3 wrong frames in 50.8 million). Under 40 parallel copies on 24 cores it failed
+  1 run in 120 with a frame torn across passes 123 × 128 apart: the 7-bit write generation wrapped while
+  Switch was preempted mid-frame. The ordering was sound. Layout 4: the tag drops the position's low 18
+  bits (the ring index) and the generation takes 25 bits; 400 of 400 runs pass under the same load. The
+  test splits torn from misplaced frames; `LinkTests` checks the tag layout (`src/dsp/NOTES.md`,
+  *Generation widened*).

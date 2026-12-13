@@ -79,11 +79,12 @@ namespace
     bool notWrittenYet (const Slot& s, std::uint32_t epoch, std::int64_t position) noexcept
     {
         constexpr auto positionMask = (std::uint64_t { 1 } << tagPositionBits) - 1;
-        const auto tag = s.tags[ringIndex (position)].load (std::memory_order_relaxed);
-        const auto ours = makeTag (epoch, Clock::timeline, 0) & ~positionMask;
-        if ((tag & ~positionMask & ~tagGenerationMask) != ours)
+        const auto index = ringIndex (position);
+        const auto tag = s.tags[index].load (std::memory_order_relaxed);
+        const auto ours = makeTag (epoch, Clock::timeline, 0);
+        if ((tag & ~tagPositionMask & ~tagGenerationMask) != ours)
             return true;
-        const auto ahead = (static_cast<std::uint64_t> (position) - (tag & positionMask)) & positionMask;
+        const auto ahead = (static_cast<std::uint64_t> (position) - static_cast<std::uint64_t> (tagPosition (tag, index))) & positionMask;
         return ahead != 0 && ahead < (positionMask >> 1);
     }
 

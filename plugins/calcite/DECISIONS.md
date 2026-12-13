@@ -169,3 +169,8 @@ Decided after M3 (2026-12-10, Placement) under decide-and-report; each with the 
     Bypass, ⚙; `HelpedButton::setTakesSpace (false)`), so Space toggles Listen even after Tab and those
     buttons take Return. Tap's buttons keep the kit's Space. Alternative: Space clicks the focused button
     (the usual rule; Space would bypass or open a menu where the manual promises Listen).
+39. **The write generation takes 25 bits, layout 4** (issue #61, 2026-12-13): the tag keeps the position's
+    bits 18 to 39 only, the ring index holding the low 18, so the range stays 2⁴⁰ samples. With 7 bits
+    a Switch preempted mid-frame while the threaded test's unpaced Tap wrote 128 × k blocks took a torn
+    frame. Alternatives: fewer position bits for the generation (a shorter range); only the test
+    accepting tears 128 passes apart (the limit stays in the design).

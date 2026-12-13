@@ -6,6 +6,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <cmath>
+#include <sstream>
 #include <thread>
 
 using namespace calcite;
@@ -50,7 +52,10 @@ TEST_CASE ("Handover: a frame rewritten while Switch reads it is the old one, th
             tapPass (pass);
     });
 
-    std::int64_t frames = 0, silent = 0, wrong = 0;
+    // Torn: left and right from different passes. Misplaced: one whole frame from another position.
+    std::int64_t frames = 0, silent = 0, torn = 0, misplaced = 0;
+    std::ostringstream firstWrong;
+    const auto passOf = [] (float v) { return ((std::int64_t) std::abs (v) - 1) / loop; };
     const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (1500);
     while (std::chrono::steady_clock::now() < end)
     {
@@ -61,15 +66,26 @@ TEST_CASE ("Handover: a frame rewritten while Switch reads it is the old one, th
         {
             const auto l = b.getSample (0, i), r = b.getSample (1, i);
             if (juce::exactlyEqual (l, 0.0f) && juce::exactlyEqual (r, 0.0f))
+            {
                 ++silent;
-            else if (! juce::exactlyEqual (r, -l) || ((std::int64_t) l - 1) % loop != i)
-                ++wrong;
+                continue;
+            }
+
+            const auto isTorn = ! juce::exactlyEqual (r, -l);
+            if (! isTorn && ((std::int64_t) l - 1) % loop == i)
+                continue;
+
+            ++(isTorn ? torn : misplaced);
+            if (torn + misplaced <= 5)
+                firstWrong << "\n  frame " << i << ": left " << l << " (pass " << passOf (l) << "), right " << r
+                           << " (pass " << passOf (r) << ")";
         }
     }
     stop = true;
     tap.join();
 
-    INFO (frames << " frames read, " << silent << " silent, " << wrong << " wrong");
-    CHECK (wrong == 0);
+    INFO (frames << " frames read, " << silent << " silent, " << torn << " torn, " << misplaced << " misplaced" << firstWrong.str());
+    CHECK (torn == 0);
+    CHECK (misplaced == 0);
     CHECK (frames - silent > frames / 2);
 }

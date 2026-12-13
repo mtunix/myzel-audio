@@ -302,6 +302,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **Placement, after M3, 2026-12-10**
 - **Release preparation (2026-12-10):**
 - **CI on Windows (#54), 2026-12-11:**
+- **Generation widened (#61), 2026-12-13**
 
 ## Plugin metadata
 

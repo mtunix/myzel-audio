@@ -17,7 +17,7 @@ inline constexpr std::int64_t ringFrames = std::int64_t { 1 } << ringBits;
 inline constexpr int nameBytes = 256;
 
 /** Bumped with any change below; part of the segment's name, so two layouts never share one. */
-inline constexpr int layoutVersion = 3;
+inline constexpr int layoutVersion = 4;
 
 enum class SlotState : std::uint64_t { free = 0, claiming = 1, active = 2 };
 
@@ -63,20 +63,28 @@ static_assert (std::atomic<std::uint64_t>::is_always_lock_free && std::atomic<st
 enum class Clock : std::uint64_t { timeline = 0, stream = 1 };
 
 /**
-    A frame's tag: 16 bits of epoch (never 0, so a zeroed tag matches nothing), the clock, 7 bits of
-    write generation and the position's low 40 bits. Two positions 2^40 samples apart (66 days at
-    192 kHz) alias. The generation changes with every block Tap writes, so a frame rewritten while a
-    Switch reads it never shows the same tag on both sides of the read (dsp/NOTES.md, The ring).
+    A frame's tag: 16 bits of epoch (never 0, so a zeroed tag matches nothing), the clock, 25 bits of
+    write generation and the position's bits 18 to 39 (its low 18 are the frame's index in the ring).
+    Two positions 2^40 samples apart (66 days at 192 kHz) alias. The generation changes with every
+    block Tap writes, so a frame rewritten while a Switch reads it never shows the same tag on both
+    sides of the read (dsp/NOTES.md, The ring).
 */
 inline constexpr int tagPositionBits = 40;
-inline constexpr std::uint64_t tagGenerationMask = std::uint64_t { 0x7f } << tagPositionBits;
+inline constexpr int tagGenerationShift = tagPositionBits - ringBits;
+inline constexpr std::uint64_t tagGenerationMask = ((std::uint64_t { 1 } << 25) - 1) << tagGenerationShift;
+inline constexpr std::uint64_t tagPositionMask = (std::uint64_t { 1 } << tagGenerationShift) - 1;
 
 inline std::uint64_t makeTag (std::uint32_t epoch, Clock clock, std::int64_t position, std::uint32_t generation = 0) noexcept
 {
-    constexpr auto positionMask = (std::uint64_t { 1 } << tagPositionBits) - 1;
     return (std::uint64_t { epoch & 0xffffu } << 48) | (static_cast<std::uint64_t> (clock) << 47)
-         | ((std::uint64_t { generation } << tagPositionBits) & tagGenerationMask)
-         | (static_cast<std::uint64_t> (position) & positionMask);
+         | ((std::uint64_t { generation } << tagGenerationShift) & tagGenerationMask)
+         | ((static_cast<std::uint64_t> (position) >> ringBits) & tagPositionMask);
+}
+
+/** The position a tag stands for, from the frame's index in the ring and the tag's high bits. */
+inline std::int64_t tagPosition (std::uint64_t tag, std::int64_t index) noexcept
+{
+    return static_cast<std::int64_t> (((tag & tagPositionMask) << ringBits) | static_cast<std::uint64_t> (index));
 }
 
 /** The epoch's low 16 bits as tags carry them, skipping 0. */

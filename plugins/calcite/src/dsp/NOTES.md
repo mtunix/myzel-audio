@@ -61,17 +61,20 @@ slot. A 17th Tap gets no slot: it outputs silence and its lamp says unavailable.
 Each slot holds a ring of 2¹⁸ frames (5.5 s at 48 kHz, 1.4 s at 192 kHz; REAPER renders up to
 0.62 s ahead), indexed by position modulo its length. Every frame carries a 64-bit **tag**: 16 bits
 of epoch (never 0, so a zeroed tag matches nothing), one bit for the clock (timeline or stream),
-7 bits of write generation, 40 bits of position (2⁴⁰ samples: 66 days at 192 kHz).
+25 bits of write generation, and bits 18 to 39 of the position: its low 18 bits are the frame's
+index in the ring, so the tag tells 2⁴⁰ samples apart (66 days at 192 kHz).
 
 - **Per-frame seqlock.** The writer stores 0 in the tag, a release fence, the two samples
   (`std::atomic_ref`, relaxed), then the tag with release. The reader loads the tag (acquire), the
   samples, an acquire fence, the tag again, and takes the frame only if both loads are equal and,
   the generation aside, the tag it wants. A torn or overwritten frame reads as silence.
-- **The generation** counts Tap's blocks (mod 128). Without it a frame rewritten at the same
+- **The generation** counts Tap's blocks (mod 2²⁵). Without it a frame rewritten at the same
   position (a loop shorter than the host's render-ahead, a host replaying a block) got its old tag
   back, and a read across the rewrite took the left sample of one write and the right of the next:
   the threaded test found 1 in 20 000 frames torn that way (*M3*). A read would now have to stall
-  across 128 of Tap's blocks to be fooled.
+  across 2²⁵ of Tap's blocks to be fooled: 12 hours at 64-sample blocks and 48 kHz, about half a
+  minute for the threaded test's unpaced Tap. With 7 bits (layout 3) that test's Switch, preempted
+  mid-frame on a loaded machine, was fooled (*Generation widened*).
 - **Changing hands mid-block:** after reading, Switch looks at the slot again (acquire fence;
   state, link ID, epoch). If the Tap left or the slot was claimed while it read, the block is
   silence: a new owner clears the link ID before it writes a frame.
@@ -223,3 +226,17 @@ rewrite was found only in M3, by the threaded test.
   bit, and on Mix the input 960 samples back bit for bit, Linked; a Tap that stops is No signal; Any
   track after its Tap (on the master) plays the same; the latency 0, 960, 1 920 (96 kHz), 2 048 (blocks
   of 2 048), 882 (44.1 kHz), and the session keeps it.
+
+## Generation widened (2026-12-13, #61)
+
+- **The failure:** the threaded test failed once in a full parallel ctest run (3 wrong frames in
+  50.8 million). Reproduced with 40 copies of it at once on 24 cores, 3 rounds: 1 run of 120 failed,
+  one torn frame, left from Tap's pass 28 248 and right from pass 43 992, 123 × 128 passes apart.
+  Switch was preempted between its two sample loads while the unpaced Tap wrote some 15 000 blocks
+  (a few ms), and the 7-bit generation came back to the value Switch had read first.
+- **The ordering was sound:** no frame came from another position, and every torn one is explained
+  by the wrap.
+- **The fix:** layout 4; the tag drops the position's low 18 bits (the ring index holds them) and
+  the generation takes 25 bits. The same load, 10 rounds of 40: 400 of 400 runs pass. The test now
+  counts torn and misplaced frames apart and prints the first few with their passes;
+  `LinkTests` checks the tag's layout (generations 128 apart differ, positions round-trip).

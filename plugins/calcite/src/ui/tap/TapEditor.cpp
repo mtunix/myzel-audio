@@ -1,6 +1,5 @@
 #include "ui/tap/TapEditor.h"
 
-#include "common/ui/workbench/UserSettings.h"
 #include "tap/TapProcessor.h"
 
 #include <cmath>
@@ -22,15 +21,11 @@ namespace
 }
 
 TapEditor::TapEditor (TapProcessor& p)
-    : juce::AudioProcessorEditor (p),
+    : EditorShell (p, { minWidth, minHeight, maxWidth, maxHeight, minWidth, minHeight, windowSizes, "tap", false }),
       processor (p),
       vblank (this, [this] (double t) { animateFrame (t); })
 {
-    applyTheme();
-    setLookAndFeel (&look);
-    setOpaque (true);
     setTitle ("Calcite Tap");
-    setFocusContainerType (FocusContainerType::keyboardFocusContainer);
 
     addAndMakeVisible (header);
     addAndMakeVisible (nameField);
@@ -54,25 +49,9 @@ TapEditor::TapEditor (TapProcessor& p)
     };
 
     header.getSettings().setHelp ({ "Settings", "Theme and window size." });
-    header.getSettings().onClick = [this]
-    {
-        settingsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&header.getSettings()),
-                                      [safe = juce::Component::SafePointer<TapEditor> (this)] (int result)
-                                      {
-                                          if (safe != nullptr && result > 0)
-                                              safe->performSettingsItem (result);
-                                      });
-    };
+    header.getSettings().onClick = [this] { showMenu (header.getSettings(), settingsMenu(), [this] (int r) { performSettingsItem (r); }); };
 
-    themeEvents->addChangeListener (this);
-    juce::Desktop::getInstance().addDarkModeSettingListener (this);
-
-    setResizable (true, true);
-    setResizeLimits (minWidth, minHeight, maxWidth, maxHeight);
-    const auto stored = wb::userSettings::windowSize ("tap");
-    const auto valid = stored.getWidth() >= minWidth && stored.getHeight() >= minHeight;
-    setSize (valid ? std::min (stored.getWidth(), maxWidth) : minWidth, valid ? std::min (stored.getHeight(), maxHeight) : minHeight);
-
+    restoreWindowSize();
     animateFrame (0.0);
 }
 
@@ -80,13 +59,7 @@ TapEditor::~TapEditor()
 {
     // A name typed and never confirmed is kept when the window closes, as leaving the field would.
     commitName();
-
-    if (isTimerRunning())
-        timerCallback();
-
-    juce::Desktop::getInstance().removeDarkModeSettingListener (this);
-    themeEvents->removeChangeListener (this);
-    setLookAndFeel (nullptr);
+    closing();
 }
 
 void TapEditor::resized()
@@ -114,8 +87,6 @@ void TapEditor::resized()
 
     header.setBounds (l.header);
     nameField.setBounds (l.name);
-
-    startTimer (600);
     repaint();
 }
 
@@ -180,10 +151,10 @@ void TapEditor::paint (juce::Graphics& g)
 //==============================================================================
 void TapEditor::animateFrame (double timeSeconds)
 {
-    const auto dt = lastFrameTime < 0.0 ? (1.0 / 60.0) : juce::jlimit (0.0, 0.1, timeSeconds - lastFrameTime);
-    lastFrameTime = timeSeconds;
+    const auto dt = frameStep (timeSeconds);
 
-    followTheme (dt);
+    // Tap and Switch are two binaries, each with its own copy of the theme: one chosen in the other reaches this one through the file.
+    followThemeFile (dt);
 
     // A session restored while the editor is open brings its name; typing is left alone.
     if (! nameEdited && nameField.getText() != processor.getTapName())
@@ -251,63 +222,10 @@ void TapEditor::commitName()
     nameField.setText (processor.getTapName(), false);
 }
 
-//==============================================================================
-juce::PopupMenu TapEditor::settingsMenu() const
+void TapEditor::themeApplied()
 {
-    return ui::settingsMenu (windowSizes, getLocalBounds(), false);
-}
-
-void TapEditor::performSettingsItem (int id)
-{
-    if (id >= themeItem && id <= themeItem + (int) wb::ThemeChoice::system)
-        setThemeChoice ((wb::ThemeChoice) (id - themeItem));
-    else if (id >= sizeItem && id < sizeItem + (int) std::size (windowSizes))
-        setWindowSize (windowSizes[id - sizeItem].width, windowSizes[id - sizeItem].height);
-}
-
-void TapEditor::setWindowSize (int width, int height)
-{
-    setSize (juce::jlimit (minWidth, maxWidth, width), juce::jlimit (minHeight, maxHeight, height));
-    timerCallback();
-}
-
-void TapEditor::changeListenerCallback (juce::ChangeBroadcaster*)
-{
-    applyTheme();
-}
-
-void TapEditor::darkModeSettingChanged()
-{
-    if (wb::userSettings::theme() == wb::ThemeChoice::system)
-        applyTheme();
-}
-
-void TapEditor::timerCallback()
-{
-    stopTimer();
-    wb::userSettings::setWindowSize ({ getWidth(), getHeight() }, "tap");
-}
-
-void TapEditor::followTheme (double dt)
-{
-    // Tap and Switch are two binaries, each with its own copy of the theme: one chosen in the other
-    // plugin reaches this one through the settings file.
-    themeAge += dt;
-    if (themeAge < 1.0)
-        return;
-
-    themeAge = 0.0;
-    if (wb::theme::resolve (wb::userSettings::theme()) != wb::theme::currentName())
-        applyTheme();
-}
-
-void TapEditor::applyTheme()
-{
-    wb::theme::apply (wb::theme::resolve (wb::userSettings::theme()));
-    look.refresh();
     nameField.applyColourToAllText (wb::theme::current().text);
     nameField.applyFontToAllText (fonts->sans (wb::type::control));
-    repaint();
 }
 
 } // namespace calcite

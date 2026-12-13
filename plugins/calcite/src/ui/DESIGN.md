@@ -7,10 +7,10 @@ panels, with layout A's Match block and its figure (PLAN.md, Agreed 18, 19).
 
 | File | Role |
 |---|---|
-| `common/CalciteUi` | `brand()` for both plugins, the `MiniHeader`, the `KitHost` the kit's controller needs, ⚙'s menu, the lamp, part titles in capitals |
+| `common/CalciteUi` | `brand()` for both plugins, the `MiniHeader`, the `KitHost` the kit's controller needs, the lamp, part titles in capitals |
 | `switch/SwitchController` | the kit's `Controller` with Switch's help texts, Trim's step and the status line's right side |
 | `switch/SwitchParts` | `ListenPanel`, `ReferenceButton`, `PlacementButton`, `LinkStatusLine` |
-| `switch/SwitchEditor` | the editor: layout, frame clock, menus, Space |
+| `switch/SwitchEditor` | the editor on the kit's `EditorShell` (theme, window size under `switch`, ⚙, Escape): layout, frame clock, menus, Space |
 | `tap/TapEditor` | the editor: name field, lamp, send meter |
 | `../../tools/ui_snapshot/` | `CalciteUiSnapshot`: both editors to PNG, and the self-test |
 
@@ -23,8 +23,9 @@ panels, with layout A's Match block and its figure (PLAN.md, Agreed 18, 19).
 - **One brand for both plugins** (`common/CalciteUi.cpp`): the name Calcite, one settings file, one theme.
   `CalciteTests` and the snapshot tool link both plugins, so `brand()` is defined once, in a source both
   targets list (the plugin's `CMakeLists.txt`). A theme chosen in a window restyles the open windows of
-  the same plugin at once (`ThemeEvents`); Tap and Switch are two binaries with a copy of the theme each,
-  so the other plugin's windows read it from the settings file within a second (`followTheme`).
+  the same plugin at once (the kit's `EditorShell`); Tap and Switch are two binaries with a copy of the theme each,
+  so the other plugin's windows read it from the settings file within a second (`EditorShell::followThemeFile`).
+  Neither keeps an undo history, so Ctrl/Cmd+Z stays the host's.
 
 ## Tokens
 

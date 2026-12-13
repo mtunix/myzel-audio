@@ -1,6 +1,5 @@
 #include "ui/switch/SwitchEditor.h"
 
-#include "common/ui/workbench/UserSettings.h"
 #include "dsp/link/TapEndpoint.h"
 #include "switch/SwitchProcessor.h"
 
@@ -40,7 +39,7 @@ namespace
 }
 
 SwitchEditor::SwitchEditor (SwitchProcessor& p)
-    : juce::AudioProcessorEditor (p),
+    : EditorShell (p, { minWidth, minHeight, maxWidth, maxHeight, minWidth, minHeight, windowSizes, "switch" }),
       processor (p),
       host (p.getState()),
       controller (host),
@@ -48,11 +47,7 @@ SwitchEditor::SwitchEditor (SwitchProcessor& p)
       trim (trimBinding, {}),
       vblank (this, [this] (double t) { animateFrame (t); })
 {
-    applyTheme();
-    setLookAndFeel (&look);
-    setOpaque (true);
     setTitle ("Calcite Switch");
-    setFocusContainerType (FocusContainerType::keyboardFocusContainer);
     setWantsKeyboardFocus (true);
 
     for (auto* c : std::initializer_list<juce::Component*> { &header, &mixPanel, &referencePanel, &referenceButton, &matchSwitch, &trim,
@@ -99,31 +94,14 @@ SwitchEditor::SwitchEditor (SwitchProcessor& p)
                   });
     };
 
-    themeEvents->addChangeListener (this);
-    juce::Desktop::getInstance().addDarkModeSettingListener (this);
-
-    setResizable (true, true);
-    setResizeLimits (minWidth, minHeight, maxWidth, maxHeight);
-    const auto stored = wb::userSettings::windowSize ("switch");
-    const auto valid = stored.getWidth() >= minWidth && stored.getHeight() >= minHeight;
-    setSize (valid ? std::min (stored.getWidth(), maxWidth) : minWidth, valid ? std::min (stored.getHeight(), maxHeight) : minHeight);
-
+    restoreWindowSize();
     refreshTaps();
     animateFrame (0.0);
 }
 
 SwitchEditor::~SwitchEditor()
 {
-    // A focused part going with the editor hands its focus on, and the help it reports would reach a status line already gone.
-    if (hasKeyboardFocus (true))
-        juce::Component::unfocusAllComponents();
-
-    if (isTimerRunning())
-        timerCallback();
-
-    juce::Desktop::getInstance().removeDarkModeSettingListener (this);
-    themeEvents->removeChangeListener (this);
-    setLookAndFeel (nullptr);
+    closing();
 }
 
 //==============================================================================
@@ -188,9 +166,6 @@ void SwitchEditor::resized()
 
     dialog.setBounds (getLocalBounds());
     dialog.toFront (false);
-
-    // The size is the user's: saved once resizing settles.
-    startTimer (600);
     repaint();
 }
 
@@ -220,11 +195,11 @@ void SwitchEditor::paint (juce::Graphics& g)
 //==============================================================================
 void SwitchEditor::animateFrame (double timeSeconds)
 {
-    const auto dt = lastFrameTime < 0.0 ? (1.0 / 60.0) : juce::jlimit (0.0, 0.1, timeSeconds - lastFrameTime);
-    lastFrameTime = timeSeconds;
+    const auto dt = frameStep (timeSeconds);
 
     controller.tick ((float) dt);
-    followTheme (dt);
+    // Tap and Switch are two binaries, each with its own copy of the theme: one chosen in the other reaches this one through the file.
+    followThemeFile (dt);
 
     tapsAge += dt;
     if (tapsAge >= 0.25)
@@ -384,13 +359,16 @@ bool SwitchEditor::keyPressed (const juce::KeyPress& key)
         return true;
     }
 
-    if (key == juce::KeyPress::escapeKey && dialog.isOpen())
-    {
-        dialog.close();
-        return true;
-    }
+    return EditorShell::keyPressed (key);
+}
 
-    return false;
+bool SwitchEditor::dismiss()
+{
+    if (! dialog.isOpen())
+        return false;
+
+    dialog.close();
+    return true;
 }
 
 bool SwitchEditor::keyStateChanged (bool isKeyDown)
@@ -400,60 +378,7 @@ bool SwitchEditor::keyStateChanged (bool isKeyDown)
     return false;
 }
 
-void SwitchEditor::changeListenerCallback (juce::ChangeBroadcaster*)
-{
-    applyTheme();
-}
-
-void SwitchEditor::darkModeSettingChanged()
-{
-    if (wb::userSettings::theme() == wb::ThemeChoice::system)
-        applyTheme();
-}
-
-void SwitchEditor::timerCallback()
-{
-    stopTimer();
-    wb::userSettings::setWindowSize ({ getWidth(), getHeight() }, "switch");
-}
-
-void SwitchEditor::followTheme (double dt)
-{
-    // Tap and Switch are two binaries, each with its own copy of the theme: one chosen in the other
-    // plugin reaches this one through the settings file.
-    themeAge += dt;
-    if (themeAge < 1.0)
-        return;
-
-    themeAge = 0.0;
-    if (wb::theme::resolve (wb::userSettings::theme()) != wb::theme::currentName())
-        applyTheme();
-}
-
-void SwitchEditor::applyTheme()
-{
-    wb::theme::apply (wb::theme::resolve (wb::userSettings::theme()));
-    look.refresh();
-    repaint();
-}
-
-void SwitchEditor::setWindowSize (int width, int height)
-{
-    setSize (juce::jlimit (minWidth, maxWidth, width), juce::jlimit (minHeight, maxHeight, height));
-    timerCallback();
-}
-
 //==============================================================================
-void SwitchEditor::showMenu (juce::Component& target, juce::PopupMenu menu, std::function<void (int)> chosen)
-{
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target),
-                        [safe = juce::Component::SafePointer<SwitchEditor> (this), chosen] (int result)
-                        {
-                            if (safe != nullptr && result > 0)
-                                chosen (result);
-                        });
-}
-
 juce::PopupMenu SwitchEditor::referenceMenu() const
 {
     juce::PopupMenu m;
@@ -495,11 +420,6 @@ void SwitchEditor::chooseTap (std::uint64_t linkId)
     processor.refreshLink();
 }
 
-juce::PopupMenu SwitchEditor::settingsMenu() const
-{
-    return ui::settingsMenu (windowSizes, getLocalBounds(), true);
-}
-
 juce::PopupMenu SwitchEditor::placementMenu() const
 {
     const auto anyTrack = processor.isAnyTrack();
@@ -529,16 +449,6 @@ void SwitchEditor::updatePlacement()
         layout.placement = { layout.status.getRight() - pad - w, layout.status.getY() + (statusHeight - 20) / 2 + 1, w, 20 };
         placementButton.setBounds (layout.placement);
     }
-}
-
-void SwitchEditor::performSettingsItem (int id)
-{
-    if (id >= themeItem && id <= themeItem + (int) wb::ThemeChoice::system)
-        setThemeChoice ((wb::ThemeChoice) (id - themeItem));
-    else if (id >= sizeItem && id < sizeItem + (int) std::size (windowSizes))
-        setWindowSize (windowSizes[id - sizeItem].width, windowSizes[id - sizeItem].height);
-    else if (id == helpItem)
-        openHelp();
 }
 
 void SwitchEditor::openHelp()

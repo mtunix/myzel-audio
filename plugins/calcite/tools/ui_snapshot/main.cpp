@@ -119,7 +119,7 @@ void renderScenes (const juce::File& dir)
                m.mouseEnter (makeEvent (m, m.getLocalBounds().toFloat().getCentre(), {}));
            } });
     add ({ .name = "11-switch-help-dialog-light", .theme = T::light,
-           .after = [] (SwitchEditor& e) { e.performSettingsItem (ui::helpItem); } });
+           .after = [] (SwitchEditor& e) { e.performSettingsItem (SwitchEditor::helpItem); } });
     add ({ .name = "12-switch-trim-entry-dark", .setup = listenReference, .after = [] (SwitchEditor& e) { e.getTrim().openTextEntry(); } });
     add ({ .name = "13-switch-tap-late-dark", .setup = [&] (Bench& b)
            {

@@ -3,6 +3,7 @@
 #include "Bench.h"
 
 #include "common/testing/UiTestKit.h"
+#include "common/testing/WorkbenchSelfTest.h"
 #include "common/ui/workbench/UserSettings.h"
 #include "dsp/link/TapEndpoint.h"
 #include "ui/switch/SwitchEditor.h"
@@ -74,40 +75,24 @@ struct GestureCount final : juce::AudioProcessorParameter::Listener
 //==============================================================================
 void checkWindows()
 {
-    std::printf ("Windows\n");
     Bench bench;
+    myzel::testing::workbench::checkShell<SwitchEditor> (*bench.sw, { "Switch: window, theme and keys (the kit's shell)", "switch", 420, 240, 420, 240 });
+    myzel::testing::workbench::checkShell<TapEditor> (*bench.tap, { "Tap: window, theme and keys (the kit's shell)", "tap", 320, 140, 320, 140, false });
 
+    std::printf ("Windows\n");
+    wb::userSettings::setWindowSize ({}, "tap");
     {
         SwitchEditor editor (*bench.sw);
-        check (editor.getWidth() == 420 && editor.getHeight() == 240, "Switch opens at 420 x 240 with no stored size");
-        auto* c = editor.getConstrainer();
-        check (c != nullptr && c->getMinimumWidth() == 420 && c->getMinimumHeight() == 240 && c->getFixedAspectRatio() <= 0.0,
-               "Switch resizes freely from 420 x 240");
-        check (menuItemTicked (editor.settingsMenu(), ui::sizeItem) == 1, "the settings menu ticks S at 420 x 240");
-
-        editor.performSettingsItem (ui::sizeItem + 2);
-        check (editor.getWidth() == 700 && editor.getHeight() == 400, "L is 700 x 400");
-        check (wb::userSettings::windowSize ("switch") == juce::Rectangle<int> (700, 400), "Switch's size is a user setting");
-        check (wb::userSettings::windowSize ("tap").isEmpty() && wb::userSettings::windowSize().isEmpty(),
-               "kept under Switch's own name");
-        check (! stateXml (*bench.sw).contains ("indowWidth"), "never in the session");
-    }
-    {
-        SwitchEditor second (*bench.sw);
-        check (second.getWidth() == 700 && second.getHeight() == 400, "a new Switch editor opens at the user's size");
-        second.setWindowSize (100, 100);
-        check (second.getWidth() == 420 && second.getHeight() == 240, "setWindowSize stops at the minimum");
+        editor.performSettingsItem (wb::EditorShell::sizeItem + 2);
+        check (wb::userSettings::windowSize ("switch") == juce::Rectangle<int> (700, 400) && wb::userSettings::windowSize ("tap").isEmpty()
+                   && wb::userSettings::windowSize().isEmpty(),
+               "Switch's size is kept under its own name");
     }
     {
         TapEditor editor (*bench.tap);
-        check (editor.getWidth() == 320 && editor.getHeight() == 140, "Tap opens at 320 x 140 with no stored size");
-        auto* c = editor.getConstrainer();
-        check (c != nullptr && c->getMinimumWidth() == 320 && c->getMinimumHeight() == 140, "Tap resizes freely from 320 x 140");
-        editor.performSettingsItem (ui::sizeItem + 1);
-        check (editor.getWidth() == 400 && editor.getHeight() == 176 && wb::userSettings::windowSize ("tap") == juce::Rectangle<int> (400, 176)
-                   && wb::userSettings::windowSize ("switch") == juce::Rectangle<int> (420, 240),
+        editor.performSettingsItem (wb::EditorShell::sizeItem + 1);
+        check (wb::userSettings::windowSize ("tap") == juce::Rectangle<int> (400, 176) && wb::userSettings::windowSize ("switch") == juce::Rectangle<int> (700, 400),
                "Tap's size is kept apart from Switch's");
-        check (menuItemTicked (editor.settingsMenu(), ui::helpItem) == -1, "Tap's menu has no Help (no room for the dialog)");
     }
 
     wb::userSettings::setWindowSize ({ 420, 240 }, "switch");
@@ -496,11 +481,11 @@ void checkThemeAndContrast()
     SwitchEditor editor (*bench.sw);
     TapEditor tapEditor (*bench.tap);
 
-    editor.performSettingsItem (ui::themeItem + (int) wb::ThemeChoice::light);
+    editor.performSettingsItem (wb::EditorShell::themeItem + (int) wb::ThemeChoice::light);
     check (wb::userSettings::theme() == wb::ThemeChoice::light && wb::theme::currentName() == wb::ThemeName::light,
            "Light from Switch's menu");
-    check (menuItemTicked (tapEditor.settingsMenu(), ui::themeItem + (int) wb::ThemeChoice::light) == 1, "and Tap's menu ticks it");
-    tapEditor.performSettingsItem (ui::themeItem + (int) wb::ThemeChoice::dark);
+    check (menuItemTicked (tapEditor.settingsMenu(), wb::EditorShell::themeItem + (int) wb::ThemeChoice::light) == 1, "and Tap's menu ticks it");
+    tapEditor.performSettingsItem (wb::EditorShell::themeItem + (int) wb::ThemeChoice::dark);
     check (wb::theme::currentName() == wb::ThemeName::dark, "Dark from Tap's");
 
     // The other plugin is another binary: its choice arrives only through the settings file.

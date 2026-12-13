@@ -208,7 +208,7 @@ Both are in the kit's `Widgets` with the rest; their look is written here, where
 
 The kit's `UserSettings` (common/DESIGN.md, *Workbench*): `userApplicationDataDirectory/Myzel
 Audio/Halite/Halite.settings`, keys `theme` (`dark`, `light`, `system`) and `windowWidth`, `windowHeight`.
-A theme change in one editor restyles every open Halite editor (`ThemeEvents`). ⚙ › Theme › System follows
+A theme change in one editor restyles every open Halite editor (the kit's `EditorShell`). ⚙ › Theme › System follows
 `juce::Desktop::isDarkModeActive()` (macOS, Windows, and Linux desktops that publish it through XSettings) and
 its change notifications. Frozen keys: never rename them.
 
@@ -227,9 +227,10 @@ type or values.
 | `timelineZoom` | float s | 6 | 2 … 10 |
 | `cloudZoom` | float s | 30 | 10 … 60 |
 
-A session restored while the editor is open re-lays it out at once (`valueTreeRedirected`); restored off the
-message thread (JUCE's LV2 wrapper calls `setStateInformation` from its `retrieve`), the editor follows on the
-message thread through an `AsyncUpdater`, so no component or display-model code runs on the host's thread.
+A session restored while the editor is open re-lays it out at once (`sessionRestored`, from the kit's
+`EditorShell::followSession`); restored off the message thread (JUCE's LV2 wrapper calls `setStateInformation`
+from its `retrieve`), the editor follows on the message thread, so no component or display-model code runs on
+the host's thread.
 
 ## Accessibility and focus
 
@@ -664,7 +665,7 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 
 | File | Role |
 |---|---|
-| `HaliteEditor` | the editor: layout, reflow, frame clock, menus, dialogs, theme and size settings, shortcuts, `HelpHost` |
+| `HaliteEditor` | the editor on the kit's `EditorShell` and `PresetMenus` (statusLine reports): layout, reflow, frame clock, ⚙'s Latency section, the zoom menu, Escape's order, `HelpHost` |
 | `HaliteController` | the kit's `Controller` with Halite's help texts and steps, modes, solos, latency, mode summary, UI state |
 | `Theme` | `brand()` (name, version, the amber accent), Halite's tokens (Harsh), its contrast pairs |
 | `UiState.h` | the frozen UI state keys |

@@ -4,6 +4,7 @@
 #include "Programme.h"
 
 #include "common/testing/UiTestKit.h"
+#include "common/testing/WorkbenchSelfTest.h"
 #include "common/ui/workbench/UserSettings.h"
 #include "dsp/chain/GalenaChain.h"
 #include "dsp/chain/EngineDesign.h"
@@ -1113,7 +1114,7 @@ void checkSessionAndTheme (GalenaProcessor& p, GalenaEditor& editor)
     c.setScopeWindow (3.0f);
 
     // The preset menu: Default, then Save as…
-    const auto menu = editor.presetMenu();
+    const auto menu = editor.getPresetMenus().presetMenu();
     check (menuItemText (menu, 1) == "Default" && menuItemTicked (menu, 1) >= 0, "the preset menu lists Default");
 
     // Theme: every editor follows; the scope redraws in the new colours.
@@ -1124,15 +1125,8 @@ void checkSessionAndTheme (GalenaProcessor& p, GalenaEditor& editor)
     frames (editor, 1);
     juce::ignoreUnused (scope.createComponentSnapshot (scope.getLocalBounds(), true, 1.0f));
     check (wb::theme::currentName() == wb::ThemeName::light && scope.fullRedraws() == before + 1, "Light: the scope redraws once, in Light's colours");
-    check (menuItemTicked (editor.settingsMenu(), GalenaEditor::themeItem + 1) == 1, "the ⚙ menu ticks Light");
     editor.setThemeChoice (wb::ThemeChoice::dark);
     frames (editor, 1);
-
-    // Window sizes in the ⚙ menu.
-    editor.performSettingsItem (GalenaEditor::sizeItem + 2);
-    check (editor.getWidth() == 1150 && editor.getHeight() == 700 && wb::userSettings::windowSize().getWidth() == 1150,
-           "⚙ › Window size L sets 1150 × 700 and remembers it");
-    editor.setWindowSize (GalenaEditor::defaultWidth, GalenaEditor::defaultHeight);
 }
 
 void checkIdle (GalenaProcessor& p)
@@ -1221,13 +1215,15 @@ int runUiSelfTest (const ScratchSession&)
 {
     failures = 0;
     wb::userSettings::setTheme (wb::ThemeChoice::dark);
-    wb::userSettings::setWindowSize ({ GalenaEditor::defaultWidth, GalenaEditor::defaultHeight });
 
     auto processor = std::make_unique<GalenaProcessor>();
     auto& p = *processor;
     Programme programme;
     programme.prepare (p);
     programme.play (p, 2.0);
+
+    workbench::checkShell<GalenaEditor> (p, { "Window, theme and keys (the kit's shell)", {}, GalenaEditor::defaultWidth, GalenaEditor::defaultHeight,
+                                              GalenaEditor::minWidth, GalenaEditor::minHeight, true, params::output });
 
     // On the desktop: assistive tech's handlers exist only for a component in a window.
     auto editor = std::make_unique<GalenaEditor> (p);

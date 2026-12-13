@@ -2,7 +2,7 @@
 
 #include "common/ui/workbench/Bindings.h"
 #include "common/ui/workbench/Dialog.h"
-#include "common/ui/workbench/WorkbenchLook.h"
+#include "common/ui/workbench/EditorShell.h"
 #include "dsp/link/SwitchEndpoint.h"
 #include "ui/switch/SwitchController.h"
 #include "ui/switch/SwitchParts.h"
@@ -17,13 +17,10 @@ class SwitchProcessor;
 /**
     Calcite Switch's editor (src/ui/DESIGN.md): Listen as two panels, Mix and Reference, each with its
     loudness; under them the Reference drop-down, Match with the difference, Trim; the status line.
-    Free resizing from 420 × 240; the window size and the theme are the user's settings, never the session's.
+    Free resizing from 420 × 240, on the kit's EditorShell (its size under the name "switch").
 */
-class SwitchEditor final : public juce::AudioProcessorEditor,
-                           public ui::wb::HelpHost,
-                           private juce::ChangeListener,
-                           private juce::DarkModeSettingListener,
-                           private juce::Timer
+class SwitchEditor final : public ui::wb::EditorShell,
+                           public ui::wb::HelpHost
 {
 public:
     explicit SwitchEditor (SwitchProcessor&);
@@ -40,7 +37,7 @@ public:
 
     static constexpr int minWidth = 420, minHeight = 240, maxWidth = 1260, maxHeight = 720;
     static constexpr int headerHeight = 36, controlsHeight = 74, statusHeight = 26;
-    static constexpr ui::WindowSize windowSizes[] { { "S", 420, 240 }, { "M", 560, 320 }, { "L", 700, 400 } };
+    static constexpr ui::wb::WindowSize windowSizes[] { { "S", 420, 240 }, { "M", 560, 320 }, { "L", 700, 400 } };
     static constexpr int masterBusItem = 1, anyTrackItem = 2;   // the Placement menu
 
     /** One frame of the frame clock (vblank; the snapshot tool drives it directly). */
@@ -64,16 +61,12 @@ public:
     // The menus, and what choosing an item does (the self-test calls both).
     juce::PopupMenu referenceMenu() const;
     void performReferenceItem (int itemId);
-    juce::PopupMenu settingsMenu() const;
-    void performSettingsItem (int itemId);
     juce::PopupMenu placementMenu() const;
     void performPlacementItem (int itemId);
 
     /** The Taps as the menu lists them (re-read four times a second). */
     const std::vector<link::TapInfo>& listedTaps() const noexcept { return taps; }
     void refreshTaps();
-
-    void setWindowSize (int width, int height);
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -85,24 +78,18 @@ public:
     void hideHelp (const juce::Component*, bool fromFocus) override;
 
 private:
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
-    void darkModeSettingChanged() override;
-    void timerCallback() override;
+    void openHelp() override;
+    bool dismiss() override;
 
-    void applyTheme();
-    void followTheme (double dt);
     void takeKeys();
     void chooseTap (std::uint64_t linkId);
     void computeLayout();
     void setListen (bool reference);
     void updateStatus();
     void updatePlacement();
-    void showMenu (juce::Component& target, juce::PopupMenu, std::function<void (int)>);
-    void openHelp();
     juce::String chosenTapName() const;
 
     SwitchProcessor& processor;
-    ui::wb::WorkbenchLook look;     // declared first: outlives every child
     ui::KitHost host;
     ui::SwitchController controller;
 
@@ -117,18 +104,16 @@ private:
     ui::PlacementButton placementButton;
     ui::wb::Dialog dialog;
 
-    juce::SharedResourcePointer<ui::ThemeEvents> themeEvents;
     juce::SharedResourcePointer<ui::wb::Fonts> fonts;
     Layout layout;
 
     std::vector<link::TapInfo> taps;
-    double tapsAge = 1.0, themeAge = 0.0;
+    double tapsAge = 1.0;
     bool spaceDown = false;
     juce::String shownMatch;
     bool shownMatchOn = true;
 
     juce::VBlankAttachment vblank;
-    double lastFrameTime = -1.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SwitchEditor)
 };

@@ -164,7 +164,7 @@ std::vector<Scene> scenes()
                        setParam (p, params::bypass, 1.0f);
                        setParam (p, params::listen, 1.0f);
                    }));
-    s.push_back (scene ("20-save-dialog", 1200, 720, T::dark, nullptr, [] (HaliteEditor& e) { e.performPresetItem (HaliteEditor::saveAsItem); }));
+    s.push_back (scene ("20-save-dialog", 1200, 720, T::dark, nullptr, [] (HaliteEditor& e) { e.getPresetMenus().performPresetItem (ui::PresetMenus::saveAsItem); }));
     s.push_back (scene ("21-typed-entry", 1200, 720, T::light, nullptr, [] (HaliteEditor& e)
                    {
                        e.getControlBar().getDetectLow().openTextEntry();

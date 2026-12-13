@@ -3,18 +3,10 @@
 #include "common/plugin/PresetManager.h"
 #include "common/ui/workbench/Widgets.h"
 
-#include <span>
-
 namespace calcite::ui
 {
 
 namespace wb = myzel::workbench;
-
-/** Shared by every open Calcite editor in the process, Tap's and Switch's: a theme change in one restyles them all. */
-struct ThemeEvents final : juce::ChangeBroadcaster {};
-
-/** ⚙ › Theme: stores the user's choice and restyles every open editor. */
-void setThemeChoice (wb::ThemeChoice);
 
 /**
     What the kit's controller asks of a processor. Calcite keeps no presets, A/B or undo history
@@ -39,16 +31,6 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE (KitHost)
 };
-
-struct WindowSize
-{
-    const char* name;
-    int width, height;
-};
-
-/** ⚙'s menu: Theme, Window size (ticked at the editor's size), and Help where the editor has a dialog. */
-juce::PopupMenu settingsMenu (std::span<const WindowSize>, juce::Rectangle<int> current, bool withHelp);
-inline constexpr int themeItem = 200, sizeItem = 300, helpItem = 400;
 
 /**
     The header of a window too small for the kit's: the lane's cube, "Calcite" and the plugin's role,

@@ -1,7 +1,5 @@
 #include "ui/common/CalciteUi.h"
 
-#include "common/ui/workbench/UserSettings.h"
-
 #if defined(CALCITESWITCH_VERSION_STRING)
  #define CALCITE_VERSION_STRING CALCITESWITCH_VERSION_STRING
 #else
@@ -22,12 +20,6 @@ const myzel::workbench::Brand& myzel::workbench::brand()
 namespace calcite::ui
 {
 
-void setThemeChoice (wb::ThemeChoice choice)
-{
-    wb::userSettings::setTheme (choice);
-    juce::SharedResourcePointer<ThemeEvents>()->sendSynchronousChangeMessage();
-}
-
 namespace
 {
     myzel::plugin::PresetFormat emptyFormat()
@@ -43,34 +35,6 @@ KitHost::KitHost (juce::AudioProcessorValueTreeState& s)
     : state (s),
       presets (*this, emptyFormat())
 {
-}
-
-juce::PopupMenu settingsMenu (std::span<const WindowSize> sizes, juce::Rectangle<int> current, bool withHelp)
-{
-    using wb::ThemeChoice;
-    juce::PopupMenu m;
-
-    m.addSectionHeader ("Theme");
-    const auto choice = wb::userSettings::theme();
-    m.addItem (themeItem + (int) ThemeChoice::dark, "Dark", true, choice == ThemeChoice::dark);
-    m.addItem (themeItem + (int) ThemeChoice::light, "Light", true, choice == ThemeChoice::light);
-    m.addItem (themeItem + (int) ThemeChoice::system, "System", true, choice == ThemeChoice::system);
-
-    m.addSectionHeader ("Window size");
-    const juce::String times (juce::CharPointer_UTF8 (" \xc3\x97 "));
-    for (int i = 0; i < (int) sizes.size(); ++i)
-    {
-        const auto& s = sizes[(size_t) i];
-        m.addItem (sizeItem + i, juce::String (s.name) + "   " + juce::String (s.width) + times + juce::String (s.height), true,
-                   current.getWidth() == s.width && current.getHeight() == s.height);
-    }
-
-    if (withHelp)
-    {
-        m.addSeparator();
-        m.addItem (helpItem, "Help...");
-    }
-    return m;
 }
 
 //==============================================================================

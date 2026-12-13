@@ -206,7 +206,9 @@ steps or arrow keys one gesture and one undo step, focus rings for the keyboard 
 
 The kit's `UserSettings` in Galena's settings file: the theme (Dark, Light, System; System follows the
 desktop's dark mode where JUCE can read it, otherwise Light) and the window size, saved 600 ms after a resize
-settles. A theme chosen in one window restyles every open Galena editor (`ThemeEvents`).
+settles. A theme chosen in one window restyles every open Galena editor. All of it, with ⚙, the keys, the
+preset and A/B menus and following a restored session, is the kit's (`EditorShell`, `PresetMenus`;
+common/DESIGN.md, *Workbench*, Editor shell).
 
 ## UI state keys
 
@@ -321,7 +323,7 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 
 | File | Role |
 |---|---|
-| `GalenaEditor` | the editor: layout, reflow, frame clock, menus, dialogs, theme and size settings, shortcuts, `HelpHost` |
+| `GalenaEditor` | the editor on the kit's `EditorShell` and `PresetMenus`: layout, reflow, frame clock, the help card, Escape's order, `HelpHost` |
 | `GalenaController` | the kit's `Controller` with Galena's help and steps, the oversampling state and the factor in effect, the latency, Auto Gain's figure, Learn, the UI state |
 | `Theme` | `brand()` (name, version, the cyan accent), the contrast pairs, Bypass's strength for the removed part |
 | `UiState.h` | the frozen UI state keys |

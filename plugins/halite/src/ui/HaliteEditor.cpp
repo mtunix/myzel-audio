@@ -1,6 +1,5 @@
 #include "ui/HaliteEditor.h"
 
-#include "common/ui/workbench/UserSettings.h"
 #include "plugin/PluginProcessor.h"
 
 namespace halite
@@ -10,19 +9,15 @@ using namespace ui;
 
 namespace
 {
-    constexpr int defaultWidth = 1200, defaultHeight = 720;
-
     juce::String latencyMs (double sampleRate)
     {
         const auto rate = sampleRate > 0.0 ? sampleRate : 48000.0;
         return juce::String (1000.0 * dsp::HaliteChain::latencySamples (LatencyMode::normal, rate) / rate, 1) + " ms";
     }
-
-    const juce::String times (juce::CharPointer_UTF8 (" \xc3\x97 "));
 }
 
 HaliteEditor::HaliteEditor (HaliteProcessor& p)
-    : juce::AudioProcessorEditor (p),
+    : EditorShell (p, { minWidth, minHeight, maxWidth, maxHeight, defaultWidth, defaultHeight, windowSizes }),
       processor (p),
       controller (std::make_unique<HaliteController> (p)),
       model (*controller),
@@ -35,14 +30,12 @@ HaliteEditor::HaliteEditor (HaliteProcessor& p)
       advanced (*controller),
       controlBar (*controller),
       statusLine (*controller),
+      presetMenus (*this, header, *controller, dialog,
+                   { "Name your preset. It is stored as a file in your user preset folder; the latency stays with the session.", true }),
       vblank (this, [this] (double t) { animateFrame (t); })
 {
     header.setLatencyText ([this] { return controller->latencyText(); });
-    applyTheme();
-    setLookAndFeel (&look);
-    setOpaque (true);
     setTitle ("Halite");
-    setFocusContainerType (FocusContainerType::keyboardFocusContainer);
 
     for (auto* c : std::initializer_list<juce::Component*> { &header, &toolbar, &mainView, &spectrum, &meters, &sidebar, &advanced,
                                                              &controlBar, &statusLine })
@@ -57,33 +50,16 @@ HaliteEditor::HaliteEditor (HaliteProcessor& p)
     advanced.setExplicitFocusOrder (5);
     controlBar.setExplicitFocusOrder (6);
 
-    header.onPresetMenu = [this] { showMenu (header.getPresetName(), presetMenu(), [this] (int r) { performPresetItem (r); }); };
-    header.onSettingsMenu = [this] { showMenu (header.getSettings(), settingsMenu(), [this] (int r) { performSettingsItem (r); }); };
-    header.onLatencyMenu = [this]
-    {
-        juce::PopupMenu m;
-        const auto live = controller->latency() == LatencyMode::live;
-        m.addItem (latencyItem, "Normal (" + latencyMs (processor.getSampleRate()) + ")", true, ! live);
-        m.addItem (latencyItem + 1, "Live (0 ms, no Spectral, no look-ahead)", true, live);
-        showMenu (header.getLatency(), m, [this] (int r) { performSettingsItem (r); });
-    };
-    header.onAbMenu = [this] { showMenu (header.getAb(), abMenu(), [this] (int r) { performAbItem (r); }); };
+    header.onLatencyMenu = [this] { showMenu (header.getLatency(), latencyMenu(), [this] (int r) { performSettingsItem (r); }); };
     toolbar.onZoomMenu = [this] { showMenu (toolbar.getZoom(), zoomMenu(), [this] (int r) { performZoomItem (r); }); };
     toolbar.onToggleSidebar = [this] { toggleSidebar(); };
     toolbar.onFreeze = [this] { model.setFrozen (! model.isFrozen()); };
 
     controller->addListener (this);
-    controller->getPresets().onChange = [this] { header.update(); };
-    processor.getState().state.addListener (this);
-    themeEvents->addChangeListener (this);
-    juce::Desktop::getInstance().addDarkModeSettingListener (this);
+    followSession (processor.getState().state);
 
     // Free resizing (PLAN.md, Behaviour): any size from the minimum, no fixed aspect; the last size is the user's.
-    setResizable (true, true);
-    setResizeLimits (minWidth, minHeight, maxWidth, maxHeight);
-    const auto stored = userSettings::windowSize();
-    const auto valid = stored.getWidth() >= minWidth && stored.getHeight() >= minHeight;
-    setSize (valid ? std::min (stored.getWidth(), maxWidth) : defaultWidth, valid ? std::min (stored.getHeight(), maxHeight) : defaultHeight);
+    restoreWindowSize();
 
     shownLearn = processor.getLearn().state();
     animateFrame (0.0);
@@ -91,20 +67,8 @@ HaliteEditor::HaliteEditor (HaliteProcessor& p)
 
 HaliteEditor::~HaliteEditor()
 {
-    // A focused part going with the editor hands its focus on, and the help it reports would reach a status line already gone.
-    if (hasKeyboardFocus (true))
-        juce::Component::unfocusAllComponents();
-
-    cancelPendingUpdate();
-    if (isTimerRunning())
-        timerCallback();
-
-    juce::Desktop::getInstance().removeDarkModeSettingListener (this);
-    themeEvents->removeChangeListener (this);
-    processor.getState().state.removeListener (this);
+    closing();
     controller->removeListener (this);
-    controller->getPresets().onChange = nullptr;
-    setLookAndFeel (nullptr);
 }
 
 //==============================================================================
@@ -184,9 +148,6 @@ void HaliteEditor::resized()
     toolbar.setSidebarShowing (isSidebarShowing());
     dialog.setBounds (getLocalBounds());
     dialog.toFront (false);
-
-    // The size is the user's: saved once resizing settles.
-    startTimer (600);
     repaint();
 }
 
@@ -209,8 +170,7 @@ void HaliteEditor::paintOverChildren (juce::Graphics& g)
 //==============================================================================
 void HaliteEditor::animateFrame (double timeSeconds)
 {
-    const auto dt = lastFrameTime < 0.0 ? (1.0 / 60.0) : juce::jlimit (0.0, 0.1, timeSeconds - lastFrameTime);
-    lastFrameTime = timeSeconds;
+    const auto dt = frameStep (timeSeconds);
 
     controller->tick ((float) dt);
     followLearn();
@@ -284,64 +244,13 @@ void HaliteEditor::uiChanged()
     resized();
 }
 
-void HaliteEditor::valueTreeRedirected (juce::ValueTree&)
-{
-    // Hosts may restore a session off the message thread (JUCE's LV2 wrapper does); the editor follows on it.
-    if (juce::MessageManager::existsAndIsCurrentThread())
-        followRestoredSession();
-    else
-        triggerAsyncUpdate();
-}
-
-void HaliteEditor::handleAsyncUpdate()
-{
-    followRestoredSession();
-}
-
-void HaliteEditor::followRestoredSession()
+void HaliteEditor::sessionRestored()
 {
     // The host restored a session while the editor is open: its UI state (view, band, sidebar, rows) comes with it.
     dialog.close();
     overlayOpen = false;
     resized();
-    animateFrame (lastFrameTime < 0.0 ? 0.0 : lastFrameTime);
-}
-
-void HaliteEditor::changeListenerCallback (juce::ChangeBroadcaster*)
-{
-    applyTheme();
-}
-
-void HaliteEditor::darkModeSettingChanged()
-{
-    if (userSettings::theme() == ThemeChoice::system)
-        applyTheme();
-}
-
-void HaliteEditor::timerCallback()
-{
-    stopTimer();
-    userSettings::setWindowSize ({ getWidth(), getHeight() });
-}
-
-void HaliteEditor::applyTheme()
-{
-    theme::apply (theme::resolve (userSettings::theme()));
-    look.refresh();
-    repaint();
-}
-
-void HaliteEditor::setThemeChoice (ThemeChoice choice)
-{
-    userSettings::setTheme (choice);
-    applyTheme();
-    themeEvents->sendSynchronousChangeMessage();
-}
-
-void HaliteEditor::setWindowSize (int width, int height)
-{
-    setSize (juce::jlimit (minWidth, maxWidth, width), juce::jlimit (minHeight, maxHeight, height));
-    timerCallback();
+    animateFrame (lastFrameTime());
 }
 
 void HaliteEditor::toggleSidebar()
@@ -356,209 +265,42 @@ void HaliteEditor::toggleSidebar()
     resized();
 }
 
-bool HaliteEditor::keyPressed (const juce::KeyPress& key)
+bool HaliteEditor::dismiss()
 {
-    const auto mods = key.getModifiers();
-    const auto letter = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) key.getKeyCode());
-    auto& undo = controller->getUndoManager();
-
-    if (mods.isCommandDown() && letter == 'Z')
-    {
-        mods.isShiftDown() ? undo.redo() : undo.undo();
-        return true;
-    }
-
-    if (mods.isCommandDown() && letter == 'Y')
-    {
-        undo.redo();
-        return true;
-    }
-
-    if (key == juce::KeyPress::escapeKey)
-    {
-        if (dialog.isOpen())
-            dialog.close();
-        else if (overlayOpen)
-            toggleSidebar();
-        else
-            return false;
-        return true;
-    }
-
-    return false;
+    if (dialog.isOpen())
+        dialog.close();
+    else if (overlayOpen)
+        toggleSidebar();
+    else
+        return false;
+    return true;
 }
 
 //==============================================================================
-void HaliteEditor::showMenu (juce::Component& target, juce::PopupMenu menu, std::function<void (int)> chosen)
-{
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target),
-                        [safe = juce::Component::SafePointer<HaliteEditor> (this), chosen] (int result)
-                        {
-                            if (safe != nullptr && result > 0)
-                                chosen (result);
-                        });
-}
-
-juce::PopupMenu HaliteEditor::settingsMenu() const
+juce::PopupMenu HaliteEditor::latencyMenu() const
 {
     juce::PopupMenu m;
     const auto live = controller->latency() == LatencyMode::live;
-
-    m.addSectionHeader ("Latency");
     m.addItem (latencyItem, "Normal (" + latencyMs (processor.getSampleRate()) + ")", true, ! live);
     m.addItem (latencyItem + 1, "Live (0 ms, no Spectral, no look-ahead)", true, live);
-
-    m.addSectionHeader ("Theme");
-    const auto choice = userSettings::theme();
-    m.addItem (themeItem + (int) ThemeChoice::dark, "Dark", true, choice == ThemeChoice::dark);
-    m.addItem (themeItem + (int) ThemeChoice::light, "Light", true, choice == ThemeChoice::light);
-    m.addItem (themeItem + (int) ThemeChoice::system, "System", true, choice == ThemeChoice::system);
-
-    m.addSectionHeader ("Window size");
-    for (int i = 0; i < (int) std::size (windowSizes); ++i)
-    {
-        const auto& s = windowSizes[i];
-        m.addItem (sizeItem + i, juce::String (s.name) + "   " + juce::String (s.width) + times + juce::String (s.height), true,
-                   getWidth() == s.width && getHeight() == s.height);
-    }
-
-    m.addSeparator();
-    m.addItem (helpItem, "Help...");
     return m;
 }
 
-void HaliteEditor::performSettingsItem (int id)
+void HaliteEditor::addSettingsSections (juce::PopupMenu& m) const
 {
-    if (id >= latencyItem && id < latencyItem + numLatencyModes)
-        controller->setLatency ((LatencyMode) (id - latencyItem));
-    else if (id >= themeItem && id <= themeItem + (int) ThemeChoice::system)
-        setThemeChoice ((ThemeChoice) (id - themeItem));
-    else if (id >= sizeItem && id < sizeItem + (int) std::size (windowSizes))
-        setWindowSize (windowSizes[id - sizeItem].width, windowSizes[id - sizeItem].height);
-    else if (id == helpItem)
-        openHelp();
+    m.addSectionHeader ("Latency");
+    const auto latency = latencyMenu();
+    for (juce::PopupMenu::MenuItemIterator it (latency); it.next();)
+        m.addItem (it.getItem());
 }
 
-juce::PopupMenu HaliteEditor::presetMenu() const
+bool HaliteEditor::performSettingsSection (int id)
 {
-    auto& pm = controller->getPresets();
-    const auto& entries = pm.getEntries();
-    const auto current = pm.getCurrentIndex();
+    if (id < latencyItem || id >= latencyItem + numLatencyModes)
+        return false;
 
-    juce::PopupMenu m;
-    juce::String category;
-
-    for (int i = 0; i < (int) entries.size(); ++i)
-    {
-        const auto& e = entries[(size_t) i];
-        const auto c = e.isFactory ? e.category : juce::String ("User");
-
-        if (c != category)
-        {
-            m.addSectionHeader (c);
-            category = c;
-        }
-
-        m.addItem (i + 1, e.name, true, i == current);
-    }
-
-    m.addSeparator();
-    if (pm.isCurrentUserPreset() && pm.isModified())
-        m.addItem (saveItem, "Save");
-    m.addItem (saveAsItem, "Save as...");
-    m.addItem (renameItem, "Rename...", pm.isCurrentUserPreset() && current >= 0);
-    m.addItem (deleteItem, "Delete...", pm.isCurrentUserPreset() && current >= 0);
-    return m;
-}
-
-void HaliteEditor::performPresetItem (int id)
-{
-    auto& pm = controller->getPresets();
-    const auto current = pm.getCurrentIndex();
-
-    if (id >= 1 && id <= (int) pm.getEntries().size())
-    {
-        pm.load (id - 1);
-        return;
-    }
-
-    if (id == saveItem && current >= 0)
-    {
-        const auto result = pm.saveUserPreset (pm.getCurrentName());
-        controller->flash ("Preset", result.wasOk() ? "Saved " + pm.getCurrentName() : result.getErrorMessage());
-    }
-    else if (id == saveAsItem)
-    {
-        savePresetAs();
-    }
-    else if (id == renameItem && current >= 0)
-    {
-        Dialog::Options o;
-        o.title = "Rename preset";
-        o.message = "A new name for " + pm.getCurrentName() + ".";
-        o.withTextField = true;
-        o.initialText = pm.getCurrentName();
-        o.confirmLabel = "Rename";
-        o.onConfirm = [this, current] (const juce::String& name) -> juce::String
-        {
-            if (name.isEmpty())
-                return "A preset needs a name.";
-            const auto r = controller->getPresets().renameUserPreset (current, name);
-            return r.wasOk() ? juce::String() : r.getErrorMessage();
-        };
-        dialog.open (o);
-    }
-    else if (id == deleteItem && current >= 0)
-    {
-        Dialog::Options o;
-        o.title = "Delete preset";
-        o.message = "Delete " + pm.getCurrentName() + "? Its file is removed from your user preset folder.";
-        o.confirmLabel = "Delete";
-        o.onConfirm = [this, current] (const juce::String&) -> juce::String
-        {
-            const auto r = controller->getPresets().deleteUserPreset (current);
-            return r.wasOk() ? juce::String() : r.getErrorMessage();
-        };
-        dialog.open (o);
-    }
-}
-
-void HaliteEditor::savePresetAs()
-{
-    auto& pm = controller->getPresets();
-
-    Dialog::Options o;
-    o.title = "Save preset";
-    o.message = "Name your preset. It is stored as a file in your user preset folder; the latency stays with the session.";
-    o.withTextField = true;
-    o.initialText = pm.isCurrentUserPreset() ? pm.getCurrentName() : juce::String();
-    o.confirmLabel = "Save";
-    o.onConfirm = [this] (const juce::String& name) -> juce::String
-    {
-        auto& presets = controller->getPresets();
-
-        if (name.isEmpty())
-            return "A preset needs a name.";
-
-        if (presets.userPresetExists (name))
-        {
-            Dialog::Options replace;
-            replace.title = "Replace preset";
-            replace.message = name + " exists. Replace it with the current sound?";
-            replace.confirmLabel = "Replace";
-            replace.onConfirm = [this, name] (const juce::String&) -> juce::String
-            {
-                const auto r = controller->getPresets().saveUserPreset (name);
-                return r.wasOk() ? juce::String() : r.getErrorMessage();
-            };
-            dialog.open (replace);
-            return {};
-        }
-
-        const auto r = presets.saveUserPreset (name);
-        return r.wasOk() ? juce::String() : r.getErrorMessage();
-    };
-    dialog.open (o);
+    controller->setLatency ((LatencyMode) (id - latencyItem));
+    return true;
 }
 
 juce::PopupMenu HaliteEditor::zoomMenu() const
@@ -580,24 +322,6 @@ void HaliteEditor::performZoomItem (int id)
 
     if (id >= 1 && id <= 5)
         controller->setZoom (view, zooms[id - 1]);
-}
-
-juce::PopupMenu HaliteEditor::abMenu() const
-{
-    juce::PopupMenu m;
-    m.addItem (abCopyItem, controller->getAb().getActiveSlot() == 0 ? "Copy A to B" : "Copy B to A");
-    return m;
-}
-
-void HaliteEditor::performAbItem (int id)
-{
-    if (id != abCopyItem)
-        return;
-
-    // The slots are UI state, as the family's A/B keeps them: a copy is no undo step (DESIGN.md, Gestures and undo).
-    auto& ab = controller->getAb();
-    ab.copyActiveToOther();
-    controller->flash ("A/B", ab.getActiveSlot() == 0 ? "Copied A to B" : "Copied B to A");
 }
 
 void HaliteEditor::openHelp()

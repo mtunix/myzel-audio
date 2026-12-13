@@ -1,6 +1,5 @@
 #include "ui/GalenaEditor.h"
 
-#include "common/ui/workbench/UserSettings.h"
 #include "plugin/PluginProcessor.h"
 
 namespace galena
@@ -9,16 +8,9 @@ namespace galena
 using namespace ui;
 using myzel::workbench::Dialog;
 using myzel::workbench::HelpText;
-using myzel::workbench::ThemeChoice;
-namespace userSettings = myzel::workbench::userSettings;
-
-namespace
-{
-    const juce::String times (juce::CharPointer_UTF8 (" \xc3\x97 "));
-}
 
 GalenaEditor::GalenaEditor (GalenaProcessor& p)
-    : juce::AudioProcessorEditor (p),
+    : EditorShell (p, { minWidth, minHeight, maxWidth, maxHeight, defaultWidth, defaultHeight, windowSizes }),
       processor (p),
       controller (std::make_unique<GalenaController> (p)),
       model (p.getChain().feed()),
@@ -27,17 +19,15 @@ GalenaEditor::GalenaEditor (GalenaProcessor& p)
       scope (*controller, model),
       meters (model),
       controlBar (*controller),
+      presetMenus (*this, header, *controller, dialog,
+                   { "Name your preset. It is stored as a file in your user preset folder, with the oversampling.", false }),
       vblank (this, [this] (double t)
               {
                   if (vblankClock)
                       animateFrame (t);
               })
 {
-    applyTheme();
-    setLookAndFeel (&look);
-    setOpaque (true);
     setTitle ("Galena");
-    setFocusContainerType (FocusContainerType::keyboardFocusContainer);
 
     for (auto* c : std::initializer_list<juce::Component*> { &header, &toolbar, &scope, &meters, &controlBar })
         addAndMakeVisible (c);
@@ -49,48 +39,25 @@ GalenaEditor::GalenaEditor (GalenaProcessor& p)
     toolbar.setExplicitFocusOrder (2);
     controlBar.setExplicitFocusOrder (3);
 
-    header.onPresetMenu = [this] { showMenu (header.getPresetName(), presetMenu(), [this] (int r) { performPresetItem (r); }); };
-    header.onSettingsMenu = [this] { showMenu (header.getSettings(), settingsMenu(), [this] (int r) { performSettingsItem (r); }); };
-    header.onAbMenu = [this] { showMenu (header.getAb(), abMenu(), [this] (int r) { performAbItem (r); }); };
     toolbar.showMenu = [this] (juce::Component& target, juce::PopupMenu m, std::function<void (int)> chosen)
     {
         showMenu (target, std::move (m), std::move (chosen));
     };
 
     controller->addListener (this);
-    controller->getPresets().onChange = [this] { header.update(); };
-    processor.getState().state.addListener (this);
-    themeEvents->addChangeListener (this);
-    juce::Desktop::getInstance().addDarkModeSettingListener (this);
+    followSession (processor.getState().state);
 
-    // Free resizing: any size from the minimum, no fixed aspect; the last size is the user's.
-    setResizable (true, true);
-    setResizeLimits (minWidth, minHeight, maxWidth, maxHeight);
-    const auto stored = userSettings::windowSize();
-    const auto valid = stored.getWidth() >= minWidth && stored.getHeight() >= minHeight;
-    setSize (valid ? std::min (stored.getWidth(), maxWidth) : defaultWidth, valid ? std::min (stored.getHeight(), maxHeight) : defaultHeight);
-
+    restoreWindowSize();
     animateFrame (0.0);
 }
 
 GalenaEditor::~GalenaEditor()
 {
-    // A focused part going with the editor hands its focus on, and the help it reports would reach a help card already gone.
-    if (hasKeyboardFocus (true))
-        juce::Component::unfocusAllComponents();
+    closing();
 
     // Learn ends with the editor: its gesture on Input closes, and nothing moves Input afterwards.
     controller->stopLearn();
-    cancelPendingUpdate();
-    if (isTimerRunning())
-        timerCallback();
-
-    juce::Desktop::getInstance().removeDarkModeSettingListener (this);
-    themeEvents->removeChangeListener (this);
-    processor.getState().state.removeListener (this);
     controller->removeListener (this);
-    controller->getPresets().onChange = nullptr;
-    setLookAndFeel (nullptr);
 }
 
 //==============================================================================
@@ -130,9 +97,6 @@ void GalenaEditor::resized()
     dialog.setBounds (getLocalBounds());
     dialog.toFront (false);
     helpCard.clear();
-
-    // The size is the user's: saved once resizing settles.
-    startTimer (600);
     repaint();
 }
 
@@ -144,8 +108,7 @@ void GalenaEditor::paint (juce::Graphics& g)
 //==============================================================================
 void GalenaEditor::animateFrame (double timeSeconds)
 {
-    const auto dt = lastFrameTime < 0.0 ? (1.0 / 60.0) : juce::jlimit (0.0, 0.1, timeSeconds - lastFrameTime);
-    lastFrameTime = timeSeconds;
+    const auto dt = frameStep (timeSeconds);
 
     controller->tick ((float) dt);
     controller->tickLearn();
@@ -205,284 +168,30 @@ void GalenaEditor::uiChanged()
     scope.update();
 }
 
-void GalenaEditor::valueTreeRedirected (juce::ValueTree&)
-{
-    // Hosts may restore a session off the message thread (JUCE's LV2 wrapper does); the editor follows on it.
-    if (juce::MessageManager::existsAndIsCurrentThread())
-        followRestoredSession();
-    else
-        triggerAsyncUpdate();
-}
-
-void GalenaEditor::handleAsyncUpdate()
-{
-    followRestoredSession();
-}
-
-void GalenaEditor::followRestoredSession()
+void GalenaEditor::sessionRestored()
 {
     // The host restored a session while the editor is open: its UI state (the scope's window) comes with it.
     dialog.close();
     helpCard.clear();
     resized();
-    animateFrame (lastFrameTime < 0.0 ? 0.0 : lastFrameTime);
+    animateFrame (lastFrameTime());
 }
 
-void GalenaEditor::changeListenerCallback (juce::ChangeBroadcaster*)
+bool GalenaEditor::dismiss()
 {
-    applyTheme();
-}
-
-void GalenaEditor::darkModeSettingChanged()
-{
-    if (userSettings::theme() == ThemeChoice::system)
-        applyTheme();
-}
-
-void GalenaEditor::timerCallback()
-{
-    stopTimer();
-    userSettings::setWindowSize ({ getWidth(), getHeight() });
-}
-
-void GalenaEditor::applyTheme()
-{
-    theme::apply (theme::resolve (userSettings::theme()));
-    look.refresh();
-    repaint();
-}
-
-void GalenaEditor::setThemeChoice (ThemeChoice choice)
-{
-    userSettings::setTheme (choice);
-    applyTheme();
-    themeEvents->sendSynchronousChangeMessage();
-}
-
-void GalenaEditor::setWindowSize (int width, int height)
-{
-    setSize (juce::jlimit (minWidth, maxWidth, width), juce::jlimit (minHeight, maxHeight, height));
-    timerCallback();
-}
-
-bool GalenaEditor::keyPressed (const juce::KeyPress& key)
-{
-    const auto mods = key.getModifiers();
-    const auto letter = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) key.getKeyCode());
-
-    if (mods.isCommandDown() && letter == 'Z')
-    {
-        mods.isShiftDown() ? controller->redo() : controller->undo();
-        return true;
-    }
-
-    if (mods.isCommandDown() && letter == 'Y')
-    {
-        controller->redo();
-        return true;
-    }
-
-    if (key == juce::KeyPress::escapeKey)
-    {
-        if (dialog.isOpen())
-            dialog.close();
-        else if (helpCard.isShowing())
-            helpCard.clear();
-        else
-            return false;
-        return true;
-    }
-
-    return false;
+    if (dialog.isOpen())
+        dialog.close();
+    else if (helpCard.isShowing())
+        helpCard.clear();
+    else
+        return false;
+    return true;
 }
 
 //==============================================================================
-void GalenaEditor::showMenu (juce::Component& target, juce::PopupMenu menu, std::function<void (int)> chosen)
+void GalenaEditor::menuOpening()
 {
     helpCard.clear();
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target),
-                        [safe = juce::Component::SafePointer<GalenaEditor> (this), chosen] (int result)
-                        {
-                            if (safe != nullptr && result > 0)
-                                chosen (result);
-                        });
-}
-
-juce::PopupMenu GalenaEditor::settingsMenu() const
-{
-    juce::PopupMenu m;
-
-    m.addSectionHeader ("Theme");
-    const auto choice = userSettings::theme();
-    m.addItem (themeItem + (int) ThemeChoice::dark, "Dark", true, choice == ThemeChoice::dark);
-    m.addItem (themeItem + (int) ThemeChoice::light, "Light", true, choice == ThemeChoice::light);
-    m.addItem (themeItem + (int) ThemeChoice::system, "System", true, choice == ThemeChoice::system);
-
-    m.addSectionHeader ("Window size");
-    for (int i = 0; i < (int) std::size (windowSizes); ++i)
-    {
-        const auto& s = windowSizes[i];
-        m.addItem (sizeItem + i, juce::String (s.name) + "   " + juce::String (s.width) + times + juce::String (s.height), true,
-                   getWidth() == s.width && getHeight() == s.height);
-    }
-
-    m.addSeparator();
-    m.addItem (helpItem, "Help...");
-    return m;
-}
-
-void GalenaEditor::performSettingsItem (int id)
-{
-    if (id >= themeItem && id <= themeItem + (int) ThemeChoice::system)
-        setThemeChoice ((ThemeChoice) (id - themeItem));
-    else if (id >= sizeItem && id < sizeItem + (int) std::size (windowSizes))
-        setWindowSize (windowSizes[id - sizeItem].width, windowSizes[id - sizeItem].height);
-    else if (id == helpItem)
-        openHelp();
-}
-
-juce::PopupMenu GalenaEditor::presetMenu() const
-{
-    auto& pm = controller->getPresets();
-    const auto& entries = pm.getEntries();
-    const auto current = pm.getCurrentIndex();
-
-    juce::PopupMenu m;
-    juce::String category;
-
-    for (int i = 0; i < (int) entries.size(); ++i)
-    {
-        const auto& e = entries[(size_t) i];
-        const auto c = e.isFactory ? e.category : juce::String ("User");
-
-        if (c != category)
-        {
-            m.addSectionHeader (c.isEmpty() ? juce::String ("Factory") : c);
-            category = c;
-        }
-
-        m.addItem (i + 1, e.name, true, i == current);
-    }
-
-    m.addSeparator();
-    if (pm.isCurrentUserPreset() && pm.isModified())
-        m.addItem (saveItem, "Save");
-    m.addItem (saveAsItem, "Save as...");
-    m.addItem (renameItem, "Rename...", pm.isCurrentUserPreset() && current >= 0);
-    m.addItem (deleteItem, "Delete...", pm.isCurrentUserPreset() && current >= 0);
-    return m;
-}
-
-void GalenaEditor::performPresetItem (int id)
-{
-    auto& pm = controller->getPresets();
-    const auto current = pm.getCurrentIndex();
-
-    if (id >= 1 && id <= (int) pm.getEntries().size())
-    {
-        pm.load (id - 1);
-        return;
-    }
-
-    if (id == saveItem && current >= 0)
-    {
-        // No status line to flash in: a failure says so in a dialog.
-        if (const auto result = pm.saveUserPreset (pm.getCurrentName()); result.failed())
-        {
-            Dialog::Options o;
-            o.title = "Preset not saved";
-            o.message = result.getErrorMessage();
-            o.confirmLabel = "Close";
-            o.withCancel = false;
-            dialog.open (o);
-        }
-    }
-    else if (id == saveAsItem)
-    {
-        savePresetAs();
-    }
-    else if (id == renameItem && current >= 0)
-    {
-        Dialog::Options o;
-        o.title = "Rename preset";
-        o.message = "A new name for " + pm.getCurrentName() + ".";
-        o.withTextField = true;
-        o.initialText = pm.getCurrentName();
-        o.confirmLabel = "Rename";
-        o.onConfirm = [this, current] (const juce::String& name) -> juce::String
-        {
-            if (name.isEmpty())
-                return "A preset needs a name.";
-            const auto r = controller->getPresets().renameUserPreset (current, name);
-            return r.wasOk() ? juce::String() : r.getErrorMessage();
-        };
-        dialog.open (o);
-    }
-    else if (id == deleteItem && current >= 0)
-    {
-        Dialog::Options o;
-        o.title = "Delete preset";
-        o.message = "Delete " + pm.getCurrentName() + "? Its file is removed from your user preset folder.";
-        o.confirmLabel = "Delete";
-        o.onConfirm = [this, current] (const juce::String&) -> juce::String
-        {
-            const auto r = controller->getPresets().deleteUserPreset (current);
-            return r.wasOk() ? juce::String() : r.getErrorMessage();
-        };
-        dialog.open (o);
-    }
-}
-
-void GalenaEditor::savePresetAs()
-{
-    auto& pm = controller->getPresets();
-
-    Dialog::Options o;
-    o.title = "Save preset";
-    o.message = "Name your preset. It is stored as a file in your user preset folder, with the oversampling.";
-    o.withTextField = true;
-    o.initialText = pm.isCurrentUserPreset() ? pm.getCurrentName() : juce::String();
-    o.confirmLabel = "Save";
-    o.onConfirm = [this] (const juce::String& name) -> juce::String
-    {
-        auto& presets = controller->getPresets();
-
-        if (name.isEmpty())
-            return "A preset needs a name.";
-
-        if (presets.userPresetExists (name))
-        {
-            Dialog::Options replace;
-            replace.title = "Replace preset";
-            replace.message = name + " exists. Replace it with the current sound?";
-            replace.confirmLabel = "Replace";
-            replace.onConfirm = [this, name] (const juce::String&) -> juce::String
-            {
-                const auto r = controller->getPresets().saveUserPreset (name);
-                return r.wasOk() ? juce::String() : r.getErrorMessage();
-            };
-            dialog.open (replace);
-            return {};
-        }
-
-        const auto r = presets.saveUserPreset (name);
-        return r.wasOk() ? juce::String() : r.getErrorMessage();
-    };
-    dialog.open (o);
-}
-
-juce::PopupMenu GalenaEditor::abMenu() const
-{
-    juce::PopupMenu m;
-    m.addItem (abCopyItem, controller->getAb().getActiveSlot() == 0 ? "Copy A to B" : "Copy B to A");
-    return m;
-}
-
-void GalenaEditor::performAbItem (int id)
-{
-    // The slots are UI state, as the family's A/B keeps them: a copy is no undo step.
-    if (id == abCopyItem)
-        controller->getAb().copyActiveToOther();
 }
 
 void GalenaEditor::openHelp()

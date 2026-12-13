@@ -3,6 +3,7 @@
 #include "Programme.h"
 
 #include "common/testing/UiTestKit.h"
+#include "common/testing/WorkbenchSelfTest.h"
 #include "common/ui/workbench/UserSettings.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/DisplayScales.h"
@@ -138,34 +139,10 @@ struct Invariants
 //==============================================================================
 void checkWindow (HaliteProcessor& p, HaliteEditor& editor)
 {
-    std::printf ("Window\n");
-    check (editor.getWidth() == 1200 && editor.getHeight() == 720, "opens at 1200 x 720 (M) with no stored size");
-
-    auto* constrainer = editor.getConstrainer();
-    check (constrainer != nullptr && constrainer->getMinimumWidth() == 720 && constrainer->getMinimumHeight() == 420,
-           "free resizing from 720 x 420");
-    check (constrainer != nullptr && constrainer->getFixedAspectRatio() <= 0.0, "no fixed aspect");
-    check (menuItemTicked (editor.settingsMenu(), HaliteEditor::sizeItem + 1) == 1, "the settings menu ticks M at 1200 x 720");
-
-    editor.performSettingsItem (HaliteEditor::sizeItem + 0);
-    check (editor.getWidth() == 960 && editor.getHeight() == 576, "S is 960 x 576");
-    const auto stored = ui::userSettings::windowSize();
-    check (stored.getWidth() == 960 && stored.getHeight() == 576, "the size is a user setting");
-
-    {
-        auto second = std::make_unique<HaliteEditor> (p);
-        check (second->getWidth() == 960 && second->getHeight() == 576, "a new editor opens at the user's size");
-    }
-
-    const auto xml = stateXml (p);
-    check (! xml.contains ("windowWidth") && ! p.getUiState().hasProperty (myzel::plugin::uistate::scale),
-           "the window size is not in the session");
-
-    editor.performSettingsItem (HaliteEditor::sizeItem + 3);
-    check (editor.getWidth() == 1680 && editor.getHeight() == 1008, "XL is 1680 x 1008");
-    editor.setWindowSize (100, 100);
-    check (editor.getWidth() == 720 && editor.getHeight() == 420, "setWindowSize stops at the minimum");
-    editor.setWindowSize (1200, 720);
+    std::printf ("Window and theme\n");
+    check (editor.getWidth() == 1200 && editor.getHeight() == 720, "opens at 1200 x 720 (M)");
+    check (! p.getUiState().hasProperty (myzel::plugin::uistate::scale), "no family window scale in the session");
+    check (ui::theme::currentName() == ui::ThemeName::dark && ui::userSettings::theme() == ui::ThemeChoice::dark, "Dark by default");
 }
 
 //==============================================================================
@@ -993,29 +970,6 @@ void checkUiState (HaliteProcessor& p, HaliteEditor& editor)
 }
 
 //==============================================================================
-void checkTheme (HaliteProcessor& p, HaliteEditor& editor)
-{
-    std::printf ("Theme (a user setting)\n");
-    check (ui::theme::currentName() == ui::ThemeName::dark && ui::userSettings::theme() == ui::ThemeChoice::dark, "Dark by default");
-
-    editor.performSettingsItem (HaliteEditor::themeItem + (int) ui::ThemeChoice::light);
-    check (ui::theme::currentName() == ui::ThemeName::light && ui::userSettings::theme() == ui::ThemeChoice::light, "⚙ › Theme › Light");
-    check (menuItemTicked (editor.settingsMenu(), HaliteEditor::themeItem + 1) == 1, "the menu ticks Light");
-    check (! stateXml (p).contains ("theme"), "the theme is not in the session");
-
-    {
-        auto second = std::make_unique<HaliteEditor> (p);
-        check (ui::theme::currentName() == ui::ThemeName::light, "a new editor opens in the user's theme");
-    }
-
-    editor.performSettingsItem (HaliteEditor::themeItem + (int) ui::ThemeChoice::system);
-    const auto expected = juce::Desktop::getInstance().isDarkModeActive() ? ui::ThemeName::dark : ui::ThemeName::light;
-    check (ui::theme::currentName() == expected, "System follows the desktop where JUCE can read it");
-
-    editor.performSettingsItem (HaliteEditor::themeItem + (int) ui::ThemeChoice::dark);
-}
-
-//==============================================================================
 void checkPresets (HaliteProcessor& p, HaliteEditor& editor, const ScratchSession& scratch)
 {
     std::printf ("Presets, A/B, undo\n");
@@ -1035,14 +989,14 @@ void checkPresets (HaliteProcessor& p, HaliteEditor& editor, const ScratchSessio
     frames (editor, 1);
     check (header.getPresetName().getTitle().endsWith ("modified"), "a changed sound is marked modified");
 
-    editor.performPresetItem (HaliteEditor::saveAsItem);
+    editor.getPresetMenus().performPresetItem (ui::PresetMenus::saveAsItem);
     check (dialog.isOpen(), "Save as asks for a name");
     dialog.confirmForTest ("Selftest");
     frames (editor, 1);
     check (! dialog.isOpen() && scratch.getPresetDirectory().getChildFile ("Selftest.xml").existsAsFile(), "and saves the file");
     check (pm.isCurrentUserPreset() && header.getPresetName().getTitle() == "Preset: User / Selftest", "which becomes the current preset");
 
-    editor.performPresetItem (HaliteEditor::saveAsItem);
+    editor.getPresetMenus().performPresetItem (ui::PresetMenus::saveAsItem);
     dialog.confirmForTest ("Selftest");
     check (dialog.isOpen(), "saving over an existing name asks first");
     dialog.confirmForTest ({});
@@ -1055,10 +1009,10 @@ void checkPresets (HaliteProcessor& p, HaliteEditor& editor, const ScratchSessio
     click (header.getNext());
     check (pm.getCurrentName() == "Selftest" && near (valueOf (p, params::range), 12.0f), "› steps back");
 
-    editor.performPresetItem (HaliteEditor::renameItem);
+    editor.getPresetMenus().performPresetItem (ui::PresetMenus::renameItem);
     dialog.confirmForTest ("Selftest B");
     check (scratch.getPresetDirectory().getChildFile ("Selftest B.xml").existsAsFile(), "rename renames the file");
-    editor.performPresetItem (HaliteEditor::deleteItem);
+    editor.getPresetMenus().performPresetItem (ui::PresetMenus::deleteItem);
     dialog.confirmForTest ({});
     check (! scratch.getPresetDirectory().getChildFile ("Selftest B.xml").existsAsFile(), "delete removes it");
 
@@ -1098,11 +1052,11 @@ void checkPresets (HaliteProcessor& p, HaliteEditor& editor, const ScratchSessio
         setParam (p, params::range, 15.0f);
         frames (editor, 1);
         juce::String item;
-        const auto menu = editor.abMenu();
+        const auto menu = editor.getPresetMenus().abMenu();
         for (juce::PopupMenu::MenuItemIterator it (menu, false); it.next();)
-            if (it.getItem().itemID == HaliteEditor::abCopyItem)
+            if (it.getItem().itemID == ui::PresetMenus::abCopyItem)
                 item = it.getItem().text;
-        editor.performAbItem (HaliteEditor::abCopyItem);
+        editor.getPresetMenus().performAbItem (ui::PresetMenus::abCopyItem);
         click (header.getAb().segment (0));
         check (item == "Copy B to A" && near (valueOf (p, params::range), 15.0f), "Copy B to A: A recalls B's sound");
         click (header.getAb().segment (0));
@@ -1113,7 +1067,7 @@ void checkPresets (HaliteProcessor& p, HaliteEditor& editor, const ScratchSessio
     // never Bypass, Listen or the latency.
     {
         juce::StringArray sections;
-        const auto menu = editor.presetMenu();
+        const auto menu = editor.getPresetMenus().presetMenu();
         for (juce::PopupMenu::MenuItemIterator it (menu, false); it.next();)
             if (it.getItem().isSectionHeader)
                 sections.add (it.getItem().text);
@@ -1133,7 +1087,7 @@ void checkPresets (HaliteProcessor& p, HaliteEditor& editor, const ScratchSessio
         setParam (p, params::bypass, 1.0f);
         p.setLatencyMode (LatencyMode::live);
         c.getUndoManager().clearUndoHistory();
-        editor.performPresetItem (harshLead + 1);
+        editor.getPresetMenus().performPresetItem (harshLead + 1);
         frames (editor, 1);
         check (c.flag (params::harshOn) && near (valueOf (p, params::harshThreshold), -11.0f, 0.01f)
                    && header.getPresetName().getTitle() == "Preset: Vocals / Harsh lead",
@@ -2098,6 +2052,8 @@ int runUiSelfTest (const ScratchSession& scratch)
     p.setPlayConfigDetails (2, 2, 48000.0, 512);
     p.prepareToPlay (48000.0, 512);
 
+    workbench::checkShell<HaliteEditor> (p, { "Window, theme and keys (the kit's shell)", {}, 1200, 720, 720, 420, true, params::range });
+
     auto editor = std::make_unique<HaliteEditor> (p);
     editor->setVisible (true);
     frames (*editor, 2);
@@ -2109,7 +2065,6 @@ int runUiSelfTest (const ScratchSession& scratch)
     checkInteraction (p, *editor);
     checkFocusAndAccessibility (p, *editor);
     checkUiState (p, *editor);
-    checkTheme (p, *editor);
     checkPresets (p, *editor, scratch);
     checkDisplay (p, *editor);
     checkSidebar (p, *editor);

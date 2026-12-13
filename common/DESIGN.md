@@ -286,12 +286,40 @@ widgets or the studio view.
   kit's half: parameter access, every edit a host gesture and an undo step, a drag or a wheel burst one gesture,
   the status line's help and short messages (`flash`, 3 s), and `notifyUiChanged` for anything every part may
   show.
-- **The editor** implements `HelpHost` (a control finds it among its parents and reports hover and focus),
-  sets the `WorkbenchLook`, applies the theme (`theme::apply (theme::resolve (userSettings::theme()))`) and
-  passes the Header its bypass parameter ID and, where it has one, a latency read-out
-  (`setLatencyText`, any time; without it the header shows none).
+- **The editor** derives from `EditorShell` (below), implements `HelpHost` (a control finds it among its
+  parents and reports hover and focus) and passes the Header its bypass parameter ID and, where it has one, a
+  latency read-out (`setLatencyText`, any time; without it the header shows none).
 - **Its contrast pairs**: the self-test computes the WCAG ratio of every pairing the editor draws
   (`theme::contrast`, `theme::ContrastPair`); the list is the plugin's.
+
+### Editor shell
+
+`EditorShell` is what every workbench editor is besides its parts (#59; Halite, Galena, Calcite's Tap and
+Switch). The editor gives it a `Window` (limits, the size with none stored, ⚙'s sizes, an editor name where one
+brand has two, whether ⚙ offers Help) and calls `restoreWindowSize()` last in its constructor and `closing()`
+first in its destructor (the focus leaves while every part that reports help still exists). The shell keeps:
+
+- **the look and the theme**: the `WorkbenchLook` as a base member, so it outlives every part; the user's theme
+  applied before the parts are built, every open editor of the plugin restyled on a change, System following the
+  desktop; `followThemeFile` polls the settings file for editors of one brand in two binaries (Calcite);
+- **the window**: free resizing from the minimum, the stored size, saved 600 ms after a resize settles
+  (`setWindowSize` saves at once);
+- **⚙**: Theme, Window size (ticked at the window's size), Help; ids `themeItem` 200, `sizeItem` 300,
+  `helpItem` 400; sections above Theme from `addSettingsSections` (Halite's Latency);
+- **the keys**: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y run `history()`'s `undo()` and `redo()` (the
+  controller's, never its undo manager directly; none leaves the keys to the host), Escape runs `dismiss()`;
+- **menus** (`showMenu`: async, the choice dropped once the editor is gone, `menuOpening` first) and **the
+  session**: `followSession (state)` with the processor's state tree itself (a redirect reaches only that
+  object's listeners), then `sessionRestored()` on the message thread, also for a restore off it;
+- **the frame clock's step** (`frameStep`: a sixtieth at the first vblank, never above 0.1 s).
+
+`PresetMenus` gives an editor with presets the kit Header's preset, A/B and ⚙ menus: the list by category
+(a factory preset without one under Factory), Save, Save as, Rename and Delete in the editor's `Dialog`, and
+A/B's copy. With a status line, saves and copies flash there; without one, only a failed save says so, in a
+dialog. The plugin brings the Save as sentence.
+
+The shared checks of the shell are `testing/WorkbenchSelfTest.h` (`checkShell<Editor>`), which each workbench
+self-test runs.
 
 ### Files
 
@@ -303,6 +331,7 @@ widgets or the studio view.
 | `Widgets` | `ValueControl`, `RingKnob`, `ValueField`, `Segmented`, `ToolButton`, `MenuButton`, `FilledButton`, `Switch`, `SoloButton`, `BandPill`, icons |
 | `Bindings` | a parameter as a knob's or field's value (`ParameterBinding`, the ID may follow a mode), and an Auto-or-release pair as one control (`SpeedBinding`) |
 | `Header` | the wordmark, the preset field, A/B, undo, redo, the latency read-out, Bypass, ⚙ |
+| `EditorShell`, `PresetMenus` | the editor's shell and the Header's preset and A/B menus (above) |
 | `StatusLine`, `Dialog` | the help line; the in-editor card |
 | `WorkbenchLook` | popup menus, text fields, the corner resizer |
 | `UserSettings` | theme and window size in the plugin's settings file |
@@ -525,6 +554,7 @@ by `tools/release.py screenshots <id>` (`docs/RELEASING.md`, *The screenshots*).
 | `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, `--tips` (only the tooltip sheet: `saveTipSheet` draws the plugin's representative tips with the real `KitLookAndFeel` into `tooltips.png` and `tooltips@2x.png`), all in a scratch session. The plugin brings its scenes, meter seeding, self-test and tips |
 | `StartWetChecks` | Start Wet's cases through a send effect's processor (return track, other tracks, Always and Never, restores in every order, a prepare on another thread, later track changes, outside a wrapper), called from each plugin's `StartWetTests.cpp` |
 | `ClapHostStub` | a CLAP host serving only track info (`clap.track-info/1`, or the draft ID alone) with the flags a test sets, counting the queries (Start Wet's tests) |
+| `WorkbenchSelfTest` | the workbench editor shell's checks (`checkShell<Editor>`, on editors of their own): opening size, limits and free aspect, every ⚙ size set, ticked and stored under the editor's name, the size and theme never in the session, `setWindowSize`'s minimum, Help offered or not, Dark and Light applied, ticked and stored, a new editor in the user's theme, System following the desktop, Escape with nothing open left to the host, the undo keys through the controller (or left to the host without a history), and closing on the desktop with a part in keyboard focus |
 | `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), ⚙ › Start Wet where the header has it (On return tracks by default, each choice stored and ticked, the open instance's mix lock left alone), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), tooltips (`checkPlainTooltips`, both views: no tooltip, accessible help or title holds the markup, every stored tip matches its tooltip, and the editor's `TipWindow` shows a tip in sections), and the two views (switching, header keys, session and default view, following a restored session) |
 
 `Tip` has unit tests in Mulberry's suite (`plugins/mulberry/tests/TipTests.cpp`, `[tips]`: markup

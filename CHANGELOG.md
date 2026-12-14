@@ -8,7 +8,7 @@ own notes in full: [Cerulean](plugins/cerulean/docs/RELEASE_NOTES.md),
 
 ## 0.3.0
 
-Cerulean 0.2.0, Mulberry 0.2.0, Umber 0.2.0, Halite 0.2.1, Calcite 0.1.0, Galena 0.1.0.
+Cerulean 0.3.0, Mulberry 0.3.0, Umber 0.2.1, Halite 0.2.1, Calcite 0.1.0, Galena 0.1.0.
 
 - **Calcite, new:** a reference switch for the master bus, in two plugins. **Calcite Tap** goes last
   on a track holding a commercial reference, on the grid next to your song; **Calcite Switch** goes
@@ -21,8 +21,13 @@ Cerulean 0.2.0, Mulberry 0.2.0, Umber 0.2.0, Halite 0.2.1, Calcite 0.1.0, Galena
   modes (Hard, Soft, Smooth, Warm); Auto Gain takes Input and the Ceiling back off, so the peaks
   stay where they were. Oversampling up to 32×, set separately for playing and for rendering, and
   Delta to hear what the clip removes. [Manual](plugins/galena/docs/MANUAL.md)
-- **Halite:** the settings button is a gear; its old icon looked like a theme switch.
-- Cerulean, Mulberry and Umber are unchanged.
+- **Cerulean and Mulberry:** **Start Wet**: inserted on a return track, a new instance starts
+  with Wet and the mix lock on (the CLAP version, in hosts that say which tracks are returns);
+  ⚙ › Start Wet chooses Always or Never instead.
+- **Halite:** the settings button is a gear (its old icon looked like a theme switch); Space
+  presses the buttons; a knob's focus ring no longer runs through its value.
+- **Every plugin, LV2:** Bypass holds when you switch it on from the plugin, a host's control or
+  a saved session; it used to turn itself off again at once.
 
 Sessions and presets from 0.2.0 load as they were saved.
 

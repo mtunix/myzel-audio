@@ -4,6 +4,17 @@
 > not user documentation (that is each plugin's README and manual). The plan they cite is the
 > plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
+## 0.3.0
+
+- **Start Wet:** inserted on a return (FX) track, a new Mulberry starts with **Wet** and the mix
+  lock on, when the host says the track is a return (the CLAP version, in hosts that report it).
+  ⚙ › Start Wet chooses **Always** or **Never** instead. Saved sessions, duplicated instances and
+  your host's default preset keep Wet as they were saved.
+- **Bypass holds in the LV2 version.** Switched on from the plugin's Bypass button, a host's
+  Bypass control or a saved session, it used to turn itself off again at once. The host's own
+  bypass worked before and still does.
+- Presets and sessions load as before.
+
 ## 0.2.0
 
 - **Delta, the eighth machine:** a 1-bit delta codec around a memory of bits, like the early

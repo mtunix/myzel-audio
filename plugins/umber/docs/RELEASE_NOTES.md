@@ -4,6 +4,13 @@
 > not user documentation (that is each plugin's README and manual). The plan they cite is the
 > plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
+## 0.2.1
+
+- **Bypass holds in the LV2 version.** Switched on from the plugin's Bypass button, a host's
+  Bypass control or a saved session, it used to turn itself off again at once. The host's own
+  bypass worked before and still does.
+- Presets and sessions load as before.
+
 ## 0.2.0
 
 - **M/S stereo** with **Side Drive:** a fourth Stereo choice runs the centre and the sides through

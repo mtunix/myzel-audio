@@ -8,7 +8,13 @@
 
 - **The settings button is a gear.** Its icon was a ring with rays, which read as a sun, a switch
   between the light and the dark theme; the menu behind it holds the theme, the window size and
-  help. Nothing else changed: presets and sessions load as before.
+  help.
+- **Bypass holds in the LV2 version.** Switched on from the plugin's Bypass button, a host's
+  Bypass control or a saved session, it used to turn itself off again at once. The host's own
+  bypass worked before and still does.
+- **Space presses the buttons**, as Return already did.
+- **A knob's focus ring** ends above its value instead of running through it.
+- Presets and sessions load as before.
 
 ## 0.2.0
 

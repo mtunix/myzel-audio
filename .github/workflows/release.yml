@@ -233,7 +233,10 @@ jobs:
     name: build (linux, ${{ matrix.plugin }})
     needs: plugins
     runs-on: ubuntu-24.04
-    container: ubuntu:22.04
+    # Docker's 64 MB /dev/shm is too small for tests that map shared memory (a reference link's 16 × 4 MB slots).
+    container:
+      image: ubuntu:22.04
+      options: --shm-size=1g
     strategy:
       fail-fast: false
       matrix:

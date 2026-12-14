@@ -8,7 +8,7 @@ namespace calcite::ui
 wb::HelpText SwitchController::help (const juce::String& id) const
 {
     if (id == params::listen)
-        return { "Listen", "Mix plays your master; Reference the Tap's track. Space toggles." };
+        return { "Listen", "Mix plays your master; Reference the Tap's track. Arrows choose." };
     if (id == "mix")
         return { "Mix", "Your master after the chain, and its loudness. Click to listen." };
     if (id == "reference")

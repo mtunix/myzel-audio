@@ -10,7 +10,7 @@ panels, with layout A's Match block and its figure (PLAN.md, Agreed 18, 19).
 | `common/CalciteUi` | `brand()` for both plugins, the `MiniHeader`, the `KitHost` the kit's controller needs, the lamp, part titles in capitals |
 | `switch/SwitchController` | the kit's `Controller` with Switch's help texts, Trim's step and the status line's right side |
 | `switch/SwitchParts` | `ListenPanel`, `ReferenceButton`, `PlacementButton`, `LinkStatusLine` |
-| `switch/SwitchEditor` | the editor on the kit's `EditorShell` (theme, window size under `switch`, ⚙, Escape): layout, frame clock, menus, Space |
+| `switch/SwitchEditor` | the editor on the kit's `EditorShell` (theme, window size under `switch`, ⚙, Escape): layout, frame clock, menus, the arrow keys |
 | `tap/TapEditor` | the editor: name field, lamp, send meter |
 | `../../tools/ui_snapshot/` | `CalciteUiSnapshot`: both editors to PNG, and the self-test |
 
@@ -159,13 +159,15 @@ The kit's (common/DESIGN.md, *Controls and interaction rules*), and:
 
 - **A click on a panel listens to it**; on the lit one it changes nothing. Listen is the host parameter
   `listen`, so every change is a host gesture.
-- **Space toggles Listen** while the editor has keyboard focus (and no dialog is open), once per press:
-  the key's repeats while held change nothing. A click on a panel gives the editor keyboard focus (the
-  panel itself takes none, the kit's rule), so Space works after it. With a button in focus too: Switch's
-  buttons leave Space to the editor (`HelpedButton::setTakesSpace (false)`, PLAN.md Settled 38) and take
-  Return; Tap's take both, as the kit's do. Both plugins ask the host for keyboard focus (`KEYBOARD_FOCUS`
-  in `myzel_add_plugin`): without it JUCE's macOS wrappers would refuse the editor keys, Space and typing
-  in Tap's name alike. A global key is the host's job: map the `listen` parameter.
+- **Left listens to Mix, Right to Reference** while the editor has keyboard focus (and no dialog is
+  open), the panels' sides; a held key repeats the same choice, which changes nothing. A click on a
+  panel gives the editor keyboard focus (the panel itself takes none, the kit's rule), so the arrows work
+  after it. With a button in focus too: buttons leave the arrows to the editor; Trim in focus keeps them
+  for its steps. **Space is the host's transport:** the editor never takes it; a button in Tab focus
+  clicks on it, as the kit's do (PLAN.md Settled 40). Both plugins ask the host for keyboard focus
+  (`KEYBOARD_FOCUS` in `myzel_add_plugin`): without it JUCE's macOS wrappers would refuse the editor
+  keys, the arrows and typing in Trim and Tap's name alike. A global key is the host's job: map the
+  `listen` parameter.
 - **Undo:** there is none to offer (no presets, a handful of controls): `KitHost` gives the kit's
   controller an empty undo history and preset list, and no undo keys are bound.
 - **⚙:** Theme (Dark, Light, System), Window size, and on Switch Help (the kit's dialog; Tap's window is
@@ -201,13 +203,13 @@ machine (Release): a full repaint warm 0.44 ms (1×) / 0.62 ms (2×) for Switch,
 timeline with Switch before its Tap, as two plain tracks), and renders 17 Switch and 5 Tap scenes: Mix and
 Reference in both themes, No Tap, Match off, No signal, Bypass, the three window sizes and a wide one,
 help under the pointer, the help dialog, typed entry, Tap late, Any track; Tap linked, waiting, renamed,
-larger. `--selftest` (84 checks):
+larger. `--selftest` (102 checks):
 
 - **Windows:** default and minimum sizes, free aspect, S/M/L, sizes kept per editor and never in the session.
 - **Layout:** 169 Switch sizes from minimum to maximum (every part inside the margins, no overlaps, the
   widest figures fit), 81 Tap sizes.
-- **Interaction:** panels and Space set Listen (one gesture each, a held Space once, Switch's buttons leaving
-  Space to it), Match's switch both
+- **Interaction:** panels and the arrow keys set Listen (one gesture each, a held arrow once, Switch's
+  buttons leaving the arrows to it, Space left to the host), Match's switch both
   ways and from the host, Trim typed, stepped and reset, Bypass, the toggles accessibility reads, every
   help sentence fits the status line at 420 px.
 - **Reference and status:** No Tap, No signal, Linked, the match figure applied and not, two Taps of one

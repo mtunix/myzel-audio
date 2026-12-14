@@ -251,8 +251,8 @@ Workbench kit (`common/ui/workbench/`, common/DESIGN.md, *Workbench*); the detai
   line.
 - **Tap** (320 × 140 and up): the name field, the status lamp, a meter of what is being sent.
 - **Accent:** pale amber, the faint yellow of Iceland spar (`#efd59c` in Dark).
-- Keyboard: Space toggles Listen while the editor has focus. A global hotkey is the host's job
-  (mapping the `listen` parameter).
+- Keyboard: Left listens to Mix, Right to Reference, while the editor has focus; Space is left to the
+  host's transport (*Settled* 40). A global hotkey is the host's job (mapping the `listen` parameter).
 
 ## Performance budget
 
@@ -303,6 +303,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **Release preparation (2026-12-10):**
 - **CI on Windows (#54), 2026-12-11:**
 - **Generation widened (#61), 2026-12-13**
+- **Listen on the arrow keys (#62), 2026-12-14**
 
 ## Plugin metadata
 

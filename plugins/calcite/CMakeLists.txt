@@ -8,7 +8,7 @@
 project(Calcite VERSION 0.1.0 LANGUAGES C CXX)
 
 # No Standalone: the pair only works in a host (PLAN.md, Agreed 10). Keyboard focus: Tap's name field and
-# Space on Switch (src/ui/DESIGN.md). Codes ClTp and ClSw are frozen with the name (PLAN.md, Open 1).
+# Switch's typed Trim and arrow keys (src/ui/DESIGN.md). Codes ClTp and ClSw are frozen with the name (PLAN.md, Open 1).
 myzel_add_plugin(CalciteTap
     PLUGIN_NAME "Calcite Tap"
     CODE ClTp

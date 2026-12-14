@@ -198,24 +198,24 @@ void checkInteraction()
         check (valueOf (state, params::listen) < 0.5f, "a click on Mix goes back");
     }
 
-    const juce::KeyPress space (juce::KeyPress::spaceKey);
-    check (editor.keyPressed (space) && valueOf (state, params::listen) > 0.5f, "Space listens to the reference");
-    check (editor.keyPressed (space) && valueOf (state, params::listen) > 0.5f, "held down, its repeats change nothing");
-    editor.keyStateChanged (false);
-    check (editor.keyPressed (space) && valueOf (state, params::listen) < 0.5f, "pressed again, the mix");
-    editor.keyStateChanged (false);
+    const juce::KeyPress left (juce::KeyPress::leftKey), right (juce::KeyPress::rightKey);
+    check (editor.keyPressed (right) && valueOf (state, params::listen) > 0.5f, "Right listens to the reference");
+    check (editor.keyPressed (right) && valueOf (state, params::listen) > 0.5f, "held down, its repeats change nothing");
+    check (editor.keyPressed (left) && valueOf (state, params::listen) < 0.5f, "Left goes back to the mix");
+    check (! editor.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)) && valueOf (state, params::listen) < 0.5f,
+           "Space is left to the host's transport");
     {
         auto& header = editor.getHeader();
-        auto leavesSpace = true;
+        auto leaveArrows = true;
         for (auto* b : std::initializer_list<wb::HelpedButton*> { &editor.getMixPanel(), &editor.getReferencePanel(),
                                                                        &editor.getReferenceButton(), &editor.getMatchSwitch(),
                                                                        &editor.getPlacementButton(), &header.getBypass(),
                                                                        &header.getSettings() })
-            leavesSpace = leavesSpace && ! b->keyPressed (space);
+            leaveArrows = leaveArrows && ! b->keyPressed (left) && ! b->keyPressed (right);
         pump (20);
-        check (leavesSpace && valueOf (state, params::listen) < 0.5f && valueOf (state, params::match) > 0.5f
+        check (leaveArrows && valueOf (state, params::listen) < 0.5f && valueOf (state, params::match) > 0.5f
                    && valueOf (state, params::bypass) < 0.5f,
-               "Switch's buttons leave Space to Listen (none clicks)");
+               "Switch's buttons leave the arrows to Listen (none clicks)");
     }
 
     editor.getMatchSwitch().triggerClick();

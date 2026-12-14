@@ -71,7 +71,6 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
-    bool keyStateChanged (bool isKeyDown) override;
 
     // HelpHost
     void showHelp (const juce::Component*, const ui::wb::HelpText&, bool fromFocus) override;
@@ -109,7 +108,6 @@ private:
 
     std::vector<link::TapInfo> taps;
     double tapsAge = 1.0;
-    bool spaceDown = false;
     juce::String shownMatch;
     bool shownMatchOn = true;
 

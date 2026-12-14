@@ -174,3 +174,9 @@ Decided after M3 (2026-12-10, Placement) under decide-and-report; each with the 
     a Switch preempted mid-frame while the threaded test's unpaced Tap wrote 128 × k blocks took a torn
     frame. Alternatives: fewer position bits for the generation (a shorter range); only the test
     accepting tears 128 passes apart (the limit stays in the design).
+40. **Left and Right choose the Listen panel, Space is the host's** (issue #62, 2026-12-14): Space is the
+    transport in every host, and a Switch window in focus took it. Left listens to Mix and Right to
+    Reference, the panels' sides; a held key changes nothing. Supersedes 38 and the Space in 23: the kit's
+    buttons take Space again (Tab focus only; `HelpedButton::setTakesSpace` is gone). Trim in focus keeps
+    the arrows for its steps. Alternatives: a letter (L for Listen); Tab (the keyboard's focus traversal);
+    no key at all (map `listen` in the host).

@@ -592,7 +592,7 @@ void HelpedButton::focusLost (FocusChangeType cause)
 
 bool HelpedButton::keyPressed (const juce::KeyPress& key)
 {
-    const auto clicks = key.isKeyCode (juce::KeyPress::returnKey) || (takesSpace && key.isKeyCode (juce::KeyPress::spaceKey));
+    const auto clicks = key.isKeyCode (juce::KeyPress::returnKey) || key.isKeyCode (juce::KeyPress::spaceKey);
     if (! clicks || ! isEnabled())
         return false;
 

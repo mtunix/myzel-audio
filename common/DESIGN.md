@@ -398,9 +398,9 @@ mono; meters 8; knob values 13 / 11 mono (11.5 / 10 on compact knobs); totals 17
 
 - **Space and Return** click every kit button (`HelpedButton`: the table's buttons, the segments, a plugin's own),
   as they do the family's keys, once per press: a held key's repeats change nothing (a menu the click opens takes
-  the key's release, so the button also polls the key until it is up). A plugin that keeps Space for a key of its own turns it off per button
-  (`setTakesSpace (false)`; Calcite's Switch, for Listen), and Return still clicks. A text field in focus keeps
-  its Space: keys reach a button only while it has the focus.
+  the key's release, so the button also polls the key until it is up). A text field in focus keeps its Space:
+  keys reach a button only while it has the focus. No editor binds Space for itself: it is the host's transport
+  (Calcite's Settled 40).
 - **Steps:** the plugin's `Controller::step` per parameter (Halite: a round step in the unit), the rest a
   fortieth of the travel.
 - **Gestures and undo:** a drag is one host gesture and one undo step from mouse-down to mouse-up, and

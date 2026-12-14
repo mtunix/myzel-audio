@@ -24,7 +24,7 @@ Your host lists the two plugins as **Calcite Tap** and **Calcite Switch**.
 3. Insert **Calcite Switch** as the **last** plugin on the master bus, after your mastering chain.
    Its status line says **Linked** to "Reference". (Your mastering chain on a bus track instead of
    the master? See *Switch on another track*.)
-4. Play. Click **REFERENCE** (or press Space while Switch's window has focus) to hear the reference,
+4. Play. Click **REFERENCE** (or press → while Switch's window has focus) to hear the reference,
    **MIX** to come back. The switch is a 20 ms crossfade.
 5. Let it play for a while. **Match** brings the reference to the loudness of your mix, measured over
    the last 30 seconds of playback; the figure under it says by how much.
@@ -98,9 +98,9 @@ From the top:
   pointer. At its right end, **Placement**: *Master bus* or *Any track +20 ms*, a click to change it
   (*Switch on another track*).
 
-**Space** toggles Listen while Switch's window has keyboard focus (click a panel first), even with a
-button in focus (Return clicks that); holding it toggles once. To switch from anywhere, map the
-**Listen** parameter to a key or a controller button in your host.
+**←** listens to Mix and **→** to Reference while Switch's window has keyboard focus (click a panel
+first); with Trim in focus they step Trim instead. Space stays your host's: play and stop work as ever.
+To switch from anywhere, map the **Listen** parameter to a key or a controller button in your host.
 
 The window resizes freely from 420 × 240 to 1260 × 720; ⚙ › Window size has three presets. Tap's
 from 320 × 140 to 960 × 420. Both remember their size; the theme (Dark, Light or System) is shared

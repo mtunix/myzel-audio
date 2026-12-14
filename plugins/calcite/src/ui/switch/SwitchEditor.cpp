@@ -67,12 +67,7 @@ SwitchEditor::SwitchEditor (SwitchProcessor& p)
     header.getSettings().setHelp (controller.help ("settings"));
     placementButton.setHelp (controller.help ("placement"));
 
-    // Space is Listen's in the whole window (src/ui/DESIGN.md, Controls); these take Return.
-    for (auto* b : std::initializer_list<wb::HelpedButton*> { &mixPanel, &referencePanel, &referenceButton, &matchSwitch,
-                                                            &placementButton, &header.getBypass(), &header.getSettings() })
-        b->setTakesSpace (false);
-
-    // The panels never take focus (the kit's rule), but a click on one gives the editor Space.
+    // The panels never take focus (the kit's rule), but a click on one gives the editor the arrow keys.
     mixPanel.onClick = [this] { setListen (false); takeKeys(); };
     referencePanel.onClick = [this] { setListen (true); takeKeys(); };
     matchSwitch.onClick = [this] { controller.toggle (params::match); };
@@ -321,6 +316,25 @@ void SwitchEditor::setListen (bool reference)
         controller.setPlain (params::listen, reference ? 1.0f : 0.0f);
 }
 
+void SwitchEditor::takeKeys()
+{
+    if (isShowing() && ! hasKeyboardFocus (true))
+        grabKeyboardFocus();
+}
+
+bool SwitchEditor::keyPressed (const juce::KeyPress& key)
+{
+    // Left and Right choose the panel on that side; Space stays the host's transport (src/ui/DESIGN.md, Controls).
+    const auto left = key == juce::KeyPress::leftKey, right = key == juce::KeyPress::rightKey;
+    if ((left || right) && ! dialog.isOpen())
+    {
+        setListen (right);
+        return true;
+    }
+
+    return EditorShell::keyPressed (key);
+}
+
 //==============================================================================
 void SwitchEditor::showHelp (const juce::Component* source, const wb::HelpText& help, bool fromFocus)
 {
@@ -342,26 +356,6 @@ void SwitchEditor::hideHelp (const juce::Component* source, bool fromFocus)
     updateStatus();
 }
 
-void SwitchEditor::takeKeys()
-{
-    if (isShowing() && ! hasKeyboardFocus (true))
-        grabKeyboardFocus();
-}
-
-bool SwitchEditor::keyPressed (const juce::KeyPress& key)
-{
-    if (key == juce::KeyPress::spaceKey && ! dialog.isOpen())
-    {
-        // Held down, the key repeats: one toggle per press, not a flutter between the two.
-        if (! spaceDown)
-            setListen (! controller.flag (params::listen));
-        spaceDown = true;
-        return true;
-    }
-
-    return EditorShell::keyPressed (key);
-}
-
 bool SwitchEditor::dismiss()
 {
     if (! dialog.isOpen())
@@ -369,13 +363,6 @@ bool SwitchEditor::dismiss()
 
     dialog.close();
     return true;
-}
-
-bool SwitchEditor::keyStateChanged (bool isKeyDown)
-{
-    if (! isKeyDown || ! juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::spaceKey))
-        spaceDown = false;
-    return false;
 }
 
 //==============================================================================
@@ -455,7 +442,7 @@ void SwitchEditor::openHelp()
 {
     wb::Dialog::Options o;
     o.title = "Using Calcite Switch";
-    o.message = "Click Mix or Reference, or press Space, to switch. The reference comes from Calcite Tap, last on its "
+    o.message = "Click Mix or Reference, or press Left or Right, to switch. The reference comes from Calcite Tap, last on its "
                 "track, and plays without your chain. Match brings it to your mix's loudness. Switch belongs last on the master "
                 "bus; on any other track, choose Any track at the bottom right.";
     o.confirmLabel = "Close";

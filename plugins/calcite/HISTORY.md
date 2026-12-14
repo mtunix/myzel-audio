@@ -122,3 +122,7 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
   bits (the ring index) and the generation takes 25 bits; 400 of 400 runs pass under the same load. The
   test splits torn from misplaced frames; `LinkTests` checks the tag layout (`src/dsp/NOTES.md`,
   *Generation widened*).
+- **Listen on the arrow keys (#62), 2026-12-14** (*Settled* 40): Space in a focused Switch window toggled
+  Listen and so never reached the host's transport. Left now listens to Mix, Right to Reference; Space
+  goes to the host, and Switch's buttons click on it in Tab focus as the kit's do (the kit's
+  `setTakesSpace` removed). Help sentence and dialog, the self-test's keyboard checks (102 checks).

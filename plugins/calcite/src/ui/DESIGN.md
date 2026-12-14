@@ -199,7 +199,7 @@ machine (Release): a full repaint warm 0.44 ms (1×) / 0.62 ms (2×) for Switch,
 ## Snapshot tool and self-test
 
 `CalciteUiSnapshot` (`tools/ui_snapshot/`) runs both processors in one process on a segment of its own
-(`/calcite-ui-<pid>`, never the user's), with noise on both sides (`Bench.h`; `playSwitchFirst` plays a
+(`/calcite-ui-<pid>`, never the user's), with noise on both sides and Match on (`Bench.h`; `playSwitchFirst` plays a
 timeline with Switch before its Tap, as two plain tracks), and renders 17 Switch and 5 Tap scenes: Mix and
 Reference in both themes, No Tap, Match off, No signal, Bypass, the three window sizes and a wide one,
 help under the pointer, the help dialog, typed entry, Tap late, Any track; Tap linked, waiting, renamed,

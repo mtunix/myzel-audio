@@ -4,8 +4,8 @@ Calcite is a reference switch for the master bus, made of two plugins. Put a com
 its own track in your project, on the grid next to your song, with **Calcite Tap** last on that
 track. **Calcite Switch**, last on the master bus, has one button: press it and you hear the
 reference **alone, without your mastering chain**, in place of your mix. Press it again and you
-are back on the mix. Both are matched in loudness, so the comparison is about tone and balance,
-not about which one is louder.
+are back on the mix. Switch on **Match** and both play at one loudness, so the comparison is about
+tone and balance, not about which one is louder.
 
 ![Calcite Switch](screenshots/02-switch-reference-dark.png)
 
@@ -26,8 +26,9 @@ Your host lists the two plugins as **Calcite Tap** and **Calcite Switch**.
    the master? See *Switch on another track*.)
 4. Play. Click **REFERENCE** (or press → while Switch's window has focus) to hear the reference,
    **MIX** to come back. The switch is a 20 ms crossfade.
-5. Let it play for a while. **Match** brings the reference to the loudness of your mix, measured over
-   the last 30 seconds of playback; the figure under it says by how much.
+5. Let it play for a while. The figure under **Match** says how much louder or quieter your mix is
+   than the reference, measured over the last 30 seconds of playback. Switch Match on to bring the
+   reference to your mix's loudness.
 
 ## How the pair works
 
@@ -89,7 +90,7 @@ From the top:
   itself. *No Tap* means none is running; *Choose a Tap* that several are and none is chosen, or the
   chosen one has gone. Two Taps of one name read "Reference" and "Reference (2)"; a Tap in another
   program on the same computer (a separate plugin host process) says so.
-- **MATCH:** the switch turns the loudness match on (default) or off. The figure is the difference
+- **MATCH:** the switch turns the loudness match on or off (default). The figure is the difference
   the match applies to the reference (mix minus reference). It is shown while Match is off too, in
   grey, so you can read how far apart the two are without levelling them.
 - **TRIM:** −12 to +12 dB on the reference, after the match, in 0.1 dB steps. Drag it or scroll it;
@@ -113,7 +114,7 @@ by both plugins.
 | Parameter | Range | Default | |
 |---|---|---|---|
 | **Listen** | Mix, Reference | Mix | Not saved: a session always opens on Mix |
-| **Match** | Off, On | On | Loudness match (*Loudness match*) |
+| **Match** | Off, On | Off | Loudness match (*Loudness match*) |
 | **Trim** | −12 … +12 dB, 0.1 dB steps | 0 dB | On the reference, after the match |
 | **Bypass** | Off, On | Off | Passes the mix |
 

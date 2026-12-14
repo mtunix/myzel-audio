@@ -130,7 +130,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     Layout layout;
 
     addBool (layout, listen, "Listen", false, "Mix", "Reference");
-    addBool (layout, match, "Match", true, "Off", "On");
+    addBool (layout, match, "Match", false, "Off", "On");
     addDb (layout, trim, "Trim", -trimRangeDb, trimRangeDb, 0.0f);
     addBool (layout, bypass, "Bypass", false, "Off", "On");
 

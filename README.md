@@ -47,8 +47,8 @@ should be, check it and listen to it. Details under [AI usage](#ai-usage).
   down and pick one of four shapes, from hard to soft; Learn sets the input level for you.
   [Manual](plugins/galena/docs/MANUAL.md)
 - **[Calcite Tap and Switch](plugins/calcite)**: compare your mix to a reference track with one
-  button. You hear the reference instead of your mix, at the same loudness and without your
-  mastering chain on it. [Manual](plugins/calcite/docs/MANUAL.md)
+  button. You hear the reference instead of your mix, without your mastering chain on it, and with
+  Match on at the same loudness. [Manual](plugins/calcite/docs/MANUAL.md)
 
 Every plugin has a resizable window; all but Calcite also have presets, A/B slots to compare
 two settings and undo/redo, with factory presets in all but Galena.

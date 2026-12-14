@@ -30,7 +30,7 @@ What is in this version and what is not yet verified: [release notes](docs/RELEA
   process tracks ahead of time.
 - **Switch replaces its own input:** on Mix it passes your master bit for bit, on Reference it plays
   the reference with a 20 ms crossfade between the two. Your chain keeps running either way.
-- **Loudness match:** BS.1770 loudness of both sides over the last 30 s of playback; the reference is
+- **Loudness match** (off by default): BS.1770 loudness of both sides over the last 30 s of playback; the reference is
   levelled to the mix (−24 … +6 dB, gliding over about 2 s). The mix is never touched.
 - **Safe to bounce:** an offline render always gets the mix.
 - **Master bus or any track:** no latency on the master; Placement (bottom right) set to Any track lets
@@ -42,7 +42,7 @@ What is in this version and what is not yet verified: [release notes](docs/RELEA
 link, which keeps the pairing across sessions, are saved with the session.
 
 **Calcite Switch**, in the host's order: **Listen** (Mix or Reference, default Mix; not saved, so a
-session always opens on Mix) · **Match** (loudness match, on) · **Trim** (±12 dB, 0.1 dB steps, on the
+session always opens on Mix) · **Match** (loudness match, default off) · **Trim** (±12 dB, 0.1 dB steps, on the
 reference) · **Bypass**. The chosen Tap and Placement (Master bus or Any track) are saved with the
 session, not parameters. Every detail: the
 manual's *Controls*.

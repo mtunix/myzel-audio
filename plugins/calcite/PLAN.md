@@ -11,15 +11,15 @@ A one-button reference switch for the master bus. Put a commercial track on its 
 project, on the grid next to your song. **Calcite Tap** on that track takes its audio and keeps it
 off the master bus. **Calcite Switch**, last on the master bus, has one button: press it and you
 hear the reference **alone, without your mastering chain**, in place of your mix. Press it again
-and you are back on the mix. Both are matched in loudness, so the comparison is about tone and
-balance, not about which one is louder.
+and you are back on the mix. With Match on, both play at one loudness, so the comparison is about
+tone and balance, not about which one is louder.
 
 - **The reference never touches the mastering chain.** Tap outputs silence, so the reference
   reaches the master bus only through Switch, after the chain.
 - **The reference stays on the grid.** It is an ordinary track: it follows the transport, loops,
   seeks and the arrangement in sync with the song, and you edit it with the DAW's own tools.
-- **One button.** Everything else (loudness match, crossfade, render safety) works without
-  being set.
+- **One button.** Everything else (crossfade, render safety) works without being set; the loudness
+  match is one switch (off by default, *Settled* 41).
 
 ## Why a pair
 
@@ -56,7 +56,7 @@ reason to build it.
 | Plugins | **Two plugins from one folder**, Tap and Switch, sharing the code (Agreed 7) |
 | Handover | Tap → Switch through lock-free OS shared memory, keyed by timeline position (Agreed 15, 16; *The handover*) |
 | Reference path | Tap outputs silence; Switch plays the reference in place of the mix (Agreed 2, 3) |
-| Loudness match | **On by default**, gain on the reference only (Agreed 5, 12) |
+| Loudness match | **Off by default** (*Settled* 41), gain on the reference only (Agreed 5, 12) |
 | Switching | Equal-power crossfade, 20 ms (Agreed 6) |
 | Offline render | Switch passes the mix whatever the button (Agreed 9) |
 | Latency | Both report 0 with Switch on the master bus, the default. The reference skips the chain's latency and plays slightly early (*Latency*). Placement Any track: Switch reports 20 ms (*Placement*, Agreed 21) |
@@ -83,7 +83,7 @@ reason to build it.
 |---|---|
 | **Listen** (the large button) | **Mix** (default) or **Reference**. A host parameter, so a controller button or a key mapped in the host can toggle it. Not stored in the state: a session always opens on Mix |
 | **Reference** | The Tap to play, from the list of Taps in the project (by name). With one Tap, chosen automatically |
-| **Match** | On (default) or off: loudness match (*Loudness match*) |
+| **Match** | Off (default) or on: loudness match (*Loudness match*; *Settled* 41) |
 | **Trim** | −12 … +12 dB, default 0, on the reference after the match |
 | **Bypass** | The host's; Switch then passes the mix |
 | **Placement** (the status line's right end) | **Master bus** (default, no latency) or **Any track** (20 ms of latency, so its Tap may run beside it: *Placement*). Session state, not a parameter |
@@ -304,6 +304,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **CI on Windows (#54), 2026-12-11:**
 - **Generation widened (#61), 2026-12-13**
 - **Listen on the arrow keys (#62), 2026-12-14**
+- **Match off by default (#64), 2026-12-14**
 
 ## Plugin metadata
 

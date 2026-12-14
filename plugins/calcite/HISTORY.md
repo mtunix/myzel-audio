@@ -126,3 +126,6 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
   Listen and so never reached the host's transport. Left now listens to Mix, Right to Reference; Space
   goes to the host, and Switch's buttons click on it in Tab focus as the kit's do (the kit's
   `setTakesSpace` removed). Help sentence and dialog, the self-test's keyboard checks (102 checks).
+- **Match off by default (#64), 2026-12-14** (*Settled* 41): `match` defaults to Off. The loudness gates
+  and the snapshot tool's bench turn it on; the parameter and state tests check the new default. The
+  committed screenshots render unchanged.

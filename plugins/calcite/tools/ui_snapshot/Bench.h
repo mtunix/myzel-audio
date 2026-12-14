@@ -54,6 +54,8 @@ struct Bench
         if (withSwitch)
         {
             sw = std::make_unique<SwitchProcessor>();
+            // Match is off by default; the scenes show it applied, as it is used (one scene turns it off).
+            sw->getState().getParameter (params::match)->setValueNotifyingHost (1.0f);
             sw->prepareToPlay (rate, block);
             sw->refreshLink();
         }

@@ -123,6 +123,7 @@ TEST_CASE ("Loudness: after 30 s the reference plays within 0.5 LU of the mix, a
         INFO ("mix gain " << c.mixGain << ", reference gain " << c.refGain);
         Pair pair (Set::stereo(), Set::stereo(), 48000.0, 512);
         setParam (pair.sw.getState(), params::listen, 0.0f);
+        setParam (pair.sw.getState(), params::match, 1.0f);
 
         myzel::testing::PortableRandom mixRng (1u), refRng (2u);
         float mixState = 0, refState = 0;
@@ -216,6 +217,7 @@ TEST_CASE ("Loudness: on the committed masters, after 30 s the reference plays w
         INFO (c.name);
         Pair pair (Set::stereo(), Set::stereo(), rate, block);
         setParam (pair.sw.getState(), params::listen, 0.0f);
+        setParam (pair.sw.getState(), params::match, 1.0f);
         const auto mixGain = juce::Decibels::decibelsToGain (c.mixDb);
 
         std::vector<float> mixL, mixR, outL, outR;

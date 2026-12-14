@@ -45,7 +45,7 @@ TEST_CASE ("Switch: the frozen parameter IDs, order, names, ranges and defaults"
     CHECK (s.getParameter (params::bypass)->getName (64) == "Bypass");
 
     CHECK (juce::exactlyEqual (plainValue (s, params::listen), 0.0f));
-    CHECK (juce::exactlyEqual (plainValue (s, params::match), 1.0f));
+    CHECK (juce::exactlyEqual (plainValue (s, params::match), 0.0f));
     CHECK (juce::exactlyEqual (plainValue (s, params::trim), 0.0f));
     CHECK (juce::exactlyEqual (plainValue (s, params::bypass), 0.0f));
 
@@ -196,10 +196,10 @@ TEST_CASE ("Switch: a session without a parameter loads its default", "[switch][
     tree.removeChild (tree.getChildWithProperty ("id", params::match), nullptr);
     tree.removeChild (tree.getChildWithProperty ("id", params::trim), nullptr);
 
-    setParam (p.getState(), params::match, 0.0f);
+    setParam (p.getState(), params::match, 1.0f);
     setParam (p.getState(), params::trim, 5.0f);
     restore (p, save (tree));
-    CHECK (juce::exactlyEqual (plainValue (p.getState(), params::match), 1.0f));
+    CHECK (juce::exactlyEqual (plainValue (p.getState(), params::match), 0.0f));
     CHECK (juce::exactlyEqual (plainValue (p.getState(), params::trim), 0.0f));
 }
 

@@ -180,3 +180,8 @@ Decided after M3 (2026-12-10, Placement) under decide-and-report; each with the 
     buttons take Space again (Tab focus only; `HelpedButton::setTakesSpace` is gone). Trim in focus keeps
     the arrows for its steps. Alternatives: a letter (L for Listen); Tab (the keyboard's focus traversal);
     no key at all (map `listen` in the host).
+41. **Match is off by default** (issue #64, 2026-12-14, the user): a new Switch plays the reference at its
+    own level until Match is switched on; a session keeps the value it saved, and one saved without it
+    takes the default. The match figure shows either way (17). The snapshot tool's bench turns Match on,
+    so its scenes and the committed screenshots show it applied. Alternative: on by default (Agreed 5's
+    reading until now).

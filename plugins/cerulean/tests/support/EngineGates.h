@@ -16,6 +16,7 @@
 */
 
 #include "analysis/ReverbAnalysis.h"
+#include "common/testing/Signals.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -143,14 +144,8 @@ inline dsp::EngineParams cornerParams (dsp::EngineParams base, dsp::Rng& rng)
     return base;
 }
 
-/** Peak of the 3rd difference (a broadband discontinuity detector) after `start`. */
-inline double thirdDifferencePeak (const std::vector<float>& x, size_t start)
-{
-    double p = 0.0;
-    for (size_t i = std::max<size_t> (start, 3); i < x.size(); ++i)
-        p = std::max (p, std::abs ((double) x[i] - 3.0 * x[i - 1] + 3.0 * x[i - 2] - x[i - 3]));
-    return p;
-}
+/** The click detector of the automation gate: the gate kit's 3rd-difference crest. */
+using myzel::testing::gates::clickCrestDb;
 
 //==============================================================================
 template <typename E>
@@ -472,14 +467,13 @@ void automationIsClickFree (const Options& o)
     });
 
     REQUIRE (analysis::allFinite (moving));
-    const auto start = (size_t) fs;   // skip the onset
-    const auto stillPeak = std::max (thirdDifferencePeak (still.left, start), 1.0e-6)
-                         / std::max (analysis::rms (still.left, start), 1.0e-9);
-    const auto movingPeak = thirdDifferencePeak (moving.left, start)
-                          / std::max (analysis::rms (moving.left, start), 1.0e-9);
-    INFO ("3rd-difference crest: static " << analysis::toDb (stillPeak) << " dB, automated "
-          << analysis::toDb (movingPeak) << " dB");
-    CHECK (analysis::toDb (movingPeak) < std::max (o.maxClickCrestDb, analysis::toDb (stillPeak) + o.clickHeadroomDb));
+    const auto start = (std::int64_t) fs;   // skip the onset
+    // The kit reads silence as 0 dB, which would open the gate relative to the static render.
+    REQUIRE (analysis::rms (still.left, (size_t) start) > 1.0e-6);
+    const auto stillDb = clickCrestDb (still.left, start);
+    const auto movingDb = clickCrestDb (moving.left, start);
+    INFO ("3rd-difference crest: static " << stillDb << " dB, automated " << movingDb << " dB");
+    CHECK (movingDb < std::max (o.maxClickCrestDb, stillDb + o.clickHeadroomDb));
 }
 
 template <typename E>

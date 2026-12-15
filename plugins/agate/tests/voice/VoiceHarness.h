@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/testing/Signals.h"
 #include "dsp/engine/voice/VoiceDsp.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -13,12 +14,13 @@
 #include <vector>
 
 // Helpers for the voice tests: a voice driven the way the engine drives it (tick on the 16-sample
-// grid, then render), test signals, the family's click metric, and a filter's measured response.
+// grid, then render), test signals and a filter's measured response; the click metric is the gate kit's.
 
 namespace agate::voice::testing
 {
 
 using Samples = std::vector<float>;
+using myzel::testing::gates::clickCrestDb;
 
 /** The engine's control values for a neutral voice: filters open, ENV 1 at full sustain, no drive. */
 inline VoiceControl neutralControl()
@@ -165,18 +167,6 @@ inline Samples sine (double hz, double amplitude, double rate, int n, double pha
 }
 
 inline Samples constant (float v, int n) { return Samples ((size_t) n, v); }
-
-/** Peak of the third difference over the steady state's RMS, dB (../../src/dsp/engine/NOTES.md, Click-free events). */
-inline double clickCrestDb (const Samples& x, int from, int to, double rms)
-{
-    auto peak = 0.0;
-    for (int i = std::max (from, 3); i < std::min (to, (int) x.size()); ++i)
-    {
-        const auto d = (double) x[(size_t) i] - 3.0 * x[(size_t) i - 1] + 3.0 * x[(size_t) i - 2] - (double) x[(size_t) i - 3];
-        peak = std::max (peak, std::abs (d));
-    }
-    return 20.0 * std::log10 (std::max (peak, 1.0e-30) / rms);
-}
 
 /** The response at f of an impulse response, by direct summation. */
 inline std::complex<double> responseAt (const std::vector<double>& h, double f, double rate)

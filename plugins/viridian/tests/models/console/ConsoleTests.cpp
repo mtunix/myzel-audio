@@ -4,12 +4,14 @@
 #include "models/console/reference/ConsoleReference.h"
 
 #include "common/dsp/Oversampler2x.h"
+#include "common/testing/Signals.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <numbers>
 #include <string>
@@ -51,16 +53,7 @@ namespace
         return p;
     }
 
-    /** Peak of the 3rd difference over RMS, in dB (the siblings' click detector). */
-    double clickCrestDb (const std::vector<double>& x, size_t start)
-    {
-        double peak = 0.0, sum = 0.0;
-        for (size_t i = std::max<size_t> (start, 3); i < x.size(); ++i)
-            peak = std::max (peak, std::abs (x[i] - 3.0 * x[i - 1] + 3.0 * x[i - 2] - x[i - 3]));
-        for (size_t i = start; i < x.size(); ++i)
-            sum += x[i] * x[i];
-        return toDb (peak / std::sqrt (sum / (double) (x.size() - start)));
-    }
+    using myzel::testing::gates::clickCrestDb;
 
     /** The band's calibration frequency (NOTES.md, "Calibration"). */
     double calibrationHz (console::Band b)
@@ -350,7 +343,7 @@ TEST_CASE ("Console: every pot sweeps without clicks (3rd-difference crest)", "[
                         card->setPots (p);
                         card->process (x.data() + i, (int) std::min<size_t> (32, total - i));
                     }
-                    const auto crest = clickCrestDb (x, (size_t) (0.05 * fs));
+                    const auto crest = clickCrestDb (x, (std::int64_t) (0.05 * fs));
                     INFO ((variant == 0 ? "early " : (variant == 1 ? "later " : "later, low-pass out, ")) << (shelves ? "shelves, " : "bells, ") << sweep.name << " at " << fs
                                                         << " Hz: " << crest << " dB");
                     CHECK (crest <= -60.0);

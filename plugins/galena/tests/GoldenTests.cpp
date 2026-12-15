@@ -13,8 +13,6 @@
 
 #include <juce_events/juce_events.h>
 
-#include <cstdlib>
-
 using namespace galena::measure;
 
 TEST_CASE ("Golden: every mode's render of the committed excerpts matches its recording", "[golden]")
@@ -22,6 +20,6 @@ TEST_CASE ("Golden: every mode's render of the committed excerpts matches its re
     const juce::ScopedJuceInitialiser_GUI juce;
     Options o;
     o.jobs = 2;
-    o.updateGolden = std::getenv ("GALENA_UPDATE_GOLDEN") != nullptr;
+    o.updateGolden = myzel::testing::gates::goldenRecording ("GALENA");
     myzel::testing::gates::checkRows (determinism (o));
 }

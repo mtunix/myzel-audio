@@ -160,9 +160,10 @@ halite` re-renders them); they show its synthetic voice, not a recording.
 `tests/golden/<shape>-<detection>-<band>.f32` hold one second (two half-second windows, float32,
 48 kHz mono) of the chain's output over two committed excerpts back to back, for every Shape,
 Detection and band (Ess only, Ess and Harsh), at fixed settings (`tests/reduction/GoldenTests.cpp`).
-The test compares the error against what the golden render removes, gate −60 dB; a missing file
-fails. They are adaptations of CC BY 4.0 recordings (`tests/golden/ATTRIBUTION.md`). When each was
-last re-recorded and why: `src/dsp/shapes/NOTES.md`, `src/dsp/shapes/split/NOTES.md`,
+The test compares the error against what the golden render removes, gate −60 dB; a missing file,
+or one of another length, fails. They are adaptations of CC BY 4.0 recordings
+(`tests/golden/ATTRIBUTION.md`). When each was last re-recorded and why: `src/dsp/shapes/NOTES.md`,
+`src/dsp/shapes/split/NOTES.md`,
 `src/dsp/shapes/spectral/NOTES.md` and `src/dsp/detector/NOTES.md` (*M3: Speed*). Re-record **only**
 for an intended sound change, and say so in the commit; a failure after a refactor is a bug:
 

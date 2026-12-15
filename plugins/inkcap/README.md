@@ -130,6 +130,9 @@ The snapshot tool renders every page of the face (at Damage 0, 62 and 100) and t
 `src/ui/DESIGN.md`; `--selftest` drives the editor through its soft keys, pad, rows, keys and
 menus.
 
+Golden renders go through the gate kit's check (`tests/support/Golden.h` interleaves them): a
+missing golden file, or one of another length, fails.
+
 The suites other than `InkcapTests` are JUCE-free. A module's own tests go in
 `tests/modules/<m>/` and build as `InkcapTests_<m>`, with that module's sources alone; the
 interface every module shares and how to work on one: `src/dsp/chain/NOTES.md`.

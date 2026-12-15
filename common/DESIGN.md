@@ -26,7 +26,7 @@ target that links it, so there too JUCE is linked once.
 | `MyzelUi` | `ui/`: theme, widgets, header, two-view editor, studio controls |
 | `MyzelWorkbenchAssets` | Inter and JetBrains Mono for the workbench (SIL OFL 1.1, `ui/workbench/assets/fonts/ATTRIBUTION.md`) |
 | `MyzelWorkbench` | `ui/workbench/`: the tools lane's kit (*Workbench*), on `MyzelUi`; linked by a workbench plugin's own CMake |
-| `MyzelGates` | `testing/Gates.cpp`: the measurement tools' gate-row kit (*Tests and tools*), JUCE-free; linked by each `<Name>Measure` and the test executable that runs its gates |
+| `MyzelGates` | `testing/Gates.cpp`, `testing/Signals.cpp`: the gate kit (*Tests and tools*): the measurement tools' gate rows, the click metric and the golden check, JUCE-free; linked by each `<Name>Measure` and each test executable that uses it |
 | `MyzelStandalone` | `standalone/`: the Standalone app, linked into each `<Name>_Standalone` only |
 
 `cmake/MyzelPlugin.cmake` defines `myzel_add_plugin()`, which turns a `plugins/<name>/`
@@ -596,6 +596,24 @@ and any TSV columns of its own. The kit handles the gate names, `--tsv`, `--all-
 tables (a passing group collapses to its row closest to its bounds), the summary and the exit status.
 `testing/GateChecks.h` is its Catch side: `checkRows` fails each failing row (the first 40),
 and a held row ("group | item") warns instead, then warns again once it passes, so it leaves the list.
+
+`testing/Signals.h`, in the same target, holds the measures the plugins' tests and tools share.
+`clickCrestDb` is the click metric: the largest third difference over a window, in dB re the window's
+RMS, or re a reference RMS when one is given (a steady state's, for a window that fades to silence).
+It computes in double, clamps the window to the signal and floors the peak and the RMS at 10⁻³⁰, so
+silence reads 0 dB against its own RMS and about −590 dB against a reference, never −inf or NaN; it
+takes float or double samples. A window that holds no third difference reads +inf, so it fails every
+gate; a gate relative to a steady reading checks that the steady render sounds. `clickExcessDb` reads
+a switch against the steady renders either side of it: how far |Δ³| exceeds twice theirs within two
+samples, re the window's RMS (a clipper, whose steady output has corners). `compareGolden` is the
+golden check: it records a render (`goldenRecording` reads `<NAME>_UPDATE_GOLDEN=1`) or compares it
+with its file, raw little-endian float32. A missing file, or one of another length, fails. The caller
+gives the scale (the golden's energy, the energy the processing changed, or the worst sample) and the
+limit, so each plugin keeps its own; `checkGolden` in `GateChecks.h` is the same as a Catch check. The
+click metric: Agate, Basalt, Calcite, Cerulean, Galena (with `clickExcessDb`), Halite, Inkcap, Mulberry
+and Viridian. The golden check: Agate, Basalt, Cerulean, Galena, Halite, Inkcap (through its
+`Golden.h`, which lays a render out), Mulberry, Umber and Viridian.
+
 The kit's own tests are in Galena's suite (`plugins/galena/tests/GateKitTests.cpp`, `[gatekit]`).
 
 The root `CMakeLists.txt` builds with `-ffp-contract=off` on Clang and GCC: Apple's arm64 Clang

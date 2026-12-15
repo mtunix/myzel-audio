@@ -134,46 +134,6 @@ Response responseOf (const std::vector<double>& impulse, double rate, double del
     return r;
 }
 
-namespace
-{
-    std::vector<double> thirdDifference (const std::vector<float>& x, std::int64_t from, std::int64_t to)
-    {
-        std::vector<double> d ((size_t) std::max<std::int64_t> (to - from, 0), 0.0);
-        for (auto i = std::max<std::int64_t> (from, 3); i < to; ++i)
-            d[(size_t) (i - from)] = (double) x[(size_t) i] - 3.0 * x[(size_t) i - 1] + 3.0 * x[(size_t) i - 2] - (double) x[(size_t) i - 3];
-        return d;
-    }
-}
-
-double clickExcessDb (const std::vector<float>& y, const std::vector<float>& a, const std::vector<float>& b, std::int64_t from, std::int64_t to)
-{
-    constexpr int reach = 2;
-    constexpr double allowance = 2.0;
-    to = std::min<std::int64_t> ({ to, (std::int64_t) y.size(), (std::int64_t) a.size(), (std::int64_t) b.size() });
-    const auto dy = thirdDifference (y, from, to), da = thirdDifference (a, from, to), db = thirdDifference (b, from, to);
-    auto excess = 0.0;
-    const auto count = (std::int64_t) dy.size();
-    for (std::int64_t i = 0; i < count; ++i)
-    {
-        auto steady = 0.0;
-        for (auto j = std::max<std::int64_t> (0, i - reach); j <= std::min (count - 1, i + reach); ++j)
-            steady = std::max ({ steady, std::abs (da[(size_t) j]), std::abs (db[(size_t) j]) });
-        excess = std::max (excess, std::abs (dy[(size_t) i]) - allowance * steady);
-    }
-    const auto rms = rmsOf (y, (size_t) std::max<std::int64_t> (from, 0), (size_t) to);
-    return 20.0 * std::log10 (std::max (excess, 1.0e-30) / std::max (rms, 1.0e-30));
-}
-
-double clickCrestDb (const std::vector<float>& x, std::int64_t from, std::int64_t to)
-{
-    to = std::min<std::int64_t> (to, (std::int64_t) x.size());
-    auto peak = 0.0;
-    for (const auto d : thirdDifference (x, from, to))
-        peak = std::max (peak, std::abs (d));
-    const auto rms = rmsOf (x, (size_t) std::max<std::int64_t> (from, 0), (size_t) to);
-    return 20.0 * std::log10 (std::max (peak, 1.0e-30) / std::max (rms, 1.0e-30));
-}
-
 double overshootBoundDb (const std::vector<double>& h)
 {
     auto sum = 0.0, l1 = 0.0;
@@ -183,21 +143,6 @@ double overshootBoundDb (const std::vector<double>& h)
         l1 += std::abs (v);
     }
     return kit::db (l1 / sum - 1.0);
-}
-
-double goldenErrorDb (const std::vector<float>& out, const std::vector<float>& golden, const std::vector<float>& reference)
-{
-    if (out.size() != golden.size() || out.size() != reference.size())
-        return std::numeric_limits<double>::infinity();
-    double errorSq = 0.0, changedSq = 0.0;
-    for (size_t i = 0; i < out.size(); ++i)
-    {
-        const auto e = (double) out[i] - golden[i];
-        const auto changed = (double) reference[i] - golden[i];
-        errorSq += e * e;
-        changedSq += changed * changed;
-    }
-    return 10.0 * std::log10 ((errorSq + 1.0e-30) / std::max (changedSq, 1.0e-30));
 }
 
 double aliasingLimitDb (Mode mode, int factorIndex)

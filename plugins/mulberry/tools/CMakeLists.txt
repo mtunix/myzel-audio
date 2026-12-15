@@ -8,7 +8,8 @@ if(MULBERRY_MEASURE_SOURCES)
     target_include_directories(MulberryMeasure PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(MulberryMeasure PRIVATE
         juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags)
+        juce::juce_recommended_warning_flags
+        MyzelGates)
 endif()
 
 # UI snapshot: renders the editor to PNG files (headless-friendly, use with xvfb-run).

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <numbers>
@@ -126,17 +127,6 @@ namespace
         for (size_t i = from; i < to; ++i)
             sum += (double) x[i] * x[i];
         return 10.0 * std::log10 (std::max (sum / (double) (to - from), 1.0e-300));
-    }
-
-    /** Peak of the 3rd difference over RMS, in dB (the siblings' click detector). */
-    double clickCrestDb (const std::vector<float>& x, size_t start)
-    {
-        double peak = 0.0, sum = 0.0;
-        for (size_t i = std::max<size_t> (start, 3); i < x.size(); ++i)
-            peak = std::max (peak, (double) std::abs (x[i] - 3.0f * x[i - 1] + 3.0f * x[i - 2] - x[i - 3]));
-        for (size_t i = start; i < x.size(); ++i)
-            sum += (double) x[i] * x[i];
-        return 20.0 * std::log10 (peak / std::sqrt (sum / (double) (x.size() - start)));
     }
 
     bool same (const std::vector<float>& a, const std::vector<float>& b)
@@ -536,7 +526,7 @@ TEST_CASE ("Chain: a model change crossfades over 20 ms without a click", "[chai
             float* ptrs[] { l.data() + pos, r.data() + pos };
             chain.process (ptrs, 2, (int) std::min<size_t> (256, l.size() - pos), s);
         }
-        const auto crest = clickCrestDb (l, (size_t) (0.1 * fs));
+        const auto crest = viridian::gates::clickCrestDb (l, (std::int64_t) (0.1 * fs));
         INFO ("to model " << (int) to << ": " << crest << " dB");
         CHECK (crest <= -60.0);
     }
@@ -614,7 +604,7 @@ TEST_CASE ("Chain: switch changes (shape, filter in or out, card, EQ In, Stereo)
             float* ptrs[] { l.data() + pos, r.data() + pos };
             chain.process (ptrs, 2, (int) std::min<size_t> (256, l.size() - pos), s);
         }
-        const auto crest = std::max (clickCrestDb (l, (size_t) (0.1 * fs)), clickCrestDb (r, (size_t) (0.1 * fs)));
+        const auto crest = std::max (viridian::gates::clickCrestDb (l, (std::int64_t) (0.1 * fs)), viridian::gates::clickCrestDb (r, (std::int64_t) (0.1 * fs)));
         INFO ("change " << index++ << ": " << crest << " dB");
         CHECK (crest <= -60.0);
     }

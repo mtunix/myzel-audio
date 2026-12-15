@@ -7,10 +7,10 @@
 
 #include "support/ChainGates.h"
 
+#include "common/testing/GateChecks.h"
+
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstdlib>
-#include <fstream>
 #include <random>
 
 #ifndef VIRIDIAN_TEST_DATA_DIR
@@ -86,7 +86,7 @@ namespace
 
 TEST_CASE ("Golden: every built model on each card matches its recorded output", "[golden]")
 {
-    const auto update = std::getenv ("VIRIDIAN_UPDATE_GOLDEN") != nullptr;
+    const auto update = myzel::testing::gates::goldenRecording ("VIRIDIAN");
 
     for (const auto& model : modelInfos())
         for (const bool alt : { false, true })
@@ -108,34 +108,6 @@ TEST_CASE ("Golden: every built model on each card matches its recorded output",
             }
             REQUIRE (std::all_of (interleaved.begin(), interleaved.end(), [] (float v) { return std::isfinite (v); }));
 
-            const auto path = goldenPath (model.model, alt);
-            if (update)
-            {
-                std::ofstream file (path, std::ios::binary);
-                file.write (reinterpret_cast<const char*> (interleaved.data()), (std::streamsize) (interleaved.size() * sizeof (float)));
-                REQUIRE (file.good());
-                continue;
-            }
-
-            std::ifstream file (path, std::ios::binary);
-            if (! file)
-            {
-                WARN ("no golden file for " << model.key << (alt ? " (Alt)" : "") << ": record with VIRIDIAN_UPDATE_GOLDEN=1");
-                continue;
-            }
-            std::vector<float> golden (interleaved.size());
-            file.read (reinterpret_cast<char*> (golden.data()), (std::streamsize) (golden.size() * sizeof (float)));
-            REQUIRE ((size_t) file.gcount() == golden.size() * sizeof (float));
-
-            double errorSq = 0.0, signalSq = 0.0;
-            for (size_t i = 0; i < golden.size(); ++i)
-            {
-                const double e = (double) interleaved[i] - golden[i];
-                errorSq += e * e;
-                signalSq += (double) golden[i] * golden[i];
-            }
-            const auto errorDb = 10.0 * std::log10 ((errorSq + 1.0e-30) / (signalSq + 1.0e-30));
-            INFO ("difference " << errorDb << " dB relative to the reference");
-            CHECK (errorDb < -100.0);
+            myzel::testing::gates::checkGolden (interleaved, goldenPath (model.model, alt), -100.0, update);
         }
 }

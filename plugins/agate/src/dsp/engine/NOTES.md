@@ -37,7 +37,7 @@ marked where it matters:
 | Shortcircuit XT, `src/scxt-core/` at commit `9a98426` (2026-11-30), MIT outside `libs/` | `configuration.h` (`blockSize` 16), `voice/voice.h` (termination fade: 8 blocks at 48 kHz, scaled with the rate), `voice/voice.cpp` (output amplitude: velocity sensitivity as a linear mix, the termination step applied per block and interpolated, amplitude cubed, CLAP volume and pan note expressions applied directly), `engine/group_triggers.h` (key switch latch and momentary, round robin cycle, random and shuffle with per-kind sets, release triggers with a linear countdown, AND/OR/NOT conjunctions) | read, the files named; the voice manager lives in the `libs/sst` submodule, not cloned, **not read** |
 | CLAP 1.2.7, `include/clap/events.h` (from clap-juce-extensions in the CPM cache) | note on, off, choke and end semantics; note expressions are statements of value, with ranges: volume 0 < x ≤ 4 (plain = 20·log x), pan 0…1 (0.5 centre), tuning −120…+120 semitones, vibrato, expression, brightness, pressure 0…1 | read |
 | `common/dsp/Filters.h` (`TptSvf`, `prewarp`), `common/dsp/Blocks.h` (`Smoother`, `LinearRamp`, `Rng`), `common/dsp/Oversampler2x.h` (`Oversampler2x`, `LinearPhaseHalfBand`), `common/dsp/GrainVoice.h` | the shared blocks this engine builds on | read |
-| Halite's `tests/reduction/ChainRun.h` (`clickCrestDb`) and `ClickTests.cpp`; Basalt's `src/dsp/dynamics/NOTES.md` (*Clicks*), `tests/AllocationTests.cpp`, `tests/GoldenTests.cpp`; both `src/plugin/PluginProcessor.cpp` | the siblings' click metric (peak of the third difference over the RMS, gate −60 dB), allocation counting, goldens, the per-block settings snapshot | read |
+| The gate kit's `common/testing/Signals.h` (`clickCrestDb`, Halite's before #67); Halite's `ClickTests.cpp`; Basalt's `src/dsp/dynamics/NOTES.md` (*Clicks*), `tests/AllocationTests.cpp`, `tests/GoldenTests.cpp`; both `src/plugin/PluginProcessor.cpp` | the siblings' click metric (peak of the third difference over the RMS, gate −60 dB), allocation counting, goldens, the per-block settings snapshot | read |
 | A. Simper, *Linear Trap Integrated SVF* (Cytomic, 2013/2016) | the SVF's outputs and the bell mixing | via `Filters.h` and Halite's `src/dsp/detector/NOTES.md`; not re-read |
 | V. Zavalishin, *The Art of VA Filter Design* (rev. 2.1.0) | TPT one-poles and the ladder's zero-delay feedback | record only; the ladder equations below are derived here, checked against the analogue prototype numerically, not against the book |
 | J. Parker, V. Zavalishin, E. Le Bivic, *Reducing the Aliasing of Nonlinear Waveshaping Using Continuous-Time Convolution*, DAFx-16 | first-order antiderivative antialiasing (ADAA) | record only; the formula below is the standard first-order form, its effect measured here |
@@ -831,8 +831,8 @@ starts), host parameter changes (read per block) and underruns.
 
 ### The measurement
 
-The siblings' click metric (Halite `tests/reduction/ChainRun.h`, `clickCrestDb`, **source**), on a
-signal it can read:
+The tools lane's click metric (the gate kit's `clickCrestDb`, `common/testing/Signals.h`, **source**;
+Halite's before #67), on a signal it can read:
 
 - **Material:** a 10 s mono 48 kHz sample of a 220 Hz sine at amplitude 0.5 (−6 dBFS), root key 57
   (A3), played at its root, filters off. Its own third difference sits at −89.4 dB of its RMS
@@ -849,7 +849,9 @@ simulation): the third difference separates the cases by more (−87.7 vs −27.
 family's metric. At 1 kHz both metrics drown in the sine itself (−50.0 dB and −24.2 dB steady), so
 the material stays a low sine.
 
-Reference figures (measured, simulation, 220 Hz, the metric above):
+Reference figures (measured, simulation, 220 Hz, the metric above; the steady sine, the hard cut and
+the 2 and 6 ms raised-cosine fades are the kit's known answers, `[gatekit]` in
+`plugins/galena/tests/GateKitTests.cpp`):
 
 | Event shape | crest |
 |---|---|
@@ -1157,7 +1159,7 @@ is above 2 is void):
 | `stream` | 6 | `../stream/NOTES.md`, *Gate 6*, through the engine, paced in real time; a streaming chord replaced at one sample (offline gated, paced reported) |
 | `determinism` | 7 | the event script at every block size, all 18 channels; `golden` checks or (with `--update-golden`) re-records the tier goldens |
 | `perf` | 12 | per-voice cost rows at r 0.5, 1 (copy, reported), 1.02, 2, 4; 64 voices; 64 voices streaming files from disk (`.cache/agate/perf`), unpinned |
-| `selftest` | — | each measurement on a known answer (the crest of the reference shapes above, a known spur and gain, a seamless and two broken loops, the counters, a file's −0.0 through the engine) |
+| `selftest` | — | each measurement on a known answer (a known spur and gain, a seamless and two broken loops, the counters, a file's −0.0 through the engine; the click crest's are the gate kit's, `[gatekit]`) |
 
 The filter response table (*Filters*) stays in `AgateTests_voice` (its `[filters]` rows measure the
 voice's bank against the bilinear design and the analogue prototype); `AgateMeasure` has no

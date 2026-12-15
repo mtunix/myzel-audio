@@ -520,40 +520,24 @@ namespace
         return out;
     }
 
-    juce::File goldenFile (const Options& o, player::Tier tier) { return juce::File (kit::goldenDir (o)).getChildFile (juce::String (tierName (tier)) + ".f32"); }
+    std::string goldenPath (const Options& o, player::Tier tier)
+    {
+        return juce::File (kit::goldenDir (o)).getChildFile (juce::String (tierName (tier)) + ".f32").getFullPathName().toStdString();
+    }
 
     Row goldenRow (const Options& o, player::Tier tier, const Render& reference)
     {
+        using myzel::testing::gates::GoldenResult;
         const auto window = goldenWindow (reference);
-        const auto file = goldenFile (o, tier);
+        const auto path = goldenPath (o, tier);
         const auto group = std::string ("goldens");
-        const auto update = o.updateGolden || juce::SystemStats::getEnvironmentVariable ("AGATE_UPDATE_GOLDEN", {}).isNotEmpty();
-        if (update)
-        {
-            file.getParentDirectory().createDirectory();
-            file.deleteFile();
-            if (auto stream = file.createOutputStream(); stream != nullptr)
-                for (const auto v : window)
-                    stream->writeFloat (v);
-            return kit::reported (gate, group, kit::format ("%s: recorded", tierName (tier)), (double) window.size() / 2, "frames", file.getFullPathName().toStdString());
-        }
-
-        juce::MemoryBlock bytes;
-        if (! file.loadFileAsData (bytes) || bytes.getSize() != window.size() * sizeof (float))
-            return kit::gated (gate, group, kit::format ("%s: golden present", tierName (tier)), 0.0, 1.0, 1.0, 1.0, "",
-                               "missing or the wrong length: " + file.getFullPathName().toStdString() + " (record with --update-golden)");
-
-        juce::MemoryInputStream in (bytes, false);
-        double error = 0.0, energy = 0.0;
-        for (const auto v : window)
-        {
-            const auto g = (double) in.readFloat();
-            error += ((double) v - g) * ((double) v - g);
-            energy += g * g;
-        }
-        const auto db = error <= 0.0 ? -400.0 : 10.0 * std::log10 (error / std::max (energy, 1.0e-30));
-        return kit::gated (gate, group, kit::format ("%s: error against the golden", tierName (tier)), db, -100.0, -std::numeric_limits<double>::infinity(),
-                           -100.0, "dB", error <= 0.0 ? "identical" : "");
+        const auto r = myzel::testing::gates::compareGolden (window, path, -100.0, o.updateGolden || myzel::testing::gates::goldenRecording ("AGATE"));
+        if (r.status == GoldenResult::Status::recorded)
+            return kit::reported (gate, group, kit::format ("%s: recorded", tierName (tier)), (double) window.size() / 2, "frames", path);
+        if (r.status != GoldenResult::Status::compared)
+            return kit::gated (gate, group, kit::format ("%s: golden present", tierName (tier)), 0.0, 1.0, 1.0, 1.0, "", r.message + " (record with --update-golden)");
+        return kit::gated (gate, group, kit::format ("%s: error against the golden", tierName (tier)), r.measured, -100.0, -std::numeric_limits<double>::infinity(),
+                           -100.0, "dB", window == r.golden ? "identical" : "");
     }
 
     struct Plan

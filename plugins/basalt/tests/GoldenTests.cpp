@@ -11,13 +11,13 @@
 #include "dsp/chain/BasaltChain.h"
 #include "support/Corpus.h"
 
+#include "common/testing/GateChecks.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
-#include <fstream>
 #include <limits>
 
 using namespace basalt;
@@ -116,46 +116,17 @@ namespace
 
 TEST_CASE ("Golden: every model's render of the committed excerpts matches its recording", "[golden]")
 {
-    const auto update = std::getenv ("BASALT_UPDATE_GOLDEN") != nullptr;
+    using namespace myzel::testing::gates;
+    const auto record = goldenRecording ("BASALT");
 
     for (const auto& g : goldens())
     {
         INFO (g.name);
         const auto r = render (g);
-        const auto path = goldenPath (g);
-        if (update)
-        {
-            std::ofstream file (path, std::ios::binary);
-            file.write (reinterpret_cast<const char*> (r.out.data()), (std::streamsize) (r.out.size() * sizeof (float)));
-            continue;
-        }
-
-        // A missing file fails: a checkout without tests/golden must not pass with nothing compared.
-        std::ifstream file (path, std::ios::binary);
-        if (! file)
-        {
-            FAIL_CHECK ("no golden file for " << g.name << " (" << path << ")");
-            continue;
-        }
-        Samples golden (r.out.size());
-        file.read (reinterpret_cast<char*> (golden.data()), (std::streamsize) (golden.size() * sizeof (float)));
-        REQUIRE ((size_t) file.gcount() == golden.size() * sizeof (float));
-
         // The error against what the golden render changes (taken out, or for Upward added): the
         // change sits 10-30 dB under the music, and it is what a change of the sound moves. Float
         // noise between compilers reads under −100 dB; a real change of a model, above −60.
-        double errorSq = 0.0, changedSq = 0.0;
-        for (size_t i = 0; i < golden.size(); ++i)
-        {
-            const auto e = (double) r.out[i] - golden[i];
-            const auto changed = (double) r.alignedIn[i] - golden[i];
-            errorSq += e * e;
-            changedSq += changed * changed;
-        }
-        REQUIRE (changedSq > 0.0);
-        const auto errorDb = 10.0 * std::log10 ((errorSq + 1.0e-30) / changedSq);
-        INFO ("difference " << errorDb << " dB relative to what the golden render changes");
-        CHECK (errorDb < -60.0);
+        checkGolden (r.out, goldenPath (g), -60.0, record, GoldenScale::changedEnergy, r.alignedIn);
     }
 }
 

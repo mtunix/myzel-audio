@@ -242,7 +242,7 @@ TEST_CASE ("Room: no clicks from On/Off, type, Size, Duck, seed or Damage change
         m.seed = t < 4.4 ? 1u : 2u;
         m.damage = t < 5.0 ? 0.8f : 0.3f;
     });
-    const auto crest = std::max (analysis::clickCrestDb (out.left, (size_t) (0.1 * fs)), analysis::clickCrestDb (out.right, (size_t) (0.1 * fs)));
+    const auto crest = std::max (analysis::clickCrestDb (out.left, (std::int64_t) (0.1 * fs)), analysis::clickCrestDb (out.right, (std::int64_t) (0.1 * fs)));
     INFO ("crest " << crest << " dB");
     CHECK (crest <= -60.0);
 }
@@ -263,7 +263,7 @@ TEST_CASE ("Room: a step in Size does not click on the tank spaces", "[room]")
             {
                 s.size = (double) start / fs < 1.5 ? 0.5f : to;
             });
-            const auto crest = std::max (analysis::clickCrestDb (out.left, (size_t) (1.0 * fs)), analysis::clickCrestDb (out.right, (size_t) (1.0 * fs)));
+            const auto crest = std::max (analysis::clickCrestDb (out.left, (std::int64_t) (1.0 * fs)), analysis::clickCrestDb (out.right, (std::int64_t) (1.0 * fs)));
             INFO ((type == RoomType::room ? "Room" : "Hall") << ", Size 50 -> " << to * 100.0f << " %: crest " << crest << " dB");
             CHECK (crest <= -60.0);
         }

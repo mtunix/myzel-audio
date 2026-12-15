@@ -6,7 +6,7 @@ file(GLOB VIRIDIAN_MEASURE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}
 if(VIRIDIAN_MEASURE_SOURCES)
     add_executable(ViridianMeasure ${VIRIDIAN_MEASURE_SOURCES})
     target_include_directories(ViridianMeasure PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(ViridianMeasure PRIVATE ViridianDsp)
+    target_link_libraries(ViridianMeasure PRIVATE ViridianDsp MyzelGates)
     myzel_prebuilt_juce(ViridianMeasure dsp)
 endif()
 

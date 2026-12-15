@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/testing/Signals.h"
 #include "dsp/chain/EchoChain.h"
 
 #include <algorithm>
@@ -170,6 +171,12 @@ inline double rms (const std::vector<float>& x, size_t from = 0, size_t to = SIZ
     return to > from ? std::sqrt (sum / (double) (to - from)) : 0.0;
 }
 
+/** A relative click gate reads its steady render only when it sounds: the kit reads silence as 0 dB, which would open the gate. */
+inline bool sounds (const std::vector<float>& x, size_t from = 0, size_t to = SIZE_MAX)
+{
+    return rms (x, from, to) > 1.0e-6;
+}
+
 inline double peak (const std::vector<float>& x, size_t from = 0, size_t to = SIZE_MAX)
 {
     to = std::min (to, x.size());
@@ -221,21 +228,8 @@ inline double toneAmplitude (const std::vector<float>& x, size_t from, size_t n,
     return 2.0 * std::abs (acc) / std::max (windowSum, 1.0e-12);
 }
 
-/** Peak of the 3rd difference (a broadband discontinuity detector) after `start`. */
-inline double thirdDifferencePeak (const std::vector<float>& x, size_t start, size_t end = SIZE_MAX)
-{
-    end = std::min (end, x.size());
-    double p = 0.0;
-    for (size_t i = std::max<size_t> (start, 3); i < end; ++i)
-        p = std::max (p, std::abs ((double) x[i] - 3.0 * x[i - 1] + 3.0 * x[i - 2] - x[i - 3]));
-    return p;
-}
-
-/** 3rd-difference crest in dB: the click detector of the glide and automation gates. */
-inline double clickCrestDb (const std::vector<float>& x, size_t start, size_t end = SIZE_MAX)
-{
-    return toDb (thirdDifferencePeak (x, start, end) / std::max (rms (x, start, end), 1.0e-12));
-}
+/** The click detector of the glide and automation gates: the gate kit's 3rd-difference crest. */
+using myzel::testing::gates::clickCrestDb;
 
 //==============================================================================
 /**

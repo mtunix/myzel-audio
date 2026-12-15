@@ -198,7 +198,7 @@ TEST_CASE ("Warble: no clicks when it comes on, goes off, changes type, rate, sy
         });
 
     // From 0.1 s: the sine's own start, delayed by the head, is not the module's click.
-    const auto crest = analysis::clickCrestDb (out.left, (size_t) (0.1 * fs));
+    const auto crest = analysis::clickCrestDb (out.left, (std::int64_t) (0.1 * fs));
     size_t worst = (size_t) (0.1 * fs);
     for (size_t i = worst; i < out.left.size(); ++i)
         if (std::abs (out.left[i] - 3.0 * out.left[i - 1] + 3.0 * out.left[i - 2] - out.left[i - 3])

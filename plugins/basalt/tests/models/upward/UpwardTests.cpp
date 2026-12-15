@@ -4,6 +4,7 @@
 // idle, Link, the seed, block sizes, look-ahead and a sane key.
 
 #include "Reference.h"
+#include "common/testing/Signals.h"
 #include "dynamics/Harness.h"
 
 #include "dsp/dynamics/KeyPath.h"
@@ -648,21 +649,16 @@ namespace
     }
 
     /**
-        Halite's click measure (tests/support, clickCrestDb) on a 100 Hz probe through the gains:
-        the largest third difference over [from, to) against the RMS there, in dB. The probe's own
-        third difference sits near −122 dB, so what it reads is the gain's.
+        The gate kit's click measure on a 100 Hz probe through the gains: the largest third
+        difference over [from, to) against the RMS there, in dB. The probe's own third difference
+        sits near −122 dB, so what it reads is the gain's.
     */
     double probeClickDb (const Trace& reduction, size_t from, size_t to)
     {
         Signal x (reduction.size());
         for (size_t i = 0; i < x.size(); ++i)
             x[i] = (double) gainFor (reduction[i]) * 0.5 * std::sin (2.0 * std::numbers::pi * 100.0 * (double) i / rate);
-        auto peak = 0.0, sum = 0.0;
-        for (auto i = std::max<size_t> (from, 3); i < to; ++i)
-            peak = std::max (peak, std::abs (x[i] - 3.0 * x[i - 1] + 3.0 * x[i - 2] - x[i - 3]));
-        for (auto i = from; i < to; ++i)
-            sum += x[i] * x[i];
-        return 20.0 * std::log10 (std::max (peak, 1.0e-30) / std::sqrt (sum / (double) (to - from)));
+        return myzel::testing::gates::clickCrestDb (x, (std::int64_t) from, (std::int64_t) to);
     }
 }
 

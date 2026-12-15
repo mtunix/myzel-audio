@@ -64,8 +64,9 @@ TEST_CASE ("Clear: a runaway goes silent within 50 ms without a click, on every 
         CHECK (peak (out, clearAt + at (0.05), n) < fromDb (-120.0));
 
         // The family's click gate, against the runaway's own steady crest.
-        const auto jumpDb = clickCrestDb (out.left, at (9.0), clearAt + at (0.05));
-        const auto steadyDb = clickCrestDb (out.left, at (9.0), clearAt);
+        const auto jumpDb = clickCrestDb (out.left, (std::int64_t) at (9.0), (std::int64_t) (clearAt + at (0.05)));
+        REQUIRE (sounds (out.left, at (9.0), clearAt));
+        const auto steadyDb = clickCrestDb (out.left, (std::int64_t) at (9.0), (std::int64_t) clearAt);
         INFO ("3rd-difference crest " << jumpDb << " dB through Clear, " << steadyDb << " dB steady");
         CHECK (jumpDb <= std::max (-60.0, steadyDb + 3.0));
     }
@@ -88,8 +89,9 @@ TEST_CASE ("Clear: under a held tone the echoes fade out and back in without a c
         steadyChain.prepare (fs, 256);
         const auto steady = render (steadyChain, s, in, in.size());
 
-        const auto jumpDb = clickCrestDb (out.left, at (1.0));
-        const auto steadyDb = clickCrestDb (steady.left, at (1.0));
+        const auto jumpDb = clickCrestDb (out.left, (std::int64_t) at (1.0));
+        REQUIRE (sounds (steady.left, at (1.0)));
+        const auto steadyDb = clickCrestDb (steady.left, (std::int64_t) at (1.0));
         INFO ("3rd-difference crest " << jumpDb << " dB through Clear, " << steadyDb << " dB steady");
         CHECK (jumpDb <= std::max (-60.0, steadyDb + 3.0));
 

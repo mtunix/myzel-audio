@@ -103,14 +103,15 @@ namespace
             dsp::EchoChain chain;
             chain.prepare (fs, 256);
             const auto out = render (chain, *steady, in, in.size());
-            steadyDb = std::max (steadyDb, clickCrestDb (out.left, (size_t) (0.5 * fs)));
+            REQUIRE (sounds (out.left, (size_t) (0.5 * fs)));
+            steadyDb = std::max (steadyDb, clickCrestDb (out.left, (std::int64_t) (0.5 * fs)));
         }
         if (steadyOnly)
             return steadyDb;
         dsp::EchoChain chain;
         chain.prepare (fs, 256);
         const auto out = render (chain, [&] (size_t pos) { return pos >= change ? moved : s; }, in, in.size());
-        return clickCrestDb (out.left, (size_t) (0.5 * fs));
+        return clickCrestDb (out.left, (std::int64_t) (0.5 * fs));
     }
 }
 
@@ -513,13 +514,15 @@ TEST_CASE ("Delta: taps that move do not click (below a memory's shortest time, 
             dsp::EchoChain chain;
             chain.prepare (fs, 256);
             const auto out = render (chain, [&] (size_t pos) { return pos >= (size_t) (1.5 * fs) ? changed : s; }, in, in.size());
-            const auto crest = clickCrestDb (out.left, (size_t) (0.5 * fs));
+            const auto crest = clickCrestDb (out.left, (std::int64_t) (0.5 * fs));
             double steadyMemory = -300.0;
             for (const auto* settings : { &s, &changed })
             {
                 dsp::EchoChain c;
                 c.prepare (fs, 256);
-                steadyMemory = std::max (steadyMemory, clickCrestDb (render (c, *settings, in, in.size()).left, (size_t) (0.5 * fs)));
+                const auto still = render (c, *settings, in, in.size());
+                REQUIRE (sounds (still.left, (size_t) (0.5 * fs)));
+                steadyMemory = std::max (steadyMemory, clickCrestDb (still.left, (std::int64_t) (0.5 * fs)));
             }
             INFO (character::memoryBits (from) / 1024 << "k -> " << character::memoryBits (to) / 1024 << "k at " << ms << " ms: "
                                                 << crest << " dB, " << steadyMemory << " dB steady");

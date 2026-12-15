@@ -7,12 +7,13 @@
 
 #include "support/EchoAnalysis.h"
 
+#include "common/testing/GateChecks.h"
+
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstdlib>
-#include <fstream>
-
 using namespace mulberry;
+using myzel::testing::gates::checkGolden;
+using myzel::testing::gates::goldenRecording;
 
 namespace
 {
@@ -47,7 +48,7 @@ namespace
 
 TEST_CASE ("Golden: every machine in every mode matches its recorded response", "[golden]")
 {
-    const auto update = std::getenv ("MULBERRY_UPDATE_GOLDEN") != nullptr;
+    const auto record = goldenRecording ("MULBERRY");
     const auto fs = 48000.0;
     const auto n = (size_t) (0.5 * fs);
 
@@ -75,36 +76,8 @@ TEST_CASE ("Golden: every machine in every mode matches its recorded response", 
                 interleaved[2 * i + 1] = out.right[i];
             }
 
-            const auto path = goldenPath (machine.machine, static_cast<Mode> (mode));
-            if (update)
-            {
-                std::ofstream file (path, std::ios::binary);
-                file.write (reinterpret_cast<const char*> (interleaved.data()), (std::streamsize) (interleaved.size() * sizeof (float)));
-                continue;
-            }
-
-            std::ifstream file (path, std::ios::binary);
-            if (! file)
-            {
-                WARN ("no golden file for " << machine.key << " " << modeKeys[(size_t) mode] << ": record with MULBERRY_UPDATE_GOLDEN=1");
-                continue;
-            }
-
-            std::vector<float> golden (interleaved.size());
-            file.read (reinterpret_cast<char*> (golden.data()), (std::streamsize) (golden.size() * sizeof (float)));
-            REQUIRE ((size_t) file.gcount() == golden.size() * sizeof (float));
-
             // Error energy, not the worst sample: feedback loops amplify rounding differences
             // between compilers and libms. Any real change lands far above -60 dB.
-            double errorSq = 0.0, signalSq = 0.0;
-            for (size_t i = 0; i < golden.size(); ++i)
-            {
-                const double e = (double) interleaved[i] - golden[i];
-                errorSq += e * e;
-                signalSq += (double) golden[i] * golden[i];
-            }
-            const auto errorDb = 10.0 * std::log10 ((errorSq + 1.0e-30) / (signalSq + 1.0e-30));
-            INFO ("difference " << errorDb << " dB relative to the reference");
-            CHECK (errorDb < -60.0);
+            checkGolden (interleaved, goldenPath (machine.machine, static_cast<Mode> (mode)), -60.0, record);
         }
 }

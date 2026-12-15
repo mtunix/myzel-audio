@@ -9,6 +9,7 @@
 
 #include "common/dsp/FloatCompare.h"
 #include "common/testing/Allocations.h"
+#include "support/Golden.h"
 #include "support/ModuleHarness.h"
 #include "support/Spectrum.h"
 
@@ -16,8 +17,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
-#include <cstdlib>
-#include <fstream>
 #include <string>
 
 using namespace inkcap;
@@ -345,7 +344,11 @@ TEST_CASE ("Crush: no clicks from On/Off, type changes, Drive and Tone moves", "
         {
             auto steady = -300.0;
             for (const auto& [drive, tone] : c.visits)
-                steady = std::max (steady, analysis::clickCrestDb (run (full (type, drive, tone), in, fs, 0.6f, 480).left, 4800));
+            {
+                const auto still = run (full (type, drive, tone), in, fs, 0.6f, 480);
+                REQUIRE (analysis::sounds (still.left, 4800));
+                steady = std::max (steady, analysis::clickCrestDb (still.left, 4800));
+            }
             const auto gate = std::max (-60.0, steady + 1.0);
 
             const auto out = run (full (type, 0.5f), in, fs, 0.6f, 480, c.each);
@@ -446,39 +449,14 @@ TEST_CASE ("Crush: golden renders per type", "[crush][golden]")
     // only for an intended sound change: INKCAP_UPDATE_GOLDEN=1 InkcapTests_crush "[golden]".
     const auto fs = 48000.0;
     const auto in = analysis::programme (fs, 1.5, 11);
-    const auto update = std::getenv ("INKCAP_UPDATE_GOLDEN") != nullptr;
 
     for (int type = 0; type < 4; ++type)
     {
         // Chaos 0.5: the drive's wander (stream crushDrift) is part of the sound it locks.
         const auto out = run (full (type, 0.6f, -0.2f), in, fs, 0.8f, 256, [] (int64_t, CrushSettings&, Macros& m) { m.chaos = 0.5f; });
-        std::vector<float> interleaved (2 * out.size());
-        for (size_t i = 0; i < out.size(); ++i)
-        {
-            interleaved[2 * i] = out.left[i];
-            interleaved[2 * i + 1] = out.right[i];
-        }
-
-        const auto path = std::string (INKCAP_TEST_DATA_DIR) + "/modules/crush/golden/" + typeNames[(size_t) type] + ".f32";
-        if (update)
-        {
-            std::ofstream file (path, std::ios::binary);
-            file.write (reinterpret_cast<const char*> (interleaved.data()), (std::streamsize) (interleaved.size() * sizeof (float)));
-            continue;
-        }
-
-        std::ifstream file (path, std::ios::binary);
-        INFO (path);
-        REQUIRE (file.good());
-        std::vector<float> golden (interleaved.size());
-        file.read (reinterpret_cast<char*> (golden.data()), (std::streamsize) (golden.size() * sizeof (float)));
-        REQUIRE ((size_t) file.gcount() == golden.size() * sizeof (float));
-
         // Error energy against the recording: other compilers and libms round differently, any
         // change of the sound lands far above the threshold.
-        const auto error = analysis::nullDb (interleaved, golden);
-        INFO (typeNames[(size_t) type] << ": " << error << " dB from the golden render");
-        CHECK (error < -90.0);
+        checkGolden (std::string ("modules/crush/golden/") + typeNames[(size_t) type] + ".f32", out, -90.0);
     }
 }
 

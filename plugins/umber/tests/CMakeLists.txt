@@ -8,7 +8,7 @@ file(GLOB UMBER_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
 
 add_executable(UmberTests ${UMBER_TEST_SOURCES})
 target_include_directories(UmberTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(UmberTests PRIVATE UmberShared Catch2::Catch2WithMain)
+target_link_libraries(UmberTests PRIVATE UmberShared MyzelGates Catch2::Catch2WithMain)
 myzel_prebuilt_juce(UmberTests test)
 target_compile_definitions(UmberTests PRIVATE
     UMBER_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

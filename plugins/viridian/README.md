@@ -101,6 +101,9 @@ xvfb-run -a tools/pluginval.sh viridian build                    # pluginval, st
 VIRIDIAN_UPDATE_GOLDEN=1 build/plugins/viridian/tests/ViridianTests "[golden]"   # re-record after an intended sound change
 ```
 
+The golden test and the click gates use the gate kit (`common/testing/Signals.h`): a missing
+golden file, or one of another length, fails.
+
 `compare.py` renders the Console's grid of settings (650 over both cards: every knob over its
 travel, both shapes, the filters from Off, interacting bands, flat and random settings) through
 the real chain at 44.1, 48, 96 and 192 kHz, runs ngspice AC on the card netlists for the pots

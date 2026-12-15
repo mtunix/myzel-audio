@@ -8,7 +8,7 @@ file(GLOB VIRIDIAN_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.
 
 add_executable(ViridianTests ${VIRIDIAN_TEST_SOURCES})
 target_include_directories(ViridianTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ViridianTests PRIVATE ViridianShared MyzelAllocations Catch2::Catch2WithMain)
+target_link_libraries(ViridianTests PRIVATE ViridianShared MyzelAllocations MyzelGates Catch2::Catch2WithMain)
 myzel_prebuilt_juce(ViridianTests test)
 target_compile_definitions(ViridianTests PRIVATE
     VIRIDIAN_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -33,6 +33,7 @@ foreach(model passive inductor proportional console mastering)
     target_link_libraries(${target} PRIVATE
         ViridianJuceConfig
         juce::juce_dsp
+        MyzelGates
         Catch2::Catch2WithMain)
     myzel_prebuilt_juce(${target} dsp)
     catch_discover_tests(${target} TEST_PREFIX "${model}: ")
@@ -47,6 +48,7 @@ target_include_directories(ViridianTests_network PRIVATE ${PROJECT_SOURCE_DIR}/s
 target_link_libraries(ViridianTests_network PRIVATE
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags
+    MyzelGates
     Catch2::Catch2WithMain)
 catch_discover_tests(ViridianTests_network TEST_PREFIX "network: ")
 

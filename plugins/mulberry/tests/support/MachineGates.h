@@ -4,6 +4,7 @@
 #include "support/EchoAnalysis.h"
 
 #include <chrono>
+#include <limits>
 #include <map>
 #include <string>
 #include <tuple>
@@ -320,8 +321,12 @@ inline double flutterPercent (Machine m, double fs, float wobble, float paramA =
 struct GlideResult
 {
     double jumpDb = 0.0, steadyDb = -300.0;
+    bool steadySounds = true;
 
-    double excessDb() const noexcept { return jumpDb - std::max (-60.0, steadyDb + 3.0); }
+    double excessDb() const noexcept
+    {
+        return steadySounds ? jumpDb - std::max (-60.0, steadyDb + 3.0) : std::numeric_limits<double>::infinity();
+    }
 };
 
 inline GlideResult glide (Machine m, double fs, float paramA = 0.5f, float paramB = 0.5f, float feedback = 0.0f)
@@ -340,14 +345,15 @@ inline GlideResult glide (Machine m, double fs, float paramA = 0.5f, float param
         dsp::EchoChain chain;
         chain.prepare (fs, 256);
         const auto out = render (chain, [&] (size_t pos) { return pos >= change ? moved : s; }, in, in.size());
-        r.jumpDb = clickCrestDb (out.left, (size_t) fs);
+        r.jumpDb = clickCrestDb (out.left, (std::int64_t) fs);
     }
     for (const auto* steady : { &s, &moved })
     {
         dsp::EchoChain chain;
         chain.prepare (fs, 256);
         const auto out = render (chain, *steady, in, in.size());
-        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (size_t) fs));
+        r.steadySounds = r.steadySounds && sounds (out.left, (size_t) fs);
+        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (std::int64_t) fs));
     }
     return r;
 }
@@ -380,14 +386,15 @@ inline GlideResult driveJump (Machine m, double fs, float paramA = 0.5f, float p
         dsp::EchoChain chain;
         chain.prepare (fs, 256);
         const auto out = render (chain, [&] (size_t pos) { return pos >= change ? hot : s; }, in, in.size());
-        r.jumpDb = clickCrestDb (out.left, (size_t) fs);
+        r.jumpDb = clickCrestDb (out.left, (std::int64_t) fs);
     }
     for (const auto* steady : { &s, &hot })
     {
         dsp::EchoChain chain;
         chain.prepare (fs, 256);
         const auto out = render (chain, *steady, in, in.size());
-        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (size_t) fs));
+        r.steadySounds = r.steadySounds && sounds (out.left, (size_t) fs);
+        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (std::int64_t) fs));
     }
     {
         const auto circuit = dsp::drive::circuitFor (m);
@@ -406,7 +413,8 @@ inline GlideResult driveJump (Machine m, double fs, float paramA = 0.5f, float p
         dsp::EchoChain chain;
         chain.prepare (fs, 256);
         const auto out = render (chain, s, ramped, ramped.size());
-        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (size_t) fs));
+        r.steadySounds = r.steadySounds && sounds (out.left, (size_t) fs);
+        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (std::int64_t) fs));
     }
     return r;
 }
@@ -455,7 +463,7 @@ inline GlideResult circuitSwitch (Machine m, double fs, float knob, float paramA
             at.driveCircuit = (int) circuitAt (pos);
             return at;
         }, in, in.size(), block);
-        r.jumpDb = clickCrestDb (out.left, (size_t) fs);
+        r.jumpDb = clickCrestDb (out.left, (std::int64_t) fs);
     }
     for (const auto c : order)
     {
@@ -464,7 +472,8 @@ inline GlideResult circuitSwitch (Machine m, double fs, float knob, float paramA
         auto steady = s;
         steady.driveCircuit = (int) c;
         const auto out = render (chain, steady, in, in.size(), block);
-        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (size_t) fs));
+        r.steadySounds = r.steadySounds && sounds (out.left, (size_t) fs);
+        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (std::int64_t) fs));
     }
     if (levelDb <= -60.0)
     {
@@ -492,7 +501,8 @@ inline GlideResult circuitSwitch (Machine m, double fs, float knob, float paramA
         auto dry = s;
         dry.drive = 0.0f;
         const auto out = render (chain, dry, ramped, ramped.size(), block);
-        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (size_t) fs));
+        r.steadySounds = r.steadySounds && sounds (out.left, (size_t) fs);
+        r.steadyDb = std::max (r.steadyDb, clickCrestDb (out.left, (std::int64_t) fs));
     }
     return r;
 }
@@ -696,8 +706,12 @@ struct HoldResult
     double worstBandDriftDb = 0.0;
     double seamCrestDb = 0.0;
     double steadyCrestDb = -300.0;      // the same tone through the machine without Hold
+    bool steadySounds = true;
 
-    double seamExcessDb() const noexcept { return seamCrestDb - std::max (-60.0, steadyCrestDb + 3.0); }
+    double seamExcessDb() const noexcept
+    {
+        return steadySounds ? seamCrestDb - std::max (-60.0, steadyCrestDb + 3.0) : std::numeric_limits<double>::infinity();
+    }
 };
 
 inline HoldResult holdDrift (Machine m, double fs, double seconds, float paramA = 0.5f, float paramB = 0.5f)
@@ -751,7 +765,7 @@ inline HoldResult holdDrift (Machine m, double fs, double seconds, float paramA 
             tone.left[i] = tone.right[i] = (float) (0.25 * env * std::sin (2.0 * std::numbers::pi * 220.0 * (double) i / fs));
         }
         const auto looped = render (c2, [&] (size_t pos) { return pos >= holdAt ? held : s; }, tone, n);
-        r.seamCrestDb = clickCrestDb (looped.left, early, n);
+        r.seamCrestDb = clickCrestDb (looped.left, (std::int64_t) early, (std::int64_t) n);
 
         // The machine's own floor on the same tone (a clocked device's images, a converter's grain).
         dsp::EchoChain c3;
@@ -760,7 +774,8 @@ inline HoldResult holdDrift (Machine m, double fs, double seconds, float paramA 
         for (size_t i = (size_t) (1.0 * fs); i < n; ++i)
             still.left[i] = still.right[i] = (float) (0.25 * std::sin (2.0 * std::numbers::pi * 220.0 * (double) i / fs));
         const auto steady = render (c3, s, still, n);
-        r.steadyCrestDb = clickCrestDb (steady.left, early, n);
+        r.steadySounds = sounds (steady.left, early, n);
+        r.steadyCrestDb = clickCrestDb (steady.left, (std::int64_t) early, (std::int64_t) n);
     }
     return r;
 }

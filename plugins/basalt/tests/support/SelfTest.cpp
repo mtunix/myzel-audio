@@ -1,7 +1,8 @@
 // The measurements checked against known answers: a branching one-pole (the ballistics method
 // and the trace's alignment), BasaltMeasure's transcription of the NOTES (the static and
 // ballistics gates on a correct engine, h(ρ) and the crest detector against M0's tables), and
-// synthetic signals (the click measure, the identity comparison, the pink noise).
+// synthetic signals (the identity comparison, the pink noise; the click measure's are the gate
+// kit's, [gatekit]).
 
 #include "support/GateKit.h"
 
@@ -121,33 +122,6 @@ namespace
             rows.push_back (gated ("selftest", "C2 of the crest transcription against clean/NOTES.md", c.name, percentile (c2, 50.0), c.expected,
                                    c.expected - c.tolerance, c.expected + c.tolerance, ""));
         }
-        return rows;
-    }
-
-    std::vector<Row> clickRows (double rate)
-    {
-        std::vector<Row> rows;
-        const auto n = samplesFor (1.0, rate);
-        const auto plain = sine (330.0, n, rate, 0.25);
-        const auto own = 20.0 * std::log10 (std::pow (2.0 * std::sin (std::numbers::pi * 330.0 / rate), 3.0) * std::sqrt (2.0));
-        rows.push_back (gated ("selftest", "the click measure", "a steady 330 Hz sine reads its own 3rd difference", clickCrestDb (plain, 0, n), own,
-                               own - 0.1, own + 0.1, "dB"));
-
-        auto stepped = plain;
-        for (int i = n / 2; i < n; ++i)
-            stepped[(size_t) i] = (float) (stepped[(size_t) i] * gainOf (-0.5));
-        rows.push_back (gated ("selftest", "the click measure", "a 0.5 dB gain step reads above -60 dB", clickCrestDb (stepped, 0, n), -60.0, -60.0,
-                               std::numeric_limits<double>::infinity(), "dB"));
-
-        auto faded = plain;
-        const auto length = samplesFor (0.02, rate);
-        for (int i = n / 2; i < n; ++i)
-        {
-            const auto u = std::min (1.0, (double) (i - n / 2) / length);
-            faded[(size_t) i] = (float) (faded[(size_t) i] * gainOf (-20.0 * 0.5 * (1.0 - std::cos (std::numbers::pi * u))));
-        }
-        rows.push_back (gated ("selftest", "the click measure", "a 20 dB raised-cosine fade over 20 ms reads at or under -60 dB", clickCrestDb (faded, 0, n),
-                               -60.0, -std::numeric_limits<double>::infinity(), -60.0, "dB"));
         return rows;
     }
 
@@ -316,7 +290,6 @@ std::vector<Row> selfTest (const Options& o)
         [&o] { return onePoleRows (o); },
         [] { return releaseTableRows(); },
         [&o] { return crestRows (o.rate); },
-        [&o] { return clickRows (o.rate); },
         [&o] { return distortionRows (o.rate); },
         [] { return identityRows(); },
         [&o] { return pinkRows (o.rate); },

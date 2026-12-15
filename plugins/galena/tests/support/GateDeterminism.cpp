@@ -13,10 +13,12 @@
 #include <juce_core/juce_core.h>
 
 #include <cstring>
-#include <fstream>
 
 namespace galena::measure
 {
+
+using myzel::testing::gates::GoldenResult;
+using myzel::testing::gates::GoldenScale;
 
 namespace
 {
@@ -97,32 +99,28 @@ std::vector<Row> determinism (const Options& o)
             for (size_t i = 0; i < length; ++i)
                 reference[i] = r.in[0][start - (size_t) r.latency + i] * r.gain;
 
+            // A missing file fails: a checkout without tests/golden must not pass with nothing compared.
             const auto path = pathOf (o, g);
-            if (o.updateGolden)
+            const auto result = myzel::testing::gates::compareGolden (out, path, -60.0, o.updateGolden, GoldenScale::changedEnergy, reference);
+            if (result.status == GoldenResult::Status::recorded)
             {
-                std::ofstream file (path, std::ios::binary);
-                file.write (reinterpret_cast<const char*> (out.data()), (std::streamsize) (out.size() * sizeof (float)));
                 rows.push_back (kit::reported ("determinism", group, std::string (g.name) + ": re-recorded", kit::db (rmsOf (out)),
                                                std::numeric_limits<double>::quiet_NaN(), "dBFS RMS", path));
             }
-            else
+            else if (result.status == GoldenResult::Status::compared)
             {
-                // A missing file fails: a checkout without tests/golden must not pass with nothing compared.
-                std::ifstream file (path, std::ios::binary);
-                Samples golden (length);
-                if (file)
-                    file.read (reinterpret_cast<char*> (golden.data()), (std::streamsize) (golden.size() * sizeof (float)));
-                const auto complete = file && (size_t) file.gcount() == golden.size() * sizeof (float);
-                const auto errorDb = complete ? goldenErrorDb (out, golden, reference) : std::numeric_limits<double>::infinity();
                 double changedSq = 0.0, inSq = 0.0;
                 for (size_t i = 0; i < length; ++i)
                 {
-                    changedSq += std::pow ((double) reference[i] - golden[i], 2.0);
+                    changedSq += std::pow ((double) reference[i] - result.golden[i], 2.0);
                     inSq += (double) reference[i] * reference[i];
                 }
-                rows.push_back (kit::atMost ("determinism", group, g.name, errorDb, -60.0, "dB re the change",
-                                             complete ? kit::format ("the render changes the input by %.1f dB under it", 10.0 * std::log10 ((inSq + 1.0e-30) / (changedSq + 1.0e-30)))
-                                                      : "no golden file at " + path));
+                rows.push_back (kit::atMost ("determinism", group, g.name, result.measured, -60.0, "dB re the change",
+                                             kit::format ("the render changes the input by %.1f dB under it", 10.0 * std::log10 ((inSq + 1.0e-30) / (changedSq + 1.0e-30)))));
+            }
+            else
+            {
+                rows.push_back (kit::atMost ("determinism", group, g.name, result.measured, -60.0, "dB re the change", result.message));
             }
 
             // Bit-identical at any host block size.

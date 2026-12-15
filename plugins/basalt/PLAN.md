@@ -469,8 +469,9 @@ latency is not.
   to `common/dsp/` when Viridian's channel strip or Fluorite needs it (Viridian PLAN, *Open for a
   channel strip*).
 - **From Halite:** `DisplayFeed`'s pattern (FIFOs from the audio thread to the display), the Learn
-  capture's design and the measure tool's structure, copied and adapted. Halite's sources are not
-  edited, apart from the M4a move.
+  capture's design and the measure tool's structure, copied and adapted. Halite's sources were not
+  edited, apart from the M4a move, until it shipped; the rule ended with #67 (the click metric and
+  the golden check moved into the gate kit, `common/testing/Signals.h`).
 
 ## Performance budget
 

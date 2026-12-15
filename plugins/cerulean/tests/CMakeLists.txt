@@ -8,7 +8,7 @@ file(GLOB CERULEAN_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.
 
 add_executable(CeruleanTests ${CERULEAN_TEST_SOURCES})
 target_include_directories(CeruleanTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(CeruleanTests PRIVATE CeruleanShared Catch2::Catch2WithMain)
+target_link_libraries(CeruleanTests PRIVATE CeruleanShared MyzelGates Catch2::Catch2WithMain)
 myzel_prebuilt_juce(CeruleanTests test)
 target_compile_definitions(CeruleanTests PRIVATE
     CERULEAN_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -39,6 +39,7 @@ foreach(algorithm room hall plate spring nimbus halo rise billow choir echo)
     target_link_libraries(${target} PRIVATE
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags
+        MyzelGates
         Catch2::Catch2WithMain)
     catch_discover_tests(${target} TEST_PREFIX "${algorithm}: ")
 endforeach()

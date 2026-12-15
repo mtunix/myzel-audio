@@ -2,9 +2,12 @@
 
 #include "dsp/common/MatchedSection.h"
 
+#include "common/testing/Signals.h"
+
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <cstdint>
 #include <numbers>
 #include <string>
 #include <vector>
@@ -144,16 +147,6 @@ inline std::complex<double> dft (const std::vector<double>& x, double hz, double
     return acc;
 }
 
-/** Peak of the 3rd difference over RMS, in dB (the siblings' click detector). */
-inline double clickCrestDb (const std::vector<double>& x, size_t start)
-{
-    double peak = 0.0, sum = 0.0;
-    for (size_t i = std::max<size_t> (start, 3); i < x.size(); ++i)
-        peak = std::max (peak, std::abs (x[i] - 3.0 * x[i - 1] + 3.0 * x[i - 2] - x[i - 3]));
-    for (size_t i = start; i < x.size(); ++i)
-        sum += x[i] * x[i];
-    const auto rms = std::sqrt (sum / (double) std::max<size_t> (x.size() - start, 1));
-    return toDb (peak / std::max (rms, 1.0e-300));
-}
+using myzel::testing::gates::clickCrestDb;
 
 } // namespace viridian::testing

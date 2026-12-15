@@ -13,14 +13,15 @@
 #include "ChainRun.h"
 #include "support/Corpus.h"
 
+#include "common/testing/GateChecks.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdio>
-#include <cstdlib>
-#include <fstream>
 
 using namespace halite;
 using namespace halite::testing;
+using namespace myzel::testing::gates;
 
 namespace
 {
@@ -125,7 +126,7 @@ namespace
 
 TEST_CASE ("Golden: every shape, detection and band matches its recorded render of the committed excerpts", "[golden]")
 {
-    const auto update = std::getenv ("HALITE_UPDATE_GOLDEN") != nullptr;
+    const auto record = goldenRecording ("HALITE");
     const auto in = committedInput();
 
     for (const auto& g : goldens())
@@ -133,40 +134,9 @@ TEST_CASE ("Golden: every shape, detection and band matches its recorded render 
         INFO (g.name());
         const auto r = render (g, in);
 
-        const auto path = goldenPath (g);
-        if (update)
-        {
-            std::ofstream file (path, std::ios::binary);
-            file.write (reinterpret_cast<const char*> (r.out.data()), (std::streamsize) (r.out.size() * sizeof (float)));
-            continue;
-        }
-
-        // A missing file fails: a checkout without tests/golden must not pass with nothing compared.
-        std::ifstream file (path, std::ios::binary);
-        if (! file)
-        {
-            FAIL_CHECK ("no golden file for " << g.name() << " (" << path << ")");
-            continue;
-        }
-
-        Samples golden (r.out.size());
-        file.read (reinterpret_cast<char*> (golden.data()), (std::streamsize) (golden.size() * sizeof (float)));
-        REQUIRE ((size_t) file.gcount() == golden.size() * sizeof (float));
-
         // The error against what the golden render removes, not against the output: the removed
         // part is 20–40 dB under the voice, and it is what a change of the sound changes.
-        double errorSq = 0.0, removedSq = 0.0;
-        for (size_t i = 0; i < golden.size(); ++i)
-        {
-            const auto e = (double) r.out[i] - golden[i];
-            const auto removed = (double) r.alignedIn[i] - golden[i];
-            errorSq += e * e;
-            removedSq += removed * removed;
-        }
-        REQUIRE (removedSq > 0.0);
-        const auto errorDb = 10.0 * std::log10 ((errorSq + 1.0e-30) / removedSq);
-        INFO ("difference " << errorDb << " dB relative to what the golden render removes");
-        CHECK (errorDb < -60.0);
+        checkGolden (r.out, goldenPath (g), -60.0, record, GoldenScale::changedEnergy, r.alignedIn);
     }
 }
 

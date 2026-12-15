@@ -57,7 +57,8 @@ How it's built, building, testing and references. Setup for the whole repository
   (K-weighted loudness, ITU-R BS.1770) over drive, Bias and Emphasis and generates the
   compensation tables (drive −6 … +68 dB, up to the M/S side path's top): loudness stays within
   ±0.7 dB from Drive 0 to Drive 10 + Slam, at any Bias, Emphasis and Side Drive setting.
-- **Golden-file regression tests** for every model, so refactors can't change the sound silently.
+- **Golden-file regression tests** for every model, so refactors can't change the sound silently;
+  a missing golden file, or one of another length, fails.
 
 ### Building (Linux)
 

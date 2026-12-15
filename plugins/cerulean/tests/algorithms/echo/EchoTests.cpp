@@ -229,10 +229,10 @@ TEST_CASE ("Echo: an echo time change glides like tape, without clicks", "[echo]
         return pos >= change ? moved : p;
     });
 
-    const auto start = (size_t) fs;
+    const auto start = (std::int64_t) fs;
     const auto crest = [&] (const analysis::Stereo& s)
     {
-        return analysis::toDb (gates::thirdDifferencePeak (s.left, start) / analysis::rms (s.left, start));
+        return gates::clickCrestDb (s.left, start);
     };
     INFO ("3rd-difference crest: static " << crest (still) << " dB, with the jump " << crest (moving) << " dB");
     CHECK (crest (moving) < -50.0);

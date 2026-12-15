@@ -235,7 +235,7 @@ TEST_CASE ("Chain: block sizes and settings changes never click or differ", "[ch
         return t;
     };
     const auto out = render (c, changes, steady, steady.size());
-    const auto crest = clickCrestDb (out.left, (size_t) fs);
+    const auto crest = clickCrestDb (out.left, (std::int64_t) fs);
     INFO ("3rd-difference crest under changes: " << crest << " dB");
     CHECK (crest < -50.0);
 }

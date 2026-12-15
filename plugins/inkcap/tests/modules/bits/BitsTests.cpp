@@ -11,6 +11,7 @@
 
 #include "common/dsp/FloatCompare.h"
 #include "common/testing/Allocations.h"
+#include "support/Golden.h"
 #include "support/ModuleHarness.h"
 #include "support/Spectrum.h"
 
@@ -18,8 +19,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
-#include <cstdlib>
-#include <fstream>
 #include <string>
 
 using namespace inkcap;
@@ -407,39 +406,14 @@ TEST_CASE ("Bits: golden renders per type", "[bits][golden]")
     // intended sound change: INKCAP_UPDATE_GOLDEN=1 InkcapTests_bits "[golden]".
     const auto fs = 48000.0;
     const auto in = analysis::programme (fs, 1.5, 11);
-    const auto update = std::getenv ("INKCAP_UPDATE_GOLDEN") != nullptr;
 
     for (int type = 0; type < 3; ++type)
     {
         // Chaos 0.4 widens the jitter: part of the sound it locks.
         const auto out = run (full (type, 0.4f, 0.4f, 0.5f), in, fs, 0.8f, 256, {}, [] (int64_t, BitsSettings&, Macros& m) { m.chaos = 0.4f; });
-        std::vector<float> interleaved (2 * out.size());
-        for (size_t i = 0; i < out.size(); ++i)
-        {
-            interleaved[2 * i] = out.left[i];
-            interleaved[2 * i + 1] = out.right[i];
-        }
-
-        const auto path = std::string (INKCAP_TEST_DATA_DIR) + "/modules/bits/golden/" + typeNames[(size_t) type] + ".f32";
-        if (update)
-        {
-            std::ofstream file (path, std::ios::binary);
-            file.write (reinterpret_cast<const char*> (interleaved.data()), (std::streamsize) (interleaved.size() * sizeof (float)));
-            continue;
-        }
-
-        std::ifstream file (path, std::ios::binary);
-        INFO (path);
-        REQUIRE (file.good());
-        std::vector<float> golden (interleaved.size());
-        file.read (reinterpret_cast<char*> (golden.data()), (std::streamsize) (golden.size() * sizeof (float)));
-        REQUIRE ((size_t) file.gcount() == golden.size() * sizeof (float));
-
         // Error energy: a quantiser turns a last-bit difference of another libm into a whole step
         // now and then; any change of the sound lands far above the threshold.
-        const auto error = analysis::nullDb (interleaved, golden);
-        INFO (typeNames[(size_t) type] << ": " << error << " dB from the golden render");
-        CHECK (error < -60.0);
+        checkGolden (std::string ("modules/bits/golden/") + typeNames[(size_t) type] + ".f32", out, -60.0);
     }
 }
 

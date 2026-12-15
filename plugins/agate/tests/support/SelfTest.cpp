@@ -1,6 +1,6 @@
-// The measurements on known answers: the click crest on the engine NOTES' reference shapes, the
-// spur and gain measures on synthetic sines, the seam metrics on a seamless and a broken loop, the
-// allocation and cycle counters. A gate is only as good as its measure.
+// The measurements on known answers: the spur and gain measures on synthetic sines, the seam metrics
+// on a seamless and a broken loop, the allocation and cycle counters (the click crest's are the gate
+// kit's, [gatekit]). A gate is only as good as its measure.
 
 #include "common/testing/Allocations.h"
 #include "support/EngineRig.h"
@@ -26,39 +26,6 @@ namespace
     Row near (const std::string& group, const std::string& item, double measured, double expected, double tolerance, const std::string& unit, const std::string& note = {})
     {
         return kit::gated (gate, group, item, measured, expected, expected - tolerance, expected + tolerance, unit, note);
-    }
-
-    std::vector<Row> clickRows()
-    {
-        std::vector<Row> rows;
-        const auto rate = 48000.0, rms = 0.5 / std::sqrt (2.0);
-        const auto n = (std::int64_t) (0.5 * rate);
-        const auto group = std::string ("click crest (engine NOTES, reference figures)");
-
-        // The phase puts a rising zero crossing exactly on sample `zero`.
-        const std::int64_t zero = 10000;
-        const auto steady = sine (220.0, rate, n, 0.5, -2.0 * std::numbers::pi * 220.0 * (double) zero / rate);
-        rows.push_back (near (group, "steady 220 Hz sine, 48 kHz", clickCrestDb (steady, 0, n, rms), -89.4, 0.3, "dB"));
-
-        // A hard cut at that zero crossing: the slope's step, 0.5·ω against the RMS.
-        auto cut = steady;
-        std::fill (cut.begin() + zero, cut.end(), 0.0f);
-        rows.push_back (near (group, "hard cut at a zero crossing", clickCrestDb (cut, zero - 240, zero + 2400, rms), -27.8, 0.3, "dB"));
-
-        // Raised-cosine fades from that zero crossing.
-        for (const auto& [ms, expected] : { std::pair { 2.0, -74.5 }, std::pair { 6.0, -87.7 } })
-        {
-            auto faded = steady;
-            const auto len = (std::int64_t) (ms * 0.001 * rate);
-            for (std::int64_t i = zero; i < n; ++i)
-            {
-                const auto t = (double) (i - zero) / (double) len;
-                faded[(size_t) i] *= t >= 1.0 ? 0.0f : (float) (0.5 + 0.5 * std::cos (std::numbers::pi * t));
-            }
-            rows.push_back (near (group, kit::format ("raised-cosine fade %.0f ms from a zero crossing", ms), clickCrestDb (faded, zero - 240, zero + len + 2400, rms),
-                                  expected, 0.3, "dB"));
-        }
-        return rows;
     }
 
     std::vector<Row> spectrumRows()
@@ -169,7 +136,7 @@ namespace
 std::vector<Row> selfTest (const Options&)
 {
     std::vector<Row> rows;
-    for (auto part : { clickRows(), spectrumRows(), seamRows(), counterRows(), signRows() })
+    for (auto part : { spectrumRows(), seamRows(), counterRows(), signRows() })
         rows.insert (rows.end(), part.begin(), part.end());
     return rows;
 }

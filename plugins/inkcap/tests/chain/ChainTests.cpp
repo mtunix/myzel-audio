@@ -278,7 +278,7 @@ TEST_CASE ("Chain: no clicks from Bypass, Mix, Output or the module keys (3rd-di
         c.warble.on = ! (t > 2.5 && t < 3.0);
         c.damage = t < 3.3 ? 0.7f : 0.0f;
     });
-    const auto crest = analysis::clickCrestDb (out.left, (size_t) (0.1 * fs));
+    const auto crest = analysis::clickCrestDb (out.left, (std::int64_t) (0.1 * fs));
     INFO ("crest " << crest << " dB");
     CHECK (crest <= -60.0);
 }

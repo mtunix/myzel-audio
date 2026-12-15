@@ -1,4 +1,4 @@
-// The measurement primitives of Measure.h: the click crest, Gate 2's spur and Gate 3's gain (the
+// The measurement primitives of Measure.h: Gate 2's spur and Gate 3's gain (the
 // player's measures, src/dsp/player/NOTES.md, Gates), and the analysis seam metrics (the M0
 // prototype's seam_metrics, src/dsp/analysis/NOTES.md, Auto-loop).
 
@@ -79,20 +79,6 @@ namespace
         return window;
     }
 } // namespace
-
-double clickCrestDb (const std::vector<float>& x, std::int64_t from, std::int64_t to, double rms)
-{
-    from = std::max<std::int64_t> (from, 3);
-    to = std::min<std::int64_t> (to, (std::int64_t) x.size());
-    double worst = 0.0;
-    for (auto n = from; n < to; ++n)
-    {
-        const auto i = (size_t) n;
-        const double d3 = (double) x[i] - 3.0 * (double) x[i - 1] + 3.0 * (double) x[i - 2] - (double) x[i - 3];
-        worst = std::max (worst, std::abs (d3));
-    }
-    return kit::toDb (worst / rms);
-}
 
 double bandEdge (double hostRate)
 {

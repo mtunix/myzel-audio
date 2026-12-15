@@ -187,7 +187,7 @@ TEMPLATE_TEST_CASE ("Network: the output does not depend on how evaluate() scale
             peak = std::max (peak, std::abs (plain[i]));
             difference = std::max (difference, std::abs (scaled[i] - plain[i]));
         }
-        const auto crest = std::max (clickCrestDb (plain, (size_t) (0.05 * fs)), clickCrestDb (scaled, (size_t) (0.05 * fs)));
+        const auto crest = std::max (clickCrestDb (plain, (std::int64_t) (0.05 * fs)), clickCrestDb (scaled, (std::int64_t) (0.05 * fs)));
         INFO ((cascade ? "root cascade" : "matched section") << ", " << fs << " Hz: difference " << toDb (difference / peak)
                                                              << " dB re peak, crest " << crest << " dB");
         CHECK (difference <= 1.0e-9 * peak);
@@ -282,7 +282,7 @@ TEMPLATE_TEST_CASE ("Network: sweeps are smooth (3rd-difference crest)", "[netwo
             double* ch[] { x.data() + i };
             n.process (ch, 1, (int) std::min<size_t> (32, total - i));
         }
-        const auto crest = clickCrestDb (x, (size_t) (0.05 * fs));
+        const auto crest = clickCrestDb (x, (std::int64_t) (0.05 * fs));
         INFO (fs << " Hz: " << crest << " dB");
         CHECK (crest <= -60.0);
     }
@@ -750,7 +750,7 @@ TEST_CASE ("Network: detent steps glide without a click", "[network][stepped][mo
                 double* ch[] { x.data() + i };
                 n->process (ch, 1, (int) std::min<size_t> (32, total - i));
             }
-            const auto crest = clickCrestDb (x, (size_t) (0.05 * fs));
+            const auto crest = clickCrestDb (x, (std::int64_t) (0.05 * fs));
             INFO (fs << " Hz, " << (jumps ? "jumps end to end" : "a detent at a time") << ": " << crest << " dB");
             CHECK (crest <= -60.0);
         }

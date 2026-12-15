@@ -2,6 +2,8 @@
 
 #include "support/Rig.h"
 
+#include "common/testing/Signals.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
@@ -10,27 +12,12 @@
 using namespace calcite;
 using namespace calcite::testing;
 using Set = juce::AudioChannelSet;
+using myzel::testing::gates::clickCrestDb;
 
 namespace
 {
     constexpr double rate = 48000.0;
     constexpr double clickLimitDb = -60.0;
-
-    /** Basalt's (and Halite's) click measure: the largest 3rd difference over [from, to) against the RMS, in dB. */
-    double clickCrestDb (const std::vector<float>& x, int from, int to)
-    {
-        to = std::min (to, (int) x.size());
-        auto peak = 0.0, sum = 0.0;
-        for (int i = std::max (from, 3); i < to; ++i)
-        {
-            const auto d = (double) x[(size_t) i] - 3.0 * x[(size_t) i - 1] + 3.0 * x[(size_t) i - 2] - (double) x[(size_t) i - 3];
-            peak = std::max (peak, std::abs (d));
-        }
-        for (int i = from; i < to; ++i)
-            sum += (double) x[(size_t) i] * x[(size_t) i];
-        const auto rms = std::sqrt (sum / std::max (1, to - from));
-        return 20.0 * std::log10 (std::max (peak, 1.0e-30) / std::max (rms, 1.0e-30));
-    }
 
     juce::AudioBuffer<float> sine (double hz, float amplitude, std::int64_t position, int samples)
     {

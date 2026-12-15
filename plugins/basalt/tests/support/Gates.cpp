@@ -93,21 +93,6 @@ double crossingSeconds (const std::vector<double>& r, int n0, double target, boo
     return std::numeric_limits<double>::quiet_NaN();
 }
 
-double clickCrestDb (const Samples& x, int from, int to)
-{
-    to = std::min (to, (int) x.size());
-    auto peak = 0.0, sum = 0.0;
-    for (int i = std::max (from, 3); i < to; ++i)
-    {
-        const auto d = (double) x[(size_t) i] - 3.0 * x[(size_t) i - 1] + 3.0 * x[(size_t) i - 2] - (double) x[(size_t) i - 3];
-        peak = std::max (peak, std::abs (d));
-    }
-    for (int i = from; i < to; ++i)
-        sum += (double) x[(size_t) i] * x[(size_t) i];
-    const auto rms = std::sqrt (sum / std::max (1, to - from));
-    return 20.0 * std::log10 (std::max (peak, 1.0e-30) / std::max (rms, 1.0e-30));
-}
-
 long delayedMismatches (const Samples& out, const Samples& in, int delay, long* first)
 {
     long count = 0;

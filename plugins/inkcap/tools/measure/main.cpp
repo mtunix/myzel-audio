@@ -159,7 +159,7 @@ namespace
                 auto s = only (Module::glitch, 0.8f, 0.3f, type);
                 s.glitch.length = length;
                 const auto out = render (s, in, 256, fs);
-                worst = std::max (worst, analysis::clickCrestDb (out.left, (size_t) (0.1 * fs)));
+                worst = std::max (worst, analysis::clickCrestDb (out.left, (std::int64_t) (0.1 * fs)));
             }
             const auto label = std::string ("Glitch ") + glitchName (type) + " event edges";
             line (label.c_str(), worst, "dB", worst <= -60.0);
@@ -180,7 +180,7 @@ namespace
             c.seed = t < 3.5 ? 1u : 2u;
             c.damage = t < 3.7 ? 0.7f : 0.0f;
         });
-        const auto crest = analysis::clickCrestDb (out.left, (size_t) (0.1 * fs));
+        const auto crest = analysis::clickCrestDb (out.left, (std::int64_t) (0.1 * fs));
         line ("Bypass, Mix, Output, Warble on/off, type, seed, Damage", crest, "dB", crest <= -60.0);
     }
 

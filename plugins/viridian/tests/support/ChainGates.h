@@ -4,12 +4,15 @@
 #include "dsp/models/console/ConsoleControls.h"
 #include "dsp/models/console/ConsoleModel.h"
 
+#include "common/testing/Signals.h"
+
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <complex>
+#include <cstdint>
 #include <functional>
 #include <numbers>
 #include <random>
@@ -103,16 +106,7 @@ inline double toneAmplitude (const std::vector<float>& x, size_t from, size_t n,
     return 2.0 * std::abs (acc) / sum;
 }
 
-/** Peak of the 3rd difference over RMS, in dB (the siblings' click detector). */
-inline double clickCrestDb (const std::vector<float>& x, size_t start)
-{
-    double peak = 0.0, sum = 0.0;
-    for (size_t i = std::max<size_t> (start, 3); i < x.size(); ++i)
-        peak = std::max (peak, (double) std::abs ((double) x[i] - 3.0 * x[i - 1] + 3.0 * x[i - 2] - (double) x[i - 3]));
-    for (size_t i = start; i < x.size(); ++i)
-        sum += (double) x[i] * x[i];
-    return toDb (peak / std::sqrt (sum / (double) (x.size() - start)));
-}
+using myzel::testing::gates::clickCrestDb;
 
 /**
     A tone at `amplitude` in quadrature: sine on the left, cosine on the right, both faded in over
@@ -709,7 +703,7 @@ inline double automationCrestDb (const SettingsAt& settings, double fs, double s
     dsp::EqChain chain;
     chain.prepare (fs, 32, 2, settings (0));
     const auto out = render (chain, settings, sine (330.0, fs, seconds, amplitude), 32);
-    return std::max (clickCrestDb (out.left, (size_t) (0.05 * fs)), clickCrestDb (out.right, (size_t) (0.05 * fs)));
+    return std::max (clickCrestDb (out.left, (std::int64_t) (0.05 * fs)), clickCrestDb (out.right, (std::int64_t) (0.05 * fs)));
 }
 
 /** One knob swept end to end and back over `seconds` from the base settings, at 32-sample blocks. */
@@ -743,7 +737,7 @@ inline double gainJumpCrestDb (const dsp::ChainSettings& base, float dsp::ChainS
         chain,
         settings,
         sine (330.0, fs, 1.0, 0.01), 32);
-    return std::max (clickCrestDb (out.left, (size_t) (0.05 * fs)), clickCrestDb (out.right, (size_t) (0.05 * fs)));
+    return std::max (clickCrestDb (out.left, (std::int64_t) (0.05 * fs)), clickCrestDb (out.right, (std::int64_t) (0.05 * fs)));
 }
 
 /** Drive jumping -12 <-> +24 dB every 50 ms. */

@@ -26,10 +26,10 @@ add_library(MyzelAllocations INTERFACE)
 target_sources(MyzelAllocations INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/testing/Allocations.cpp)
 target_include_directories(MyzelAllocations INTERFACE ${PROJECT_SOURCE_DIR})
 
-# The measurement tools' gate-row kit (testing/Gates.h): linked by each <Name>Measure and by the
-# test executable that runs its gates. JUCE-free.
+# The gate kit: the measurement tools' gate rows (testing/Gates.h), the click metric and the golden
+# check (testing/Signals.h). Linked by each <Name>Measure and each test executable that uses it. JUCE-free.
 add_library(MyzelGates INTERFACE)
-target_sources(MyzelGates INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/testing/Gates.cpp)
+target_sources(MyzelGates INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/testing/Gates.cpp ${CMAKE_CURRENT_SOURCE_DIR}/testing/Signals.cpp)
 target_include_directories(MyzelGates INTERFACE ${PROJECT_SOURCE_DIR})
 
 # The Standalone app (each plugin's <Name>_Standalone only): JUCE's, with the settings file kept

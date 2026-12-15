@@ -167,9 +167,10 @@ module's suite, `InkcapTests_<m>`, builds the module in isolation (its sources a
 another's. A module that needs more (a definition, a library) adds
 `tests/modules/<m>/module.cmake`, which `tests/CMakeLists.txt` includes with the target in
 `target`. `tests/support/ModuleHarness.h` runs a module on its own with a simulated host
-transport; `tests/support/Analysis.h` has the signals and measurements (null, crest, tone
-amplitude, frequency track). Then check the whole chain: `InkcapTests_chain` (Damage-0 null with
-every module, determinism, bar 17, clicks) and `InkcapMeasure`.
+transport; `tests/support/Analysis.h` has the signals and measurements (null, crest from the gate
+kit's `common/testing/Signals.h`, tone amplitude, frequency track). Then check the whole chain:
+`InkcapTests_chain` (Damage-0 null with every module, determinism, bar 17, clicks) and
+`InkcapMeasure`.
 
 The files the modules share (`Module.h`, `ChainSettings.h`, `DamageCurves.h`, the chain, the
 support headers) are the frame: change them only together with every module that uses them.

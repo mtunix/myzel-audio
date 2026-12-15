@@ -1,6 +1,8 @@
 #include "plugin/PluginProcessor.h"
 #include "ui/UiState.h"
 
+#include "common/testing/Signals.h"
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
@@ -182,14 +184,9 @@ TEST_CASE ("Processor: Bypass and Output glide without clicks", "[processor]")
     const auto out = run (p, sine, { 512 });
 
     // The 3rd difference of a 330 Hz sine is -79 dB re its RMS; a step would stand out above -60.
-    double peak = 0.0, sum = 0.0;
-    for (int i = 3; i < out.getNumSamples(); ++i)
-    {
-        const auto* y = out.getReadPointer (0);
-        peak = std::max (peak, (double) std::abs (y[i] - 3.0f * y[i - 1] + 3.0f * y[i - 2] - y[i - 3]));
-        sum += (double) y[i] * y[i];
-    }
-    CHECK (20.0 * std::log10 (peak / std::sqrt (sum / out.getNumSamples())) <= -60.0);
+    const auto crest = myzel::testing::gates::clickCrestDb (std::span<const float> (out.getReadPointer (0), (size_t) out.getNumSamples()));
+    INFO ("crest " << crest << " dB");
+    CHECK (crest <= -60.0);
     CHECK (juce::exactlyEqual (out.getSample (0, out.getNumSamples() - 1), sine.getSample (0, out.getNumSamples() - 1 - p.getLatencySamples())));
 }
 

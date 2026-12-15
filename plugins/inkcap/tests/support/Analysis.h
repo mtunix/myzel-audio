@@ -1,5 +1,7 @@
 #pragma once
 
+#include "common/testing/Signals.h"
+
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -119,10 +121,12 @@ inline double thirdDifferencePeak (const std::vector<float>& x, size_t from = 0,
     return p;
 }
 
-/** 3rd-difference crest in dB (the click gate, as the siblings'): the 3rd difference's peak over the RMS. */
-inline double clickCrestDb (const std::vector<float>& x, size_t from = 0, size_t to = SIZE_MAX)
+using myzel::testing::gates::clickCrestDb;
+
+/** A relative click gate reads its steady render only when it sounds: the kit reads silence as 0 dB, which would open the gate. */
+inline bool sounds (const std::vector<float>& x, size_t from = 0, size_t to = SIZE_MAX)
 {
-    return toDb (thirdDifferencePeak (x, from, to) / std::max (rms (x, from, to), 1.0e-12));
+    return rms (x, from, to) > 1.0e-6;
 }
 
 /** Amplitude of one frequency over [from, from + n) (Hann-windowed DFT bin). */

@@ -1,6 +1,7 @@
-// GalenaMeasure's self-test: every measurement primitive on a signal with a known answer, so a
-// gate's figure is the chain's and not the method's; and the curves' ADAA against an exact
-// reference (src/dsp/clip/NOTES.md, Gates), which every gate's oversampled figure stands on.
+// GalenaMeasure's self-test: every measurement primitive of Galena's own on a signal with a known
+// answer, so a gate's figure is the chain's and not the method's; and the curves' ADAA against an
+// exact reference (src/dsp/clip/NOTES.md, Gates), which every gate's oversampled figure stands on.
+// The click metric and the golden check are the gate kit's, checked in GateKitTests.cpp.
 
 #include "support/AdaaCheck.h"
 #include "support/MeasureKit.h"
@@ -91,89 +92,13 @@ namespace
         return rows;
     }
 
-    std::vector<Row> clickRows()
-    {
-        std::vector<Row> rows;
-        constexpr double rate = 48000.0;
-        const auto group = "the click measures";
-        const auto n = samplesFor (1.0, rate), at = samplesFor (0.5, rate), fade = samplesFor (0.02, rate);
-
-        // Two clipped 110 Hz sines with the corners a clipper leaves: hard at ±1, and a quadratic knee.
-        Samples hard ((size_t) n), soft ((size_t) n);
-        for (int i = 0; i < n; ++i)
-        {
-            const auto x = 2.0 * std::sin (2.0 * std::numbers::pi * 110.0 * i / rate);
-            const auto a = std::abs (x);
-            hard[(size_t) i] = (float) std::clamp (x, -1.0, 1.0);
-            const auto g = a <= 0.5 ? a : (a >= 1.5 ? 1.0 : a - 0.5 * (a - 0.5) * (a - 0.5));
-            soft[(size_t) i] = (float) std::copysign (g, x);
-        }
-        rows.push_back (kit::reported (gate, group, "the hard-clipped programme's own third-difference crest", clickCrestDb (hard, 0, n), -60.0, "dB",
-                                       "why the switches are read against steady renders"));
-
-        Samples faded = hard;
-        for (int i = at; i < n; ++i)
-        {
-            const auto w = std::min (1.0, (i - at) / (double) fade);
-            const auto shaped = 0.5 - 0.5 * std::cos (std::numbers::pi * w);
-            faded[(size_t) i] = (float) ((1.0 - shaped) * hard[(size_t) i] + shaped * soft[(size_t) i]);
-        }
-        const auto louder = scaled (hard, gainOf (0.5));
-        // The cut and the gain step where Hard and Soft differ most (on a clipped top).
-        auto worstCut = at;
-        auto widest = 0.0f;
-        for (int i = at; i < at + samplesFor (1.0 / 110.0, rate); ++i)
-            if (std::abs (hard[(size_t) i] - soft[(size_t) i]) > widest)
-            {
-                widest = std::abs (hard[(size_t) i] - soft[(size_t) i]);
-                worstCut = i;
-            }
-        Samples cutWorst = hard, stepped = hard;
-        for (int i = worstCut; i < n; ++i)
-        {
-            cutWorst[(size_t) i] = soft[(size_t) i];
-            stepped[(size_t) i] = louder[(size_t) i];
-        }
-
-        rows.push_back (kit::gated (gate, group, "a 20 ms raised-cosine crossfade Hard -> Soft reads at or under -60 dB", clickExcessDb (faded, hard, soft, 0, n),
-                                    -60.0, -700.0, -60.0, "dB"));
-        rows.push_back (kit::gated (gate, group, "a cut Hard -> Soft where they differ most reads above -60 dB", clickExcessDb (cutWorst, hard, soft, 0, n), -60.0,
-                                    -60.0, 400.0, "dB"));
-        rows.push_back (kit::gated (gate, group, "a 0.5 dB gain step reads above -60 dB", clickExcessDb (stepped, hard, louder, 0, n), -60.0, -60.0, 400.0, "dB"));
-        // The same hard clip after a 0.4 % DC offset fades in: corners move a fraction of a sample.
-        Samples shifted ((size_t) n);
-        for (int i = 0; i < n; ++i)
-        {
-            const auto offset = 0.004 * std::min (1.0, std::max (0.0, (i - at) / (double) fade));
-            shifted[(size_t) i] = (float) std::clamp (2.0 * std::sin (2.0 * std::numbers::pi * 110.0 * i / rate) + offset, -1.0, 1.0);
-        }
-        rows.push_back (kit::gated (gate, group, "the same corners moved by a 0.4 % offset read at or under -60 dB", clickExcessDb (shifted, hard, hard, 0, n),
-                                    -60.0, -700.0, -60.0, "dB"));
-        rows.push_back (kit::gated (gate, group, "no switch at all reads nothing", clickExcessDb (hard, hard, soft, 0, n), -400.0, -700.0, -290.0, "dB"));
-
-        // Basalt's crest on a steady sine: 20 log10 ((2 sin (pi f / fs))³ √2).
-        const auto plain = sine (330.0, n, rate, 0.25);
-        const auto own = 20.0 * std::log10 (std::pow (2.0 * std::sin (std::numbers::pi * 330.0 / rate), 3.0) * std::sqrt (2.0));
-        rows.push_back (kit::gated (gate, group, "Basalt's crest: a steady 330 Hz sine reads its own third difference", clickCrestDb (plain, 0, n), own, own - 0.05,
-                                    own + 0.05, "dB"));
-        return rows;
-    }
-
-    std::vector<Row> boundAndGoldenRows()
+    std::vector<Row> boundRows()
     {
         std::vector<Row> rows;
         rows.push_back (kit::gated (gate, "the overshoot bound", "[-0.1, 1.2, -0.1]: 20 log10 (1.4 - 1)", overshootBoundDb ({ -0.1, 1.2, -0.1 }),
                                     20.0 * std::log10 (0.4), 20.0 * std::log10 (0.4) - 1.0e-9, 20.0 * std::log10 (0.4) + 1.0e-9, "dB"));
         rows.push_back (kit::gated (gate, "the overshoot bound", "[0.25, 0.25] at a DC gain of 0.5 normalises to 0", overshootBoundDb ({ 0.25, 0.25 }), -400.0,
                                     -400.0, -400.0, "dB"));
-
-        const auto golden = sine (1000.0, 4800, 48000.0, 0.5), reference = sine (1000.0, 4800, 48000.0, 0.6, 0.2);
-        Samples off = golden;
-        for (size_t i = 0; i < off.size(); ++i)
-            off[i] = (float) (golden[i] + 1.0e-3 * ((double) reference[i] - golden[i]));
-        rows.push_back (kit::atMost ("selftest", "the golden comparison", "identical reads nothing", goldenErrorDb (golden, golden, reference), -290.0, "dB"));
-        rows.push_back (kit::gated ("selftest", "the golden comparison", "a thousandth of the change reads -60 dB", goldenErrorDb (off, golden, reference), -60.0,
-                                    -60.05, -59.95, "dB"));
         return rows;
     }
 
@@ -225,7 +150,7 @@ namespace
 std::vector<Row> selfTest (const Options&)
 {
     std::vector<Row> rows;
-    for (auto part : { spectrumRows(), responseRows(), clickRows(), boundAndGoldenRows(), adaaRows() })
+    for (auto part : { spectrumRows(), responseRows(), boundRows(), adaaRows() })
         rows.insert (rows.end(), part.begin(), part.end());
     return rows;
 }

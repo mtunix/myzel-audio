@@ -67,7 +67,7 @@ How it's built, building, testing and references. Setup for the whole repository
   44.1 to 192 kHz; fast automation of any control is click-free; square waves at 0 dBFS can't
   break it; CPU stays inside its budget. `tools/measure` prints the numbers.
 - **Golden-file regression tests** for every algorithm, so refactors can't change the sound
-  silently.
+  silently; a missing golden file, or one of another length, fails.
 
 ### Building (Linux)
 

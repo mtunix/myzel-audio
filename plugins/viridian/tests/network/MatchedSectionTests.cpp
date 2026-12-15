@@ -379,7 +379,7 @@ namespace
     /** A sine through a section re-designed every 32 samples along `at (progress 0 ... 1)`, each
         design ramped in over the next 32 samples as Network does. */
     template <typename Design>
-    double sweepCrestDb (double fs, double seconds, double tone, const Design& at)
+    std::vector<double> sweep (double fs, double seconds, double tone, const Design& at)
     {
         const auto& map = mapAt (fs);
         MatchedSection m;
@@ -394,7 +394,23 @@ namespace
             double* ch[] { x.data() + i };
             m.process (ch, 1, (int) std::min<size_t> (32, n - i));
         }
-        return clickCrestDb (x, (size_t) (0.05 * fs));
+        return x;
+    }
+
+    std::int64_t crestFrom (double fs) { return (std::int64_t) (0.05 * fs); }
+
+    template <typename Design>
+    double sweepCrestDb (double fs, double seconds, double tone, const Design& at)
+    {
+        return clickCrestDb (sweep (fs, seconds, tone, at), crestFrom (fs));
+    }
+
+    double rmsFrom (const std::vector<double>& x, std::int64_t from)
+    {
+        auto sum = 0.0;
+        for (auto i = (size_t) from; i < x.size(); ++i)
+            sum += x[i] * x[i];
+        return x.size() > (size_t) from ? std::sqrt (sum / (double) (x.size() - (size_t) from)) : 0.0;
     }
 } // namespace
 
@@ -403,7 +419,10 @@ TEST_CASE ("MatchedSection: sweeps are smooth (3rd-difference crest)", "[network
     // The plan's automation gate: -60 dB. A 330 Hz sine's own 3rd difference sits near -80 dB at 48 kHz.
     for (double fs : { 44100.0, 48000.0, 96000.0, 192000.0 })
     {
-        const auto steady = sweepCrestDb (fs, 1.0, 330.0, [] (double) { return bell (1000.0, 1.0, 0.0); });
+        const auto still = sweep (fs, 1.0, 330.0, [] (double) { return bell (1000.0, 1.0, 0.0); });
+        // The kit reads silence as 0 dB, which would open the gate relative to the steady render.
+        REQUIRE (rmsFrom (still, crestFrom (fs)) > 1.0e-6);
+        const auto steady = clickCrestDb (still, crestFrom (fs));
         struct Sweep
         {
             const char* name;

@@ -7,6 +7,7 @@
 #include "support/Rig.h"
 
 #include "common/testing/Gates.h"
+#include "common/testing/Signals.h"
 
 #include <functional>
 #include <limits>
@@ -155,8 +156,8 @@ std::vector<Row> selfTest (const Options&);
 */
 double crossingSeconds (const std::vector<double>& reductionDb, int n0, double target, bool rising, double rate);
 
-/** Halite's click measure: the largest 3rd difference of x over [from, to) against its RMS, in dB. */
-double clickCrestDb (const Samples& x, int from, int to);
+/** The click measure (dynamics/NOTES.md, Clicks): the largest 3rd difference of x over [from, to) against its RMS there, in dB. */
+using myzel::testing::gates::clickCrestDb;
 
 /** Samples where out[n] is not in[n − delay] (silence before) bit for bit; the first such index in `first`. */
 long delayedMismatches (const Samples& out, const Samples& in, int delay, long* first = nullptr);

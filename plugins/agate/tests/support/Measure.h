@@ -6,6 +6,7 @@
 // them, tests/GateTests.cpp checks them. Catch-free, so AgateMeasure links it too.
 
 #include "common/testing/Gates.h"
+#include "common/testing/Signals.h"
 
 #include <cstdint>
 #include <limits>
@@ -63,11 +64,8 @@ std::vector<Row> goldens (const Options&);
 //==============================================================================
 // The measurement primitives, shared with the self-test.
 
-/**
-    The family's click measure (src/dsp/engine/NOTES.md, Click-free events): the largest third
-    difference of x over [from, to) against `rms`, in dB.
-*/
-double clickCrestDb (const std::vector<float>& x, std::int64_t from, std::int64_t to, double rms);
+// The click measure (src/dsp/engine/NOTES.md, Click-free events), always against the steady state's RMS.
+using myzel::testing::gates::clickCrestDb;
 
 /**
     The worst spur of Gate 2 (src/dsp/player/NOTES.md, Gates): y under a Kaiser window (β 24), the

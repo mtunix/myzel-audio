@@ -8,6 +8,7 @@
 #include "dsp/Modes.h"
 
 #include "common/testing/Gates.h"
+#include "common/testing/Signals.h"
 
 #include <cstdint>
 #include <limits>
@@ -24,6 +25,8 @@ using myzel::testing::gates::passed;
 using myzel::testing::gates::boundsText;
 using myzel::testing::gates::describe;
 using myzel::testing::gates::worstRow;
+using myzel::testing::gates::clickCrestDb;
+using myzel::testing::gates::clickExcessDb;
 
 struct Options
 {
@@ -51,7 +54,7 @@ std::vector<Row> latency (const Options&);
 std::vector<Row> determinism (const Options&);
 std::vector<Row> perf (const Options&);
 
-/** Every measurement on a known answer: synthetic spectra, delays, clicks, bounds and golden comparisons. */
+/** Every measurement of Galena's own on a known answer: synthetic spectra, delays, bounds, and the ADAA (the click metric and the golden check are the kit's: GateKitTests). */
 std::vector<Row> selfTest (const Options&);
 
 /** The listening kit: the excerpts through every mode at a few Ceilings, and Delta, as WAV files in o.outDir with a README. */
@@ -91,25 +94,8 @@ Response responseOf (const std::vector<double>& impulse, double rate, double del
 /** Group delay of an impulse response at a frequency, samples. */
 double groupDelayOf (const std::vector<double>& impulse, double hz, double rate);
 
-/**
-    The click measure for a switch (Basalt's and Halite's third difference, adapted to a clipper,
-    whose steady output has corners): over [from, to), the largest amount by which |Δ³y| exceeds
-    twice the largest |Δ³a| or |Δ³b| within two samples, in dB re y's RMS over the window. A corner
-    (a kink of slope change s) reads between s/2 and s depending on where it falls between samples,
-    so the same corner moved by a smooth change (the safety clip's, as a crossfade or a DC blocker's
-    transient shifts the level it clips) stays within twice and two samples of the steady one; a
-    step anywhere, or a new corner off the steady ones', does not.
-*/
-double clickExcessDb (const std::vector<float>& y, const std::vector<float>& a, const std::vector<float>& b, std::int64_t from, std::int64_t to);
-
-/** Basalt's click measure: the largest third difference of x over [from, to) against x's RMS there, in dB. */
-double clickCrestDb (const std::vector<float>& x, std::int64_t from, std::int64_t to);
-
 /** 20·log10 (Σ|h| − 1): the most a filter of impulse response h (normalised to unity DC gain) lifts a signal bounded by 1 past 1, dB. */
 double overshootBoundDb (const std::vector<double>& h);
-
-/** Golden comparison: the error's energy against what the render changes (out vs its reference), dB. */
-double goldenErrorDb (const std::vector<float>& out, const std::vector<float>& golden, const std::vector<float>& reference);
 
 /** NOTES.md, Aliasing, Gate limits: dBc before the safety clip, per mode and factor index. */
 double aliasingLimitDb (Mode, int factorIndex);

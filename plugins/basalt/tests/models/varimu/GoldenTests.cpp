@@ -9,14 +9,14 @@
 
 #include "VariMuHarness.h"
 
+#include "common/testing/GateChecks.h"
 #include "common/testing/PortableRandom.h"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
-#include <fstream>
 
 using namespace basalt;
 using namespace basalt::dynamics;
@@ -99,42 +99,19 @@ namespace
 
 TEST_CASE ("Vari-mu golden: the mix bus and drum bus reductions match their recorded renders", "[varimu][golden]")
 {
-    const auto update = std::getenv ("BASALT_UPDATE_GOLDEN") != nullptr;
+    using namespace myzel::testing::gates;
+    const auto record = goldenRecording ("BASALT");
 
     for (const auto& g : goldens())
     {
         INFO (g.name);
-        const auto r = render (g);
-        const auto path = pathFor (g.name);
-
-        if (update)
-        {
-            std::filesystem::create_directories (std::filesystem::path (path).parent_path());
-            std::ofstream file (path, std::ios::binary);
-            file.write (reinterpret_cast<const char*> (r.data()), (std::streamsize) (r.size() * sizeof (float)));
+        // The reduction in dB, read by its worst sample.
+        const auto result = checkGolden (render (g), pathFor (g.name), 1.0e-3, record, GoldenScale::worstSample);
+        if (result.status != GoldenResult::Status::compared)
             continue;
-        }
 
-        // A missing file fails: a checkout without the golden files must not pass with nothing compared.
-        std::ifstream file (path, std::ios::binary);
-        if (! file)
-        {
-            FAIL_CHECK ("no golden file for " << g.name << " (" << path << ")");
-            continue;
-        }
-
-        std::vector<float> golden (r.size());
-        file.read (reinterpret_cast<char*> (golden.data()), (std::streamsize) (golden.size() * sizeof (float)));
-        REQUIRE ((size_t) file.gcount() == golden.size() * sizeof (float));
-
-        auto worst = 0.0, peak = 0.0;
-        for (size_t i = 0; i < golden.size(); ++i)
-        {
-            worst = std::max (worst, std::abs ((double) r[i] - golden[i]));
-            peak = std::max (peak, (double) golden[i]);
-        }
-        std::printf ("Vari-mu golden %s: up to %.2f dB of reduction, the render within %.1e dB of it\n", g.name, peak, worst);
+        const auto peak = (double) *std::max_element (result.golden.begin(), result.golden.end());
+        std::printf ("Vari-mu golden %s: up to %.2f dB of reduction, the render within %.1e dB of it\n", g.name, peak, result.measured);
         REQUIRE (peak > 3.0);
-        CHECK (worst < 1.0e-3);
     }
 }

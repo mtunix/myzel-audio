@@ -72,7 +72,8 @@ How it's built, building, testing and references. Setup for the whole repository
   aliasing, square-wave stress, trail decay at ≤ 100 %, the runaway above, Hold drift, silence,
   sample-rate invariance and CPU. Python references validate the tape Doppler, the tape losses
   and the bucket chip. `tools/measure` prints the numbers; `PLAN.md` keeps the status.
-- **Golden-file regression tests** for every machine × mode.
+- **Golden-file regression tests** for every machine × mode; a missing golden file, or one of
+  another length, fails.
 
 ### Building
 

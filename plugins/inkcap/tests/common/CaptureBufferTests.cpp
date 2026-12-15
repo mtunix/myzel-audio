@@ -91,6 +91,7 @@ TEST_CASE ("CaptureBuffer: a head that falls behind from the input is click-free
     }
 
     const auto crest = analysis::clickCrestDb (y, 100);
+    REQUIRE (analysis::sounds (x, 100));
     const auto steady = analysis::clickCrestDb (x, 100);
     INFO ("crest " << crest << " dB, the sine's own " << steady << " dB");
     CHECK (crest < steady + 3.0);

@@ -11,6 +11,7 @@
 set(INKCAP_JUCE_FREE_LIBRARIES
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags
+    MyzelGates
     Catch2::Catch2WithMain)
 
 # Whole-plugin tests: tests/*.cpp -------------------------------------------

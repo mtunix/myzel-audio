@@ -7,6 +7,8 @@
 
 #include "dsp/chain/SaturatorChain.h"
 
+#include "common/testing/GateChecks.h"
+
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -19,6 +21,8 @@
 #endif
 
 using namespace umber;
+using myzel::testing::gates::checkGolden;
+using myzel::testing::gates::goldenRecording;
 
 namespace
 {
@@ -105,7 +109,7 @@ namespace
 
 TEST_CASE ("Every model matches its golden reference", "[golden]")
 {
-    const bool update = juce::SystemStats::getEnvironmentVariable ("UMBER_UPDATE_GOLDEN", {}).isNotEmpty();
+    const auto record = goldenRecording ("UMBER");
 
     for (int m = 0; m < numModels; ++m)
     {
@@ -114,34 +118,6 @@ TEST_CASE ("Every model matches its golden reference", "[golden]")
         const auto output = render (model);
         INFO (params::modelNames()[m] << " -> " << file.getFullPathName());
 
-        if (update)
-        {
-            file.getParentDirectory().createDirectory();
-            REQUIRE (file.replaceWithData (output.data(), output.size() * sizeof (float)));
-            continue;
-        }
-
-        if (! file.existsAsFile())
-        {
-            WARN ("No golden file yet for " << params::modelNames()[m] << " (record with UMBER_UPDATE_GOLDEN=1)");
-            continue;
-        }
-
-        juce::MemoryBlock data;
-        REQUIRE (file.loadFileAsData (data));
-        REQUIRE (data.getSize() == output.size() * sizeof (float));
-
-        const auto* reference = static_cast<const float*> (data.getData());
-        double errorSq = 0.0, signalSq = 0.0;
-        for (size_t i = 0; i < output.size(); ++i)
-        {
-            const double e = (double) output[i] - reference[i];
-            errorSq += e * e;
-            signalSq += (double) reference[i] * reference[i];
-        }
-
-        const auto errorDb = 10.0 * std::log10 ((errorSq + 1.0e-30) / (signalSq + 1.0e-30));
-        INFO ("difference " << errorDb << " dB relative to the reference");
-        CHECK (errorDb < -100.0);
+        checkGolden (output, file.getFullPathName().toStdString(), -100.0, record);
     }
 }

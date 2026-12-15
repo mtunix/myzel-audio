@@ -120,8 +120,7 @@ TEST_CASE ("Halo measure: click crest per automated control", "[.halo-measure]")
     auto e = gates::makeEngine<dsp::HaloEngine> (fs);
     const dsp::EngineParams base;
     const auto still = analysis::renderEngine (*e, base, in, in.size());
-    const auto stillCrest = gates::thirdDifferencePeak (still.left, 48000) / analysis::rms (still.left, 48000);
-    std::printf ("static crest %.1f dB\n", analysis::toDb (stillCrest));
+    std::printf ("static crest %.1f dB\n", gates::clickCrestDb (still.left, 48000));
 
     const char* names[] = { "decay", "size", "mod", "tone", "lowEnd", "diffusion", "A", "B", "all" };
     for (int which = 0; which < 9; ++which)
@@ -151,14 +150,14 @@ TEST_CASE ("Halo measure: click crest per automated control", "[.halo-measure]")
             }
             return automation.step (target);
         });
-        const auto crest = gates::thirdDifferencePeak (moving.left, 48000) / analysis::rms (moving.left, 48000);
+        const auto crestDb = gates::clickCrestDb (moving.left, 48000);
         size_t at = 0; double pk = 0;
         for (size_t i = 48000; i < moving.size(); ++i)
         {
             const auto d = std::abs ((double) moving.left[i] - 3.0 * moving.left[i - 1] + 3.0 * moving.left[i - 2] - moving.left[i - 3]);
             if (d > pk) { pk = d; at = i; }
         }
-        std::printf ("%-10s crest %.1f dB (peak at %.3f s)\n", names[which], analysis::toDb (crest), (double) at / fs);
+        std::printf ("%-10s crest %.1f dB (peak at %.3f s)\n", names[which], crestDb, (double) at / fs);
     }
 }
 
@@ -175,10 +174,10 @@ TEST_CASE ("Halo measure: static 3rd-difference crest per interval", "[.halo-mea
             p.paramB = amount;
             e->reset();
             const auto out = analysis::renderEngine (*e, p, in, in.size());
-            const auto crest = gates::thirdDifferencePeak (out.left, 48000) / analysis::rms (out.left, 48000);
+            const auto crestDb = gates::clickCrestDb (out.left, 48000);
             const auto hf = analysis::highBandRms (out.left, fs, 4000.0, 48000, out.size()) / analysis::rms (out.left, 48000);
             std::printf ("interval %d amount %.1f: static crest %.1f dB, >4 kHz share %.1f dB\n", idx, amount,
-                         analysis::toDb (crest), analysis::toDb (hf));
+                         crestDb, analysis::toDb (hf));
         }
 }
 

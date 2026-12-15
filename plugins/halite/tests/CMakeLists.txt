@@ -38,7 +38,7 @@ catch_discover_tests(HaliteTests_detector TEST_PREFIX "detector: ")
 file(GLOB HALITE_REDUCTION_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/reduction/*.cpp)
 add_executable(HaliteTests_reduction ${HALITE_REDUCTION_TESTS} ${CMAKE_CURRENT_SOURCE_DIR}/support/Corpus.cpp)
 target_include_directories(HaliteTests_reduction PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
-target_link_libraries(HaliteTests_reduction PRIVATE HaliteDsp Catch2::Catch2WithMain)
+target_link_libraries(HaliteTests_reduction PRIVATE HaliteDsp MyzelGates Catch2::Catch2WithMain)
 myzel_prebuilt_juce(HaliteTests_reduction dsp)
 target_compile_definitions(HaliteTests_reduction PRIVATE
     HALITE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

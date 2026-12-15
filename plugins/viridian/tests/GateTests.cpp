@@ -165,7 +165,7 @@ TEST_CASE ("Gates: Alt crossfades the cards without a click, both ways", "[gates
                         return s;
                     },
                     sine (330.0, fs, 1.0, 0.25), block);
-                const auto crest = std::max (clickCrestDb (out.left, (size_t) (0.05 * fs)), clickCrestDb (out.right, (size_t) (0.05 * fs)));
+                const auto crest = std::max (clickCrestDb (out.left, (std::int64_t) (0.05 * fs)), clickCrestDb (out.right, (std::int64_t) (0.05 * fs)));
                 INFO ((from ? "later" : "early") << " to " << (from ? "early" : "later") << ", " << fs << " Hz, blocks of " << block << ": " << crest << " dB");
                 CHECK (crest <= -60.0);
             }

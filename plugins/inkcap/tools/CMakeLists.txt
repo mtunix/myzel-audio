@@ -7,7 +7,8 @@ if(INKCAP_MEASURE_SOURCES)
     target_include_directories(InkcapMeasure PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(InkcapMeasure PRIVATE
         juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags)
+        juce::juce_recommended_warning_flags
+        MyzelGates)
 endif()
 
 # Calibration (M3): Match's tables (src/dsp/chain/MatchTables.h) and the voicing ladder. Pure DSP.

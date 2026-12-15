@@ -188,14 +188,21 @@ TEST_CASE ("Drive: a change of circuit or a jump of the knob does not click", "[
     const auto in = sine (330.0, fs, 1.5, fromDb (-60.0), 0.0);
     const auto change = (size_t) (0.75 * fs);
 
-    const auto crest = [&] (const KnobAt& knob, const std::function<Circuit (size_t)>& circuitAt)
+    const auto from = (size_t) (0.25 * fs);
+    const auto output = [&] (const KnobAt& knob, const std::function<Circuit (size_t)>& circuitAt)
     {
         DriveStage stage;
         stage.prepare (fs);
         stage.snapTo (knob (0), circuitAt (0));
-        return clickCrestDb (run (stage, in, knob, circuitAt (0), 64, circuitAt).left, (size_t) (0.25 * fs));
+        return run (stage, in, knob, circuitAt (0), 64, circuitAt).left;
     };
-    const auto steady = crest ([] (size_t) { return 5.0f; }, [] (size_t) { return Circuit::desk; });
+    const auto crest = [&] (const KnobAt& knob, const std::function<Circuit (size_t)>& circuitAt)
+    {
+        return clickCrestDb (output (knob, circuitAt), (std::int64_t) from);
+    };
+    const auto steadyOut = output ([] (size_t) { return 5.0f; }, [] (size_t) { return Circuit::desk; });
+    REQUIRE (sounds (steadyOut, from));
+    const auto steady = clickCrestDb (steadyOut, (std::int64_t) from);
 
     const auto circuitChange = crest ([] (size_t) { return 5.0f; },
                                       [&] (size_t pos) { return pos < change ? Circuit::desk : Circuit::valve; });

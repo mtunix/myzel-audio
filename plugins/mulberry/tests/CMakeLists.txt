@@ -8,7 +8,7 @@ file(GLOB MULBERRY_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.
 
 add_executable(MulberryTests ${MULBERRY_TEST_SOURCES})
 target_include_directories(MulberryTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(MulberryTests PRIVATE MulberryShared MyzelAllocations Catch2::Catch2WithMain)
+target_link_libraries(MulberryTests PRIVATE MulberryShared MyzelAllocations MyzelGates Catch2::Catch2WithMain)
 myzel_prebuilt_juce(MulberryTests test)
 target_compile_definitions(MulberryTests PRIVATE
     MULBERRY_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -35,6 +35,7 @@ foreach(machine clean rack bucket oilcan loop reel drum delta)
     target_link_libraries(${target} PRIVATE
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags
+        MyzelGates
         Catch2::Catch2WithMain)
     target_compile_definitions(${target} PRIVATE MULBERRY_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     catch_discover_tests(${target} TEST_PREFIX "${machine}: ")
@@ -67,6 +68,7 @@ if(MULBERRY_DRIVE_TESTS)
     target_link_libraries(MulberryTests_drive PRIVATE
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags
+        MyzelGates
         Catch2::Catch2WithMain)
     catch_discover_tests(MulberryTests_drive TEST_PREFIX "drive: ")
 endif()

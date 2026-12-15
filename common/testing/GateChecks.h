@@ -1,8 +1,10 @@
 #pragma once
 
-// The Catch side of the gate-row kit (Gates.h): a plugin's GateTests check a gate's rows here.
+// The Catch side of the gate kit (Gates.h, Signals.h): a plugin's GateTests check a gate's rows here,
+// its golden tests their files.
 
 #include "common/testing/Gates.h"
+#include "common/testing/Signals.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -47,6 +49,21 @@ inline void checkRows (const std::vector<Row>& rows, Held held = {})
         }
     }
     CHECK (ok);
+}
+
+/** compareGolden as a check: fails on a missing file, a wrong length or a reading over the limit, and warns what it recorded. */
+inline GoldenResult checkGolden (std::span<const float> out, const std::string& path, double limit, bool record,
+                                 GoldenScale scale = GoldenScale::goldenEnergy, std::span<const float> reference = {})
+{
+    auto r = compareGolden (out, path, limit, record, scale, reference);
+    if (r.status == GoldenResult::Status::recorded)
+    {
+        WARN (r.message);
+        return r;
+    }
+    INFO (r.message);
+    CHECK (r.passed);
+    return r;
 }
 
 } // namespace myzel::testing::gates

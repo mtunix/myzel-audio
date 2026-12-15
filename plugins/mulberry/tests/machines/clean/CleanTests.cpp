@@ -248,7 +248,7 @@ TEST_CASE ("Clean: Reverse's seams, a Time change and a B sweep do not click", "
     {
         dsp::EchoChain chain;
         chain.prepare (fs, 256);
-        return clickCrestDb (render (chain, at, in, in.size()).left, (size_t) fs);
+        return clickCrestDb (render (chain, at, in, in.size()).left, (std::int64_t) fs);
     };
 
     const auto forward = crestOf ([&] (size_t) { auto s = steady; s.paramB = 0.0f; return s; });
@@ -433,7 +433,7 @@ TEST_CASE ("Clean: a host loop of whole windows keeps the window playing; any ot
     double moves = 0.0;
     for (size_t i = jumpAt; i < jumpAt + (size_t) (0.02 * fs); ++i)
         moves = std::max (moves, (double) std::abs (moved.left[i] - straight.left[i]));
-    const auto crest = clickCrestDb (moved.left, (size_t) fs);
+    const auto crest = clickCrestDb (moved.left, (std::int64_t) fs);
     WARN ("host loop of 4 beats: worst difference " << worst << "; a jump of 0.37 beats: " << moves << " apart within the seam, crest "
                                                    << crest << " dB");
     CHECK (moves > 0.01);
@@ -491,7 +491,7 @@ TEST_CASE ("Clean: a tempo change keeps Reverse's windows on the beat, without a
 
     dsp::EchoChain toneChain;
     toneChain.prepare (fs, 256);
-    const auto crest = clickCrestDb (render (toneChain, settingsAt, sine (330.0, fs, 5.0, 0.25), n).left, (size_t) fs);
+    const auto crest = clickCrestDb (render (toneChain, settingsAt, sine (330.0, fs, 5.0, 0.25), n).left, (std::int64_t) fs);
     WARN ("tempo 120 -> 100 BPM at B 1: window ends within " << worst << " samples of the beat, crest " << crest << " dB");
     CHECK (crest <= -60.0);
 }
@@ -535,7 +535,7 @@ TEST_CASE ("Clean: a slower tempo never stretches a reversed window past the mem
 
     dsp::EchoChain toneChain;
     toneChain.prepare (fs, 256);
-    const auto crest = clickCrestDb (render (toneChain, settingsAt, sine (330.0, fs, 16.0, 0.25), n).left, (size_t) fs);
+    const auto crest = clickCrestDb (render (toneChain, settingsAt, sine (330.0, fs, 16.0, 0.25), n).left, (std::int64_t) fs);
     WARN ("the same with a steady tone: crest " << crest << " dB");
     CHECK (crest <= -60.0);
 }
@@ -696,7 +696,7 @@ TEST_CASE ("Clean: Reverse at a 1 ms Time stays finite and click-free", "[clean]
         dsp::EchoChain chain;
         chain.prepare (fs, 256);
         const auto out = render (chain, s, in, in.size());
-        const auto crest = clickCrestDb (out.left, (size_t) fs);
+        const auto crest = clickCrestDb (out.left, (std::int64_t) fs);
         WARN ((mode == Mode::single ? "Single" : "Pattern 16") << " at 1 ms, Reverse 100 %: 3rd-difference crest " << crest << " dB");
         CHECK (allFinite (out));
         CHECK (crest <= -30.0);

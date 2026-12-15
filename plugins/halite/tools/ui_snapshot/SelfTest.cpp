@@ -303,46 +303,7 @@ void checkLayout (HaliteProcessor& p, HaliteEditor& editor)
 //==============================================================================
 void checkContrast()
 {
-    std::printf ("Contrast (PLAN.md, Colours and themes: 4.5:1 for text and read-outs, 3:1 for focus and graphics)\n");
-
-    for (const auto name : { ui::ThemeName::dark, ui::ThemeName::light })
-    {
-        const auto& t = ui::theme::tokens (name);
-        auto failed = 0, pairs = 0;
-        juce::String worst;
-        double worstMargin = 1.0e9;
-
-        for (const auto& pair : ui::theme::contrastPairs (t))
-        {
-            const auto ratio = ui::theme::contrast (pair.foreground, pair.background);
-            ++pairs;
-            if (ratio < pair.minimum)
-            {
-                ++failed;
-                std::printf ("    %s: %.2f < %.1f\n", pair.what, ratio, pair.minimum);
-            }
-            if (ratio - pair.minimum < worstMargin)
-            {
-                worstMargin = ratio - pair.minimum;
-                worst = juce::String (pair.what) + " " + juce::String (ratio, 2) + ":1";
-            }
-        }
-
-        const auto themeName = juce::String (name == ui::ThemeName::dark ? "Dark" : "Light");
-        const auto line = themeName + ": " + juce::String (pairs) + " pairs meet their ratio (closest: " + worst + ")";
-        check (failed == 0, line.toRawUTF8());
-
-        // The waveform's core only has to part from its peak, so it is noted, not gated (PLAN.md, UI restyle: Navy).
-        std::printf ("    %s: the waveform's RMS core against its peak %.2f:1 (noted)\n", themeName.toRawUTF8(),
-                     ui::theme::contrast (t.signalCore, t.signal));
-    }
-
-    const auto& dark = ui::theme::tokens (ui::ThemeName::dark);
-    const auto& light = ui::theme::tokens (ui::ThemeName::light);
-    check (dark.caution != dark.accentFill && light.caution != light.accentFill
-               && std::abs (dark.caution.getHue() - dark.accentFill.getHue()) > 0.05f,
-           "Bypass's caution colour is apart from the accent");
-    check (light.accentText != light.accentFill, "Light: the accent's text differs from its fill");
+    workbench::checkContrast ([] (const ui::Tokens& t) { return ui::theme::ownContrastPairs (t); });
 }
 
 //==============================================================================

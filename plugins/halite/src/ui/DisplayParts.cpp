@@ -138,13 +138,13 @@ void EventTotals::paint (juce::Graphics& g)
     {
         // Under the ess columns, aligned with avg and max: the band's name, then its figures in its ink.
         auto row = getLocalBounds().toFloat().reduced (inset, 0.0f).withTop (54.0f).withHeight ((float) harshRowHeight);
-        g.setColour (t.harshText);
+        g.setColour (t.secondText);
         g.setFont (caps (*fonts, type::caps));
         g.drawText ("HARSH", row.removeFromLeft (column), juce::Justification::centredLeft, false);
         g.setFont (fonts->mono (type::control));
         for (size_t i = 0; i < 2; ++i)
         {
-            g.setColour (shownHarsh[i] == dash ? t.secondary : t.harshText);
+            g.setColour (shownHarsh[i] == dash ? t.secondary : t.secondText);
             g.drawText (shownHarsh[i], row.removeFromLeft (column), juce::Justification::centredLeft, false);
         }
     }

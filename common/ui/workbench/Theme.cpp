@@ -11,7 +11,12 @@ namespace
 {
     using C = juce::Colour;
 
-    Tokens makeDark (const Accent& accent)
+    // The lane palette (common/DESIGN.md, Workbench, Lane palette): Halite's amber and Harsh, and the categorical set
+    // "Stepped" (issue #71), whose lightness alternates so neighbours differ in brightness as well as hue.
+    constexpr std::array<juce::uint32, Tokens::categoryCount> categoryFill { 0xff98dbff, 0xff9576dc, 0xff70ddb1, 0xff6fa7ee, 0xfff594c3, 0xffcef682 };
+    constexpr std::array<juce::uint32, Tokens::categoryCount> categoryInkLight { 0xff00729b, 0xff532796, 0xff047554, 0xff0053a4, 0xffa42c71, 0xff557200 };
+
+    Tokens makeDark()
     {
         Tokens t;
         t.background   = C (0xff0e121b);
@@ -23,9 +28,11 @@ namespace
         t.signal       = C (0xff5c6684);
         t.signalFill   = C (0xff1a2132);
         t.signalCore   = C (0xff8f97ad);
-        t.accentFill   = accent.fill;
-        t.accentText   = accent.text;
-        t.removedEdge  = accent.edge;
+        t.accentFill   = C (0xfff0b44c);
+        t.accentText   = C (0xfff0b44c);
+        t.removedEdge  = C (0x00000000);
+        t.secondFill   = C (0xffc06a2e);
+        t.secondText   = C (0xffde8240);
 
         t.caution      = C (0xffff7a6e);   // coral red, never an accent
         t.lineSoft     = C (0xff1a2030);
@@ -34,7 +41,7 @@ namespace
         t.track        = C (0xff0b0f17);
         t.trackActive  = C (0xff242c42);
         t.hover        = C (0xff1f2639);
-        t.selectedTint = accent.tint;
+        t.selectedTint = C (0xff2a2418);
         t.faint        = C (0xff586078);
         t.grid         = C (0xff161c2a);
         t.zeroLine     = C (0xff343d57);
@@ -42,14 +49,17 @@ namespace
         t.signalLine   = C (0xff8f97ad);
         t.meterPeak    = C (0xff3a4462);
         t.meterRms     = C (0xff8f97ad);
-        t.focus        = accent.text;
+        t.focus        = t.accentText;
         t.overlay      = C (0x99000000);
+
+        for (size_t i = 0; i < t.categories.size(); ++i)
+            t.categories[i] = { C (categoryFill[i]), C (categoryFill[i]) };
         return t;
     }
 
-    // Light's accent is split (common/DESIGN.md, Workbench, Tokens): the fill only for areas carrying navy text, a dark ink for
+    // Light's colours are split (common/DESIGN.md, Workbench, Tokens): the fill only for areas carrying navy text, a dark ink for
     // lines, arcs, handles and accent text, and an ink edge on the removed part, where the fill reads too faint on paper.
-    Tokens makeLight (const Accent& accent)
+    Tokens makeLight()
     {
         Tokens t;
         t.background   = C (0xfff3f4f8);
@@ -61,9 +71,11 @@ namespace
         t.signal       = C (0xff7d87a3);
         t.signalFill   = C (0xffe3e7f0);
         t.signalCore   = C (0xff4f5872);
-        t.accentFill   = accent.fill;
-        t.accentText   = accent.text;
-        t.removedEdge  = accent.edge;
+        t.accentFill   = C (0xfff2b44a);
+        t.accentText   = C (0xff8f5600);
+        t.removedEdge  = C (0xff8f5600);
+        t.secondFill   = C (0xffd9783c);
+        t.secondText   = C (0xff7a3212);
 
         t.caution      = C (0xffb3261e);
         t.lineSoft     = C (0xffe8ebf2);
@@ -72,7 +84,7 @@ namespace
         t.track        = C (0xffe6e9f0);
         t.trackActive  = C (0xffffffff);
         t.hover        = C (0xffeceff5);
-        t.selectedTint = accent.tint;
+        t.selectedTint = C (0xfffdf3e1);
         t.faint        = C (0xffa2a9ba);
         t.grid         = C (0xffe5e8ef);
         t.zeroLine     = C (0xffc2c8d6);
@@ -80,8 +92,11 @@ namespace
         t.signalLine   = C (0xff4f5872);
         t.meterPeak    = C (0xffc9cfdd);
         t.meterRms     = C (0xff6b7491);
-        t.focus        = accent.text;
+        t.focus        = t.accentText;
         t.overlay      = C (0x4d141a2b);
+
+        for (size_t i = 0; i < t.categories.size(); ++i)
+            t.categories[i] = { C (categoryFill[i]), C (categoryInkLight[i]) };
         return t;
     }
 
@@ -156,7 +171,7 @@ namespace theme
 {
     const Tokens& tokens (ThemeName name) noexcept
     {
-        static const Tokens dark = makeDark (brand().dark), light = makeLight (brand().light);
+        static const Tokens dark = makeDark(), light = makeLight();
         return name == ThemeName::light ? light : dark;
     }
 
@@ -205,6 +220,88 @@ namespace theme
     {
         const auto la = luminance (a), lb = luminance (b);
         return (std::max (la, lb) + 0.05) / (std::min (la, lb) + 0.05);
+    }
+
+    std::vector<ContrastPair> contrastPairs (const Tokens& t)
+    {
+        constexpr double text = 4.5, graphic = 3.0;
+        const auto cautionTint = t.surface.interpolatedWith (t.caution, 0.14f);
+        const auto progressRemainder = t.surface.overlaidWith (t.accentFill.withMultipliedAlpha (progressRemainderAlpha));
+        // Light's raised is white, so an "on" button falls back to the well there (draw::onFill).
+        const auto onButton = t.trackActive == t.raised ? t.track : t.trackActive;
+
+        std::vector<ContrastPair> pairs {
+            { "text on background", t.text, t.background, text },
+            { "text on surface", t.text, t.surface, text },
+            { "text on raised", t.text, t.raised, text },
+            { "text on canvas", t.text, t.canvas, text },
+            { "text on panel", t.text, t.panel, text },
+            { "text on a chosen segment", t.text, t.trackActive, text },
+            { "text on hover", t.text, t.hover, text },
+            { "text on the selected tint", t.text, t.selectedTint, text },
+            { "text on an 'on' tool or menu button", t.text, onButton, text },
+            { "text on a filled button's part still to come", t.text, progressRemainder, text },
+            { "secondary on background", t.secondary, t.background, text },
+            { "secondary on surface", t.secondary, t.surface, text },
+            { "secondary on raised", t.secondary, t.raised, text },
+            { "secondary on canvas", t.secondary, t.canvas, text },
+            { "secondary on panel", t.secondary, t.panel, text },
+            { "secondary on a segment well", t.secondary, t.track, text },
+            { "secondary on hover", t.secondary, t.hover, text },
+            { "secondary on the selected tint", t.secondary, t.selectedTint, text },
+            { "accent ink on background", t.accentText, t.background, text },
+            { "accent ink on surface", t.accentText, t.surface, text },
+            { "accent ink on raised", t.accentText, t.raised, text },
+            { "accent ink on canvas", t.accentText, t.canvas, text },
+            { "accent ink on panel", t.accentText, t.panel, text },
+            { "accent ink on hover (a ticked menu item)", t.accentText, t.hover, text },
+            { "accent ink on the selected tint", t.accentText, t.selectedTint, text },
+            { "accent ink on a meter track", t.accentText, t.track, graphic },
+            { "second ink on background", t.secondText, t.background, text },
+            { "second ink on surface", t.secondText, t.surface, text },
+            { "second ink on raised", t.secondText, t.raised, text },
+            { "second ink on canvas", t.secondText, t.canvas, text },
+            { "second ink on panel", t.secondText, t.panel, text },
+            { "second ink on the selected tint", t.secondText, t.selectedTint, text },
+            { "second ink on a meter track", t.secondText, t.track, graphic },
+            { "navy on the accent fill (chips, the filled button)", t.onAccent, t.accentFill, text },
+            { "navy on the second fill (chips)", t.onAccent, t.secondFill, text },
+            { "surface on the accent ink (a lit solo's letter)", t.surface, t.accentText, text },
+            { "surface on the second ink (a lit solo's letter)", t.surface, t.secondText, text },
+            { "caution on surface (Bypass)", t.caution, t.surface, text },
+            { "caution on its tint (Bypass on)", t.caution, cautionTint, text },
+            { "focus ring on background", t.focus, t.background, graphic },
+            { "focus ring on surface", t.focus, t.surface, graphic },
+            { "waveform peak on background", t.signal, t.background, graphic },
+            { "waveform peak on canvas", t.signal, t.canvas, graphic },
+            { "spectrum line on canvas", t.signalLine, t.canvas, graphic },
+            { "RMS bar on its track", t.meterRms, t.track, graphic },
+        };
+
+        // Light's removed part is outlined because its fill reads too faint on the paper; Dark's fill reads alone.
+        if (t.removedEdge.isOpaque())
+        {
+            pairs.push_back ({ "the removed part's edge on background", t.removedEdge, t.background, graphic });
+            pairs.push_back ({ "the removed part's edge on canvas", t.removedEdge, t.canvas, graphic });
+        }
+        else
+        {
+            pairs.push_back ({ "the removed part (the accent fill) on canvas", t.accentFill, t.canvas, graphic });
+        }
+
+        for (size_t i = 0; i < t.categories.size(); ++i)
+        {
+            const auto& c = t.categories[i];
+            const juce::String name (categoryNames[i]);
+            pairs.push_back ({ name + " ink on background", c.text, t.background, text });
+            pairs.push_back ({ name + " ink on surface", c.text, t.surface, text });
+            pairs.push_back ({ name + " ink on canvas", c.text, t.canvas, text });
+            pairs.push_back ({ name + " ink on panel", c.text, t.panel, text });
+            pairs.push_back ({ name + " ink on raised", c.text, t.raised, graphic });
+            pairs.push_back ({ "navy on the " + name + " fill", t.onAccent, c.fill, text });
+        }
+
+        return pairs;
     }
 }
 

@@ -103,3 +103,9 @@ rather than reading it whole; new entries are appended here.
 32. **Modulated seam rows run as their own `[!mayfail]` case** (2026-12-03, M1 agent), as Basalt's
     click gates: their failures (4 of 92 at ≤ 1.035) are measured and shown without blocking CI.
     Revised 2026-12-12: the case gates; CI's reduced grid holds none of the four rows (#4).
+33. **No accent of Agate's own; groups take the categorical set** (issue #71, 2026-12-15, the user; supersedes 6's
+    lavender, direction A stands): every tool draws with the lane palette the kit defines (common/DESIGN.md,
+    *Workbench*, *Lane palette*). What acts (the selection, markers, handles, focus) is the lane's amber; groups'
+    and zones' tints are the categorical set "Stepped" in its order, a seventh group cycling to the first, each
+    with its name or number beside it; a selected group is outlined in the accent, never in a categorical colour.
+    The mocks' lavender and muted group tints (`GT`) are not used; the boards still stand for the layout.

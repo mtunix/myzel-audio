@@ -67,8 +67,8 @@ blocks, the build, CI, packaging and every engineering gate.
   onyx, slate, amber, jade). Checked for trademarks and audio name clashes before its plugin
   code freezes.
 - **One style: the workbench** (*UI*), one view. Flat vector drawing, no skeuomorphism, a
-  navy canvas in a dark and a light theme (*UI restyle: Navy*, N2), the display as the main surface, a slim control bar, one accent per plugin
-  (taken from its mineral), free resizing. The kit starts in Halite's `src/ui/` and moves to
+  navy canvas in a dark and a light theme (*UI restyle: Navy*, N2), the display as the main surface, a slim control bar, one palette for the whole lane
+  (Halite's amber and Harsh, moved to the kit; *Settled* 172), free resizing. The kit starts in Halite's `src/ui/` and moves to
   `common/` when the second tool needs it.
 
 **Halite:** rock salt. Sibilance is a voice's salt: a little makes it, too much ruins it.
@@ -432,6 +432,9 @@ where it reads nothing, JUCE reports no dark mode, so System shows Light). A use
 | Ess accent: fill, ink | #f0b44c, #f0b44c | #f2b44a, #8f5600 |
 | Harsh: fill, ink | #c06a2e, #de8240 | #d9783c, #7a3212 |
 | caution (Bypass) | #ff7a6e | #b3261e |
+
+Halite's amber and Harsh became the tools lane's palette, defined in the kit (`common/DESIGN.md`,
+*Workbench*, *Lane palette*; *Settled* 172): Ess is the lane's accent, Harsh its second accent.
 
 - **Ess** colours everything the Ess band does: the removed part, the cut, event tags, the
   threshold, the Learn button. **Harsh** is the same accent, deeper: burnt orange.

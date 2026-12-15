@@ -6,7 +6,7 @@ software-style display that is the whole window, freely resizable, in a dark and
 its *Workbench* above all: Halite's editor is built on the lane's **workbench kit**
 (`common/ui/workbench`: the Navy tokens, type and fonts, widgets, bindings, header, status line, dialog,
 settings, the interaction and rendering rules), which was built here and moved to `common/` for Galena
-on 2026-12-10, pixel for pixel. This file records what is Halite's own: its accent, layout, parts,
+on 2026-12-10, pixel for pixel. This file records what is Halite's own: where it puts the lane palette, its layout, parts,
 displays, help texts and UI state. Halite also uses the shared `EditorController` (presets, A/B, undo,
 parameter access, under the kit's `Controller`) and the snapshot tool's helpers (`common/testing`).
 
@@ -21,11 +21,12 @@ last pass of polish, performance and these docs (*Rendering*, *Performance*).
 
 ## Identity
 
-- **Canvas:** the workbench's Navy (common/DESIGN.md, *Workbench*, Tokens): navy ink in Dark, a cool paper
-  in Light. The tools lane's workbench (PLAN.md, N2): each later tool keeps this canvas and brings its own accent.
-- **One accent: Ess**, amber (Halite grows amber to orange from its iron): the Ess band's cut and handles,
-  the threshold, event tags, the Learn button, focus. **Harsh** is the same accent, deeper: burnt orange.
-  A line, an arc, a handle or a read-out uses the accent's *ink* (`accentText`, `harshText`); an area uses its
+- **Canvas and palette:** the workbench's Navy and the lane palette (common/DESIGN.md, *Workbench*, Tokens and
+  *Lane palette*): navy ink in Dark, a cool paper in Light. Halite's amber and Harsh were chosen here and became
+  the whole lane's palette, defined in the kit (*Settled* 172); Halite brings no colour of its own.
+- **Ess is the lane's accent**, amber: the Ess band's cut and handles, the threshold, event tags, the Learn
+  button, focus. **Harsh is the lane's second accent**, the same accent deeper: burnt orange.
+  A line, an arc, a handle or a read-out uses the ink (`accentText`, `secondText`); an area uses the
   *fill*. In Dark they are one amber; in Light the fill (#f2b44a) reads 1.7:1 on the paper, so an area of it
   carries navy text or an ink edge (`removedEdge`: the removed part, the hanging cut), and every mark is the dark
   amber ink #8f5600 (N7). The few fills left bare are areas read by eye, never marks (*Contrast*).
@@ -36,14 +37,14 @@ last pass of polish, performance and these docs (*Rendering*, *Performance*).
 
 ## Tokens
 
-`Theme.h`: Halite's `Tokens` are the kit's (common/DESIGN.md, *Workbench*, Tokens: every Navy value) with
-Halite's accent, which `brand()` in `Theme.cpp` supplies, and Harsh, which Halite's `Tokens` add. Drawing code
-takes every colour from `theme::current()`.
+`Theme.h`: Halite draws with the kit's tokens alone (common/DESIGN.md, *Workbench*, Tokens and *Lane palette*);
+`brand()` in `Theme.cpp` gives only the name and version. Drawing code takes every colour from `theme::current()`.
+Where Halite puts the lane palette:
 
 | Token | Dark | Light | Used for |
 |---|---|---|---|
 | accentFill / accentText | #f0b44c / #f0b44c | #f2b44a / #8f5600 | the accent, the Ess band: areas (removed part, cut, chips, tags, Learn) / ink (lines, arcs, handles, dots, accent text) |
-| harshFill / harshText | #c06a2e / #de8240 | #d9783c / #7a3212 | the deeper accent, burnt orange (Halite's own) |
+| secondFill / secondText | #c06a2e / #de8240 | #d9783c / #7a3212 | the second accent, the Harsh band: burnt orange |
 | removedEdge | transparent | #8f5600 | the Ess removed part's outer pixel and the hanging cut's lower outline (Timeline), the Removed legend swatch's rim, the header cube's outline |
 | selectedTint | #2a2418 | #fdf3e1 | an amber wash: a selected band pill, the marked event row, freeze held |
 | focus | #f0b44c | #8f5600 | keyboard focus rings (the accent's ink) |
@@ -56,12 +57,13 @@ peak, the histogram's bars under the threshold and an ess left alone in the Clou
 
 ### Contrast
 
-The self-test computes the WCAG ratio of every text and read-out pairing the editor draws, from the
-table above (`theme::contrastPairs`): 53 pairs in Dark and 54 in Light (the removed part's edge on the
-background, where `removedEdge` is opaque), text and values at 4.5:1 or more, focus rings, the accent's lines
-and the display's lines and bars at 3:1 or more. Closest: Dark, the histogram's bars under the threshold on the
+The self-test computes the WCAG ratio of every text and read-out pairing the editor draws: the lane palette's
+pairs, which the kit lists and every workbench self-test checks (`theme::contrastPairs`, `checkContrast`), and
+Halite's own four (`theme::ownContrastPairs`: a solo's letter dimmed or hovered on its well, text on the dimmed
+Harsh chip, the histogram's bars on the panel): 86 pairs in Dark and 87 in Light, text and values at 4.5:1 or
+more, focus rings, the accent's lines and the display's lines and bars at 3:1 or more. Closest: Dark, the histogram's bars under the threshold on the
 panel 3.17:1, the waveform on the background 3.29:1 and text on the Harsh fill (chips) 4.77:1; Light, the
-waveform on the background 3.26:1, the RMS bar on its track 3.81:1, the accent's ink on a track 4.94:1 and
+waveform on the canvas 3.14:1, the RMS bar on its track 3.81:1, the accent's ink on a track 4.94:1 and
 caution on its tint 5.01:1. The RMS core against the peak is printed, not gated (1.95:1 Dark, 1.97:1 Light):
 the core is a tone inside the peak, not a mark on its own. `faint` makes no claim: only inactive things use it (a
 disabled button, a dimmed value arc, the Spectral segment in Live, which the mode summary explains, and the "S" of a
@@ -69,7 +71,7 @@ dimmed solo that is off, whose name the status line gives); a dimmed
 control that can still be edited keeps its label in `secondary`; the Harsh threshold chip, dimmed while Harsh is off,
 takes `text` (6.4:1 in Dark, where `onAccent` read 2.45:1; *Settled* 161). The accent's fill in Light (#f2b44a) reads
 1.7:1 on the background and 1.6:1 on the canvas, so no mark relies on it: lines, arcs, handles, dots, the Harsh switch
-and text use `accentText` / `harshText`, and the Ess removed part and the hanging cut carry a `removedEdge` (*Display*,
+and text use `accentText` / `secondText`, and the Ess removed part and the hanging cut carry a `removedEdge` (*Display*,
 Parts). Areas left as bare fill are judged on the PNGs, not gated (PLAN.md, *UI restyle: Navy*, Risks): the Learn
 histogram's bars over the threshold, the spectrum's band tints, the selected ess's band, the Cloud's wash, and
 Harsh's removed part (2.6:1 at its 90 %, *Settled* 155).
@@ -168,7 +170,7 @@ session.
 
 The kit's controls and rules (common/DESIGN.md, *Workbench*, Controls and interaction rules): the disc knob
 (*Settled* 150–151), the typed field, the segmented well, the tool button (*Settled* 152), the menu button,
-the filled button and the switch. Halite's ink: the selected band's (`accentText` for Ess, `harshText` for
+the filled button and the switch. Halite's ink: the selected band's (`accentText` for Ess, `secondText` for
 Harsh) on its knobs, switch and solo; the large knob's read-out in it. Halite's uses: a faint segment is
 Spectral in Live; the latched tool button is freeze; Listen's menu button is accented when it is not Output;
 the filled button is Learn, "Listening" over its progress (`onAccent` reads 3.09:1 over the fill at 45 % in
@@ -325,12 +327,12 @@ nothing per frame.
   158), the output's peak in `signal` around its RMS core in `signalCore` (the column's largest record RMS,
   `outputRms`; none where the peak's half-height is under 4 px, where the two tones would merge), the input's
   peak behind them (the removed part shows around the output) in the
-  colour of the band that took more in that column, accentFill 90 % or harshFill 90 % (a
+  colour of the band that took more in that column, accentFill 90 % or secondFill 90 % (a
   vowel only Harsh cut must not read as the Ess band's work; the legend's Harsh swatch is the same fill). The Ess
   removed part takes a 1 px `removedEdge` where it is at least that thick, joined to the column before inside a run
   so a steep flank stays outlined (Light only, where the fill reads 1.7:1; Dark's edge is transparent; Harsh's
   burnt orange, 2.6:1 at its 90 %, reads as a broad saturated area with its cut under it: *Settled* 155). Then the
-  Harsh cut rising from the bottom (harshFill 60 %), S as a 1.3 px line (`text` 85 %) through one value a
+  Harsh cut rising from the bottom (secondFill 60 %), S as a 1.3 px line (`text` 85 %) through one value a
   column, the column's loudest record, joined to the column before (a span of every record's S drew solid
   mounds where S jitters hop to hop). The line fades out over the axis' bottom 12 dB (in Voice, under
   Learn's −24 dB ess floor), and where S rises from or falls under the floor it runs down into the fade
@@ -353,7 +355,7 @@ nothing per frame.
 - **Spectrum** (`SpectrumView`): the static layer (grid, the bands' tints and edges, axes) cached; a tint is the
   band's fill at 11 % selected, 5 % not (Harsh 16 / 6 %), 1.3 times that in Light (*Settled* 160); per
   update the input fill (`signalFill`), the output line (`signalLine`, 1.1 px), in Spectral the target over
-  the Ess band (`text` 70 %, dashed: a reference, not a signal), the 0 dB line, Harsh's curve (harshText,
+  the Ess band (`text` 70 %, dashed: a reference, not a signal), the 0 dB line, Harsh's curve (secondText,
   2 px) and Ess's (accentText, 2 px, over a 20 % accentFill area), Ess's handles (5 px discs in its ink
   inside a 2 px ring of `canvas` that parts them from the band's tint and the curve; filled while Ess is selected,
   hollow otherwise, 1.5 px larger under the pointer or while dragged) and the band titles with the cut they take
@@ -371,7 +373,7 @@ nothing per frame.
   the only way to turn it on from the spectrum. They stay in every spectrum height.
 - **Meters** (`MeterStrip`, 48 px): In at x 4 and Out at 16 (8 px tracks), Cut at 31 (13 px: Ess and Harsh
   6 px each). In and Out over 0 … −60 dBFS: the peak bar (`meterPeak`), the RMS bar (`meterRms`) over it,
-  the hold as a 2 px line (`text`). Cut hangs from the top over Range's 24 dB (accentText, harshText), its hold
+  the hold as a 2 px line (`text`). Cut hangs from the top over Range's 24 dB (accentText, secondText), its hold
   a line at 70 %. Under the labels the Ess cut now, updated ten times a second. Repainted at most 30 times
   a second; a click on a meter resets its hold.
 
@@ -461,8 +463,8 @@ under 80 px (the minimum window's overlay is 194 px tall: totals, header, two ro
   (Learn's rule on the same S, `DisplayModel::esses`) that begin after the mark, until the mark is older than the
   minute and Learn's live histogram is the same thing again; its empty message reads "No esses since the reset".
 - **Harsh line** (`DisplayModel::harshTotals`): while Harsh is on, an 18 px row under the ess totals, "HARSH" in
-  tracked caps 10 in `harshText`, then under avg and max the Harsh band's average cut over the records it cut more
-  than 0.5 dB and its largest cut, mono 11 in `harshText` (em dashes in `secondary` while it has cut no more than
+  tracked caps 10 in `secondText`, then under avg and max the Harsh band's average cut over the records it cut more
+  than 0.5 dB and its largest cut, mono 11 in `secondText` (em dashes in `secondary` while it has cut no more than
   that). Same window as the ess totals (the last 60 s of the display's history, or since a reset inside it), read
   from the history's records (`harshDb`) at the data rate; with Harsh off the row goes and the totals are 60 px again,
   at once. At the minimum size the overlay's list then keeps one row instead of two. Its accessible text follows the
@@ -608,7 +610,7 @@ alone; the window timing runs only on a screen of 2560 × 1600 or more, the docu
 any other, so a plain `xvfb-run -a` never prints a window figure; it prints the message thread's cycles, its
 clock and the share of a core at the full clock, which need performance cores on a hybrid CPU). `--selftest` checks: the window
 (default size, limits, no aspect, sizes in ⚙, the size a user setting and not in the session); contrast
-from the token table in both themes; the layout at 15 sizes × Advanced × sidebar × band × overlay (the
+in both themes (the lane palette's pairs and Halite's own); the layout at 15 sizes × Advanced × sidebar × band × overlay (the
 parts tile the window without overlap, the spectrum and main-view minimums, the breakpoints, every
 control inside its part with none overlapping, the preset field clear of its neighbours); every one of
 the 25 parameters attached, each value control moving its parameters by its drag in one gesture and one
@@ -667,7 +669,7 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 |---|---|
 | `HaliteEditor` | the editor on the kit's `EditorShell` and `PresetMenus` (statusLine reports): layout, reflow, frame clock, ⚙'s Latency section, the zoom menu, Escape's order, `HelpHost` |
 | `HaliteController` | the kit's `Controller` with Halite's help texts and steps, modes, solos, latency, mode summary, UI state |
-| `Theme` | `brand()` (name, version, the amber accent), Halite's tokens (Harsh), its contrast pairs |
+| `Theme` | `brand()` (name, version), the contrast pairs of Halite's own beyond the lane palette's, the dimmed Harsh chip's strength |
 | `UiState.h` | the frozen UI state keys |
 | `Help` | every control's name and sentence |
 | `DisplayToolbar`, `ControlBar` (and `AdvancedRow`) | the parts |

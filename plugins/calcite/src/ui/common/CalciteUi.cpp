@@ -7,13 +7,9 @@
 #endif
 
 // One brand for both plugins: one name, one settings file, one theme (src/ui/DESIGN.md, Identity).
-// Pale amber, the faint yellow of Iceland spar (PLAN.md, Agreed 18).
 const myzel::workbench::Brand& myzel::workbench::brand()
 {
-    using C = juce::Colour;
-    static const Brand b { "Calcite", CALCITE_VERSION_STRING,
-                           { C (0xffefd59c), C (0xffefd59c), C (0x00000000), C (0xff282620) },
-                           { C (0xfff1d8a2), C (0xff6e5522), C (0xff6e5522), C (0xfffbf6ea) } };
+    static const Brand b { "Calcite", CALCITE_VERSION_STRING };
     return b;
 }
 

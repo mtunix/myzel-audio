@@ -93,7 +93,7 @@ instrument:
 | **Measured against the task** | Interpolation aliasing and passband, clicks at every voice event, loop seams, streaming under a stalled disk, determinism across block sizes, and the analysis's accuracy on labelled material: root key, onsets, loop quality (*Gates*) |
 | **Transparent when idle** | **The identity gate:** a zone at its root key, filters off, amp envelope at full sustain and no modulation plays its file **bit-exactly** at the file's own rate. Colour (filter drive, vintage converters) is always a choice |
 | **Few main controls, the rest one click away; direct manipulation** | The display is the instrument: drag zones on the key map, markers on the waveform, curves on the envelopes. The control bar shows only the selected scope's main controls |
-| **The workbench, one view, free resizing** | The Navy canvas and kit (moved to `common/` by Agate or Basalt's M4a, whichever comes first, Settled 8), Agate's lavender accent, free resizing. One view with tabs inside the display, as Halite's Timeline and Cloud |
+| **The workbench, one view, free resizing** | The Navy canvas and kit (moved to `common/` by Agate or Basalt's M4a, whichever comes first, Settled 8), the lane palette (Settled 33), free resizing. One view with tabs inside the display, as Halite's Timeline and Cloud |
 
 ## Decisions (Settled where marked, the rest recommended, to confirm)
 
@@ -118,7 +118,7 @@ instrument:
 | Effects | **None in v1.** The siblings are the effects; per-group level, pan, filters and drive cover the instrument |
 | Content | A small factory library from openly licensed recordings, downloaded separately, not in the installer (*Content*) |
 | Browser | **A file browser in v1** (Settled 5): places, search, preview, load, and *Send to* the drop targets without dragging (*Browser*) |
-| UI | The workbench, **direction A (tabs), lavender accent** (Settled 6): Map, Wave and Mod views in one display, a sidebar with Groups or the Browser, an on-screen keyboard (*UI*) |
+| UI | The workbench, **direction A (tabs)** (Settled 6), the lane palette (Settled 33): Map, Wave and Mod views in one display, a sidebar with Groups or the Browser, an on-screen keyboard (*UI*) |
 
 ## Two depths
 
@@ -431,8 +431,8 @@ session but not in instruments or A/B.
 ## UI: the workbench
 
 Logic's one window, laid out as a workbench. **The display is the instrument.** **Direction A**
-(tabs inside one display) with the **lavender** accent (Settled 6), drawn 2026-12-02 in
-`docs/mocks/` (below).
+(tabs inside one display) (Settled 6), drawn 2026-12-02 in `docs/mocks/` (below), in the lane palette
+(Settled 33; the mocks' lavender is not used).
 
 | Area | Contents |
 |---|---|
@@ -467,11 +467,10 @@ Logic's one window, laid out as a workbench. **The display is the instrument.** 
   with an *Edit at* Instrument · Group · Zone scope, status line, keyboard strip. Direction B (a
   tree beside stacked panes, Logic's way) and the other accents (blue lace, carnelian) were not
   chosen.
-- **Accent: lavender**, the mocks' `ACC` default (fill, ink and tint per theme in
-  `docs/mocks/source/`), beside Halite amber and Basalt olivine, the caution coral reserved;
-  contrast-checked in both themes as Halite's N7 when M4 writes `src/ui/DESIGN.md`. Group tints are
-  a second, muted palette for the key map (the mocks' `GT`), the one place a plugin in the lane
-  needs more than one hue.
+- **Colours: the lane palette** (Settled 33, superseding 6's lavender; common/DESIGN.md, *Workbench*,
+  *Lane palette*): what acts (the selection, markers, handles, focus) in the lane's amber; groups' and
+  zones' tints from the categorical set "Stepped", in its order, each with its name or number; the
+  caution coral reserved. The mocks' `ACC` and `GT` are not used.
 - **Free resizing, reflow, window sizes, themes, settings:** the kit's rules (Halite's
   `src/ui/DESIGN.md`).
 - **File drops** from the file manager and from hosts that drag audio (Bitwig, Reaper; Ardour's GTK
@@ -596,7 +595,7 @@ has a *Gates* table); this list is the summary.
 | **M1: Engine** | Zones and groups with every rule, the player with its tiers (the rx crossfade and its hysteresis prototyped first), streaming, voices, filters, drive, envelopes, LFOs, matrix, macros, MIDI, MPE and CLAP note expressions, outputs; `.agate` save and load, the session's `Instrument` child; the **Bungee static target built on all three CI systems with one smoke test**, its NOTICE paragraph and MPL-2.0 text in `LICENSES.txt`; `AgateMeasure` with gates 1–7 and 12 |
 | **M2: Analysis, Flex and Quick** | Root key, layers, auto-loop, crop, slicing, zone per note, normalise, file-name parsing; the NSynth exclusion list by ear; Flex per zone and slice with both types, Follow tempo, Speed and Render Flex, and the FIFO's 2× plane; Quick's four modes and the record path; gates 8–9 and the listening pass for Flex |
 | **M3: Formats and state** | SFZ, SF2/SF3, `.multisample`, `.dspreset` import; SFZ and `.multisample` export; `.agatepack`; relink; session embedding; the preset manager's file-backed kind in `common/plugin/`; the browser's back end (listing, header reads, analysis cache, preview voice); the committed format test set with ConvertWithMoss expectations, parser fuzzing; gates 10–11, 13 |
-| **M4: UI** | The kit move to `common/ui/workbench/` if not done (Settled 8); direction A with the lavender accent (`docs/mocks/`, Settled 6); Map, Wave, Mod, Quick, sidebar with Groups and Browser, keyboard, control bar, Advanced, status line; drag and drop; both themes; `src/ui/DESIGN.md`; snapshot tool and self-test; screenshots; editor perf |
+| **M4: UI** | The kit move to `common/ui/workbench/` if not done (Settled 8); direction A (`docs/mocks/`, Settled 6) in the lane palette (Settled 33); Map, Wave, Mod, Quick, sidebar with Groups and Browser, keyboard, control bar, Advanced, status line; drag and drop; both themes; `src/ui/DESIGN.md`; snapshot tool and self-test; screenshots; editor perf |
 | **M5: Ship v1.0** | Manual, release notes, the content pack, Linux tarball, installer entry, clap-validator, CI on three platforms, host runs (Ardour, Bitwig, Reaper, Carla, Zrythm), listening pass, release (pushing and tagging left to the user) |
 | **M6: 1.1** | `.exs` import if *Open* 3 clears |
 

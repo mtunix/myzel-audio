@@ -66,7 +66,7 @@ SpectrumView::SpectrumView (HaliteController& c, DisplayModel& m)
     setOpaque (true);
 
     // The chips are the bar's pills again, under their bands; titled apart from them for screen readers.
-    const std::function<juce::Colour()> harshInk = [] { return theme::current().harshText; };
+    const std::function<juce::Colour()> harshInk = [] { return theme::current().secondText; };
     for (const auto band : { Band::ess, Band::harsh })
     {
         auto& chip = getChip (band);
@@ -303,7 +303,7 @@ void SpectrumView::paintBackground (juce::Graphics& g, const scales::SpectrumGeo
 
     const auto harshEdgeLit = hover == T::harshLow || hover == T::harshHigh || (dragging && (pressed == T::harshLow || pressed == T::harshHigh));
     if (m.harshShown)
-        region (m.bands.harshLow, m.bands.harshHigh, t.harshFill, t.harshText, essSelected ? 0.06f : 0.16f, essSelected ? 0.3f : 0.8f, harshEdgeLit);
+        region (m.bands.harshLow, m.bands.harshHigh, t.secondFill, t.secondText, essSelected ? 0.06f : 0.16f, essSelected ? 0.3f : 0.8f, harshEdgeLit);
     region (m.bands.essLow, m.bands.essHigh, t.accentFill, t.accentText, essSelected ? 0.11f : 0.05f, essSelected ? 0.7f : 0.3f, false);
 
     g.setColour (t.line);
@@ -419,7 +419,7 @@ void SpectrumView::paint (juce::Graphics& g)
     };
 
     if (tr.harsh)
-        curve (tr.harshY, t.harshText, false);
+        curve (tr.harshY, t.secondText, false);
     curve (tr.essY, t.accentText, true);
 
     // Ess's handles: discs in its ink, filled while Ess is selected, hollow otherwise, larger under the pointer or
@@ -468,7 +468,7 @@ void SpectrumView::paint (juce::Graphics& g)
         const auto harshX = geo.xOf (m.bands.harshLow) + inset;
         const auto w = labels.widthOf (tr.harshTitle, titleFont) + 2.0f;
         if (harshX + w + 6.0f < essX || harshX > essX + essW + 6.0f)
-            label (tr.harshTitle, harshX, t.harshText);
+            label (tr.harshTitle, harshX, t.secondText);
     }
 }
 

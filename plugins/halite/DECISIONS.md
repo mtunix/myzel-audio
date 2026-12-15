@@ -916,3 +916,10 @@ review):
      bright column still counts cold starts. Alternative: the rule that no ess exists until a voice has been heard
      (*Open* 2), a detector change that moves the separability and tail readings and every golden, for a cut nobody
      heard. VocalSet's mid-take misses are not cold starts and stay in *Open* 2.
+172. **Halite's colours became the lane's** (issue #71, 2026-12-15, the user): the amber accent (Dark `#f0b44c`; Light
+     fill `#f2b44a`, ink and edge `#8f5600`, tint `#fdf3e1`) and Harsh, now the lane's second accent (`secondFill`,
+     `secondText`), moved from Halite's `brand()` and `Tokens` into the workbench kit, which every tool draws with
+     (common/DESIGN.md, *Workbench*, *Lane palette*). Halite's own `Tokens` are gone; its contrast pairs are the
+     kit's and four of its own. Pixel for pixel: `tools/ui_diff.py halite` showed no difference. Supersedes PLAN.md's
+     one accent per tool (N2). Alternative: each tool keeping an accent of its own (Galena's cyan made it read as
+     another product).

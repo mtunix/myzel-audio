@@ -622,48 +622,8 @@ void checkThemeAndContrast()
     const auto& brand = wb::brand();
     check (brand.name == "Calcite", "one brand, Calcite, for both");
 
-    for (const auto name : { wb::ThemeName::dark, wb::ThemeName::light })
-    {
-        const auto& t = wb::theme::tokens (name);
-        const auto label = juce::String (name == wb::ThemeName::dark ? "Dark" : "Light");
-        constexpr double text = 4.5, graphic = 3.0;
-
-        const std::vector<wb::theme::ContrastPair> pairs {
-            { "text on background", t.text, t.background, text },
-            { "text on surface", t.text, t.surface, text },
-            { "text on raised", t.text, t.raised, text },
-            { "text on canvas", t.text, t.canvas, text },
-            { "text on the lit panel", t.text, t.selectedTint, text },
-            { "secondary on background", t.secondary, t.background, text },
-            { "secondary on surface", t.secondary, t.surface, text },
-            { "secondary on raised", t.secondary, t.raised, text },
-            { "secondary on canvas", t.secondary, t.canvas, text },
-            { "secondary on the lit panel", t.secondary, t.selectedTint, text },
-            { "the accent's ink on the lit panel (title)", t.accentText, t.selectedTint, text },
-            { "the lit panel's edge on background", t.accentText, t.background, graphic },
-            { "the lamp lit on canvas", t.accentText, t.canvas, graphic },
-            { "the lamp lit on raised", t.accentText, t.raised, graphic },
-            { "Match on, the switch on background", t.accentText, t.background, graphic },
-            { "the meter's RMS on its track", t.meterRms, t.track, graphic },
-            { "caution on surface (Bypass)", t.caution, t.surface, text },
-        };
-
-        auto failed = 0;
-        juce::String worst;
-        auto lowest = 99.0;
-        for (const auto& p : pairs)
-        {
-            const auto ratio = wb::theme::contrast (p.foreground, p.background);
-            if (ratio < p.minimum)
-                ++failed;
-            if (ratio / p.minimum < lowest)
-            {
-                lowest = ratio / p.minimum;
-                worst = juce::String (p.what) + " " + juce::String (ratio, 2) + ":1";
-            }
-        }
-        check (failed == 0, (label + ": " + juce::String ((int) pairs.size()) + " pairs at 4.5:1 (text) or 3:1 (marks); closest " + worst).toRawUTF8());
-    }
+    // Every pairing the two editors draw is one of the lane palette's.
+    myzel::testing::workbench::checkContrast ([] (const wb::Tokens&) { return std::vector<wb::theme::ContrastPair>(); });
 }
 
 //==============================================================================

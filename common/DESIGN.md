@@ -264,8 +264,8 @@ is the plugin's; the grid (12 px gutters, selector column left, output column ri
 ## Workbench
 
 The tools lane's face: a flat, software-style display that is the whole window,
-freely resizable, in a dark and a light theme, with the Navy canvas every tool shares and an accent each
-plugin brings. The kit lives in `ui/workbench/` (`myzel::workbench`, target `MyzelWorkbench`), built in
+freely resizable, in a dark and a light theme, with the Navy canvas and the **lane palette** every tool shares
+(*Lane palette* below): no tool brings a colour of its own. The kit lives in `ui/workbench/` (`myzel::workbench`, target `MyzelWorkbench`), built in
 Halite and moved here when the second tool needed it (Galena M2, step 1, 2026-12-10), pixel for pixel:
 `tools/ui_diff.py halite` showed no difference. Halite, Calcite and Galena use it; Basalt builds its
 editor on it. A workbench plugin keeps its editor (layout, reflow, frame clock, menus), its displays,
@@ -275,11 +275,8 @@ widgets or the studio view.
 ### What a plugin supplies
 
 - **`brand()`** (`Theme.h`): declared in the kit, defined once per binary in the plugin's UI sources (as
-  `Theme::palette()`): its name (the header's wordmark, the settings file), its version, and
-  its **accent** in Dark and Light (`Accent`: `fill`, `text` (the ink), `edge`, `tint`). The kit builds the
-  tokens from the Navy values and the accent; `focus` is the accent's ink. A plugin with colours of its own
-  (Halite's Harsh band) derives its `Tokens` from the kit's and adds them, read through its own
-  `theme::current()`. A folder of two plugins whose tests link both into one binary (Calcite's Tap and
+  `Theme::palette()`): its name (the header's wordmark, the settings file) and its version, **never a
+  colour**. Every token, the accents and the categorical set included, is the kit's (*Lane palette*). A folder of two plugins whose tests link both into one binary (Calcite's Tap and
   Switch) defines one `brand()`, in a source both plugins' targets list: one name, one accent, one theme;
   each editor keeps its window size under its own name (`userSettings::windowSize ("switch")`).
 - **A `Controller`** (`Controller.h`, on `EditorController`): `help (id)`, every control's name and sentence
@@ -295,8 +292,11 @@ widgets or the studio view.
 - **The editor** derives from `EditorShell` (below), implements `HelpHost` (a control finds it among its
   parents and reports hover and focus) and passes the Header its bypass parameter ID and, where it has one, a
   latency read-out (`setLatencyText`, any time; without it the header shows none).
-- **Its contrast pairs**: the self-test computes the WCAG ratio of every pairing the editor draws
-  (`theme::contrast`, `theme::ContrastPair`); the list is the plugin's.
+- **Its contrast pairs**: the self-test computes the WCAG ratio of every pairing the editor draws. The lane
+  palette's pairings over the Navy grounds are the kit's (`theme::contrastPairs`); the plugin lists only pairings
+  of its own beyond them (Halite's dimmed chip, its solos on their well; Galena and Calcite have none) and hands
+  them to `checkContrast` (`testing/WorkbenchSelfTest.h`), which checks both lists in both themes and the
+  palette's rules.
 
 ### Editor shell
 
@@ -334,7 +334,7 @@ self-test runs.
 
 | File | Role |
 |---|---|
-| `Theme` | the Navy tokens, `Accent` and `brand()`, themes (Dark, Light, System), `contrast`, the fonts and type sizes; defines the family kit's `Theme::palette()`, `look()` and `studio()` from the tokens, for what a workbench plugin links (`EditorController`) and never shows |
+| `Theme` | the Navy tokens and the lane palette (accent, second accent, categorical set), `brand()`, the lane's contrast pairs, themes (Dark, Light, System), `contrast`, the fonts and type sizes; defines the family kit's `Theme::palette()`, `look()` and `studio()` from the tokens, for what a workbench plugin links (`EditorController`) and never shows |
 | `Help.h` | `HelpText` (a name and one sentence), `HelpHost` |
 | `Controller` | parameter access, gestures and undo steps, the status line's help and messages, the plugin's hooks (above) |
 | `Widgets` | `ValueControl`, `RingKnob`, `ValueField`, `Segmented`, `ToolButton`, `MenuButton`, `FilledButton`, `Switch`, `SoloButton`, `BandPill`, icons |
@@ -349,8 +349,7 @@ self-test runs.
 
 ### Tokens
 
-Drawing code takes every colour from `theme::current()`. The Navy values are the kit's; the accent rows are
-the plugin's (Halite's amber shown).
+Drawing code takes every colour from `theme::current()`. Every value is the kit's, the same in every tool.
 
 | Token | Dark | Light | Used for |
 |---|---|---|---|
@@ -366,9 +365,11 @@ the plugin's (Halite's amber shown).
 | faint | #586078 | #a2a9ba | inactive only: disabled buttons, a dimmed value arc, a segment that does nothing now; never the label of a control that can still be edited |
 | signal / signalCore | #5c6684 / #8f97ad | #7d87a3 / #4f5872 | a waveform's peak / its RMS core |
 | signalFill / signalLine | #1a2132 / #8f97ad | #e3e7f0 / #4f5872 | a spectrum's fill / its line |
-| accentFill / accentText | plugin (#f0b44c / #f0b44c) | plugin (#f2b44a / #8f5600) | the accent: areas (a removed part, chips, the filled button) / ink (lines, arcs, handles, dots, accent text) |
-| removedEdge | plugin (transparent) | plugin (#8f5600) | the accent fill's outer pixel where the fill alone reads too faint; the header cube's outline |
-| selectedTint | plugin (#2a2418) | plugin (#fdf3e1) | a wash of the accent: a selected pill or row, a latched button |
+| accentFill / accentText | #f0b44c / #f0b44c | #f2b44a / #8f5600 | the lane's accent, amber: areas (a removed part, chips, the filled button) / ink (lines, arcs, handles, dots, accent text) |
+| secondFill / secondText | #c06a2e / #de8240 | #d9783c / #7a3212 | the second accent, burnt orange: a tool's second band or stage (Halite's Harsh) |
+| removedEdge | transparent | #8f5600 | the accent fill's outer pixel where the fill alone reads too faint; the header cube's outline |
+| selectedTint | #2a2418 | #fdf3e1 | a wash of the accent: a selected pill or row, a latched button |
+| categories[0–5] | see *Lane palette* | see *Lane palette* | what names things: groups, zones, bands, tracks |
 | focus | the accent's ink | the accent's ink | keyboard focus rings |
 | caution | #ff7a6e | #b3261e | Bypass engaged only (text and border; its tint is 14 % of it over surface); never an accent |
 | track / trackActive | #0b0f17 / #242c42 | #e6e9f0 / #ffffff | segment wells, tab wells, a switch off / the chosen segment, an "on" tool button (`track` in Light) |
@@ -383,6 +384,51 @@ fill is only for areas, which carry navy text or a `removedEdge`, and every mark
 a dot, accent text, focus) takes the dark ink. In Dark the two may be one colour. **Flat:** no gradients,
 bevels or shadows except the dialog's card; corners 6 px on buttons, the preset field and segment wells,
 4 px on a chosen segment, 5 px on fields; pills and value chips fully round.
+
+### Lane palette
+
+**One palette for the whole tools lane** (issue #71, 2026-12-15): every tool, present and future (Halite, Galena,
+Calcite, Basalt, Agate and the next), draws only with the kit's tokens. **No tool has an identity colour**, the
+header's cube included, and no tool chooses an accent; the name tells the tools apart. The palette started from
+Halite's (its amber and Harsh, Halite's *Settled* 172) and is defined once, in `Theme.cpp`; a new colour is a change
+to the kit and this section, for every tool, never a plugin's own.
+
+- **The accent, amber**, keeps one meaning in every tool: **what the tool acts on** (the removed part, the
+  threshold, the reduction, the Ceiling), plus selection and focus.
+- **The second accent, burnt orange**, is the accent deeper: a tool's second band or stage (Halite's Harsh),
+  never a third meaning.
+- **Caution, coral**, only for Bypass engaged; never an accent.
+- **The categorical set "Stepped"**, six colours (`Tokens::categories`, `category (index)`), for **what names
+  things**: groups, zones, bands, tracks. Hues stay clear of the accent, the second accent and caution; lightness
+  alternates so neighbours differ in brightness as well as hue. Dark uses one colour for fill and ink; Light splits
+  each like the accent, the fill for areas (carrying navy text, `onAccent`), the ink for lines, handles and text.
+
+| # | Name | Dark (fill and ink) | Light fill | Light ink | Dark on canvas | Light ink on canvas | Navy on fill |
+|---|---|---|---|---|---|---|---|
+| 0 | sky | #98dbff | #98dbff | #00729b | 12.7:1 | 4.75:1 | 11.5:1 |
+| 1 | violet | #9576dc | #9576dc | #532796 | 5.39:1 | 8.78:1 | 4.87:1 |
+| 2 | mint | #70ddb1 | #70ddb1 | #047554 | 11.6:1 | 5.01:1 | 10.4:1 |
+| 3 | blue | #6fa7ee | #6fa7ee | #0053a4 | 7.71:1 | 6.64:1 | 6.96:1 |
+| 4 | rose | #f594c3 | #f594c3 | #a42c71 | 9.05:1 | 5.80:1 | 8.17:1 |
+| 5 | lime | #cef682 | #cef682 | #557200 | 15.6:1 | 4.86:1 | 14.1:1 |
+
+Closest pair (OKLab ΔE ×100): 9.5 or more in normal vision, 3.5–5.1 under protan, deutan and tritan simulation.
+Chosen by the user from three sets on a mock canvas (https://claude.ai/artifact/YLZpuJ6vA59rtfb54VpSjJ; A "Even"
+and C "Four" not chosen).
+
+Rules that go with it:
+
+- **A colour is never the only cue**: every coloured group, zone or band also carries its name or number. No six
+  hues beside the reserved ones stay apart under every colour-vision deficiency.
+- **Categorical colours name, they never act**: the selection, the threshold and what is removed stay the
+  accent; a selected group gets an accent outline, never a categorical colour.
+- **Order is the table's**; a seventh item cycles back to the first (`category (6)` is `category (0)`).
+- **Known weak spot:** Light's lime ink sits near the accent's ink under deuteranopia; with the first rule, the
+  name beside it tells them apart.
+- **Checked by the kit:** `theme::contrastPairs` holds every pairing of the palette over the Navy grounds (text
+  4.5:1, marks 3:1; each categorical ink on background, surface, canvas and panel as text, on raised as a mark,
+  navy on each fill), and `checkContrast` also checks the rules above it can (amber, its Light split, caution and
+  the second accent apart from it, the six apart from the reserved colours, the cycle).
 
 ### Type
 
@@ -563,7 +609,7 @@ by `tools/release.py screenshots <id>` (`docs/RELEASING.md`, *The screenshots*).
 | `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, `--tips` (only the tooltip sheet: `saveTipSheet` draws the plugin's representative tips with the real `KitLookAndFeel` into `tooltips.png` and `tooltips@2x.png`), all in a scratch session. The plugin brings its scenes, meter seeding, self-test and tips |
 | `StartWetChecks` | Start Wet's cases through a send effect's processor (return track, other tracks, Always and Never, restores in every order, a prepare on another thread, later track changes, outside a wrapper), called from each plugin's `StartWetTests.cpp` |
 | `ClapHostStub` | a CLAP host serving only track info (`clap.track-info/1`, or the draft ID alone) with the flags a test sets, counting the queries (Start Wet's tests) |
-| `WorkbenchSelfTest` | the workbench editor shell's checks (`checkShell<Editor>`, on editors of their own): opening size, limits and free aspect, every ⚙ size set, ticked and stored under the editor's name, the size and theme never in the session, `setWindowSize`'s minimum, Help offered or not, Dark and Light applied, ticked and stored, a new editor in the user's theme, System following the desktop, Escape with nothing open left to the host, the undo keys through the controller (or left to the host without a history), and closing on the desktop with a part in keyboard focus |
+| `WorkbenchSelfTest` | `checkContrast`: the lane palette's contrast pairs and the plugin's own in both themes, and the palette's rules (*Workbench*, *Lane palette*); the workbench editor shell's checks (`checkShell<Editor>`, on editors of their own): opening size, limits and free aspect, every ⚙ size set, ticked and stored under the editor's name, the size and theme never in the session, `setWindowSize`'s minimum, Help offered or not, Dark and Light applied, ticked and stored, a new editor in the user's theme, System following the desktop, Escape with nothing open left to the host, the undo keys through the controller (or left to the host without a history), and closing on the desktop with a part in keyboard focus |
 | `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), ⚙ › Start Wet where the header has it (On return tracks by default, each choice stored and ticked, the open instance's mix lock left alone), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), tooltips (`checkPlainTooltips`, both views: no tooltip, accessible help or title holds the markup, every stored tip matches its tooltip, and the editor's `TipWindow` shows a tip in sections), and the two views (switching, header keys, session and default view, following a restored session) |
 
 `Tip` has unit tests in Mulberry's suite (`plugins/mulberry/tests/TipTests.cpp`, `[tips]`: markup

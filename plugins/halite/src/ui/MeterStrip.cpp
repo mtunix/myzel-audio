@@ -167,7 +167,7 @@ void MeterStrip::paint (juce::Graphics& g)
     const auto cutTrack = track (2);
     const auto halves = std::array { cutTrack.withWidth (6.0f), cutTrack.withTrimmedLeft (7.0f) };
     const float cuts[] { model.essCut(), model.harshCut() };
-    const juce::Colour colours[] { t.accentText, t.harshText };
+    const juce::Colour colours[] { t.accentText, t.secondText };
 
     for (int b = 0; b < 2; ++b)
     {

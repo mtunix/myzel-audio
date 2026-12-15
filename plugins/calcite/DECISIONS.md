@@ -228,3 +228,7 @@ building it; each with the alternative left.
     slot count, and each slot more adds the panel width that size gives. Halite and Galena add nothing
     (their snapshots pixel-identical). Alternative: Calcite resizing itself and storing the widened size (a
     window saved with four slots reopening too wide for three).
+51. **Calcite draws with the lane palette** (issue #71, 2026-12-15, the user; supersedes Agreed 18): no tool keeps
+    a colour of its own, the header's cube included. The lit panel, the lamp, Match and focus take the lane's amber
+    and its Light split (common/DESIGN.md, *Workbench*, *Lane palette*); every contrast pair Calcite draws is one of
+    the kit's. Alternative: the pale amber kept as Calcite's (close to the lane's amber, and one colour per tool).

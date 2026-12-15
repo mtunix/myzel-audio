@@ -246,6 +246,9 @@ marks, no TODOs without a concrete next step.
   (e.g. `CERULEAN_ONLY_HALL`) stay in the plugin's CMake.
 - **Colours** come from the plugin's `Theme` palette. Drawing code defines no colour literals
   except neutral black/white shading alphas.
+- **The tools lane has one palette** (`common/DESIGN.md`, *Workbench*, *Lane palette*): amber accent, burnt-orange
+  second accent, coral caution, six categorical colours, all defined in the workbench kit. A tools-lane plugin
+  never brings a colour of its own; `brand()` is its name and version only.
 - **Never edit generated files** — JUCE BinaryData (`<Name>Assets.h`), anything under `build*/`
   or `dist/`.
 

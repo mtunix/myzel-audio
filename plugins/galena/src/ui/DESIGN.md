@@ -8,24 +8,25 @@ The decisions behind this page are PLAN.md, Settled 81–98, and for Input, Lear
 
 ## Identity
 
-- **Canvas:** the workbench's Navy, Dark and Light (common/DESIGN.md, *Tokens*).
-- **One accent, lead-blue cyan** `#6cc4e0`, from galena's bluish lustre (Settled 25). In Dark it is fill and ink
-  at once. In Light the fill reads too faint on the paper for a mark (1.9:1 on the canvas), so Light splits it:
-  a fill for areas (the removed part, the chip) and a dark ink near `#0f6f8f` for every mark and accent text,
-  and the removed part carries an ink edge.
+- **Canvas and palette:** the workbench's Navy and the lane palette, Dark and Light (common/DESIGN.md, *Tokens*,
+  *Lane palette*). Galena brings no colour of its own (Settled 124; the lead-blue cyan of Settled 25 is gone).
+- **One accent, the lane's amber.** In Dark it is fill and ink at once. In Light the fill reads too faint on the
+  paper for a mark, so it splits: the fill for areas (the removed part, the chip), the dark ink for every mark and
+  accent text, and the removed part carries an ink edge.
 - **Caution coral only for Bypass**, as every workbench plugin.
 - The scope is the window: what the clip takes is the one thing in colour on it.
 
 ## Tokens
 
-The kit's Navy tokens with Galena's accent (`brand()`, `Theme.cpp`):
+The kit's tokens alone (`brand()` in `Theme.cpp` gives only the name and version). Where Galena puts the lane's
+accent:
 
 | Token | Dark | Light | Used for |
 |---|---|---|---|
-| accentFill | #6cc4e0 | #5fbcd9 | the removed part in the scope, the Ceiling's chip, the cube |
-| accentText | #6cc4e0 | #0f6f8f | the Ceiling's dashed lines, knob arcs, the Clip bar and read-out, the Auto Gain lamp, Learn and Delta on, the Ceiling's read-out, focus rings |
-| removedEdge | transparent | #0f6f8f | the removed part's outer pixel (Light) |
-| selectedTint | #1c2a3a | #e9f4fa | Learn and Delta latched on |
+| accentFill | #f0b44c | #f2b44a | the removed part in the scope, the Ceiling's chip, the cube |
+| accentText | #f0b44c | #8f5600 | the Ceiling's dashed lines, knob arcs, the Clip bar and read-out, the Auto Gain lamp, Learn and Delta on, the Ceiling's read-out, focus rings |
+| removedEdge | transparent | #8f5600 | the removed part's outer pixel (Light) |
+| selectedTint | #2a2418 | #fdf3e1 | Learn and Delta latched on |
 
 Where the Navy tokens go: `background` the window and the toolbar, `surface` the header and the control bar,
 `canvas` the scope, `panel` the meters' strip, `track` the meters' tracks and the Mode well, `raised` the knobs'
@@ -36,13 +37,13 @@ labels, Auto Gain's read-out while it is off and the Clip read-out in Bypass, `c
 
 ### Contrast
 
-`theme::contrastPairs` lists 31 pairs per theme and the self-test computes each: text at 4.5:1 or more (`text`
-and `secondary` on every ground the editor draws, the accent's ink as text on the surface, the panel and the
-tint, the chip's `onAccent` on the fill, caution on its tint), marks at 3:1 or more (the focus ring, the knob
-arcs, the dashed lines on the canvas, the lamp on its pill, the Clip bar and its hold line on their track, the signal on the canvas,
-the RMS bar on its track, the removed part on the canvas: Dark's fill itself, Light's ink edge). The ink
-`#0f6f8f` measures 4.99:1 on Light's canvas, 5.50:1 on the surface, 4.68:1 on the track (a mark there needs 3);
-Dark's accent 7.0–9.7:1 on every ground. Closest pairs: as the self-test prints them (*Snapshot tool*).
+Every pairing Galena draws is one of the lane palette's, which the kit lists (`theme::contrastPairs`) and the
+self-test checks in both themes (`checkContrast`, common/DESIGN.md, *Lane palette*): text at 4.5:1 or more (`text`
+and `secondary` on every ground, the accent's ink as text on the surface, the panel and the tint, the chip's
+`onAccent` on the fill, caution on its tint), marks at 3:1 or more (the focus ring, the knob arcs, the dashed lines
+on the canvas, the lamp on its pill, the Clip bar and its hold line on their track, the signal on the canvas, the
+RMS bar on its track, the removed part on the canvas: Dark's fill itself, Light's ink edge). Galena has none of
+its own. Closest pairs: as the self-test prints them (*Snapshot tool*).
 
 ## Type
 
@@ -274,7 +275,7 @@ not drive the frame clock (`GalenaEditor::stopVBlankClock`), the scene's own fra
 for a repaint painted into an image at 2x, in this thread's CPU time; then 600 idle frames with no audio and 600
 with silence playing, counting repaints; then full repaints cold and warm at 1x and 2x.
 
-`--selftest` checks: contrast, both themes; the accent values; the layout at eight sizes from the minimum
+`--selftest` checks: contrast, both themes, and the lane palette's values; the layout at eight sizes from the minimum
 760 × 420 to 3840 × 2400, 760 × 900 among them for the bar at full size in the narrowest window (the parts tile without overlap and inside the window, the scope at least 400 × 150, the toolbar's
 and the bar's contents inside and apart, the compact breakpoint, the mock's sizes at the default, the chip inside
 the scope at any Ceiling); Tab reaching every control in order, the scope no stop and a picture, titles,
@@ -325,7 +326,7 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 |---|---|
 | `GalenaEditor` | the editor on the kit's `EditorShell` and `PresetMenus`: layout, reflow, frame clock, the help card, Escape's order, `HelpHost` |
 | `GalenaController` | the kit's `Controller` with Galena's help and steps, the oversampling state and the factor in effect, the latency, Auto Gain's figure, Learn, the UI state |
-| `Theme` | `brand()` (name, version, the cyan accent), the contrast pairs, Bypass's strength for the removed part |
+| `Theme` | `brand()` (name, version), Bypass's strength for the removed part |
 | `UiState.h` | the frozen UI state keys |
 | `Help` | every control's name and sentence |
 | `ScopeModel` | the editor's one reader of the feed: the history mirror, the meters |

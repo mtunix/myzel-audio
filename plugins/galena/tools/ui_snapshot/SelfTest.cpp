@@ -173,32 +173,8 @@ int removedPixels (ui::ScopeView& scope, float alpha)
 //==============================================================================
 void checkContrast()
 {
-    std::printf ("Contrast\n");
-    for (const auto name : { wb::ThemeName::dark, wb::ThemeName::light })
-    {
-        juce::StringArray failed;
-        const auto pairs = ui::theme::contrastPairs (wb::theme::tokens (name));
-        auto closest = 100.0;
-        juce::String closestWhat;
-        for (const auto& pair : pairs)
-        {
-            const auto ratio = wb::theme::contrast (pair.foreground, pair.background);
-            if (ratio < pair.minimum)
-                failed.add (juce::String (pair.what) + " " + juce::String (ratio, 2));
-            if (ratio / pair.minimum < closest)
-            {
-                closest = ratio / pair.minimum;
-                closestWhat = juce::String (pair.what) + " " + juce::String (ratio, 2) + ":1";
-            }
-        }
-        check (failed.isEmpty(), str (name == wb::ThemeName::dark ? "Dark: every text and mark pair meets its ratio" : "Light: every text and mark pair meets its ratio",
-                                      juce::String ((int) pairs.size()) + " pairs, closest " + closestWhat + (failed.isEmpty() ? juce::String() : "; " + failed.joinIntoString ("; "))));
-    }
-
-    const auto& dark = wb::theme::tokens (wb::ThemeName::dark);
-    const auto& light = wb::theme::tokens (wb::ThemeName::light);
-    check (dark.accentFill == juce::Colour (0xff6cc4e0) && dark.accentText == juce::Colour (0xff6cc4e0), "Dark's accent is #6cc4e0, fill and ink");
-    check (light.accentText == juce::Colour (0xff0f6f8f) && light.accentFill != light.accentText, "Light splits the accent: the ink #0f6f8f, a lighter fill");
+    // Every pairing the editor draws is one of the lane palette's.
+    workbench::checkContrast ([] (const wb::Tokens&) { return std::vector<wb::theme::ContrastPair>(); });
 }
 
 void checkLayout (GalenaEditor& editor)

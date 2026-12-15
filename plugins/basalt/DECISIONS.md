@@ -340,3 +340,7 @@ M2 gates, 2026-12-04 (decided by the maintainer, each on its GitHub issue):
     sample at a time over the 50 ms glide *(issue #1, 2026-12-11)*. Rejected: the fractional read
     with linear interpolation (M1), which nulls a Nyquist-rate key at half a sample: VCA RMS's
     Look-ahead row read −11.7 dB, Upward's −54.8 and VCA Peak's −59.3 at 44.1 kHz; all pass now.
+83. **No accent of Basalt's own** (issue #71, 2026-12-15, the user; supersedes 19): every tool draws with the lane
+    palette the kit defines (common/DESIGN.md, *Workbench*, *Lane palette*): the reduction, the threshold and focus in
+    the lane's amber, a second stage that needs its own colour (Character, Upward's lift) in the second accent, burnt
+    orange; `brand()` gives only the name and version. Olivine is not used.

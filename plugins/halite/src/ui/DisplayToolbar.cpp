@@ -21,7 +21,7 @@ namespace
             case 0:  return t.signal;
             case 1:  return t.accentFill;
             case 2:  return t.text;
-            default: return t.harshFill;
+            default: return t.secondFill;
         }
     }
 

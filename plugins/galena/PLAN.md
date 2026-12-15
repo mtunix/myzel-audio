@@ -34,8 +34,8 @@ Galena follows the tools lane as Halite set it out (`../halite/PLAN.md`, *The th
 - **Name** is a mineral: galena, lead sulphide. Its crystals are cubes, a waveform squared off
   at the ceiling, and the galena crystal with a cat's whisker was the first semiconductor
   diode, the part that clips in hardware (Settled 10).
-- **One style, the workbench:** the Navy canvas, Galena's own accent (a lead-blue cyan from
-  galena's bluish lustre, Settled 25), one view, free resizing.
+- **One style, the workbench:** the Navy canvas and the lane palette (Settled 124; no colour of
+  Galena's own), one view, free resizing.
 - **Measured against the task:** the ceiling, aliasing, passband, clicks and latency are gated
   (*Gates*).
 - **When idle:** the lane's rule is bit-identity with the latency-aligned input. Galena's
@@ -233,8 +233,9 @@ Layout **A · Scope** of the mock canvas (approved 2026-12-04, Settled 24), with
 | **Meters** (right strip) | **Clip:** the reduction in dB hanging from the top in the accent, peak-held, with its read-out. **Out:** L and R output peak and RMS, with the peak read-out |
 | **Control bar** | In the signal's order: Input (small disc, bipolar) with Learn (latched button) beside it, Ceiling (large disc), Mode (segmented well: Hard, Soft, Smooth, Warm), Auto Gain (lamp button, the gain read-out under it, −Ceiling − Input dB), Output (small disc, bipolar), Delta (button, "hear what's clipped") (Settled 114, 116) |
 
-- **Accent:** lead-blue cyan, `#6cc4e0` in Dark (Settled 25). Light splits it: the fill `#5fbcd9` for
-  areas, the ink `#0f6f8f` for marks and accent text (Settled 82). Caution coral stays only for Bypass.
+- **Accent:** the lane's amber (Settled 124, superseding the cyan of 25 and 82; common/DESIGN.md,
+  *Workbench*, *Lane palette*). Light splits it: the fill for areas, the ink for marks and accent text.
+  Caution coral stays only for Bypass.
 - **No status line** in layout A; help is a card beside the control after a moment's hover or focus
   (Settled 84).
 - **Free resizing, reflow, window sizes, themes (Dark, Light, System), settings:** the kit's rules

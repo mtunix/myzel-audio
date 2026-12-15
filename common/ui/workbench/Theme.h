@@ -2,13 +2,22 @@
 
 #include "common/ui/Theme.h"
 
+#include <array>
+#include <vector>
+
 namespace myzel::workbench
 {
 
+/** One colour of the categorical set: the fill for areas (carrying navy text), the ink for lines, handles and text. */
+struct Category
+{
+    juce::Colour fill, text;
+};
+
 /**
-    The workbench's colours as named tokens: the Navy canvas every tool shares and the accent the plugin brings
-    (common/DESIGN.md, Workbench). Drawing code takes every colour from here, never a literal (black and white
-    shading alphas excepted).
+    The workbench's colours as named tokens: the Navy canvas and the lane palette every tool shares, and no colour
+    of a plugin's own (common/DESIGN.md, Workbench, Lane palette). Drawing code takes every colour from here, never
+    a literal (black and white shading alphas excepted).
 */
 struct Tokens
 {
@@ -16,7 +25,8 @@ struct Tokens
     juce::Colour text, secondary;
     juce::Colour signal, signalFill;            // the waveform's peak; the spectrum's fill
     juce::Colour signalCore;                    // the waveform's RMS core, inside the peak
-    juce::Colour accentFill, accentText;        // the plugin's accent: fills and areas; lines, arcs, handles and text
+    juce::Colour accentFill, accentText;        // the lane's accent, amber: fills and areas; lines, arcs, handles and text
+    juce::Colour secondFill, secondText;        // the second accent, burnt orange: a tool's second band or stage
     juce::Colour removedEdge;                   // the removed part's outer pixel; transparent where the fill reads alone
 
     juce::Colour caution;                       // Bypass only, apart from the accent
@@ -33,26 +43,25 @@ struct Tokens
     juce::Colour meterPeak, meterRms;           // the meters' peak and RMS bars
     juce::Colour focus;                         // keyboard focus ring: the accent's ink
     juce::Colour overlay;                       // behind a dialog or an overlay
-};
 
-/** The accent a plugin brings to the Navy canvas, in one theme. */
-struct Accent
-{
-    juce::Colour fill;      // areas, and chips carrying navy text
-    juce::Colour text;      // the ink: lines, arcs, handles, dots, accent text, focus rings
-    juce::Colour edge;      // the fill's outer pixel where the fill alone reads too faint (Light), else transparent
-    juce::Colour tint;      // the selected tint, a wash of the accent
+    static constexpr int categoryCount = 6;
+    std::array<Category, categoryCount> categories; // set "Stepped": what names things (groups, zones, bands), never what acts
+
+    /** The categorical colour of the item at an index; a seventh item cycles back to the first. */
+    const Category& category (int index) const noexcept
+    {
+        return categories[(size_t) (((index % categoryCount) + categoryCount) % categoryCount)];
+    }
 };
 
 /**
-    What a workbench plugin brings: its name (the wordmark, the settings file), its version and its accent in
-    each theme. Declared here, defined once per binary in the plugin's UI sources; a folder of two plugins
-    linked into one test binary (Calcite) defines one, in a source both plugins share.
+    What a workbench plugin brings: its name (the wordmark, the settings file) and its version; never a colour.
+    Declared here, defined once per binary in the plugin's UI sources; a folder of two plugins linked into one
+    test binary (Calcite) defines one, in a source both plugins share.
 */
 struct Brand
 {
     juce::String name, version;
-    Accent dark, light;
 };
 
 const Brand& brand();
@@ -94,10 +103,16 @@ namespace theme
     /** A text colour over its background, as a self-test checks it. */
     struct ContrastPair
     {
-        const char* what;
+        juce::String what;
         juce::Colour foreground, background;
         double minimum;
     };
+
+    /** The lane palette's pairings over the Navy grounds, which every workbench self-test checks; a plugin lists only its own. */
+    std::vector<ContrastPair> contrastPairs (const Tokens&);
+
+    /** The categorical set's names, in its order. */
+    inline constexpr std::array<const char*, Tokens::categoryCount> categoryNames { "sky", "violet", "mint", "blue", "rose", "lime" };
 
     /** The accent fill's strength over the part of a filled button's progress still to come. */
     inline constexpr float progressRemainderAlpha = 0.45f;

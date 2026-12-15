@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <vector>
 
 namespace myzel::testing::workbench
 {
@@ -54,6 +55,63 @@ namespace detail
     {
         return c.keyPressed (juce::KeyPress (key, mods.withFlags (juce::ModifierKeys::commandModifier), 0));
     }
+}
+
+/**
+    The contrast of every pairing an editor draws, in both themes: the lane palette's (the kit's `theme::contrastPairs`)
+    and the plugin's own (`ownPairs (tokens)`), text at 4.5:1, marks at 3:1; then the palette's rules (common/DESIGN.md,
+    Workbench, Lane palette).
+*/
+template <typename OwnPairs>
+void checkContrast (OwnPairs&& ownPairs)
+{
+    namespace wb = myzel::workbench;
+    using detail::expect;
+    std::printf ("Contrast (the lane palette's pairs and the plugin's own: 4.5:1 for text, 3:1 for marks)\n");
+
+    for (const auto name : { wb::ThemeName::dark, wb::ThemeName::light })
+    {
+        const auto& t = wb::theme::tokens (name);
+        auto pairs = wb::theme::contrastPairs (t);
+        const auto lane = pairs.size();
+        for (auto& pair : std::vector<wb::theme::ContrastPair> (ownPairs (t)))
+            pairs.push_back (std::move (pair));
+
+        juce::StringArray failed;
+        juce::String closest;
+        auto margin = 1.0e9;
+        for (const auto& pair : pairs)
+        {
+            const auto ratio = wb::theme::contrast (pair.foreground, pair.background);
+            if (ratio < pair.minimum)
+                failed.add (pair.what + " " + juce::String (ratio, 2));
+            if (ratio / pair.minimum < margin)
+            {
+                margin = ratio / pair.minimum;
+                closest = pair.what + " " + juce::String (ratio, 2) + ":1";
+            }
+        }
+
+        expect (failed.isEmpty(), juce::String (name == wb::ThemeName::dark ? "Dark: " : "Light: ") + juce::String ((int) pairs.size()) + " pairs ("
+                                      + juce::String ((int) lane) + " the lane's) meet their ratio (closest: " + closest + ")"
+                                      + (failed.isEmpty() ? juce::String() : "; " + failed.joinIntoString ("; ")));
+        std::printf ("    the waveform's RMS core against its peak %.2f:1 (noted: a tone inside the peak, not a mark)\n",
+                     wb::theme::contrast (t.signalCore, t.signal));
+    }
+
+    const auto& dark = wb::theme::tokens (wb::ThemeName::dark);
+    const auto& light = wb::theme::tokens (wb::ThemeName::light);
+    expect (dark.accentFill == juce::Colour (0xfff0b44c) && light.accentText == juce::Colour (0xff8f5600) && light.accentFill != light.accentText,
+            "the lane's accent: amber, its ink split from its fill in Light");
+    expect (std::abs (dark.caution.getHue() - dark.accentFill.getHue()) > 0.05f && dark.secondText != dark.accentText,
+            "caution and the second accent apart from the accent");
+
+    auto apart = true;
+    for (const auto* t : { &dark, &light })
+        for (const auto& c : t->categories)
+            apart = apart && c.fill != t->accentFill && c.fill != t->secondFill && c.text != t->caution;
+    expect (apart && &dark.category (wb::Tokens::categoryCount) == &dark.category (0) && &dark.category (-1) == &dark.category (wb::Tokens::categoryCount - 1),
+            "six categorical colours apart from the accents and caution; a seventh item cycles to the first");
 }
 
 /**

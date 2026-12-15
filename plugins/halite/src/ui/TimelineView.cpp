@@ -140,9 +140,9 @@ void TimelineView::drawColumns (juce::Image::BitmapData& bits, const scales::Tim
     const auto centre = row (geo.centreY), halfHeight = geo.halfHeight * scale, bottom = row (geo.plot.getBottom());
 
     const auto essRemoved = t.accentFill.withAlpha (0.9f).getPixelARGB();
-    const auto harshRemoved = t.harshFill.withAlpha (0.9f).getPixelARGB();
+    const auto harshRemoved = t.secondFill.withAlpha (0.9f).getPixelARGB();
     const auto cutFill = t.accentFill.withAlpha (0.85f).getPixelARGB();
-    const auto harshFill = t.harshFill.withAlpha (0.6f).getPixelARGB();
+    const auto harshFill = t.secondFill.withAlpha (0.6f).getPixelARGB();
     const auto signal = t.signal.getPixelARGB(), core = t.signalCore.getPixelARGB();
     const auto background = t.background.getPixelARGB(), grid = t.grid.getPixelARGB();
 

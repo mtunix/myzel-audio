@@ -40,7 +40,7 @@ reason to build it.
 - **Name** is a mineral: calcite. Clear calcite (Iceland spar) is birefringent: look through it
   and you see two images side by side, the mix and the reference. Calcite was on the lane's list
   of ideas (`../halite/PLAN.md`).
-- **One style, the workbench:** the Navy canvas, its own accent, free resizing; a small window.
+- **One style, the workbench:** the Navy canvas and the lane palette (*Settled* 51), free resizing; a small window.
 - **Measured against the task:** the switch, the handover between the plugins and the loudness
   match are gated (*Gates*).
 - **When idle:** with the button on Mix, Switch's output is bit-identical to its input. Tap's
@@ -65,7 +65,7 @@ reason to build it.
 | Stereo | Mono or stereo on both; a mono Tap feeds both sides of Switch |
 | MIDI | None |
 | Presets | None. The shared state code only (session restore); nothing worth a preset |
-| UI | Workbench, one small window each: Switch's panels, Mix and the slots, pale amber (*UI*, Agreed 18, 19, *Settled* 48; `src/ui/DESIGN.md`) |
+| UI | Workbench, one small window each: Switch's panels, Mix and the slots, the lane palette (*UI*, Agreed 19, *Settled* 48, 51; `src/ui/DESIGN.md`) |
 
 ## The two plugins
 
@@ -256,7 +256,8 @@ Workbench kit (`common/ui/workbench/`, common/DESIGN.md, *Workbench*); the detai
   its menu, the one heard lit in the accent; under each slot its match figure (shown even while Match
   is off) and its Trim, under Mix the Match switch; the status line (*Settled* 48).
 - **Tap** (320 × 140 and up): the name field, the status lamp, a meter of what is being sent.
-- **Accent:** pale amber, the faint yellow of Iceland spar (`#efd59c` in Dark).
+- **Accent:** the lane's amber (*Settled* 51, superseding Agreed 18's pale amber; common/DESIGN.md,
+  *Workbench*, *Lane palette*).
 - Keyboard: Left and Right step through Mix and the slots holding a Tap, while the editor has focus;
   Space is left to the host's transport (*Settled* 40, 49). A global hotkey is the host's job (mapping the `listen` parameter).
 

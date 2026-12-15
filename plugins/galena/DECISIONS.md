@@ -576,3 +576,9 @@ rest taken under the user's delegation:
      demo. Matched, every version plays at −19.0 LUFS (the Dry's peak sets the trim). Alternatives: −12 dB
      (9.6–10.3 LU; rendered, the user chose −9); a stereo master (already limited, the peaks 8–9 dB over the
      loudness); Karma's drums (its piano is Cerulean's demo).
+124. **Galena draws with the lane palette** (issue #71, 2026-12-15, the user; supersedes Settled 25 and 82): the
+     lead-blue cyan sat in the Navy canvas's own hue family and turned the window cool and close to monochrome, so
+     Galena read as another product than Halite. No tool keeps a colour of its own, the header's cube included: the
+     removed part, the Ceiling, the Clip meter, Learn, Delta and focus take the lane's amber and its Light split
+     (common/DESIGN.md, *Workbench*, *Lane palette*). Every contrast pair Galena draws is one of the kit's.
+     Alternative: the cyan kept as Galena's identity (one colour per tool).

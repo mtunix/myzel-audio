@@ -2,8 +2,9 @@
 
 Calcite's two editors, Switch's and Tap's, on the tools lane's workbench kit (`common/ui/workbench/`,
 common/DESIGN.md, *Workbench*). The look and the layout come from the mock canvas
-(https://claude.ai/artifact/KGah3cqdptMfiRztRvFpRE): accent B, pale amber, and Switch's layout B, two
-panels, with layout A's Match block and its figure (PLAN.md, Agreed 18, 19). The reference slots (#63)
+(https://claude.ai/artifact/KGah3cqdptMfiRztRvFpRE): Switch's layout B, two
+panels, with layout A's Match block and its figure (PLAN.md, Agreed 19; its accent B, pale amber, gave way to the
+lane palette, *Settled* 51). The reference slots (#63)
 come from a second canvas (https://claude.ai/artifact/BGi2T8itYrD6ka4EYmTeKK), its layout B: each slot's
 match figure and Trim under its panel (*Settled* 48).
 
@@ -18,10 +19,10 @@ match figure and Trim under its panel (*Settled* 48).
 
 ## Identity
 
-- **Canvas:** the workbench's Navy, Dark and Light (common/DESIGN.md, *Tokens*).
-- **One accent, pale amber**, the faint yellow of Iceland spar: lighter and less saturated than Halite's
-  amber, so the two read apart on one bus. Areas take the fill, marks the ink; in Light the fill reads too
-  faint on the paper for a mark, so the cube carries an ink edge and every mark is the dark ink.
+- **Canvas and palette:** the workbench's Navy and the lane palette, Dark and Light (common/DESIGN.md, *Tokens*,
+  *Lane palette*); Calcite brings no colour of its own (*Settled* 51).
+- **One accent, the lane's amber.** Areas take the fill, marks the ink; in Light the fill reads too faint on the
+  paper for a mark, so the cube carries an ink edge and every mark is the dark ink.
 - **One brand for both plugins** (`common/CalciteUi.cpp`): the name Calcite, one settings file, one theme.
   `CalciteTests` and the snapshot tool link both plugins, so `brand()` is defined once, in a source both
   targets list (the plugin's `CMakeLists.txt`). A theme chosen in a window restyles the open windows of
@@ -31,14 +32,14 @@ match figure and Trim under its panel (*Settled* 48).
 
 ## Tokens
 
-The kit's Navy tokens with Calcite's accent (`brand()`):
+The kit's tokens alone (`brand()` gives only the name and version). Where Calcite puts the lane's accent:
 
 | Token | Dark | Light | Used for |
 |---|---|---|---|
-| accentFill | #efd59c | #f1d8a2 | the header's cube |
-| accentText | #efd59c | #6e5522 | the lit panel's edge and title, the lamp lit, Match on, focus rings |
-| removedEdge | transparent | #6e5522 | the cube's outline |
-| selectedTint | #282620 | #fbf6ea | the lit panel |
+| accentFill | #f0b44c | #f2b44a | the header's cube |
+| accentText | #f0b44c | #8f5600 | the lit panel's edge and title, the lamp lit, Match on, focus rings |
+| removedEdge | transparent | #8f5600 | the cube's outline |
+| selectedTint | #2a2418 | #fdf3e1 | the lit panel |
 
 Where the Navy tokens go: `background` the window, `surface` the header, `raised` the unlit panel, the
 Placement's drop-down and the Trims' boxes, `canvas` the status line, `lineSoft` the status line's top rule, `line`
@@ -47,11 +48,11 @@ the unlit panel's edge and the boxes' borders, `secondary` titles, units, notes 
 
 ### Contrast
 
-The self-test computes 17 pairs per theme: text at 4.5:1 or more (text and `secondary` on every ground
-the editors draw, the lit panel's title in the ink on its tint, caution on the header), marks at 3:1 or
-more (the lit panel's edge, the lamp, Match's switch, the meter's RMS bar on its track). Closest: Dark,
-`secondary` on the lit panel 5.84:1; Light, the meter's RMS on its track 3.81:1. The cube's fill is an
-area, not a mark, and makes no claim.
+Every pairing the editors draw is one of the lane palette's, which the kit lists (`theme::contrastPairs`) and
+the self-test checks in both themes (`checkContrast`, common/DESIGN.md, *Lane palette*): text at 4.5:1 or more
+(text and `secondary` on every ground the editors draw, the lit panel's title in the ink on its tint, caution
+on the header), marks at 3:1 or more (the lit panel's edge, the lamp, Match's switch, the meter's RMS bar on
+its track). Calcite has none of its own. The cube's fill is an area, not a mark, and makes no claim.
 
 ## Type
 
@@ -235,7 +236,7 @@ entry, Tap late, Any track, four slots at S and M; Tap linked, waiting, renamed,
 - **Tap:** the name field (Return, empty, Escape, a restored name left alone, a typed name kept when the
   window closes), Waiting and Linked, the meter's peak and RMS at −6 dBFS and the peak's fall.
 - **Theme and contrast:** a theme from either menu; one chosen by the other plugin (written to the
-  settings file only) reaching an open window within a second; 17 pairs per theme.
+  settings file only) reaching an open window within a second; the lane palette's contrast pairs in both themes.
 - **Lifetime:** both editors opened and closed again and again between blocks; Switch closed on the desktop with
   Trim in keyboard focus (the editor drops the focus first, so no part reports help to a status line already gone).
 

@@ -58,8 +58,8 @@ Basalt follows the tools lane as Halite set it out (`../halite/PLAN.md`, *The th
 
 - **Name** is a mineral or rock: basalt, the dense volcanic rock that holds a landscape together. It
   was in Halite's *Lane ideas* as the bus compressor, and is now the all-round compressor (Settled 3).
-- **One style, the workbench:** Halite's Navy canvas, Basalt's own accent (*UI*, Settled 19), one
-  view, free resizing.
+- **One style, the workbench:** the Navy canvas and the lane palette (*UI*, Settled 83; no colour of
+  Basalt's own), one view, free resizing.
 - **Measured against the task:** static curves, ballistics and Learn's accuracy are gated (*Gates*).
   Character is the one deliberate colour, and it is off by default.
 - **The kit moves to `common/`.** Halite's plan says the workbench kit moves when the second tool
@@ -432,9 +432,10 @@ Halite's workbench, laid out for a compressor. **Main view: Timeline plus transf
 | **Advanced row** | Look-ahead, Stereo, Link, Key, Output |
 | **Status line** | Help for the control under the pointer; on the right the mode summary: Model (`VCA RMS` when it applies) · Stereo · `look-ahead 5 ms` · Character |
 
-- **Accent:** olivine green, the green crystals in basalt (Settled 19, to confirm on a mock in M4).
-  Halite's caution coral stays only for Bypass. Tokens are contrast-checked in both themes, as
-  Halite's N7.
+- **Colours:** the lane palette (Settled 83, superseding 19's olivine; common/DESIGN.md, *Workbench*,
+  *Lane palette*): the lane's amber for what Basalt acts on, the second accent for a second stage, the
+  categorical set for anything that names things. The caution coral stays only for Bypass. The kit's
+  self-test checks the palette's contrast; Basalt lists only pairings of its own.
 - **Free resizing, reflow, window sizes, themes, settings:** Halite's rules (`../halite/src/ui/DESIGN.md`,
   *Layout* … *Settings*), now the kit's.
 - **Mocks first:** M4 starts with a mock canvas (two directions at most, the Timeline + curve
@@ -451,12 +452,12 @@ latency is not.
 - **`common/plugin/`:** presets, A/B, undo, session, the mix lock as-is. Mix is Basalt's lockable
   parameter.
 - **The workbench kit moves to `common/ui/workbench/` (M4a):** `Widgets`, `Bindings`,
-  `WorkbenchLook`, `Dialog`, `DrawCache`, `Raster`, `UserSettings`, the theme's Navy tokens (each
-  plugin bringing its accent), and the parts both tools use as they are: `Header`, `DisplayToolbar`,
+  `WorkbenchLook`, `Dialog`, `DrawCache`, `Raster`, `UserSettings`, the theme's Navy tokens and the
+  lane palette, and the parts both tools use as they are: `Header`, `DisplayToolbar`,
   `MeterStrip`, `StatusLine`. The Timeline's drawing moves too if Basalt can use it without forking.
   **Done 2026-12-10 by Galena M2** (Galena PLAN.md, *Milestones*, Settled 42–): everything above but
   `DisplayToolbar`, `MeterStrip` and the Timeline, whose content is Halite's (Basalt copies and adapts
-  them, as Galena does); a plugin supplies `brand()` (name, version, accent) and a `Controller` with its
+  them, as Galena does); a plugin supplies `brand()` (name, version) and a `Controller` with its
   help texts, steps and mode summary (common/DESIGN.md, *Workbench*). Basalt M4 builds on it.
   **Halite must not change.** A `tools/ui_diff.py halite` baseline is recorded before the move and
   must show no pixel difference after it, and Halite's goldens and self-test stay green. Every

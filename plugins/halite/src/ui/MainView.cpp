@@ -8,8 +8,8 @@ namespace halite::ui
 
 namespace
 {
-    juce::Colour lineColour (Band b) { return b == Band::harsh ? theme::current().harshText : theme::current().accentText; }
-    juce::Colour fillColour (Band b) { return b == Band::harsh ? theme::current().harshFill : theme::current().accentFill; }
+    juce::Colour lineColour (Band b) { return b == Band::harsh ? theme::current().secondText : theme::current().accentText; }
+    juce::Colour fillColour (Band b) { return b == Band::harsh ? theme::current().secondFill : theme::current().accentFill; }
 }
 
 //==============================================================================

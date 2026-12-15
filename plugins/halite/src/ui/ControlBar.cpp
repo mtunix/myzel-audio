@@ -91,7 +91,7 @@ ControlBar::ControlBar (HaliteController& c)
     setFocusContainerType (FocusContainerType::focusContainer);
 
     const auto essInk = [] { return theme::current().accentText; };
-    const auto harshInk = [] { return theme::current().harshText; };
+    const auto harshInk = [] { return theme::current().secondText; };
 
     for (auto* k : { &essThreshold, &essRange, &vowelGuard })
         k->accent = essInk;

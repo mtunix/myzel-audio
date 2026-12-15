@@ -70,9 +70,9 @@ bus draws the louder channel each way.
 
 - **Grey-blue, in two tones:** what Galena keeps (after the clip, before Auto Gain and Output): its
   peak, and inside it its average level (RMS).
-- **The accent colour (cyan):** what the clip removes, from the kept peak out to the input's. It is
+- **The accent colour (amber):** what the clip removes, from the kept peak out to the input's. It is
   drawn only where the input passed the knee of the mode it was clipped in. In the light theme the
-  removed part has a dark cyan edge.
+  removed part has a dark amber edge.
 - **The dashed lines** at plus and minus the Ceiling, with its value in a chip near the right end.
   Drag either line or the chip to set the Ceiling (Shift moves it a fifth as far); a double-click
   resets it to 0 dB. The lines follow the hand: they show the Ceiling you set, not the smoothed one.

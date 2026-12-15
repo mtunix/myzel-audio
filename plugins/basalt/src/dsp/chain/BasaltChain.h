@@ -1,9 +1,9 @@
 #pragma once
 
+#include "common/dsp/Fades.h"
 #include "dsp/Modes.h"
 #include "dsp/chain/DelayLine.h"
 #include "dsp/chain/DynamicsLane.h"
-#include "dsp/chain/Fades.h"
 #include "dsp/chain/Meters.h"
 #include "dsp/dynamics/KeyPath.h"
 
@@ -11,6 +11,9 @@
 
 namespace basalt::dsp
 {
+
+using myzel::dsp::Crossfade;
+using myzel::dsp::GainSmoother;
 
 /** Plain-value snapshot of every control the chain reads, taken once per block. */
 struct ChainSettings

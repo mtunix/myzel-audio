@@ -1,8 +1,8 @@
 #pragma once
 
+#include "common/dsp/Fades.h"
 #include "dsp/Modes.h"
 #include "dsp/chain/DelayLine.h"
-#include "dsp/chain/Fades.h"
 #include "dsp/chain/ReductionTrack.h"
 #include "dsp/common/EventRing.h"
 #include "dsp/detector/Detector.h"
@@ -17,6 +17,9 @@
 
 namespace halite::dsp
 {
+
+using myzel::dsp::Crossfade;
+using myzel::dsp::GainSmoother;
 
 /** Plain-value snapshot of every parameter the chain reads, taken once per block. */
 struct ChainSettings

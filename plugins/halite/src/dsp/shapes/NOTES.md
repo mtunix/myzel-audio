@@ -27,7 +27,7 @@ and re-graded the gates as settled (*M2b*, `split/NOTES.md`). Numbers marked *me
 | `spectral/SpectralShape.{h,cpp}` | Spectral: the per-bin gains against the learned target, on `../common/Stft.h` (`spectral/NOTES.md`) |
 | `../chain/HaliteChain.{h,cpp}` | detectors, dry delay, reductions on the audio's clock, two lanes and their crossfade, Listen, Output, Bypass, latency |
 | `../chain/ReductionTrack.h` | the detector's per-hop reductions stored by the input hop they act on, with the stereo mode each was made in, rendered per sample for a lane in its own mode, and its Ess targets per hop; `ReductionClock`: two tracks across a transport restart; `LaneReductions`: one lane's view |
-| `../chain/Fades.h`, `../chain/DelayLine.h` | the raised-cosine crossfade, the Output smoother, the delay lines |
+| `common/dsp/Fades.h`, `../chain/DelayLine.h` | the raised-cosine crossfade, the Output smoother, the delay lines |
 
 The detector gained three things and changed no result: `BandTaps` (its band signals for Listen's
 triggers), a public `Detector::bandsFor`, so the shapes act on exactly the bands it measures, and

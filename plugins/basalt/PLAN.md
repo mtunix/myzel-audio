@@ -471,7 +471,8 @@ latency is not.
 - **From Halite:** `DisplayFeed`'s pattern (FIFOs from the audio thread to the display), the Learn
   capture's design and the measure tool's structure, copied and adapted. Halite's sources were not
   edited, apart from the M4a move, until it shipped; the rule ended with #67 (the click metric and
-  the golden check moved into the gate kit, `common/testing/Signals.h`).
+  the golden check moved into the gate kit, `common/testing/Signals.h`). Halite's `Fades` (the
+  crossfade and the gain smoother), copied here and on to Galena, is one `common/dsp/Fades.h` since #70.
 
 ## Performance budget
 

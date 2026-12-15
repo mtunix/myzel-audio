@@ -1,10 +1,10 @@
 #pragma once
 
-#include <algorithm>
+#include "common/dsp/RecordRing.h"
+
 #include <array>
 #include <atomic>
 #include <cstdint>
-#include <memory>
 
 namespace galena::dsp
 {
@@ -22,104 +22,14 @@ struct ScopeColumn
     std::array<float, 2> outputPeak {};               // the largest |sample| the plugin sent (Output, Delta, Bypass)
     std::array<float, 2> outputRms {};                // RMS of what the plugin sent
     float ceiling = 1.0f;                             // the Ceiling c at the column's last sample (smoothed, delayed with the audio)
-
-    static constexpr int numFields = 15;
 };
 
 /**
-    The column ring: one writer (the audio thread) that never waits, any number of readers (Halite's
-    HopHistory pattern). The writer announces each column before writing it; a reader drops what the
-    writer reached while it copied. Column numbers count from the feed's start and go back to 0 only
+    The column ring (common/dsp/RecordRing.h): 21.8 s at 48 kHz (32-sample columns), the same at any
+    rate (the column length scales). Column numbers count from the feed's start and go back to 0 only
     when the feed restarts at a new sample rate (ScopeFeed::epoch).
 */
-class ColumnRing
-{
-public:
-    /** 21.8 s at 48 kHz (32-sample columns), the same at any rate (the column length scales). */
-    static constexpr int capacity = 1 << 15;
-
-    ColumnRing() : fields (std::make_unique<std::atomic<float>[]> ((size_t) capacity * ScopeColumn::numFields)) {}
-
-    /** Writer only: back to column 0. */
-    void restart() noexcept
-    {
-        next = 0;
-        reserved.store (0, std::memory_order_relaxed);
-        written.store (0, std::memory_order_release);
-    }
-
-    /** Writer only: appends column number count(). */
-    void push (const ScopeColumn& c) noexcept
-    {
-        reserved.store (next + 1, std::memory_order_relaxed);
-        std::atomic_thread_fence (std::memory_order_release);
-        auto* f = fields.get() + (size_t) (next & mask) * ScopeColumn::numFields;
-        for (size_t ch = 0; ch < 2; ++ch)
-        {
-            f[0].store (c.inputMax[ch], std::memory_order_relaxed);
-            f[1].store (c.inputMin[ch], std::memory_order_relaxed);
-            f[2].store (c.keptMax[ch], std::memory_order_relaxed);
-            f[3].store (c.keptMin[ch], std::memory_order_relaxed);
-            f[4].store (c.keptRms[ch], std::memory_order_relaxed);
-            f[5].store (c.outputPeak[ch], std::memory_order_relaxed);
-            f[6].store (c.outputRms[ch], std::memory_order_relaxed);
-            f += 7;
-        }
-        f[0].store (c.ceiling, std::memory_order_relaxed);
-        written.store (++next, std::memory_order_release);
-    }
-
-    /** Columns written so far: the next column's number. */
-    std::int64_t count() const noexcept { return written.load (std::memory_order_acquire); }
-
-    /**
-        Reader: copies columns from `cursor` on (oldest first, at most maxColumns) and moves the cursor
-        past them; returns how many it copied. A cursor older than what the ring holds moves up to the
-        oldest held; columns the writer reached during the copy are dropped from the front.
-    */
-    int read (std::int64_t& cursor, ScopeColumn* out, int maxColumns) const noexcept
-    {
-        const auto end = count();
-        cursor = std::clamp (cursor, std::max<std::int64_t> (0, end - keep), end);
-        const auto n = (int) std::min<std::int64_t> (end - cursor, maxColumns);
-
-        for (int i = 0; i < n; ++i)
-        {
-            const auto* f = fields.get() + (size_t) ((cursor + i) & mask) * ScopeColumn::numFields;
-            auto& c = out[i];
-            for (size_t ch = 0; ch < 2; ++ch)
-            {
-                c.inputMax[ch] = f[0].load (std::memory_order_relaxed);
-                c.inputMin[ch] = f[1].load (std::memory_order_relaxed);
-                c.keptMax[ch] = f[2].load (std::memory_order_relaxed);
-                c.keptMin[ch] = f[3].load (std::memory_order_relaxed);
-                c.keptRms[ch] = f[4].load (std::memory_order_relaxed);
-                c.outputPeak[ch] = f[5].load (std::memory_order_relaxed);
-                c.outputRms[ch] = f[6].load (std::memory_order_relaxed);
-                f += 7;
-            }
-            c.ceiling = f[0].load (std::memory_order_relaxed);
-        }
-        std::atomic_thread_fence (std::memory_order_acquire);
-
-        const auto lost = (int) std::clamp<std::int64_t> (reserved.load (std::memory_order_relaxed) - capacity - cursor, 0, n);
-        if (lost > 0)
-            std::copy (out + lost, out + n, out);
-        cursor += n;
-        return n - lost;
-    }
-
-    /** The oldest column a reader can count on. */
-    std::int64_t oldest() const noexcept { return std::max<std::int64_t> (0, count() - keep); }
-
-private:
-    static constexpr std::int64_t mask = capacity - 1;
-    static constexpr std::int64_t keep = capacity - 2048;
-
-    std::unique_ptr<std::atomic<float>[]> fields;
-    std::int64_t next = 0;                      // the writer's own
-    std::atomic<std::int64_t> written { 0 }, reserved { 0 };
-};
+using ColumnRing = myzel::dsp::RecordRing<ScopeColumn, 1 << 15, 2048>;
 
 /**
     What the editor's scope and meters read from the audio thread (src/dsp/feed/NOTES.md, PLAN.md

@@ -22,7 +22,7 @@ feed's own cost*, pinned to one core).
 | What | Type | Written | Read with | Units |
 |---|---|---|---|---|
 | Sample streams | `SampleFifo` (`feed().samples()`) | every sample, per 256-sample chunk | `read (end, n, out[4])` the newest window; `count()` | input L, R: the latency-aligned input; output L, R: what the plugin sends (after Listen, Output, Bypass); mono writes its channel twice; linear samples |
-| History | `HopHistory` of `HistoryRecord` (`feed().history()`) | one record per `recordSamples()` of audio leaving the plugin | `read (cursor, out, max)`; `count()`, `oldest()` | S in dB (Voice: over the voice; Allround: B, dBFS RMS); Ess and Harsh reduction in dB ≥ 0 (the larger of two reductions); input, output (de-essed, before Listen/Output/Bypass), removed sample peaks, linear, largest over channels; output RMS (the same de-essed signal over the record), linear, the louder channel's |
+| History | `HopHistory` (`common/dsp/RecordRing.h`, 2¹⁷ records) of `HistoryRecord` (`feed().history()`) | one record per `recordSamples()` of audio leaving the plugin | `read (cursor, out, max)`; `count()`, `oldest()` | S in dB (Voice: over the voice; Allround: B, dBFS RMS); Ess and Harsh reduction in dB ≥ 0 (the larger of two reductions); input, output (de-essed, before Listen/Output/Bypass), removed sample peaks, linear, largest over channels; output RMS (the same de-essed signal over the record), linear, the louder channel's |
 | Spectral's cut and target | `SpectralSnapshot` → `SpectralView` (`feed().spectralSnapshot()`) | 60 times a second while Spectral runs; once more when it stops | `read (view)` then `acknowledge (view.sequence)` | amplitude gains per bin (1: no cut), the deepest since the last acknowledged read; target as mean-square shares per bin |
 | Event stamps | `EssEvent::elapsed`, `seconds`, `songPosition` (`events()`) | when an event ends (20 ms hangover) | `EventRing::read (cursor, …)` as before | `elapsed`: input samples since the feed started; `seconds`: song position while the host played, else elapsed seconds |
 | Rate, record length, epoch | `sampleRate()`, `recordSamples()`, `epoch()` | `prepare()` | atomics | Hz; samples (32 up to 50 kHz, 64 to 100 kHz, 128 to 200 kHz …); a counter |
@@ -121,7 +121,8 @@ Message-thread helpers, one owner each, no allocation after `prepare()`:
 6. On `feed.epoch()` changing: `analyser.prepare (feed.sampleRate(), …)`, `meters.prepare (…)`, clear the
    mirrors.
 
-Tests: `HaliteTests_reduction "[feed]"` (streams bit for bit, a reader thread against the writer,
+Tests: `HaliteTests_reduction "[feed]"` (streams bit for bit, a reader thread against the writer, the
+shared ring's own tests (`[ring]`),
 history against the chain's input and output, the output RMS (a sine 3 dB under its peak, silence, the
 louder channel by RMS, the removed part and Listen's signal left out, mono), events' stamps through play, stop and jump, the cut
 curves, Spectral's publication and its target's scale, the spectrum's and the meters' calibration);

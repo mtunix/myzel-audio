@@ -6,10 +6,7 @@
 #include <cmath>
 #include <numbers>
 
-// Copied from Halite's src/dsp/chain/Fades.h (PLAN.md, Shared infrastructure: Halite's sources stay as they are);
-// Crossfade::remaining() is Basalt's.
-
-namespace basalt::dsp
+namespace myzel::dsp
 {
 
 /**
@@ -31,9 +28,9 @@ public:
 
     void moveTo (bool one) noexcept { target = one ? 1.0 : 0.0; }
 
-    bool moving() const noexcept { return ! myzel::dsp::isExactly (phase, target); }
-    bool atOne() const noexcept { return myzel::dsp::isExactly (phase, 1.0) && myzel::dsp::isExactly (target, 1.0); }
-    bool atZero() const noexcept { return myzel::dsp::isExactly (phase, 0.0) && myzel::dsp::isExactly (target, 0.0); }
+    bool moving() const noexcept { return ! isExactly (phase, target); }
+    bool atOne() const noexcept { return isExactly (phase, 1.0) && isExactly (target, 1.0); }
+    bool atZero() const noexcept { return isExactly (phase, 0.0) && isExactly (target, 0.0); }
 
     /** Samples of next() until it lands, 0 when it is there. */
     int remaining() const noexcept { return moving() ? (int) std::ceil (std::abs (target - phase) / step) : 0; }
@@ -71,7 +68,7 @@ public:
     void jumpTo (float gain) noexcept { first = second = target = gain; }
     void setTarget (float gain) noexcept { target = gain; }
 
-    bool moving() const noexcept { return ! myzel::dsp::isExactly (second, target) || ! myzel::dsp::isExactly (first, target); }
+    bool moving() const noexcept { return ! isExactly (second, target) || ! isExactly (first, target); }
     float current() const noexcept { return (float) second; }
 
     float next() noexcept
@@ -91,4 +88,4 @@ private:
     double first = 1.0, second = 1.0, target = 1.0, coefficient = 1.0;
 };
 
-} // namespace basalt::dsp
+} // namespace myzel::dsp

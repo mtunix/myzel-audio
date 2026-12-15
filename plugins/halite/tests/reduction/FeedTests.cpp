@@ -4,6 +4,7 @@
 
 #include "ChainRun.h"
 
+#include "common/dsp/RecordRing.h"
 #include "dsp/feed/CutCurves.h"
 #include "dsp/feed/SpectrumAnalyser.h"
 #include "dsp/shapes/spectral/SpectralShape.h"
@@ -158,18 +159,16 @@ TEST_CASE ("Feed: a sample-stream copy the writer overtook is reported, not retu
     CHECK (fifo.read (fifo.oldestSafe() + 10, 10, out));
 }
 
-TEST_CASE ("Feed: readers on another thread never accept a sample or record the writer overwrote", "[feed][threads]")
+TEST_CASE ("Feed: readers on another thread never accept a sample the writer overwrote", "[feed][threads]")
 {
     // Every value encodes its own position, so a torn or overwritten copy that passes the check shows.
     dsp::SampleFifo fifo;
-    dsp::HopHistory history;
     std::atomic<bool> done { false };
 
     std::thread writer ([&]
     {
         std::array<float, 256> chunk {};
         std::uint64_t position = 0;
-        std::int64_t record = 0;
         while (! done.load())
         {
             for (int i = 0; i < 256; ++i)
@@ -179,19 +178,12 @@ TEST_CASE ("Feed: readers on another thread never accept a sample or record the 
                 fifo.write (s, chunk.data(), 256);
             fifo.end (256);
             position += 256;
-            for (int r = 0; r < 8; ++r, ++record)
-            {
-                const auto v = (float) (record & 0x7fffff);
-                history.push ({ v, v, v, v, v, v });
-            }
         }
     });
 
-    long samplesChecked = 0, recordsChecked = 0, bad = 0, refused = 0;
+    long samplesChecked = 0, bad = 0, refused = 0;
     std::vector<float> copy (4096);
     float* out[dsp::SampleFifo::numStreams] { copy.data(), nullptr, nullptr, copy.data() };
-    std::vector<dsp::HistoryRecord> records (2048);
-    std::int64_t cursor = 0;
     const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds (400);
     std::mt19937 rng (3u);
     while (std::chrono::steady_clock::now() < until)
@@ -200,36 +192,130 @@ TEST_CASE ("Feed: readers on another thread never accept a sample or record the 
         const auto end = fifo.count();
         const auto back = rng() % 4 == 0 ? (std::uint64_t) (dsp::SampleFifo::capacity - 2048) : 0;
         const auto at = end > back + 4096 ? end - back : end;
-        if (at >= 4096)
+        if (at < 4096)
+            continue;
+        if (fifo.read (at, 4096, out))
         {
-            if (fifo.read (at, 4096, out))
-            {
-                for (int i = 0; i < 4096; ++i)
-                    bad += ! exact (copy[(size_t) i], (float) ((at - 4096 + (std::uint64_t) i) & 0x7fffff));
-                samplesChecked += 4096;
-            }
-            else
-            {
-                ++refused;
-            }
+            for (int i = 0; i < 4096; ++i)
+                bad += ! exact (copy[(size_t) i], (float) ((at - 4096 + (std::uint64_t) i) & 0x7fffff));
+            samplesChecked += 4096;
         }
-
-        const auto before = cursor;
-        const auto n = history.read (cursor, records.data(), (int) records.size());
-        for (int i = 0; i < n; ++i)
+        else
         {
-            const auto expected = (float) ((cursor - n + i) & 0x7fffff);
-            bad += ! exact (records[(size_t) i].sibilanceDb, expected) || ! exact (records[(size_t) i].removedPeak, expected);
+            ++refused;
         }
-        recordsChecked += n;
-        if (rng() % 8 == 0)
-            cursor = std::max<std::int64_t> (0, before - dsp::HopHistory::capacity);
     }
     done = true;
     writer.join();
 
-    INFO (samplesChecked << " samples and " << recordsChecked << " records checked, " << refused << " copies refused");
+    INFO (samplesChecked << " samples checked, " << refused << " copies refused");
     CHECK (samplesChecked > 0);
+    CHECK (bad == 0);
+}
+
+namespace
+{
+    /** A record for common/dsp/RecordRing.h's tests: every field holds the record's number, each with its own offset. */
+    struct RingProbe
+    {
+        float first = 0.0f;
+        std::array<float, 5> middle {};
+        float last = 0.0f;
+
+        static RingProbe of (std::int64_t number)
+        {
+            const auto v = (float) (number & 0x3fffff);
+            return { v, { v + 1, v + 2, v + 3, v + 4, v + 5 }, v + 6 };
+        }
+
+        bool is (std::int64_t number) const
+        {
+            const auto e = of (number);
+            auto same = exact (first, e.first) && exact (last, e.last);
+            for (size_t i = 0; i < middle.size(); ++i)
+                same = same && exact (middle[i], e.middle[i]);
+            return same;
+        }
+    };
+
+    /** Reads `Ring` on this thread while another writes it as fast as it can; returns the records that failed. */
+    template <typename Ring>
+    long readAgainstWriter (long& recordsChecked, long& jumps)
+    {
+        Ring ring;
+        std::atomic<bool> done { false };
+        std::thread writer ([&]
+        {
+            for (std::int64_t record = 0; ! done.load(); ++record)
+                ring.push (RingProbe::of (record));
+        });
+
+        long bad = 0;
+        std::vector<RingProbe> records (2048);
+        std::int64_t cursor = 0;
+        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds (200);
+        std::mt19937 rng (3u);
+        while (std::chrono::steady_clock::now() < until)
+        {
+            const auto before = cursor;
+            const auto n = ring.read (cursor, records.data(), (int) records.size());
+            for (int i = 0; i < n; ++i)
+                bad += ! records[(size_t) i].is (cursor - n + i);
+            recordsChecked += n;
+            // A cursor the writer has passed, to meet it at the edge.
+            if (rng() % 8 == 0)
+            {
+                cursor = std::max<std::int64_t> (0, before - Ring::capacity);
+                ++jumps;
+            }
+        }
+        done = true;
+        writer.join();
+        return bad;
+    }
+}
+
+TEST_CASE ("RecordRing: a record round-trips field for field; a slow reader moves up to the oldest", "[feed][ring]")
+{
+    using Ring = myzel::dsp::RecordRing<RingProbe, 1 << 10, 64>;
+    static_assert (Ring::numFields == 7);
+    Ring ring;
+    std::vector<RingProbe> out (2000);
+    std::int64_t cursor = 0;
+    CHECK (ring.read (cursor, out.data(), 10) == 0);
+
+    for (std::int64_t r = 0; r < 5000; ++r)
+        ring.push (RingProbe::of (r));
+    CHECK (ring.count() == 5000);
+    CHECK (ring.oldest() == 5000 - (Ring::capacity - Ring::margin));
+
+    const auto n = ring.read (cursor, out.data(), (int) out.size());
+    CHECK (n == Ring::capacity - Ring::margin);
+    CHECK (cursor == 5000);
+    bool allRight = true;
+    for (int i = 0; i < n; ++i)
+        allRight = allRight && out[(size_t) i].is (ring.oldest() + i);
+    CHECK (allRight);
+
+    cursor = 9000;
+    CHECK (ring.read (cursor, out.data(), 10) == 0);
+    CHECK (cursor == 5000);
+
+    ring.restart();
+    CHECK (ring.count() == 0);
+    CHECK (ring.oldest() == 0);
+    CHECK (ring.read (cursor, out.data(), 10) == 0);
+    CHECK (cursor == 0);
+}
+
+TEST_CASE ("RecordRing: readers on another thread never accept a record the writer overwrote", "[feed][ring][threads]")
+{
+    // Both rings the plugins run: Halite's history and Galena's columns.
+    long recordsChecked = 0, jumps = 0, bad = 0;
+    bad += readAgainstWriter<myzel::dsp::RecordRing<RingProbe, 1 << 17, 4096>> (recordsChecked, jumps);
+    bad += readAgainstWriter<myzel::dsp::RecordRing<RingProbe, 1 << 15, 2048>> (recordsChecked, jumps);
+
+    INFO (recordsChecked << " records checked, " << jumps << " jumps behind the writer");
     CHECK (recordsChecked > 0);
     CHECK (bad == 0);
 }

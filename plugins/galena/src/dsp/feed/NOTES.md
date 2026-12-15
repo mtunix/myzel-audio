@@ -76,10 +76,11 @@ for (int n; (n = feed.columns().read (cursor, buffer, 256)) > 0;)
     draw (buffer, n);               // oldest first; cursor moves past them
 ```
 
-- **One writer, any number of readers**, nothing waits (Halite's `HopHistory` pattern,
-  `../../../../halite/src/dsp/feed/NOTES.md`): the ring is `ColumnRing::capacity` = 2¹⁵ columns of
-  atomics (21.8 s at 48 kHz), allocated once with the chain. A reader keeps its own cursor (a column
-  number); `read()` copies up to `maxColumns` columns from it and moves it on.
+- **One writer, any number of readers**, nothing waits: the ring is `ColumnRing`, the shared
+  `RecordRing` (`common/dsp/RecordRing.h`, Halite's history the other user; its tests in Halite's
+  suite, `[ring]`), `ColumnRing::capacity` = 2¹⁵ columns of atomics (21.8 s at 48 kHz), allocated once
+  with the chain. A reader keeps its own cursor (a column number); `read()` copies up to `maxColumns`
+  columns from it and moves it on.
 - **A slow reader** gets the newest columns: a cursor older than `oldest()` (the newest
   `capacity − 2048` columns) moves up to it; columns the writer overwrote during a copy are dropped
   from the front of what `read()` returns. A cursor past `count()` stays at `count()`.

@@ -76,7 +76,13 @@ sibling's sound (its golden files stay bit-identical).
 | `LineAmp` | op-amp line stage: soft rail clip in the loop (exact, tabulated), slew limit, input offset | Umber (Desk) |
 | `OpAmpClip` | an IC op-amp stage: LineAmp's loop at the chip's loop gain (exact, tabulated in units of the swing); at 4x the caller's rate, on a linear-phase path that runs only near the rails (the output the same to the bit), the input as an interpolating cubic spline, the rails' clip and the slew limit solved exactly on each segment and integrated under a cubic B-spline, the loop's knee under a triangle, the loop's smooth residue under a triangle near the rails (antiderivative antialiasing); `OpAmpClipLanes<2>` runs two channels in one loop, each the same to the bit as alone | Viridian (Console) |
 | `Loudness` | ITU-R BS.1770-4 K-weighted mean-square loudness at 48 kHz, offline only (calibration tools and tests) | Umber (Auto gain tables), Mulberry (Drive make-up tables) |
+| `RecordRing` | a ring of display records from the audio thread: one writer that never waits, any number of readers, each with its own cursor; the writer announces a record before writing it and a reader drops from the front what it reached during the copy; a record of floats stored as atomic floats, allocated once; capacity and margin per plugin | Halite (`HopHistory`, the Timeline's history: 2¹⁷, margin 4096), Galena (`ColumnRing`, the scope's columns: 2¹⁵, margin 2048) |
+| `Fades` | `Crossfade`, a raised-cosine weight between 0 and 1 that can turn round mid-way (`remaining()` samples until it lands), and `GainSmoother`, two one-poles in series that land on the target exactly | Halite, Basalt, Galena (their chains' lane, latency, Listen, Bypass and gain fades) |
 | `FloatCompare` | `isExactly`: an exact comparison where one is meant (a value that did not move, an exact nominal point), without `-Wfloat-equal` | the solvers above |
+
+`RecordRing`'s tests are in Halite's suite (`HaliteTests_reduction "[ring]"`: a record field for field, a
+slow reader, restart, and a reader on another thread against the writer at both plugins' sizes); each
+plugin's feed tests test its feed.
 
 The circuit stages take every component value from the caller (`ClassAComponents`,
 `TriodeStageComponents`, `TransformerParams`, `LineAmpParams`): a plugin keeps its own voicing

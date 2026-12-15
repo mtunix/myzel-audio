@@ -1,8 +1,8 @@
 #pragma once
 
+#include "common/dsp/Fades.h"
 #include "dsp/Modes.h"
 #include "dsp/chain/Engines.h"
-#include "dsp/chain/Fades.h"
 #include "dsp/dynamics/Model.h"
 #include "dsp/dynamics/Stereo.h"
 
@@ -11,6 +11,8 @@
 
 namespace basalt::dsp
 {
+
+using myzel::dsp::Crossfade;
 
 /** What a lane hears: one engine on one key, in one stereo mode, on one bus width. */
 struct LaneConfig

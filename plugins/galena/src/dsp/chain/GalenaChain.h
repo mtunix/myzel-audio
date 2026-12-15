@@ -1,8 +1,8 @@
 #pragma once
 
+#include "common/dsp/Fades.h"
 #include "dsp/Modes.h"
 #include "dsp/chain/Engine.h"
-#include "dsp/chain/Fades.h"
 #include "dsp/chain/SafetyClipProbe.h"
 #include "dsp/clip/CurveStage.h"
 #include "dsp/feed/ScopeFeed.h"
@@ -16,6 +16,9 @@
 
 namespace galena::dsp
 {
+
+using myzel::dsp::Crossfade;
+using myzel::dsp::GainSmoother;
 
 /** Plain-value snapshot of every control the chain reads, taken once per block. */
 struct ChainSettings

@@ -2,6 +2,7 @@
 
 #include "dsp/NoteValues.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/MachineFace.h"
 #include "ui/Texts.h"
 
 namespace mulberry::ui
@@ -153,7 +154,7 @@ EchoShape PanelController::currentShape() const
     s.hold = cs.hold;
     s.bypassed = cs.bypass;
     s.foldedOctaves = processor.getMeters().foldedOctaves.load (std::memory_order_relaxed);
-    s.reverse = cs.machine == Machine::clean ? character::reverse (cs.paramB) : 0.0f;
+    s.reverse = info (cs.machine).reverse != nullptr ? info (cs.machine).reverse (cs.paramB) : 0.0f;
     return s;
 }
 
@@ -294,28 +295,8 @@ double PanelController::syncTempo() const
 
 myzel::ui::Tip PanelController::machineTip (Machine m)
 {
-    const auto sentence = [m]() -> const char*
-    {
-        switch (m)
-        {
-            case Machine::clean:  return "A perfect digital memory, every repeat exactly like the first. "
-                                         "Glide sets what a Time change does.";
-            case Machine::rack:   return "An early digital rack delay, grainy, with a limited top end. "
-                                         "A Time change crossfades, with no pitch glide.";
-            case Machine::bucket: return "An analogue bucket-brigade chip, darker at long times. "
-                                         "Its clock follows Time, so the pitch glides.";
-            case Machine::oilCan: return "A drum spinning in oil, warbly and smeared, softer at longer times.";
-            case Machine::loop:   return "A tape loop with three playback heads; a Time change bends every echo on the tape.";
-            case Machine::reel:   return "A studio tape deck. Time slides the head, so the tone stays the same.";
-            case Machine::drum:   return "A magnetic drum with four heads spread across Time, for multi-tap rhythms.";
-            case Machine::delta:  return "A 1-bit codec, grainy at long times; loud highs break up. "
-                                         "Its clock follows Time, so the pitch glides.";
-        }
-        return "";
-    };
-
     const auto electronic = info (m).kind == MachineKind::electronic;
-    return tips::titled (info (m).name, sentence())
+    return tips::titled (info (m).name, machineFace (m).tip)
         .withTag (electronic ? tips::electronicTag : tips::mechanicalTag, electronic ? myzel::ui::Tip::Icon::chip : myzel::ui::Tip::Icon::reel)
         .withContext (electronic ? tips::electronic : tips::mechanical);
 }
@@ -337,32 +318,8 @@ myzel::ui::Tip PanelController::modeTip (Mode m)
 
 myzel::ui::Tip PanelController::characterTip (Machine m, bool isParamB)
 {
-    const auto text = [m, isParamB]() -> const char*
-    {
-        switch (m)
-        {
-            case Machine::clean:  return isParamB ? "Each repeat plays backwards. Part way, the echo and its reverse play together."
-                                                  : "What a Time change sounds like, from a clean crossfade to a tape-style pitch glide.";
-            case Machine::rack:   return isParamB ? "The unit's clock, shown as its bandwidth: how much top end the echoes keep."
-                                                  : "From 8-bit grain to clean 16-bit.";
-            case Machine::bucket: return isParamB ? "The chip's noise reduction. At full it breathes and pumps a little, like the real ones."
-                                                  : "A shorter chip sounds darker and grittier at long times.";
-            case Machine::oilCan: return isParamB ? "From new to old. Old oil is softer and leakier, with more belt slip."
-                                                  : "One clean pickup, or a smeared cluster of five.";
-            case Machine::loop:   return isParamB ? "From new to worn tape, with dropouts, ghosts of old passes and more wow."
-                                                  : "Which playback heads play, at Time, 2x and 3x Time.";
-            case Machine::reel:   return isParamB ? "How the tape is recorded. Under is brighter and distorts early; over is duller and cleaner."
-                                                  : "7.5 ips is darker and fatter, 30 ips brighter and cleaner.";
-            case Machine::drum:   return isParamB ? "Every head feeds back, so the repeats pile up into a dense, swelling sustain."
-                                                  : "Which of the four heads play. With Sync on, this picks a rhythm.";
-            case Machine::delta:  return isParamB ? "How the step follows the sound: syllabic breathes with the playing, instant crackles on every attack."
-                                                  : "Less memory clocks slower for the same Time: grainier, and loud highs break up sooner.";
-        }
-        return "";
-    };
-
     const auto legend = juce::String (isParamB ? info (m).paramB : info (m).paramA);
-    return myzel::ui::Tip (text())
+    return myzel::ui::Tip (machineFace (m).knob (isParamB).tip)
         .withTitle (legend.substring (0, 1) + legend.substring (1).toLowerCase())
         .withTag (juce::String (info (m).name) + " machine");
 }

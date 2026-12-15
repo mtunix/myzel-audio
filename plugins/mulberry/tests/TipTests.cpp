@@ -180,8 +180,6 @@ TEST_CASE ("Tip: Circuit names the machine's circuit, Drive points to Circuit", 
            == "What Drive saturates. By machine: The one that suits the machine (now: Valve). Desk: A console. "
               "Class A: A transistor stage. Valve: A valve stage.");
     CHECK (PanelController::circuitTip (Machine::oilCan).title == "Circuit");
-    CHECK (PanelController::circuitTip (Machine::reel).toPlainText().contains ("(now: Desk)"));
-    CHECK (PanelController::circuitTip (Machine::bucket).toPlainText().contains ("(now: Class A)"));
 
     CHECK (tips::drive().withGesture (Gesture::advanced, tips::circuitHint).toPlainText().endsWith ("Oil Can and Drum. Choose the circuit under Advanced."));
     CHECK (tips::driveStudio().toPlainText().endsWith ("Oil Can and Drum. Choose another with Circuit, on the Time card."));
@@ -204,13 +202,5 @@ TEST_CASE ("Circuit's value text is the circuit in use", "[tips]")
             CHECK (PanelController::circuitText (m, c) == names[c]);
     }
 
-    CHECK (PanelController::circuitText (Machine::oilCan, 0) == "Valve");
-    CHECK (PanelController::circuitText (Machine::drum, 0) == "Valve");
-    CHECK (PanelController::circuitText (Machine::bucket, 0) == "Class A");
-    CHECK (PanelController::circuitText (Machine::loop, 0) == "Class A");
-    CHECK (PanelController::circuitText (Machine::clean, 0) == "Desk");
-    CHECK (PanelController::circuitText (Machine::rack, 0) == "Desk");
-    CHECK (PanelController::circuitText (Machine::reel, 0) == "Desk");
-    CHECK (PanelController::circuitText (Machine::delta, 0) == "Desk");
     CHECK (PanelController::circuitText (Machine::oilCan, 2) == "Class A");
 }

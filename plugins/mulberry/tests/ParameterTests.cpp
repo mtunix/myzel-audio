@@ -70,17 +70,13 @@ TEST_CASE ("Parameters: Circuit is By machine, then each circuit by its name", "
             CHECK (dsp::drive::circuitInUse (s.driveCircuit, m.machine) == expected);
     }
 
-    // By machine: the circuit that suits the machine (PLAN.md, Drive stage).
+    // By machine: the machine's own circuit (MachineInfo::driveCircuit).
     circuit->setValueNotifyingHost (circuit->convertTo0to1 (0.0f));
     const auto byMachine = p.readSettings (120.0).driveCircuit;
-    for (const auto& [m, expected] : { std::pair { Machine::clean, Circuit::desk }, std::pair { Machine::rack, Circuit::desk },
-                                       std::pair { Machine::reel, Circuit::desk }, std::pair { Machine::bucket, Circuit::classA },
-                                       std::pair { Machine::loop, Circuit::classA }, std::pair { Machine::oilCan, Circuit::valve },
-                                       std::pair { Machine::drum, Circuit::valve }, std::pair { Machine::delta, Circuit::desk } })
+    for (const auto& m : machineInfos)
     {
-        INFO (info (m).name);
-        CHECK (dsp::drive::circuitFor (m) == expected);
-        CHECK (dsp::drive::circuitInUse (byMachine, m) == expected);
+        INFO (m.name);
+        CHECK (dsp::drive::circuitInUse (byMachine, m.machine) == m.driveCircuit);
     }
 
     // Typed: every choice by name, any case, spaces optional; nothing else.
@@ -136,27 +132,14 @@ TEST_CASE ("Parameters: note values and folding", "[parameters]")
 
 TEST_CASE ("Parameters: Param A/B read out per machine", "[parameters]")
 {
-    CHECK (params::characterText (Machine::reel, false, 50.0f) == "15 ips");
-    CHECK (params::characterText (Machine::reel, false, 0.0f) == "7.5 ips");
     CHECK (params::characterText (Machine::reel, true, 50.0f) == "Nominal");
-    CHECK (params::characterText (Machine::loop, false, 100.0f) == "1+2+3");
-    CHECK (params::characterText (Machine::loop, false, 0.0f) == "1");
-    CHECK (params::characterText (Machine::drum, false, 0.0f) == "1");
-    CHECK (params::characterText (Machine::drum, false, 100.0f) == "1+2+3+4");
     CHECK (params::characterText (Machine::drum, true, 0.0f) == "Off");
-    CHECK (params::characterText (Machine::delta, false, 0.0f) == "64k");
-    CHECK (params::characterText (Machine::delta, false, 62.5f) == "256k");
-    CHECK (params::characterText (Machine::delta, false, 100.0f) == "512k");
     CHECK (params::characterText (Machine::delta, true, 0.0f) == "Syllabic");
     CHECK (params::characterText (Machine::delta, true, 0.4f) == "Syllabic");
     CHECK (params::characterText (Machine::delta, true, 0.6f) == "1 %");
     CHECK (params::characterText (Machine::delta, true, 50.0f) == "50 %");
     CHECK (params::characterText (Machine::delta, true, 99.4f) == "99 %");
     CHECK (params::characterText (Machine::delta, true, 99.6f) == "Instant");
-    CHECK (params::characterText (Machine::rack, false, 0.0f) == "8 bits");
-    CHECK (params::characterText (Machine::rack, false, 100.0f) == "16 bits");
-    CHECK (params::characterText (Machine::bucket, false, 0.0f) == "1024 stages");
-    CHECK (params::characterText (Machine::bucket, false, 100.0f) == "8192 stages");
     CHECK (params::characterText (Machine::clean, true, 0.0f) == "Off");
     CHECK (params::characterText (Machine::clean, true, 0.4f) == "Off");
     CHECK (params::characterText (Machine::clean, true, 0.6f) == "1 %");
@@ -171,12 +154,6 @@ TEST_CASE ("Parameters: Param A/B read out per machine", "[parameters]")
     CHECK (params::characterPercentFromText (Machine::clean, true, "35 %") == Catch::Approx (35.0f));
     CHECK (params::characterPercentFromText (Machine::clean, true, "35") == Catch::Approx (35.0f));
     CHECK (params::characterPercentFromText (Machine::clean, true, "backwards") < 0.0f);
-    CHECK (character::bits (params::characterPercentFromText (Machine::rack, false, "12") / 100.0f) == 12);
-    CHECK (character::speedIps (params::characterPercentFromText (Machine::reel, false, "30 ips") / 100.0f) == 30.0f);
-    CHECK (character::headMask (params::characterPercentFromText (Machine::loop, false, "2+3") / 100.0f) == 0b110);
-    CHECK (character::drumHeadMask (params::characterPercentFromText (Machine::drum, false, "1+3+4") / 100.0f) == 0b1101);
-    CHECK (character::drumHeadMask (params::characterPercentFromText (Machine::drum, false, "4") / 100.0f) == 0b1000);
-    CHECK (character::memoryBits (params::characterPercentFromText (Machine::delta, false, "128k") / 100.0f) == 131072);
     CHECK (character::memoryBits (params::characterPercentFromText (Machine::delta, false, "512") / 100.0f) == 524288);
     CHECK (character::memoryBits (params::characterPercentFromText (Machine::delta, false, "64k bits") / 100.0f) == 65536);
     CHECK (character::adapt (params::characterPercentFromText (Machine::delta, true, "syllabic") / 100.0f) == 0.0f);

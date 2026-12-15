@@ -77,7 +77,7 @@ TEST_CASE ("Presets: every machine at least 4, every mode at least 3, the plan's
         CHECK (names.insert (preset.name).second);
         CHECK (categories.count (preset.category) == 1);
         used.insert (preset.category);
-        ++machines[preset.machine];
+        ++machines[(int) preset.machine];
         ++modes[preset.mode];
     }
     CHECK (names.size() >= 38);

@@ -3,6 +3,7 @@
 #include "common/ui/LockBadge.h"
 #include "dsp/NoteValues.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/MachineFace.h"
 #include "ui/Texts.h"
 #include "ui/UiState.h"
 
@@ -61,63 +62,29 @@ namespace
         return s;
     }
 
-    juce::String dot (const char* a, const char* b) { return juce::String (a) + juce::String::fromUTF8 ("\xc2\xb7") + b; }
-
     KnobStyle characterStyle (Machine m, bool isB)
     {
         auto s = smallKnob (PanelController::characterLegend (m, isB));
         s.badge = isB ? "B" : "A";
-        auto ends = [&s] (const juce::String& lo, const juce::String& hi) { s.marks = { { 0.0f, lo, true }, { 1.0f, hi, true } }; };
-        auto stepped = [&s] (std::initializer_list<juce::String> labels, bool snap = true)
-        {
-            const auto n = (int) labels.size();
-            int i = 0;
-            s.marks.clear();
-            for (const auto& l : labels)
-            {
-                // A stepped control's positions are the centres of equal shares of the travel.
-                const auto t = snap ? ((float) i + 0.5f) / (float) n : (float) i / (float) (n - 1);
-                s.marks.push_back ({ t, l, i == 0 || i == n - 1 });
-                ++i;
-            }
-            s.ticks = 0;
-            for (int k = 0; k < n; ++k)
-                s.tickPositions.push_back (snap ? ((float) k + 0.5f) / (float) n : (float) k / (float) (n - 1));
-        };
+        // Wheel and arrows step through a switch's positions; dragging stays continuous.
+        s.steps = PanelController::characterSteps (m, isB);
 
-        if (! isB)
+        const auto& face = machineFace (m).knob (isB);
+        s.centreDetent = face.centreDetent;
+        const auto n = (int) face.marks.size();
+        const auto stepped = face.scale == ScaleLayout::stepped;
+        // A stepped control's positions are the centres of equal shares of the travel.
+        auto position = [n, stepped] (int i) { return stepped ? ((float) i + 0.5f) / (float) n : (float) i / (float) (n - 1); };
+
+        for (int i = 0; i < n; ++i)
+            if (const auto text = scaleText (face.marks[(size_t) i]); text.isNotEmpty())
+                s.marks.push_back ({ position (i), text, i == 0 || i == n - 1 });
+
+        if (face.scale != ScaleLayout::spread)
         {
-            // Wheel and arrows step through a switch's positions; dragging stays continuous.
-            s.steps = PanelController::characterSteps (m, false);
-            switch (m)
-            {
-                case Machine::clean:  ends ("FADE", "GLIDE"); break;
-                case Machine::rack:   stepped ({ "8", "12", "16" }, false); s.marks[1].position = character::stepCentre (4, 9); break;
-                case Machine::bucket: stepped ({ "1K", "2K", "4K", "8K" }); break;
-                case Machine::oilCan: ends ("1", "5"); break;
-                case Machine::loop:   stepped ({ "1", "2", "3", dot ("1", "2"), dot ("2", "3"), dot ("1", "3"), dot ("1", "2") + juce::String::fromUTF8 ("\xc2\xb7") + "3" }); break;
-                case Machine::reel:   stepped ({ "7.5", "15", "30" }); break;
-                case Machine::drum:
-                    // Fifteen positions: head 1, head 4 (the last single), all four heads.
-                    stepped ({ "1", "", "", "4", "", "", "", "", "", "", "", "", "", "", "ALL" });
-                    std::erase_if (s.marks, [] (const auto& mark) { return mark.text.isEmpty(); });
-                    break;
-                case Machine::delta:  stepped ({ "64K", "128K", "256K", "512K" }); break;
-            }
-        }
-        else
-        {
-            switch (m)
-            {
-                case Machine::clean:  ends ("OFF", "FULL"); break;
-                case Machine::rack:   ends ("6K", "20K"); break;
-                case Machine::bucket: ends ("OFF", "FULL"); break;
-                case Machine::oilCan: ends ("NEW", "OLD"); break;
-                case Machine::loop:   ends ("NEW", "WORN"); break;
-                case Machine::reel:   s.centreDetent = true; s.marks = { { 0.0f, "UNDER", true }, { 0.5f, "NOM", false }, { 1.0f, "OVER", true } }; break;
-                case Machine::drum:   ends ("OFF", "FULL"); break;
-                case Machine::delta:  ends ("SYL", "INST"); break;
-            }
+            s.ticks = 0;
+            for (int i = 0; i < n; ++i)
+                s.tickPositions.push_back (position (i));
         }
         return s;
     }
@@ -494,8 +461,8 @@ void MainPanel::updateMeanings (bool animate)
         paramBScale.setStyle (b, fade);
     }
 
-    // Loop's and Drum's own heads step back in Pattern mode (the pattern replaces them).
-    paramAKnob->setAlpha ((m.machine == Machine::loop || m.machine == Machine::drum) && m.mode == Mode::pattern ? 0.45f : 1.0f);
+    // A machine's own heads step back in Pattern mode (the pattern replaces them).
+    paramAKnob->setAlpha (info (m.machine).heads != nullptr && m.mode == Mode::pattern ? 0.45f : 1.0f);
 
     if (first || m.mode != previous.mode)
         setTip (*timeKnob, tips::panelDrag (PanelController::timeTip (m.mode)));

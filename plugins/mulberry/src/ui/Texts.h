@@ -1,11 +1,12 @@
 #pragma once
 
 #include "common/ui/Tip.h"
+#include "ui/MachineFace.h"
 
 /**
     Tooltips, one tip per control for both views (common/DESIGN.md, Tooltips); a view adds the
     gestures it offers (panelDrag, catchesAt, studioTyping, the "under Advanced" hints). Tips
-    that follow the machine or the mode are PanelController's.
+    that follow the machine or the mode are PanelController's, the machine's text MachineFace's.
 */
 namespace mulberry::ui::tips
 {
@@ -22,8 +23,6 @@ namespace mulberry::ui::tips
     inline constexpr auto mechanical     = "A moving medium holds the sound. Time bends the pitch with inertia; Wobble comes from the mechanics.";
     inline constexpr auto electronicTag  = "Electronic machine";
     inline constexpr auto mechanicalTag  = "Mechanical machine";
-    inline constexpr auto driveCircuits  = "Each machine has its own circuit: a console on Clean, Rack, Delta and Reel, a transistor stage "
-                                           "on Bucket and Loop, a valve on Oil Can and Drum.";
     inline constexpr auto circuit        = "What Drive saturates.";
     inline constexpr auto dualMode       = "Dual mode";
     inline constexpr auto patternMode    = "Pattern mode";
@@ -60,9 +59,9 @@ namespace mulberry::ui::tips
                                                        "and holds them there; below 100 % they die away."); }
     inline Tip drive()          { return titled ("Drive", "Saturates the echoes in a circuit before the machine records them: 0 leaves them "
                                                           "clean, 10 drives them hard. They keep their loudness.")
-                                         .withContext (driveCircuits); }
+                                         .withContext (driveCircuitsSentence()); }
     /** The studio's Drive: Circuit is on its Time card, not under Advanced. */
-    inline Tip driveStudio()    { return drive().withContext (juce::String (driveCircuits) + " Choose another with Circuit, on the Time card."); }
+    inline Tip driveStudio()    { return drive().withContext (driveCircuitsSentence() + " Choose another with Circuit, on the Time card."); }
     inline Tip wobble()         { return titled ("Wobble", "How unsteady the machine runs. 0 is perfect, the middle is a healthy machine, "
                                                            "the top is worn out."); }
     inline Tip diffuse()        { return titled ("Diffuse", "Blurs each repeat more than the last, until the trail turns into a wash."); }

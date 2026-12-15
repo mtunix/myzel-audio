@@ -2,6 +2,7 @@
 
 #include "dsp/Machines.h"
 #include "dsp/TapPlan.h"
+#include "dsp/drive/Circuit.h"
 
 #include <algorithm>
 #include <array>
@@ -10,6 +11,7 @@
 namespace mulberry
 {
 
+/** Mappings from the shared Param A / Param B (0..1) to each machine's physical settings. */
 namespace character
 {
     /** The normalised value at the centre of a step (what a stepped knob snaps to). */
@@ -17,90 +19,7 @@ namespace character
     {
         return ((float) std::clamp (index, 0, steps - 1) + 0.5f) / (float) steps;
     }
-}
 
-/** Electronic: a circuit holds the sound. Mechanical: a moving medium does (PLAN.md, The machines). */
-enum class MachineKind
-{
-    electronic,
-    mechanical
-};
-
-/**
-    What a machine is, for everything outside its DSP: parameter text, the UI, the processor and
-    the tests. Header-only and JUCE-free.
-*/
-struct MachineInfo
-{
-    Machine machine = Machine::clean;
-    const char* name = "";          // display name, also the Machine choice parameter's strings
-    const char* key = "";           // lower case: golden files and MulberryMeasure names
-    const char* tagline = "";       // a few words on its character (studio list)
-    const char* paramA = "";        // front-panel legend of Param A on this machine
-    const char* paramB = "";
-    int paramASteps = 0;            // > 0: Param A is a switch with this many positions
-    int paramBSteps = 0;
-    float cpuBudgetPercent = 2.0f;  // PLAN.md, 48 kHz stereo, Single mode
-    MachineKind kind = MachineKind::electronic;
-    float defaultA = 0.5f;          // Param A / B (0..1) where an editor machine change sets them
-    float defaultB = 0.5f;
-};
-
-inline constexpr std::array<MachineInfo, numMachines> machineInfos { {
-    // Defaults: the gates' settings (PLAN.md, Measured status), stepped controls on a position's centre.
-    { Machine::clean,  "Clean",   "clean",  "Ideal memory",  "GLIDE",   "REVERSE",   0, 0,  2.0f, MachineKind::electronic,
-      0.5f, 0.0f },                                               // half glide, no reverse
-    { Machine::rack,   "Rack",    "rack",   "Early digital", "BITS",    "RATE",      9, 0,  3.0f, MachineKind::electronic,
-      character::stepCentre (8, 9), 0.5f },                       // 16 bits, 11 kHz
-    { Machine::bucket, "Bucket",  "bucket", "BBD chip",      "CHIP",    "COMPANDER", 4, 0,  4.0f, MachineKind::electronic,
-      character::stepCentre (3, 4), 0.0f },                       // 8192 stages, no compander
-    { Machine::oilCan, "Oil Can", "oilcan", "Oil drum",      "BRUSHES", "OIL",       0, 0,  4.0f, MachineKind::mechanical,
-      0.0f, 0.5f },                                               // one pickup, oil half worn
-    { Machine::loop,   "Loop",    "loop",   "Tape loop",     "HEADS",   "WEAR",      7, 0,  5.0f, MachineKind::mechanical,
-      character::stepCentre (0, 7), 0.0f },                       // head 1, new tape
-    { Machine::reel,   "Reel",    "reel",   "Tape deck",     "SPEED",   "BIAS",      3, 0,  6.0f, MachineKind::mechanical,
-      character::stepCentre (1, 3), 0.5f },                       // 15 ips, nominal bias
-    { Machine::drum,   "Drum",    "drum",   "Magnetic drum", "HEADS",   "SWELL",    15, 0,  5.0f, MachineKind::mechanical,
-      character::stepCentre (3, 15), 0.0f },                      // head 4 alone, no swell
-    { Machine::delta,  "Delta",   "delta",  "1-bit codec",   "MEMORY",  "ADAPT",     4, 0,  3.0f, MachineKind::electronic,
-      character::stepCentre (2, 4), 0.5f },                       // 256k bits, both step generators at half
-} };
-
-/** The machines in panel and list order: the electronic machines, then the mechanical ones. */
-inline constexpr std::array<Machine, numMachines> machineOrder { Machine::clean, Machine::rack, Machine::bucket, Machine::delta,
-                                                                 Machine::oilCan, Machine::drum, Machine::loop, Machine::reel };
-
-namespace detail
-{
-    constexpr int countElectronic() noexcept
-    {
-        int n = 0;
-        for (const auto& m : machineInfos)
-            n += m.kind == MachineKind::electronic ? 1 : 0;
-        return n;
-    }
-
-    constexpr bool electronicFirst() noexcept
-    {
-        for (int i = 0; i < numMachines; ++i)
-            if ((machineInfos[(size_t) machineOrder[(size_t) i]].kind == MachineKind::electronic) != (i < countElectronic()))
-                return false;
-        return true;
-    }
-}
-
-// The panel's top row holds the electronic machines, four keys wide (src/ui/DESIGN.md).
-static_assert (detail::countElectronic() == 4, "the panel's top row has four keys: exactly four electronic machines");
-static_assert (detail::electronicFirst(), "machineOrder lists every electronic machine before every mechanical one");
-
-inline const MachineInfo& info (Machine m) noexcept
-{
-    return machineInfos[(size_t) std::clamp ((int) m, 0, numMachines - 1)];
-}
-
-/** Mappings from the shared Param A / Param B (0..1) to each machine's physical settings. */
-namespace character
-{
     inline float clamp01 (float x) noexcept { return std::clamp (x, 0.0f, 1.0f); }
 
     /** A stepped control: 0..1 -> 0 .. steps-1, equal shares of the knob travel. */
@@ -152,27 +71,132 @@ namespace character
     inline float adapt (float b) noexcept { return b < 0.005f ? 0.0f : (b > 0.995f ? 1.0f : clamp01 (b)); }
 }
 
+/** Electronic: a circuit holds the sound. Mechanical: a moving medium does (PLAN.md, The machines). */
+enum class MachineKind
+{
+    electronic,
+    mechanical
+};
+
 /**
-    The machine's own heads in the tap plan: Loop's three (Param A), Drum's four (Param A) with
-    its Swell (Param B). Pattern mode replaces the heads; Drum's Swell still spreads the feedback.
+    What a machine is, for everything but constructing its DSP (MachineFactory): parameter text,
+    the Drive circuit, the tap plan's heads, the UI and the tests. Header-only and JUCE-free; the
+    UI's half (scale marks, read-outs, tips) is ui/MachineFace.h.
+*/
+struct MachineInfo
+{
+    Machine machine = Machine::clean;
+    const char* name = "";          // display name, also the Machine choice parameter's strings
+    const char* key = "";           // lower case: golden files and MulberryMeasure names
+    const char* tagline = "";       // a few words on its character (studio list)
+    const char* paramA = "";        // front-panel legend of Param A on this machine
+    const char* paramB = "";
+    int paramASteps = 0;            // > 0: Param A is a switch with this many positions
+    int paramBSteps = 0;
+    float cpuBudgetPercent = 2.0f;  // PLAN.md, 48 kHz stereo, Single mode
+    MachineKind kind = MachineKind::electronic;
+    float defaultA = 0.5f;          // Param A / B (0..1) where an editor machine change sets them
+    float defaultB = 0.5f;
+    dsp::drive::Circuit driveCircuit = dsp::drive::Circuit::desk;   // what Drive saturates on By machine
+    float passDb = 0.0f;            // nominal loss per pass at 1 kHz, for the echo map's picture
+    int (*heads) (float paramA) noexcept = nullptr;      // Param A picks the machine's own heads (a bit mask)
+    float headUnit = 1.0f;          // the heads' spacing, a fraction of Time
+    int swellHeads = 0;             // > 0: Param B (Swell) feeds back from this many heads
+    float (*reverse) (float paramB) noexcept = nullptr;  // Param B reverses the repeats (0 forward .. 1)
+};
+
+inline constexpr std::array<MachineInfo, numMachines> machineInfos { {
+    // Defaults: the gates' settings (PLAN.md, Measured status), stepped controls on a position's centre.
+    { .machine = Machine::clean, .name = "Clean", .key = "clean", .tagline = "Ideal memory", .paramA = "GLIDE", .paramB = "REVERSE",
+      .cpuBudgetPercent = 2.0f, .kind = MachineKind::electronic,
+      .defaultA = 0.5f, .defaultB = 0.0f,                                 // half glide, no reverse
+      .driveCircuit = dsp::drive::Circuit::desk, .passDb = 0.0f, .reverse = character::reverse },
+    { .machine = Machine::rack, .name = "Rack", .key = "rack", .tagline = "Early digital", .paramA = "BITS", .paramB = "RATE",
+      .paramASteps = 9, .cpuBudgetPercent = 3.0f, .kind = MachineKind::electronic,
+      .defaultA = character::stepCentre (8, 9), .defaultB = 0.5f,         // 16 bits, 11 kHz
+      .driveCircuit = dsp::drive::Circuit::desk, .passDb = -0.05f },
+    { .machine = Machine::bucket, .name = "Bucket", .key = "bucket", .tagline = "BBD chip", .paramA = "CHIP", .paramB = "COMPANDER",
+      .paramASteps = 4, .cpuBudgetPercent = 4.0f, .kind = MachineKind::electronic,
+      .defaultA = character::stepCentre (3, 4), .defaultB = 0.0f,         // 8192 stages, no compander
+      .driveCircuit = dsp::drive::Circuit::classA, .passDb = -0.4f },
+    { .machine = Machine::oilCan, .name = "Oil Can", .key = "oilcan", .tagline = "Oil drum", .paramA = "BRUSHES", .paramB = "OIL",
+      .cpuBudgetPercent = 4.0f, .kind = MachineKind::mechanical,
+      .defaultA = 0.0f, .defaultB = 0.5f,                                 // one pickup, oil half worn
+      .driveCircuit = dsp::drive::Circuit::valve, .passDb = -0.5f },
+    { .machine = Machine::loop, .name = "Loop", .key = "loop", .tagline = "Tape loop", .paramA = "HEADS", .paramB = "WEAR",
+      .paramASteps = 7, .cpuBudgetPercent = 5.0f, .kind = MachineKind::mechanical,
+      .defaultA = character::stepCentre (0, 7), .defaultB = 0.0f,         // head 1, new tape
+      .driveCircuit = dsp::drive::Circuit::classA, .passDb = -0.6f, .heads = character::headMask },
+    { .machine = Machine::reel, .name = "Reel", .key = "reel", .tagline = "Tape deck", .paramA = "SPEED", .paramB = "BIAS",
+      .paramASteps = 3, .cpuBudgetPercent = 6.0f, .kind = MachineKind::mechanical,
+      .defaultA = character::stepCentre (1, 3), .defaultB = 0.5f,         // 15 ips, nominal bias
+      .driveCircuit = dsp::drive::Circuit::desk, .passDb = -0.4f },
+    { .machine = Machine::drum, .name = "Drum", .key = "drum", .tagline = "Magnetic drum", .paramA = "HEADS", .paramB = "SWELL",
+      .paramASteps = 15, .cpuBudgetPercent = 5.0f, .kind = MachineKind::mechanical,
+      .defaultA = character::stepCentre (3, 15), .defaultB = 0.0f,        // head 4 alone, no swell
+      .driveCircuit = dsp::drive::Circuit::valve, .passDb = -0.5f, .heads = character::drumHeadMask, .headUnit = 0.25f, .swellHeads = 4 },
+    { .machine = Machine::delta, .name = "Delta", .key = "delta", .tagline = "1-bit codec", .paramA = "MEMORY", .paramB = "ADAPT",
+      .paramASteps = 4, .cpuBudgetPercent = 3.0f, .kind = MachineKind::electronic,
+      .defaultA = character::stepCentre (2, 4), .defaultB = 0.5f,         // 256k bits, both step generators at half
+      .driveCircuit = dsp::drive::Circuit::desk, .passDb = -0.15f },
+} };
+
+namespace detail
+{
+    constexpr bool indexedByMachine() noexcept
+    {
+        for (int i = 0; i < numMachines; ++i)
+            if ((int) machineInfos[(size_t) i].machine != i)
+                return false;
+        return true;
+    }
+}
+
+static_assert (detail::indexedByMachine(), "machineInfos lists the machines in the enum's order");
+
+/** The machines in panel and list order: the electronic machines, then the mechanical ones. */
+inline constexpr std::array<Machine, numMachines> machineOrder { Machine::clean, Machine::rack, Machine::bucket, Machine::delta,
+                                                                 Machine::oilCan, Machine::drum, Machine::loop, Machine::reel };
+
+namespace detail
+{
+    constexpr int countElectronic() noexcept
+    {
+        int n = 0;
+        for (const auto& m : machineInfos)
+            n += m.kind == MachineKind::electronic ? 1 : 0;
+        return n;
+    }
+
+    constexpr bool electronicFirst() noexcept
+    {
+        for (int i = 0; i < numMachines; ++i)
+            if ((machineInfos[(size_t) machineOrder[(size_t) i]].kind == MachineKind::electronic) != (i < countElectronic()))
+                return false;
+        return true;
+    }
+}
+
+// The panel's top row holds the electronic machines, four keys wide (src/ui/DESIGN.md).
+static_assert (detail::countElectronic() == 4, "the panel's top row has four keys: exactly four electronic machines");
+static_assert (detail::electronicFirst(), "machineOrder lists every electronic machine before every mechanical one");
+
+inline const MachineInfo& info (Machine m) noexcept
+{
+    return machineInfos[(size_t) std::clamp ((int) m, 0, numMachines - 1)];
+}
+
+/**
+    The machine's own heads in the tap plan (MachineInfo::heads, headUnit, swellHeads): Loop's
+    three, Drum's four with its Swell. Pattern mode replaces the heads; Swell still spreads the feedback.
 */
 inline void setMachineHeads (dsp::TapPlanInput& in, Machine m, float paramA, float paramB) noexcept
 {
-    in.headMask = 1;
-    in.headUnit = 1.0f;
-    in.swellHeads = 0;
-    in.swell = 0.0f;
-
-    if (m == Machine::loop && in.mode != Mode::pattern)
-        in.headMask = character::headMask (paramA);
-
-    if (m == Machine::drum)
-    {
-        in.headUnit = 0.25f;
-        in.swellHeads = 4;
-        in.swell = character::swell (paramB);
-        in.headMask = in.mode == Mode::pattern ? 1 : character::drumHeadMask (paramA);
-    }
+    const auto& spec = info (m);
+    in.headMask = spec.heads != nullptr && in.mode != Mode::pattern ? spec.heads (paramA) : 1;
+    in.headUnit = spec.headUnit;
+    in.swellHeads = spec.swellHeads;
+    in.swell = spec.swellHeads > 0 ? character::swell (paramB) : 0.0f;
 }
 
 /** Global mappings shared by the parameters, the DSP and the UI. */

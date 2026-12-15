@@ -1,6 +1,7 @@
 #include "plugin/Parameters.h"
 
 #include "dsp/NoteValues.h"
+#include "ui/MachineFace.h"
 
 namespace mulberry
 {
@@ -131,81 +132,7 @@ int driveCircuitFromText (const juce::String& text)
 
 juce::String characterText (Machine m, bool isParamB, float percent)
 {
-    using namespace juce;
-    namespace c = character;
-    const auto x = jlimit (0.0f, 1.0f, percent / 100.0f);
-    const auto pct = String (roundToInt (percent)) + " %";
-
-    if (! isParamB)
-    {
-        switch (m)
-        {
-            case Machine::clean:
-                if (x < 0.02f) return "Crossfade";
-                if (x > 0.98f) return "Glide";
-                return pct;
-            case Machine::rack:   return String (c::bits (x)) + " bits";
-            case Machine::bucket: return String (c::chipStages (x)) + " stages";
-            case Machine::oilCan:
-                if (x < 0.02f) return "One";
-                return pct;
-            case Machine::loop:   return c::headNames[(size_t) c::step (x, 7)];
-            case Machine::drum:   return c::drumHeadNames[(size_t) c::step (x, 15)];
-            // No unit: "512k bits" does not fit beside MEMORY in a studio card's row.
-            case Machine::delta:  return c::memoryNames[(size_t) c::step (x, 4)];
-            case Machine::reel:
-            {
-                const auto ips = c::speedIps (x);
-                return (ips < 10.0f ? String (ips, 1) : String (roundToInt (ips))) + " ips";
-            }
-        }
-        return pct;
-    }
-
-    switch (m)
-    {
-        case Machine::clean:
-        {
-            // Off and Reverse are where the DSP snaps to exactly forward and exactly reversed.
-            const auto r = c::reverse (x);
-            if (r <= 0.0f) return "Off";
-            if (r >= 1.0f) return "Reverse";
-            return String (jlimit (1, 99, roundToInt (percent))) + " %";
-        }
-        case Machine::rack:
-        {
-            const auto hz = c::rateHz (x);
-            return String (hz / 1000.0f, 1) + " kHz";
-        }
-        case Machine::bucket:
-            if (x < 0.02f) return "Off";
-            return pct;
-        case Machine::oilCan:
-            if (x < 0.02f) return "Fresh";
-            if (x > 0.98f) return "Old";
-            return pct;
-        case Machine::loop:
-            if (x < 0.02f) return "New";
-            return pct;
-        case Machine::drum:
-            if (x < 0.02f) return "Off";
-            return pct;
-        case Machine::delta:
-        {
-            // Syllabic and Instant are where the DSP snaps to exactly one step generator.
-            const auto a = c::adapt (x);
-            if (a <= 0.0f) return "Syllabic";
-            if (a >= 1.0f) return "Instant";
-            return String (jlimit (1, 99, roundToInt (percent))) + " %";
-        }
-        case Machine::reel:
-        {
-            const auto b = c::bias (x);
-            if (std::abs (b) < 0.02f) return "Nominal";
-            return (b < 0.0f ? "Under " : "Over ") + String (roundToInt (std::abs (b) * 100.0f));
-        }
-    }
-    return pct;
+    return ui::machineFace (m).knob (isParamB).readOut (juce::jlimit (0.0f, 1.0f, percent / 100.0f), percent);
 }
 
 float characterPercentFromText (Machine m, bool isParamB, const juce::String& typed)
@@ -236,12 +163,12 @@ float characterPercentFromText (Machine m, bool isParamB, const juce::String& ty
         return first < 0 ? -1.0f : 100.0f * 0.5f * (float) (first + last) / (float) n;
     };
 
-    // Clean's Reverse: Off is exactly 0 (no reversed read at all), Reverse exactly 100.
-    if (m == Machine::clean && isParamB)
+    // Clean's Off is exactly 0 (no reversed read at all), Reverse exactly 100.
+    if (ui::machineFace (m).knob (isParamB).exactEnds)
     {
-        if (text.equalsIgnoreCase ("off"))
+        if (text.equalsIgnoreCase (characterText (m, isParamB, 0.0f)))
             return 0.0f;
-        if (text.equalsIgnoreCase ("reverse"))
+        if (text.equalsIgnoreCase (characterText (m, isParamB, 100.0f)))
             return 100.0f;
     }
 

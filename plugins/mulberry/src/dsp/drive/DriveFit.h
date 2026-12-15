@@ -1,6 +1,7 @@
 #pragma once
 
-#include "dsp/Machines.h"
+#include "dsp/MachineInfo.h"
+#include "dsp/drive/Circuit.h"
 
 #include <algorithm>
 #include <array>
@@ -13,44 +14,10 @@
 namespace mulberry::dsp::drive
 {
 
-/** Umber's circuits the stage is fitted to. Never reorder: the tables are in this order. */
-enum class Circuit
-{
-    desk = 0,
-    classA,
-    valve
-};
-
-inline constexpr int numCircuits = 3;
-
-inline const char* circuitName (Circuit c) noexcept
-{
-    constexpr const char* names[] { "desk", "classa", "valve" };
-    return names[(int) c];
-}
-
-/** The circuit each machine records through (PLAN.md, Drive stage). Fuzz and Umber's Reel are not used. */
+/** The circuit each machine records through (MachineInfo::driveCircuit; PLAN.md, Drive stage). */
 inline Circuit circuitFor (Machine m) noexcept
 {
-    switch (m)
-    {
-        case Machine::bucket:
-        case Machine::loop:     return Circuit::classA;
-        case Machine::oilCan:
-        case Machine::drum:     return Circuit::valve;
-        case Machine::clean:
-        case Machine::rack:
-        case Machine::delta:
-        case Machine::reel:     break;
-    }
-    return Circuit::desk;
-}
-
-/** The name users see (the Circuit parameter's choices, the UI). */
-inline const char* circuitLabel (Circuit c) noexcept
-{
-    constexpr const char* labels[] { "Desk", "Class A", "Valve" };
-    return labels[(int) c];
+    return info (m).driveCircuit;
 }
 
 /** The circuit Drive saturates: `chosen` as ChainSettings::driveCircuit, below 0 (By machine) the machine's. */

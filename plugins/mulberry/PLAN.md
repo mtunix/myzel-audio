@@ -766,18 +766,31 @@ the area you touch (`grep -n`). New deviations are appended there.
 plugins/mulberry/
   CMakeLists.txt       project() + myzel_add_plugin(Mulberry …)
   src/plugin/          Processor, parameters, state
-  src/dsp/             EchoParams, TapPlan, Machine interface, MachineInfo (names, steps, ranges)
+  src/dsp/             EchoParams, TapPlan, Machine interface, MachineInfo (each machine's spec, below)
   src/dsp/common/      Transport, TapeHeads, TapeRecord, HoldLooper, ClockedLoop, OpAmpFrontEnd (Oversampler2x, Interpolators,
                        ClockedDomain, TapeLosses and TapeCore now in common/dsp/)
   src/dsp/chain/       EchoChain: routing, loop filters, diffuser, duck, mix, hold, slots
-  src/dsp/drive/       the Drive stage: fitted circuits, shaper tables, generated DriveTables.h, NOTES.md
+  src/dsp/drive/       the Drive stage: Circuit, fitted circuits, shaper tables, generated DriveTables.h, NOTES.md
   src/dsp/machines/    clean/, rack/, bucket/, delta/, oilcan/, drum/, loop/, reel/ (each with a NOTES.md)
-  src/ui/              Theme, EchoModel, EchoMap (with the Pattern editor), panels, DESIGN.md
+  src/ui/              Theme, EchoModel, EchoMap (with the Pattern editor), MachineFace, panels, DESIGN.md
   tests/               unit, tap plan, stability, golden, perf; tests/machines/<m>/ with Python refs;
                        tests/drive/ (the Drive stage alone)
   tools/               measure/, ui_snapshot/, fit/ (MulberryFit: Drive fits and make-up)
   docs/                MANUAL.md, screenshots
 ```
+
+**One spec per machine** (issue #69). What a machine is lives in two tables, one entry each, and
+callers read them instead of switching on the machine: `src/dsp/MachineInfo.h` (`machineInfos`,
+JUCE-free: names, legends, steps, defaults, kind, CPU budget, Drive circuit, the echo map's loss
+per pass, its own heads and Reverse) and `src/ui/MachineFace.h` (`machineFaces`: its tip, and Param
+A and B's scale marks, read-outs and tips; Drive's Circuit sentence is built from `circuitFor`).
+Only `MachineFactory` switches on the machine, to construct its DSP. A ninth machine touches:
+the `Machine` enum (appended, `numMachines`), an entry in each table and a place in
+`machineOrder`, a case in `MachineFactory`, its folder under `src/dsp/machines/` and
+`tests/machines/` (and the machine list in `tests/CMakeLists.txt`), its gate settings in
+`tests/support/GateRows.h`, its golden files, at least four factory presets, and the panel's key
+grid (four electronic over four mechanical today, a `static_assert` in `MachineInfo.h`).
+`MachineSpecTests` checks the two tables against each other, the Circuit sentence and the presets.
 
 ## Settled (2026-11-11)
 

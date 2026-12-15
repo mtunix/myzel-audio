@@ -47,23 +47,6 @@ struct EchoEvent
 /** Clean's longest reversed window at 48 kHz and above (machines/clean/NOTES.md, Limits). */
 inline constexpr float longestReverseWindowMs = 6430.0f;
 
-/** A machine's loss per pass at 1 kHz (dB), for the picture: Feedback times this per repeat. */
-inline float nominalPassDb (Machine m) noexcept
-{
-    switch (m)
-    {
-        case Machine::clean:  return 0.0f;
-        case Machine::rack:   return -0.05f;
-        case Machine::bucket: return -0.4f;
-        case Machine::oilCan: return -0.5f;
-        case Machine::loop:   return -0.6f;
-        case Machine::reel:   return -0.4f;
-        case Machine::drum:   return -0.5f;
-        case Machine::delta:  return -0.15f;
-    }
-    return 0.0f;
-}
-
 /**
     The repeats of a click into both inputs, up to spanMs, strongest first never below -60 dB.
     Reverse splits each output read at equal power, as Clean does; the feedback stays forward.
@@ -71,7 +54,7 @@ inline float nominalPassDb (Machine m) noexcept
 inline std::vector<EchoEvent> echoEvents (const EchoShape& s, float spanMs, int maxEvents = 160)
 {
     const auto plan = dsp::compileTapPlan (s.plan);
-    const auto loop = std::min (s.feedback, 1.2f) * std::pow (10.0f, nominalPassDb (s.machine) / 20.0f);
+    const auto loop = std::min (s.feedback, 1.2f) * std::pow (10.0f, info (s.machine).passDb / 20.0f);
     const auto reverse = std::clamp (s.reverse, 0.0f, 1.0f);
     const auto reversing = reverse > 0.0f;
     const auto forwardShare = reverse >= 1.0f ? 0.0f : std::cos (reverse * 0.5f * std::numbers::pi_v<float>);

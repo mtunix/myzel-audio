@@ -7,8 +7,10 @@ namespace mulberry::ui
 
 namespace
 {
-    // Machine and mode indices (Machines.h).
-    constexpr int clean = 0, rack = 1, bucket = 2, oilCan = 3, loop = 4, reel = 5, drum = 6, delta = 7;
+    constexpr auto clean = Machine::clean, rack = Machine::rack, bucket = Machine::bucket, oilCan = Machine::oilCan,
+                   loop = Machine::loop, reel = Machine::reel, drum = Machine::drum, delta = Machine::delta;
+
+    // Mode indices (Machines.h).
     constexpr int dual = 1, pingPong = 2, pattern = 3;
 
     // Notes (NoteValues.h).
@@ -164,7 +166,7 @@ myzel::plugin::PresetFormat presetFormat()
 
         myzel::plugin::FactorySnapshot s { p.name, p.category, {} };
         auto& v = s.values;
-        v.set (params::machine, p.machine);
+        v.set (params::machine, static_cast<int> (p.machine));
         v.set (params::mode, p.mode);
         v.set (params::sync, flag (p.sync));
         v.set (params::time, p.time);

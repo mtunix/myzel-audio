@@ -124,7 +124,8 @@ Mulberry's additions:
 - **Controls that change meaning** re-bind or re-style and crossfade their printed scale
   (`KnobScale`, sized per knob):
   - Param A / B relabel per machine (GLIDE / REVERSE, BITS / RATE, CHIP / COMPANDER, MEMORY /
-    ADAPT, BRUSHES / OIL, HEADS / SWELL, HEADS / WEAR, SPEED / BIAS) and keep their values when
+    ADAPT, BRUSHES / OIL, HEADS / SWELL, HEADS / WEAR, SPEED / BIAS; legends and steps from
+    `MachineInfo`, scale marks, read-outs and tips from `MachineFace.h`) and keep their values when
     the machine changes, except from the editor's machine keys (below). Stepped A's (Bits 9, Chip
     4, Memory 4, Drum's Heads 15, Loop's Heads 7, Speed 3) step one position per wheel notch or
     arrow; dragging stays continuous. Drum's Heads prints 1, 4 and ALL (head 1, the last single
@@ -182,7 +183,7 @@ Mulberry's additions:
   tagged with its kind, Electronic machine (a chip icon) or Mechanical machine (a reel,
   `MachineInfo::kind`): the tag replaces the sentence every key repeated. It says what this machine
   sounds like, and what a Time change does where its kind leaves that open, with the kind's meaning
-  as context (`machineTip`). Feedback's RUN zone is its context; Mode lists the four modes as
+  as context (`machineTip`, its sentence `MachineFace::tip`). Feedback's RUN zone is its context; Mode lists the four modes as
   choices (Cross-feed under Advanced with Dual), Hold Mode its two. The toggle keys and switches
   (SYNC, HOLD, DUCK, WET, TRAILS, Bypass, the padlock) carry an On/Off tag that follows the key.
   Deck and card controls whose name alone is ambiguous carry their group as the tag (Rate and Shape:
@@ -214,7 +215,7 @@ the tap plan: two lanes (left output above, right below), level in dB (−48 to 
 beat grid when synced (bars brighter, labels every beat or every bar) or round milliseconds when
 free. The span shows the first few repeats (4.4 × the longest time, 2.2 × in Pattern), a whole
 number of beats when synced. The loop gain per pass is Feedback × the machine's nominal loss at
-1 kHz (`nominalPassDb`): the picture is a guide, the measured responses are in the NOTES.
+1 kHz (`MachineInfo::passDb`): the picture is a guide, the measured responses are in the NOTES.
 
 **Clean's Reverse** (B; `EchoShape::reverse`, 0 on every other machine) splits each repeat as
 the machine does, at equal power: the forward share is the spike, at level × cos(Bπ/2); the

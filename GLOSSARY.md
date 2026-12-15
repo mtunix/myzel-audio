@@ -6,8 +6,9 @@ docs and code use one word for one thing.
 ## Mulberry
 
 **Machine**:
-One of Mulberry's seven echo devices (Clean, Rack, Bucket, Oil Can, Drum, Loop, Reel); it sets the
-medium the echoes repeat through.
+One of Mulberry's eight echo devices (Clean, Rack, Bucket, Delta, Oil Can, Drum, Loop, Reel); it sets
+the medium the echoes repeat through. Its spec is one entry in `MachineInfo.h` and one in
+`ui/MachineFace.h`.
 _Avoid_: model, engine, algorithm
 
 **Drive circuit**:
@@ -16,6 +17,6 @@ Valve. The control that picks it is called Circuit.
 _Avoid_: saturator, drive model, drive type
 
 **By machine**:
-The Circuit choice that takes the Drive circuit from the machine in use (Desk for Clean, Rack and
-Reel; Class A for Bucket and Loop; Valve for Oil Can and Drum).
+The Circuit choice that takes the Drive circuit from the machine in use (Desk for Clean, Rack, Delta
+and Reel; Class A for Bucket and Loop; Valve for Oil Can and Drum).
 _Avoid_: auto, default circuit

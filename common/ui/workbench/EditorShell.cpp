@@ -49,12 +49,41 @@ void EditorShell::closing()
 void EditorShell::restoreWindowSize()
 {
     setResizable (true, true);
-    setResizeLimits (window.minWidth, window.minHeight, window.maxWidth, window.maxHeight);
+    applyLimits();
 
     const auto stored = userSettings::windowSize (window.name);
     const auto valid = stored.getWidth() >= window.minWidth && stored.getHeight() >= window.minHeight;
-    setSize (valid ? std::min (stored.getWidth(), window.maxWidth) : window.defaultWidth,
-             valid ? std::min (stored.getHeight(), window.maxHeight) : window.defaultHeight);
+    baseWidth = valid ? std::min (stored.getWidth(), window.maxWidth) : window.defaultWidth;
+    setSize (baseWidth + extraWidth (baseWidth), valid ? std::min (stored.getHeight(), window.maxHeight) : window.defaultHeight);
+}
+
+void EditorShell::applyLimits()
+{
+    setResizeLimits (window.minWidth + extraWidth (window.minWidth), window.minHeight,
+                     window.maxWidth + extraWidth (window.maxWidth), window.maxHeight);
+}
+
+int EditorShell::baseWidthOf (int width) const
+{
+    // The largest base whose window fits the width: base + extraWidth (base) only grows with base.
+    auto lo = window.minWidth, hi = window.maxWidth;
+    while (lo < hi)
+    {
+        const auto mid = (lo + hi + 1) / 2;
+        if (mid + extraWidth (mid) <= width)
+            lo = mid;
+        else
+            hi = mid - 1;
+    }
+    return lo;
+}
+
+void EditorShell::extraWidthChanged()
+{
+    const auto base = baseWidth > 0 ? baseWidth : baseWidthOf (getWidth());
+    applyLimits();
+    setSize (base + extraWidth (base), getHeight());
+    baseWidth = base;
 }
 
 void EditorShell::followSession (juce::ValueTree& state)
@@ -110,7 +139,8 @@ void EditorShell::darkModeSettingChanged()
 //==============================================================================
 void EditorShell::setWindowSize (int width, int height)
 {
-    setSize (juce::jlimit (window.minWidth, window.maxWidth, width), juce::jlimit (window.minHeight, window.maxHeight, height));
+    baseWidth = juce::jlimit (window.minWidth, window.maxWidth, width);
+    setSize (baseWidth + extraWidth (baseWidth), juce::jlimit (window.minHeight, window.maxHeight, height));
     timerCallback();
 }
 
@@ -118,13 +148,16 @@ void EditorShell::componentMovedOrResized (juce::Component&, bool, bool wasResiz
 {
     // The size is the user's: saved once resizing settles.
     if (wasResized && getWidth() > 0 && getHeight() > 0)
+    {
+        baseWidth = baseWidthOf (getWidth());
         startTimer (600);
+    }
 }
 
 void EditorShell::timerCallback()
 {
     stopTimer();
-    userSettings::setWindowSize ({ getWidth(), getHeight() }, window.name);
+    userSettings::setWindowSize ({ baseWidthOf (getWidth()), getHeight() }, window.name);
 }
 
 //==============================================================================
@@ -171,7 +204,7 @@ juce::PopupMenu EditorShell::settingsMenu() const
     {
         const auto& s = window.sizes[(size_t) i];
         m.addItem (sizeItem + i, juce::String (s.name) + "   " + juce::String (s.width) + times + juce::String (s.height), true,
-                   getWidth() == s.width && getHeight() == s.height);
+                   baseWidthOf (getWidth()) == s.width && getHeight() == s.height);
     }
 
     if (window.help)

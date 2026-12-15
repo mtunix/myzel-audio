@@ -303,7 +303,10 @@ first in its destructor (the focus leaves while every part that reports help sti
   applied before the parts are built, every open editor of the plugin restyled on a change, System following the
   desktop; `followThemeFile` polls the settings file for editors of one brand in two binaries (Calcite);
 - **the window**: free resizing from the minimum, the stored size, saved 600 ms after a resize settles
-  (`setWindowSize` saves at once);
+  (`setWindowSize` saves at once). An editor whose content grows it sideways (Calcite Switch's reference
+  slots) returns the width it adds from `extraWidth (baseWidth)` and calls `extraWidthChanged()` when that
+  changes: the limits take it in, the window keeps its base width, and the stored size and ⚙'s sizes are
+  base sizes (0 for every other editor, so nothing changes for them);
 - **⚙**: Theme, Window size (ticked at the window's size), Help; ids `themeItem` 200, `sizeItem` 300,
   `helpItem` 400; sections above Theme from `addSettingsSections` (Halite's Latency);
 - **the keys**: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y run `history()`'s `undo()` and `redo()` (the

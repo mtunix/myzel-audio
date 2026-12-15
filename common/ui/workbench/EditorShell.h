@@ -95,6 +95,13 @@ protected:
     /** Escape: closes what is open over the editor; false when nothing was. */
     virtual bool dismiss() { return false; }
 
+    /** Width the editor adds to a window of this base width for content it grows by (Calcite's reference
+        slots); never decreasing in it. The limits take it in; the stored size and ⚙'s sizes leave it out. */
+    virtual int extraWidth (int /*baseWidth*/) const { return 0; }
+
+    /** After extraWidth() changed: new limits, and the window resized around the same base width. */
+    void extraWidthChanged();
+
     WorkbenchLook look;     // a base member: outlives every part
 
 private:
@@ -107,9 +114,13 @@ private:
     void timerCallback() override;
     void handleAsyncUpdate() override;
 
+    void applyLimits();
+    int baseWidthOf (int width) const;
+
     Window window;
     juce::SharedResourcePointer<ThemeEvents> themeEvents;
     juce::ValueTree* session = nullptr;
+    int baseWidth = 0;
     double frameTime = -1.0, themeAge = 0.0;
     bool closed = false;
 

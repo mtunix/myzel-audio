@@ -170,7 +170,7 @@ another's. A module that needs more (a definition, a library) adds
 transport; `tests/support/Analysis.h` has the signals and measurements (null, crest from the gate
 kit's `common/testing/Signals.h`, tone amplitude, frequency track). Then check the whole chain:
 `InkcapTests_chain` (Damage-0 null with every module, determinism, bar 17, clicks) and
-`InkcapMeasure`.
+`InkcapMeasure all`.
 
 The files the modules share (`Module.h`, `ChainSettings.h`, `DamageCurves.h`, the chain, the
 support headers) are the frame: change them only together with every module that uses them.

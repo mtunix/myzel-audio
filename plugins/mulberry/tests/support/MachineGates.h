@@ -10,8 +10,8 @@
 #include <tuple>
 
 /**
-    The quality gates of PLAN.md as measurements, shared by every machine's tests and by
-    MulberryMeasure (which prints them). Each returns numbers; the tests decide pass or fail.
+    The quality gates of PLAN.md as measurements. Each returns numbers; GateRows.h turns them into
+    gate rows for MulberryMeasure and the machines' tests.
 */
 namespace mulberry::gates
 {

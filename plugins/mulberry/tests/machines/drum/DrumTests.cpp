@@ -7,18 +7,6 @@ using namespace mulberry::analysis;
 
 namespace
 {
-    // Gates on head 4 alone without Swell: one echo at Time, fed back from itself.
-    const float head4 = character::stepCentre (3, 15);
-
-    gates::GateOptions drumGates()
-    {
-        gates::GateOptions o;
-        o.paramA = head4;
-        o.paramB = 0.0f;
-        o.flutterTarget = 0.15;
-        return o;
-    }
-
     constexpr double fs = 48000.0;
 
     dsp::ChainSettings drum (float ms, float fb, float heads, float swell)
@@ -49,7 +37,7 @@ namespace
     }
 }
 
-MULBERRY_MACHINE_GATES (Machine::drum, "Drum", "[drum]", drumGates())
+MULBERRY_MACHINE_GATES (Machine::drum, "Drum", "[drum]")
 
 TEST_CASE ("Drum: four heads at quarters of Time", "[drum]")
 {

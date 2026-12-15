@@ -587,7 +587,8 @@ by bus set).
 unaligned forms), so it is a CMake target of its own, `MyzelAllocations`, linked only by test
 executables and tools, each once. It is JUCE-free, for the JUCE-free suites too.
 
-`testing/Gates.h` is the gate-row kit of the measurement tools (Agate, Basalt, Galena): a gate
+`testing/Gates.h` is the gate-row kit of the measurement tools (Agate, Basalt, Galena, Inkcap,
+Mulberry, Viridian; each plugin's gates in its `tests/support/`, shared with its gate tests): a gate
 returns `Row`s (gate, group, item, measured against target and bounds, unit, verdict, note), built
 with `gated`, `atMost`, `reported` or `notGated`. A gated row passes when low ≤ measured ≤ high: NaN
 fails, and an infinity compares as a number, so it passes against an open side (perfect rejection

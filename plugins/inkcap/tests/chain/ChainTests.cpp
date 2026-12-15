@@ -8,7 +8,9 @@
 
 #include "common/dsp/FloatCompare.h"
 #include "common/dsp/Oversampler2x.h"
-#include "support/ChainGates.h"
+#include "support/GateRows.h"
+
+#include "common/testing/GateChecks.h"
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -26,6 +28,13 @@ using myzel::dsp::isExactly;
 namespace
 {
     constexpr double fs = 48000.0;
+
+    Options ci()
+    {
+        Options o;
+        o.quick = true;
+        return o;
+    }
 }
 
 TEST_CASE ("Chain: the latency is the 2x pair's group delay and Warble's rest, at every rate", "[chain]")
@@ -34,39 +43,21 @@ TEST_CASE ("Chain: the latency is the 2x pair's group delay and Warble's rest, a
     CHECK (InkcapChain::pairLatencySamples() == (int) std::lround (pair.latencySamples()));
     CHECK (InkcapChain::pairLatencySamples() == 3);
     CHECK (WarbleModule::restSamples == 6);
-    CHECK (InkcapChain::fixedLatencySamples() == 9);
-
-    for (const auto rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
-    {
-        InkcapChain chain;
-        chain.prepare (rate, 512, 2);
-        CHECK (chain.getLatencySamples() == 9);
-    }
+    CHECK (InkcapChain::fixedLatencySamples() == WarbleModule::restSamples + InkcapChain::pairLatencySamples());
+    myzel::testing::gates::checkRows (latencyRows (ci()));
     CHECK (InkcapChain::maxTailSeconds >= GlitchModule::maxTailSeconds);
 }
 
-TEST_CASE ("Chain: Damage 0 is the aligned dry to the bit, every module on at any Amount, Type, Chaos and Mix", "[chain][gate]")
+TEST_CASE ("Chain: Damage 0 is the aligned dry to the bit, every module on at any Amount, Type, Chaos and Mix, every rate", "[chain][gate]")
 {
-    for (const auto amount : { 0.0f, 0.5f, 1.0f })
-        for (int type = 0; type < 5; ++type)
-            for (const auto chaos : { 0.0f, 1.0f })
-            {
-                auto s = everyModule (0.0f, chaos, amount, type);
-                s.mix = type % 2 == 0 ? 1.0f : 0.37f;
-                const auto db = damageZeroNullDb (s, fs, type == 0 ? 1 : 512);
-                INFO ("amount " << amount << ", type " << type << ", chaos " << chaos << ": " << db << " dB");
-                CHECK (db <= -300.0);
-            }
+    myzel::testing::gates::checkRows (nullRows (ci()));
 }
 
-TEST_CASE ("Chain: every sample rate: Damage 0 exact, full Damage finite and the same for any block size", "[chain][gate]")
+TEST_CASE ("Chain: every sample rate: full Damage stays finite and changes the signal", "[chain]")
 {
     for (const auto rate : { 44100.0, 96000.0, 192000.0 })
     {
         INFO (rate << " Hz");
-        CHECK (damageZeroNullDb (everyModule (0.0f, 0.5f, 1.0f, 4), rate) <= -300.0);
-        CHECK (sameForEveryBlockSize (everyModule (1.0f, 0.8f, 1.0f, 4), rate, 1.0));
-
         const auto in = analysis::programme (rate, 1.0, 7);
         const auto out = render (everyModule (1.0f, 1.0f, 1.0f, 4), in, 512, rate);
         bool finite = true;
@@ -106,30 +97,7 @@ TEST_CASE ("Chain: Mix 0 is the aligned dry; Mix blends linearly", "[chain]")
 TEST_CASE ("Chain: a partial Mix does not comb against Crush's pair or Bits' converter", "[chain][gate][mix]")
 {
     // A light touch is where the wet is closest to the dry, so where a misaligned dry combs most.
-    // InkcapMeasure runs every type at 44.1 and 48 kHz; here one of each kind.
-    auto alone = [] (float damage)
-    {
-        auto s = everyModule (damage, 0.0f, 1.0f, 0);
-        s.glitch.on = s.warble.on = s.crush.on = s.bits.on = s.hiss.on = s.room.on = false;
-        return s;
-    };
-    for (const auto& [type, damage] : { std::pair { 0, 0.05f }, { 1, 0.5f }, { 2, 0.05f }, { 3, 0.05f } })
-    {
-        auto s = alone (damage);
-        s.crush = { true, 1.0f, (CrushType) type, 0.0f, 0.0f };
-        const auto comb = mixCombDb (s, fs, 100.0, 24);
-        INFO ("Crush type " << type << ", Damage " << damage << ": " << comb << " dB");
-        CHECK (comb > -1.0);
-    }
-    for (const auto& [type, damage] : { std::pair { 0, 0.1f }, { 1, 0.4f }, { 2, 0.1f } })
-    {
-        auto s = alone (damage);
-        s.bits = { true, 1.0f, (BitsType) type, 0.5f, 1.0f, 0.0f };
-        // Phone's 300 Hz low cut leads the dry below its band: a parallel filter's own phase.
-        const auto comb = mixCombDb (s, fs, type == 2 ? 1000.0 : 100.0, 24);
-        INFO ("Bits type " << type << ", Damage " << damage << ": " << comb << " dB");
-        CHECK (comb > -1.0);
-    }
+    myzel::testing::gates::checkRows (mixRows (ci()));
 }
 
 TEST_CASE ("Chain: Output and Mix follow automation at any block size", "[chain]")
@@ -177,31 +145,19 @@ TEST_CASE ("Chain: Output and Mix follow automation at any block size", "[chain]
     }
 }
 
-TEST_CASE ("Chain: the same render for any block size, to the bit", "[chain][gate][determinism]")
+TEST_CASE ("Chain: the same render for any block size, to the bit, and from bar 17", "[chain][gate][determinism]")
 {
-    for (int type = 0; type < 5; ++type)
-    {
-        INFO ("type " << type);
-        CHECK (sameForEveryBlockSize (everyModule (0.85f, 0.6f, 1.0f, type), fs));
-    }
+    myzel::testing::gates::checkRows (determinismRows (ci()));
+}
 
-    // Changing settings at fixed song positions: still the same for any block size, as long as the
-    // changes land on block boundaries common to all of them (49152 = 12 x 4096).
+TEST_CASE ("Chain: settings changed at fixed song positions render the same for any block size", "[chain][determinism]")
+{
+    // The changes land on block boundaries common to every block size (49152 = 12 x 4096).
     const auto in = analysis::programme (fs, 2.0, 4);
     auto change = [] (int64_t start, ChainSettings& s) { s.damage = start < 49152 ? 0.4f : 0.9f; };
     const auto reference = render (everyModule (0.4f, 0.3f), in, 4096, fs, {}, change);
     for (const auto block : { 1, 64, 1024 })
         CHECK (analysis::identical (render (everyModule (0.4f, 0.3f), in, block, fs, {}, change).left, reference.left));
-}
-
-TEST_CASE ("Chain: a render started at bar 17 matches bar 17 of a render from bar 1", "[chain][gate][determinism]")
-{
-    // The plan's gate at the defaults (worn tape, Glitch on): within -80 dB after 500 ms.
-    auto s = everyModule (0.5f, 0.25f, 0.5f);
-    s.glitch.type = GlitchType::skip;
-    const auto db = barSeventeenDb (s, fs);
-    INFO ("difference after 500 ms: " << db << " dB");
-    CHECK (db < -80.0);
 }
 
 TEST_CASE ("Chain: a block longer than prepared is processed in pieces, the same to the bit", "[chain]")
@@ -260,27 +216,24 @@ TEST_CASE ("Chain: Output fades and arrives exactly; Bypass fades to the aligned
     CHECK (exact);
 }
 
-TEST_CASE ("Chain: no clicks from Bypass, Mix, Output or the module keys (3rd-difference crest on a sine)", "[chain][gate]")
+TEST_CASE ("Chain: no clicks from Glitch's edges, Bypass, Mix, Output or the module keys (3rd-difference crest on a sine)", "[chain][gate]")
 {
-    const auto sine = analysis::sine (330.0, fs, 4.0, 0.5);
-    const Stereo in { sine, sine };
-    auto s = everyModule (0.7f, 0.3f);
-    s.glitch.on = false;     // its events are the sound; their edges have their own gate
-    s.hiss.on = false;       // noise and crackle are broadband by design; its fades have their own gate (on Hum)
-    s.bits.on = false;       // its steps are the sound: the plan's click gate excepts Bits
+    myzel::testing::gates::checkRows (clickRows (ci()));
+}
 
-    const auto out = render (s, in, 256, fs, {}, [] (int64_t start, ChainSettings& c)
-    {
-        const auto t = (double) start / fs;
-        c.bypass = t > 0.5 && t < 1.0;
-        c.mix = t < 1.5 ? 1.0f : 0.4f;
-        c.outputDb = t < 2.0 ? 0.0f : -9.0f;
-        c.warble.on = ! (t > 2.5 && t < 3.0);
-        c.damage = t < 3.3 ? 0.7f : 0.0f;
-    });
-    const auto crest = analysis::clickCrestDb (out.left, (std::int64_t) (0.1 * fs));
-    INFO ("crest " << crest << " dB");
-    CHECK (crest <= -60.0);
+TEST_CASE ("Chain: silence in gives exact silence out once the longest Hall and Spring decay", "[chain][gate]")
+{
+    myzel::testing::gates::checkRows (silenceRows (ci()));
+}
+
+TEST_CASE ("Chain: Chaos 0 is periodic: Glitch's pattern repeats, Warble is a pure LFO", "[chain][gate]")
+{
+    myzel::testing::gates::checkRows (periodicRows (ci()));
+}
+
+TEST_CASE ("Chain: Glitch's events land on the grid to the sample at 60-200 BPM", "[chain][gate]")
+{
+    myzel::testing::gates::checkRows (tempoRows (ci()));
 }
 
 TEST_CASE ("Chain: mono, odd channel counts and empty blocks are safe", "[chain]")

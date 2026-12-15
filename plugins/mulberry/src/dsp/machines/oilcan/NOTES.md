@@ -45,7 +45,7 @@ the physics, on the tape machine's position-tracked transport (`../TapeMachine.{
 | Per-repeat loss vs prediction | 0.001 dB |
 | Per-repeat loss across 44.1–192 kHz | 0.002 dB |
 | Drive compensation | 0.018 dB spread |
-| Flutter, Wobble 0 / nominal | 0.000 % / 1.00 % |
+| Flutter, Wobble 0 / nominal | 0.000 % / 1.02 % (target 1 %) |
 | 300 → 450 ms (the belt) | −72.9 dB crest |
 | THD at 1 kHz, Drive 0: −24 / −12 / −6 / 0 dBFS | 0.22 / 0.88 / 1.8 / 4.0 % |
 | Aliasing, 7 kHz −1 dBFS, 44.1 kHz: Drive 0 / max | −130 / −92 dBc (was −29 at 2x) |

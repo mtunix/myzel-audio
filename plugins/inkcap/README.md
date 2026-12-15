@@ -116,7 +116,8 @@ build/plugins/inkcap/tests/InkcapTests_chain "[.perf]"         # CPU at 48 kHz (
 build/plugins/inkcap/tests/InkcapTests_glitch                  # one module alone (glitch, warble, crush, bits, hiss, room)
 build/plugins/inkcap/tests/InkcapTests_crush "[.quality]"      # Crush's aliasing at 1, 3 and 7 kHz (reports); "[.perf]": CPU per type
 INKCAP_UPDATE_GOLDEN=1 build/plugins/inkcap/tests/InkcapTests_room "[golden]"   # re-record a module's golden renders (an intended sound change only)
-build/plugins/inkcap/tools/InkcapMeasure                       # every quality gate, through the real chain (--quick: the fast ones)
+build/plugins/inkcap/tools/InkcapMeasure all --jobs 2         # every quality gate, through the real chain (--quick: the chain suite's grids)
+build/plugins/inkcap/tools/InkcapMeasure cpu                   # the performance budget (--help: every gate and option)
 build/plugins/inkcap/tools/InkcapCalibrate --voicing           # each module at Damage 25 / 50 / 100 %, in the unit it is heard in
 build/plugins/inkcap/tools/InkcapCalibrate --report            # Match's gate: loudness over the Damage range, every type
 (cd plugins/inkcap && ../../build/plugins/inkcap/tools/InkcapCalibrate)   # re-measure Match's tables after a sound change

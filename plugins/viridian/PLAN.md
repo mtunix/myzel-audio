@@ -387,7 +387,9 @@ at Drive +24 dB with noise peaking at -12, -6 and -1 dBFS, and at Drive 0 with n
 
 ## Measurement and quality gates
 
-`tools/measure` renders through the real chain and checks:
+`tools/measure` (`ViridianMeasure`) renders through the real chain and checks these; each gate is
+a function in `tests/support/GateRows.h` that states its limits once, and `GateTests.cpp` runs the
+same functions on its own grids (Deviations 13):
 
 - **Curves vs schematic:** at small signal, every model × slot × detent (and a grid of continuous
   positions) matches an **ngspice** AC analysis of its netlist within **0.1 dB to 20 kHz** at 44.1,

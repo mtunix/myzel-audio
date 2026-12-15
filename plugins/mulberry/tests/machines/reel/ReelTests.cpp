@@ -7,14 +7,6 @@ using namespace mulberry::analysis;
 
 namespace
 {
-    gates::GateOptions reelGates()
-    {
-        gates::GateOptions o;
-        o.flutterTarget = 0.05;
-        o.trailRiseDb = 1.0;            // a Pattern trail rises 0.75 dB at the nominal record level (PLAN.md, Deviations 37)
-        return o;
-    }
-
     constexpr double fs = 48000.0;
 
     double passDb (float timeMs, double hz, float speed = 0.5f, float bias = 0.5f)
@@ -31,7 +23,7 @@ namespace
     }
 }
 
-MULBERRY_MACHINE_GATES (Machine::reel, "Reel", "[reel]", reelGates())
+MULBERRY_MACHINE_GATES (Machine::reel, "Reel", "[reel]")
 
 TEST_CASE ("Reel: the head slides, so the tone is the same at every Time", "[reel]")
 {

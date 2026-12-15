@@ -13,16 +13,6 @@ using namespace mulberry::analysis;
 
 namespace
 {
-    // The gates measure the forward echo: Reverse off (B 0; the shared default 0.5 is half reversed).
-    gates::GateOptions cleanGates()
-    {
-        gates::GateOptions o;
-        o.timeToleranceSamples = 0.1;
-        o.paramB = 0.0f;
-        o.holdParamB = 0.0f;
-        return o;
-    }
-
     dsp::ChainSettings clean (float timeMs, float feedback = 0.0f, float reverse = 0.0f)
     {
         auto s = wetOnly (Machine::clean);
@@ -717,4 +707,4 @@ TEST_CASE ("Clean: Reverse's CPU stays within budget", "[clean][reverse][.perf]"
     }
 }
 
-MULBERRY_MACHINE_GATES (Machine::clean, "Clean", "[clean]", cleanGates())
+MULBERRY_MACHINE_GATES (Machine::clean, "Clean", "[clean]")

@@ -7,16 +7,6 @@ using namespace mulberry::analysis;
 
 namespace
 {
-    // Gates on one head and new tape: wear's dropouts and the erase ghost are deliberately not
-    // predictable per repeat. Flutter is checked at the default wear below.
-    gates::GateOptions loopGates()
-    {
-        gates::GateOptions o;
-        o.paramA = 0.0f;
-        o.paramB = 0.0f;
-        return o;
-    }
-
     constexpr double fs = 48000.0;
 
     dsp::ChainSettings loop (float ms, float fb = 0.0f, float heads = 0.0f, float wear = 0.0f)
@@ -28,14 +18,7 @@ namespace
     }
 }
 
-MULBERRY_MACHINE_GATES (Machine::loop, "Loop", "[loop]", loopGates())
-
-TEST_CASE ("Loop: flutter at the default heads and wear is 0.25 %", "[loop]")
-{
-    const auto f = gates::flutterPercent (Machine::loop, fs, 0.5f, 0.0f, 0.5f, 24.0);
-    INFO ("AES6 weighted flutter " << f << " %");
-    CHECK (std::abs (f - 0.25) <= 0.05);
-}
+MULBERRY_MACHINE_GATES (Machine::loop, "Loop", "[loop]")
 
 TEST_CASE ("Loop: three heads at Time, 2 Time and 3 Time", "[loop]")
 {

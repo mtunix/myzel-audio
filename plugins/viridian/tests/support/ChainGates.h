@@ -931,7 +931,7 @@ inline std::vector<std::pair<std::string, Group>> consoleGroups (const Base& bas
 using SettingsPair = std::pair<dsp::ChainSettings, dsp::ChainSettings>;
 
 /**
-    The long runs' seeds (ViridianMeasure, "[.report]"): not the ctest's pairs, but not held out
+    The long runs' seeds (ViridianMeasure automation): not the ctest's pairs, but not held out
     either (M1c chose the control block on them; PLAN.md Open 14).
 */
 inline constexpr unsigned measureSeeds = 7919;

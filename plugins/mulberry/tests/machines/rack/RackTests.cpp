@@ -5,18 +5,7 @@
 using namespace mulberry;
 using namespace mulberry::analysis;
 
-namespace
-{
-    // 16 bits: the click and silence gates see no converter grain.
-    gates::GateOptions rackGates()
-    {
-        gates::GateOptions o;
-        o.paramA = 1.0f;
-        return o;
-    }
-}
-
-MULBERRY_MACHINE_GATES (Machine::rack, "Rack", "[rack]", rackGates())
+MULBERRY_MACHINE_GATES (Machine::rack, "Rack", "[rack]")
 
 TEST_CASE ("Rack: the gain-ranging converter keeps the grain under the signal", "[rack]")
 {

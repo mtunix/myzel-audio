@@ -11,21 +11,6 @@ using namespace mulberry::analysis;
 
 namespace
 {
-    // The gates at the machine's defaults (256k bits, ADAPT 0.5). The echo time from a burst: a
-    // syllabic codec starting from rest loses a lone click. At Wobble 0 the flutter meter reads
-    // the codec's grain (the clock is steady: see the test below). PLAN.md, Deviations.
-    gates::GateOptions deltaGates()
-    {
-        gates::GateOptions o;
-        o.paramA = info (Machine::delta).defaultA;
-        o.paramB = info (Machine::delta).defaultB;
-        o.holdParamA = o.paramA;
-        o.holdParamB = o.paramB;
-        o.burstEchoTime = true;
-        o.stillFlutterPercent = 5.0e-4;
-        return o;
-    }
-
     constexpr double fs = 48000.0;
 
     /** One line of the core on its own store, as the Python reference runs it. */
@@ -115,7 +100,7 @@ namespace
     }
 }
 
-MULBERRY_MACHINE_GATES (Machine::delta, "Delta", "[delta]", deltaGates())
+MULBERRY_MACHINE_GATES (Machine::delta, "Delta", "[delta]")
 
 TEST_CASE ("Delta: the machine core matches the Python reference sample for sample", "[delta]")
 {

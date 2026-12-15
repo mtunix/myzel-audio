@@ -299,3 +299,15 @@ rather than reading it whole; new entries are appended here.
     seed is not a code loads the fresh seed without a word (as *Settled* 16 says for a preset
     without one), in the load's undo step, so the line never shows a word beside a code it does
     not hash to and the session reopens as it was saved.
+
+2026-12-15:
+
+61. **Damage 0 nulls to the bit, gated so** (issue #68). The plan's null gate read −100 dB in
+    InkcapMeasure while the chain suite asked for the bit (−300 dB, `nullDb` on identical renders);
+    the chain is exact by construction (*Settled* 18, 20 and 22: Damage 0 takes the integer-delayed
+    clean path, Mix is linear, Warble rests without a crossfade).
+    Both now run `nullRows()` (`tests/support/GateRows.h`) at the bit: each module alone at every
+    type and Chaos 0 and 1, every module on at Amount 0, 50 and 100 %, every Glitch type, Chaos 0
+    and 1, Mix 100 and 37 %, at 44.1, 48, 96 and 192 kHz (416 renders, all exact); the suite runs
+    the 48 kHz grid and one setting at each other rate. A step anywhere in the dry path then fails
+    the gate rather than hiding under −100 dB.

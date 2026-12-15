@@ -90,9 +90,10 @@ build/plugins/viridian/tests/ViridianTests_console               # Console: curv
 build/plugins/viridian/tests/ViridianTests_console "[amp]"       # Console: the op-amp clip against the exact loop and itself
 build/plugins/viridian/tests/ViridianTests_console "[.report]"   # Console: error and phase per rate
 build/plugins/viridian/tests/ViridianTests_console "[.perf]"     # Console: CPU of the card networks
-build/plugins/viridian/tools/ViridianMeasure                     # every gate of every built model, printed (exit 1 on a failed gate)
-build/plugins/viridian/tools/ViridianMeasure --quick             # without the curve grid, the aliasing grid, the CPU and the callback timings
-build/plugins/viridian/tools/ViridianMeasure --aliasing          # the aliasing grid alone: 14 170 renders, the tone scan, input near Nyquist (every core)
+build/plugins/viridian/tools/ViridianMeasure all --jobs 4        # every gate but the timings, full grids (exit 1 on a failed gate)
+build/plugins/viridian/tools/ViridianMeasure all --quick         # the reduced grids: 18 curves, aliasing at 7 kHz, automation at 44.1 kHz
+build/plugins/viridian/tools/ViridianMeasure aliasing --jobs 8   # the aliasing grid alone: 14 170 renders, the tone scan, input near Nyquist
+build/plugins/viridian/tools/ViridianMeasure cpu callback        # the CPU budget and the callback timings, alone on a quiet machine (--help: every gate)
 python3 plugins/viridian/tools/measure/compare.py --measure build/plugins/viridian/tools/ViridianMeasure   # the chain against ngspice: magnitude gated, phase reported
 python3 plugins/viridian/tools/netlist/validate.py               # the netlist tool: closed forms, ngspice
 python3 plugins/viridian/tools/netlist/sources.py                # every generated header's stamp against its sources
@@ -109,7 +110,7 @@ travel, both shapes, the filters from Off, interacting bands, flat and random se
 the real chain at 44.1, 48, 96 and 192 kHz, runs ngspice AC on the card netlists for the pots
 each setting ran, gates the magnitude (0.1 dB to 20 kHz) and prints the phase per rate (PLAN.md,
 Settled 13: phase is reported, not gated; the figures are in the Console's `NOTES.md`). ctest runs
-it once. `--curves <file>` re-compares a file `ViridianMeasure --curves` wrote; `--keep <file>`
+it once. `--curves <file>` re-compares a file `ViridianMeasure curves --curves` wrote; `--keep <file>`
 keeps it.
 
 The netlist checks need python3 with sympy, numpy and mpmath, and ngspice (the ngspice comparison

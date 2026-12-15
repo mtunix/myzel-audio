@@ -531,7 +531,10 @@ jumped together -69.6 / -71.8 / -89.8 / -105.7 and -68.1 / -70.3 / -88.3 / -105.
 runs on `measureSeeds` now, settings the ctest's do not sample, though not held out: the control
 block was chosen on them; they had been the ctest's 200 pairs and 800 more): every knob between random settings -62.6 / -64.8 / -82.8 / -88.5 dB (early)
 and -62.9 / -65.1 / -83.0 / -97.6 dB (later), preset changes -69.4 / -68.4 dB and A/B -72.3 /
--70.4 dB at 44.1 kHz, the swell after a preset change up to 25.5 dB. The worst random pairs (early
+-70.4 dB at 44.1 kHz, the swell after a preset change up to 25.5 dB. `ViridianMeasure all` on the gate rows
+(issue #68, 2026-12-15, every gated row passes) reads the same random, preset and swept figures;
+groups jumped together -69.6 / -71.8 / -89.8 / -105.7 (early) and -67.7 / -69.9 / -87.8 / -104.9 dB
+(later), A/B toggled at 44.1 kHz -72.3 / -70.4 dB. The worst random pairs (early
 842 and later 557 at 44.1 kHz; the ctest's early 112 and later 111) are the LMF boosted gliding
 past the tone, which swells 8 ... 13 dB over the render's level: the same at control blocks of 32
 and 64 within 0.3 dB, and read against the tone's level within ±5 ms -73.7 ... -76.1 dB. So is the earlier report's pair 292

@@ -238,7 +238,7 @@ settled; where they and this list disagree, this list is what the code does.
 44. **Delta's flutter at Wobble 0 is 0.00025 %, not 0** (agreed 2026-12-09; gate 5e-4 %, the others 1e-4 %). The
     clock is steady; the meter reads the codec's grain around the 3150 Hz tone as phase noise:
     the core alone at the same fixed clock reads 0.00026 % (tested). 512k reads 0.00013 %.
-    `stillFlutterPercent` in `tests/support/GateCases.h`.
+    `stillFlutterPercent` in `tests/support/GateRows.h`.
 45. **Delta's echo-time gate uses a noise burst** (decided 2026-12-09): 50 ms of noise low-passed
     at 8 kHz, 0.05 RMS, the delay from the cross-spectrum phase slope over 200 Hz – 3 kHz; the
     same ±0.1 %. A syllabic codec starting from rest loses a lone 0.1 click (its echo is −37 dB
@@ -277,6 +277,29 @@ settled; where they and this list disagree, this list is what the code does.
     0 and −34 … −40 dBFS at ADAPT 1 from a loud trail (a slope-overload limit cycle; 0.75 dB more
     trim still left it at −40). Every gate passes; below 100 % trails reach exact zero
     (`machines/delta/NOTES.md`). Open: accept as the codec's character, or bound it.
+50. **One set of gates for MulberryMeasure and the machines' tests** (2026-12-15, issue #68). The
+    tool kept its own settings per machine beside the tests' `GateOptions`, and the two had
+    drifted. Now every gate is a function in `tests/support/GateRows.h` with its limits stated
+    once, each machine's settings in `gateOptions()`, and the tool and the tests call the same
+    functions. Where they disagreed:
+    - **Flutter** is measured at the machine's gate settings (Oil Can one pickup, Drum's Swell 0,
+      Bucket without the compander, Rack at 16 bits), where the tool read A and B 0.5; every
+      target holds there (`MulberryMeasure`, 2026-12-15: Oil Can 1.02 %, Drum 0.150 %). Wobble 0
+      over 8 s, nominal Wobble over 24 s.
+    - **Loop's flutter target, 0.25 % ±20 %, is a gate** at the default Wear (one head, B 0.5:
+      0.251 %), not a report: the tests had no target, as their gate settings take new tape, and
+      checked it in a test of its own.
+    - **The still-flutter and trail-rise gates reach the tool** (Reel's trail rise 1.0 dB,
+      Deviations 37; Delta's still flutter 5e-4 %, Deviations 44), with the trails at 100 % and
+      exact silence at Noise 0.
+    - **The square stress runs in every mode** (the tool ran Single only): 60 s in the tool, 20 s
+      in the tests.
+    - **Across rates** the per-repeat loss of the first 6 repeats is read against 48 kHz (the tool
+      read 6 against 44.1 kHz, the tests 5 against 48 kHz).
+    - **CPU** is measured at A and B 0.5 in both (Clean part way through Reverse, its dearest, as
+      `clean/NOTES.md` has it), Pattern's addition gated in both.
+    - **Aliasing joins the machines' tests** on their own circuit; Reel's miss at Drive 5
+      (Deviations 31) is a held row there, and fails in the tool while it is open.
 
 ## Settled (2026-11-11)
 

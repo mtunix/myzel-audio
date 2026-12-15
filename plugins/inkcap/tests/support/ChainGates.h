@@ -9,8 +9,9 @@
 #include <functional>
 
 /**
-    The chain's quality gates (PLAN.md, Measurement and quality gates), shared by the chain
-    suite (tests/chain/) and tools/measure. JUCE-free.
+    The chain's measurements for the quality gates (PLAN.md, Measurement and quality gates), whose
+    rows and limits are in GateRows.h, shared by the chain suite (tests/chain/) and tools/measure.
+    JUCE-free.
 */
 namespace inkcap::gates
 {
@@ -83,7 +84,7 @@ inline std::vector<float> delayed (const std::vector<float>& x, int latency)
     return d;
 }
 
-/** Damage 0 against the aligned dry (dB; -300 is identical). The gate is -100 dB. */
+/** Damage 0 against the aligned dry (dB; -300 is identical). The gate: nullRows() in GateRows.h. */
 inline double damageZeroNullDb (const dsp::ChainSettings& settings, double sampleRate, int block = 512)
 {
     auto s = settings;
@@ -110,7 +111,7 @@ inline bool sameForEveryBlockSize (const dsp::ChainSettings& s, double sampleRat
 
 /**
     A render started at bar 17 against the same stretch of a render from bar 1, at 120 BPM: the
-    difference (dB) after `settle` seconds. The plan's gate: -80 dB after 500 ms.
+    difference (dB) after `settle` seconds. The gate: determinismRows() in GateRows.h.
 */
 inline double barSeventeenDb (const dsp::ChainSettings& s, double sampleRate, double settle = 0.5, double after = 6.0)
 {
@@ -131,7 +132,7 @@ inline double barSeventeenDb (const dsp::ChainSettings& s, double sampleRate, do
 /**
     Mix at 50 % against the in-phase sum of its wet and its dry (Mix 100 and Mix 0), on -40 dBFS
     sines from fromHz to 0.4 fs, `steps` + 1 of them (dB; 0: no comb, negative: the two cancel).
-    The worst over the band. The gate: -1 dB.
+    The worst over the band. The gate: mixRows() in GateRows.h.
 */
 inline double mixCombDb (dsp::ChainSettings s, double sampleRate, double fromHz = 100.0, int steps = 40)
 {

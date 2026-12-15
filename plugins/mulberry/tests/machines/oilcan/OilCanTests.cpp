@@ -7,16 +7,6 @@ using namespace mulberry::analysis;
 
 namespace
 {
-    // One pickup: a brush cluster is a comb by design (not a per-repeat level).
-    gates::GateOptions oilCanGates()
-    {
-        gates::GateOptions o;
-        o.paramA = 0.0f;
-        o.paramB = 0.5f;
-        o.flutterTarget = 1.0;
-        return o;
-    }
-
     double passDb (float ms, double hz, float oil)
     {
         dsp::OilCanMachine m;
@@ -31,7 +21,7 @@ namespace
     }
 }
 
-MULBERRY_MACHINE_GATES (Machine::oilCan, "Oil Can", "[oilcan]", oilCanGates())
+MULBERRY_MACHINE_GATES (Machine::oilCan, "Oil Can", "[oilcan]")
 
 TEST_CASE ("Oil Can: longer delays are quieter and softer; old oil more so", "[oilcan]")
 {

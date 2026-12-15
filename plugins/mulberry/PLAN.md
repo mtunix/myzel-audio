@@ -607,7 +607,10 @@ stage rests (0.006 %); above 0 each rises by 1.4 % (the stage measures 1.0–1.3
 
 ## Measurement and quality gates
 
-`tools/measure` renders through the real chain and checks:
+`tools/measure` (`MulberryMeasure`) renders through the real chain and checks these, one table per
+machine; each gate is a function in `tests/support/GateRows.h` that states its limits once, with
+each machine's settings in `gateOptions()`, and the machines' tests run the same functions
+(`tests/support/GateCases.h`, Deviations 50).
 
 - **Time:** Clean at Wobble 0 lands the first echo within ±0.1 sample of Time (free and synced,
   44.1 – 192 kHz); the other machines' *mean* echo time within ±0.1 % of Time (Delta's from a noise
@@ -619,7 +622,7 @@ stage rests (0.006 %); above 0 each rises by 1.4 % (the stage measures 1.0–1.3
 - **Drive loudness:** the first echo against Drive 0, over Drive 0 / 2.5 / 5 / 7.5 / 10, for
   −18 dBFS pink noise (K-weighted) and the −6 dBFS snare-like hit (RMS): ±1 dB up to Drive 5,
   widening to ±3.5 dB at Drive 10, on every machine × circuit (21) in the full run and the
-  machines' tests; `MulberryMeasure --quick` checks the machine's own circuit. Drive 0 → 10 in
+  machines' tests; `MulberryMeasure all --quick` checks the machine's own circuit. Drive 0 → 10 in
   a jump adds no click of its own (Deviations 32), on the machine's own circuit. Circuit changed
   by automation mid-echo, through all six ordered pairs of circuits, at Drive 5
   and 10 on every machine: no click of its own (third-difference crest ≤ −60 dB, or the steady
@@ -735,8 +738,8 @@ every mode at least 3. Voiced on vocals, guitar, synths and drums. Same format a
 ## Measured status
 
 `MulberryMeasure` (tools/measure) prints every gate per machine; the gates also run as tests
-(`tests/support/GateCases.h`, instantiated by each machine's tests). Details per machine in its
-`NOTES.md`.
+(`tests/support/GateCases.h` over the rows of `tests/support/GateRows.h`, instantiated by each
+machine's tests). Details per machine in its `NOTES.md`.
 
 The full entries, with every measured number, are in `HISTORY.md` (*Measured status*):
 

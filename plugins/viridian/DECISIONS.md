@@ -139,6 +139,24 @@ decided; these are what the code does instead.
     and cut again behind it (console `NOTES.md`, *Amplifier*). Clipping inside a network needs a
     nonlinear solve of the whole card per sample, which the method (*Decisions*: linear networks
     at host rate) does not have.
+13. **One set of gates for ViridianMeasure and GateTests (2026-12-15, issue #68).** The tool and the
+    tests wrote the limits (−60 dB, −80 dBc, 0.05 and 0.1 dB) as literals each, and the tool ran its
+    own threads. Every gate is now a function in `tests/support/GateRows.h` returning gate rows
+    with its limits stated once; the tool runs them through the gate kit (`runMeasureTool`, threads
+    by `runJobs`, `--jobs` default 2) and the tests check them (`checkRows`) on their own grids.
+    Where the two disagreed:
+    - **The netlists' H(s) is gated in the tool too**, 0.1 dB to 20 kHz (the tool reported it, the
+      tests gated it): 0.0033 dB at worst over both cards' 650 settings at every rate (2026-12-15).
+    - **Drive's small-signal level** is gated at 44.1, 96 and 192 kHz in the tool (it had 44.1 and
+      96, the tests 44.1 and 192); the tests keep 44.1 and 192.
+    - **Alt** is the tests' crossfade, both ways, 44.1 and 48 kHz, blocks of 32 and 256, in both
+      (the tool stepped it once at 44.1 kHz); the first callback after prepare and reset is timed
+      on both cards with and without Tolerance and on a placeholder model, in both.
+    - **The tool's gates are named** (`curves`, `flat`, `drive`, `thd`, `aliasing`, `automation`,
+      `identity`, `cpu`, `callback`); `all` leaves out the timings, which run alone. `--aliasing`
+      is `aliasing`, `--curves FILE` an option of `curves` (compare.py calls it so).
+    - The `[.report]` tests that printed the long runs are gone: `ViridianMeasure automation` and
+      `thd` print them.
 
 ## Settled
 

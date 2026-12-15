@@ -266,18 +266,21 @@ the mix lock from the shared `PresetManager`; the seed Lock works like the mix l
 At 48 kHz, stereo, one core (restated in M5, *Settled* 56): idle ≤ 0.2 %; every module on at full
 Damage at the default types **≤ 3 %**; every module at full Damage at its heaviest type (Glitch
 Any, Warble Drift with Spread, Crush Tape, Bits Sampler 12 with Jitter, Hiss Hum, Room Hall at
-its largest) **≤ 4 %**; Crush alone at Tape ≤ 1.5 %. `InkcapMeasure` gates all four; the `[.perf]`
-tests report them, also per module; CPU time is the thread's own where the platform counts it.
+its largest) **≤ 4 %**; Crush alone at Tape ≤ 1.5 %. `InkcapMeasure cpu` gates all four, as do the
+`[.perf]` tests, which also report them per module; CPU time is the thread's own where the platform counts it.
 By instruction count (callgrind, M5, per stereo host sample at full Damage, heaviest types):
 Room's Hall 3,980, Crush's Tape 2,600, Bits' Sampler 12 with Jitter 2,530, Hiss 900, Warble 800,
 Glitch 500; Mix's matched dry 920 while Mix is below 100 % with Crush's Tape on (nothing at 100 %).
 
 ## Measurement and quality gates
 
-`tools/measure` renders through the real chain and checks:
+`tools/measure` (`InkcapMeasure`) renders through the real chain and checks these; each gate is a
+function in `tests/support/GateRows.h` that states its limits once, and `InkcapTests_chain` runs
+the same functions on reduced grids (`InkcapMeasure all --quick`).
 
-- **Damage 0 is clean:** with every module on at any Amount, output equals the latency-aligned
-  dry within −100 dB (null test), Hiss included (it fades to exact silence at 0).
+- **Damage 0 is clean:** each module alone and every module on, at any Amount, Type, Chaos and
+  Mix, output equals the latency-aligned dry to the bit (null test, *Settled* 61) at 44.1 – 192
+  kHz, Hiss included (it fades to exact silence at 0).
 - **Determinism:** same seed, input and position → bit-identical output for block sizes 1–4096.
   A render started at bar 17 has the same Glitch event list as bar 17 of a render from bar 1, and
   matches it within −80 dB after 500 ms of identical input.

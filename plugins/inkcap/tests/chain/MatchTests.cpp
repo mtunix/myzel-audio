@@ -1,6 +1,8 @@
 #include "dsp/chain/Match.h"
 #include "dsp/chain/MatchTables.h"
-#include "support/MatchGates.h"
+#include "support/GateRows.h"
+
+#include "common/testing/GateChecks.h"
 
 #include "common/dsp/FloatCompare.h"
 
@@ -23,17 +25,12 @@ namespace
 
 TEST_CASE ("Match: each module keeps pink noise's loudness within 1 dB over the Damage range", "[chain][match][gate]")
 {
-    // The plan's gate, at each module's default controls; InkcapCalibrate --report sweeps every
-    // type in 5 % steps and the controls between the table's points.
-    for (const auto m : { Module::crush, Module::bits, Module::hiss, Module::room })
-        for (int type = 0; type < (int) moduleInfo (m).types.size(); ++type)
-            for (const auto damage : { 0.3f, 0.65f, 1.0f })
-            {
-                const auto matched = gainDb (alone (m, damage, true, type));
-                INFO (moduleInfo (m).name << " " << moduleInfo (m).types[(size_t) type] << " at Damage " << damage << ": " << matched
-                                          << " dB with Match");
-                CHECK (std::abs (matched) <= 1.0);
-            }
+    // The plan's gate, at each module's default controls (InkcapMeasure match: every type and
+    // module in full); InkcapCalibrate --report sweeps every type in 5 % steps and the controls
+    // between the table's points.
+    Options o;
+    o.quick = true;
+    myzel::testing::gates::checkRows (matchRows (o));
 
     // Where a module changes the level, Match is what keeps it.
     CHECK (gainDb (alone (Module::crush, 1.0f, false, (int) CrushType::fuzz)) < -3.0);
@@ -58,15 +55,12 @@ TEST_CASE ("Match: Glitch's table follows the share of slots that fire", "[chain
     const auto p = glitch::patternFor (g, 0.8f, 0.5f);
     CHECK (std::abs (glitch::meanDensity (p) - (0.5f / (float) glitch::periodFor (p.density) + 0.5f * p.density)) < 1.0e-7f);
 
+    // With Match on they are in the gate's rows (matchRows()).
     for (const auto type : { GlitchType::chew, GlitchType::stall })
     {
-        auto s = alone (Module::glitch, 1.0f, false, (int) type);
-        const auto raw = gainDb (s);
-        s.match = true;
-        const auto matched = gainDb (s);
-        INFO ((type == GlitchType::chew ? "Chew" : "Stall") << ": " << raw << " dB without Match, " << matched << " dB with it");
+        const auto raw = gainDb (alone (Module::glitch, 1.0f, false, (int) type));
+        INFO ((type == GlitchType::chew ? "Chew" : "Stall") << ": " << raw << " dB without Match");
         CHECK (raw < -1.5);
-        CHECK (std::abs (matched) <= 1.0);
     }
 }
 

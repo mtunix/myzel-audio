@@ -97,8 +97,9 @@ build/plugins/mulberry/tests/MulberryTests_reel                    # one machine
 build/plugins/mulberry/tests/MulberryTests_delta "[.perf]"         # Delta's CPU at the defaults and at the 2 MHz clock cap
 MULBERRY_DUMP_DIR=/tmp/d build/plugins/mulberry/tests/MulberryTests_delta "*Python*" && python3 plugins/mulberry/tests/machines/delta/validation/delta_reference.py /tmp/d
 build/plugins/mulberry/tests/MulberryTests_drive                   # the Drive stage alone
-build/plugins/mulberry/tools/MulberryMeasure                       # every gate of every machine (Drive on every circuit), with CPU
+build/plugins/mulberry/tools/MulberryMeasure all                   # every gate of every machine (Drive on every circuit), with CPU
 build/plugins/mulberry/tools/MulberryMeasure loop --quick          # one machine, without the long gates, on its own Drive circuit only
+build/plugins/mulberry/tools/MulberryMeasure drum --only flutter   # one group of gates (--help: every group and option)
 build/plugins/mulberry/tools/MulberryFit report                    # the Drive fits against Umber's circuits
 build/plugins/mulberry/tools/MulberryFit fit plugins/mulberry/src/dsp/drive/DriveTables.h [desk]   # refit (all, or one), recalibrate (a sound change)
 xvfb-run -a build/plugins/mulberry/tools/MulberryUiSnapshot_artefacts/Release/MulberryUiSnapshot /tmp/snap   # every scene, for review

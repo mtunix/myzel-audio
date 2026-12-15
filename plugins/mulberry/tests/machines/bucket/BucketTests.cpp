@@ -11,16 +11,6 @@ using namespace mulberry::analysis;
 
 namespace
 {
-    // Gates on the longest chip without the compander: the compander's broadband detectors make
-    // a tone's level depend on the burst, and short chips at 300 ms alias by design.
-    gates::GateOptions bucketGates()
-    {
-        gates::GateOptions o;
-        o.paramA = 1.0f;
-        o.paramB = 0.0f;
-        return o;
-    }
-
     constexpr double fs = 48000.0;
 
     /**
@@ -73,7 +63,7 @@ namespace
     }
 }
 
-MULBERRY_MACHINE_GATES (Machine::bucket, "Bucket", "[bucket]", bucketGates())
+MULBERRY_MACHINE_GATES (Machine::bucket, "Bucket", "[bucket]")
 
 TEST_CASE ("Bucket: the clocked domain matches the Python reference sample for sample", "[bucket]")
 {

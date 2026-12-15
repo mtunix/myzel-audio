@@ -1,9 +1,9 @@
 """The Console through the real chain against ngspice.
 
     python3 plugins/viridian/tools/measure/compare.py --measure build/plugins/viridian/tools/ViridianMeasure
-    python3 plugins/viridian/tools/measure/compare.py --curves curves.jsonl     (a file ViridianMeasure --curves wrote)
+    python3 plugins/viridian/tools/measure/compare.py --curves curves.jsonl     (a file `ViridianMeasure curves --curves` wrote)
 
-Runs `ViridianMeasure --curves` (the Console's grid of settings through the chain at 44.1, 48, 96 and
+Runs `ViridianMeasure curves --curves` (the Console's grid of settings through the chain at 44.1, 48, 96 and
 192 kHz: the response with EQ In over the response with EQ In off, so the amps, oversamplers and
 DC block divide out), then an ngspice AC analysis of the card netlists for the pots each setting
 ran (front times back, src/dsp/models/console/netlist). It gates the magnitude and reports the
@@ -69,7 +69,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         path = args.curves or args.keep or os.path.join(tmp, "curves.jsonl")
         if args.measure:
-            run = subprocess.run([args.measure, "--curves", path, "--jobs", str(args.jobs)], capture_output=True, text=True)
+            run = subprocess.run([args.measure, "curves", "--curves", path, "--jobs", str(args.jobs)], capture_output=True, text=True)
             sys.stdout.write(run.stdout)
             if run.returncode not in (0, 1) or not os.path.exists(path):
                 sys.stderr.write(run.stderr)

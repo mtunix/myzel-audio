@@ -203,13 +203,13 @@ machine (Release): a full repaint warm 0.44 ms (1×) / 0.62 ms (2×) for Switch,
 timeline with Switch before its Tap, as two plain tracks), and renders 17 Switch and 5 Tap scenes: Mix and
 Reference in both themes, No Tap, Match off, No signal, Bypass, the three window sizes and a wide one,
 help under the pointer, the help dialog, typed entry, Tap late, Any track; Tap linked, waiting, renamed,
-larger. `--selftest` (102 checks):
+larger. `--selftest` (103 checks):
 
 - **Windows:** default and minimum sizes, free aspect, S/M/L, sizes kept per editor and never in the session.
 - **Layout:** 169 Switch sizes from minimum to maximum (every part inside the margins, no overlaps, the
   widest figures fit), 81 Tap sizes.
 - **Interaction:** panels and the arrow keys set Listen (one gesture each, a held arrow once, Switch's
-  buttons leaving the arrows to it, Space left to the host), Match's switch both
+  buttons leaving the arrows to it, Space left to the host), Match's switch off in a new Switch, both
   ways and from the host, Trim typed, stepped and reset, Bypass, the toggles accessibility reads, every
   help sentence fits the status line at 420 px.
 - **Reference and status:** No Tap, No signal, Linked, the match figure applied and not, two Taps of one

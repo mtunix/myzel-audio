@@ -173,6 +173,14 @@ void checkLayout()
 void checkInteraction()
 {
     std::printf ("Interaction\n");
+    {
+        SwitchProcessor fresh;
+        SwitchEditor editor (fresh);
+        frames (editor, 1);
+        check (valueOf (fresh.getState(), params::match) < 0.5f && ! editor.getMatchSwitch().getToggleState(),
+               "a new Switch opens with Match off");
+    }
+
     Bench bench;
     auto& sw = *bench.sw;
     auto& state = sw.getState();

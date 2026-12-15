@@ -122,6 +122,12 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
   bits (the ring index) and the generation takes 25 bits; 400 of 400 runs pass under the same load. The
   test splits torn from misplaced frames; `LinkTests` checks the tag layout (`src/dsp/NOTES.md`,
   *Generation widened*).
+- **Released in Myzel Audio 0.3.0, 2026-12-14** (tag `release-0.3.0`, 1ab4749): Calcite Tap and
+  Switch 0.1.0, its first release, in the installers for Linux, Windows and macOS. The tag's run
+  failed twice before it passed, both in the Linux build container (ubuntu:22.04) and neither in the
+  plugins: it had no `patch` for the JUCE LV2 patch (47d833b), and Docker's 64 MB `/dev/shm` could
+  not hold the 16 slots of 4 MB the pairing tests claim, so two of them found Taps left unlinked
+  (1ab4749, `--shm-size=1g`).
 - **Listen on the arrow keys (#62), 2026-12-14** (*Settled* 40): Space in a focused Switch window toggled
   Listen and so never reached the host's transport. Left now listens to Mix, Right to Reference; Space
   goes to the host, and Switch's buttons click on it in Tab focus as the kit's do (the kit's

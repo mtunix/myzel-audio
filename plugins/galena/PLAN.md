@@ -322,6 +322,7 @@ milestone by workflow (implement → independent reviews → fix → gate) when 
 
 Where each step stands, one line each; the full entries, with every measured number, are in HISTORY.md (*Milestones*).
 
+- **Released in Myzel Audio 0.3.0, 2026-12-14**
 - **CI on Windows and macOS (#54), 2026-12-11.**
 - **Final stages against the safety clip (#52), 2026-12-11**
 - **Final-stage candidates for listening (#55), 2026-12-11**

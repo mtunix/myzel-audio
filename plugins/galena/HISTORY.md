@@ -6,6 +6,11 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
 
 ## Milestones
 
+- **Released in Myzel Audio 0.3.0, 2026-12-14** (tag `release-0.3.0`, 1ab4749): Galena 0.1.0, its
+  first release, in the installers for Linux, Windows and macOS. The tag's run failed twice before
+  it passed, both in the Linux build container (ubuntu:22.04) and neither in the plugins: it had no
+  `patch` for the JUCE LV2 patch (47d833b), and Docker's 64 MB `/dev/shm` failed two of Calcite's
+  pairing tests (1ab4749, `--shm-size=1g`).
 - **CI on Windows and macOS (#54), 2026-12-11.** Four causes, each fixed: (1) `chain/EngineDesign.cpp`'s group
   delay passed signed taps to `std::polar` as the magnitude, which libc++ answers with NaN, so Minimum's D(M),
   latency, pads and every gate on them were NaN on macOS (NOTES, *Latency, as built*); now tap times a unit

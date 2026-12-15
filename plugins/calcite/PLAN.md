@@ -310,6 +310,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **Release preparation (2026-12-10):**
 - **CI on Windows (#54), 2026-12-11:**
 - **Generation widened (#61), 2026-12-13**
+- **Released in Myzel Audio 0.3.0, 2026-12-14**
 - **Listen on the arrow keys (#62), 2026-12-14**
 - **Match off by default (#64), 2026-12-14**
 - **Reference slots (#63), 2026-12-15**

@@ -94,7 +94,7 @@ TEST_CASE ("Allocation: a linked Tap and Switch allocate nothing while playing, 
             parameters[(int) (unit (rng) * (float) parameters.size()) % parameters.size()]->setValueNotifyingHost (unit (rng));
         if (block % 50 == 0)
         {
-            pair.sw.setReferenceId (block % 100 == 0 ? second.getLinkId() : pair.tap.getLinkId());
+            pair.sw.setReferenceId (0, block % 100 == 0 ? second.getLinkId() : pair.tap.getLinkId());
             pair.sw.refreshLink();
         }
         if (block % 60 == 30)

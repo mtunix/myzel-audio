@@ -6,6 +6,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <set>
+
 namespace calcite
 {
 
@@ -53,15 +55,27 @@ public:
 
     juce::AudioProcessorValueTreeState& getState() noexcept { return apvts; }
 
-    /** The link ID of the chosen Tap, empty for none. State, not a parameter. Message thread only. */
-    juce::String getReferenceId() const;
-    void setReferenceId (const juce::String& linkId);
+    static constexpr int numReferences = switching::numReferences;
+    static_assert (numReferences == params::maxReferences);
 
-    /** The live Taps, as the Reference list shows them. Message thread. */
+    /** The slots the editor shows: room for three, and up to the last one holding a Tap. Message thread. */
+    int getShownReferences() const;
+    static constexpr int defaultShownReferences = 3;
+
+    /** The link ID of a slot's Tap (0 … numReferences − 1), empty for none. State, not a parameter.
+        Message thread only. Setting a Tap clears it from any other slot. */
+    juce::String getReferenceId (int reference) const;
+    void setReferenceId (int reference, const juce::String& linkId);
+
+    /** The slot Listen plays (the `reference` parameter). Any thread. */
+    int getSelectedReference() const noexcept;
+
+    /** The live Taps, as the slots' menus list them. Message thread. */
     std::vector<link::TapInfo> getTaps() const { return link::listTaps(); }
 
-    /** Finds the chosen Tap among the live ones (choosing the only one if none is chosen) and hands
-        it to the audio thread. A timer runs it four times a second; tests call it directly. */
+    /** A Tap this Switch has not seen before fills the first empty slot (in the segment's order); after
+        that only a choice moves it. Hands each slot's Tap, if live, to the audio thread. A timer runs it
+        four times a second; tests call it directly. */
     void refreshLink();
 
     /** Placement (PLAN.md, Placement): Master bus (false, no latency) or Any track (true: the mix and
@@ -76,9 +90,10 @@ public:
     static int anyTrackDelayFor (double sampleRate, int maximumBlockSize);
     static constexpr double anyTrackSeconds = 0.02;
 
-    /** The status line (PLAN.md, Calcite Switch). Message thread. */
+    /** The status line (PLAN.md, Calcite Switch): the selected slot's, or a given one's. Message thread. */
     enum class Status { linked, noSignal, tapLate, noTap, rateMismatch, rendering, unavailable };
-    Status getStatus() const;
+    Status getStatus() const { return getStatus (getSelectedReference()); }
+    Status getStatus (int reference) const;
 
     /** The loudness read-outs and the applied match gain. Any thread. */
     const switching::Readouts& getReadouts() const noexcept { return engine.readouts(); }
@@ -98,6 +113,7 @@ private:
     double sampleRate = 48000.0;
     int anyTrackSamples = anyTrackDelayFor (48000.0, 512);
     std::atomic<int> delaySamples { 0 };
+    std::set<std::uint64_t> seenTaps;   // message thread
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SwitchProcessor)
 };

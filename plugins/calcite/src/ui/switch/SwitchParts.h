@@ -5,45 +5,54 @@
 namespace calcite::ui
 {
 
+/** The caret at a reference panel's top right: opens the slot's menu of Taps. */
+class SlotMenuButton final : public wb::HelpedButton
+{
+public:
+    explicit SlotMenuButton (const juce::String& slotName);
+
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+};
+
 /**
-    One half of Listen, a large panel: MIX or REFERENCE, its loudness, a line under it. The one being
-    heard is lit in the accent (src/ui/DESIGN.md, Parts). A click listens to it.
+    One choice of Listen, a large panel: MIX or REF 1 … 3, its loudness, a note under it (Mix's own, or
+    a slot's Tap with its link lamp). The one being heard is lit in the accent (src/ui/DESIGN.md, Parts).
+    A click listens to it; a reference panel's caret opens its menu.
 */
 class ListenPanel final : public wb::HelpedButton
 {
 public:
-    /** `name` is the panel's own (Mix, Reference); its title is that in capitals. */
-    ListenPanel (const juce::String& name, const juce::String& subtitle);
+    /** `name` is the panel's own (Mix, Ref 1); its title is that in capitals. A slot has a menu. */
+    ListenPanel (const juce::String& name, bool isSlot);
+
+    struct Content
+    {
+        bool active = false;
+        juce::String loudness, note;
+        bool lamp = false, lit = false;
+
+        bool operator== (const Content&) const = default;
+    };
 
     /** Repaints only on a change. */
-    void show (bool active, const juce::String& loudness);
-    bool isActive() const noexcept { return active; }
-    const juce::String& shownLoudness() const noexcept { return loudness; }
+    void show (const Content&);
+    bool isActive() const noexcept { return content.active; }
+    const Content& shown() const noexcept { return content; }
 
-    /** The loudness figure's size: grows with the panel, 26 to 48 px. */
+    SlotMenuButton* getMenuButton() noexcept { return menu.get(); }
+
+    /** The loudness figure's size: grows with the panel, 20 to 48 px. */
     float numberSize() const;
+    /** The inset of the panel's text from its left edge. */
+    static constexpr int textInset = 10;
 
+    void resized() override;
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
 
 private:
-    juce::String title, subtitle, loudness;
-    bool active = false;
-};
-
-/** The Reference drop-down: the link lamp, the chosen Tap's name, a caret. */
-class ReferenceButton final : public wb::HelpedButton
-{
-public:
-    ReferenceButton();
-
-    void show (const juce::String& text, bool lit, bool chosen);
-    const juce::String& shownText() const noexcept { return text; }
-
-    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
-
-private:
-    juce::String text;
-    bool lit = false, chosen = false;
+    juce::String title;
+    Content content;
+    std::unique_ptr<SlotMenuButton> menu;
 };
 
 /**

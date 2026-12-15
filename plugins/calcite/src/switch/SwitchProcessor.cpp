@@ -6,6 +6,8 @@
 #include "dsp/link/TapEndpoint.h"
 #include "ui/switch/SwitchEditor.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace calcite
@@ -37,7 +39,8 @@ SwitchProcessor::SwitchProcessor()
       apvts (*this, nullptr, params::stateTag, params::createLayout()),
       params (apvts)
 {
-    apvts.state.setProperty (params::referenceId, juce::String(), nullptr);
+    for (const auto& id : params::referenceIds)
+        apvts.state.setProperty (id, juce::String(), nullptr);
     apvts.state.setProperty (params::anyTrack, false, nullptr);
     refreshLink();
     startTimerHz (4);
@@ -84,45 +87,74 @@ void SwitchProcessor::applyPlacement()
 void SwitchProcessor::refreshLink()
 {
     const auto taps = link::listTaps();
-    auto chosen = getReferenceId();
+    std::array<std::uint64_t, numReferences> held {};
+    for (int k = 0; k < numReferences; ++k)
+        held[(size_t) k] = link::parseLinkId (getReferenceId (k).toStdString()).value_or (0);
 
-    if (chosen.isEmpty() && taps.size() == 1)
+    // A slot keeps a Tap that is gone (a session reloading, its Taps not built yet): only an empty one fills,
+    // and only with a Tap seen for the first time, so a slot emptied by hand stays empty.
+    for (const auto& tap : taps)
     {
-        chosen = link::formatLinkId (taps.front().linkId);
-        setReferenceId (chosen);
+        if (! seenTaps.insert (tap.linkId).second || std::find (held.begin(), held.end(), tap.linkId) != held.end())
+            continue;
+        const auto empty = std::find (held.begin(), held.end(), std::uint64_t { 0 });
+        if (empty == held.end())
+            break;
+        *empty = tap.linkId;
+        setReferenceId ((int) (empty - held.begin()), link::formatLinkId (tap.linkId));
     }
 
-    const auto wanted = link::parseLinkId (chosen.toStdString()).value_or (0);
-    const auto live = std::any_of (taps.begin(), taps.end(), [wanted] (const auto& t) { return t.linkId == wanted; });
-    engine.choose (live ? wanted : 0);
+    for (int k = 0; k < numReferences; ++k)
+    {
+        const auto wanted = held[(size_t) k];
+        const auto live = std::any_of (taps.begin(), taps.end(), [wanted] (const auto& t) { return t.linkId == wanted; });
+        engine.choose (k, live ? wanted : 0);
+    }
 }
 
-SwitchProcessor::Status SwitchProcessor::getStatus() const
+int SwitchProcessor::getShownReferences() const
+{
+    auto shown = defaultShownReferences;
+    for (int k = defaultShownReferences; k < numReferences; ++k)
+        if (getReferenceId (k).isNotEmpty())
+            shown = k + 1;
+    return shown;
+}
+
+int SwitchProcessor::getSelectedReference() const noexcept
+{
+    return std::clamp ((int) std::lround (params.reference->load()), 0, numReferences - 1);
+}
+
+SwitchProcessor::Status SwitchProcessor::getStatus (int reference) const
 {
     const auto& r = engine.readouts();
+    const auto& ref = r.references[(size_t) reference];
 
     if (r.rendering.load())
         return Status::rendering;
     if (link::segment() == nullptr)
         return Status::unavailable;
-    if (engine.chosenLinkId() == 0)
+    if (engine.chosenLinkId (reference) == 0)
         return Status::noTap;
-    if (r.rateMismatch.load())
+    if (ref.rateMismatch.load())
         return Status::rateMismatch;
 
     const auto now = link::nowNs();
     const auto recent = [now] (std::int64_t ns) { return ns != 0 && now - ns < 1'000'000'000; };
-    if (recent (r.lastBehindNs.load()))
+    if (recent (ref.lastBehindNs.load()))
         return Status::tapLate;
-    return recent (r.lastFoundNs.load()) ? Status::linked : Status::noSignal;
+    return recent (ref.lastFoundNs.load()) ? Status::linked : Status::noSignal;
 }
 
 switching::Settings SwitchProcessor::readSettings() noexcept
 {
     switching::Settings s;
     s.listen = params.listen->load() >= 0.5f;
+    s.reference = getSelectedReference();
     s.match = params.match->load() >= 0.5f;
-    s.trimDb = params.trim->load();
+    for (int k = 0; k < numReferences; ++k)
+        s.trimDb[(size_t) k] = params.trims[k]->load();
     s.bypass = params.bypass->get();
     s.offline = isNonRealtime();
     s.delay = delaySamples.load (std::memory_order_relaxed);
@@ -154,14 +186,19 @@ juce::AudioProcessorEditor* SwitchProcessor::createEditor()
     return new SwitchEditor (*this);
 }
 
-juce::String SwitchProcessor::getReferenceId() const
+juce::String SwitchProcessor::getReferenceId (int reference) const
 {
-    return apvts.state.getProperty (params::referenceId).toString();
+    return apvts.state.getProperty (params::referenceIds[reference]).toString();
 }
 
-void SwitchProcessor::setReferenceId (const juce::String& linkId)
+void SwitchProcessor::setReferenceId (int reference, const juce::String& linkId)
 {
-    apvts.state.setProperty (params::referenceId, link::isValidId (linkId) ? linkId : juce::String(), nullptr);
+    const auto id = link::isValidId (linkId) ? linkId : juce::String();
+    if (id.isNotEmpty())
+        for (int k = 0; k < numReferences; ++k)
+            if (k != reference && getReferenceId (k) == id)
+                apvts.state.setProperty (params::referenceIds[k], juce::String(), nullptr);
+    apvts.state.setProperty (params::referenceIds[reference], id, nullptr);
 }
 
 void SwitchProcessor::getStateInformation (juce::MemoryBlock& destData)
@@ -176,13 +213,28 @@ void SwitchProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (! state.isValid())
         return;
 
-    // Future: migrate older state versions here, based on state[sessionState::versionId].
+    // Before the slots (0.3.0) there was one Tap and one Trim: they become Ref 1's.
+    if (state.hasProperty (params::legacyReferenceId))
+    {
+        if (! state.hasProperty (params::referenceIds[0]))
+            state.setProperty (params::referenceIds[0], state.getProperty (params::legacyReferenceId), nullptr);
+        state.removeProperty (params::legacyReferenceId, nullptr);
+    }
+    if (auto trim = state.getChildWithProperty ("id", params::legacyTrim); trim.isValid())
+    {
+        if (! state.getChildWithProperty ("id", params::trims[0]).isValid())
+            trim.setProperty ("id", params::trims[0], nullptr);
+        else
+            state.removeChild (trim, nullptr);
+    }
+
     if (auto listen = state.getChildWithProperty ("id", params::listen); listen.isValid())
         listen.setProperty ("value", 0.0f, nullptr);
     addMissingDefaults (state, *this);
 
-    if (! link::isValidId (state.getProperty (params::referenceId).toString()))
-        state.setProperty (params::referenceId, juce::String(), nullptr);
+    for (const auto& id : params::referenceIds)
+        if (! link::isValidId (state.getProperty (id).toString()))
+            state.setProperty (id, juce::String(), nullptr);
     state.setProperty (params::anyTrack, state.getProperty (params::anyTrack).toString() == "1", nullptr);
 
     myzel::plugin::sessionState::restore (apvts, state);

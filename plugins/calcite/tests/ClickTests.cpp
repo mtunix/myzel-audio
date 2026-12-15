@@ -48,11 +48,11 @@ TEST_CASE ("Clicks: Listen, Reference, Match, Trim and Bypass switch without a s
         { 3.0, "Listen to Reference", [&] { setParam (state, params::listen, 1.0f); } },
         { 4.0, "Listen to Mix", [&] { setParam (state, params::listen, 0.0f); } },
         { 5.0, "Listen to Reference again", [&] { setParam (state, params::listen, 1.0f); } },
-        { 6.0, "Reference to the second Tap", [&] { pair.sw.setReferenceId (second.getLinkId()); pair.sw.refreshLink(); } },
+        { 6.0, "Reference to the second Tap", [&] { pair.sw.setReferenceId (0, second.getLinkId()); pair.sw.refreshLink(); } },
         { 7.0, "Match off", [&] { setParam (state, params::match, 0.0f); } },
         { 8.0, "Match on", [&] { setParam (state, params::match, 1.0f); } },
-        { 9.0, "Trim to −6 dB", [&] { setParam (state, params::trim, -6.0f); } },
-        { 10.0, "Trim to +3 dB", [&] { setParam (state, params::trim, 3.0f); } },
+        { 9.0, "Trim to −6 dB", [&] { setParam (state, params::trims[0], -6.0f); } },
+        { 10.0, "Trim to +3 dB", [&] { setParam (state, params::trims[0], 3.0f); } },
         { 11.0, "Bypass on", [&] { setParam (state, params::bypass, 1.0f); } },
         { 12.0, "Bypass off", [&] { setParam (state, params::bypass, 0.0f); } },
         { 13.0, "Listen to Mix at the end", [&] { setParam (state, params::listen, 0.0f); } },
@@ -109,9 +109,9 @@ TEST_CASE ("Clicks: the first match reading arrives while the reference plays", 
     }
 
     const auto crest = clickCrestDb (out, (int) (2.0 * rate), (int) (4.5 * rate));
-    INFO ("from the first reading on: " << crest << " dB, match " << pair.sw.getReadouts().matchDb.load() << " dB");
+    INFO ("from the first reading on: " << crest << " dB, match " << pair.sw.getReadouts().references[0].matchDb.load() << " dB");
     CHECK (crest < clickLimitDb);
-    CHECK (pair.sw.getReadouts().matchDb.load() < -10.0f);
+    CHECK (pair.sw.getReadouts().references[0].matchDb.load() < -10.0f);
 }
 
 TEST_CASE ("Clicks: a change of Placement dips and comes back without a step above -60 dB, on Mix and on Reference", "[clicks][gates][placement]")

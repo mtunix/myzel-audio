@@ -15,7 +15,7 @@ namespace
     using namespace juce;
     using Layout = AudioProcessorValueTreeState::ParameterLayout;
 
-    ParameterID pid (const char* id) { return { id, versionHint }; }
+    ParameterID pid (const char* id, int hint = versionHint) { return { id, hint }; }
 
     /** An optional sign (ASCII or U+2212, as the docs print it), digits with one decimal point or
         comma, then only a unit. A comma before exactly three digits ("4,500") could be a thousands
@@ -76,11 +76,11 @@ namespace
     }
 
     /** Linear in dB, 0.1 dB steps. Typed text that does not parse leaves it where it is. */
-    void addDb (Layout& layout, const char* id, const char* name, float min, float max, float defaultValue)
+    void addDb (Layout& layout, const char* id, const String& name, float min, float max, float defaultValue, int hint)
     {
         const auto self = std::make_shared<const AudioParameterFloat*>();
         auto parameter = std::make_unique<AudioParameterFloat> (
-            pid (id), name, NormalisableRange<float> { min, max, dbStep }, defaultValue,
+            pid (id, hint), name, NormalisableRange<float> { min, max, dbStep }, defaultValue,
             AudioParameterFloatAttributes()
                 .withLabel ("dB")
                 .withStringFromValueFunction ([] (float v, int) { return dbText (v); })
@@ -117,11 +117,41 @@ namespace
         *self = parameter.get();
         layout.add (std::move (parameter));
     }
+
+    /** Ref 1 … 16; the number alone parses as well as the name. */
+    void addReference (Layout& layout)
+    {
+        StringArray names;
+        for (int k = 1; k <= maxReferences; ++k)
+            names.add ("Ref " + String (k));
+        const auto self = std::make_shared<const AudioParameterChoice*>();
+        auto parameter = std::make_unique<AudioParameterChoice> (
+            pid (reference, slotsVersionHint), "Reference", names, 0,
+            AudioParameterChoiceAttributes()
+                .withStringFromValueFunction ([names] (int v, int) { return names[v]; })
+                .withValueFromStringFunction ([names, self] (const String& s)
+                {
+                    const auto t = s.trim().toLowerCase();
+                    for (int i = 0; i < names.size(); ++i)
+                        if (t == names[i].toLowerCase() || t == String (i + 1))
+                            return i;
+                    return (*self)->getIndex();
+                }));
+        *self = parameter.get();
+        layout.add (std::move (parameter));
+    }
 }
 
 const juce::StringArray& allParameterIds()
 {
-    static const juce::StringArray ids { listen, match, trim, bypass };
+    static const auto ids = []
+    {
+        juce::StringArray a { listen, reference, match };
+        for (const auto* trim : trims)
+            a.add (trim);
+        a.add (bypass);
+        return a;
+    }();
     return ids;
 }
 
@@ -130,8 +160,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     Layout layout;
 
     addBool (layout, listen, "Listen", false, "Mix", "Reference");
+    addReference (layout);
     addBool (layout, match, "Match", false, "Off", "On");
-    addDb (layout, trim, "Trim", -trimRangeDb, trimRangeDb, 0.0f);
+    for (int k = 0; k < maxReferences; ++k)
+        addDb (layout, trims[k], "Trim " + String (k + 1), -trimRangeDb, trimRangeDb, 0.0f, slotsVersionHint);
     addBool (layout, bypass, "Bypass", false, "Off", "On");
 
     return layout;
@@ -150,12 +182,14 @@ namespace
 }
 
 ParameterRefs::ParameterRefs (juce::AudioProcessorValueTreeState& apvts)
-    : listen (raw (apvts, params::listen)),
-      match  (raw (apvts, params::match)),
-      trim   (raw (apvts, params::trim)),
+    : listen    (raw (apvts, params::listen)),
+      reference (raw (apvts, params::reference)),
+      match     (raw (apvts, params::match)),
       bypass (dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (params::bypass)))
 {
     jassert (bypass != nullptr);
+    for (int k = 0; k < params::maxReferences; ++k)
+        trims[k] = raw (apvts, params::trims[k]);
 }
 
 } // namespace calcite

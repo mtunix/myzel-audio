@@ -4,7 +4,7 @@ A one-button reference switch for the master bus, by **Myzel Audio**. Put a comm
 own track in your project, lined up with your song, with **Calcite Tap** last on that track.
 **Calcite Switch** goes last on the master bus and has one button. Press it and you hear the
 reference instead of your mix, at the same loudness and without your mastering chain on it. Press it
-again and you're back on your mix.
+again and you're back on your mix. Several references sit side by side, each one click away.
 
 I built it for a friend who'd rather press one button than route his project to check a reference.
 
@@ -28,23 +28,25 @@ What is in this version and what is not yet verified: [release notes](docs/RELEA
 - **By song position.** Tap stores what its track plays at each position; Switch plays what was
   stored for its own position. The reference stays on the grid through loops, seeks and hosts that
   process tracks ahead of time.
-- **Switch replaces its own input:** on Mix it passes your master bit for bit, on Reference it plays
-  the reference with a 20 ms crossfade between the two. Your chain keeps running either way.
-- **Loudness match** (off by default): BS.1770 loudness of both sides over the last 30 s of playback; the reference is
-  levelled to the mix (−24 … +6 dB, gliding over about 2 s). The mix is never touched.
+- **Switch replaces its own input:** on Mix it passes your master bit for bit, on a reference it plays
+  that reference, with a 20 ms crossfade between any two. Your chain keeps running either way.
+- **Reference slots:** room for three beside the mix, each Tap in its own; a fourth widens the window,
+  up to 16.
+- **Loudness match** (off by default): BS.1770 loudness of the mix and every reference over the last 30 s
+  of playback; each reference is levelled to the mix (−24 … +6 dB, gliding over about 2 s). The mix is never touched.
 - **Safe to bounce:** an offline render always gets the mix.
 - **Master bus or any track:** no latency on the master; Placement (bottom right) set to Any track lets
   Switch work on a bus track for 20 ms of latency the host compensates.
 
 ## Controls
 
-**Calcite Tap** has no parameters. Its name (default "Reference"), which Switch lists it by, and its
+**Calcite Tap** has no parameters. Its name (default "Reference"), which Switch shows it by, and its
 link, which keeps the pairing across sessions, are saved with the session.
 
 **Calcite Switch**, in the host's order: **Listen** (Mix or Reference, default Mix; not saved, so a
-session always opens on Mix) · **Match** (loudness match, default off) · **Trim** (±12 dB, 0.1 dB steps, on the
-reference) · **Bypass**. The chosen Tap and Placement (Master bus or Any track) are saved with the
-session, not parameters. Every detail: the
+session always opens on Mix) · **Reference** (Ref 1 … 16, the slot Listen plays) · **Match** (loudness
+match, default off) · **Trim 1 … 16** (±12 dB, 0.1 dB steps, on that slot's reference) · **Bypass**. Each
+slot's Tap and Placement (Master bus or Any track) are saved with the session, not parameters. Every detail: the
 manual's *Controls*.
 
 Buses, both plugins: **Input** and **Output**, mono or stereo, the same on both.

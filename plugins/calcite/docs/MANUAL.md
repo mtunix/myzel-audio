@@ -4,8 +4,9 @@ Calcite is a reference switch for the master bus, made of two plugins. Put a com
 its own track in your project, on the grid next to your song, with **Calcite Tap** last on that
 track. **Calcite Switch**, last on the master bus, has one button: press it and you hear the
 reference **alone, without your mastering chain**, in place of your mix. Press it again and you
-are back on the mix. Switch on **Match** and both play at one loudness, so the comparison is about
-tone and balance, not about which one is louder.
+are back on the mix. With several references, each has its own panel beside the mix, one click away.
+Switch on **Match** and all of them play at your mix's loudness, so the comparison is about tone and
+balance, not about which one is louder.
 
 ![Calcite Switch](screenshots/02-switch-reference-dark.png)
 
@@ -24,11 +25,13 @@ Your host lists the two plugins as **Calcite Tap** and **Calcite Switch**.
 3. Insert **Calcite Switch** as the **last** plugin on the master bus, after your mastering chain.
    Its status line says **Linked** to "Reference". (Your mastering chain on a bus track instead of
    the master? See *Switch on another track*.)
-4. Play. Click **REFERENCE** (or press → while Switch's window has focus) to hear the reference,
-   **MIX** to come back. The switch is a 20 ms crossfade.
-5. Let it play for a while. The figure under **Match** says how much louder or quieter your mix is
-   than the reference, measured over the last 30 seconds of playback. Switch Match on to bring the
+4. Play. Click **REF 1** (or press → while Switch's window has focus) to hear the reference, **MIX**
+   to come back. The switch is a 20 ms crossfade.
+5. Let it play for a while. The figure under REF 1 says how much louder or quieter your mix is than
+   the reference, measured over the last 30 seconds of playback. Switch **Match** on to bring the
    reference to your mix's loudness.
+6. More references? Put a Tap on each of their tracks: each takes the next slot, REF 2, REF 3, and
+   one click switches between any of them.
 
 ## How the pair works
 
@@ -61,7 +64,7 @@ Master bus:  your mix ─ EQ ─ Comp ─ Limiter ─ … ─ [Calcite Switch] �
 - **Last on the track.** Tap hears the track **before its fader and pan**: the fader does not change
   what Switch plays (use Switch's Trim). Plugins before Tap on the track do count; plugins after it
   get silence.
-- **Name** (default "Reference"): the name Switch lists it by. Type a new one and press Return (or
+- **Name** (default "Reference"): the name Switch shows it by. Type a new one and press Return (or
   click elsewhere); Escape keeps the old one. Up to 64 characters; an empty name goes back to
   "Reference".
 - **Lamp:** **Linked**, a Switch is reading it; **Waiting**, no Switch has read it in the last second;
@@ -82,28 +85,37 @@ From the top:
 
 - **Header:** **Bypass** (the host's bypass; passes your mix whatever Listen says) and ⚙ (Theme,
   Window size, Help).
-- **MIX and REFERENCE**, the two large panels, are the Listen button: click one to hear it. The one
-  you hear is lit. Each shows its loudness in LUFS over the last 30 seconds of playback; a dash until
-  it has been measured. MIX is what reaches Switch, after your chain; REFERENCE is the reference as
-  it is, before the match.
-- **REFERENCE** (the drop-down): which Tap to play, by name. With one Tap running, Switch takes it by
-  itself. *No Tap* means none is running; *Choose a Tap* that several are and none is chosen, or the
-  chosen one has gone. Two Taps of one name read "Reference" and "Reference (2)"; a Tap in another
-  program on the same computer (a separate plugin host process) says so.
-- **MATCH:** the switch turns the loudness match on or off (default). The figure is the difference
-  the match applies to the reference (mix minus reference). It is shown while Match is off too, in
-  grey, so you can read how far apart the two are without levelling them.
-- **TRIM:** −12 to +12 dB on the reference, after the match, in 0.1 dB steps. Drag it or scroll it;
-  double-click to type a value; right-click › Reset to default (or Delete) sets it back to 0.
+- **MIX and REF 1, REF 2, REF 3**, the large panels, are the Listen button: click one to hear it. The
+  one you hear is lit. Each shows its loudness in LUFS over the last 30 seconds of playback; a dash
+  until it has been measured. MIX is what reaches Switch, after your chain; a REF panel is its
+  reference as it is, before the match, with its Tap's name and a lamp, lit while it arrives.
+- **Slots:** each REF panel holds one Tap. A Tap Switch hasn't seen before goes into the first empty
+  slot by itself. The **⌄** at a panel's top right chooses which Tap it plays, or **No Tap** to empty it
+  (it then stays empty). Two Taps of one name read "Reference" and "Reference (2)"; a Tap in another
+  program on the same computer (a separate plugin host process) says so, and one in another slot says
+  which ("(in Ref 2)"): choosing it moves it here. A Tap that has gone keeps its slot (*Tap gone*) until
+  you choose another, so a session that is still loading finds its references where they were.
+- **More than three:** three slots are always there. A fourth Tap gets REF 4, and the window grows by
+  one panel to show it; up to 16. Emptied, the extra slot goes and the window shrinks back.
+- **MATCH:** under MIX, the switch turns the loudness match on or off (default) for every reference.
+  The figure under each REF panel is the difference the match applies to that reference (mix minus
+  reference). It is shown while Match is off too, in grey, so you can read how far apart they are
+  without levelling them.
+- **TRIM:** one under each REF panel, −12 to +12 dB on that reference, after the match, in 0.1 dB
+  steps. Drag it or scroll it; double-click to type a value; right-click › Reset to default (or Delete)
+  sets it back to 0.
 - **Status line:** the state of the link (*Status messages*), or the help for whatever is under the
   pointer. At its right end, **Placement**: *Master bus* or *Any track +20 ms*, a click to change it
   (*Switch on another track*).
 
-**←** listens to Mix and **→** to Reference while Switch's window has keyboard focus (click a panel
-first); with Trim in focus they step Trim instead. Space stays your host's: play and stop work as ever.
-To switch from anywhere, map the **Listen** parameter to a key or a controller button in your host.
+**→** steps from Mix to REF 1, REF 2 and on, **←** back, while Switch's window has keyboard focus
+(click a panel first); empty slots are skipped, and a held key steps once. With a Trim in focus they
+step that Trim instead. Space stays your host's: play and stop work as ever. To switch from anywhere,
+map the **Listen** parameter to a key or a controller button in your host: it toggles between Mix and
+the reference last chosen (the **Reference** parameter picks which).
 
-The window resizes freely from 420 × 240 to 1260 × 720; ⚙ › Window size has three presets. Tap's
+The window resizes freely from 420 × 240 to 1260 × 720 (with three slots; each more slot adds a
+panel's width); ⚙ › Window size has three presets. Tap's
 from 320 × 140 to 960 × 420. Both remember their size; the theme (Dark, Light or System) is shared
 by both plugins.
 
@@ -114,36 +126,40 @@ by both plugins.
 | Parameter | Range | Default | |
 |---|---|---|---|
 | **Listen** | Mix, Reference | Mix | Not saved: a session always opens on Mix |
-| **Match** | Off, On | Off | Loudness match (*Loudness match*) |
-| **Trim** | −12 … +12 dB, 0.1 dB steps | 0 dB | On the reference, after the match |
+| **Reference** | Ref 1 … Ref 16 | Ref 1 | The slot Listen plays |
+| **Match** | Off, On | Off | Loudness match of every reference (*Loudness match*) |
+| **Trim 1 … Trim 16** | −12 … +12 dB, 0.1 dB steps | 0 dB | On that slot's reference, after the match |
 | **Bypass** | Off, On | Off | Passes the mix |
 
-Saved with the session: the chosen Tap, Match, Trim and Placement (*Switch on another track*). **Calcite Tap** has no parameters; its name
+Saved with the session: each slot's Tap, Reference, Match, the Trims and Placement (*Switch on another track*). **Calcite Tap** has no parameters; its name
 and link are saved with the session. Neither plugin has presets: there is nothing worth keeping
 in one.
 
 ## Status messages
+
+The status line speaks for the slot you listen to, or last listened to.
 
 | Switch says | Meaning | What to do |
 |---|---|---|
 | **Linked** to "name" | The reference arrives | |
 | **No signal** "name" sends nothing | The Tap is there but its track did not run: muted, frozen, Tap bypassed, or the host suspended the track | Unmute or unfreeze the track, un-bypass Tap. On Reference you hear silence, so a missing reference is heard as missing |
 | **Tap late** | The Tap runs, but the host runs it after Switch, so nothing has arrived yet when Switch plays: Switch is on a track other than the master | Move Switch to the master bus, or set Placement (bottom right) to Any track (*Switch on another track*) |
-| **No Tap** | No Tap is running, or none is chosen | Put Calcite Tap last on the reference track, or choose one under Reference |
+| **No Tap** | No Tap is running, or the slot is empty | Put Calcite Tap last on the reference track, or choose one with the slot's ⌄ |
 | **Rate mismatch** | The Tap runs at another sample rate (another project or host open at once) | Play the Tap in the same project |
 | **Rendering** mix passed | The host is rendering offline: Switch passes the mix whatever Listen says | |
 | **Unavailable** | The system refused the shared memory | *Limits and known issues* |
 
 ## Loudness match
 
-- **Both are measured all the time,** whatever you listen to: the mix as it reaches Switch (after
-  your chain, what you hear on Mix) and the reference as Tap sends it.
+- **All are measured all the time,** whatever you listen to: the mix as it reaches Switch (after
+  your chain, what you hear on Mix) and each reference as its Tap sends it. So a reference's match is
+  ready the moment you switch to it.
 - **The measure** is BS.1770 loudness (the one LUFS meters use), K-weighted and gated, over the last
   30 seconds of playback. Long enough not to ride the gain with the music, short enough to follow you
   to another section of the song. Pauses and silence don't count: stop the transport and both readings
   hold.
-- **The match** is the mix's loudness minus the reference's, applied to the reference only, between
-  −24 and +6 dB. It moves smoothly (most of the way in about 2 seconds), so it never pumps. Your mix
+- **The match** is the mix's loudness minus the reference's, each reference its own, applied to the
+  reference only, between −24 and +6 dB. It moves smoothly (most of the way in about 2 seconds), so it never pumps. Your mix
   is never touched.
 - **The first reading** waits until both sides have played a moment: until then the figure shows a
   dash and the reference plays without a match.
@@ -186,9 +202,11 @@ songs, that is not heard as a jump.
 
 ## Several Taps, several Switches
 
-- **Several references:** put a Tap on each reference track and give each a name. Switch lists them
-  all; choose one under Reference. Switching to another Tap fades the old one out and the new one in.
-- **Up to 16 Taps** run at once on one computer (for one user account); a 17th says *Unavailable*.
+- **Several references:** put a Tap on each reference track and give each a name. Each takes a slot
+  in Switch, one panel each; click between them, a 20 ms crossfade. Changing the Tap a slot plays
+  while you hear it fades the old one out and the new one in.
+- **Up to 16 Taps** run at once on one computer (for one user account), and Switch has a slot for
+  each; a 17th Tap says *Unavailable*.
 - **Two Switches** can read the same Tap; each plays the whole reference.
 - **A duplicated track** carries a copy of Tap; the copy gets a new link, so Switch keeps the
   original.
@@ -219,8 +237,8 @@ songs, that is not heard as a jump.
 - **The meter:** the EBU Tech 3341 test signals 1 to 5 read within 0.1 LU at 44.1, 48 and 96 kHz.
 - **The match:** on two album masters (CC BY 4.0 excerpts) and on synthetic programme, the reference
   plays within 0.15 LU of the mix after 30 seconds (gate: 0.5 LU).
-- **No clicks:** switching Listen, changing the Tap, Match, Trim, Bypass and Placement all stay more
-  than 95 dB under the programme (gate: 60 dB).
+- **No clicks:** switching Listen, between references, changing a slot's Tap, Match, Trim, Bypass and
+  Placement all stay more than 95 dB under the programme (gate: 60 dB).
 
 ## Limits and known issues
 
@@ -251,8 +269,10 @@ Measured at 48 kHz stereo on the development machine (an Intel i9-12900K), in % 
 | | CPU |
 |---|---|
 | Calcite Tap | under 0.01 % |
-| Calcite Switch on Mix | about 0.05 % |
-| Calcite Switch on Reference | about 0.08 % |
+| Calcite Switch, one reference, on Mix | about 0.05 % |
+| Calcite Switch, one reference, on it | about 0.1 % |
+| Calcite Switch, three references | about 0.1 to 0.17 % |
+| Each reference more | about 0.03 % |
 
-Switch measures both sides all the time, so its cost is the same whether its window is open or not.
+Switch measures every reference all the time, so its cost is the same whether its window is open or not.
 The windows redraw only what changed.

@@ -10,6 +10,7 @@
 
 #include <memory>
 #include <random>
+#include <set>
 #include <unordered_set>
 
 using namespace calcite;
@@ -37,26 +38,59 @@ TEST_CASE ("Pairing: a Tap is listed under its name until it goes", "[pairing]")
     CHECK (sw.getTaps().empty());
 }
 
-TEST_CASE ("Pairing: Switch takes the only Tap, waits for a choice among several, and keeps its choice", "[pairing]")
+TEST_CASE ("Pairing: Taps fill the empty slots in order, and a slot keeps its Tap until changed", "[pairing]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
-    TapProcessor first;
+    auto first = std::make_unique<TapProcessor>();
     SwitchProcessor sw;
     sw.refreshLink();
-    CHECK (sw.getReferenceId() == first.getLinkId());
+    CHECK (sw.getReferenceId (0) == first->getLinkId());
+    CHECK (sw.getReferenceId (1).isEmpty());
+    CHECK (sw.getShownReferences() == 3);
 
-    TapProcessor second;
+    TapProcessor second, third;
     sw.refreshLink();
-    CHECK (sw.getReferenceId() == first.getLinkId());
+    CHECK (sw.getReferenceId (0) == first->getLinkId());
+    CHECK (sw.getReferenceId (1) == second.getLinkId());
+    CHECK (sw.getReferenceId (2) == third.getLinkId());
+    CHECK (sw.getShownReferences() == 3);
 
+    // A fourth Tap takes a fourth slot, which the editor shows beside the three.
+    auto fourth = std::make_unique<TapProcessor>();
+    sw.refreshLink();
+    CHECK (sw.getReferenceId (3) == fourth->getLinkId());
+    CHECK (sw.getShownReferences() == 4);
+    sw.setReferenceId (3, {});
+    CHECK (sw.getShownReferences() == 3);
+    fourth.reset();
+
+    // A Tap that goes keeps its slot: a session reloading builds its Taps after Switch.
+    first.reset();
+    sw.refreshLink();
+    CHECK (sw.getReferenceId (0).isNotEmpty());
+    CHECK (sw.getStatus (0) == SwitchProcessor::Status::noTap);
+
+    // Choosing a Tap held by another slot moves it; the emptied slot stays empty: only a Tap seen for the
+    // first time fills a slot by itself, the first empty one.
+    sw.setReferenceId (0, third.getLinkId());
+    CHECK (sw.getReferenceId (2).isEmpty());
+    sw.refreshLink();
+    CHECK (sw.getReferenceId (0) == third.getLinkId());
+    CHECK (sw.getReferenceId (2).isEmpty());
+
+    TapProcessor fourth2, fifth;
+    sw.refreshLink();
+    CHECK (sw.getReferenceId (2) == fourth2.getLinkId());
+    CHECK (sw.getReferenceId (3) == fifth.getLinkId());
+
+    // A Switch built later fills its slots in the segment's order.
     SwitchProcessor late;
     late.refreshLink();
-    CHECK (late.getReferenceId().isEmpty());
-    CHECK (late.getStatus() == SwitchProcessor::Status::noTap);
-
-    late.setReferenceId (second.getLinkId());
-    late.refreshLink();
-    CHECK (late.getReferenceId() == second.getLinkId());
+    const auto live = link::listTaps();
+    REQUIRE (live.size() == 4);
+    for (int k = 0; k < (int) live.size(); ++k)
+        CHECK (late.getReferenceId (k) == juce::String (link::formatLinkId (live[(size_t) k].linkId)));
+    CHECK (late.getShownReferences() == 4);
 }
 
 TEST_CASE ("Pairing: a reopened session pairs again by link ID, whichever plugin loads first", "[pairing][state]")
@@ -68,7 +102,7 @@ TEST_CASE ("Pairing: a reopened session pairs again by link ID, whichever plugin
     {
         TapProcessor tap, other;
         SwitchProcessor sw;
-        sw.setReferenceId (tap.getLinkId());
+        sw.setReferenceId (0, tap.getLinkId());
         sw.refreshLink();
         id = tap.getLinkId();
         tapState = stateOf (tap);
@@ -100,7 +134,7 @@ TEST_CASE ("Pairing: a reopened session pairs again by link ID, whichever plugin
         }
 
         sw->refreshLink();
-        CHECK (sw->getReferenceId() == id);
+        CHECK (sw->getReferenceId (0) == id);
         CHECK (sw->getStatus() == SwitchProcessor::Status::noSignal);
     }
 }
@@ -350,7 +384,7 @@ TEST_CASE ("Handover: a replaced Tap's samples are never played", "[handover][pa
     second.setPlayHead (&tapHead);
     second.prepareToPlay (48000.0, 512);
     sw.refreshLink();
-    REQUIRE (sw.getReferenceId() == second.getLinkId());
+    REQUIRE (sw.getReferenceId (0) == second.getLinkId());
 
     long stale = 0;
     for (std::int64_t pos = 0; pos < 48000; pos += 512)

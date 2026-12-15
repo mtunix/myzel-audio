@@ -13,8 +13,13 @@ using namespace ui;
 
 namespace
 {
-    constexpr int pad = 12, columnGap = 16, matchWidth = 110, trimWidth = 64;
-    constexpr int columnHeight = 56;      // a title, then the control or the figure and its note
+    constexpr int pad = 12, panelGap = 8, trimWidth = 64;
+    constexpr int columnHeight = 46;      // the match figure, then Trim
+
+    juce::String emDash()
+    {
+        return juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94"));
+    }
 
     juce::String lufsText (float lufs)
     {
@@ -43,51 +48,65 @@ SwitchEditor::SwitchEditor (SwitchProcessor& p)
       processor (p),
       host (p.getState()),
       controller (host),
-      trimBinding (controller, params::trim),
-      trim (trimBinding, {}),
       vblank (this, [this] (double t) { animateFrame (t); })
 {
     setTitle ("Calcite Switch");
     setWantsKeyboardFocus (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &header, &mixPanel, &referencePanel, &referenceButton, &matchSwitch, &trim,
-                                                             &statusLine, &placementButton })
+    for (auto* c : std::initializer_list<juce::Component*> { &header, &mixPanel, &matchSwitch, &statusLine, &placementButton })
         addAndMakeVisible (c);
     addChildComponent (dialog);
 
     matchSwitch.setToggleable (true);
-    trim.setWidths (0.0f, (float) trimWidth);
-    trim.setTitle ("Trim");
-
     mixPanel.setHelp (controller.help ("mix"));
-    referencePanel.setHelp (controller.help ("reference"));
-    referenceButton.setHelp (controller.help ("tap"));
     matchSwitch.setHelp (controller.help (params::match));
     header.getBypass().setHelp (controller.help (params::bypass));
     header.getSettings().setHelp (controller.help ("settings"));
     placementButton.setHelp (controller.help ("placement"));
 
     // The panels never take focus (the kit's rule), but a click on one gives the editor the arrow keys.
-    mixPanel.onClick = [this] { setListen (false); takeKeys(); };
-    referencePanel.onClick = [this] { setListen (true); takeKeys(); };
+    mixPanel.onClick = [this] { listenTo (0); takeKeys(); };
+
+    for (int k = 0; k < numReferences; ++k)
+    {
+        referencePanels[(size_t) k] = std::make_unique<ListenPanel> ("Ref " + juce::String (k + 1), true);
+        auto& panel = *referencePanels[(size_t) k];
+        addChildComponent (panel);
+        panel.setHelp (controller.help ("slot"));
+        panel.onClick = [this, k] { listenTo (k + 1); takeKeys(); };
+
+        auto& menu = *panel.getMenuButton();
+        menu.setHelp (controller.help ("tap"));
+        menu.onClick = [this, k, &menu]
+        {
+            refreshTaps();
+
+            // The list may change while the menu is open: an item chooses the Tap it showed.
+            std::vector<std::uint64_t> ids;
+            for (const auto& tap : taps)
+                ids.push_back (tap.linkId);
+            showMenu (menu, referenceMenu (k), [this, k, ids] (int r)
+                      {
+                          if (r == emptyItem)
+                              chooseTap (k, 0);
+                          else if (r >= 1 && r <= (int) ids.size())
+                              chooseTap (k, ids[(size_t) r - 1]);
+                      });
+        };
+
+        trimBindings[(size_t) k] = std::make_unique<wb::ParameterBinding> (controller, params::trims[k]);
+        trims[(size_t) k] = std::make_unique<wb::ValueField> (*trimBindings[(size_t) k], juce::String());
+        auto& trim = *trims[(size_t) k];
+        trim.setWidths (0.0f, (float) trimWidth);
+        trim.setTitle ("Trim, Ref " + juce::String (k + 1));
+        addChildComponent (trim);
+    }
+    shown = p.getShownReferences();
+
     matchSwitch.onClick = [this] { controller.toggle (params::match); };
     header.getBypass().onClick = [this] { controller.toggle (params::bypass); };
     header.getSettings().onClick = [this] { showMenu (header.getSettings(), settingsMenu(), [this] (int r) { performSettingsItem (r); }); };
     placementButton.onClick = [this] { showMenu (placementButton, placementMenu(), [this] (int r) { performPlacementItem (r); }); };
-    referenceButton.onClick = [this]
-    {
-        refreshTaps();
-
-        // The list may change while the menu is open: an item chooses the Tap it showed.
-        std::vector<std::uint64_t> ids;
-        for (const auto& tap : taps)
-            ids.push_back (tap.linkId);
-        showMenu (referenceButton, referenceMenu(), [this, ids] (int r)
-                  {
-                      if (r >= 1 && r <= (int) ids.size())
-                          chooseTap (ids[(size_t) r - 1]);
-                  });
-    };
 
     restoreWindowSize();
     refreshTaps();
@@ -109,31 +128,27 @@ void SwitchEditor::computeLayout()
     l.status = area.removeFromBottom (statusHeight);
     l.controls = area.removeFromBottom (controlsHeight);
 
+    // Mix and the shown slots, of one width, 8 px apart; the spare pixels go to the last.
     auto panels = area.withTrimmedTop (8).reduced (pad, 0);
-    const auto half = (panels.getWidth() - 8) / 2;
-    l.mix = panels.removeFromLeft (half);
-    l.reference = panels.withTrimmedLeft (panels.getWidth() - half);
+    const auto width = (panels.getWidth() - shown * panelGap) / (shown + 1);
+    l.mix = panels.removeFromLeft (width);
+    for (int k = 0; k < shown; ++k)
+    {
+        panels.removeFromLeft (panelGap);
+        l.references[k] = k == shown - 1 ? panels : panels.removeFromLeft (width);
+    }
 
-    // Reference takes what the row has to spare, Match and Trim keep their widths (src/ui/DESIGN.md, Layout).
+    // Each slot's column sits under its panel, at its text's inset; Match and Trim's titles under Mix's.
     const auto top = l.controls.getY() + (controlsHeight - columnHeight) / 2;
-    const auto tapWidth = juce::jlimit (150, 260, getWidth() - 2 * pad - 2 * (2 * columnGap + 1) - matchWidth - trimWidth);
-    auto x = pad;
-
-    l.tapTitle = { x, top, tapWidth, 13 };
-    l.tap = { x, top + 19, tapWidth, 28 };
-    x += tapWidth + columnGap;
-    l.dividers[0] = { (float) x, (float) top, 1.0f, (float) columnHeight };
-    x += 1 + columnGap;
-
-    l.matchTitle = { x, top, matchWidth, 13 };
-    l.matchValue = { x, top + 16, matchWidth, 24 };
-    l.matchNote = { x, top + 43, matchWidth, 13 };
-    x += matchWidth + columnGap;
-    l.dividers[1] = { (float) x, (float) top, 1.0f, (float) columnHeight };
-    x += 1 + columnGap;
-
-    l.trimTitle = { x, top, trimWidth, 13 };
-    l.trim = { x - (int) wb::ValueField::gap, top + 19, trimWidth + (int) wb::ValueField::gap, 28 };
+    const auto inset = ListenPanel::textInset;
+    l.matchTitle = { l.mix.getX() + inset, top, l.mix.getWidth() - inset, 18 };
+    l.trimTitle = { l.mix.getX() + inset, top + 24, l.mix.getWidth() - inset, 22 };
+    for (int k = 0; k < shown; ++k)
+    {
+        const auto x = l.references[k].getX() + inset;
+        l.matchValues[k] = { x, top, l.references[k].getRight() - x, 18 };
+        l.trims[k] = { x - (int) wb::ValueField::gap, top + 24, trimWidth + (int) wb::ValueField::gap, 22 };
+    }
 
     layout = l;
 }
@@ -147,9 +162,13 @@ void SwitchEditor::resized()
 
     header.setBounds (layout.header);
     mixPanel.setBounds (layout.mix);
-    referencePanel.setBounds (layout.reference);
-    referenceButton.setBounds (layout.tap);
-    trim.setBounds (layout.trim);
+    for (int k = 0; k < numReferences; ++k)
+    {
+        referencePanels[(size_t) k]->setVisible (k < shown);
+        trims[(size_t) k]->setVisible (k < shown);
+        referencePanels[(size_t) k]->setBounds (layout.references[k]);
+        trims[(size_t) k]->setBounds (layout.trims[k]);
+    }
     statusLine.setBounds (layout.status);
     updatePlacement();
 
@@ -164,27 +183,30 @@ void SwitchEditor::resized()
     repaint();
 }
 
+float SwitchEditor::matchFontSize() const
+{
+    // The widest figure, "−24.0 dB", across a slot's column.
+    const auto room = (float) (layout.matchValues[0].getWidth() - 4);
+    const auto perPixel = wb::textWidth (fonts->mono (100.0f), wb::withMinus ("-24.0 dB")) / 100.0f;
+    return juce::jlimit (12.0f, wb::type::total, std::floor (room / perPixel));
+}
+
 void SwitchEditor::paint (juce::Graphics& g)
 {
     const auto& t = wb::theme::current();
     g.fillAll (t.background);
 
-    drawCaps (g, *fonts, "REFERENCE", layout.tapTitle.toFloat(), t.secondary);
     drawCaps (g, *fonts, "MATCH", layout.matchTitle.toFloat(), t.secondary);
     drawCaps (g, *fonts, "TRIM", layout.trimTitle.toFloat(), t.secondary);
 
-    g.setColour (t.lineSoft);
-    for (const auto& d : layout.dividers)
-        g.fillRect (d);
-
-    // The match figure: the difference between the two loudnesses, applied or not.
-    g.setFont (fonts->mono (wb::type::total));
-    g.setColour (shownMatchOn ? t.text : t.secondary);
-    g.drawText (shownMatch, layout.matchValue, juce::Justification::centredLeft, false);
-
-    g.setFont (fonts->sans (wb::type::label));
-    g.setColour (t.secondary);
-    g.drawText (shownMatchOn ? "on the reference" : "off, not applied", layout.matchNote, juce::Justification::centredLeft, false);
+    // Each slot's match figure: the difference between the two loudnesses, applied or not.
+    g.setFont (fonts->mono (matchFontSize()));
+    for (int k = 0; k < shown; ++k)
+    {
+        const auto measured = shownMatch[(size_t) k] != emDash();
+        g.setColour (shownMatchOn && measured ? t.text : t.secondary);
+        g.drawText (shownMatch[(size_t) k], layout.matchValues[k], juce::Justification::centredLeft, false);
+    }
 }
 
 //==============================================================================
@@ -200,34 +222,54 @@ void SwitchEditor::animateFrame (double timeSeconds)
     if (tapsAge >= 0.25)
         refreshTaps();
 
-    const auto& r = processor.getReadouts();
-    const auto listen = controller.flag (params::listen);
-    mixPanel.show (! listen, lufsText (r.mixLufs.load (std::memory_order_relaxed)));
-    referencePanel.show (listen, lufsText (r.refLufs.load (std::memory_order_relaxed)));
-
-    const auto name = chosenTapName();
-    const auto linked = processor.getStatus() == SwitchProcessor::Status::linked;
-    if (name.isNotEmpty())
-        referenceButton.show (name, linked, true);
-    else
-        referenceButton.show (taps.empty() ? "No Tap" : "Choose a Tap", false, false);
-
-    matchSwitch.setToggleState (controller.flag (params::match), juce::dontSendNotification);
-
-    // No figure until both sides were measured once; after that the last one holds.
-    const auto matchDb = r.matchDb.load (std::memory_order_relaxed);
-    const auto measured = (std::isfinite (r.mixLufs.load (std::memory_order_relaxed)) && std::isfinite (r.refLufs.load (std::memory_order_relaxed)))
-                       || std::abs (matchDb) > 1.0e-6f;
-    const auto matchText = measured ? dbText (matchDb) : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94"));
-    const auto matchOn = controller.flag (params::match);
-    if (matchText != shownMatch || matchOn != shownMatchOn)
+    // A Tap in a slot past the third widens the window by a panel; emptied, the slot goes again.
+    if (const auto wanted = processor.getShownReferences(); wanted != shown)
     {
-        shownMatch = matchText;
-        shownMatchOn = matchOn;
-        repaint (layout.matchValue.getUnion (layout.matchNote));
+        shown = wanted;
+        extraWidthChanged();
+        resized();
     }
 
-    trim.update();
+    const auto& r = processor.getReadouts();
+    const auto heard = listening();
+    const auto mixLufs = r.mixLufs.load (std::memory_order_relaxed);
+    mixPanel.show ({ heard == 0, lufsText (mixLufs), "your master" });
+
+    const auto matchOn = controller.flag (params::match);
+    auto matchChanged = matchOn != shownMatchOn;
+
+    for (int k = 0; k < shown; ++k)
+    {
+        const auto& ref = r.references[(size_t) k];
+        const auto refLufs = ref.lufs.load (std::memory_order_relaxed);
+        const auto name = tapName (k);
+        const auto status = processor.getStatus (k);
+        const auto chosen = processor.getReferenceId (k).isNotEmpty();
+        const auto note = name.isNotEmpty() ? name : (chosen ? juce::String ("Tap gone") : juce::String ("No Tap"));
+        referencePanels[(size_t) k]->show ({ heard == k + 1, lufsText (refLufs), note, true, status == SwitchProcessor::Status::linked });
+
+        // No figure until both sides were measured once; after that the last one holds.
+        const auto matchDb = ref.matchDb.load (std::memory_order_relaxed);
+        const auto measured = (std::isfinite (mixLufs) && std::isfinite (refLufs)) || std::abs (matchDb) > 1.0e-6f;
+        const auto text = measured ? dbText (matchDb) : emDash();
+        if (text != shownMatch[(size_t) k])
+        {
+            shownMatch[(size_t) k] = text;
+            matchChanged = true;
+        }
+        trims[(size_t) k]->update();
+    }
+
+    matchSwitch.setToggleState (matchOn, juce::dontSendNotification);
+    if (matchChanged)
+    {
+        shownMatchOn = matchOn;
+        auto area = layout.matchValues[0];
+        for (int k = 1; k < shown; ++k)
+            area = area.getUnion (layout.matchValues[k]);
+        repaint (area);
+    }
+
     header.getBypass().setOn (controller.flag (params::bypass));
     updatePlacement();
     updateStatus();
@@ -253,7 +295,9 @@ void SwitchEditor::updateStatus()
     }
 
     using S = SwitchProcessor::Status;
-    const auto name = chosenTapName();
+    const auto selected = processor.getSelectedReference();
+    const auto name = tapName (selected);
+    const auto slot = "Ref " + juce::String (selected + 1);
     c.lamp = true;
 
     switch (processor.getStatus())
@@ -273,7 +317,7 @@ void SwitchEditor::updateStatus()
             break;
         case S::noTap:
             c.title = "No Tap";
-            c.text = taps.empty() ? "put Calcite Tap last on the reference track" : "choose one under Reference";
+            c.text = taps.empty() ? "put Calcite Tap last on the reference track" : "choose one in " + slot + "'s menu";
             break;
         case S::rateMismatch:
             c.title = "Rate mismatch";
@@ -298,9 +342,9 @@ void SwitchEditor::refreshTaps()
     tapsAge = 0.0;
 }
 
-juce::String SwitchEditor::chosenTapName() const
+juce::String SwitchEditor::tapName (int k) const
 {
-    const auto chosen = link::parseLinkId (processor.getReferenceId().toStdString());
+    const auto chosen = link::parseLinkId (processor.getReferenceId (k).toStdString());
     if (! chosen)
         return {};
 
@@ -310,10 +354,17 @@ juce::String SwitchEditor::chosenTapName() const
     return {};
 }
 
-void SwitchEditor::setListen (bool reference)
+int SwitchEditor::listening() const
 {
-    if (controller.flag (params::listen) != reference)
-        controller.setPlain (params::listen, reference ? 1.0f : 0.0f);
+    return controller.flag (params::listen) ? processor.getSelectedReference() + 1 : 0;
+}
+
+void SwitchEditor::listenTo (int choice)
+{
+    if (choice > 0 && processor.getSelectedReference() != choice - 1)
+        controller.setPlain (params::reference, (float) (choice - 1));
+    if (controller.flag (params::listen) != (choice > 0))
+        controller.setPlain (params::listen, choice > 0 ? 1.0f : 0.0f);
 }
 
 void SwitchEditor::takeKeys()
@@ -324,15 +375,33 @@ void SwitchEditor::takeKeys()
 
 bool SwitchEditor::keyPressed (const juce::KeyPress& key)
 {
-    // Left and Right choose the panel on that side; Space stays the host's transport (src/ui/DESIGN.md, Controls).
+    // Left and Right step through Mix and the slots that hold a Tap; Space stays the host's transport
+    // (src/ui/DESIGN.md, Controls). A held arrow steps once.
+    const auto code = key.getKeyCode();
     const auto left = key == juce::KeyPress::leftKey, right = key == juce::KeyPress::rightKey;
     if ((left || right) && ! dialog.isOpen())
     {
-        setListen (right);
+        if (heldArrow == code)
+            return true;
+        heldArrow = code;
+
+        for (auto choice = listening() + (right ? 1 : -1); choice >= 0 && choice <= shown; choice += right ? 1 : -1)
+            if (choice == 0 || processor.getReferenceId (choice - 1).isNotEmpty())
+            {
+                listenTo (choice);
+                break;
+            }
         return true;
     }
 
     return EditorShell::keyPressed (key);
+}
+
+bool SwitchEditor::keyStateChanged (bool isKeyDown)
+{
+    if (heldArrow != 0 && ! juce::KeyPress::isKeyCurrentlyDown (heldArrow))
+        heldArrow = 0;
+    return EditorShell::keyStateChanged (isKeyDown);
 }
 
 //==============================================================================
@@ -366,18 +435,16 @@ bool SwitchEditor::dismiss()
 }
 
 //==============================================================================
-juce::PopupMenu SwitchEditor::referenceMenu() const
+juce::PopupMenu SwitchEditor::referenceMenu (int k) const
 {
     juce::PopupMenu m;
+    m.addSectionHeader ("Ref " + juce::String (k + 1) + " plays");
+
+    const auto chosen = link::parseLinkId (processor.getReferenceId (k).toStdString());
+    std::map<juce::String, int> seen;
 
     if (taps.empty())
-    {
         m.addItem (-1, "No Tap is running", false);
-        return m;
-    }
-
-    const auto chosen = link::parseLinkId (processor.getReferenceId().toStdString());
-    std::map<juce::String, int> seen;
 
     for (int i = 0; i < (int) taps.size(); ++i)
     {
@@ -389,21 +456,29 @@ juce::PopupMenu SwitchEditor::referenceMenu() const
             label << " (" << n << ")";
         if (! tap.sameProcess)
             label << " - another process";
+        for (int other = 0; other < numReferences; ++other)
+            if (other != k && link::parseLinkId (processor.getReferenceId (other).toStdString()) == tap.linkId)
+                label << " (in Ref " << (other + 1) << ")";
 
         m.addItem (i + 1, label, true, chosen && *chosen == tap.linkId);
     }
+
+    m.addSeparator();
+    m.addItem (emptyItem, "No Tap", chosen.has_value(), ! chosen.has_value());
     return m;
 }
 
-void SwitchEditor::performReferenceItem (int id)
+void SwitchEditor::performReferenceItem (int k, int id)
 {
-    if (id >= 1 && id <= (int) taps.size())
-        chooseTap (taps[(size_t) id - 1].linkId);
+    if (id == emptyItem)
+        chooseTap (k, 0);
+    else if (id >= 1 && id <= (int) taps.size())
+        chooseTap (k, taps[(size_t) id - 1].linkId);
 }
 
-void SwitchEditor::chooseTap (std::uint64_t linkId)
+void SwitchEditor::chooseTap (int k, std::uint64_t linkId)
 {
-    processor.setReferenceId (link::formatLinkId (linkId));
+    processor.setReferenceId (k, linkId != 0 ? link::formatLinkId (linkId) : juce::String());
     processor.refreshLink();
 }
 
@@ -438,13 +513,22 @@ void SwitchEditor::updatePlacement()
     }
 }
 
+int SwitchEditor::extraWidth (int baseWidth) const
+{
+    // The base window holds Mix and three slots; each slot more adds one panel of that width and its gap.
+    const auto slots = SwitchProcessor::defaultShownReferences;
+    const auto panel = (baseWidth - 2 * pad - slots * panelGap) / (slots + 1);
+    return std::max (0, shown - slots) * (panel + panelGap);
+}
+
 void SwitchEditor::openHelp()
 {
     wb::Dialog::Options o;
     o.title = "Using Calcite Switch";
-    o.message = "Click Mix or Reference, or press Left or Right, to switch. The reference comes from Calcite Tap, last on its "
-                "track, and plays without your chain. Match brings it to your mix's loudness. Switch belongs last on the master "
-                "bus; on any other track, choose Any track at the bottom right.";
+    o.message = "Click Mix or a reference, or press Left or Right, to switch. Each reference comes from a Calcite Tap, last on "
+                "its track, and plays without your chain; a slot's caret chooses its Tap. Match brings each to your mix's loudness, "
+                "Trim under it raises or lowers it. Switch belongs last on the master bus; on any other track, choose Any track at "
+                "the bottom right.";
     o.confirmLabel = "Close";
     o.withCancel = false;
     dialog.open (o);

@@ -129,3 +129,20 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
 - **Match off by default (#64), 2026-12-14** (*Settled* 41): `match` defaults to Off. The loudness gates
   and the snapshot tool's bench turn it on; the parameter and state tests and the UI self-test check the new default. The
   committed screenshots render unchanged.
+- **Reference slots (#63), 2026-12-15** (*Settled* 42–50): Switch plays Mix or one of up to sixteen
+  reference slots, each a panel one click away, with the 20 ms crossfade between any two. Three are always
+  shown in the 420 px window; a Tap in a later slot shows it and widens the window by a panel, through a new
+  hook in the kit's `EditorShell` (`extraWidth`; Halite's and Galena's 35 snapshots each pixel-identical,
+  their self-tests pass). Parameters `reference` (Ref 1 … 16) and `trim1` … `trim16` beside `listen` and
+  `match`; 0.3.0's `trim` and `referenceId` load as Ref 1's. A Tap Switch has not seen before fills the first
+  empty slot; a slot's menu moves a Tap or empties the slot; a gone Tap keeps its slot. `SwitchEngine` reads
+  and meters every filled slot whatever is heard, so a slot's match is settled when it is chosen; a new
+  choice waits until the running crossfade lands (one made mid-fade read −48.7 dB on the click gate before,
+  −102.7 dB after). Measured (load average 3.9, so upper figures): Switch 0.11 % of a core on Mix and 0.17 %
+  on a reference with three slots filled, 0.46 % and 0.53 % with sixteen; one Tap 0.05 % and 0.11 %. Editor
+  layout B from the mock canvas (https://claude.ai/artifact/BGi2T8itYrD6ka4EYmTeKK): each slot's match figure
+  and Trim under its panel, the arrows stepping through the filled slots. New `tests/SlotTests.cpp`
+  (fidelity per slot and in the sixteenth, identity on Mix with every slot read, clicks between slots and
+  mid-fade at −102.7 … −109.7 dB, the match ready at a switch, a Trim per slot); the pairing, state and
+  parameter tests and the UI self-test (120 checks, a *Slots* section) follow; the bench fills three Taps,
+  two scenes four.

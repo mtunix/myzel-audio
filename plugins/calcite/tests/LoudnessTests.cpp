@@ -157,7 +157,7 @@ TEST_CASE ("Loudness: after 30 s the reference plays within 0.5 LU of the mix, a
         run (10.0, true);
 
         const auto difference = lufsOf (outL, outR, 48000.0) - lufsOf (mixL, mixR, 48000.0);
-        INFO ("reference − mix " << difference << " LU, match " << pair.sw.getReadouts().matchDb.load() << " dB");
+        INFO ("reference − mix " << difference << " LU, match " << pair.sw.getReadouts().references[0].matchDb.load() << " dB");
         CHECK (std::abs (difference) <= 0.5);
     }
 
@@ -173,7 +173,7 @@ TEST_CASE ("Loudness: after 30 s the reference plays within 0.5 LU of the mix, a
         processAt (pair.tap, pair.tapHead, ref, pos);
         processAt (pair.sw, pair.switchHead, mix, pos);
     }
-    CHECK_THAT (pair.sw.getReadouts().matchDb.load(), WithinAbs (6.0, 1.0e-4));
+    CHECK_THAT (pair.sw.getReadouts().references[0].matchDb.load(), WithinAbs (6.0, 1.0e-4));
 }
 
 namespace
@@ -257,7 +257,7 @@ TEST_CASE ("Loudness: on the committed masters, after 30 s the reference plays w
 
         const auto mixLufs = lufsOf (mixL, mixR, rate);
         const auto difference = lufsOf (outL, outR, rate) - mixLufs;
-        const auto match = pair.sw.getReadouts().matchDb.load();
+        const auto match = pair.sw.getReadouts().references[0].matchDb.load();
         INFO ("mix " << mixLufs << " LUFS, reference − mix " << difference << " LU, match " << match << " dB");
         CHECK (match > -24.0f);
         CHECK (match < 6.0f);

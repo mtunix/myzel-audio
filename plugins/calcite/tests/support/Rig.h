@@ -66,7 +66,7 @@ struct Pair
         tap.prepareToPlay (rate, maxBlock);
         sw.prepareToPlay (rate, maxBlock);
         sw.refreshLink();
-        REQUIRE (sw.getReferenceId() == tap.getLinkId());
+        REQUIRE (sw.getReferenceId (0) == tap.getLinkId());
     }
 
     /** Listen on Reference, Match off, Trim 0: Switch then plays the reference as it is. */
@@ -74,7 +74,7 @@ struct Pair
     {
         setParam (sw.getState(), params::listen, 1.0f);
         setParam (sw.getState(), params::match, 0.0f);
-        setParam (sw.getState(), params::trim, 0.0f);
+        setParam (sw.getState(), params::trims[0], 0.0f);
     }
 
     TapProcessor tap;

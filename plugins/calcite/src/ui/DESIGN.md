@@ -3,14 +3,16 @@
 Calcite's two editors, Switch's and Tap's, on the tools lane's workbench kit (`common/ui/workbench/`,
 common/DESIGN.md, *Workbench*). The look and the layout come from the mock canvas
 (https://claude.ai/artifact/KGah3cqdptMfiRztRvFpRE): accent B, pale amber, and Switch's layout B, two
-panels, with layout A's Match block and its figure (PLAN.md, Agreed 18, 19).
+panels, with layout A's Match block and its figure (PLAN.md, Agreed 18, 19). The reference slots (#63)
+come from a second canvas (https://claude.ai/artifact/BGi2T8itYrD6ka4EYmTeKK), its layout B: each slot's
+match figure and Trim under its panel (*Settled* 48).
 
 | File | Role |
 |---|---|
 | `common/CalciteUi` | `brand()` for both plugins, the `MiniHeader`, the `KitHost` the kit's controller needs, the lamp, part titles in capitals |
 | `switch/SwitchController` | the kit's `Controller` with Switch's help texts, Trim's step and the status line's right side |
-| `switch/SwitchParts` | `ListenPanel`, `ReferenceButton`, `PlacementButton`, `LinkStatusLine` |
-| `switch/SwitchEditor` | the editor on the kit's `EditorShell` (theme, window size under `switch`, ⚙, Escape): layout, frame clock, menus, the arrow keys |
+| `switch/SwitchParts` | `ListenPanel` (Mix's and each slot's, a slot's with its `SlotMenuButton`), `PlacementButton`, `LinkStatusLine` |
+| `switch/SwitchEditor` | the editor on the kit's `EditorShell` (theme, window size under `switch` and the slots' extra width, ⚙, Escape): layout, frame clock, menus, the arrow keys |
 | `tap/TapEditor` | the editor: name field, lamp, send meter |
 | `../../tools/ui_snapshot/` | `CalciteUiSnapshot`: both editors to PNG, and the self-test |
 
@@ -39,7 +41,7 @@ The kit's Navy tokens with Calcite's accent (`brand()`):
 | selectedTint | #282620 | #fbf6ea | the lit panel |
 
 Where the Navy tokens go: `background` the window, `surface` the header, `raised` the unlit panel, the
-drop-down and Trim's box, `canvas` the status line, `lineSoft` the dividers between the columns, `line`
+Placement's drop-down and the Trims' boxes, `canvas` the status line, `lineSoft` the status line's top rule, `line`
 the unlit panel's edge and the boxes' borders, `secondary` titles, units, notes and the unlit lamp,
 `caution` Bypass engaged, `track`, `meterPeak` and `meterRms` the send meter.
 
@@ -65,23 +67,27 @@ image.
 
 ### Switch
 
-Default and minimum **420 × 240**, free resizing to 1260 × 720, no fixed aspect. ⚙ › Window size:
-**S** 420 × 240, **M** 560 × 320, **L** 700 × 400. Top to bottom:
+Default and minimum **420 × 240** with three slots, free resizing to 1260 × 720, no fixed aspect. ⚙ ›
+Window size: **S** 420 × 240, **M** 560 × 320, **L** 700 × 400. Those sizes, the limits and the stored size
+are the window for three slots: a Tap in a slot past the third shows that slot and widens the window by
+one panel and its 8 px gap, at the panel width the base size gives (101 px at 420, 136 at 560); emptied, it
+goes again (the kit's `extraWidth`, *Settled* 50). Up to sixteen slots. Top to bottom:
 
 | Area | Height | Notes |
 |---|---|---|
 | header | 36 | cube, Calcite, Switch · Bypass, ⚙ (`MiniHeader`) |
-| panels | the rest (96 at the minimum) | Mix and Reference side by side, 8 px apart, 12 px from the window's sides, 8 below the header |
-| controls | 74 | three columns, 56 px tall and centred: Reference, Match, Trim |
+| panels | the rest (96 at the minimum) | Mix and the shown slots side by side, of one width (the spare pixels to the last), 8 px apart, 12 px from the window's sides, 8 below the header |
+| controls | 74 | columns under the panels, 46 px tall and centred: under Mix MATCH and its switch, then TRIM; under each slot its match figure, then its Trim |
 | status line | 26 | Placement's button at its right end, 20 px tall, 12 px from the edge |
 
-- **Panels** (`ListenPanel`): title top left, the figure and LUFS on one baseline in the middle, a note at
-  the bottom ("after your chain", "as it is, no chain"), padded 12 × 8. The figure grows with the panel's
-  height (27 % of it) from 26 to 48 px, and never wider than the panel holds for "−99.9 LUFS".
-- **Controls:** Reference takes what the row spares, 150 to 260 px; Match 110, Trim 64; 16 px either side
-  of a 1 px divider. Each column: a title in capitals (13 px), then its control 19 px below (the drop-down
-  28 px, Trim's 22 px box centred on the same 28), or for Match the figure (24 px line) and its note.
-  Match's switch sits 4 px after its title. A wider window leaves the row's spare width at the right.
+- **Panels** (`ListenPanel`): title top left (a slot's caret at the top right), the figure in the middle,
+  "LUFS" beside it where the panel has the room, a note at the bottom (Mix: "your master"; a slot: its
+  lamp and its Tap's name, "No Tap" or "Tap gone"), text 10 px in, padded 8 above and below. The figure
+  grows with the panel's height (27 % of it) from 20 to 48 px, and never wider than the panel holds for
+  "−99.9".
+- **Controls:** each slot's column starts at its panel's text (10 px in): the match figure on an 18 px
+  line, Trim's 22 px box 24 px below its top. The figures' size fits "−24.0 dB" across the column, 12 to
+  17 px. Match's switch sits 4 px after its title.
 
 ### Tap
 
@@ -101,26 +107,28 @@ Margins 12 px either side. A taller window gives its space to the meter's bars a
 
 ### Switch
 
-- **Listen, two panels** (`ListenPanel`): the one being heard lit, `selectedTint` with a 1.5 px edge and its
-  title in the ink; the other `raised` with a `line` edge (`zeroLine` under the pointer, `hover` pressed).
-  Either shows its loudness (BS.1770, the last 30 s of playback, PLAN.md *Loudness match*); none
-  measured yet: an em dash in `secondary`.
-- **Reference** (`ReferenceButton`): the lamp (lit while linked), the chosen Tap's name, a caret. No Tap
-  running: "No Tap"; Taps running, none chosen or the chosen one gone: "Choose a Tap", in `secondary`. The
-  menu lists the live Taps in slot order, the chosen one ticked; two of one name read "Reference",
-  "Reference (2)"; a Tap in another process says so ("- another process"). Choosing one stores its link
-  ID in the session (`referenceId`) and pairs at once (`refreshLink`). The list is read four times a second
-  and again when the menu opens; each item keeps the link ID it showed, so a list that changes while the
-  menu is open never chooses another Tap.
-- **Match:** the title and the kit's `Switch`; under them the figure, the difference the match applies
-  (mix − reference, −24 … +6 dB, smoothed, dsp/NOTES.md), and a note. Match on: the figure in `text`,
-  "on the reference"; off: the figure still shown, in `secondary`, "off, not applied" (Agreed 19: the
-  difference is always visible). No figure, an em dash, until both sides have been measured once.
-- **Trim:** the kit's `ValueField`, without a label of its own (the title is above it); 0.1 dB a step.
+- **Listen, the panels** (`ListenPanel`): Mix and REF 1 … REF n, the one being heard lit, `selectedTint`
+  with a 1.5 px edge and its title in the ink; the others `raised` with a `line` edge (`zeroLine` under the
+  pointer, `hover` pressed). Each shows its loudness (BS.1770, the last 30 s of playback, PLAN.md
+  *Loudness match*); none measured yet: an em dash in `secondary`. A slot's note carries its link lamp
+  (lit while linked).
+- **A slot's menu** (`SlotMenuButton`, the caret at the panel's top right, 20 × 18, boxed under the
+  pointer): "Ref k plays", the live Taps in segment order, its own ticked, then "No Tap" (ticked when the
+  slot is empty). Two of one name read "Reference", "Reference (2)"; a Tap in another process says so
+  ("- another process"), one another slot holds says which ("(in Ref 2)"). Choosing one stores its link
+  ID in the session (`referenceId<k>`), takes it out of any other slot, and pairs at once (`refreshLink`).
+  The list is read four times a second and again when the menu opens; each item keeps the link ID it
+  showed, so a list that changes while the menu is open never chooses another Tap.
+- **Match:** the title and the kit's `Switch` under Mix; under each slot its figure, the difference the
+  match applies (mix − reference, −24 … +6 dB, smoothed, dsp/NOTES.md). Match on: the figures in `text`;
+  off: still shown, in `secondary` (Agreed 19: the difference is always visible). No figure, an em dash,
+  until both sides have been measured once.
+- **Trim:** one per slot, the kit's `ValueField` without a label of its own (TRIM is under Mix); 0.1 dB a
+  step.
 - **Status line** (`LinkStatusLine`): the help of the control under the pointer or in focus, or a message
-  for 3 s; otherwise the lamp and the link's state: **Linked** to "name" · **No signal** "name" sends
+  for 3 s; otherwise the lamp and the state of the slot `reference` names: **Linked** to "name" · **No signal** "name" sends
   nothing · **Tap late** Switch on a track? Choose Any track → (or, with Any track on: it runs too far
-  behind Switch) · **No Tap** put Calcite Tap last on the reference track (or: choose one under Reference) ·
+  behind Switch) · **No Tap** put Calcite Tap last on the reference track (or: choose one in Ref k's menu) ·
   **Rate mismatch** · **Rendering** mix passed, whatever Listen says · **Unavailable** the system refused
   the shared memory. Right side: "LUFS, last 30 s", left of Placement's button; it yields when the left
   side needs the room. Help takes the whole line: Placement's button steps aside while another control's
@@ -157,10 +165,11 @@ kit's `ToolButton` in caution when engaged), 6 px apart and 10 px from the edge.
 
 The kit's (common/DESIGN.md, *Controls and interaction rules*), and:
 
-- **A click on a panel listens to it**; on the lit one it changes nothing. Listen is the host parameter
-  `listen`, so every change is a host gesture.
-- **Left listens to Mix, Right to Reference** while the editor has keyboard focus (and no dialog is
-  open), the panels' sides; a held key repeats the same choice, which changes nothing. A click on a
+- **A click on a panel listens to it**; on the lit one it changes nothing. A slot's click sets `reference`
+  and `listen`, host parameters both, each change a host gesture.
+- **Left and Right step** through Mix and the shown slots holding a Tap while the editor has keyboard
+  focus (and no dialog is open); Right from Mix is Ref 1; a held arrow steps once (`keyStateChanged`
+  clears it) (PLAN.md Settled 49). A click on a
   panel gives the editor keyboard focus (the panel itself takes none, the kit's rule), so the arrows work
   after it. With a button in focus too: buttons leave the arrows to the editor; Trim in focus keeps them
   for its steps. **Space is the host's transport:** the editor never takes it; a button in Tab focus
@@ -186,38 +195,43 @@ processor's state, not the editor's.
 Every control carries its help as its accessible description and reports hover and focus to the editor
 (`HelpHost`), which shows it in the status line; Tap has no status line, so its help is only the
 accessible description. The panels are buttons titled "Listen: Mix" and "Listen: Reference", toggled
-on while lit; Match's switch is toggleable too. Focus rings in the accent's ink show for keyboard focus only.
+on while lit ("Listen: Ref 2" for a slot); a slot's caret is "Ref 2: choose its Tap", its Trim "Trim, Ref 2".
+Match's switch is toggleable too. Focus rings in the accent's ink show for keyboard focus only.
 
 ## Rendering
 
 Both editors run the kit's frame clock (`VBlankAttachment` → `animateFrame`) and repaint only what
-changed: the panels, the drop-down and the status line compare before they repaint; the editor repaints
-the match figure's rectangle, Tap its lamp row and its meter. Measured by the snapshot tool on this
-machine (Release): a full repaint warm 0.44 ms (1×) / 0.62 ms (2×) for Switch, 0.19 / 0.25 ms for Tap;
-`animateFrame` 0.002 ms. Well inside the workbench budget (Halite Settled 117).
+changed: the panels, Placement's button and the status line compare before they repaint; the editor repaints
+the match figures' row, Tap its lamp row and its meter. Measured by the snapshot tool on this
+machine (Release): a full repaint warm 0.56 ms (1×) / 0.78 ms (2×) for Switch with three slots, 0.19 /
+0.25 ms for Tap; Switch's `animateFrame` 0.011 ms (every slot's state and status each frame). Well inside the workbench budget (Halite Settled 117).
 
 ## Snapshot tool and self-test
 
 `CalciteUiSnapshot` (`tools/ui_snapshot/`) runs both processors in one process on a segment of its own
 (`/calcite-ui-<pid>`, never the user's), with noise on both sides and Match on (`Bench.h`; `playSwitchFirst` plays a
-timeline with Switch before its Tap, as two plain tracks), and renders 17 Switch and 5 Tap scenes: Mix and
-Reference in both themes, No Tap, Match off, No signal, Bypass, the three window sizes and a wide one,
-help under the pointer, the help dialog, typed entry, Tap late, Any track; Tap linked, waiting, renamed,
-larger. `--selftest` (103 checks):
+timeline with Switch before its Tap, as two plain tracks; `fillSlots` three Taps, "Master A" … "Master C",
+or four), and renders 19 Switch and 5 Tap scenes: Mix and Ref 2 in both themes, No Tap, Match off, No
+signal, Bypass, the three window sizes and a wide one, help under the pointer, the help dialog, typed
+entry, Tap late, Any track, four slots at S and M; Tap linked, waiting, renamed, larger. `--selftest`
+(120 checks):
 
 - **Windows:** default and minimum sizes, free aspect, S/M/L, sizes kept per editor and never in the session.
-- **Layout:** 169 Switch sizes from minimum to maximum (every part inside the margins, no overlaps, the
-  widest figures fit), 81 Tap sizes.
-- **Interaction:** panels and the arrow keys set Listen (one gesture each, a held arrow once, Switch's
-  buttons leaving the arrows to it, Space left to the host), Match's switch off in a new Switch, both
-  ways and from the host, Trim typed, stepped and reset, Bypass, the toggles accessibility reads, every
-  help sentence fits the status line at 420 px.
+- **Layout:** 169 Switch sizes from minimum to maximum with three slots (every part inside the margins, no
+  overlaps, equal panels, each slot's column under its panel, the widest figures fit), 81 Tap sizes.
+- **Interaction:** panels and the arrow keys set Listen and the slot (one gesture each, a held arrow once,
+  stepping over an empty slot, Switch's buttons leaving the arrows to it, Space left to the host), Match's
+  switch off in a new Switch, both ways and from the host, a slot's Trim typed, stepped and reset alone,
+  Bypass, the toggles accessibility reads, every help sentence fits the status line at 420 px.
 - **Reference and status:** No Tap, No signal, Linked, the match figure applied and not, two Taps of one
-  name, choosing and renaming, Rendering, help taking the status line and giving it back; Placement
+  name in two slots, moving one, an emptied slot staying empty, renaming, Rendering, help taking the status line and giving it back; Placement
   named and ticked, inside the status line at every size, chosen both ways (the latency, the button, the
   session), a change from outside reaching it, the settings menu without it, stepping aside for other
   help and staying for its own; Tap late with Switch run first and its line fitting beside Placement at
   420 px, Linked in the same order with Any track.
+- **Slots:** three in 420 px, a fourth Tap widening the window by one panel (the minimum too), ⚙'s M size
+  and the stored size leaving it out, the window narrowing when it is emptied, sixteen of one width,
+  the arrows reaching Ref 16.
 - **Tap:** the name field (Return, empty, Escape, a restored name left alone, a typed name kept when the
   window closes), Waiting and Linked, the meter's peak and RMS at −6 dBFS and the peak's fall.
 - **Theme and contrast:** a theme from either menu; one chosen by the other plugin (written to the

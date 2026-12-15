@@ -35,14 +35,17 @@ void SwitchEngine::prepare (double sampleRate, int maximumBlockSize, int, int ma
 {
     rate = sampleRate;
     maxBlock = std::max (1, maximumBlockSize);
-    refLeft.assign ((size_t) maxBlock, 0.0f);
-    refRight.assign ((size_t) maxBlock, 0.0f);
+    for (auto& slot : slots)
+    {
+        slot.left.assign ((size_t) maxBlock, 0.0f);
+        slot.right.assign ((size_t) maxBlock, 0.0f);
+        slot.meter.prepare (sampleRate, matchWindowSeconds);
+    }
     for (auto& line : delayLine)
         line.assign ((size_t) std::max (0, maximumDelay) + 1, 0.0f);
     // Any track starts by reading the delay's worth before the play position, which no Tap wrote.
     behindThreshold = std::max ((int) std::lround (behindSeconds * sampleRate), 2 * std::max (0, maximumDelay));
     mixMeter.prepare (sampleRate, matchWindowSeconds);
-    refMeter.prepare (sampleRate, matchWindowSeconds);
     crossfadeStep = static_cast<float> (1.0 / (crossfadeSeconds * sampleRate));
     sourceStep = static_cast<float> (1.0 / (sourceFadeSeconds * sampleRate));
     reset();
@@ -51,18 +54,23 @@ void SwitchEngine::prepare (double sampleRate, int maximumBlockSize, int, int ma
 void SwitchEngine::reset()
 {
     mixMeter.reset();
-    refMeter.reset();
-    playing = endpoint.chosenLinkId();
-    sourceFade = 1.0f;
-    crossfade = 0.0f;
-    matchDb.reset();
-    blockStartMatchDb = 0.0f;
+    for (auto& slot : slots)
+    {
+        slot.meter.reset();
+        slot.playing = slot.endpoint.chosenLinkId();
+        slot.sourceFade = 1.0f;
+        slot.level = 0.0f;
+        slot.matchDb.reset();
+        slot.blockStartMatchDb = 0.0f;
+        slot.trimGain = slot.trimStart = slot.trimTarget = 1.0f;
+        slot.trimRampLeft = slot.trimRampLength = 0;
+        slot.behindSamples = 0;
+    }
+    mixLevel = 1.0f;
+    fadeTarget = -1;
     matchWeight = 1.0f;
-    trimGain = trimStart = trimTarget = 1.0f;
-    trimRampLeft = trimRampLength = 0;
     for (auto& line : delayLine)
         std::fill (line.begin(), line.end(), 0.0f);
-    behindSamples = 0;
     delayWrite = 0;
     delay = -1;
     delayGain = 1.0f;
@@ -130,13 +138,9 @@ void SwitchEngine::process (float* const* channels, int numChannels, int numSamp
     }
 }
 
-void SwitchEngine::updateMatch (int numSamples, bool snap) noexcept
+void SwitchEngine::updateMatch (Slot& slot, std::optional<double> mix, int numSamples, bool snap) noexcept
 {
-    const auto mix = mixMeter.integrated();
-    const auto ref = refMeter.integrated();
-
-    published.mixLufs.store (mix ? (float) *mix : std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed);
-    published.refLufs.store (ref ? (float) *ref : std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed);
+    const auto ref = slot.meter.integrated();
 
     // Silence on either side holds the last gain (PLAN.md, Loudness match).
     if (! mix || ! ref)
@@ -145,26 +149,92 @@ void SwitchEngine::updateMatch (int numSamples, bool snap) noexcept
     const auto target = std::clamp ((float) (*mix - *ref), matchMinDb, matchMaxDb);
     if (snap)
     {
-        matchDb = target;
+        slot.matchDb = target;
         return;
     }
 
     // A first reading while the reference is heard glides in from 0 dB like any other change.
-    if (! matchDb)
-        matchDb = 0.0f;
+    if (! slot.matchDb)
+        slot.matchDb = 0.0f;
 
     const auto k = 1.0 - std::exp (-numSamples / (matchTimeConstant * rate));
-    *matchDb += (float) (k * (target - *matchDb));
+    *slot.matchDb += (float) (k * (target - *slot.matchDb));
+}
+
+void SwitchEngine::readSlot (Slot& slot, ReferenceReadouts& out, int numChannels, int n, std::optional<std::int64_t> position, bool inaudible) noexcept
+{
+    // A new Tap: at once while the slot is not heard, else after the old one faded out.
+    const auto chosen = slot.endpoint.chosenLinkId();
+    if (chosen != slot.playing && (inaudible || juce::exactlyEqual (slot.sourceFade, 0.0f)))
+    {
+        slot.playing = chosen;
+        slot.meter.reset();
+    }
+    const auto sourceTarget = chosen == slot.playing ? 1.0f : 0.0f;
+    if (inaudible)
+        slot.sourceFade = sourceTarget;
+
+    float* ref[2] { slot.left.data(), slot.right.data() };
+
+    // An empty slot costs nothing but, while heard, its silence.
+    if (slot.playing == 0)
+    {
+        if (! inaudible)
+        {
+            std::fill (ref[0], ref[0] + n, 0.0f);
+            std::fill (ref[1], ref[1] + n, 0.0f);
+        }
+        out.lufs.store (std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed);
+        out.linked.store (false, std::memory_order_relaxed);
+        out.rateMismatch.store (false, std::memory_order_relaxed);
+        out.playingLinkId.store (0, std::memory_order_relaxed);
+        slot.behindSamples = 0;
+        return;
+    }
+
+    const auto result = slot.endpoint.read (slot.playing, ref[0], ref[1], n, position, rate);
+
+    if (numChannels == 1)
+        for (int i = 0; i < n; ++i)
+            ref[0][i] = 0.5f * (ref[0][i] + ref[1][i]);
+
+    slot.meter.process (ref, numChannels, n);
+
+    const auto lufs = slot.meter.integrated();
+    out.lufs.store (lufs ? (float) *lufs : std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed);
+    out.linked.store (result.linked, std::memory_order_relaxed);
+    out.rateMismatch.store (result.rateMismatch, std::memory_order_relaxed);
+    out.playingLinkId.store (slot.playing, std::memory_order_relaxed);
+    if (result.found > 0)
+        out.lastFoundNs.store (link::nowNs(), std::memory_order_relaxed);
+    slot.behindSamples = result.tapBehind ? std::min (slot.behindSamples + n, behindThreshold) : 0;
+    if (slot.behindSamples >= behindThreshold)
+        out.lastBehindNs.store (link::nowNs(), std::memory_order_relaxed);
 }
 
 void SwitchEngine::processChunk (float* const* channels, int numChannels, int n, const Settings& settings) noexcept
 {
-    const auto listen = settings.listen && ! settings.bypass && ! settings.offline;
-    const auto target = listen ? 1.0f : 0.0f;
+    const auto heard = settings.listen && ! settings.bypass && ! settings.offline ? std::clamp (settings.reference, 0, numReferences - 1) : -1;
     if (settings.offline)
-        crossfade = 0.0f;
+    {
+        mixLevel = 1.0f;
+        fadeTarget = -1;
+        for (auto& slot : slots)
+            slot.level = 0.0f;
+    }
 
-    const auto silentNow = juce::exactlyEqual (crossfade, 0.0f) && juce::exactlyEqual (target, 0.0f);
+    // Every crossfade starts from a settled state, so no level turns round mid-ramp (a corner, a click).
+    const auto landed = [this] { return juce::exactlyEqual (fadeTarget < 0 ? mixLevel : slots[(size_t) fadeTarget].level, 1.0f); };
+    if (landed())
+        fadeTarget = heard;
+
+    std::array<bool, numReferences> inaudible {};
+    auto settledOnMix = heard < 0 && fadeTarget < 0 && juce::exactlyEqual (mixLevel, 1.0f);
+    for (int k = 0; k < numReferences; ++k)
+    {
+        inaudible[(size_t) k] = heard != k && fadeTarget != k && juce::exactlyEqual (slots[(size_t) k].level, 0.0f);
+        settledOnMix = settledOnMix && inaudible[(size_t) k];
+    }
 
     // A new delay (Placement) takes over in silence: the output dips for 10 ms, the delay changes, it comes back.
     const auto wantedDelay = std::clamp (settings.delay, 0, (int) delayLine[0].size() - 1);
@@ -174,94 +244,113 @@ void SwitchEngine::processChunk (float* const* channels, int numChannels, int n,
     delayMix (channels, numChannels, n);
     const auto readPosition = settings.position ? std::optional<std::int64_t> (*settings.position - delay) : std::nullopt;
 
-    // A new Tap: at once while the mix plays, else after the old one faded out.
-    const auto chosen = endpoint.chosenLinkId();
-    if (chosen != playing && (silentNow || juce::exactlyEqual (sourceFade, 0.0f)))
-    {
-        playing = chosen;
-        refMeter.reset();
-    }
-    const auto sourceTarget = chosen == playing ? 1.0f : 0.0f;
-    if (silentNow)
-        sourceFade = sourceTarget;
-
-    float* ref[2] { refLeft.data(), refRight.data() };
-    const auto result = endpoint.read (playing, ref[0], ref[1], n, readPosition, rate);
-
-    if (numChannels == 1)
-        for (int i = 0; i < n; ++i)
-            ref[0][i] = 0.5f * (ref[0][i] + ref[1][i]);
-
     mixMeter.process (channels, numChannels, n);
-    refMeter.process (ref, numChannels, n);
-    updateMatch (n, silentNow);
+    const auto mix = mixMeter.integrated();
+    published.mixLufs.store (mix ? (float) *mix : std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed);
+    published.rendering.store (settings.offline && settings.listen && ! settings.bypass, std::memory_order_relaxed);
 
-    const auto endMatchDb = matchDb.value_or (0.0f);
-    const auto matchTarget = settings.match ? 1.0f : 0.0f;
-    const auto newTrim = dbToGain (settings.trimDb);
-    if (! juce::exactlyEqual (newTrim, trimTarget))
+    // Every slot is read and measured whatever is heard, so its match is ready when it is chosen.
+    std::array<float, numReferences> endMatchDb {}, matchSlope {};
+    for (int k = 0; k < numReferences; ++k)
     {
-        trimStart = trimGain;
-        trimTarget = newTrim;
-        trimRampLength = trimRampLeft = std::max (1, (int) std::lround (crossfadeSeconds * rate));
+        auto& slot = slots[(size_t) k];
+        auto& out = published.references[(size_t) k];
+        const auto quiet = inaudible[(size_t) k];
+
+        readSlot (slot, out, numChannels, n, readPosition, quiet);
+        updateMatch (slot, mix, n, quiet);
+        endMatchDb[(size_t) k] = slot.matchDb.value_or (0.0f);
+        out.matchDb.store (endMatchDb[(size_t) k], std::memory_order_relaxed);
+
+        const auto newTrim = dbToGain (settings.trimDb[(size_t) k]);
+        if (quiet)
+        {
+            slot.trimGain = slot.trimTarget = newTrim;
+            slot.trimRampLeft = 0;
+            slot.blockStartMatchDb = endMatchDb[(size_t) k];
+        }
+        else if (! juce::exactlyEqual (newTrim, slot.trimTarget))
+        {
+            slot.trimStart = slot.trimGain;
+            slot.trimTarget = newTrim;
+            slot.trimRampLength = slot.trimRampLeft = std::max (1, (int) std::lround (crossfadeSeconds * rate));
+        }
+        // The match drifts slowly: a straight line across the block from where the last one ended.
+        matchSlope[(size_t) k] = (endMatchDb[(size_t) k] - slot.blockStartMatchDb) / (float) n;
     }
 
-    published.matchDb.store (endMatchDb, std::memory_order_relaxed);
-    published.linked.store (result.linked, std::memory_order_relaxed);
-    published.rateMismatch.store (result.rateMismatch, std::memory_order_relaxed);
-    published.rendering.store (settings.offline && settings.listen && ! settings.bypass, std::memory_order_relaxed);
-    published.playingLinkId.store (playing, std::memory_order_relaxed);
-    if (result.found > 0)
-        published.lastFoundNs.store (link::nowNs(), std::memory_order_relaxed);
-    behindSamples = result.tapBehind ? std::min (behindSamples + n, behindThreshold) : 0;
-    if (behindSamples >= behindThreshold)
-        published.lastBehindNs.store (link::nowNs(), std::memory_order_relaxed);
+    const auto matchTarget = settings.match ? 1.0f : 0.0f;
 
     // Settled on the mix: the input passes untouched (PLAN.md, Identity).
-    if (silentNow)
+    if (settledOnMix)
     {
-        trimGain = trimTarget;
-        trimRampLeft = 0;
         matchWeight = matchTarget;
-        blockStartMatchDb = endMatchDb;
         applyDelayFade (channels, numChannels, n, delayGainTarget);
         return;
     }
 
-    // The match drifts slowly: a straight line across the block from where the last one ended.
-    const auto matchSlope = (endMatchDb - blockStartMatchDb) / (float) n;
+    constexpr auto quarterTurn = std::numbers::pi_v<float> * 0.5f;
+    // Each source's gain is sin (90° × its level on a raised cosine); between two of them, whose levels
+    // add to 1, that is the equal-power crossfade, since the raised cosine is symmetric.
+    const auto levelGain = [] (float level)
+    {
+        return juce::exactlyEqual (level, 1.0f) ? 1.0f : std::sin (smooth (level) * quarterTurn);
+    };
 
     for (int i = 0; i < n; ++i)
     {
-        if (trimRampLeft > 0)
-        {
-            --trimRampLeft;
-            trimGain = trimRampLeft == 0 ? trimTarget
-                                         : trimStart + (trimTarget - trimStart) * smooth (1.0f - (float) trimRampLeft / (float) trimRampLength);
-        }
-        sourceFade = stepTowards (sourceFade, sourceTarget, sourceStep);
-        crossfade = stepTowards (crossfade, target, crossfadeStep);
+        if (fadeTarget != heard && landed())
+            fadeTarget = heard;
         matchWeight = stepTowards (matchWeight, matchTarget, crossfadeStep);
-
+        mixLevel = stepTowards (mixLevel, fadeTarget < 0 ? 1.0f : 0.0f, crossfadeStep);
         const auto weight = juce::exactlyEqual (matchWeight, 1.0f) ? 1.0f : smooth (matchWeight);
-        const auto matchGain = juce::exactlyEqual (weight, 0.0f) ? 1.0f : dbToGain (weight * (blockStartMatchDb + matchSlope * (float) (i + 1)));
-        const auto fade = juce::exactlyEqual (sourceFade, 1.0f) ? 1.0f : smooth (sourceFade);
-        const auto refGain = trimGain * matchGain * fade;
 
-        if (juce::exactlyEqual (crossfade, 1.0f))
+        float out[2] {};
+        auto any = false;
+
+        // Settled on a reference there is no mix term at all: a NaN in the mix cannot leak in.
+        if (! juce::exactlyEqual (mixLevel, 0.0f))
         {
+            const auto g = levelGain (mixLevel);
             for (int ch = 0; ch < numChannels; ++ch)
-                channels[ch][i] = ref[ch][i] * refGain;
-            continue;
+                out[ch] = channels[ch][i] * g;
+            any = true;
         }
 
-        const auto angle = smooth (crossfade) * (std::numbers::pi_v<float> * 0.5f);
-        const auto toMix = std::cos (angle), toRef = std::sin (angle) * refGain;
+        for (int k = 0; k < numReferences; ++k)
+        {
+            auto& slot = slots[(size_t) k];
+            if (inaudible[(size_t) k])
+                continue;
+
+            if (slot.trimRampLeft > 0)
+            {
+                --slot.trimRampLeft;
+                slot.trimGain = slot.trimRampLeft == 0 ? slot.trimTarget
+                                                       : slot.trimStart + (slot.trimTarget - slot.trimStart) * smooth (1.0f - (float) slot.trimRampLeft / (float) slot.trimRampLength);
+            }
+            slot.sourceFade = stepTowards (slot.sourceFade, slot.endpoint.chosenLinkId() == slot.playing ? 1.0f : 0.0f, sourceStep);
+            slot.level = stepTowards (slot.level, fadeTarget == k ? 1.0f : 0.0f, crossfadeStep);
+            if (juce::exactlyEqual (slot.level, 0.0f))
+                continue;
+
+            const auto matchGain = juce::exactlyEqual (weight, 0.0f) ? 1.0f
+                                                                      : dbToGain (weight * (slot.blockStartMatchDb + matchSlope[(size_t) k] * (float) (i + 1)));
+            const auto fade = juce::exactlyEqual (slot.sourceFade, 1.0f) ? 1.0f : smooth (slot.sourceFade);
+            const auto g = slot.trimGain * matchGain * fade * levelGain (slot.level);
+
+            const float ref[2] { slot.left[(size_t) i], slot.right[(size_t) i] };
+            for (int ch = 0; ch < numChannels; ++ch)
+                out[ch] = any ? out[ch] + ref[ch] * g : ref[ch] * g;
+            any = true;
+        }
+
         for (int ch = 0; ch < numChannels; ++ch)
-            channels[ch][i] = channels[ch][i] * toMix + ref[ch][i] * toRef;
+            channels[ch][i] = out[ch];
     }
 
-    blockStartMatchDb = endMatchDb;
+    for (int k = 0; k < numReferences; ++k)
+        slots[(size_t) k].blockStartMatchDb = endMatchDb[(size_t) k];
     applyDelayFade (channels, numChannels, n, delayGainTarget);
 }
 

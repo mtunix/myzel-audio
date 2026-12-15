@@ -11,8 +11,10 @@ A one-button reference switch for the master bus. Put a commercial track on its 
 project, on the grid next to your song. **Calcite Tap** on that track takes its audio and keeps it
 off the master bus. **Calcite Switch**, last on the master bus, has one button: press it and you
 hear the reference **alone, without your mastering chain**, in place of your mix. Press it again
-and you are back on the mix. With Match on, both play at one loudness, so the comparison is about
-tone and balance, not about which one is louder.
+and you are back on the mix. References sit beside Mix in slots, each one click away: room for
+three, the window widening for each one more, up to sixteen (*Settled* 42). With Match on, each
+plays at the mix's loudness, so the comparison is about tone and balance, not about which one is
+louder.
 
 - **The reference never touches the mastering chain.** Tap outputs silence, so the reference
   reaches the master bus only through Switch, after the chain.
@@ -57,13 +59,13 @@ reason to build it.
 | Handover | Tap → Switch through lock-free OS shared memory, keyed by timeline position (Agreed 15, 16; *The handover*) |
 | Reference path | Tap outputs silence; Switch plays the reference in place of the mix (Agreed 2, 3) |
 | Loudness match | **Off by default** (*Settled* 41), gain on the reference only (Agreed 5, 12) |
-| Switching | Equal-power crossfade, 20 ms (Agreed 6) |
+| Switching | Equal-power crossfade, 20 ms, between any two of Mix and the reference slots (Agreed 6, *Settled* 42, 47) |
 | Offline render | Switch passes the mix whatever the button (Agreed 9) |
 | Latency | Both report 0 with Switch on the master bus, the default. The reference skips the chain's latency and plays slightly early (*Latency*). Placement Any track: Switch reports 20 ms (*Placement*, Agreed 21) |
 | Stereo | Mono or stereo on both; a mono Tap feeds both sides of Switch |
 | MIDI | None |
 | Presets | None. The shared state code only (session restore); nothing worth a preset |
-| UI | Workbench, one small window each: Switch's two panels, pale amber (*UI*, Agreed 18, 19; `src/ui/DESIGN.md`) |
+| UI | Workbench, one small window each: Switch's panels, Mix and the slots, pale amber (*UI*, Agreed 18, 19, *Settled* 48; `src/ui/DESIGN.md`) |
 
 ## The two plugins
 
@@ -73,7 +75,7 @@ reason to build it.
   fader does not change what Switch plays (Switch has its own Trim).
 - Writes every block into its FIFO, then **outputs silence**. The track stays routed to the master
   bus as usual; no routing changes, no mute.
-- **Name:** a text field, default "Reference", shown in Switch's list (two of one name: Settled 21, 31).
+- **Name:** a text field, default "Reference", shown on Switch's slot and in its menus (two of one name: Settled 21, 31).
 - **Status lamp:** Linked (a Switch is reading), Waiting (no Switch has read in the last second).
 - Holds a random **link ID** in its state, so a reloaded session finds the same pairing.
 
@@ -81,28 +83,32 @@ reason to build it.
 
 | Control | Range and behaviour |
 |---|---|
-| **Listen** (the large button) | **Mix** (default) or **Reference**. A host parameter, so a controller button or a key mapped in the host can toggle it. Not stored in the state: a session always opens on Mix |
-| **Reference** | The Tap to play, from the list of Taps in the project (by name). With one Tap, chosen automatically |
-| **Match** | Off (default) or on: loudness match (*Loudness match*; *Settled* 41) |
-| **Trim** | −12 … +12 dB, default 0, on the reference after the match |
+| **Listen** (the panels) | **Mix** (default) or **Reference**, the slot `reference` names. A host parameter, so a controller button or a key mapped in the host toggles Mix and that slot. Not stored in the state: a session always opens on Mix |
+| **Reference** | **Ref 1** (default) … **Ref 16**: the slot Listen plays. A click on a slot's panel sets it and Listen. Stored (*Settled* 43) |
+| **Slots** | Each holds one Tap: a Tap Switch has not seen before fills the first empty slot; a slot's menu (its panel's caret) chooses another Tap or none. Three are always shown; a Tap in a later slot shows it and widens the window (*Settled* 42, 45, 50) |
+| **Match** | Off (default) or on: loudness match of every slot to the mix (*Loudness match*; *Settled* 41) |
+| **Trim 1 … 16** | −12 … +12 dB, default 0, on that slot's reference after the match (*Settled* 44) |
 | **Bypass** | The host's; Switch then passes the mix |
 | **Placement** (the status line's right end) | **Master bus** (default, no latency) or **Any track** (20 ms of latency, so its Tap may run beside it: *Placement*). Session state, not a parameter |
 
-- **Status line:** Linked to "Reference" · No signal (the Tap is there but its track did not run:
+- **Status line**, for the slot `reference` names: Linked to "Reference" · No signal (the Tap is there but its track did not run:
   muted, frozen, bypassed or suspended by the host) · Tap late (the Tap runs, but after Switch: Switch
   on a plain track; points at Placement) · No Tap · Rate mismatch (the Tap runs at
   another sample rate) · Rendering: mix passed · Unavailable (the system refused the shared
   memory).
-- With **Reference** chosen and no signal, Switch plays silence, not the mix, so a missing
+- **Every slot is read and measured all the time**, whatever is heard, so its match is ready the
+  moment it is chosen (*Settled* 46).
+- With a reference chosen and no signal, Switch plays silence, not the mix, so a missing
   reference is heard as missing, and the status says why.
 - The master chain keeps running while the reference plays, so compressors and limiters are
   settled when you switch back.
 
 ### Parameter IDs
 
-Frozen at 1.0: Switch `listen` (bool), `match` (bool), `trim` (dB), `bypass`;
-Tap: none (the name and link ID are state). Switch's chosen Tap is state (`referenceId`), not a
-parameter, and so is Placement (`anyTrack`, Agreed 21).
+Frozen at 1.0: Switch `listen` (bool), `reference` (choice, Ref 1 … 16), `match` (bool), `trim1` …
+`trim16` (dB), `bypass`; Tap: none (the name and link ID are state). Each slot's Tap is state
+(`referenceId1` … `referenceId16`), not a parameter, and so is Placement (`anyTrack`, Agreed 21).
+Renamed before 1.0 (*Settled* 44): 0.3.0's `trim` and `referenceId` load as Ref 1's.
 
 ## The handover
 
@@ -114,8 +120,8 @@ Reference track:  … ─ [Tap] ─ silence ─→ master bus
 Master bus:  sum ─ EQ ─ Comp ─ Limiter ─ … ─ [Switch] ─ out
                                                 │
                                Listen = Mix:    the mix
-                               Listen = Ref:    ring → match gain → trim
-                               (20 ms equal-power crossfade between them)
+                               Listen = Ref k:  slot k's ring → its match gain → its trim
+                               (20 ms equal-power crossfade between any two)
 ```
 
 Agreed 15–17, from the host study (*Host study (M0)*); the details are `src/dsp/NOTES.md`.
@@ -195,12 +201,12 @@ dedicated-process bridging. They join the M1 DAW runs.
 
 ## Loudness match
 
-- **Measures both** continuously: the mix at Switch's input (after the mastering chain, what you
-  hear on Mix) and the reference from the FIFO, whatever is being listened to.
+- **Measures all of them** continuously: the mix at Switch's input (after the mastering chain, what
+  you hear on Mix) and each slot's reference from its ring, whatever is being listened to.
 - **BS.1770 loudness**, K-weighted, gated as integrated loudness, over a **sliding window of the
   last 30 s of playback** (Agreed 12). Short-term (3 s) would ride the gain with the music; the
   whole song would never adapt when you move to another section.
-- **The gain** goes on the reference only: match = mix LUFS − reference LUFS, limited to −24 …
+- **The gain** goes on the reference only, each slot its own: match = mix LUFS − reference LUFS, limited to −24 …
   +6 dB, smoothed over 2 s so it never pumps. Silence on either side (stopped transport, a gap)
   holds the last gain.
 - **Read-outs:** both loudness figures and the gain applied ("Ref −4.3 dB").
@@ -245,29 +251,30 @@ caught; the manual says so.
 Workbench kit (`common/ui/workbench/`, common/DESIGN.md, *Workbench*); the details are
 `src/ui/DESIGN.md`. Chosen by the user on the mock canvas, Agreed 18 and 19.
 
-- **Switch** (420 × 240 and up, free resize): Listen as two panels side by side, **MIX** and
-  **REFERENCE**, each with its loudness, the one heard lit in the accent; under them the Reference
-  drop-down, Match (a switch, and the difference it applies, shown even while off), Trim; the status
-  line.
+- **Switch** (420 × 240 and up with three slots, free resize; each slot more one panel wider): Listen
+  as panels side by side, **MIX** and **REF 1** … **REF 3** (and on), each with its loudness, a slot with its Tap's name, its lamp and a caret for
+  its menu, the one heard lit in the accent; under each slot its match figure (shown even while Match
+  is off) and its Trim, under Mix the Match switch; the status line (*Settled* 48).
 - **Tap** (320 × 140 and up): the name field, the status lamp, a meter of what is being sent.
 - **Accent:** pale amber, the faint yellow of Iceland spar (`#efd59c` in Dark).
-- Keyboard: Left listens to Mix, Right to Reference, while the editor has focus; Space is left to the
-  host's transport (*Settled* 40). A global hotkey is the host's job (mapping the `listen` parameter).
+- Keyboard: Left and Right step through Mix and the slots holding a Tap, while the editor has focus;
+  Space is left to the host's transport (*Settled* 40, 49). A global hotkey is the host's job (mapping the `listen` parameter).
 
 ## Performance budget
 
-Tap: a FIFO write, ≤ 0.05 % of a core at 48 kHz stereo. Switch: a FIFO read, two K-weighted
-meters, a crossfade, ≤ 0.2 %. Editor: the workbench budget (Halite Settled 117).
+Tap: a FIFO write, ≤ 0.05 % of a core at 48 kHz stereo. Switch: a read and a K-weighted meter per
+filled slot, the mix's meter, a crossfade, ≤ 0.2 % with three slots filled; each slot more about 0.03 %
+(*Settled* 46). Editor: the workbench budget (Halite Settled 117).
 
 ## Measurement and quality gates
 
 | Gate | Pass |
 |---|---|
 | **Identity** | Listen = Mix: Switch's output bit-identical to its input, Match on or off |
-| **Reference fidelity** | Listen = Reference, Match off, Trim 0, test host with Tap and Switch in one cycle: Switch's output bit-identical to Tap's input |
+| **Reference fidelity** | Listen = Reference, Match off, Trim 0, test host with Tap and Switch in one cycle: Switch's output bit-identical to Tap's input, in every slot |
 | **Tap silence** | Tap's output exactly 0, every block, every state |
 | **Handover** | Mismatched block sizes per side (1 … 4096, random), Tap rendering ahead by up to 1 s, seeks and loops, Tap skipped for some cycles, Switch skipped for some cycles: the reference stays sample-aligned with the playhead position, missing samples give silence, nothing stale is played; stopped, stream order with the same bounds |
-| **Clicks** | Listen toggles, Reference changes, Match on/off, Bypass, Placement: no step above −60 dB relative to the programme (Basalt's click method) |
+| **Clicks** | Listen toggles, a slot's Tap changed, a switch between any two slots and one mid-fade, Match on/off, Trim, Bypass, Placement: no step above −60 dB relative to the programme (Basalt's click method) |
 | **Placement** | Switch run before its Tap: Master bus plays nothing and says Tap late; Any track plays the reference bit for bit, its delay back, and the mix delayed by exactly that; latency 0 or the delay, kept in the session |
 | **Loudness** | EBU Tech 3341 cases within ±0.1 LU at 44.1, 48, 96 kHz; matched levels within ±0.5 LU after 30 s on the committed excerpts |
 | **Render safety** | Non-realtime: Switch outputs the mix with Listen = Reference |
@@ -305,6 +312,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **Generation widened (#61), 2026-12-13**
 - **Listen on the arrow keys (#62), 2026-12-14**
 - **Match off by default (#64), 2026-12-14**
+- **Reference slots (#63), 2026-12-15**
 
 ## Plugin metadata
 
@@ -344,5 +352,5 @@ New decisions are appended there.
 3. **Latency compensation** of the reference (it plays early by the chain's latency). Options: a
    manual Offset in ms; a third, optional "Calcite Tap" at the head of the master chain that lets
    Switch measure the chain's delay by correlation. Not in v1 unless the DAW runs show it matters.
-4. **More than A/B, later:** quick-compare of several references in a row, a mono or side-only
-   listen, band solo. Not in v1.
+4. **More than A/B, later:** a mono or side-only listen, band solo. Not in v1. (Quick-compare of
+   several references in a row: the slots, #63.)

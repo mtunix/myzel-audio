@@ -6,6 +6,8 @@
 
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace calcite::tools
 {
@@ -61,6 +63,22 @@ struct Bench
         }
     }
 
+    /** More Taps, so `count` of Switch's slots play, each at a level of its own. */
+    void fillSlots (int count = 3)
+    {
+        static constexpr float gains[] { 0.18f, 0.4f, 0.3f, 0.22f, 0.35f };
+        tap->setTapName ("Master A");
+        for (int k = 1; k < count; ++k)
+        {
+            auto t = std::make_unique<TapProcessor>();
+            t->setTapName ("Master " + juce::String::charToString ((juce::juce_wchar) ('A' + k)));
+            t->prepareToPlay (rate, block);
+            moreTaps.push_back ({ std::move (t), gains[(k - 1) % 5] });
+        }
+        if (sw != nullptr)
+            sw->refreshLink();
+    }
+
     void play (double seconds, bool tapRuns = true)
     {
         juce::AudioBuffer<float> buffer (2, block);
@@ -72,6 +90,11 @@ struct Bench
             {
                 fill (buffer, refGain);
                 tap->processBlock (buffer, midi);
+                for (auto& [more, gain] : moreTaps)
+                {
+                    fill (buffer, gain);
+                    more->processBlock (buffer, midi);
+                }
             }
             if (sw != nullptr)
             {
@@ -116,6 +139,7 @@ struct Bench
     float mixGain = 0.12f, refGain = 0.25f;
     std::unique_ptr<TapProcessor> tap;
     std::unique_ptr<SwitchProcessor> sw;
+    std::vector<std::pair<std::unique_ptr<TapProcessor>, float>> moreTaps;
 
 private:
     struct Playing final : juce::AudioPlayHead

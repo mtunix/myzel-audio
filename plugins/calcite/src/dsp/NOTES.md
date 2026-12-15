@@ -138,24 +138,32 @@ input on the Tap's track audible.
 
 ## Switch
 
-`switching/SwitchEngine`, per block (split at the prepared maximum):
+`switching/SwitchEngine`, per block (split at the prepared maximum). Sixteen reference slots (one per
+Tap the segment holds, PLAN.md *Settled* 42), each with its endpoint, meter, match, Trim and fades;
+the heard one is `Settings::reference` while Listen is on.
 
-1. **Source:** the chosen Tap (by link ID) is read into a scratch pair. A new choice is taken at
-   once while the mix plays; while the reference is audible the old one fades out over 10 ms, then
-   the new one fades in (a gap of at most one block).
-2. **Meters:** the input (the mix after the mastering chain) and the reference, whatever is heard.
-3. **Match:** `mix − reference`, clamped −24 … +6 dB. A reading while the mix plays settled is
-   taken as it is; otherwise a one-pole per block with a 0.5 s time constant (98 % in 2 s), from
-   0 dB for the first one (a reference heard through a silent intro of the mix glides to its match:
-   −67.7 dB on the click measure). Either side without a reading holds the gain. A new Tap resets its meter.
-   The match is tracked whether Match is on or not, and `Readouts::matchDb` publishes it either way:
-   the editor shows the difference while Match is off (PLAN.md, Agreed 19).
-4. **Gain:** Trim (raised-cosine ramp, 20 ms) × match (Match on/off weighted over 20 ms on a raised
-   cosine; the match's drift a straight line across each block) × the source fade.
-5. **Crossfade:** 20 ms, equal power (`cos`/`sin`), its angle on a raised cosine, so no fade has a
-   corner. Settled on the mix the input is left untouched (bit-identical); settled on the reference
-   the output is the reference times the gain, without a mix term (a NaN in the mix cannot leak in),
-   so with Match off and Trim 0 it is Tap's input bit for bit.
+1. **Sources:** each slot's Tap (by link ID) is read into its own scratch pair, every block, whatever
+   is heard; an empty slot reads nothing. A new Tap in a slot is taken at once while that slot is not
+   heard; while it is, the old one fades out over 10 ms, then the new one fades in (a gap of at most one
+   block).
+2. **Meters:** the input (the mix after the mastering chain) and every filled slot's reference.
+3. **Match, per slot:** `mix − reference`, clamped −24 … +6 dB. A reading while the slot is not heard is
+   taken as it is, so a switch lands on a settled match (*Settled* 46); while heard, a one-pole per block
+   with a 0.5 s time constant (98 % in 2 s), from 0 dB for the first one (a reference heard through a
+   silent intro of the mix glides to its match: −67.7 dB on the click measure). Either side without a
+   reading holds the gain. A new Tap resets its slot's meter. The match is tracked whether Match is on or
+   not, and `ReferenceReadouts::matchDb` publishes it either way: the editor shows the difference while
+   Match is off (PLAN.md, Agreed 19).
+4. **Gain, per slot:** its Trim (raised-cosine ramp, 20 ms; snapped while not heard) × its match (Match
+   on/off weighted over 20 ms on a raised cosine, one weight for all; the drift a straight line across each
+   block) × its source fade.
+5. **Crossfade:** 20 ms between any two of Mix and the slots. Each source has a level stepping 0 … 1 and a
+   gain `sin (90° × smooth (level))`; since the raised cosine is symmetric, two levels that add to 1 give
+   the equal-power `cos`/`sin` pair exactly, with no corner. A new choice waits until the running fade
+   lands (`fadeTarget`, at most 20 ms), so every fade starts settled and no level turns round mid-ramp: one
+   that did read −48.7 dB on the click gate (*Settled* 47). Settled on the mix the input is left untouched
+   (bit-identical); settled on a slot the output is its reference times its gain, without a mix term (a
+   NaN in the mix cannot leak in), so with Match off and Trim 0 it is that Tap's input bit for bit.
 6. **Render safety:** `isNonRealtime()` snaps the crossfade to the mix and keeps it there (no fade
    into a render). Bypass fades to the mix like Listen.
 7. **Placement** (PLAN.md, *Placement*): before all of this the input goes through a delay line, fed
@@ -165,9 +173,10 @@ input on the Tap's track audible.
    comes back. Bypass and render keep the delay, so the latency the host compensates is always true.
 
 The clicks, measured (`ClickTests`, Basalt's 3rd-difference crest against the programme RMS,
-48 kHz, low sines so the signal's own crest is −122 dB): Listen −103 … −107 dB, Reference change
-−95.6 dB, Match −106 … −107 dB, Trim −103 … −106 dB, Bypass −103 dB, Placement −95.9 … −101 dB (on
-Mix and on Reference); gate −60 dB. A linear ramp
+48 kHz, low sines so the signal's own crest is −122 dB): Listen −101 … −109 dB, a slot's Tap changed
+−95.4 dB, Match −107 dB, Trim −103 … −106 dB, Bypass −103 … −104 dB, Placement −96.0 … −101 dB (on
+Mix and on Reference); between slots −103.3 … −109.7 dB, one change mid-fade −102.7 dB (`SlotTests`);
+gate −60 dB. A linear ramp
 would read about −53 dB (its corners); the first version, whose gain ramp restarted every block
 with the match drift, read −60.6 dB on Trim.
 
@@ -240,3 +249,13 @@ rewrite was found only in M3, by the threaded test.
   the generation takes 25 bits. The same load, 10 rounds of 40: 400 of 400 runs pass. The test now
   counts torn and misplaced frames apart and prints the first few with their passes;
   `LinkTests` checks the tag's layout (generations 128 apart differ, positions round-trip).
+
+## Reference slots (2026-12-15, #63)
+
+- **Cost** (`CalciteTests "[.perf]"`, 48 kHz stereo, 512-sample blocks, one core, load average 3.9, so
+  upper figures): one Tap 0.05 % on Mix, 0.11 % on Reference; three slots filled 0.11 % and 0.17 %;
+  sixteen 0.46 % and 0.53 %. About 0.03 % a filled slot, nearly all of it the K-weighted meter.
+- **Tests** (`tests/SlotTests.cpp`, `[slots]`): each of three slots plays its Tap bit for bit, and the
+  sixteenth does; on Mix the input passes bit for bit with every slot read and trimmed; a switch between
+  any two slots and one mid-fade stay under −102 dB; after 10 s on Ref 1 every slot's match equals its
+  difference within 0.05 dB, and Ref 2's holds from its first heard block; a Trim acts on its slot only.

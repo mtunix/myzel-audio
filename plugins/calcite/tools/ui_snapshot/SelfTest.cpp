@@ -128,28 +128,45 @@ void checkLayout()
                     first = where + ": " + what;
             };
 
-            for (const auto& r : { l.mix, l.reference, l.tap, l.matchValue, l.trimTitle, l.trim.withTrimmedLeft ((int) wb::ValueField::gap), l.placement })
+            std::vector<juce::Rectangle<int>> parts { l.mix, l.matchTitle, l.trimTitle, l.placement };
+            for (int k = 0; k < editor.shownReferences(); ++k)
+                for (const auto& r : { l.references[k], l.matchValues[k], l.trims[k].withTrimmedLeft ((int) wb::ValueField::gap) })
+                    parts.push_back (r);
+            for (const auto& r : parts)
                 if (! inner.contains (r))
                     fail ("a part leaves the window's margins");
             if (! l.status.contains (l.placement))
                 fail ("Placement leaves the status line");
-            if (l.mix.intersects (l.reference) || l.mix.getBottom() > l.controls.getY() || l.controls.getBottom() > l.status.getY())
-                fail ("parts overlap");
-            if (l.tap.getRight() > (int) l.dividers[0].getX() || l.matchValue.getRight() > (int) l.dividers[1].getX())
-                fail ("a column runs into the next");
-            if (l.mix.getHeight() < 96 || l.mix.getWidth() != l.reference.getWidth())
-                fail ("the panels are unequal or shorter than 96 px");
 
-            // The widest figure the panels may show, with its unit, inside the panel's padding.
+            const juce::Rectangle<int> panels[] { l.mix, l.references[0], l.references[1], l.references[2] };
+            for (int a = 0; a < 4; ++a)
+            {
+                for (int b = a + 1; b < 4; ++b)
+                    if (panels[a].intersects (panels[b]))
+                        fail ("panels overlap");
+                if (panels[a].getBottom() > l.controls.getY() || panels[a].getHeight() < 96 || std::abs (panels[a].getWidth() - l.mix.getWidth()) > 3)
+                    fail ("the panels are unequal, shorter than 96 px or over the controls");
+            }
+            if (l.controls.getBottom() > l.status.getY())
+                fail ("the controls run into the status line");
+
+            // Each slot's figure and Trim stay under its panel; Match's and Trim's titles under Mix.
+            for (int k = 0; k < editor.shownReferences(); ++k)
+                if (l.matchValues[k].getX() < l.references[k].getX() || l.matchValues[k].getRight() > l.references[k].getRight()
+                    || l.trims[k].getRight() > l.references[k].getRight() || ! l.controls.contains (l.trims[k]))
+                    fail ("a slot's column leaves its panel's width");
+            if (l.matchTitle.getRight() > l.mix.getRight() || l.trimTitle.getRight() > l.mix.getRight())
+                fail ("Match's or Trim's title runs under a slot");
+
+            // The widest figures, inside the panel's padding and the slot's column.
             juce::SharedResourcePointer<wb::Fonts> fonts;
-            auto& panel = editor.getMixPanel();
-            const auto figure = wb::textWidth (fonts->mono (panel.numberSize()), wb::withMinus ("-99.9"))
-                              + 5.0f + wb::textWidth (fonts->mono (wb::type::control), "LUFS");
-            if (figure > (float) panel.getWidth() - 24.0f)
+            auto& panel = editor.getReferencePanel (2);
+            const auto figure = wb::textWidth (fonts->mono (panel.numberSize()), wb::withMinus ("-99.9"));
+            if (figure > (float) (panel.getWidth() - 2 * ui::ListenPanel::textInset) - 3.0f)
                 fail ("the loudness figure does not fit its panel");
 
-            const auto matchWidth = wb::textWidth (fonts->mono (wb::type::total), wb::withMinus ("-24.0 dB"));
-            if (matchWidth > (float) l.matchValue.getWidth())
+            const auto matchWidth = wb::textWidth (fonts->mono (editor.matchFontSize()), wb::withMinus ("-24.0 dB"));
+            if (matchWidth > (float) l.matchValues[0].getWidth())
                 fail ("the match figure does not fit");
         }
 
@@ -184,39 +201,59 @@ void checkInteraction()
     Bench bench;
     auto& sw = *bench.sw;
     auto& state = sw.getState();
+    TapProcessor second;
+    sw.refreshLink();
     SwitchEditor editor (sw);
     editor.setVisible (true);
     frames (editor, 2);
 
     {
         GestureCount gestures (*state.getParameter (params::listen));
-        editor.getReferencePanel().triggerClick();
+        editor.getReferencePanel (1).triggerClick();
         pump (20);
-        check (valueOf (state, params::listen) > 0.5f && gestures.begins == 1 && gestures.ends == 1,
-               "a click on Reference listens to it, one host gesture");
+        check (valueOf (state, params::listen) > 0.5f && sw.getSelectedReference() == 1 && gestures.begins == 1 && gestures.ends == 1,
+               "a click on Ref 2 listens to it, one host gesture on Listen");
         frames (editor, 1);
-        check (editor.getReferencePanel().isActive() && ! editor.getMixPanel().isActive(), "the Reference panel is lit");
+        check (editor.getReferencePanel (1).isActive() && ! editor.getReferencePanel (0).isActive() && ! editor.getMixPanel().isActive(),
+               "the Ref 2 panel is lit, alone");
 
-        editor.getReferencePanel().triggerClick();
+        editor.getReferencePanel (1).triggerClick();
         pump (20);
         check (valueOf (state, params::listen) > 0.5f && gestures.begins == 1, "a click on the lit panel changes nothing");
 
+        editor.getReferencePanel (0).triggerClick();
+        pump (20);
+        check (valueOf (state, params::listen) > 0.5f && sw.getSelectedReference() == 0 && gestures.begins == 1,
+               "from one slot to another, Listen stays on");
+
         editor.getMixPanel().triggerClick();
         pump (20);
-        check (valueOf (state, params::listen) < 0.5f, "a click on Mix goes back");
+        check (valueOf (state, params::listen) < 0.5f && sw.getSelectedReference() == 0, "a click on Mix goes back, the slot kept");
     }
 
     const juce::KeyPress left (juce::KeyPress::leftKey), right (juce::KeyPress::rightKey);
-    check (editor.keyPressed (right) && valueOf (state, params::listen) > 0.5f, "Right listens to the reference");
-    check (editor.keyPressed (right) && valueOf (state, params::listen) > 0.5f, "held down, its repeats change nothing");
-    check (editor.keyPressed (left) && valueOf (state, params::listen) < 0.5f, "Left goes back to the mix");
-    check (! editor.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)) && valueOf (state, params::listen) < 0.5f,
+    auto release = [&] { editor.keyStateChanged (false); };
+    const auto heard = [&] { return valueOf (state, params::listen) > 0.5f ? sw.getSelectedReference() + 1 : 0; };
+    check (editor.keyPressed (right) && heard() == 1, "Right steps from Mix to Ref 1");
+    check (editor.keyPressed (right) && heard() == 1, "held down, its repeats change nothing");
+    release();
+    check (editor.keyPressed (right) && heard() == 2, "pressed again, to Ref 2");
+    release();
+    check (editor.keyPressed (right) && heard() == 2, "Ref 3 holds no Tap: Right stays on Ref 2");
+    release();
+    check (editor.keyPressed (left) && heard() == 1, "Left steps back to Ref 1");
+    release();
+    check (editor.keyPressed (left) && heard() == 0, "and to the mix");
+    release();
+    check (editor.keyPressed (left) && heard() == 0, "and no further");
+    release();
+    check (! editor.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)) && heard() == 0,
            "Space is left to the host's transport");
     {
         auto& header = editor.getHeader();
         auto leaveArrows = true;
-        for (auto* b : std::initializer_list<wb::HelpedButton*> { &editor.getMixPanel(), &editor.getReferencePanel(),
-                                                                       &editor.getReferenceButton(), &editor.getMatchSwitch(),
+        for (auto* b : std::initializer_list<wb::HelpedButton*> { &editor.getMixPanel(), &editor.getReferencePanel (0),
+                                                                       editor.getReferencePanel (0).getMenuButton(), &editor.getMatchSwitch(),
                                                                        &editor.getPlacementButton(), &header.getBypass(),
                                                                        &header.getSettings() })
             leaveArrows = leaveArrows && ! b->keyPressed (left) && ! b->keyPressed (right);
@@ -240,15 +277,16 @@ void checkInteraction()
     check (! editor.getMatchSwitch().getToggleState(), "Match set by the host shows on the switch");
     tools::setParam (state, params::match, 1.0f);
 
-    auto& trim = editor.getTrim();
+    auto& trim = editor.getTrim (1);
     trim.openTextEntry();
     trim.commitEntryForTest (wb::withMinus ("-3"));
-    check (std::abs (valueOf (state, params::trim) + 3.0f) < 1.0e-4f, "Trim takes a typed -3");
+    check (std::abs (valueOf (state, params::trims[1]) + 3.0f) < 1.0e-4f && std::abs (valueOf (state, params::trims[0])) < 1.0e-6f,
+           "Ref 2's Trim takes a typed -3, Ref 1's untouched");
     trim.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
     trim.endBurst();
-    check (std::abs (valueOf (state, params::trim) + 2.9f) < 1.0e-4f, "an arrow key steps Trim by 0.1 dB");
+    check (std::abs (valueOf (state, params::trims[1]) + 2.9f) < 1.0e-4f, "an arrow key steps Trim by 0.1 dB");
     trim.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
-    check (std::abs (valueOf (state, params::trim)) < 1.0e-6f, "Delete resets Trim to 0 dB");
+    check (std::abs (valueOf (state, params::trims[1])) < 1.0e-6f, "Delete resets Trim to 0 dB");
 
     editor.getHeader().getBypass().triggerClick();
     pump (20);
@@ -257,14 +295,14 @@ void checkInteraction()
     editor.getHeader().getBypass().triggerClick();
     pump (20);
 
-    check (editor.getMixPanel().isToggleable() && editor.getReferencePanel().isToggleable() && editor.getMatchSwitch().isToggleable(),
+    check (editor.getMixPanel().isToggleable() && editor.getReferencePanel (2).isToggleable() && editor.getMatchSwitch().isToggleable(),
            "the panels and Match's switch report on or off to accessibility");
 
     // Every help sentence shows whole in the status line of the smallest window: the whole line, which
     // Placement gives up while another control's help shows; Placement's own beside it.
     juce::SharedResourcePointer<wb::Fonts> fonts;
     juce::StringArray cut;
-    for (const auto* id : { params::listen, params::match, params::trim, params::bypass, "mix", "reference", "tap", "settings", "placement" })
+    for (const auto* id : { params::listen, params::reference, params::match, params::trims[0], params::bypass, "mix", "slot", "tap", "settings", "placement" })
     {
         const auto room = (float) (SwitchEditor::minWidth - 24) - (juce::String (id) == "placement" ? (float) editor.getPlacementButton().getWidth() + 8.0f : 0.0f);
         const auto h = editor.getController().help (id);
@@ -283,10 +321,10 @@ void checkReference()
         Bench bench (false, true);
         SwitchEditor editor (*bench.sw);
         frames (editor, 2);
-        check (editor.getReferenceButton().shownText() == "No Tap" && editor.getStatusLine().shown().title == "No Tap",
-               "no Tap running: the drop-down and the status say so");
-        check (menuTexts (editor.referenceMenu()) == juce::StringArray ("No Tap is running"), "and the menu offers nothing to choose");
-        check (editor.matchText() == juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94")), "nothing measured: no match figure");
+        check (editor.getReferencePanel (0).shown().note == "No Tap" && editor.getStatusLine().shown().title == "No Tap",
+               "no Tap running: the panel and the status say so");
+        check (menuTexts (editor.referenceMenu (0)) == juce::StringArray ("No Tap is running", "No Tap"), "and the menu offers nothing to choose");
+        check (editor.matchText (0) == juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94")), "nothing measured: no match figure");
     }
 
     Bench bench;
@@ -295,45 +333,57 @@ void checkReference()
     frames (editor, 2);
     check (editor.getStatusLine().shown().title == "No signal" && ! editor.getStatusLine().shown().lit,
            "a Tap that has not run: No signal, the lamp hollow");
-    check (editor.getReferenceButton().shownText() == "Reference", "the only Tap is chosen, by its name");
+    check (editor.getReferencePanel (0).shown().note == "Reference" && editor.getReferencePanel (1).shown().note == "No Tap",
+           "the only Tap fills Ref 1, by its name; Ref 2 says No Tap");
 
     bench.play (4.0);
     frames (editor, 2);
     const auto& shown = editor.getStatusLine().shown();
     check (shown.title == "Linked" && shown.lit && shown.text.contains ("Reference"), "linked once it plays: the lamp lit, the name");
 
-    const auto matchDb = sw.getReadouts().matchDb.load();
-    check (editor.matchShownApplied() && editor.matchText().contains (juce::String (std::abs (matchDb), 1)), "the match figure, applied");
-    check (editor.getMixPanel().shownLoudness().isNotEmpty() && editor.getReferencePanel().shownLoudness().isNotEmpty(),
+    const auto matchDb = sw.getReadouts().references[0].matchDb.load();
+    check (editor.matchShownApplied() && editor.matchText (0).contains (juce::String (std::abs (matchDb), 1)), "the match figure, applied");
+    check (editor.getReferencePanel (0).shown().lit, "Ref 1's lamp lit");
+    check (editor.getMixPanel().shown().loudness.isNotEmpty() && editor.getReferencePanel (0).shown().loudness.isNotEmpty(),
            "both panels show their loudness");
 
     tools::setParam (sw.getState(), params::match, 0.0f);
     bench.play (0.2);
     frames (editor, 1);
-    check (! editor.matchShownApplied() && editor.matchText().contains (juce::String (std::abs (sw.getReadouts().matchDb.load()), 1))
-               && std::abs (sw.getReadouts().matchDb.load()) > 1.0f,
+    check (! editor.matchShownApplied() && editor.matchText (0).contains (juce::String (std::abs (sw.getReadouts().references[0].matchDb.load()), 1))
+               && std::abs (sw.getReadouts().references[0].matchDb.load()) > 1.0f,
            "Match off still shows the difference, as not applied");
     tools::setParam (sw.getState(), params::match, 1.0f);
 
     // A second Tap with the same name: the menu tells them apart; choosing one stores its link ID.
+    // A second Tap with the same name fills Ref 2; the menus tell them apart and say where each is.
     TapProcessor second;
     second.prepareToPlay (Bench::rate, Bench::block);
+    sw.refreshLink();
     editor.refreshTaps();
-    const auto texts = menuTexts (editor.referenceMenu());
-    check (texts == juce::StringArray ("Reference", "Reference (2)"), ("two Taps of one name: " + texts.joinIntoString (", ")).toRawUTF8());
-    check (menuItemTicked (editor.referenceMenu(), 1) == 1 && menuItemTicked (editor.referenceMenu(), 2) == 0, "the chosen one is ticked");
+    check (sw.getReferenceId (1) == second.getLinkId(), "a second Tap fills the empty Ref 2");
+    const auto texts = menuTexts (editor.referenceMenu (0));
+    check (texts == juce::StringArray ("Reference", "Reference (2) (in Ref 2)", "No Tap"), ("two Taps of one name: " + texts.joinIntoString (", ")).toRawUTF8());
+    check (menuItemTicked (editor.referenceMenu (0), 1) == 1 && menuItemTicked (editor.referenceMenu (0), 2) == 0, "Ref 1's Tap is ticked");
 
-    editor.performReferenceItem (2);
-    check (sw.getReferenceId() == second.getLinkId(), "choosing the second stores its link ID");
-    check (menuItemTicked (editor.referenceMenu(), 2) == 1, "and ticks it");
+    editor.performReferenceItem (0, 2);
+    check (sw.getReferenceId (0) == second.getLinkId(), "choosing the second for Ref 1 stores its link ID");
+    check (menuItemTicked (editor.referenceMenu (0), 2) == 1, "and ticks it");
+    check (sw.getReferenceId (1).isEmpty(), "it leaves Ref 2, which stays empty");
 
     second.setTapName ("Album master");
     editor.refreshTaps();
     frames (editor, 1);
-    check (editor.getReferenceButton().shownText() == "Album master", "a renamed Tap shows its new name");
+    check (editor.getReferencePanel (0).shown().note == "Album master", "a renamed Tap shows its new name");
 
-    editor.performReferenceItem (1);
-    check (sw.getReferenceId() == bench.tap->getLinkId(), "and back to the first");
+    editor.performReferenceItem (0, 1);
+    editor.performReferenceItem (1, 2);
+    check (sw.getReferenceId (0) == bench.tap->getLinkId() && sw.getReferenceId (1) == second.getLinkId(), "and back, one Tap a slot");
+    editor.performReferenceItem (1, SwitchEditor::emptyItem);
+    sw.refreshLink();
+    frames (editor, 1);
+    check (sw.getReferenceId (1).isEmpty() && editor.getReferencePanel (1).shown().note == "No Tap", "No Tap empties a slot, and it stays empty");
+    check (menuItemTicked (editor.referenceMenu (1), SwitchEditor::emptyItem) == 1, "the menu ticks No Tap");
 
     // Rendering: the mix is passed whatever Listen says.
     tools::setParam (sw.getState(), params::listen, 1.0f);
@@ -404,6 +454,70 @@ void checkReference()
         check (editor.getStatusLine().shown().title == "Placement" && pb.isVisible(), "hovering Placement explains it, and it stays");
         pb.mouseExit (makeEvent (pb, {}, {}));
     }
+}
+
+//==============================================================================
+void checkSlots()
+{
+    std::printf ("Slots\n");
+    wb::userSettings::setWindowSize ({ 420, 240 }, "switch");
+    Bench bench;
+    auto& sw = *bench.sw;
+    SwitchEditor editor (sw);
+    editor.setVisible (true);
+    frames (editor, 2);
+    const auto panel = editor.getLayout().mix.getWidth();
+    check (editor.shownReferences() == 3 && editor.getWidth() == 420 && ! editor.getReferencePanel (3).isVisible(),
+           "room for three slots in the 420 px window, the fourth hidden");
+
+    std::vector<std::unique_ptr<TapProcessor>> more;
+    for (int i = 0; i < 3; ++i)
+        more.push_back (std::make_unique<TapProcessor>());
+    sw.refreshLink();
+    frames (editor, 1);
+    check (editor.shownReferences() == 4 && sw.getReferenceId (3) == more.back()->getLinkId() && editor.getWidth() == 420 + panel + 8
+               && editor.getLayout().mix.getWidth() == panel && editor.getLayout().references[3].getWidth() >= panel
+               && editor.getReferencePanel (3).isVisible() && editor.getTrim (3).isVisible(),
+           "a fourth Tap widens the window by one panel; the panels keep their width");
+    check (editor.getConstrainer() != nullptr && editor.getConstrainer()->getMinimumWidth() == 420 + panel + 8,
+           "and the smallest window holds the four");
+
+    editor.performSettingsItem (wb::EditorShell::sizeItem + 1);
+    const auto mediumPanel = (560 - 24 - 3 * 8) / 4;
+    check (editor.getWidth() == 560 + mediumPanel + 8 && editor.getHeight() == 320
+               && wb::userSettings::windowSize ("switch") == juce::Rectangle<int> (560, 320)
+               && menuItemTicked (editor.settingsMenu(), wb::EditorShell::sizeItem + 1) == 1,
+           "Window size M: 560 for three slots plus the fourth; the stored size and the tick leave it out");
+
+    sw.setReferenceId (3, {});
+    frames (editor, 1);
+    check (editor.shownReferences() == 3 && editor.getWidth() == 560 && ! editor.getReferencePanel (3).isVisible(),
+           "emptied, the fourth slot goes and the window narrows again");
+
+    for (int i = 0; i < 12; ++i)
+        more.push_back (std::make_unique<TapProcessor>());
+    sw.setReferenceId (3, more[2]->getLinkId());
+    sw.refreshLink();
+    frames (editor, 1);
+    {
+        const auto& l = editor.getLayout();
+        auto equal = true;
+        for (int k = 0; k < SwitchEditor::numReferences; ++k)
+            equal = equal && l.references[k].getWidth() >= mediumPanel && l.references[k].getWidth() <= mediumPanel + 15
+                 && l.trims[k].getRight() <= l.references[k].getRight() && editor.getReferencePanel (k).isVisible();
+        check (editor.shownReferences() == 16 && editor.getWidth() == 560 + 13 * (mediumPanel + 8) && equal,
+               "sixteen Taps, sixteen slots of one width, each with its Trim");
+    }
+
+    // The arrows reach the sixteenth.
+    for (int i = 0; i < 20; ++i)
+    {
+        editor.keyPressed (juce::KeyPress (juce::KeyPress::rightKey));
+        editor.keyStateChanged (false);
+    }
+    check (sw.getSelectedReference() == 15 && valueOf (sw.getState(), params::listen) > 0.5f, "Right steps all the way to Ref 16");
+    tools::setParam (sw.getState(), params::listen, 0.0f);
+    wb::userSettings::setWindowSize ({ 420, 240 }, "switch");
 }
 
 //==============================================================================
@@ -572,7 +686,7 @@ void checkLifetime()
         auto closing = std::unique_ptr<juce::AudioProcessorEditor> (bench.sw->createEditorAndMakeActive());
         closing->addToDesktop (0);
         closing->setVisible (true);
-        auto& trim = dynamic_cast<SwitchEditor&> (*closing).getTrim();
+        auto& trim = dynamic_cast<SwitchEditor&> (*closing).getTrim (0);
         trim.grabKeyboardFocus();
         const auto focused = trim.hasKeyboardFocus (false);
         bench.sw->editorBeingDeleted (closing.get());
@@ -595,6 +709,7 @@ int runUiSelfTest (const myzel::testing::ScratchSession&)
     checkLayout();
     checkInteraction();
     checkReference();
+    checkSlots();
     checkTap();
     checkThemeAndContrast();
     checkLifetime();

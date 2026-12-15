@@ -8,44 +8,80 @@ namespace
     constexpr float panelCorner = 8.0f, panelEdge = 1.5f, panelPadX = 12.0f, panelPadY = 8.0f;
 }
 
-ListenPanel::ListenPanel (const juce::String& name, const juce::String& s)
-    : HelpedButton (name), title (name.toUpperCase()), subtitle (s)
+SlotMenuButton::SlotMenuButton (const juce::String& slotName)
+    : HelpedButton (slotName + " Tap")
+{
+    setTitle (slotName + ": choose its Tap");
+}
+
+void SlotMenuButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
+{
+    const auto& t = wb::theme::current();
+    const auto box = getLocalBounds().toFloat().reduced (0.5f);
+
+    if (highlighted || down)
+    {
+        g.setColour (down ? t.hover : t.raised);
+        g.fillRoundedRectangle (box, wb::draw::buttonCorner);
+        g.setColour (t.zeroLine);
+        g.drawRoundedRectangle (box, wb::draw::buttonCorner, 1.0f);
+    }
+    wb::draw::icon (g, wb::Icon::caretDown, box.withSizeKeepingCentre (10.0f, 10.0f), highlighted ? t.text : t.secondary);
+
+    if (hasKeyboardFocus (false))
+        wb::draw::focusRing (g, box, wb::draw::buttonCorner);
+}
+
+//==============================================================================
+ListenPanel::ListenPanel (const juce::String& name, bool isSlot)
+    : HelpedButton (name), title (name.toUpperCase())
 {
     setTitle ("Listen: " + name);
     setToggleable (true);
+
+    if (isSlot)
+    {
+        menu = std::make_unique<SlotMenuButton> (name);
+        addAndMakeVisible (*menu);
+    }
 }
 
-void ListenPanel::show (bool shouldBeActive, const juce::String& newLoudness)
+void ListenPanel::show (const Content& c)
 {
-    if (shouldBeActive == active && newLoudness == loudness)
+    if (c == content)
         return;
 
-    active = shouldBeActive;
-    loudness = newLoudness;
-    setToggleState (active, juce::dontSendNotification);
+    content = c;
+    setToggleState (content.active, juce::dontSendNotification);
     repaint();
+}
+
+void ListenPanel::resized()
+{
+    if (menu != nullptr)
+        menu->setBounds (getWidth() - 5 - 20, 5, 20, 18);
 }
 
 float ListenPanel::numberSize() const
 {
-    // As tall as the panel allows, as long as the widest figure and its unit still fit across it.
-    const auto room = (float) getWidth() - 2.0f * panelPadX - 2.0f * panelEdge - 5.0f
-                    - wb::textWidth (fonts->mono (wb::type::control), "LUFS");
+    // As tall as the panel allows, as long as the widest figure still fits across it.
+    const auto room = (float) getWidth() - 2.0f * (float) textInset - 2.0f * panelEdge;
     const auto perPixel = wb::textWidth (fonts->mono (100.0f), wb::withMinus ("-99.9")) / 100.0f;
-    return juce::jlimit (26.0f, 48.0f, std::floor (std::min ((float) getHeight() * 0.27f, room / perPixel)));
+    return juce::jlimit (20.0f, 48.0f, std::floor (std::min ((float) getHeight() * 0.27f, room / perPixel)));
 }
 
 void ListenPanel::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
     const auto& t = wb::theme::current();
     const auto box = getLocalBounds().toFloat().reduced (panelEdge * 0.5f);
+    const auto active = content.active;
 
     g.setColour (active ? t.selectedTint : (down ? t.hover : t.raised));
     g.fillRoundedRectangle (box, panelCorner);
     g.setColour (active ? t.accentText : (highlighted ? t.zeroLine : t.line));
     g.drawRoundedRectangle (box, panelCorner, panelEdge);
 
-    auto inner = box.reduced (panelPadX, panelPadY);
+    auto inner = box.reduced ((float) textInset - panelEdge * 0.5f, panelPadY);
 
     auto titleFont = fonts->sansSemiBold (12.0f);
     titleFont.setExtraKerningFactor (0.14f);
@@ -53,73 +89,36 @@ void ListenPanel::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.setColour (active ? t.accentText : t.secondary);
     g.drawText (title, inner.removeFromTop (16.0f), juce::Justification::centredLeft, false);
 
+    auto noteRow = inner.removeFromBottom (14.0f);
+    if (content.lamp)
+    {
+        drawLamp (g, { noteRow.getX() + 3.0f, noteRow.getCentreY() }, 6.0f, content.lit);
+        noteRow.removeFromLeft (11.0f);
+    }
     g.setFont (fonts->sans (wb::type::label));
     g.setColour (t.secondary);
-    g.drawText (wb::fitted (subtitle, g.getCurrentFont(), inner.getWidth()), inner.removeFromBottom (14.0f),
-                juce::Justification::centredLeft, false);
+    g.drawText (wb::fitted (content.note, g.getCurrentFont(), noteRow.getWidth()), noteRow, juce::Justification::centredLeft, false);
 
-    // The figure and its unit share a baseline, centred in what is left.
+    // The figure, with its unit beside it where the panel has the room (the status line names it anyway).
     const auto numberFont = fonts->mono (numberSize());
     const auto unitFont = fonts->mono (wb::type::control);
-    const auto number = loudness.isEmpty() ? juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94")) : loudness;
-    const auto numberWidth = wb::textWidth (numberFont, number) + 1.0f;
+    const auto number = content.loudness.isEmpty() ? juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94")) : content.loudness;
+    const auto numberWidth = wb::textWidth (numberFont, wb::withMinus ("-99.9")) + 1.0f;
     const auto baseline = inner.getCentreY() + numberFont.getAscent() * 0.5f - 1.0f;
 
     g.setFont (numberFont);
-    g.setColour (loudness.isEmpty() ? t.secondary : t.text);
+    g.setColour (content.loudness.isEmpty() ? t.secondary : t.text);
     g.drawSingleLineText (number, juce::roundToInt (inner.getX()), juce::roundToInt (baseline));
 
-    g.setFont (unitFont);
-    g.setColour (t.secondary);
-    g.drawSingleLineText ("LUFS", juce::roundToInt (inner.getX() + numberWidth + 5.0f), juce::roundToInt (baseline));
+    if (numberWidth + 5.0f + wb::textWidth (unitFont, "LUFS") <= inner.getWidth())
+    {
+        g.setFont (unitFont);
+        g.setColour (t.secondary);
+        g.drawSingleLineText ("LUFS", juce::roundToInt (inner.getX() + wb::textWidth (numberFont, number) + 6.0f), juce::roundToInt (baseline));
+    }
 
     if (hasKeyboardFocus (false))
         wb::draw::focusRing (g, box, panelCorner);
-}
-
-//==============================================================================
-ReferenceButton::ReferenceButton()
-    : HelpedButton ("Reference")
-{
-    setTitle ("Reference");
-}
-
-void ReferenceButton::show (const juce::String& newText, bool shouldLight, bool isChosen)
-{
-    if (newText == text && shouldLight == lit && isChosen == chosen)
-        return;
-
-    text = newText;
-    lit = shouldLight;
-    chosen = isChosen;
-    setTitle ("Reference: " + text);
-    repaint();
-}
-
-void ReferenceButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
-{
-    const auto& t = wb::theme::current();
-    const auto box = getLocalBounds().toFloat().reduced (0.5f);
-
-    g.setColour (down ? t.hover : t.raised);
-    g.fillRoundedRectangle (box, wb::draw::buttonCorner);
-    g.setColour (highlighted ? t.zeroLine : t.line);
-    g.drawRoundedRectangle (box, wb::draw::buttonCorner, 1.0f);
-
-    auto inner = box.reduced (8.0f, 0.0f);
-    drawLamp (g, { inner.getX() + 3.0f, box.getCentreY() }, 6.0f, lit);
-    inner.removeFromLeft (13.0f);
-
-    const auto caret = inner.removeFromRight (10.0f);
-    wb::draw::icon (g, wb::Icon::caretDown, caret.withSizeKeepingCentre (10.0f, 10.0f), t.secondary);
-    inner.removeFromRight (4.0f);
-
-    g.setFont (fonts->sans (wb::type::control));
-    g.setColour (chosen ? t.text : t.secondary);
-    g.drawText (wb::fitted (text, g.getCurrentFont(), inner.getWidth()), inner, juce::Justification::centredLeft, false);
-
-    if (hasKeyboardFocus (false))
-        wb::draw::focusRing (g, box, wb::draw::buttonCorner);
 }
 
 //==============================================================================

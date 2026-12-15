@@ -185,3 +185,46 @@ Decided after M3 (2026-12-10, Placement) under decide-and-report; each with the 
     takes the default. The match figure shows either way (17). The snapshot tool's bench turns Match on,
     so its scenes and the committed screenshots show it applied. Alternative: on by default (Agreed 5's
     reading until now).
+
+Chosen by the user on 2026-12-15 for issue #63 (several references in one click), the rest decided while
+building it; each with the alternative left.
+
+42. **Reference slots beside Mix, room for three, up to sixteen** (the user): Mix │ Ref 1 │ Ref 2 │ Ref 3
+    in one row, an A/B/C/D, in the 420 px window, whose panels give up the "LUFS" unit where they are
+    narrow (the status line names it). A Tap in a slot past the third shows that slot and widens the window
+    by one panel and its gap; emptied, the slot goes and the window narrows. Sixteen slots, one per Tap the
+    segment holds. Alternatives: a fixed three, four or five; a smaller cap (8).
+43. **`listen` stays Mix/Reference; a `reference` choice (Ref 1 … 16) names the slot** (the user), so a host
+    key mapped to `listen` still toggles A/B, between Mix and the slot last chosen. `reference` is saved;
+    Listen still is not (Agreed 14). Alternative: one `listen` choice, Mix and Ref 1 … N.
+44. **A Trim per slot, as host parameters; one Match switch** (the user): `trim1` … `trim16` (version hint 2,
+    with `reference`), listed by the host whether the slot is used or not; `trim` and the state's
+    `referenceId` from 0.3.0 become Ref 1's when a session loads. Each slot's match is its own difference to
+    the mix. Alternatives: Trims as session state (a short host list, no automation); one shared Trim.
+45. **Switch fills its slots** (the user): a Tap this Switch has not seen before takes the first empty slot,
+    in the segment's order; after that only a choice in a slot's menu moves it (choosing a Tap another slot
+    holds moves it there, "No Tap" empties a slot and it stays empty). A slot keeps a Tap that is gone, as a
+    session reloading builds its Taps after Switch. Tap and the segment's layout are unchanged, and two
+    Switches may order their slots differently. Supersedes 7 (auto choice of the only Tap) and the drop-down
+    of 21; the menu keeps 21's naming. Alternatives: Tap picks its slot (a slot number in the segment, layout
+    5, every Switch the same order); any unplaced Tap refills an emptied slot (the first build: "No Tap" then
+    did nothing while another Tap waited).
+46. **Every filled slot is read and metered all the time**, and a slot not heard takes its match as it
+    stands, so a switch lands on a settled match instead of gliding (dsp/NOTES.md, Switch). An empty slot
+    reads nothing. About 0.03 % of a core a filled slot: 0.11 % on Mix and 0.17 % on a reference with
+    three, 0.46 % and 0.53 % with sixteen (load average 3.9). The budget, 0.2 %, holds for three; more slots
+    cost their share. Alternative: read only the heard slot (a match that glides in at every switch).
+47. **A new choice waits until the running crossfade lands** (at most 20 ms): a choice made mid-fade turned
+    a level round mid-ramp, a corner at −48.7 dB on the click gate; every fade now starts settled
+    (−102.7 dB). Alternative: a level that turns round on a raised cosine (still a corner in its slope).
+48. **Layout B** (the user, on the mock canvas https://claude.ai/artifact/BGi2T8itYrD6ka4EYmTeKK): under each
+    slot's panel its match figure and its Trim; under Mix the Match switch and the TRIM title. Alternative:
+    layout A, one Match figure and one Trim, the heard slot's.
+49. **Left and Right step** through Mix and the shown slots holding a Tap, one step a press (a held arrow
+    steps once); Right from Mix is Ref 1. Extends 40. Alternatives: a key per slot (1 … 9); stepping through
+    empty slots too.
+50. **The window widens through the kit** (`EditorShell::extraWidth`, `extraWidthChanged`; common/DESIGN.md):
+    the stored size and ⚙'s sizes are the window for three slots, so a size chosen once holds whatever the
+    slot count, and each slot more adds the panel width that size gives. Halite and Galena add nothing
+    (their snapshots pixel-identical). Alternative: Calcite resizing itself and storing the widened size (a
+    window saved with four slots reopening too wide for three).

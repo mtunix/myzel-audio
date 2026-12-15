@@ -35,6 +35,7 @@ struct SwitchScene
     int width = 420, height = 240;
     T theme = T::dark;
     bool withTap = true, tapRuns = true;
+    int slots = 3;   // Taps playing, one a slot
     std::function<void (Bench&)> setup {};
     std::function<void (SwitchEditor&)> after {};
     bool retina = false;
@@ -46,6 +47,8 @@ void render (const SwitchScene& s, const juce::File& dir)
     wb::userSettings::setWindowSize ({ s.width, s.height }, "switch");
 
     Bench bench (s.withTap, true);
+    if (s.withTap && s.slots > 1)
+        bench.fillSlots (s.slots);
     if (s.setup != nullptr)
         s.setup (bench);
     bench.play (s.withTap ? 6.0 : 0.5, s.tapRuns);
@@ -91,6 +94,11 @@ void render (const TapScene& s, const juce::File& dir)
 void renderScenes (const juce::File& dir)
 {
     auto listenReference = [] (Bench& b) { tools::setParam (b.sw->getState(), params::listen, 1.0f); };
+    auto listenRef2 = [] (Bench& b)
+    {
+        tools::setParam (b.sw->getState(), params::reference, 1.0f);
+        tools::setParam (b.sw->getState(), params::listen, 1.0f);
+    };
 
     std::vector<SwitchScene> switches;
     auto add = [&] (SwitchScene s) { switches.push_back (std::move (s)); };
@@ -99,7 +107,7 @@ void renderScenes (const juce::File& dir)
     {
         const juce::String suffix = theme == T::dark ? "-dark" : "-light";
         add ({ .name = "01-switch-mix" + suffix, .theme = theme });
-        add ({ .name = "02-switch-reference" + suffix, .theme = theme, .setup = listenReference, .retina = true });   // @2x: the website's
+        add ({ .name = "02-switch-reference" + suffix, .theme = theme, .setup = listenRef2, .retina = true });   // @2x: the website's
         add ({ .name = "03-switch-no-tap" + suffix, .theme = theme, .withTap = false });
     }
 
@@ -110,7 +118,7 @@ void renderScenes (const juce::File& dir)
            } });
     add ({ .name = "05-switch-no-signal-light", .theme = T::light, .tapRuns = false, .setup = listenReference });
     add ({ .name = "06-switch-bypass-dark", .setup = [] (Bench& b) { tools::setParam (b.sw->getState(), params::bypass, 1.0f); } });
-    add ({ .name = "07-switch-medium-dark", .width = 560, .height = 320, .setup = listenReference });
+    add ({ .name = "07-switch-medium-dark", .width = 560, .height = 320, .setup = listenRef2 });
     add ({ .name = "08-switch-large-light", .width = 700, .height = 400, .theme = T::light });
     add ({ .name = "09-switch-wide-dark", .width = 900, .height = 260, .setup = listenReference });
     add ({ .name = "10-switch-help-hover-dark", .after = [] (SwitchEditor& e)
@@ -120,8 +128,8 @@ void renderScenes (const juce::File& dir)
            } });
     add ({ .name = "11-switch-help-dialog-light", .theme = T::light,
            .after = [] (SwitchEditor& e) { e.performSettingsItem (SwitchEditor::helpItem); } });
-    add ({ .name = "12-switch-trim-entry-dark", .setup = listenReference, .after = [] (SwitchEditor& e) { e.getTrim().openTextEntry(); } });
-    add ({ .name = "13-switch-tap-late-dark", .setup = [&] (Bench& b)
+    add ({ .name = "12-switch-trim-entry-dark", .setup = listenRef2, .after = [] (SwitchEditor& e) { e.getTrim (1).openTextEntry(); } });
+    add ({ .name = "13-switch-tap-late-dark", .slots = 1, .setup = [&] (Bench& b)
            {
                listenReference (b);
                b.playSwitchFirst (1.0);
@@ -131,6 +139,9 @@ void renderScenes (const juce::File& dir)
                listenReference (b);
                b.sw->setAnyTrack (true);
            } });
+
+    add ({ .name = "15-switch-four-slots-dark", .slots = 4, .setup = listenRef2 });
+    add ({ .name = "16-switch-four-slots-medium-light", .width = 560, .height = 320, .theme = T::light, .slots = 4 });
 
     for (const auto& s : switches)
         render (s, dir);

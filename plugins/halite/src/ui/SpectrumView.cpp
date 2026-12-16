@@ -497,8 +497,8 @@ HelpText SpectrumView::helpFor (T target) const
         case T::essHigh:     h = withHint (ui::helpFor (params::detectHigh), "drag the handle sideways"); break;
         case T::harshLow:
         case T::harshHigh:   h = withHint (ui::helpFor (params::harshWidth), "drag an edge to change it"); break;
-        case T::essBand:     h = { "Ess band", "Drag to move it, its width kept; click to show its controls." }; break;
-        case T::harshBand:   h = { "Harsh band", "Drag to move it (Harsh Freq); click to show its controls." }; break;
+        case T::essBand:     h = { "Ess band", "Drag to move it, its width kept; click to show its controls.", "spectrumEss" }; break;
+        case T::harshBand:   h = { "Harsh band", "Drag to move it (Harsh Freq); click to show its controls.", "spectrumHarsh" }; break;
         case T::none:        break;
     }
     return h;

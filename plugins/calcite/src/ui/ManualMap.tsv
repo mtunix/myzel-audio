@@ -1,1 +1,26 @@
 # Control ID	anchor	row	see also (anchors, space-separated); docs/MANUALS.md
+listen	controls	Listen	calcite-switch
+reference	controls	Reference	calcite-switch
+mix	calcite-switch		loudness-match
+slot	calcite-switch		several-taps-several-switches how-the-pair-works
+tap	calcite-switch		several-taps-several-switches
+match	loudness-match		controls
+trim1	controls	Trim 1 … Trim 16	loudness-match
+trim2	controls	Trim 1 … Trim 16	loudness-match
+trim3	controls	Trim 1 … Trim 16	loudness-match
+trim4	controls	Trim 1 … Trim 16	loudness-match
+trim5	controls	Trim 1 … Trim 16	loudness-match
+trim6	controls	Trim 1 … Trim 16	loudness-match
+trim7	controls	Trim 1 … Trim 16	loudness-match
+trim8	controls	Trim 1 … Trim 16	loudness-match
+trim9	controls	Trim 1 … Trim 16	loudness-match
+trim10	controls	Trim 1 … Trim 16	loudness-match
+trim11	controls	Trim 1 … Trim 16	loudness-match
+trim12	controls	Trim 1 … Trim 16	loudness-match
+trim13	controls	Trim 1 … Trim 16	loudness-match
+trim14	controls	Trim 1 … Trim 16	loudness-match
+trim15	controls	Trim 1 … Trim 16	loudness-match
+trim16	controls	Trim 1 … Trim 16	loudness-match
+bypass	controls	Bypass	calcite-switch
+placement	switch-on-another-track		latency status-messages
+settings	calcite-switch

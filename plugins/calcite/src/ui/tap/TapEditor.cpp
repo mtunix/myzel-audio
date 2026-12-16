@@ -21,7 +21,7 @@ namespace
 }
 
 TapEditor::TapEditor (TapProcessor& p)
-    : EditorShell (p, { minWidth, minHeight, maxWidth, maxHeight, minWidth, minHeight, windowSizes, "tap", false }),
+    : EditorShell (p, { minWidth, minHeight, maxWidth, maxHeight, minWidth, minHeight, windowSizes, "tap", false, false, true, "calcite-tap" }),
       processor (p),
       vblank (this, [this] (double t) { animateFrame (t); })
 {
@@ -48,7 +48,7 @@ TapEditor::TapEditor (TapProcessor& p)
         unfocusAllComponents();
     };
 
-    header.getSettings().setHelp ({ "Settings", "Theme and window size." });
+    header.getSettings().setHelp ({ "Settings", "Theme, window size and the manual." });
     header.getSettings().onClick = [this] { showMenu (header.getSettings(), settingsMenu(), [this] (int r) { performSettingsItem (r); }); };
 
     restoreWindowSize();

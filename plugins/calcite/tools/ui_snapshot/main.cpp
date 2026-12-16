@@ -143,6 +143,26 @@ void renderScenes (const juce::File& dir)
     add ({ .name = "15-switch-four-slots-dark", .slots = 4, .setup = listenRef2 });
     add ({ .name = "16-switch-four-slots-medium-light", .width = 560, .height = 320, .theme = T::light, .slots = 4 });
 
+    // The grown help card (F1 on a control under the pointer): Match has a section of its own, Trim a row of the
+    // Controls table; at the minimum (and default) size and at Large; a panel, which leaves no room beside it.
+    for (const auto row : { false, true })
+        for (const auto theme : { T::dark, T::light })
+            for (const auto large : { false, true })
+                add ({ .name = "17-switch-manual-" + juce::String (row ? "row" : "section") + (theme == T::dark ? "-dark" : "-light") + (large ? "-large" : ""),
+                       .width = large ? 700 : 420, .height = large ? 400 : 240, .theme = theme, .setup = listenRef2,
+                       .after = [row] (SwitchEditor& e)
+                       {
+                           juce::Component& c = row ? static_cast<juce::Component&> (e.getTrim (1)) : e.getMatchSwitch();
+                           const auto help = row ? e.getTrim (1).getHelp() : e.getMatchSwitch().getHelp();
+                           c.mouseEnter (makeEvent (c, c.getLocalBounds().toFloat().getCentre(), {}));
+                           e.openManual (&c, help, false);
+                       } });
+    add ({ .name = "18-switch-manual-panel-dark", .setup = listenRef2, .after = [] (SwitchEditor& e)
+           {
+               auto& panel = e.getReferencePanel (1);
+               e.openManual (&panel, panel.getHelp(), false);
+           } });
+
     for (const auto& s : switches)
         render (s, dir);
 

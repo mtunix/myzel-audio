@@ -1,14 +1,32 @@
 #include "common/ui/workbench/EditorShell.h"
 
+#include "common/ui/workbench/ManualLook.h"
 #include "common/ui/workbench/UserSettings.h"
+#include "common/ui/workbench/Widgets.h"
 
 namespace myzel::workbench
 {
 
 EditorShell::EditorShell (juce::AudioProcessor& p, Window w)
     : juce::AudioProcessorEditor (p),
+      manualCard (manualCardLook (theme::current())),
+      manualHelp (*this, manualCard, manualCardWidth),
       window (std::move (w))
 {
+    addChildComponent (manualCard);
+    manualHelp.valueOf = [this] (const juce::Component* source, const ui::ManualHelp::Topic& t)
+    {
+        return helpValueFor (source, { t.title, t.text, t.id });
+    };
+    // A display (a scope, a timeline: tall, and no button) leaves no room beside it in a small window; a button,
+    // however large (Calcite's panels), is never covered.
+    manualHelp.mayCover = [] (const juce::Component& source)
+    {
+        return source.getHeight() > largePart && dynamic_cast<const juce::Button*> (&source) == nullptr;
+    };
+    manualHelp.onOpenChanged = [this] (bool open) { manualCardChanged (open); };
+    manualHelp.setEnabled (window.manualCard);
+
     applyTheme();
     setLookAndFeel (&look);
     setOpaque (true);
@@ -96,6 +114,14 @@ double EditorShell::frameStep (double timeSeconds) noexcept
 {
     const auto dt = frameTime < 0.0 ? (1.0 / 60.0) : juce::jlimit (0.0, 0.1, timeSeconds - frameTime);
     frameTime = timeSeconds;
+
+    if (lingering != nullptr)
+    {
+        lingerLeft = keepsHelp() ? (double) helpLinger() : lingerLeft - dt;
+        if (lingerLeft <= 0.0)
+            endLinger();
+    }
+    manualHelp.refreshValue();
     return dt;
 }
 
@@ -104,6 +130,7 @@ void EditorShell::applyTheme()
 {
     theme::apply (theme::resolve (userSettings::theme()));
     look.refresh();
+    manualCard.setLook (manualCardLook (theme::current()));
     themeApplied();
     repaint();
 }
@@ -178,6 +205,7 @@ void EditorShell::handleAsyncUpdate()
 //==============================================================================
 void EditorShell::showMenu (juce::Component& target, juce::PopupMenu menu, std::function<void (int)> chosen)
 {
+    manualHelp.close();
     menuOpening();
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target),
                         [safe = juce::Component::SafePointer<EditorShell> (this), chosen] (int result)
@@ -207,11 +235,12 @@ juce::PopupMenu EditorShell::settingsMenu() const
                    baseWidthOf (getWidth()) == s.width && getHeight() == s.height);
     }
 
-    if (window.help)
-    {
+    if (window.help || window.manualItem)
         m.addSeparator();
+    if (window.help)
         m.addItem (helpItem, "Help...");
-    }
+    if (window.manualItem)
+        m.addItem (manualItem, juce::String (juce::CharPointer_UTF8 ("Manual \xe2\x86\x97")));
     return m;
 }
 
@@ -225,11 +254,92 @@ void EditorShell::performSettingsItem (int id)
     else if (id >= sizeItem && id < sizeItem + (int) window.sizes.size())
         setWindowSize (window.sizes[(size_t) (id - sizeItem)].width, window.sizes[(size_t) (id - sizeItem)].height);
     else if (id == helpItem && window.help)
+    {
+        manualHelp.close();
         openHelp();
+    }
+    else if (id == manualItem && window.manualItem)
+        openManualOnline (window.manualAnchor);
+}
+
+//==============================================================================
+void EditorShell::showHelp (const juce::Component* source, const HelpText& help, bool fromFocus)
+{
+    // Another control under the pointer: the help that lingered goes first, as it would have at once.
+    if (! fromFocus && lingering != nullptr && lingering.getComponent() != source)
+        endLinger();
+    if (! fromFocus && lingering.getComponent() == source)
+        lingering = nullptr;
+    manualHelp.shown (source, { help.id, help.title, help.text }, fromFocus);
+    helpShown (source, help, fromFocus);
+}
+
+void EditorShell::hideHelp (const juce::Component* source, bool fromFocus)
+{
+    if (! fromFocus && helpLinger() > 0.0f && source != nullptr)
+    {
+        if (lingering != nullptr && lingering.getComponent() != source)
+            endLinger();
+        lingering = const_cast<juce::Component*> (source);
+        lingerLeft = helpLinger();
+        return;
+    }
+    manualHelp.hidden (source, fromFocus);
+    helpHidden (source, fromFocus);
+}
+
+void EditorShell::endLinger()
+{
+    const juce::Component* source = lingering.getComponent();
+    lingering = nullptr;
+    if (source != nullptr)
+    {
+        manualHelp.hidden (source, false);
+        helpHidden (source, false);
+    }
+}
+
+void EditorShell::releaseHelp()
+{
+    if (lingering != nullptr && ! keepsHelp())
+        endLinger();
+}
+
+bool EditorShell::hasManual (const HelpText& help) const
+{
+    return manualHelp.isEnabled() && ui::ManualHelp::linkFor (help.id).has_value();
+}
+
+void EditorShell::openManual (const juce::Component* source, const HelpText& help, bool fromKeyboard)
+{
+    manualHelp.open (source, { help.id, help.title, help.text }, fromKeyboard);
+}
+
+void EditorShell::openManualOnline (const std::string& anchor)
+{
+    if (manualCard.openUrl != nullptr)
+        manualCard.openUrl (juce::String::fromUTF8 (manual::PluginManual::get().url (anchor).c_str()));
+}
+
+juce::String EditorShell::helpValueFor (const juce::Component* source, const HelpText& help) const
+{
+    if (source != nullptr)
+        if (const auto v = helpValue (*source); v.isNotEmpty())
+            return v;
+
+    // A part that is no control of the kit's (a display's line) reports its parameter's help.
+    for (auto* p : processor.getParameters())
+        if (auto* withId = dynamic_cast<juce::AudioProcessorParameterWithID*> (p); withId != nullptr && withId->paramID == help.id)
+            return withMinus (p->getCurrentValueAsText());
+    return {};
 }
 
 bool EditorShell::keyPressed (const juce::KeyPress& key)
 {
+    // F1 and, while the card is open, Escape; the card closes before anything dismiss() closes.
+    if (manualHelp.handleKey (key))
+        return true;
+
     const auto mods = key.getModifiers();
     const auto letter = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) key.getKeyCode());
 

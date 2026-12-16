@@ -146,6 +146,13 @@ void hover (GalenaEditor& e, juce::Component& c, const char* helpId)
     e.showHelp (&c, e.getController().help (helpId), false);
 }
 
+/** F1 on a control under the pointer: the help grown into its manual section (common/DESIGN.md, Workbench). */
+void grow (GalenaEditor& e, juce::Component& c, const char* helpId)
+{
+    hover (e, c, helpId);
+    e.openManual (&c, e.getController().help (helpId), false);
+}
+
 std::vector<Scene> scenes()
 {
     using T = wb::ThemeChoice;
@@ -252,6 +259,29 @@ std::vector<Scene> scenes()
                             setParam (p, params::input, 4.5f);
                             setParam (p, params::ceiling, -3.0f);
                         }));
+
+    // The grown help card: Auto Gain has a section of its own, Ceiling a row of the Controls table.
+    for (const auto row : { false, true })
+        for (const auto theme : { T::dark, T::light })
+            for (const auto minimum : { false, true })
+            {
+                auto grown = scene ("23-manual-" + juce::String (row ? "row" : "section") + (theme == T::dark ? "-dark" : "-light")
+                                        + (minimum ? "-min" : ""),
+                                    theme, [] (GalenaProcessor& p) { setParam (p, params::ceiling, -4.0f); },
+                                    [row] (GalenaEditor& e)
+                                    {
+                                        if (row)
+                                            grow (e, e.getControlBar().getCeiling(), params::ceiling);
+                                        else
+                                            grow (e, e.getControlBar().getAutoGain(), params::autoGain);
+                                    });
+                if (minimum)
+                {
+                    grown.width = GalenaEditor::minWidth;
+                    grown.height = GalenaEditor::minHeight;
+                }
+                s.push_back (grown);
+            }
     return s;
 }
 

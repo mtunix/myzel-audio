@@ -647,6 +647,16 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
   (decisions ≤ 72 frames, vowel frames reduced ≤ 275, `[m1]` tune decisions ≤ 0.56 %); the synthetic bright bound
   holds the flat spectrum at 70 %, where it was measured, and the stop's-burst case sets 70 %, since its marginal
   ess is placed against the hold at 70 %. `docs/screenshots` re-rendered (the knob reads 50 %).
+- **F1 grows the help into its manual section (#74), 2026-12-16: built, awaiting the maintainer's look at the cards.** The kit's manual card (common/DESIGN.md, *Workbench*,
+  *The manual card*; Settled 173, and 174 awaiting review): F1 on the control under the pointer or in focus, a control's right-click item,
+  the status line's Manual › F1 (keycap alone where the sentence needs the room; the summary yields first);
+  `ManualMap.tsv` filled for all 52 help IDs (the spectrum's two bands given IDs). Self-test 311 checks, the kit's
+  `checkManualCard` among them; scenes `34-manual-*` (Shape's section with Split marked, Range's row; Dark, Light;
+  1200 × 720 and 720 × 420). Not yet: a host run (REAPER, Ardour) of F1 through the host's key handling.
+  Review fixes, the same day: the help lingers 0.8 s so the status line's link is reachable by hand (a self-test
+  moves the real pointer from Range over the padding onto the link and clicks it); the card placed from its
+  control on every resize, closed when the control hides, never under its compact height; its value follows the
+  control while open.
 
 ## UI restyle: Navy (M4c, done 2026-11-16)
 

@@ -24,7 +24,8 @@ tools/release.py prepare
 ```
 
 It lists every plugin with the commits since the last `release-*` tag that touch what it ships: the
-plugin minus its docs, tests and tools, and the shared code it links (`common/ui/workbench` for the
+plugin minus its docs, tests and tools, but with its `docs/MANUAL.md` and `src/ui/ManualMap.tsv`, which every
+build embeds for the help card (`docs/MANUALS.md`), and the shared code it links (`common/ui/workbench` for the
 workbench plugins, the rest of `common/ui`, `common/dsp`, `common/manual` and `common/plugin` for all, `common/standalone`
 for those with one). Then it stops and asks for a decision on each changed plugin, given as
 `--bump <id>=patch|minor|major|none`:

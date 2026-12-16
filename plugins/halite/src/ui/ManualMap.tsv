@@ -1,1 +1,53 @@
 # Control ID	anchor	row	see also (anchors, space-separated); docs/MANUALS.md
+threshold	controls	Threshold (Voice)	voice-or-allround learn
+thresholdAbs	controls	Threshold (Allround)	voice-or-allround learn
+range	controls	Range	the-three-shapes
+detectLow	controls	Detect Low	how-halite-hears-an-ess spectrum
+detectHigh	controls	High	how-halite-hears-an-ess spectrum
+focus	controls	Vowel Guard	voice-or-allround how-halite-hears-an-ess
+shape	the-three-shapes		controls latency
+detection	voice-or-allround		how-halite-hears-an-ess
+speedAuto	speed		controls
+release	speed		controls
+lookahead	controls	Look-ahead	latency
+stereo	stereo-and-side-chain		controls
+key	stereo-and-side-chain		controls
+keyHpf	controls	Key HPF	stereo-and-side-chain
+output	controls	Output
+bypass	controls	Bypass	latency
+listen	listen		controls
+harshOn	the-harsh-band		controls
+harshThreshold	controls	Harsh Threshold (Voice)	the-harsh-band voice-or-allround
+harshThresholdAbs	controls	Harsh Threshold (Allround)	the-harsh-band voice-or-allround
+harshRange	controls	Harsh Range	the-harsh-band
+harshFreq	controls	Harsh Freq	the-harsh-band
+harshWidth	controls	Harsh Width	the-harsh-band
+harshSpeedAuto	speed		the-harsh-band
+harshRelease	speed		the-harsh-band
+learn	learn		controls
+bandEss	control-bar		controls
+bandHarsh	the-harsh-band		control-bar
+soloEss	listen		control-bar
+soloHarsh	listen		the-harsh-band
+more	control-bar		stereo-and-side-chain
+preset	presets		header
+presetPrev	presets
+presetNext	presets
+ab	header		presets
+undo	header		mouse-and-keyboard
+redo	header		mouse-and-keyboard
+latency	latency		the-three-shapes
+settings	settings-themes-and-window-size		latency
+view	display-toolbar		timeline cloud
+zoom	display-toolbar		timeline
+freeze	display-toolbar
+meterIn	meters
+meterOut	meters
+meterCut	meters		the-harsh-band
+events	events-sidebar
+totals	events-sidebar
+eventList	events-sidebar		timeline
+learnHistogram	learn		events-sidebar
+learnHistogramDone	learn		events-sidebar
+spectrumEss	spectrum		how-halite-hears-an-ess
+spectrumHarsh	spectrum		the-harsh-band

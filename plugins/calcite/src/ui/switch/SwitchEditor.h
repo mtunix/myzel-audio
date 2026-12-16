@@ -22,8 +22,7 @@ namespace calcite
     under Mix the Match switch; the status line. Free resizing from 420 × 240 with three slots, each more
     slot one panel wider, on the kit's EditorShell (its size under the name "switch", without the extra slots).
 */
-class SwitchEditor final : public ui::wb::EditorShell,
-                           public ui::wb::HelpHost
+class SwitchEditor final : public ui::wb::EditorShell
 {
 public:
     explicit SwitchEditor (SwitchProcessor&);
@@ -81,11 +80,12 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     bool keyStateChanged (bool isKeyDown) override;
 
-    // HelpHost
-    void showHelp (const juce::Component*, const ui::wb::HelpText&, bool fromFocus) override;
-    void hideHelp (const juce::Component*, bool fromFocus) override;
-
 private:
+    void helpShown (const juce::Component*, const ui::wb::HelpText&, bool fromFocus) override;
+    void helpHidden (const juce::Component*, bool fromFocus) override;
+    float helpLinger() const override { return 0.8f; }
+    bool keepsHelp() const override;
+    bool overManualLink (juce::Point<int>) const;
     void openHelp() override;
     bool dismiss() override;
     int extraWidth (int baseWidth) const override;

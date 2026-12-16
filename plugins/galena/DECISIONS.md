@@ -582,3 +582,16 @@ rest taken under the user's delegation:
      removed part, the Ceiling, the Clip meter, Learn, Delta and focus take the lane's amber and its Light split
      (common/DESIGN.md, *Workbench*, *Lane palette*). Every contrast pair Galena draws is one of the kit's.
      Alternative: the cyan kept as Galena's identity (one colour per tool).
+125. **The help card grows into its manual section with F1** (issue #74 of #65, 2026-12-16; the maintainer's
+     brief, extends Settled 84): the small card is the small state; F1 grows it in place into the kit's manual card
+     (common/DESIGN.md, *Workbench*, *The manual card*); F1 again or Full manual ↗ opens the section online; every
+     control's right-click menu offers "<Name> in the manual", ⚙ › Help a Manual ↗ link. `ManualMap.tsv` lists every
+     help ID.
+126. **How Galena's small card leads to the grown one** (issue #74, 2026-12-16; chosen while building it, **awaiting
+     the maintainer's review**): the small card stays mouse-transparent (Settled 84) and gains a last line,
+     **Manual ›** and the F1 keycap, that says what F1 does, not a link; it stands aside while the grown card is
+     open. Mode links its *Controls* row with *The four modes* under See also, since that section's five-column
+     table reads on the card as one line to the full manual. The scope and the meters are displays the card may
+     cover, off the pointer's spot or their top edge, where nothing beside them holds a card with its section.
+     Alternatives: a clickable small card (it would take presses meant for the scope and the knobs under it); Mode
+     linking *The four modes*; the card never covering the scope, compact instead.

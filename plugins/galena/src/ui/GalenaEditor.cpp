@@ -120,12 +120,13 @@ void GalenaEditor::animateFrame (double timeSeconds)
     meters.update (dt, controller->bypassed());
     controlBar.update();
 
+    // The grown card stands in for the small one while it is open.
     const auto pressed = juce::Desktop::getInstance().getMainMouseSource().isDragging() || scope.isDragging();
-    helpCard.tick (dt, pressed || dialog.isOpen());
+    helpCard.tick (dt, pressed || dialog.isOpen() || manualHelp.isOpen());
 }
 
 //==============================================================================
-void GalenaEditor::showHelp (const juce::Component* source, const HelpText& help, bool fromFocus)
+void GalenaEditor::helpShown (const juce::Component* source, const HelpText& help, bool fromFocus)
 {
     if (source == nullptr || dialog.isOpen())
         return;
@@ -141,10 +142,10 @@ void GalenaEditor::showHelp (const juce::Component* source, const HelpText& help
     if (! fromFocus && anchor.getHeight() > 120)
         anchor = juce::Rectangle<int> (0, 0, 1, 16).withPosition (getMouseXYRelative()).translated (0, 4);
 
-    helpCard.follow (source, help, anchor, layout.controlBar.intersects (anchor));
+    helpCard.follow (source, help, anchor, layout.controlBar.intersects (anchor), hasManual (help));
 }
 
-void GalenaEditor::hideHelp (const juce::Component* source, bool fromFocus)
+void GalenaEditor::helpHidden (const juce::Component* source, bool fromFocus)
 {
     if (fromFocus && source == focusSource)
     {
@@ -157,7 +158,7 @@ void GalenaEditor::hideHelp (const juce::Component* source, bool fromFocus)
 
     // Leaving a control under the pointer gives the card back to the one in focus, if any.
     if (! fromFocus && focusSource != nullptr && focusSource != source)
-        showHelp (focusSource, focusHelp, true);
+        helpShown (focusSource, focusHelp, true);
     else
         helpCard.clear();
 }
@@ -203,10 +204,20 @@ void GalenaEditor::openHelp()
                 "Return types a value, right-click offers both. In the scope, drag either dashed line to set the Ceiling, "
                 "double-click one to reset it. Learn listens while you play the loudest part and sets Input to bring its peak "
                 "to 0 dBFS; click it again to stop. Tab moves between controls and the arrow keys change them. Rest the pointer "
-                "on anything for a moment to see what it does; click a meter to reset its hold.";
+                "on anything for a moment to see what it does, and press F1 for its part of the manual; click a meter to reset its hold.";
     o.confirmLabel = "Close";
     o.withCancel = false;
+    o.linkLabel = juce::String (juce::CharPointer_UTF8 ("Manual \xe2\x86\x97"));
+    o.onLink = [this] { openManualOnline(); };
     dialog.open (o);
+}
+
+juce::String GalenaEditor::helpValueFor (const juce::Component* source, const HelpText& help) const
+{
+    // The toolbar's fields show the factor in effect, which is what the card names.
+    if (auto* field = dynamic_cast<const FieldButton*> (source))
+        return field->getValue();
+    return EditorShell::helpValueFor (source, help);
 }
 
 } // namespace galena

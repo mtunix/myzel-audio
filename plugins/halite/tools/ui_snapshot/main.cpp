@@ -278,6 +278,22 @@ std::vector<Scene> scenes()
                                break;
                            }
                    }));
+
+    // The grown help card (F1 on a control under the pointer): Shape has a section of its own, with the current
+    // shape's row marked; Range a row of the Controls table.
+    for (const auto row : { false, true })
+        for (const auto theme : { T::dark, T::light })
+            for (const auto minimum : { false, true })
+                s.push_back (scene ("34-manual-" + juce::String (row ? "row" : "section") + (theme == T::dark ? "-dark" : "-light") + (minimum ? "-min" : ""),
+                                    minimum ? HaliteEditor::minWidth : HaliteEditor::defaultWidth,
+                                    minimum ? HaliteEditor::minHeight : HaliteEditor::defaultHeight, theme, nullptr, [row] (HaliteEditor& e)
+                                    {
+                                        auto& bar = e.getControlBar();
+                                        juce::Component& c = row ? static_cast<juce::Component&> (bar.getRange (ui::Band::ess)) : bar.getShape();
+                                        const auto help = row ? bar.getRange (ui::Band::ess).getHelp() : bar.getShape().getHelp();
+                                        c.mouseEnter (makeEvent (c, c.getLocalBounds().toFloat().getCentre(), {}));
+                                        e.openManual (&c, help, false);
+                                    }));
     return s;
 }
 

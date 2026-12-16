@@ -15,6 +15,9 @@ public:
     wb::HelpText help (const juce::String& id) const override;
     float step (const juce::String& id) const override;
     juce::String modeSummary() const override;
+
+private:
+    wb::HelpText texts (const juce::String& id) const;
 };
 
 } // namespace calcite::ui

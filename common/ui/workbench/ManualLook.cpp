@@ -31,3 +31,39 @@ ui::ManualLook manualLook (const Tokens& t)
 }
 
 } // namespace myzel::workbench
+
+namespace myzel::workbench
+{
+
+ui::ManualCard::Look manualCardLook (const Tokens& t)
+{
+    juce::SharedResourcePointer<Fonts> fonts;
+    ui::ManualCard::Look l;
+    l.section = manualLook (t);
+    l.fill = t.raised;
+    l.edge = t.line;
+    l.title = t.text;
+    l.text = t.secondary;
+    l.dim = t.secondary;
+    l.link = t.accentText;
+    l.hairline = t.line;
+    l.focus = t.focus;
+    l.hover = t.hover;
+    l.keycapFill = t.raised;
+    l.keycapEdge = t.zeroLine;
+    l.keycapText = t.secondary;
+
+    l.titleFont = fonts->sansSemiBold (type::preset);
+    l.tagFont = fonts->mono (type::label);
+    l.textFont = fonts->sans (type::control);
+    l.labelFont = fonts->sansMedium (type::caps).withExtraKerningFactor (0.08f);
+    l.headingFont = fonts->sansSemiBold (type::button);
+    l.linkFont = fonts->sansMedium (type::label);
+    l.keycapFont = fonts->mono (type::axis);
+    l.corner = 8.0f;
+    l.padX = 14;
+    l.padY = 12;
+    return l;
+}
+
+} // namespace myzel::workbench

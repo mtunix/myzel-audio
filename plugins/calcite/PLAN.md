@@ -315,6 +315,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **Listen on the arrow keys (#62), 2026-12-14**
 - **Match off by default (#64), 2026-12-14**
 - **Reference slots (#63), 2026-12-15**
+- **F1 grows Switch's help into its manual section, Tap's ⚙ › Manual ↗ (#74), 2026-12-16: built, awaiting the maintainer's look at the cards.**
 
 ## Plugin metadata
 

@@ -163,8 +163,13 @@ session.
   `HaliteController::modeSummary` in mono: Detection · Shape · Stereo · `look-ahead
   5 ms` (`Live, no look-ahead` in Live; `Split (Spectral needs Normal latency)` when Live runs Split for a
   chosen Spectral; `· side-chain key` with an external key). The help texts are in `Help.cpp`: what the control does to
-  the sound, then which way to turn it or what each choice suits, and how to act on it (PLAN.md 166).
-- **Dialog** (the kit's `Dialog`): save, rename, delete, replace, help.
+  the sound, then which way to turn it or what each choice suits, and how to act on it (PLAN.md 166). A help
+  with a manual entry (`ManualMap.tsv`: every control, the display's parts and both spectrum bands) ends in
+  **Manual ›** and the F1 keycap, the keycap alone where the sentence needs the room; a click grows it into the
+  manual card, as F1 does (common/DESIGN.md, *Workbench*, *The manual card*; DECISIONS.md, Settled 173 and
+  174). The help of a control the pointer left lingers 0.8 s, and stays while the pointer is on the
+  line, so the link can be reached across the control bar's padding; leaving the line clears it.
+- **Dialog** (the kit's `Dialog`): save, rename, delete, replace, help (with **Manual ↗**, the manual's top online).
 
 ## Controls and interaction rules
 
@@ -199,8 +204,11 @@ Both are in the kit's `Widgets` with the rest; their look is written here, where
   Harsh is off, Look-ahead in Live, Spectral's segment in Live. A dimmed solo sits a step quieter, as Spectral's segment
   in Live: off, its rim in `lineSoft` and its "S" in `faint` (`line` and `secondary` under the pointer); lit, it goes
   hollow, rim and "S" in the band's ink.
-- **Shortcuts** (anywhere in the editor): Ctrl / Cmd + Z undo, + Shift (or Ctrl + Y) redo, Escape closes
-  a dialog or the overlay sidebar.
+- **Shortcuts** (anywhere in the editor): Ctrl / Cmd + Z undo, + Shift (or Ctrl + Y) redo, F1 grows the help
+  under the pointer (else in focus) into the manual card, F1 again opens its section online; Escape closes the
+  manual card, then a dialog or the overlay sidebar. A control's right-click menu offers **<Name> in the manual**
+  too. Shape's card shows *The three shapes* with the current shape's row marked; a control without a section of
+  its own (Range, the thresholds, Detect Low and High) its *Controls* row.
 - **Learn:** a click starts an 8 s capture (`LearnControl::start`), again restarts it. When it ends the
   status line says what was set for 3 s and the histogram shows the capture marked *Learned* (or *too few
   esses*) until the next edit or a click on it. The processor opens Learn's undo transaction
@@ -604,7 +612,9 @@ selected event, the Advanced row, the sidebar docked, collapsed and as an overla
 size), Live with Allround, Bypass with Listen, each band soloed (Ess with Harsh off, Harsh on and selected), Harsh inside the
 Ess band (the spectrum's chips side by side), the
 sidebar 3 s after a reset with the pointer on the totals, the dialogs, typed entry and hover help, a knob in keyboard focus (the large Threshold; a small one on the
-compact rails), the host playing from 0:42 (song positions in the list), Learn listening, learned and with too few esses; first, apart from the
+compact rails), the host playing from 0:42 (song positions in the list), Learn listening, learned and with too few esses, the
+grown manual card (`34-manual-*`: Shape's section with Split marked and Range's row, Dark and Light, at the default
+and the minimum size); first, apart from the
 editor, the help card's manual section on the 460 px card (`manual-*`: *The three shapes* with Split marked, Dark with @2x and Light;
 scrolled at 240 px with Spectral marked, under both fades; Wide marked at 240 px, scrolled into view by the
 view itself; the Threshold row; a sample of the whole subset in both themes; common/DESIGN.md, *Manual*,
@@ -651,8 +661,10 @@ its figures against the window's records computed apart, its accessible text, em
 collapsed and overlay); the help
 texts one sentence each, each whole in the status line at the default size (the display's hints included), and every
 focusable control described; the factory presets (the categories, the
-count, one loaded from the menu leaving Listen, Bypass and the latency, one undo step); the status line,
-Learn, Live; the manual's section view (every section of the embedded manual on the 460 px card within 432 px,
+count, one loaded from the menu leaving Listen, Bypass and the latency, one undo step); the status line (its
+Manual › F1 and the card it grows), ⚙ › Help's Manual ↗, Learn, Live; the kit's manual card checks
+(`checkManualCard`: every control mapped, F1 by pointer and focus, closing, the press reaching the knob, the
+right-click item, placement at 720 × 420 and 1200 × 720, contrast); the manual's section view (every section of the embedded manual on the 460 px card within 432 px,
 Split's row found and marked in *The three shapes*, drawn whole, the Threshold row as a definition list after its
 "(Voice)" line, every text and the focus ring at their contrast in Dark and Light).
 
@@ -673,12 +685,12 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 
 | File | Role |
 |---|---|
-| `HaliteEditor` | the editor on the kit's `EditorShell` and `PresetMenus` (statusLine reports): layout, reflow, frame clock, ⚙'s Latency section, the zoom menu, Escape's order, `HelpHost` |
+| `HaliteEditor` | the editor on the kit's `EditorShell` and `PresetMenus` (statusLine reports): layout, reflow, frame clock, ⚙'s Latency section, the zoom menu, Escape's order, the help (`helpShown`, `helpHidden`; the shell is the `HelpHost` and owns the manual card) |
 | `HaliteController` | the kit's `Controller` with Halite's help texts and steps, modes, solos, latency, mode summary, UI state |
 | `Theme` | `brand()` (name, version), the contrast pairs of Halite's own beyond the lane palette's, the dimmed Harsh chip's strength |
 | `UiState.h` | the frozen UI state keys |
 | `Help` | every control's name and sentence |
-| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
+| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*): every help ID `Help.cpp` and the spectrum report |
 | `DisplayToolbar`, `ControlBar` (and `AdvancedRow`) | the parts |
 | `DisplayModel` | the display's one reader of the feed: history mirror, events, ess candidates, cut, meters, spectrum, freeze |
 | `DisplayScales` | the display's mappings and hit-testing, apart from any component (`tests/DisplayTests.cpp`) |

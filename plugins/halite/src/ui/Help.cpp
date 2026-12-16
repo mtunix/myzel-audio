@@ -73,7 +73,7 @@ namespace
 HelpText helpFor (const juce::String& id)
 {
     if (const auto it = texts().find (id); it != texts().end())
-        return it->second;
+        return { it->second.title, it->second.text, id };
 
     return {};
 }

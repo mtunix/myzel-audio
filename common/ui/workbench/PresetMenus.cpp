@@ -1,5 +1,7 @@
 #include "common/ui/workbench/PresetMenus.h"
 
+#include "common/ui/workbench/Widgets.h"
+
 namespace myzel::workbench
 {
 
@@ -10,7 +12,18 @@ PresetMenus::PresetMenus (EditorShell& shell, Header& header, Controller& c, Dia
 {
     header.onPresetMenu = [this, &shell, &header] { shell.showMenu (header.getPresetName(), presetMenu(), [this] (int r) { performPresetItem (r); }); };
     header.onSettingsMenu = [&shell, &header] { shell.showMenu (header.getSettings(), shell.settingsMenu(), [&shell] (int r) { shell.performSettingsItem (r); }); };
-    header.onAbMenu = [this, &shell, &header] { shell.showMenu (header.getAb(), abMenu(), [this] (int r) { performAbItem (r); }); };
+    header.onAbMenu = [this, &shell, &header]
+    {
+        auto m = abMenu();
+        juce::PopupMenu manual;
+        if (addManualItem (manual, header.getAb(), header.getAb().getHelp()))
+        {
+            m.addSeparator();
+            for (juce::PopupMenu::MenuItemIterator it (manual); it.next();)
+                m.addItem (it.getItem());
+        }
+        shell.showMenu (header.getAb(), std::move (m), [this] (int r) { performAbItem (r); });
+    };
     controller.getPresets().onChange = [&header] { header.update(); };
 }
 

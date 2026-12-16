@@ -3,8 +3,10 @@
 
 #include "common/manual/Blocks.h"
 #include "common/testing/UiTestKit.h"
+#include "common/ui/ManualCard.h"
 #include "common/ui/ManualSectionView.h"
 #include "common/ui/workbench/ManualLook.h"
+#include "common/ui/workbench/Theme.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -713,4 +715,80 @@ TEST_CASE ("Manual view: the manuals' symbols have glyphs", "[manualview]")
     const auto mono = cardLooks().front().look.code;
     for (const auto* symbol : { "\xe2\x88\x92", "\xc2\xb7" })
         CHECK (mono.getTypefacePtr()->getNominalGlyphForCodepoint (juce::String (juce::CharPointer_UTF8 (symbol))[0]).has_value());
+}
+
+// The grown card's placement (common/ui/ManualCard.h, cardPlacement): beside the control and off it, at least
+// minHeight tall where any side holds that, inside the window always.
+TEST_CASE ("Manual card: placement beside the control, shrunk to a minimum, inside the window", "[manualplacement]")
+{
+    namespace cp = myzel::ui::cardPlacement;
+    const juce::Rectangle<int> window (0, 0, 760, 420);
+    const auto inside = window.reduced (cp::margin);
+    const auto vertical = cp::Axis::vertical;
+
+    // Room above: above, whole, centred on the control and clamped into the window.
+    auto r = cp::place (window, { 20, 360, 60, 40 }, 460, 200, 120, vertical);
+    CHECK (r == juce::Rectangle<int> (16, 360 - cp::gap - 200, 460, 200));
+
+    // No room above, room below: below, whole.
+    r = cp::place (window, { 300, 20, 60, 30 }, 460, 200, 120, vertical);
+    CHECK (r == juce::Rectangle<int> (100, 58, 460, 200));
+
+    // Neither whole: the roomier side, as tall as it is, when that holds the minimum; never over the control.
+    const juce::Rectangle<int> middle (300, 150, 60, 40);
+    r = cp::place (window, middle, 460, 252, 120, vertical);
+    CHECK (r == juce::Rectangle<int> (100, 190 + cp::gap, 460, 420 - cp::margin - 190 - cp::gap));
+    CHECK_FALSE (r.intersects (middle));
+    CHECK (inside.contains (r));
+
+    // No side holds the minimum (a tall control in a low window): the minimum, moved into the window. Never 0 px.
+    const juce::Rectangle<int> tall (300, 60, 60, 300);
+    r = cp::place (window, tall, 460, 252, 120, vertical);
+    CHECK (r.getHeight() == 120);
+    CHECK (inside.contains (r));
+
+    // A spot off the window still gives a card inside it; the width shrinks to the window less the margins.
+    r = cp::place ({ 0, 0, 300, 400 }, { 900, 900, 1, 20 }, 460, 100, 60, vertical);
+    CHECK (r.getWidth() == 300 - 2 * cp::margin);
+    CHECK (juce::Rectangle<int> (0, 0, 300, 400).reduced (cp::margin).contains (r));
+
+    // The family's axis: right of the control, else left, else as the workbench.
+    r = cp::place (window, { 20, 100, 60, 40 }, 340, 200, 120, cp::Axis::horizontal);
+    CHECK (r.getX() == 20 + 60 + cp::gap);
+    r = cp::place (window, { 680, 100, 60, 40 }, 340, 200, 120, cp::Axis::horizontal);
+    CHECK (r.getRight() == 680 - cp::gap);
+    r = cp::place (window, { 200, 300, 360, 40 }, 340, 200, 120, cp::Axis::horizontal);
+    CHECK (r.getBottom() == 300 - cp::gap);
+
+    CHECK (cp::widthFor (460, 420) == 388);
+    CHECK (cp::maxHeightFor (240) == 144);
+}
+
+TEST_CASE ("Manual card: the sentence, then the section give way in a low window", "[manualplacement]")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    myzel::ui::ManualCard card (myzel::workbench::manualCardLook (myzel::workbench::theme::tokens (myzel::workbench::ThemeName::dark)));
+    const auto link = myzel::ui::ManualHelp::linkFor ("autoGain");
+    REQUIRE (link.has_value());
+    REQUIRE (card.setContent ({ "Auto Gain", "On", "Undoes Input and the Ceiling after the clip.", *link }));
+
+    constexpr int w = 460;
+    const auto compact = card.compactHeight (w), minimum = card.minimumHeight (w);
+    CHECK (compact < minimum);
+
+    CHECK (card.heightFor (w, 600) > minimum);
+    CHECK (card.showsSentence());
+    CHECK (card.heightFor (w, minimum) <= minimum);
+    CHECK_FALSE (card.showsSentence());
+    CHECK (card.showsSection());
+
+    CHECK (card.heightFor (w, minimum - 1) == compact);
+    CHECK_FALSE (card.showsSection());
+    card.setCardBounds ({ 0, 0, w, compact });
+    CHECK (card.getFullManualLink().isVisible());
+    CHECK (card.getFullManualLink().getBottom() <= compact);
+    CHECK_FALSE (card.getSectionView().isVisible());
+
+    card.setTag ("Off");
+    CHECK (card.getContent().tag == "Off");
 }

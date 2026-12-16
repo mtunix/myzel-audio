@@ -23,7 +23,6 @@ class GalenaProcessor;
     A free layout computed from the window's real size, from 760 × 420 with no fixed aspect, on the kit's EditorShell.
 */
 class GalenaEditor final : public myzel::workbench::EditorShell,
-                           public myzel::workbench::HelpHost,
                            private myzel::workbench::Controller::Listener
 {
 public:
@@ -65,11 +64,11 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    // HelpHost
-    void showHelp (const juce::Component*, const myzel::workbench::HelpText&, bool fromFocus) override;
-    void hideHelp (const juce::Component*, bool fromFocus) override;
+    juce::String helpValueFor (const juce::Component*, const myzel::workbench::HelpText&) const override;
 
 private:
+    void helpShown (const juce::Component*, const myzel::workbench::HelpText&, bool fromFocus) override;
+    void helpHidden (const juce::Component*, bool fromFocus) override;
     void uiChanged() override;
     void sessionRestored() override;
     void openHelp() override;

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Tests of tools/release.py check's manual links (docs/MANUALS.md). Run by ctest from the root CMakeLists.txt;
-by hand: python3 tools/release_test.py."""
+"""Tests of tools/release.py check's manual links (docs/MANUALS.md), and of what counts as a change a plugin
+ships. Run by ctest from the root CMakeLists.txt; by hand: python3 tools/release_test.py."""
 
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -129,6 +130,34 @@ class ManualLinks(unittest.TestCase):
         self.assertTrue(r.errors[0].startswith("plugins/badheading/docs/MANUAL.md (badheading), line 1: the heading"))
         self.assertTrue(r.errors[1].startswith("plugins/fixture/src/ui/ManualMap.tsv (fixture), line 1: ceiling"))
         self.assertTrue(r.errors[2].startswith("plugins/nomap/src/ui/ManualMap.tsv is missing"))
+
+
+class Changes(unittest.TestCase):
+    def test_the_manual_and_its_map_count_other_docs_do_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def commit(path, subject):
+                f = root / path
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(subject + "\n", encoding="utf-8")
+                for args in (["add", path], ["commit", "-q", "-m", subject]):
+                    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            for key, value in (("user.name", "Fixture"), ("user.email", "fixture@example.invalid"),
+                               ("commit.gpgsign", "false")):
+                subprocess.run(["git", "config", key, value], cwd=root, check=True)
+            commit("README.md", "Start")
+            subprocess.run(["git", "tag", "release-0.0.1"], cwd=root, check=True)
+            commit("plugins/galena/docs/MANUAL.md", "Galena: Manual")
+            commit("plugins/galena/src/ui/ManualMap.tsv", "Galena: Map")
+            commit("plugins/galena/PLAN.md", "Galena: Plan")
+            commit("plugins/galena/docs/RELEASE_NOTES.md", "Galena: Notes")
+            commit("plugins/halite/docs/MANUAL.md", "Halite: Manual")
+            commit("plugins/galena/src/dsp/Clip.cpp", "Galena: Clip")
+            subjects = release.changes("release-0.0.1", release.Plugin("galena", "Galena", ""), root)
+        self.assertEqual(subjects, ["Galena: Clip", "Galena: Map", "Galena: Manual"])
 
 
 if __name__ == "__main__":

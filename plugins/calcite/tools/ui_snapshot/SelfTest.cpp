@@ -73,11 +73,54 @@ struct GestureCount final : juce::AudioProcessorParameter::Listener
 };
 
 //==============================================================================
+/** The pointer from a Trim onto Placement's slot: the help it left goes at once, and the button comes back. */
+void checkPlacementFreesHelp (SwitchProcessor& sw)
+{
+    std::printf ("Placement and the lingering help\n");
+    wb::userSettings::setWindowSize ({ 420, 240 }, "switch");
+    auto editor = std::make_unique<SwitchEditor> (sw);
+    editor->addToDesktop (0);
+    editor->setVisible (true);
+    double clock = 1.0e7;   // ahead of the vblank clock's times
+    const auto run = [&] (int n)
+    {
+        for (int i = 0; i < n; ++i)
+            editor->animateFrame (clock += 1.0 / 60.0);
+    };
+    const auto moveTo = [&] (juce::Point<int> local)
+    {
+        juce::Desktop::getInstance().getMainMouseSource().setScreenPosition (editor->localPointToGlobal (local).toFloat());
+        pump (80);
+    };
+    pump (100);
+    run (2);
+
+    auto& trim = editor->getTrim (1);
+    moveTo (editor->getLocalArea (&trim, trim.getLocalBounds()).getCentre());
+    run (2);
+    const auto title = trim.getHelp().title;
+    const auto helped = editor->getStatusLine().shown().title == title && ! editor->getPlacementButton().isVisible();
+    moveTo (editor->getLayout().placement.getCentre());
+    run (3);
+    check (helped && editor->getStatusLine().shown().title != title && editor->getPlacementButton().isVisible(),
+           "the pointer on Placement's slot lets a Trim's lingering help go, and the button is back at once");
+    editor.reset();
+    pump (50);
+}
+
+//==============================================================================
 void checkWindows()
 {
     Bench bench;
     myzel::testing::workbench::checkShell<SwitchEditor> (*bench.sw, { "Switch: window, theme and keys (the kit's shell)", "switch", 420, 240, 420, 240 });
     myzel::testing::workbench::checkShell<TapEditor> (*bench.tap, { "Tap: window, theme and keys (the kit's shell)", "tap", 320, 140, 320, 140, false });
+    myzel::testing::workbench::checkManualCard<SwitchEditor> (*bench.sw, { "Switch: the grown help card (F1)", "switch", params::match, params::trims[0],
+                                                                           params::trims[0], params::match, {}, { { 700, 400 }, { 420, 240 } } });
+    myzel::testing::workbench::checkStatusLink<SwitchEditor> (*bench.sw, { "Switch: the status line's Manual link, by hand", "switch", { 420, 240 },
+                                                                           params::trims[0],
+                                                                           [] (SwitchEditor& e) -> juce::Component& { return e.getStatusLine(); },
+                                                                           [] (SwitchEditor& e) { return e.getStatusLine().manualLinkArea(); } });
+    checkPlacementFreesHelp (*bench.sw);
 
     std::printf ("Windows\n");
     wb::userSettings::setWindowSize ({}, "tap");
@@ -299,17 +342,45 @@ void checkInteraction()
            "the panels and Match's switch report on or off to accessibility");
 
     // Every help sentence shows whole in the status line of the smallest window: the whole line, which
-    // Placement gives up while another control's help shows; Placement's own beside it.
+    // Placement gives up while another control's help shows; Placement's own beside it; the manual's keycap after it.
     juce::SharedResourcePointer<wb::Fonts> fonts;
     juce::StringArray cut;
     for (const auto* id : { params::listen, params::reference, params::match, params::trims[0], params::bypass, "mix", "slot", "tap", "settings", "placement" })
     {
-        const auto room = (float) (SwitchEditor::minWidth - 24) - (juce::String (id) == "placement" ? (float) editor.getPlacementButton().getWidth() + 8.0f : 0.0f);
+        const auto room = (float) (SwitchEditor::minWidth - 24) - (juce::String (id) == "placement" ? (float) editor.getPlacementButton().getWidth() + 8.0f : 0.0f)
+                          - ui::LinkStatusLine::manualLinkWidth (false) - 12.0f;
         const auto h = editor.getController().help (id);
         if (wb::textWidth (fonts->sansSemiBold (wb::type::control), h.title) + 7.0f + wb::textWidth (fonts->sans (wb::type::control), h.text) > room)
             cut.add (id);
     }
-    check (cut.isEmpty(), ("every help sentence fits the status line at 420 px" + (cut.isEmpty() ? juce::String() : ": not " + cut.joinIntoString (", "))).toRawUTF8());
+    check (cut.isEmpty(), ("every help sentence fits the status line at 420 px, with the manual's keycap" + (cut.isEmpty() ? juce::String() : ": not " + cut.joinIntoString (", "))).toRawUTF8());
+
+    // The manual link (common/DESIGN.md, Workbench, The manual card).
+    {
+        auto& line = editor.getStatusLine();
+        auto& match = editor.getMatchSwitch();
+        match.mouseEnter (makeEvent (match, match.getLocalBounds().toFloat().getCentre(), {}));
+        frames (editor, 1);
+        const auto linked = line.shown().manual && ! line.manualLinkArea().isEmpty();
+        if (line.onManual != nullptr)
+            line.onManual();
+        const auto grown = editor.getManualHelp().isOpen() && editor.getManualHelp().source() == &match;
+        editor.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+        match.mouseExit (makeEvent (match, match.getLocalBounds().toFloat().getCentre(), {}));
+        frames (editor, 60);
+        check (linked && grown && ! line.shown().manual, "the status line ends a help with Manual › F1, and its click grows the card");
+
+        juce::StringArray urls;
+        editor.getManualCard().openUrl = [&urls] (const juce::String& u) { urls.add (u); };
+        editor.performSettingsItem (wb::EditorShell::helpItem);
+        auto& link = editor.getDialog().getLink();
+        const auto offered = editor.getDialog().isOpen() && link.isVisible();
+        link.triggerClick();
+        pump (30);
+        check (offered && ! editor.getDialog().isOpen() && urls.size() == 1 && urls[0].endsWith ("MANUAL.md"),
+               "⚙ › Help offers Manual ↗, the manual's top online");
+        editor.getManualCard().openUrl = nullptr;
+    }
 }
 
 //==============================================================================
@@ -446,7 +517,7 @@ void checkReference()
     check (! editor.getPlacementButton().isVisible(), "and Placement gives it the whole line");
     m.mouseExit (makeEvent (m, {}, {}));
     bench.play (0.1);
-    frames (editor, 1);
+    frames (editor, 60);    // the help lingers a moment, so the line's Manual link can be reached
     check (editor.getStatusLine().shown().title == "Linked" && editor.getPlacementButton().isVisible(), "leaving it, the link's state and Placement are back");
     {
         auto& pb = editor.getPlacementButton();
@@ -531,6 +602,22 @@ void checkTap()
     frames (editor, 2);
 
     check (editor.getNameField().getText() == "Reference", "the field shows the Tap's name");
+
+    {
+        juce::StringArray urls;
+        editor.getManualCard().openUrl = [&urls] (const juce::String& u) { urls.add (u); };
+        auto& settings = editor.getHeader().getSettings();
+        editor.showHelp (&settings, settings.getHelp(), false);
+        const auto f1 = editor.keyPressed (juce::KeyPress (juce::KeyPress::F1Key));
+        juce::PopupMenu menu;
+        check (! f1 && ! editor.getManualHelp().isOpen() && ! wb::addManualItem (menu, settings, settings.getHelp()),
+               "Tap has no grown card: F1 is the host's, no menu offers the card");
+        editor.hideHelp (&settings, false);
+        const auto offered = myzel::testing::workbench::detail::ticked (editor.settingsMenu(), wb::EditorShell::manualItem) == 0;
+        editor.performSettingsItem (wb::EditorShell::manualItem);
+        check (offered && urls.size() == 1 && urls[0].endsWith ("#calcite-tap"), (juce::String::fromUTF8 ("⚙ › Manual ↗ opens Tap's section online: ") + urls.joinIntoString (", ")).toRawUTF8());
+        editor.getManualCard().openUrl = nullptr;
+    }
     check (editor.lampTitle() == "Waiting", "no Switch: Waiting");
 
     auto& field = editor.getNameField();

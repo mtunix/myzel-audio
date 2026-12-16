@@ -1,5 +1,7 @@
 #include "common/ui/workbench/Widgets.h"
 
+#include "common/ui/ManualCard.h"
+
 #include <map>
 
 namespace myzel::workbench
@@ -24,6 +26,50 @@ void reportHelp (juce::Component& source, const HelpText& help, bool shown, bool
         else
             host->hideHelp (&source, fromFocus);
     }
+}
+
+bool addManualItem (juce::PopupMenu& menu, juce::Component& source, const HelpText& help)
+{
+    auto* host = source.findParentComponentOfClass<HelpHost>();
+    if (host == nullptr || ! host->hasManual (help))
+        return false;
+
+    juce::PopupMenu::Item item (help.title + " in the manual");
+    item.itemID = manualItemId;
+    item.shortcutKeyDescription = "F1";
+    item.action = [safe = juce::Component::SafePointer<juce::Component> (&source), help]
+    {
+        if (safe != nullptr)
+            if (auto* h = safe->findParentComponentOfClass<HelpHost>())
+                h->openManual (safe.getComponent(), help, false);
+    };
+    menu.addItem (std::move (item));
+    return true;
+}
+
+juce::String helpValue (const juce::Component& source)
+{
+    const auto onOff = [] (bool on) { return juce::String (on ? "On" : "Off"); };
+
+    if (auto* v = dynamic_cast<const ValueControl*> (&source))
+        return v->getBinding().text();
+    if (auto* s = dynamic_cast<const Segmented*> (&source))
+        return s->chosenText();
+    if (auto* s = dynamic_cast<const Segmented*> (source.getParentComponent()))
+        return s->chosenText();
+    if (auto* m = dynamic_cast<const MenuButton*> (&source))
+        return m->getText();
+    if (auto* t = dynamic_cast<const ToolButton*> (&source))
+        return t->isLatched() || t->usesCaution() ? onOff (t->isOn()) : juce::String();
+    if (auto* sw = dynamic_cast<const Switch*> (&source))
+        return onOff (sw->getToggleState());
+    if (auto* solo = dynamic_cast<const SoloButton*> (&source))
+        return onOff (solo->isLit());
+
+    // A plugin's own button that toggles (Galena's Auto Gain, Calcite's panels).
+    if (auto* b = dynamic_cast<const juce::Button*> (&source); b != nullptr && b->isToggleable())
+        return onOff (b->getToggleState());
+    return {};
 }
 
 //==============================================================================
@@ -349,6 +395,13 @@ void ValueControl::showMenu()
     menu.addSectionHeader (help.title + "  " + binding.text());
     menu.addItem (1, "Type a value...");
     menu.addItem (2, "Reset to default");
+    juce::PopupMenu manual;
+    if (addManualItem (manual, *this, help))
+    {
+        menu.addSeparator();
+        for (juce::PopupMenu::MenuItemIterator it (manual); it.next();)
+            menu.addItem (it.getItem());
+    }
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                         [safe = juce::Component::SafePointer<ValueControl> (this)] (int result)
@@ -614,6 +667,33 @@ bool HelpedButton::keyStateChanged (bool keyDown)
     return false;
 }
 
+void HelpedButton::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu())
+        showHelpMenu();
+    else
+        juce::Button::mouseDown (e);
+}
+
+void HelpedButton::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu())
+        juce::Button::mouseDrag (e);
+}
+
+void HelpedButton::mouseUp (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu())
+        juce::Button::mouseUp (e);
+}
+
+void HelpedButton::showHelpMenu()
+{
+    juce::PopupMenu menu;
+    if (addManualItem (menu, *this, help))
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
+}
+
 void HelpedButton::timerCallback()
 {
     if (! clickKeyDown())
@@ -708,6 +788,12 @@ void Segmented::setHelp (HelpText h)
     Control::setHelp (h);
     for (auto& s : segments)
         s->setHelp (h);
+}
+
+juce::String Segmented::chosenText() const
+{
+    const auto i = getIndex != nullptr ? getIndex() : -1;
+    return juce::isPositiveAndBelow (i, numSegments()) ? segments[(size_t) i]->getButtonText() : juce::String();
 }
 
 juce::Button& Segmented::segment (int i)
@@ -827,6 +913,19 @@ bool Segmented::keyPressed (const juce::KeyPress& key)
 //==============================================================================
 namespace draw
 {
+    float keycapWidth (const juce::String& key)
+    {
+        juce::SharedResourcePointer<Fonts> fonts;
+        return ui::keycapWidth (fonts->mono (type::axis), key);
+    }
+
+    void keycap (juce::Graphics& g, juce::Rectangle<float> area, const juce::String& key)
+    {
+        juce::SharedResourcePointer<Fonts> fonts;
+        const auto& t = theme::current();
+        ui::drawKeycap (g, area, key, fonts->mono (type::axis), t.raised, t.zeroLine, t.secondary);
+    }
+
     namespace
     {
         struct IconPath

@@ -1,1 +1,25 @@
 # Control ID	anchor	row	see also (anchors, space-separated); docs/MANUALS.md
+input	input-and-learn		controls auto-gain
+learn	input-and-learn		controls
+ceiling	controls	Ceiling	the-ceiling-guarantee auto-gain
+mode	controls	Mode	the-four-modes
+autoGain	auto-gain		controls
+output	controls	Output	auto-gain
+delta	delta		controls
+bypass	controls	Bypass	latency
+scopeWindow	controls	Scope window	scope
+oversampling	oversampling		latency cpu
+osLive	controls	Live	oversampling cpu
+osRender	controls	Render	oversampling
+osFilter	controls	Filter	oversampling latency
+latency	latency		oversampling
+scope	scope		the-ceiling-guarantee delta
+meterClip	meters		scope
+meterOut	meters		the-ceiling-guarantee
+preset	presets		header
+presetPrev	presets
+presetNext	presets
+ab	header		presets
+undo	header		mouse-and-keyboard
+redo	header		mouse-and-keyboard
+settings	settings-themes-and-window-size		mouse-and-keyboard

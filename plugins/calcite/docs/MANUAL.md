@@ -74,7 +74,7 @@ Master bus:  your mix ─ EQ ─ Comp ─ Limiter ─ … ─ [Calcite Switch] �
 - **Silent when bypassed too.** Bypassing Tap stops it sending (Switch says *No signal*) but keeps
   the track silent, so the reference never slips into your mix. To hear the reference track
   through the master bus the ordinary way, remove Tap.
-- ⚙: Theme and Window size.
+- ⚙: Theme, Window size, and **Manual ↗**, which opens this section in your browser.
 
 Tap has no parameters. Its name and its link (which Switch it pairs with) are saved with the
 session.
@@ -84,7 +84,7 @@ session.
 From the top:
 
 - **Header:** **Bypass** (the host's bypass; passes your mix whatever Listen says) and ⚙ (Theme,
-  Window size, Help).
+  Window size, Help; Help's **Manual ↗** opens this manual).
 - **MIX and REF 1, REF 2, REF 3**, the large panels, are the Listen button: click one to hear it. The
   one you hear is lit. Each shows its loudness in LUFS over the last 30 seconds of playback; a dash
   until it has been measured. MIX is what reaches Switch, after your chain; a REF panel is its
@@ -106,7 +106,14 @@ From the top:
   sets it back to 0.
 - **Status line:** the state of the link (*Status messages*), or the help for whatever is under the
   pointer. At its right end, **Placement**: *Master bus* or *Any track +20 ms*, a click to change it
-  (*Switch on another track*).
+  (*Switch on another track*). A help ends in **Manual ›** and an **F1** key (only the key where the line is
+  short): click it, or press F1, and the help grows into a card with that control's part of this manual. The help
+  stays a moment after the pointer leaves its control, so the link can be reached.
+- **The manual card:** **F1** on whatever is under the pointer or in keyboard focus, or *Name* in the manual in a
+  control's right-click menu. It shows the control's value, its section or its row of *Controls*, and *See also*
+  links to related sections; **Full manual ↗**, or F1 again, opens the section here in your browser. Escape, the ×,
+  or a click anywhere else closes it (the click still works); in the smallest window its text scrolls, and beside a
+  panel it shows only the name and the links.
 
 **→** steps from Mix to REF 1, REF 2 and on, **←** back, while Switch's window has keyboard focus
 (click a panel first); empty slots are skipped, and a held key steps once. With a Trim in focus they

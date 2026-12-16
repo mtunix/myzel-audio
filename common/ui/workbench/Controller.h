@@ -60,6 +60,9 @@ public:
     void clearFocusHelp (const juce::Component*);
     HelpText currentHelp() const;
 
+    /** The control whose help currentHelp() is: none for a message. */
+    const juce::Component* currentHelpSource() const;
+
     /** A short message ("Threshold set to −14.2 dB"), shown for a moment in the status line. */
     void flash (const juce::String& title, const juce::String& message);
     bool isFlashing() const noexcept { return flashLeft > 0.0f; }
@@ -83,8 +86,8 @@ public:
 private:
     juce::ListenerList<Listener> listeners;
 
-    const juce::Component* hoverSource = nullptr;
-    const juce::Component* focusSource = nullptr;
+    // Safe: a control can go while it holds the help (a slot removed), and the status line's link opens its card.
+    juce::Component::SafePointer<juce::Component> hoverSource, focusSource;
     HelpText hoverHelp, focusHelp, flashHelp;
     float flashLeft = 0.0f;
 

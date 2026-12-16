@@ -176,6 +176,11 @@ what it does; also what Learn set, or that a preset was saved. On the right, the
 `Split (Spectral needs Normal latency)` when Live runs Split for a chosen Spectral, and
 `· side-chain key` with an external key.
 
+A control's sentence ends in **Manual ›** and an **F1** key (only the key where the line is short): click it, or
+press F1, and the sentence grows into a card with the control's part of this manual (*Mouse and keyboard*). The
+sentence stays a moment after the pointer leaves its control, and as long as the pointer is on the status line, so
+the link can be reached.
+
 ### Settings, themes and window size
 
 **⚙ › Theme:** Dark (the default), Light, or System, which follows your desktop's dark mode where
@@ -242,14 +247,22 @@ the selected band, the sidebar, the Advanced row and both zooms.
 | Mouse wheel, arrow keys | Step (thresholds 0.5 dB); Shift for fine | The same |
 | Double-click | Reset to default | Type a value |
 | Alt-, Ctrl- or Cmd-click, Return or a digit | Type a value | Type a value |
-| Right-click | Type a value… or Reset to default | The same |
+| Right-click | Type a value…, Reset to default, or *Name* in the manual | The same |
 | Delete | Reset to default | Reset to default |
 | Page Up / Down, Home / End | Big step, minimum, maximum | The same |
 
 Typed values take their unit or not: `-18`, `4.5k`, `4500 Hz`, `40 ms`, `auto`, `off` (Key HPF).
 A burst of wheel or arrow steps is one undo step. **Ctrl/Cmd + Z** undoes, **Ctrl/Cmd + Shift + Z**
 (or Ctrl + Y) redoes; Escape closes a dialog or the sidebar overlay. Tab moves through every
-control, header to control bar. **⚙ › Help** sums this up.
+control, header to control bar. **⚙ › Help** sums this up, and its **Manual ↗** opens this manual.
+
+**F1** grows the help of the control under the pointer (or in keyboard focus) into a card beside it: the control's
+name, its value and its sentence, then its section of this manual, or its row of the *Controls* table, with the
+current choice marked (Shape: the shape you use). The links under *See also* show related sections in the same
+card; **Full manual ↗**, or F1 again, opens the section here in your browser. Escape, the ×, or a click anywhere
+else closes the card (the click still works: a drag on a knob turns it); moving the pointer away does not. A
+button's right-click menu offers the card too.
+
 
 ## The three shapes
 

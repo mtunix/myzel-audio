@@ -108,6 +108,13 @@ SwitchEditor::SwitchEditor (SwitchProcessor& p)
     header.getSettings().onClick = [this] { showMenu (header.getSettings(), settingsMenu(), [this] (int r) { performSettingsItem (r); }); };
     placementButton.onClick = [this] { showMenu (placementButton, placementMenu(), [this] (int r) { performPlacementItem (r); }); };
 
+    statusLine.onManual = [this] { openManual (controller.currentHelpSource(), controller.currentHelp(), false); };
+    statusLine.onPointerLeft = [this]
+    {
+        releaseHelp();
+        updateStatus();
+    };
+
     restoreWindowSize();
     refreshTaps();
     animateFrame (0.0);
@@ -212,6 +219,9 @@ void SwitchEditor::paint (juce::Graphics& g)
 //==============================================================================
 void SwitchEditor::animateFrame (double timeSeconds)
 {
+    // Placement's slot holds another control's help only on its Manual link: elsewhere it would keep the button away.
+    if (const auto p = getMouseXYRelative(); layout.placement.contains (p) && ! overManualLink (p))
+        releaseHelp();
     const auto dt = frameStep (timeSeconds);
 
     controller.tick ((float) dt);
@@ -290,6 +300,7 @@ void SwitchEditor::updateStatus()
     {
         c.title = help.title;
         c.text = help.text;
+        c.manual = controller.currentHelpSource() != nullptr && hasManual (help);
         statusLine.show (c);
         return;
     }
@@ -405,7 +416,7 @@ bool SwitchEditor::keyStateChanged (bool isKeyDown)
 }
 
 //==============================================================================
-void SwitchEditor::showHelp (const juce::Component* source, const wb::HelpText& help, bool fromFocus)
+void SwitchEditor::helpShown (const juce::Component* source, const wb::HelpText& help, bool fromFocus)
 {
     if (fromFocus)
         controller.setFocusHelp (source, help);
@@ -415,7 +426,18 @@ void SwitchEditor::showHelp (const juce::Component* source, const wb::HelpText& 
     updateStatus();
 }
 
-void SwitchEditor::hideHelp (const juce::Component* source, bool fromFocus)
+bool SwitchEditor::keepsHelp() const
+{
+    const auto p = getMouseXYRelative();
+    return statusLine.holdsPointer() && (! layout.placement.contains (p) || overManualLink (p));
+}
+
+bool SwitchEditor::overManualLink (juce::Point<int> p) const
+{
+    return statusLine.manualLinkArea().translated ((float) statusLine.getX(), (float) statusLine.getY()).contains (p.toFloat());
+}
+
+void SwitchEditor::helpHidden (const juce::Component* source, bool fromFocus)
 {
     if (fromFocus)
         controller.clearFocusHelp (source);
@@ -531,6 +553,8 @@ void SwitchEditor::openHelp()
                 "the bottom right.";
     o.confirmLabel = "Close";
     o.withCancel = false;
+    o.linkLabel = juce::String (juce::CharPointer_UTF8 ("Manual \xe2\x86\x97"));
+    o.onLink = [this] { openManualOnline(); };
     dialog.open (o);
 }
 

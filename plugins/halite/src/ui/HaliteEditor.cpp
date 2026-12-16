@@ -219,7 +219,7 @@ void HaliteEditor::followLearn()
 }
 
 //==============================================================================
-void HaliteEditor::showHelp (const juce::Component* source, const HelpText& help, bool fromFocus)
+void HaliteEditor::helpShown (const juce::Component* source, const HelpText& help, bool fromFocus)
 {
     if (fromFocus)
         controller->setFocusHelp (source, help);
@@ -229,7 +229,7 @@ void HaliteEditor::showHelp (const juce::Component* source, const HelpText& help
     statusLine.update();
 }
 
-void HaliteEditor::hideHelp (const juce::Component* source, bool fromFocus)
+void HaliteEditor::helpHidden (const juce::Component* source, bool fromFocus)
 {
     if (fromFocus)
         controller->clearFocusHelp (source);
@@ -332,9 +332,11 @@ void HaliteEditor::openHelp()
                 "or a field to type a value; right-click either for both. Tab moves between controls, the arrow keys change "
                 "them and Return types a value. In the display, drag the threshold line or the spectrum's handles; click an ess "
                 "in the events list to find it, and Learn to set Threshold from the next 8 seconds. The status line explains "
-                "whatever is under the pointer or in focus.";
+                "whatever is under the pointer or in focus; F1 opens its part of the manual.";
     o.confirmLabel = "Close";
     o.withCancel = false;
+    o.linkLabel = juce::String (juce::CharPointer_UTF8 ("Manual \xe2\x86\x97"));
+    o.onLink = [this] { openManualOnline(); };
     dialog.open (o);
 }
 

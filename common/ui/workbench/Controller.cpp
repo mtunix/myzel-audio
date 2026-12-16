@@ -7,14 +7,15 @@ namespace myzel::workbench
 
 HelpText Controller::help (const juce::String& id) const
 {
-    if (id == "preset")     return { "Preset", "Click to browse, save or rename presets; a dot means unsaved changes." };
-    if (id == "presetPrev") return { "Previous preset", "Steps to the preset before this one." };
-    if (id == "presetNext") return { "Next preset", "Steps to the next preset." };
-    if (id == "ab")         return { "A/B", "Switch between two settings to compare them; right-click to copy the one you hear to the other." };
-    if (id == "undo")       return { "Undo", "Takes back the last edit (Ctrl/Cmd+Z)." };
-    if (id == "redo")       return { "Redo", "Does the undone edit again (Ctrl/Cmd+Shift+Z)." };
-    if (id == "latency")    return { "Latency", "The delay the plugin adds, which the host makes up for." };
-    if (id == "settings")   return { "Settings", "Theme, window size and help." };
+    const auto make = [&id] (const char* title, const char* text) { return HelpText { title, text, id }; };
+    if (id == "preset")     return make ("Preset", "Click to browse, save or rename presets; a dot means unsaved changes.");
+    if (id == "presetPrev") return make ("Previous preset", "Steps to the preset before this one.");
+    if (id == "presetNext") return make ("Next preset", "Steps to the next preset.");
+    if (id == "ab")         return make ("A/B", "Switch between two settings to compare them; right-click to copy the one you hear to the other.");
+    if (id == "undo")       return make ("Undo", "Takes back the last edit (Ctrl/Cmd+Z).");
+    if (id == "redo")       return make ("Redo", "Does the undone edit again (Ctrl/Cmd+Shift+Z).");
+    if (id == "latency")    return make ("Latency", "The delay the plugin adds, which the host makes up for.");
+    if (id == "settings")   return make ("Settings", "Theme, window size and help.");
     return {};
 }
 
@@ -89,13 +90,13 @@ void Controller::endEdit (const char* id)
 
 void Controller::setHover (const juce::Component* source, const HelpText& help)
 {
-    hoverSource = source;
+    hoverSource = const_cast<juce::Component*> (source);
     hoverHelp = help;
 }
 
 void Controller::clearHover (const juce::Component* source)
 {
-    if (hoverSource == source)
+    if (hoverSource.getComponent() == source)
     {
         hoverSource = nullptr;
         hoverHelp = {};
@@ -104,13 +105,13 @@ void Controller::clearHover (const juce::Component* source)
 
 void Controller::setFocusHelp (const juce::Component* source, const HelpText& help)
 {
-    focusSource = source;
+    focusSource = const_cast<juce::Component*> (source);
     focusHelp = help;
 }
 
 void Controller::clearFocusHelp (const juce::Component* source)
 {
-    if (focusSource == source)
+    if (focusSource.getComponent() == source)
     {
         focusSource = nullptr;
         focusHelp = {};
@@ -126,6 +127,13 @@ HelpText Controller::currentHelp() const
     if (focusSource != nullptr)
         return focusHelp;
     return {};
+}
+
+const juce::Component* Controller::currentHelpSource() const
+{
+    if (flashLeft > 0.0f)
+        return nullptr;
+    return hoverSource != nullptr ? hoverSource.getComponent() : focusSource.getComponent();
 }
 
 void Controller::flash (const juce::String& title, const juce::String& message)

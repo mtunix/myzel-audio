@@ -12,9 +12,9 @@ match figure and Trim under its panel (*Settled* 48).
 |---|---|
 | `common/CalciteUi` | `brand()` for both plugins, the `MiniHeader`, the `KitHost` the kit's controller needs, the lamp, part titles in capitals |
 | `switch/SwitchController` | the kit's `Controller` with Switch's help texts, Trim's step and the status line's right side |
-| `ManualMap.tsv` | each control's (both editors') link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
+| `ManualMap.tsv` | each control's (both editors') link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*): every help ID Switch reports; Tap reports none |
 | `switch/SwitchParts` | `ListenPanel` (Mix's and each slot's, a slot's with its `SlotMenuButton`), `PlacementButton`, `LinkStatusLine` |
-| `switch/SwitchEditor` | the editor on the kit's `EditorShell` (theme, window size under `switch` and the slots' extra width, ⚙, Escape): layout, frame clock, menus, the arrow keys |
+| `switch/SwitchEditor` | the editor on the kit's `EditorShell` (theme, window size under `switch` and the slots' extra width, ⚙, Escape, the manual card): layout, frame clock, menus, the arrow keys, the status line's help (`helpShown`, `helpHidden`) |
 | `tap/TapEditor` | the editor: name field, lamp, send meter |
 | `../../tools/ui_snapshot/` | `CalciteUiSnapshot`: both editors to PNG, and the self-test |
 
@@ -134,7 +134,17 @@ Margins 12 px either side. A taller window gives its space to the meter's bars a
   **Rate mismatch** · **Rendering** mix passed, whatever Listen says · **Unavailable** the system refused
   the shared memory. Right side: "LUFS, last 30 s", left of Placement's button; it yields when the left
   side needs the room. Help takes the whole line: Placement's button steps aside while another control's
-  help shows, and stays for its own, which is short enough to fit beside it.
+  help shows, and stays for its own, which is short enough to fit beside it. A help with a manual entry ends in
+  **Manual ›** and the F1 keycap, or the keycap alone where the sentence needs the room (every help fits beside the
+  keycap at 420 px); a click grows it into the kit's manual card, as F1 does (common/DESIGN.md, *Workbench*, *The
+  manual card*; Settled 52 and 53). The help of a control the pointer left lingers 0.8 s, and stays while
+  the pointer is on the line, except in Placement's slot (but on the link): there it goes at once and the button
+  comes back.
+- **The manual card** (Switch): F1 on a control, or its right-click menu's **<Name> in the manual**, grows its help
+  into the card, 460 px or the window less 32 px wide, at most 60 % of the window tall (144 px at 420 × 240, where
+  the section scrolls). Match shows *Loudness match*, a Trim or Listen its *Controls* row, the panels *Calcite
+  Switch*, Placement *Switch on another track*. A panel is a button and is never covered: its card is compact (the
+  name, its state, See also where it fits, Full manual ↗) in the room under it, at 420 × 240 and 700 × 400 alike.
 - **Placement** (`PlacementButton`, PLAN.md *Placement*, Agreed 22): a small drop-down at the status line's
   right end that always says where Switch is set to sit, "Master bus" in `secondary` or "Any track +20 ms"
   in `text` (the exception, and it costs latency), a caret, the drop-down's box. Its menu, under "Where
@@ -181,9 +191,11 @@ The kit's (common/DESIGN.md, *Controls and interaction rules*), and:
   `listen` parameter.
 - **Undo:** there is none to offer (no presets, a handful of controls): `KitHost` gives the kit's
   controller an empty undo history and preset list, and no undo keys are bound.
-- **⚙:** Theme (Dark, Light, System), Window size, and on Switch Help (the kit's dialog; Tap's window is
-  too small for one). The kit's gear, six teeth since 2026-12-10: the earlier rays round a ring read as
-  a sun, a theme switch. Help's text ends with a sentence pointing at Placement.
+- **⚙:** Theme (Dark, Light, System), Window size, and on Switch Help (the kit's dialog, with **Manual ↗**: the
+  manual's top online; Tap's window is too small for one). Tap has no manual card either (no room): its ⚙ ends in
+  **Manual ↗**, which opens *Calcite Tap* online, and F1 is left to the host. The kit's gear, six teeth since
+  2026-12-10: the earlier rays round a ring read as a sun, a theme switch. Help's text ends with a sentence pointing
+  at Placement.
 
 ## Settings (the user's, never the session's)
 
@@ -215,7 +227,8 @@ machine (Release): a full repaint warm 0.56 ms (1×) / 0.78 ms (2×) for Switch 
 timeline with Switch before its Tap, as two plain tracks; `fillSlots` three Taps, "Master A" … "Master C",
 or four), and renders 19 Switch and 5 Tap scenes: Mix and Ref 2 in both themes, No Tap, Match off, No
 signal, Bypass, the three window sizes and a wide one, help under the pointer, the help dialog, typed
-entry, Tap late, Any track, four slots at S and M; Tap linked, waiting, renamed, larger. `--selftest`
+entry, Tap late, Any track, four slots at S and M, the grown manual card (`17-switch-manual-*`: Match's section and
+Trim's row, Dark and Light, at 420 × 240 and 700 × 400; `18-switch-manual-panel-dark`, a panel's); Tap linked, waiting, renamed, larger. `--selftest`
 (120 checks):
 
 - **Windows:** default and minimum sizes, free aspect, S/M/L, sizes kept per editor and never in the session.
@@ -224,7 +237,10 @@ entry, Tap late, Any track, four slots at S and M; Tap linked, waiting, renamed,
 - **Interaction:** panels and the arrow keys set Listen and the slot (one gesture each, a held arrow once,
   stepping over an empty slot, Switch's buttons leaving the arrows to it, Space left to the host), Match's
   switch off in a new Switch, both ways and from the host, a slot's Trim typed, stepped and reset alone,
-  Bypass, the toggles accessibility reads, every help sentence fits the status line at 420 px.
+  Bypass, the toggles accessibility reads, every help sentence fits the status line at 420 px beside the manual's
+  keycap; the status line's Manual › growing the card, ⚙ › Help's Manual ↗.
+- **The manual card:** the kit's `checkManualCard` on Switch (every control mapped, F1 by pointer and focus,
+  closing, the press reaching Trim, the right-click item, placement at 700 × 400 and 420 × 240, contrast).
 - **Reference and status:** No Tap, No signal, Linked, the match figure applied and not, two Taps of one
   name in two slots, moving one, an emptied slot staying empty, renaming, Rendering, help taking the status line and giving it back; Placement
   named and ticked, inside the status line at every size, chosen both ways (the latency, the button, the
@@ -235,7 +251,8 @@ entry, Tap late, Any track, four slots at S and M; Tap linked, waiting, renamed,
   and the stored size leaving it out, the window narrowing when it is emptied, sixteen of one width,
   the arrows reaching Ref 16.
 - **Tap:** the name field (Return, empty, Escape, a restored name left alone, a typed name kept when the
-  window closes), Waiting and Linked, the meter's peak and RMS at −6 dBFS and the peak's fall.
+  window closes), Waiting and Linked, the meter's peak and RMS at −6 dBFS and the peak's fall; no manual card
+  (F1 the host's, no menu item), ⚙ › Manual ↗ opening *Calcite Tap*.
 - **Theme and contrast:** a theme from either menu; one chosen by the other plugin (written to the
   settings file only) reaching an open window within a second; the lane palette's contrast pairs in both themes.
 - **Lifetime:** both editors opened and closed again and again between blocks; Switch closed on the desktop with

@@ -416,6 +416,7 @@ void checkAttachments (HaliteProcessor& p, HaliteEditor& editor)
                    && c.getProcessor().getState().getParameter (params::focus)->getName (64) == "Vowel Guard",
                "the focus parameter reads Vowel Guard: its label, accessible name, status line and host name, with the help by ear");
         guard.mouseExit (makeEvent (guard, guard.getLocalBounds().toFloat().getCentre(), {}));
+        frames (editor, 60);    // the help lingers a moment after the pointer leaves
     }
     click (bar.getDetection().segment (0));
     frames (editor, 1);
@@ -1872,6 +1873,7 @@ void checkSidebar (HaliteProcessor& p, HaliteEditor& editor)
     frames (editor, 1);
     check (editor.getStatusLine().shownHelp().title == "Events", "the status line explains the list under the pointer");
     list.mouseExit (makeEvent (list, list.getLocalBounds().toFloat().getCentre(), {}));
+    frames (editor, 60);
 
     // The live histogram: the last minute's esses as Learn counts them.
     now();
@@ -1979,7 +1981,36 @@ void checkStatusAndModes (HaliteProcessor& p, HaliteEditor& editor)
            "the control under the pointer: its name and one sentence");
     range.mouseExit (makeEvent (range, range.getLocalBounds().toFloat().getCentre(), {}));
     frames (editor, 1);
-    check (editor.getStatusLine().shownHelp().title.isEmpty(), "and it clears when the pointer leaves");
+    const auto lingers = editor.getStatusLine().shownHelp().title == "Range";
+    frames (editor, 60);
+    check (lingers && editor.getStatusLine().shownHelp().title.isEmpty(),
+           "it lingers a moment when the pointer leaves, so the Manual link can be reached, then clears");
+
+    // The manual link (common/DESIGN.md, Workbench, The manual card): words and keycap, the keycap alone where the
+    // sentence needs the room, and the click grows the help into its card.
+    {
+        auto& line = editor.getStatusLine();
+        range.mouseEnter (makeEvent (range, range.getLocalBounds().toFloat().getCentre(), {}));
+        frames (editor, 1);
+        const auto linked = line.showsManualLink() && ! line.manualLinkArea().isEmpty() && line.manualLinkHasWords() && line.helpFits();
+        line.openManual();
+        const auto grown = editor.getManualHelp().isOpen() && editor.getManualHelp().source() == &range;
+        editor.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+        range.mouseExit (makeEvent (range, range.getLocalBounds().toFloat().getCentre(), {}));
+        frames (editor, 60);
+        check (linked && grown && ! line.showsManualLink(), "the status line ends a help with Manual › F1, and its click grows the card");
+
+        juce::StringArray urls;
+        editor.getManualCard().openUrl = [&urls] (const juce::String& u) { urls.add (u); };
+        editor.performSettingsItem (HaliteEditor::helpItem);
+        auto& link = editor.getDialog().getLink();
+        const auto offered = editor.getDialog().isOpen() && link.isVisible();
+        link.triggerClick();
+        pump (30);
+        check (offered && ! editor.getDialog().isOpen() && urls.size() == 1 && urls[0].endsWith ("MANUAL.md"),
+               "⚙ › Help offers Manual ↗, the manual's top online");
+        editor.getManualCard().openUrl = nullptr;
+    }
 
     click (bar.getLearn());
     frames (editor, 1);
@@ -2063,6 +2094,14 @@ int runUiSelfTest (const ScratchSession& scratch)
     p.prepareToPlay (48000.0, 512);
 
     workbench::checkShell<HaliteEditor> (p, { "Window, theme and keys (the kit's shell)", {}, 1200, 720, 720, 420, true, params::range });
+    workbench::checkManualCard<HaliteEditor> (p, { "The grown help card (F1)", {}, params::shape, params::range, params::threshold, "freeze",
+                                                   { "meterIn", "meterOut", "meterCut", "totals", "eventList", "learnHistogram", "learnHistogramDone",
+                                                     "spectrumEss", "spectrumHarsh" },
+                                                   { { HaliteEditor::minWidth, HaliteEditor::minHeight }, { HaliteEditor::defaultWidth, HaliteEditor::defaultHeight } } });
+    workbench::checkStatusLink<HaliteEditor> (p, { "The status line's Manual link, by hand", {},
+                                                   { HaliteEditor::defaultWidth, HaliteEditor::defaultHeight }, params::range,
+                                                   [] (HaliteEditor& e) -> juce::Component& { return e.getStatusLine(); },
+                                                   [] (HaliteEditor& e) { return e.getStatusLine().manualLinkArea(); } });
 
     auto editor = std::make_unique<HaliteEditor> (p);
     editor->setVisible (true);

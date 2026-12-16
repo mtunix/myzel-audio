@@ -152,3 +152,10 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
   mid-fade at −102.7 … −109.7 dB, the match ready at a switch, a Trim per slot); the pairing, state and
   parameter tests and the UI self-test (120 checks, a *Slots* section) follow; the bench fills three Taps,
   two scenes four.
+- **F1 grows Switch's help into its manual section, Tap's ⚙ › Manual ↗ (#74), 2026-12-16: built, awaiting the maintainer's look at the cards.** Switch takes the kit's manual card (Settled 52, and 53 awaiting review), its status
+  line Manual › F1 (keycap alone where the sentence needs the room, every help fitting beside it at 420 px); at
+  420 × 240 the card is 144 px and scrolls. Tap: no card, ⚙ › Manual ↗ to
+  *Calcite Tap*. `ManualMap.tsv` filled for every help ID Switch reports (Trim 1 … 16 to one row). Self-test 148
+  checks; scenes `17-switch-manual-*` and `18-switch-manual-panel-dark`. Not yet: a host run of F1. Review fixes,
+  the same day: the panels are never covered (their card compact beside them); the help lingers 0.8 s so the link
+  is reachable by hand, except in Placement's slot away from the link; the card closes when its slot goes.

@@ -1,5 +1,8 @@
 #include "ui/HelpCard.h"
 
+#include "common/ui/workbench/StatusLine.h"
+#include "common/ui/workbench/Widgets.h"
+
 namespace galena::ui
 {
 
@@ -15,8 +18,15 @@ HelpCard::HelpCard()
     setVisible (false);
 }
 
-void HelpCard::follow (const juce::Component* source, const myzel::workbench::HelpText& h, juce::Rectangle<int> area, bool above)
+void HelpCard::follow (const juce::Component* source, const myzel::workbench::HelpText& h, juce::Rectangle<int> area, bool above, bool manual)
 {
+    if (manual != manualHint)
+    {
+        manualHint = manual;
+        if (isVisible() && source == current)
+            place();
+    }
+
     if (source == current && h.title == text.title && h.text == text.text)
     {
         // The same help: a pointer moving over a large part (the scope) carries the card with it once it shows.
@@ -105,8 +115,11 @@ void HelpCard::place()
     const auto bounds = parent->getLocalBounds().reduced (margin);
     const auto width = (float) std::min (maxWidth, bounds.getWidth());
     layout = layoutFor (width - 2.0f * pad);
-    const auto w = (int) std::ceil (std::min (width, layout.getWidth() + 2.0f * pad + 1.0f));
-    const auto h = (int) std::ceil (layout.getHeight() + 2.0f * pad);
+    const auto hint = manualHint ? textWidth (fonts->sans (type::label), myzel::workbench::StatusLine::manualLabel) + 5.0f
+                                       + myzel::workbench::draw::keycapWidth ("F1")
+                                 : 0.0f;
+    const auto w = (int) std::ceil (std::min (width, std::max (layout.getWidth(), hint) + 2.0f * pad + 1.0f));
+    const auto h = (int) std::ceil (layout.getHeight() + 2.0f * pad) + (manualHint ? hintHeight : 0);
 
     auto y = placeAbove ? anchor.getY() - margin - h : anchor.getBottom() + margin;
     if (y + h > bounds.getBottom())
@@ -130,7 +143,21 @@ void HelpCard::paint (juce::Graphics& g)
     g.setColour (t.line);
     g.drawRoundedRectangle (area, radius, 1.0f);
 
-    layout.draw (g, area.reduced (pad - 0.5f));
+    auto inner = area.reduced (pad - 0.5f);
+    if (manualHint)
+    {
+        // Not a link (the card takes no mouse): it says what F1 does here; the right-click menu says it too.
+        auto hint = inner.removeFromBottom ((float) hintHeight - 2.0f);
+        const auto font = fonts->sans (type::label);
+        const auto& label = myzel::workbench::StatusLine::manualLabel;
+        g.setColour (t.secondary);
+        g.setFont (font);
+        const auto w = textWidth (font, label) + 1.0f;
+        g.drawText (label, hint.removeFromLeft (w), juce::Justification::centredLeft, false);
+        hint.removeFromLeft (5.0f);
+        myzel::workbench::draw::keycap (g, hint.withWidth (myzel::workbench::draw::keycapWidth ("F1")), "F1");
+    }
+    layout.draw (g, inner);
 }
 
 } // namespace galena::ui

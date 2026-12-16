@@ -323,6 +323,7 @@ milestone by workflow (implement → independent reviews → fix → gate) when 
 
 Where each step stands, one line each; the full entries, with every measured number, are in HISTORY.md (*Milestones*).
 
+- **F1 grows the help card into its manual section (#74), 2026-12-16: built, awaiting the maintainer's look at the cards.**
 - **Released in Myzel Audio 0.3.0, 2026-12-14**
 - **CI on Windows and macOS (#54), 2026-12-11.**
 - **Final stages against the safety clip (#52), 2026-12-11**

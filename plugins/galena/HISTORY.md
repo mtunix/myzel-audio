@@ -6,6 +6,14 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
 
 ## Milestones
 
+- **F1 grows the help card into its manual section (#74), 2026-12-16: built, awaiting the maintainer's look at the cards.** The help card ends in Manual › F1 where the map has the
+  control; F1 grows it into the kit's manual card, which it stands aside for (Settled 125, and 126 awaiting review); right-click items; ⚙ ›
+  Help's Manual ↗. `ManualMap.tsv` filled for all 24 help IDs (Mode to its *Controls* row, *The four modes* under
+  See also). Self-test 189 checks; scenes `23-manual-*` (Auto Gain's section, Ceiling's row; Dark, Light; 920 × 560
+  and 760 × 420). Not yet: a host run of F1. Review fixes, the same day: the card placed from its control on every
+  resize and closed when it hides; the scope's card keeps its section and the scope's top edge; the value
+  follows while open; placement and the card's levels unit-tested (`[manualplacement]`).
+
 - **Released in Myzel Audio 0.3.0, 2026-12-14** (tag `release-0.3.0`, 1ab4749): Galena 0.1.0, its
   first release, in the installers for Linux, Windows and macOS. The tag's run failed twice before
   it passed, both in the Linux build container (ubuntu:22.04) and neither in the plugins: it had no

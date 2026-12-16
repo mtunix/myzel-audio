@@ -389,6 +389,56 @@ void checkHelpCard (GalenaEditor& editor)
     bool self = true, children = true;
     card.getInterceptsMouseClicks (self, children);
     check (! self && ! children && ! card.isAccessible(), "the card never takes the mouse, and assistive tech reads the controls' own descriptions");
+
+    // F1 grows it (common/DESIGN.md, Workbench, The manual card): the small card says so, and stands aside meanwhile.
+    editor.showHelp (&knob, c.help (params::ceiling), false);
+    frames (editor, 40);
+    const auto hinted = card.isShowing() && card.showsManualHint();
+    const auto small = card.getHeight();
+    editor.keyPressed (juce::KeyPress (juce::KeyPress::F1Key));
+    frames (editor, 2);
+    check (hinted && small > 0 && editor.getManualHelp().isOpen() && ! card.isShowing(),
+           "a control with a section: the small card ends in Manual › F1, and F1 grows it in its place");
+    editor.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    editor.hideHelp (&knob, false);
+    frames (editor, 2);
+
+    // The scope, a display: its card keeps clear of its top edge from the keyboard and of the pointer's spot, and
+    // keeps its section; at the minimum size it may cover the scope's body.
+    {
+        auto& scope = editor.getScope();
+        auto& manual = editor.getManualHelp();
+        const auto size = editor.getBounds();
+        juce::StringArray wrong;
+        for (const auto& s : { juce::Rectangle<int> (GalenaEditor::minWidth, GalenaEditor::minHeight), size.withZeroOrigin() })
+        {
+            editor.setWindowSize (s.getWidth(), s.getHeight());
+            frames (editor, 2);
+            const auto h = c.help ("scope");
+            manual.open (&scope, { h.id, h.title, h.text }, true);
+            const auto r = editor.getManualCard().getBounds();
+            const auto area = inParent (scope, editor);
+            const auto w = std::min (myzel::workbench::manualCardWidth, s.getWidth() - 32);
+            if (! manual.isOpen() || r.intersects (area.withHeight (24)) || ! editor.getManualCard().showsSection()
+                || r.getHeight() < editor.getManualCard().minimumHeight (w))
+                wrong.add (juce::String (s.getWidth()) + " x " + juce::String (s.getHeight()));
+            manual.close();
+        }
+        editor.setWindowSize (size.getWidth(), size.getHeight());
+        frames (editor, 2);
+        check (wrong.isEmpty(), str ("the scope's card keeps its section and the scope's top edge clear", wrong.joinIntoString (", ")));
+    }
+
+    juce::StringArray urls;
+    editor.getManualCard().openUrl = [&urls] (const juce::String& u) { urls.add (u); };
+    editor.performSettingsItem (myzel::workbench::EditorShell::helpItem);
+    auto& link = editor.getDialog().getLink();
+    const auto offered = editor.getDialog().isOpen() && link.isVisible();
+    link.triggerClick();
+    pump (30);
+    check (offered && ! editor.getDialog().isOpen() && urls.size() == 1 && urls[0].endsWith ("MANUAL.md"),
+           str ("⚙ › Help offers Manual ↗, the manual's top online", urls.joinIntoString (", ")));
+    editor.getManualCard().openUrl = nullptr;
 }
 
 void checkToolbar (GalenaProcessor& p, GalenaEditor& editor)
@@ -1200,6 +1250,9 @@ int runUiSelfTest (const ScratchSession&)
 
     workbench::checkShell<GalenaEditor> (p, { "Window, theme and keys (the kit's shell)", {}, GalenaEditor::defaultWidth, GalenaEditor::defaultHeight,
                                               GalenaEditor::minWidth, GalenaEditor::minHeight, true, params::output });
+    workbench::checkManualCard<GalenaEditor> (p, { "The grown help card (F1)", {}, params::autoGain, params::ceiling, params::output, params::delta,
+                                                   { "scope", "meterClip", "meterOut", "oversampling", "latency" },
+                                                   { { GalenaEditor::minWidth, GalenaEditor::minHeight }, { GalenaEditor::defaultWidth, GalenaEditor::defaultHeight } } });
 
     // On the desktop: assistive tech's handlers exist only for a component in a window.
     auto editor = std::make_unique<GalenaEditor> (p);

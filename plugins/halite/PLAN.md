@@ -623,6 +623,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **M5 review, findings resolved (2026-11-15).**
 - **M4c, the Navy restyle (2026-11-16).**
 - **Vowel Guard 50 % (issue #35, 2026-12-07): the M3 gates re-read at the new default.**
+- **F1 grows the help into its manual section (#74), 2026-12-16: built, awaiting the maintainer's look at the cards.**
 
 ## Measurement and quality gates
 

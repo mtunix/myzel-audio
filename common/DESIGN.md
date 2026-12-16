@@ -304,8 +304,9 @@ widgets or the studio view.
 
 `EditorShell` is what every workbench editor is besides its parts (#59; Halite, Galena, Calcite's Tap and
 Switch). The editor gives it a `Window` (limits, the size with none stored, ⚙'s sizes, an editor name where one
-brand has two, whether ⚙ offers Help) and calls `restoreWindowSize()` last in its constructor and `closing()`
-first in its destructor (the focus leaves while every part that reports help still exists). The shell keeps:
+brand has two, whether ⚙ offers Help, whether F1 grows the help into the manual card, and ⚙'s Manual ↗ with its
+anchor) and calls `restoreWindowSize()` last in its constructor and `closing()` first in its destructor (the focus
+leaves while every part that reports help still exists). The shell keeps:
 
 - **the look and the theme**: the `WorkbenchLook` as a base member, so it outlives every part; the user's theme
   applied before the parts are built, every open editor of the plugin restyled on a change, System following the
@@ -315,10 +316,16 @@ first in its destructor (the focus leaves while every part that reports help sti
   slots) returns the width it adds from `extraWidth (baseWidth)` and calls `extraWidthChanged()` when that
   changes: the limits take it in, the window keeps its base width, and the stored size and ⚙'s sizes are
   base sizes (0 for every other editor, so nothing changes for them);
-- **⚙**: Theme, Window size (ticked at the window's size), Help; ids `themeItem` 200, `sizeItem` 300,
-  `helpItem` 400; sections above Theme from `addSettingsSections` (Halite's Latency);
-- **the keys**: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y run `history()`'s `undo()` and `redo()` (the
-  controller's, never its undo manager directly; none leaves the keys to the host), Escape runs `dismiss()`;
+- **⚙**: Theme, Window size (ticked at the window's size), Help, and Manual ↗ where the editor has no card
+  (Calcite Tap: the manual online at `Window::manualAnchor`); ids `themeItem` 200, `sizeItem` 300, `helpItem` 400,
+  `manualItem` 401; sections above Theme from `addSettingsSections` (Halite's Latency);
+- **the help** (`HelpHost`): every control's hover and focus reach the shell's `showHelp` / `hideHelp`, which
+  follow them for the manual card and hand them on to the editor's `helpShown` / `helpHidden` (Halite's status
+  line, Galena's help card, Switch's line); `hasManual (help)` and `openManual (source, help, fromKeyboard)` are
+  what a status line or a menu item calls; *The manual card* below;
+- **the keys**: F1 (the card), Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y run `history()`'s `undo()` and `redo()` (the
+  controller's, never its undo manager directly; none leaves the keys to the host), Escape closes the card, else
+  runs `dismiss()`;
 - **menus** (`showMenu`: async, the choice dropped once the editor is gone, `menuOpening` first) and **the
   session**: `followSession (state)` with the processor's state tree itself (a redirect reaches only that
   object's listeners), then `sessionRestored()` on the message thread, also for a restore off it;
@@ -486,9 +493,16 @@ mono; meters 8; knob values 13 / 11 mono (11.5 / 10 on compact knobs); totals 17
   `onSettingsMenu`, `onLatencyMenu`, `onAbMenu`).
 - **Status line** (`StatusLine`; Halite's 28 px, 26 compact): on the left the name (SemiBold, `text`) and one
   sentence (`secondary`) of the control under the pointer, else the one in keyboard focus, else a short
-  message for 3 s; on the right the controller's `modeSummary` in mono, which yields to the help when space is short.
+  message for 3 s; on the right the controller's `modeSummary` in mono, at most half the line, which yields to the
+  help when space is short (down to 30 %, cut with an ellipsis). A help whose control has a manual entry ends in **Manual ›** (Medium 11, `accentText`, underlined under the
+  pointer, the pointing hand) and the F1 keycap (`draw::keycap`: mono 9.5 in `secondary` on `raised`, a `zeroLine`
+  edge, 15 px tall); where the sentence needs the room, the keycap alone. A click on either grows the help into the
+  card. The help of the control the pointer left lingers (*The manual card*), and stays while the pointer is on the
+  line (`holdsPointer`), so the link can be reached and F1 still grows it; leaving the line clears it. A flashed message has no link.
 - **Dialog** (`Dialog`): a card over a dim, 360 px wide (less in a narrow window), as tall as its message
   needs (never taller than the window less 32 px); Return confirms, Escape or a click beside it cancels.
+  `Options::linkLabel` and `onLink` add a link left of the buttons (Medium 11.5 in `accentText`, underlined under
+  the pointer), which closes the dialog first: ⚙ › Help's **Manual ↗**, the manual's top online.
 - **Settings** (`UserSettings`, the user's, never the session's): in the family's settings file,
   `userApplicationDataDirectory/Myzel Audio/<name>/<name>.settings` (`brand().name`;
   `viewPreference::getSettingsFile`, which the snapshot tool's scratch session redirects), keys `theme`
@@ -524,9 +538,56 @@ Calcite's windows (420 and 320 px wide) are too small for the kit's `Header` and
 a header of their own and give the kit's `Controller` an empty preset host (Calcite's `src/ui/DESIGN.md`).
 
 The kit has no tooltips: its controls carry their help as an accessible description and report hover and
-focus to the editor's `HelpHost`, which Halite shows in the status line. Galena has no status line: its editor
-shows a help card of its own from `HelpHost::showHelp` / `hideHelp` (`HelpCard`; its `src/ui/DESIGN.md`, Settled
-84). The family's `Tip` is for `PluginEditor` and its look.
+focus to the editor's `HelpHost` (the shell), which Halite shows in the status line. Galena has no status line: its
+editor shows a help card of its own from the shell's `helpShown` / `helpHidden` (`HelpCard`; its `src/ui/DESIGN.md`,
+Settled 84), and F1 grows it into the manual card. The family's `Tip` is for `PluginEditor` and its look.
+
+### The manual card
+
+F1 grows the help of the control under the pointer, else of the one in keyboard focus, into a card with its manual
+section (#65, #74): `ui::ManualCard` in `workbench::manualCardLook (tokens)`, 460 px wide (`manualCardWidth`), placed
+and opened by `ui::ManualHelp` (*Manual*, *The card*, for what is kit-neutral). The shell owns both and wires them:
+
+- **What opens it:** F1 (the shell's `keyPressed`, and a key listener on the window around the editor for a key
+  with nothing in focus); a control's right-click menu, **<Name> in the manual** with F1 beside it
+  (`addManualItem`: knobs and fields under Type a value and Reset, every `HelpedButton` on its own, A/B's under its
+  copy); a status line's **Manual ›**. A control whose help has no ID, or an ID the map lacks, has none of them.
+- **The tag** is what the control holds (`helpValue`): a knob's or field's read-out, the chosen segment, a menu
+  button's text, On or Off for a switch, a latched or any toggleable button; for a part that is no kit control (a
+  scope, a meter), its parameter's text if the help's ID is one. `helpValueFor` lets an editor say more (Galena's
+  toolbar fields: the factor in effect). It follows the control while the card is open (the frame clock,
+  `ManualHelp::refreshValue`), and so does a section's marked row.
+- **Where:** above the control, else below, placed from the control's bounds again on every resize; shrunk and
+  scrolling where a side holds a line and a half of section, compact (name, value, footer) where a side holds only
+  that, never over the control. One exception, opt-in for the workbench (`ManualHelp::mayCover`): a display, taller
+  than 120 px (`largePart`) and no button (a scope, a timeline), whose sides hold no card with its section, may be
+  covered, off the pointer's spot or, from the keyboard, its top 24 px. A button, however large (Calcite Switch's
+  panels), never is: at 420 × 240 its card is compact, beside it. The card closes when its control goes or hides.
+- **The help lingers:** an editor with a status line link (`helpLinger`, Halite's and Switch's 0.8 s) keeps the
+  help of a control the pointer left for a moment, and while the pointer is on the line (`keepsHelp`), so the link
+  can be reached across the padding under the control; another control's help, or the pointer leaving the line
+  (`HelpHost::releaseHelp`), ends it. Galena's small card does without (0: it goes at once).
+- **Closing:** Escape (the card first, then what `dismiss()` closes), the ×, a press anywhere else in the editor
+  (which still reaches its control: a drag turns the knob), a menu opening, ⚙ › Help. The pointer leaving does not
+  close it. From the keyboard the card takes the focus (Tab reaches its links, the arrows scroll the section) and
+  gives it back on closing.
+- **The look** (`manualCardLook`): `raised` fill, 1 px `line` edge, corner 8, padding 14 × 12; title SemiBold 12.5
+  (`type::preset`) in `text`, the tag mono 10.5 in `secondary`, the sentence Inter 11 in `secondary`; a `line`
+  hairline; "FROM THE MANUAL" Medium 10 capitals in `secondary`, then the section's heading SemiBold 11.5 in `text`;
+  the section in `manualLook`; "SEE ALSO" and its links (Medium 10.5, `accentText`), **Full manual ↗** with the F1
+  keycap at the right; the × in `secondary`, `hover` under the pointer. The title (12.5) stays above the heading
+  (11.5) and the section's subsection headings (10.5). Every pair is in `contrastPairs()`, which the self-tests check
+  in Dark and Light.
+- **Tests:** `testing/WorkbenchSelfTest.h`, `checkManualCard`: every kit control's help has an ID, a map entry and
+  a card; F1 by pointer and by focus; leaving keeps it; F1 again and Full manual ↗ open the URL (recorded through
+  `openUrl`, no browser); See also swaps; Escape, the × and a press close it, the press dragging the knob; the tag
+  following the value; the card following its control through a resize and closing when it hides; the
+  right-click item, and a right-click presses no button; every shown control's card inside the window, off the
+  control, at least compact, at the minimum and default sizes; the title over the heading; contrast; the theme.
+  `checkStatusLink`: the real pointer (warped under xvfb) from a control over the bare padding onto the status
+  line, the help held there, a click on its link growing the card, the help gone off the line. Each editor's own
+  checks cover its status line or small card and ⚙ › Help's link. `[manualplacement]` (Galena's suite) tests
+  `cardPlacement::place` and the card's levels.
 
 ## Manual
 
@@ -575,14 +636,15 @@ for it, the map's format and what is checked: [`docs/MANUALS.md`](../docs/MANUAL
   opens the manual it shipped with and a local or CI build the `dev` branch. Only `<Project>Manual`'s
   generated source changes with it.
 - **The map** (`ManualMap.tsv`, beside the help texts): control ID, anchor, row, *See also*, one control per
-  line (`docs/MANUALS.md`). Each starts empty; the editors' F1 wiring fills it. `tools/release.py check`
+  line (`docs/MANUALS.md`). The workbench editors' list every ID their help reports (`HelpText::id`, stamped by
+  each plugin's `helpFor` and the kit's `Controller::help`); the family's are #75's. `tools/release.py check`
   (`check_manual_links`) verifies every entry against the manual, and so do the plugin's `[manual]` tests;
   it also fails on a heading character outside the set `slug` gets exactly right.
 
 ### The section view
 
 `ui/ManualSectionView` draws one manual section, or one table row, as the body of the grown help card (#65,
-#73); the card's frame, header, *See also* and F1 are the editors' (#74, #75). It takes markdown (a `Section`'s
+#73); the card around it is `ui/ManualCard` (*The card*), F1 and the look the kits' (#74, #75). It takes markdown (a `Section`'s
 body), a `TableRow`, or blocks; the look; the name of a row to mark; a maximum height; and `onOpenFullManual`.
 `heightForWidth (w)` returns the height the content needs at `w`, up to the maximum. What the view draws is always
 laid out at its own width; a measure at another width goes to a second slot and leaves it alone, and sizing the view
@@ -611,7 +673,7 @@ cells are left out.
 | ground (the fade's) | `raised`, the help card's fill | `bubbleFill`, the Tip's |
 | text | Inter 10.5 (`type::label`, the help card's own body) in `secondary`; bold SemiBold in `text` | Inter Medium 11.5 in `headerLegend` (as the Tip's description); bold SemiBold |
 | code | JetBrains Mono 10.5 in `text` on a `track` chip | the system's monospaced face, 11, on a white 7 % chip: DejaVu Sans Mono on Linux (fontconfig's), Menlo on macOS, Lucida Console on Windows (the family kit bundles no mono face; a plugin with one passes it) |
-| subsection heading | SemiBold 10.5 in `text`: under the card's title (SemiBold 11, Galena's `HelpCard`) by size, over the body by weight and ink | SemiBold 12 in `headerLegend`: under the Tip's title (SemiBold 13), over the body by size and weight |
+| subsection heading | SemiBold 10.5 in `text`: under the grown card's title (SemiBold 12.5) and the small `HelpCard`'s (SemiBold 11) by size, over the body by weight and ink | SemiBold 12 in `headerLegend`: under the Tip's title (SemiBold 13), over the body by size and weight |
 | table header, terms | Medium 10 capitals, tracked 0.08, `secondary` (the part titles') | SemiBold 9.5 capitals, tracked 0.08, `headerLegendDim` (the Tip's tag), lifted toward `headerLegend` in twentieths until it reads at 4.5:1 on the bubble (Inkcap's: 4.19 → 4.71) |
 | row dividers | 1 px `line` | 1 px white 11 % (the Tip's hairline) |
 | marked row | `selectedTint`, the name in `accentText` | `accent` at 16 %, the name in `accent` |
@@ -662,6 +724,41 @@ definition list; scrolling, both fades, the bar, the layout count, a measure at 
 alone, the marked row's tint and scrolling into view, the line's callback, the accessible text, the workbench's
 contrast). Halite's and Mulberry's snapshot tools render it on their cards (`testing/ManualScenes.h`) and check it
 in their self-tests.
+
+### The card
+
+`ui/ManualCard.h` (kit-neutral; #74 for the workbench, #75 for the family's Tip look at 340 px):
+
+- **`ManualCard`**: a control's help grown into its manual entry. Header: the name (`titleFont`), its value as a tag,
+  the sentence; under a hairline "From the manual" and the section's heading, then a `ManualSectionView` with the
+  section (the current choice's row marked: the tag is the row's name, Halite's Shape *Split*) or the control's
+  table row; a footer with the map's *See also* anchors as links that swap the section (the control's own then
+  comes back first) and **Full manual ↗** with an F1 keycap, which opens `PluginManual::url` of the section shown
+  through `openUrl` (the browser; a test records it). The × closes. `setContent` returns false, and nothing
+  changes, when the manual lacks the entry. `heightFor (width, maxHeight)` lays it out to fit: the section scrolls;
+  in a window too low for the sentence as well as a line and a half of section, the sentence goes (the status line
+  or the small card says it); lower than that (`minimumHeight`), the section goes too and the card is compact
+  (`compactHeight`: the name, the value, the footer on one line; See also only where it shares that line with Full
+  manual). `setTag` follows the value while open. A kit gives its `Look`: colours, faces, padding, the section's
+  `ManualLook`, the line pitches (`titleLine`, `fromLine`, `footerLine`, `closeSize`, `keycapHeight`) and the two
+  labels as it writes them (`fromLabel`, `seeAlsoLabel`: the workbench's capitals); and may draw its own header
+  (`headerHeight`, `paintHeader`). Accessible as a dialog named "<Name> in the manual"; Escape and an unmodified
+  F1 work while it has the focus.
+- **`cardPlacement`**: width the kit's (460, 340) or the window's less 32 px; at most 60 % of the window tall;
+  `Axis::vertical` above the control, else below; `Axis::horizontal` right of it, else left, else as vertical;
+  inside the window less 16 px, never over the control; where neither side holds it whole, the roomier one with the
+  height it has, if that holds `minHeight`; where none does, the roomier side at `minHeight`, moved into the window
+  over the control's edge (never a card lower than that). An anchor off the window is moved into it first.
+- **`ManualHelp`**: the behaviour, for either kit's editor: `shown` / `hidden` follow the help under the pointer
+  and in focus (only `linkFor (id)`'s, the map's entries, can open); `handleKey` takes F1 (grow, or the full manual
+  while open) and Escape; a nested mouse listener on the editor closes the card on any press outside it, after the
+  press has reached its target; a key listener on the window around the editor catches F1 with nothing in focus;
+  `valueOf` is the kit's; `setEnabled (false)` for an editor without a card. `place()` reads the control's bounds
+  as they are now (a pointer's spot is kept in the control's coordinates), on a resize and when *See also* swaps
+  the section, and closes the card when the control is gone or hidden. It tries, in order: the card whole beside
+  the control; shrunk to `minimumHeight`; where the kit allows it (`mayCover`, unset: never; #75 leaves it so), over
+  the control's body, off the pointer's spot or its top edge; compact beside it; compact at the edge, the last
+  resort of a tiny window.
 
 ## Presets, A/B, session
 

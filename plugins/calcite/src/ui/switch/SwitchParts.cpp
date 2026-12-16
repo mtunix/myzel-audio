@@ -1,5 +1,7 @@
 #include "ui/switch/SwitchParts.h"
 
+#include "common/ui/workbench/StatusLine.h"
+
 namespace calcite::ui
 {
 
@@ -188,16 +190,81 @@ void LinkStatusLine::show (const Content& c)
     repaint();
 }
 
+LinkStatusLine::Areas LinkStatusLine::areas() const
+{
+    Areas a;
+    auto area = getLocalBounds().toFloat().withTrimmedTop (1.0f).reduced (12.0f, 0.0f);
+    area.removeFromRight ((float) reservedRight);
+
+    if (content.manual)
+    {
+        // The sentence first: the words give way to the keycap alone where it needs the room.
+        const auto titleWidth = wb::textWidth (fonts->sansSemiBold (wb::type::control), content.title) + 1.0f;
+        const auto left = titleWidth + 6.0f + wb::textWidth (fonts->sans (wb::type::control), content.text);
+        a.words = left + 12.0f + manualLinkWidth (true) <= area.getWidth();
+        a.manual = area.removeFromRight (manualLinkWidth (a.words));
+        area.removeFromRight (12.0f);
+    }
+    a.area = area;
+    return a;
+}
+
+float LinkStatusLine::manualLinkWidth (bool withWords)
+{
+    juce::SharedResourcePointer<wb::Fonts> fonts;
+    const auto key = wb::draw::keycapWidth ("F1");
+    return withWords ? wb::textWidth (fonts->sansMedium (wb::type::control), wb::StatusLine::manualLabel) + 5.0f + key + 1.0f : key;
+}
+
+juce::Rectangle<float> LinkStatusLine::manualLinkArea() const
+{
+    return content.manual ? areas().manual : juce::Rectangle<float>();
+}
+
+bool LinkStatusLine::manualLinkHasWords() const
+{
+    return content.manual && areas().words;
+}
+
+bool LinkStatusLine::holdsPointer() const
+{
+    return isShowing() && getLocalBounds().contains (getMouseXYRelative());
+}
+
+void LinkStatusLine::mouseMove (const juce::MouseEvent& e)
+{
+    const auto over = manualLinkArea().contains (e.position);
+    if (over != overLink)
+    {
+        overLink = over;
+        setMouseCursor (over ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+        repaint();
+    }
+}
+
+void LinkStatusLine::mouseExit (const juce::MouseEvent&)
+{
+    overLink = false;
+    if (onPointerLeft != nullptr)
+        onPointerLeft();
+}
+
+void LinkStatusLine::mouseUp (const juce::MouseEvent& e)
+{
+    // On release: the press closed an open card on its way through the editor; this opens the one asked for.
+    if (e.mouseWasClicked() && manualLinkArea().contains (e.position) && onManual != nullptr)
+        onManual();
+}
+
 void LinkStatusLine::paint (juce::Graphics& g)
 {
     const auto& t = wb::theme::current();
-    auto area = getLocalBounds().toFloat();
-
     g.fillAll (t.canvas);
     g.setColour (t.lineSoft);
-    g.fillRect (area.removeFromTop (1.0f));
-    area = area.reduced (12.0f, 0.0f);
-    area.removeFromRight ((float) reservedRight);
+    g.fillRect (getLocalBounds().toFloat().removeFromTop (1.0f));
+
+    const auto a = areas();
+    auto area = a.area;
 
     const auto titleFont = fonts->sansSemiBold (wb::type::control);
     const auto textFont = fonts->sans (wb::type::control);
@@ -232,6 +299,24 @@ void LinkStatusLine::paint (juce::Graphics& g)
     g.setFont (textFont);
     g.setColour (t.secondary);
     g.drawText (wb::fitted (content.text, textFont, area.getWidth()), area, juce::Justification::centredLeft, false);
+
+    if (content.manual)
+    {
+        auto link = a.manual;
+        if (a.words)
+        {
+            const auto linkFont = fonts->sansMedium (wb::type::control);
+            const auto w = wb::textWidth (linkFont, wb::StatusLine::manualLabel) + 1.0f;
+            const auto label = link.removeFromLeft (w);
+            g.setFont (linkFont);
+            g.setColour (t.accentText);
+            g.drawText (wb::StatusLine::manualLabel, label, juce::Justification::centredLeft, false);
+            if (overLink)
+                g.fillRect (label.getX(), std::round (label.getCentreY() + linkFont.getAscent() * 0.5f) + 1.0f, w - 1.0f, 1.0f);
+            link.removeFromLeft (5.0f);
+        }
+        wb::draw::keycap (g, link.withWidth (wb::draw::keycapWidth ("F1")), "F1");
+    }
 }
 
 } // namespace calcite::ui

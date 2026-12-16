@@ -41,17 +41,17 @@ INSTALLER_PATHS = ["installer", "tools/stage.sh", "tools/installer.sh", ".github
                    "cmake", "CMakeLists.txt"]
 
 
-def run(args, check=True, capture=True, quiet=False):
+def run(args, check=True, capture=True, quiet=False, cwd=ROOT):
     if not quiet and not capture:
         print("$ " + " ".join(args), flush=True)
-    result = subprocess.run(args, cwd=ROOT, text=True, capture_output=capture)
+    result = subprocess.run(args, cwd=cwd, text=True, capture_output=capture)
     if check and result.returncode != 0:
         sys.exit(f"failed: {' '.join(args)}\n{(result.stderr or '').strip()}")
     return (result.stdout or "").strip() if capture else ""
 
 
-def git(*args, check=True):
-    return run(["git", *args], check=check)
+def git(*args, check=True, cwd=ROOT):
+    return run(["git", *args], check=check, cwd=cwd)
 
 
 def read(path):
@@ -125,6 +125,10 @@ class Plugin:
             paths.append("common/standalone")
         return paths
 
+    def manual_paths(self):
+        """The docs it ships: its manual, embedded for the help card (docs/MANUALS.md); the map is in source_paths."""
+        return [f"plugins/{self.id}/docs/MANUAL.md"]
+
 
 def parse_plugins(text):
     out = []
@@ -157,10 +161,14 @@ def last_tag():
     return max(tags, key=lambda t: vtuple(t[len("release-"):]), default=None)
 
 
-def changes(tag, plugin):
-    """Commit subjects since the tag that touch what the plugin ships."""
-    log = git("log", "--format=%s", f"{tag}..HEAD", "--", *plugin.source_paths())
-    return [s for s in log.splitlines() if s]
+def changes(tag, plugin, root=ROOT):
+    """Commit subjects since the tag that touch what the plugin ships, its manual included, newest first."""
+    # Two logs: source_paths' exclusion of every .md would override the manual's path in one pathspec.
+    touched = set()
+    for paths in (plugin.source_paths(), plugin.manual_paths()):
+        touched.update(git("log", "--format=%H", f"{tag}..HEAD", "--", *paths, cwd=root).split())
+    log = git("log", "--format=%H %s", f"{tag}..HEAD", cwd=root)
+    return [line.split(" ", 1)[1] for line in log.splitlines() if " " in line and line.split(" ", 1)[0] in touched]
 
 
 def section(text, heading):

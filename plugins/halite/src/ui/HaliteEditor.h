@@ -24,7 +24,6 @@ class HaliteProcessor;
     window size, ⚙, keys, session) with the frame clock and an in-editor dialog.
 */
 class HaliteEditor final : public ui::EditorShell,
-                           public ui::HelpHost,
                            private ui::HaliteController::Listener
 {
 public:
@@ -80,11 +79,11 @@ public:
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
 
-    // HelpHost
-    void showHelp (const juce::Component*, const ui::HelpText&, bool fromFocus) override;
-    void hideHelp (const juce::Component*, bool fromFocus) override;
-
 private:
+    void helpShown (const juce::Component*, const ui::HelpText&, bool fromFocus) override;
+    void helpHidden (const juce::Component*, bool fromFocus) override;
+    float helpLinger() const override { return 0.8f; }
+    bool keepsHelp() const override { return statusLine.holdsPointer(); }
     void uiChanged() override;
     void sessionRestored() override;
     void openHelp() override;

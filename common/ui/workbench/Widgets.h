@@ -52,6 +52,15 @@ namespace interaction
 /** The editor learns what is under the pointer or in focus (HelpHost), for the status line. */
 void reportHelp (juce::Component& source, const HelpText&, bool shown, bool fromFocus);
 
+/** Adds "<Name> in the manual" (F1) to a control's menu where the editor has its section; false where it has none.
+    The item acts by itself; a menu's own callback receives its ID, manualItemId, and does nothing with it. */
+bool addManualItem (juce::PopupMenu&, juce::Component& source, const HelpText&);
+inline constexpr int manualItemId = 0x4d31;
+
+/** What a kit control holds now, as the grown help card's tag: a knob's or field's read-out, the chosen segment, a
+    menu button's text, On or Off for a switch, a latched or any toggleable button; empty for none. */
+juce::String helpValue (const juce::Component& source);
+
 /**
     A workbench control: help for the status line, a dimmed state (a control that does nothing in
     the current mode stays editable, drawn quieter), and a per-frame update that repaints only when
@@ -94,6 +103,7 @@ public:
     ~ValueControl() override;
 
     ValueBinding& getBinding() noexcept { return binding; }
+    const ValueBinding& getBinding() const noexcept { return binding; }
 
     void update() override;
 
@@ -230,6 +240,11 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     bool keyStateChanged (bool keyDown) override;
 
+    /** A right-click opens the control's menu, "<Name> in the manual", and clicks nothing. */
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+
 protected:
     juce::SharedResourcePointer<Fonts> fonts;
     HelpText help;
@@ -237,6 +252,7 @@ protected:
 private:
     void timerCallback() override;
     void releaseKey();
+    void showHelpMenu();
 
     bool keyHeld = false;
 };
@@ -270,6 +286,9 @@ public:
 
     void setCompact (bool c) { compact = c; resized(); }
     void setSegmentFont (bool mono) { useMono = mono; }
+
+    /** The chosen segment's text; empty without one. */
+    juce::String chosenText() const;
 
     void update() override;
     void paint (juce::Graphics&) override;
@@ -317,6 +336,10 @@ namespace draw
     void icon (juce::Graphics&, Icon, juce::Rectangle<float> area, juce::Colour ink, float stroke = 1.3f);
     void focusRing (juce::Graphics&, juce::Rectangle<float> area, float corner);
 
+    /** A key's name as a keycap centred in the area (F1 beside "Manual"), as the grown help card draws it. */
+    void keycap (juce::Graphics&, juce::Rectangle<float> area, const juce::String& key);
+    float keycapWidth (const juce::String& key);
+
     /** A bordered button's fill: raised, `hover` while pressed, and the "on" fill (onFill) while on. */
     juce::Colour buttonFill (const Tokens&, bool on, bool down);
     juce::Colour onFill (const Tokens&);
@@ -338,6 +361,8 @@ public:
     bool isOn() const noexcept { return on; }
     void setCaution (bool usesCaution) { caution = usesCaution; }
     void setLatched (Icon iconWhenOn) { latched = true; onIcon = iconWhenOn; }
+    bool isLatched() const noexcept { return latched; }
+    bool usesCaution() const noexcept { return caution; }
     void setBorderless (bool b) { borderless = b; }
     void setMonoText (bool m) { mono = m; }
     void setText (const juce::String& t) { if (text != t) { text = t; repaint(); } }

@@ -923,3 +923,19 @@ review):
      kit's and four of its own. Pixel for pixel: `tools/ui_diff.py halite` showed no difference. Supersedes PLAN.md's
      one accent per tool (N2). Alternative: each tool keeping an accent of its own (Galena's cyan made it read as
      another product).
+173. **F1 grows the help into its manual section** (issue #74 of #65, 2026-12-16; the maintainer's brief): the
+     kit's manual card (common/DESIGN.md, *Workbench*, *The manual card*), 460 px, for the control under the
+     pointer, else in focus; F1 again or Full manual ↗ opens the section online; Escape, the × or a press beside it
+     closes it, the pointer leaving does not. The status line gains **Manual ›** and the F1 keycap, every control's
+     right-click menu "<Name> in the manual", ⚙ › Help a Manual ↗ link. `ManualMap.tsv` lists every control that
+     reports help.
+174. **How the card and the status line's link behave in Halite** (issue #74, 2026-12-16; chosen while building
+     it, **awaiting the maintainer's review**): the keycap alone where the sentence needs the room, the mode
+     summary yielding down to 30 % of the line first; a help lingers 0.8 s after the pointer leaves its control and
+     stays while the pointer is on the line, so the link can be reached across the control bar's padding (the
+     reviewer found it out of reach otherwise); the display's parts and both spectrum bands mapped (`spectrumEss`,
+     `spectrumHarsh`); Shape links *The three shapes* with the current shape's row marked, the thresholds, Range
+     and Detect Low / High their *Controls* rows; a display with no room for a card with its section beside it may
+     be covered, off the pointer's spot or its top edge; a low window gives a compact card (name, value, links).
+     Alternatives: a link reachable only by the keyboard (F1); no linger, the help kept only while the pointer
+     crosses nothing; the card never covering a display, compact instead.

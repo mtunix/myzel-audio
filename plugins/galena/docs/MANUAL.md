@@ -143,18 +143,23 @@ what's clipped").
 | Mouse wheel, arrow keys | 0.5 dB a step; Shift 0.1 dB |
 | Double-click | Reset to default |
 | Alt-, Ctrl- or Cmd-click, Return or a digit | Type a value (`-6`, `−4.5 dB`) |
-| Right-click | Type a value… or Reset to default |
+| Right-click | Type a value…, Reset to default, or *Name* in the manual (on a button: only that) |
 | Delete or Backspace | Reset to default |
 | Page Up / Down, Home / End | Ten steps, minimum, maximum |
 
 **Mode** takes Left and Right (Space or Return chooses the focused segment); **Learn**, **Auto Gain**,
 **Delta** and **Bypass** take Space or Return. A drag, or a burst of wheel or arrow steps, is one undo
-step. **Ctrl/Cmd + Z** undoes, **Ctrl/Cmd + Shift + Z** (or Ctrl + Y) redoes; Escape closes a dialog,
-then the help card. **Tab** moves through every control: the header, the toolbar, then the control bar
+step. **Ctrl/Cmd + Z** undoes, **Ctrl/Cmd + Shift + Z** (or Ctrl + Y) redoes; Escape closes the manual card,
+then a dialog, then the help card. **Tab** moves through every control: the header, the toolbar, then the control bar
 from Input to Delta. **⚙ › Help** sums this up.
 
 **Help:** rest the pointer or the keyboard focus on anything for a moment and a card beside it says
-what it does.
+what it does. Where this manual has more, the card ends in **Manual › F1**: press **F1** and it grows into a larger
+card with the control's value and its part of this manual (its section, or its row of the *Controls* table). The
+links under *See also* show related sections in the same card; **Full manual ↗**, or F1 again, opens the section
+here in your browser. Escape, the ×, or a click anywhere else closes it (the click still works: a drag on a knob
+turns it); moving the pointer away does not. A control's right-click menu offers the same card, and **⚙ › Help**'s
+**Manual ↗** opens this manual.
 
 ![The help card](screenshots/13-help-card.png)
 

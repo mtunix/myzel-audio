@@ -7,6 +7,15 @@ namespace calcite::ui
 
 wb::HelpText SwitchController::help (const juce::String& id) const
 {
+    auto h = texts (id);
+    if (h.title.isEmpty())
+        return Controller::help (id);
+    h.id = id;
+    return h;
+}
+
+wb::HelpText SwitchController::texts (const juce::String& id) const
+{
     if (id == params::listen)
         return { "Listen", "Mix plays your master; Reference a slot's Tap. Arrows step." };
     if (id == params::reference)
@@ -28,8 +37,7 @@ wb::HelpText SwitchController::help (const juce::String& id) const
         return { "Placement", "Master bus, or Any track (+20 ms)." };
     if (id == "settings")
         return { "Settings", "Theme, window size and help." };
-
-    return Controller::help (id);
+    return {};
 }
 
 float SwitchController::step (const juce::String& id) const

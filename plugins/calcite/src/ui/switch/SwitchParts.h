@@ -78,7 +78,9 @@ private:
 /**
     The status line: the help of the control under the pointer or in focus, or a short message; otherwise
     the link's state with its lamp (PLAN.md, Calcite Switch). The right side says what the figures are,
-    left of the Placement button, which sits over its right end.
+    left of the Placement button, which sits over its right end. A help with a manual section ends in
+    "Manual ›" and the F1 keycap (the keycap alone where the sentence needs the room): a click grows it into
+    its card. The pointer moving onto the line keeps the help it left, so the link can be reached.
 */
 class LinkStatusLine final : public juce::Component
 {
@@ -86,7 +88,7 @@ public:
     struct Content
     {
         juce::String title, text, summary;
-        bool lamp = false, lit = false;
+        bool lamp = false, lit = false, manual = false;
 
         bool operator== (const Content&) const = default;
     };
@@ -97,12 +99,35 @@ public:
     /** Pixels at the right end left to the Placement button. */
     void setReservedRight (int pixels);
 
+    /** The pointer is over the line now: the help of a control it just left stays. */
+    bool holdsPointer() const;
+
+    /** The manual link's area as drawn (empty without one), and whether it shows its words or the keycap alone. */
+    juce::Rectangle<float> manualLinkArea() const;
+    bool manualLinkHasWords() const;
+
+    /** The width the link takes beside a sentence: its words and keycap, or the keycap alone. */
+    static float manualLinkWidth (bool withWords);
+
+    std::function<void()> onManual, onPointerLeft;
+
     void paint (juce::Graphics&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
 
 private:
+    struct Areas
+    {
+        juce::Rectangle<float> area, manual;
+        bool words = false;
+    };
+    Areas areas() const;
+
     juce::SharedResourcePointer<wb::Fonts> fonts;
     Content content;
     int reservedRight = 0;
+    bool overLink = false;
 };
 
 } // namespace calcite::ui

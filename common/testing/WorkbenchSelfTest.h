@@ -2,7 +2,9 @@
 
 #include "common/testing/UiTestKit.h"
 #include "common/ui/workbench/EditorShell.h"
+#include "common/ui/workbench/ManualLook.h"
 #include "common/ui/workbench/UserSettings.h"
+#include "common/ui/workbench/Widgets.h"
 
 #include <cmath>
 #include <cstdio>
@@ -235,6 +237,460 @@ void checkShell (Processor& p, const ShellSpec& spec)
         expect (focused && juce::Component::getCurrentlyFocusedComponent() == nullptr,
                 "an editor on the desktop closes with a part in keyboard focus, and the focus goes with it");
     }
+}
+
+/** What the grown help card's checks need to know of an editor (common/DESIGN.md, Workbench, The manual card). */
+struct ManualCardSpec
+{
+    const char* title;
+    juce::String editorName {};
+    juce::String sectionId, rowId;              // a control with a section of its own; one that links a table row
+    juce::String dragId;                        // a knob the click-through check drags while the card is open
+    juce::String toggleId;                      // a button a right-click must not press
+    juce::StringArray moreIds {};               // help IDs of parts no kit control reports (a scope, a display's line)
+    std::vector<juce::Rectangle<int>> sizes {}; // windows the card is placed in: the minimum and the default
+};
+
+namespace detail
+{
+    inline const myzel::workbench::HelpText* kitHelp (const juce::Component& c)
+    {
+        namespace wb = myzel::workbench;
+        if (auto* control = dynamic_cast<const wb::Control*> (&c))
+            return &control->getHelp();
+        if (auto* button = dynamic_cast<const wb::HelpedButton*> (&c))
+            return &button->getHelp();
+        return nullptr;
+    }
+
+    template <typename Fn>
+    void forEachKitControl (juce::Component& root, Fn&& fn)
+    {
+        for (auto* child : root.getChildren())
+        {
+            if (auto* h = kitHelp (*child); h != nullptr && h->title.isNotEmpty())
+                fn (*child, *h);
+            forEachKitControl (*child, fn);
+        }
+    }
+
+    inline bool shownIn (const juce::Component& c, const juce::Component& root)
+    {
+        for (auto* p = &c; p != nullptr && p != &root; p = p->getParentComponent())
+            if (! p->isVisible() || p->getWidth() <= 0 || p->getHeight() <= 0)
+                return false;
+        return true;
+    }
+
+    inline juce::Component* findKitControl (juce::Component& root, const juce::String& id, bool shownOnly = true)
+    {
+        juce::Component* found = nullptr;
+        forEachKitControl (root, [&] (juce::Component& c, const myzel::workbench::HelpText& h)
+        {
+            if (found == nullptr && h.id == id && (! shownOnly || shownIn (c, root)))
+                found = &c;
+        });
+        return found;
+    }
+
+    inline void mouse (juce::Component& top, juce::Point<int> where, juce::ModifierKeys mods)
+    {
+        if (auto* peer = top.getPeer())
+            peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, where.toFloat(), mods,
+                                    juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation,
+                                    juce::Time::currentTimeMillis());
+    }
+
+    inline juce::String url (const std::string& anchor)
+    {
+        return juce::String::fromUTF8 (myzel::manual::PluginManual::get().url (anchor).c_str());
+    }
+}
+
+/**
+    The grown help card (#65), on an editor of its own: every kit control's help has an ID and the map an entry for
+    it, and its card opens; F1 grows the help under the pointer and the one in keyboard focus; the pointer leaving
+    keeps it, F1 again and Full manual ↗ open the section online (recorded, no browser); Escape, the × and a press
+    elsewhere close it, and that press still reaches its control; See also swaps the section; the right-click
+    item; placement inside the window and off the control at each size; the title over the section's heading; the
+    card's contrast in both themes. Leaves the stored size at the last of spec.sizes.
+*/
+template <typename Editor, typename Processor>
+void checkManualCard (Processor& p, const ManualCardSpec& spec)
+{
+    namespace wb = myzel::workbench;
+    namespace mu = myzel::ui;
+    using detail::expect;
+    using detail::text;
+    std::printf ("%s\n", spec.title);
+
+    const auto f1 = juce::KeyPress (juce::KeyPress::F1Key);
+    const auto escape = juce::KeyPress (juce::KeyPress::escapeKey);
+    const auto standard = spec.sizes.back();
+    wb::userSettings::setWindowSize (standard, spec.editorName);
+
+    // xvfb starts the pointer over a window at the top left, where it would hover a control and own F1.
+    const auto screen = juce::Desktop::getInstance().getDisplays().getTotalBounds (true);
+    juce::Desktop::getInstance().getMainMouseSource().setScreenPosition ((screen.getBottomRight() - juce::Point<int> (1, 1)).toFloat());
+
+    auto editor = std::make_unique<Editor> (p);
+    editor->addToDesktop (0);
+    editor->setVisible (true);
+    double clock = 1.0e7;   // ahead of the vblank clock's times, so these frames advance whatever it drew last
+    const auto frames = [&] (int n)
+    {
+        for (int i = 0; i < n; ++i)
+            if constexpr (requires { editor->animateFrame (0.0); })
+                editor->animateFrame (clock += 1.0 / 60.0);
+    };
+    const auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
+    frames (2);
+
+    auto& card = editor->getManualCard();
+    auto& help = editor->getManualHelp();
+    juce::StringArray urls;
+    card.openUrl = [&urls] (const juce::String& u) { urls.add (u); };
+
+    {
+        juce::StringArray noId, unmapped, noCard;
+        int count = 0;
+        detail::forEachKitControl (*editor, [&] (juce::Component& c, const wb::HelpText& h)
+        {
+            ++count;
+            if (h.id.isEmpty())
+                noId.addIfNotAlreadyThere (h.title);
+            else if (! mu::ManualHelp::linkFor (h.id))
+                unmapped.addIfNotAlreadyThere (h.id);
+            else if (! editor->hasManual (h))
+                noCard.addIfNotAlreadyThere (h.id);
+            else if (detail::shownIn (c, *editor) ? ! help.open (&c, { h.id, h.title, h.text }, false)
+                                                  : ! card.setContent ({ h.title, {}, h.text, *mu::ManualHelp::linkFor (h.id) }))
+                noCard.addIfNotAlreadyThere (h.id);
+        });
+        for (const auto& id : spec.moreIds)
+            if (! mu::ManualHelp::linkFor (id))
+                unmapped.addIfNotAlreadyThere (id);
+        help.close();
+        expect (count > 0 && noId.isEmpty() && unmapped.isEmpty() && noCard.isEmpty(),
+                text ("every kit control's help has an ID, the map an entry and the manual its section or row",
+                      juce::String (count) + " controls"
+                          + (noId.isEmpty() ? juce::String() : "; no ID: " + noId.joinIntoString (", "))
+                          + (unmapped.isEmpty() ? juce::String() : "; not in the map: " + unmapped.joinIntoString (", "))
+                          + (noCard.isEmpty() ? juce::String() : "; no card: " + noCard.joinIntoString (", "))));
+    }
+
+    auto* sectioned = detail::findKitControl (*editor, spec.sectionId);
+    auto* row = detail::findKitControl (*editor, spec.rowId);
+    expect (sectioned != nullptr && row != nullptr, text ("the controls the card's checks use are shown", spec.sectionId + ", " + spec.rowId));
+    if (sectioned == nullptr || row == nullptr)
+        return;
+
+    const auto sectionHelp = *detail::kitHelp (*sectioned);
+    const auto sectionLink = *mu::ManualHelp::linkFor (spec.sectionId);
+    editor->showHelp (sectioned, sectionHelp, false);
+    const auto used = editor->keyPressed (f1);
+    expect (used && help.isOpen() && help.source() == sectioned && card.shownAnchor() == sectionLink.anchor && ! card.showsRow()
+                && card.getContent().title == sectionHelp.title && card.shownHeading().isNotEmpty(),
+            text ("F1 grows the help under the pointer into its section", sectionHelp.title + " › " + card.shownHeading()));
+    editor->hideHelp (sectioned, false);
+    frames (60);
+    expect (help.isOpen(), "the pointer leaving keeps the card open");
+
+    editor->keyPressed (f1);
+    expect (urls.size() == 1 && urls[0] == detail::url (sectionLink.anchor), text ("F1 again opens the section online", urls.isEmpty() ? juce::String ("nothing") : urls[0]));
+    card.getFullManualLink().triggerClick();
+    pump (30);
+    expect (urls.size() == 2 && urls[1] == urls[0] && help.isOpen(), "Full manual ↗ opens it too, and the card stays");
+
+    if (auto links = card.getSeeAlsoLinks(); ! links.empty())
+    {
+        const auto before = card.shownAnchor();
+        links.front()->triggerClick();
+        pump (30);
+        const auto inside = editor->getLocalBounds().contains (card.getBounds());
+        const auto back = card.getSeeAlsoLinks();
+        expect (card.shownAnchor() != before && inside && ! back.empty() && back.front()->getButtonText().isNotEmpty(),
+                text ("See also swaps the section, the card stays in the window and offers its own back",
+                      juce::String (before) + " › " + juce::String (card.shownAnchor())));
+    }
+    else
+        expect (false, text ("the section control's entry has See also links", spec.sectionId));
+
+    expect (editor->keyPressed (escape) && ! help.isOpen(), "Escape closes the card first");
+
+    const auto rowHelp = *detail::kitHelp (*row);
+    editor->showHelp (row, rowHelp, false);
+    editor->keyPressed (f1);
+    expect (help.isOpen() && card.showsRow() && card.getContent().tag.isNotEmpty(),
+            text ("a control without a section of its own shows its table row, its value as the tag", rowHelp.title + " " + card.getContent().tag));
+    if (auto* knob = dynamic_cast<wb::ValueControl*> (row))
+    {
+        auto& binding = knob->getBinding();
+        const auto start = binding.position();
+        binding.setAsEdit (start < 0.5f ? start + 0.2f : start - 0.2f);
+        frames (1);
+        const auto follows = card.getContent().tag == binding.text() && binding.text() != rowHelp.title;
+        binding.setAsEdit (start);
+        frames (1);
+        expect (follows && card.getContent().tag == binding.text(), text ("the tag follows the value while open", binding.text()));
+    }
+    card.getCloseButton().triggerClick();
+    pump (30);
+    expect (! help.isOpen(), "the × closes it");
+    editor->hideHelp (row, false);
+    frames (60);
+
+    row->grabKeyboardFocus();
+    const auto focused = row->hasKeyboardFocus (false);
+    editor->keyPressed (f1);
+    const auto cardFocus = card.hasKeyboardFocus (true);
+    card.keyPressed (escape);
+    expect (focused && cardFocus && ! help.isOpen() && row->hasKeyboardFocus (false),
+            "F1 grows the help in keyboard focus; the card takes the focus and Escape gives it back");
+
+    if (auto* knob = dynamic_cast<wb::ValueControl*> (detail::findKitControl (*editor, spec.dragId)))
+    {
+        auto& binding = knob->getBinding();
+        const auto start = binding.position();
+        editor->showHelp (sectioned, sectionHelp, false);
+        editor->keyPressed (f1);
+        const auto wasOpen = help.isOpen();
+        const auto centre = editor->getLocalPoint (knob, knob->getLocalBounds().getCentre());
+        const auto down = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+        detail::mouse (*editor, centre, down);
+        for (int dy = 4; dy <= 40; dy += 4)
+            detail::mouse (*editor, centre.translated (0, start < 0.5f ? -dy : dy), down);
+        detail::mouse (*editor, centre.translated (0, start < 0.5f ? -40 : 40), {});
+        const auto moved = std::abs (binding.position() - start) > 0.05f;
+        expect (wasOpen && ! help.isOpen() && moved, text ("a press on another control closes the card and still reaches it: the drag turns the knob", binding.text()));
+        binding.setAsEdit (start);
+        editor->hideHelp (sectioned, false);
+        frames (60);
+    }
+    else
+        expect (false, text ("the drag check's knob is shown", spec.dragId));
+
+    // The card follows its control through a resize (a host rescaling the window), and goes when the control does.
+    {
+        const auto first = spec.sizes.front();
+        editor->setWindowSize (first.getWidth(), first.getHeight());
+        frames (2);
+        help.open (sectioned, { sectionHelp.id, sectionHelp.title, sectionHelp.text }, false);
+        editor->setWindowSize (standard.getWidth(), standard.getHeight());
+        frames (2);
+        const auto area = editor->getLocalArea (sectioned, sectioned->getLocalBounds());
+        const auto follows = help.isOpen() && ! card.getBounds().intersects (area)
+                             && editor->getLocalBounds().contains (card.getBounds());
+        sectioned->setVisible (false);
+        help.place();
+        const auto gone = ! help.isOpen();
+        sectioned->setVisible (true);
+        editor->resized();
+        expect (follows && gone, "after a resize the card is placed from its control as it is now, and closes when it hides");
+    }
+
+    if (auto* button = dynamic_cast<wb::HelpedButton*> (detail::findKitControl (*editor, spec.toggleId)))
+    {
+        juce::PopupMenu menu;
+        const auto added = wb::addManualItem (menu, *button, button->getHelp());
+        juce::PopupMenu::MenuItemIterator it (menu);
+        const auto item = it.next() ? it.getItem() : juce::PopupMenu::Item();
+        expect (added && item.text == button->getHelp().title + " in the manual" && item.shortcutKeyDescription == "F1" && item.action != nullptr,
+                text ("the right-click menu offers the manual, with F1 beside it", item.text));
+        if (item.action != nullptr)
+            item.action();
+        expect (help.isOpen() && help.source() == button, "and opens the card");
+        help.close();
+
+        const auto state = button->getToggleState();
+        const auto centre = editor->getLocalPoint (button, button->getLocalBounds().getCentre());
+        const auto right = juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier);
+        detail::mouse (*editor, centre, right);
+        detail::mouse (*editor, centre, {});
+        pump (30);
+        const auto shown = juce::PopupMenu::dismissAllActiveMenus();
+        pump (30);
+        expect (shown && button->getToggleState() == state, "a right-click on a button opens that menu and presses nothing");
+    }
+    else
+        expect (false, text ("the right-click check's button is shown", spec.toggleId));
+
+    // Every control the window shows, at each size, from the keyboard: inside the window at its width, at least the
+    // compact card; off the control, but for a display the shell lets it cover (off its top edge then).
+    for (const auto& size : spec.sizes)
+    {
+        editor->setWindowSize (size.getWidth(), size.getHeight());
+        frames (2);
+        juce::StringArray outside, over, small, covered, compact;
+        auto lowest = 1 << 20;
+        detail::forEachKitControl (*editor, [&] (juce::Component& c, const wb::HelpText& h)
+        {
+            if (! detail::shownIn (c, *editor) || ! help.open (&c, { h.id, h.title, h.text }, true))
+                return;
+            const auto r = card.getBounds();
+            const auto area = editor->getLocalArea (&c, c.getLocalBounds());
+            const auto width = std::min (wb::manualCardWidth, size.getWidth() - 2 * mu::cardPlacement::margin);
+            if (! editor->getLocalBounds().contains (r) || r.getWidth() != width)
+                outside.addIfNotAlreadyThere (h.id);
+            if (r.intersects (area))
+            {
+                const auto edge = area.withHeight (std::min (area.getHeight(), (int) mu::cardPlacement::edge));
+                if (help.mayCover == nullptr || ! help.mayCover (c) || r.intersects (edge))
+                    over.addIfNotAlreadyThere (h.id);
+                else
+                    covered.addIfNotAlreadyThere (h.id);
+            }
+            if (r.getHeight() < card.compactHeight (width))
+                small.addIfNotAlreadyThere (h.id);
+            if (! card.showsSection())
+                compact.addIfNotAlreadyThere (h.id);
+            lowest = std::min (lowest, r.getHeight());
+            help.close();
+        });
+        const auto where = juce::String (size.getWidth()) + " x " + juce::String (size.getHeight());
+        const auto list = [] (const char* what, const juce::StringArray& ids)
+        {
+            return ids.isEmpty() ? juce::String() : "; " + juce::String (what) + ": " + ids.joinIntoString (", ");
+        };
+        expect (outside.isEmpty() && over.isEmpty() && small.isEmpty(),
+                text ("the card sits inside the window at its width, off its control, never under the compact card",
+                      where + ", lowest " + juce::String (lowest) + " px" + list ("compact", compact)
+                          + list ("display covered", covered) + list ("outside", outside) + list ("over", over)
+                          + list ("too small", small)));
+    }
+
+    {
+        const auto& look = card.getLook();
+        expect (look.titleFont.getHeight() > look.headingFont.getHeight() && look.titleFont.getHeight() > look.section.heading.getHeight(),
+                text ("the card's title is larger than the section's heading",
+                      juce::String (look.titleFont.getHeight(), 1) + " over " + juce::String (look.headingFont.getHeight(), 1)));
+
+        for (const auto name : { wb::ThemeName::dark, wb::ThemeName::light })
+        {
+            const auto l = wb::manualCardLook (wb::theme::tokens (name));
+            auto pairs = l.contrastPairs();
+            for (auto& pair : l.section.contrastPairs())
+                pairs.push_back (pair);
+            juce::StringArray failed;
+            for (const auto& pair : pairs)
+                if (const auto ratio = mu::ManualLook::contrast (pair.foreground, pair.background); ratio < pair.minimum)
+                    failed.add (pair.what + " " + juce::String (ratio, 2));
+            expect (failed.isEmpty(), text (name == wb::ThemeName::dark ? "Dark: the card's pairs meet their ratio" : "Light: the card's pairs meet their ratio",
+                                            juce::String ((int) pairs.size()) + " pairs" + (failed.isEmpty() ? juce::String() : "; " + failed.joinIntoString ("; "))));
+        }
+    }
+
+    const auto theme = wb::userSettings::theme();
+    editor->performSettingsItem (wb::EditorShell::themeItem + (int) wb::ThemeChoice::light);
+    const auto followsLight = card.getLook().fill == wb::theme::tokens (wb::ThemeName::light).raised;
+    editor->performSettingsItem (wb::EditorShell::themeItem + (int) wb::ThemeChoice::dark);
+    expect (followsLight && card.getLook().fill == wb::theme::tokens (wb::ThemeName::dark).raised, "the card follows the theme");
+    editor->performSettingsItem (wb::EditorShell::themeItem + (int) theme);
+
+    editor->setWindowSize (standard.getWidth(), standard.getHeight());
+    editor.reset();
+    wb::userSettings::setWindowSize (standard, spec.editorName);
+}
+
+/** What the status line's manual link check needs: the line, its link in the line's coordinates, a control above it. */
+template <typename Editor>
+struct StatusLinkSpec
+{
+    const char* title;
+    juce::String editorName;
+    juce::Rectangle<int> size;
+    juce::String controlId;
+    std::function<juce::Component& (Editor&)> line;
+    std::function<juce::Rectangle<float> (Editor&)> link;
+};
+
+/**
+    The status line's Manual link reached the way a hand reaches it (#74): the real pointer (warped, so the window
+    gets its own enter and exit events) on a control, then over the bare padding under it, then on the link, where
+    the help stays past its linger, then a click on the link grows the card; off the line, the help goes.
+*/
+template <typename Editor, typename Processor>
+void checkStatusLink (Processor& p, const StatusLinkSpec<Editor>& spec)
+{
+    using detail::expect;
+    using detail::text;
+    namespace wb = myzel::workbench;
+    std::printf ("%s\n", spec.title);
+
+    wb::userSettings::setWindowSize (spec.size, spec.editorName);
+    auto editor = std::make_unique<Editor> (p);
+    editor->addToDesktop (0);
+    editor->setVisible (true);
+    double clock = 1.0e7;   // ahead of the vblank clock's times, so these frames advance whatever it drew last
+    const auto frames = [&] (int n)
+    {
+        for (int i = 0; i < n; ++i)
+            editor->animateFrame (clock += 1.0 / 60.0);
+    };
+    const auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
+    const auto moveTo = [&] (juce::Point<int> local)
+    {
+        const auto screen = editor->localPointToGlobal (local).toFloat();
+        juce::Desktop::getInstance().getMainMouseSource().setScreenPosition (screen);
+        pump (80);
+    };
+    pump (100);
+    frames (2);
+
+    auto* control = detail::findKitControl (*editor, spec.controlId);
+    auto& line = spec.line (*editor);
+    expect (control != nullptr, text ("the control is shown", spec.controlId));
+    if (control == nullptr)
+        return;
+
+    const auto area = editor->getLocalArea (control, control->getLocalBounds());
+    const auto lineTop = editor->getLocalArea (&line, line.getLocalBounds()).getY();
+    const juce::Point<int> padding (area.getCentreX(), lineTop - 3);
+    auto* under = editor->getComponentAt (padding);
+    const auto bare = under != nullptr && detail::kitHelp (*under) == nullptr;
+
+    moveTo (area.getCentre());
+    frames (2);
+    const auto onControl = ! spec.link (*editor).isEmpty();
+
+    moveTo (padding);
+    frames (12);
+    const auto crossing = ! spec.link (*editor).isEmpty();
+
+    const auto linkArea = spec.link (*editor);
+    const auto linkCentre = editor->getLocalPoint (&line, linkArea.getCentre().roundToInt());
+    moveTo (linkCentre);
+    frames (90);
+    const auto held = ! spec.link (*editor).isEmpty();
+
+    if (auto* peer = editor->getPeer())
+    {
+        const auto at = linkCentre.toFloat();
+        const auto send = [&] (juce::ModifierKeys mods)
+        {
+            peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, mods,
+                                    juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation,
+                                    juce::Time::currentTimeMillis());
+        };
+        send (juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
+        send ({});
+    }
+    pump (50);
+    auto& help = editor->getManualHelp();
+    const auto grown = help.isOpen() && help.source() == control;
+    expect (bare && onControl && crossing && held && grown,
+            text ("from the control over the bare padding onto the line, its Manual link holds and grows the card",
+                  juce::String ("on the control ") + (onControl ? "linked" : "not linked") + ", padding "
+                      + (bare ? "bare" : "a control") + ", crossing " + (crossing ? "kept" : "lost") + ", on the line "
+                      + (held ? "held" : "lost") + ", click " + (grown ? "grew the card" : "did nothing")));
+
+    editor->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    moveTo (padding);
+    frames (60);
+    expect (spec.link (*editor).isEmpty() && ! help.hasCurrent(), "off the line, the help goes after its moment");
+
+    editor.reset();
+    pump (50);
 }
 
 } // namespace myzel::testing::workbench

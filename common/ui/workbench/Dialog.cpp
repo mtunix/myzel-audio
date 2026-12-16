@@ -45,9 +45,43 @@ namespace
     };
 }
 
+class Dialog::Link final : public HelpedButton
+{
+public:
+    Link() : HelpedButton ("Link") { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+
+    int idealWidth() const
+    {
+        return (int) std::ceil (textWidth (fonts->sansMedium (type::button), getButtonText())) + 8;
+    }
+
+    void paintButton (juce::Graphics& g, bool highlighted, bool down) override
+    {
+        const auto& t = theme::current();
+        const auto area = getLocalBounds().toFloat();
+        const auto font = fonts->sansMedium (type::button);
+        g.setColour (down ? t.accentText.withMultipliedAlpha (0.8f) : t.accentText);
+        g.setFont (font);
+        g.drawText (getButtonText(), area.reduced (4.0f, 0.0f), juce::Justification::centredLeft, false);
+        if (highlighted)
+        {
+            const auto y = std::round (area.getCentreY() + font.getAscent() * 0.5f) + 1.0f;
+            g.fillRect (area.getX() + 4.0f, y, area.getWidth() - 8.0f, 1.0f);
+        }
+        if (hasKeyboardFocus (false))
+            draw::focusRing (g, area, 4.0f);
+    }
+};
+
+juce::Button& Dialog::getLink() noexcept
+{
+    return *linkButton;
+}
+
 Dialog::Dialog()
     : okButton (std::make_unique<DialogButton> ("OK", true)),
-      cancelButton (std::make_unique<DialogButton> ("Cancel", false))
+      cancelButton (std::make_unique<DialogButton> ("Cancel", false)),
+      linkButton (std::make_unique<Link>())
 {
     setVisible (false);
     setWantsKeyboardFocus (true);
@@ -65,6 +99,15 @@ Dialog::Dialog()
     cancelButton->onClick = [this] { close(); };
     addAndMakeVisible (*okButton);
     addAndMakeVisible (*cancelButton);
+
+    linkButton->onClick = [this]
+    {
+        auto action = options.onLink;
+        close();
+        if (action != nullptr)
+            action();
+    };
+    addChildComponent (*linkButton);
 }
 
 Dialog::~Dialog() = default;
@@ -88,6 +131,10 @@ void Dialog::open (Options o)
 
     okButton->setButtonText (options.confirmLabel);
     cancelButton->setVisible (options.withCancel);
+    linkButton->setButtonText (options.linkLabel);
+    const juce::String arrow (juce::CharPointer_UTF8 (" \xe2\x86\x97"));
+    linkButton->setTitle (options.linkLabel.upToFirstOccurrenceOf (arrow, false, false));
+    linkButton->setVisible (options.linkLabel.isNotEmpty());
 
     setVisible (true);
     toFront (true);
@@ -173,6 +220,8 @@ void Dialog::resized()
     okButton->setBounds (buttons.removeFromRight (96.0f).toNearestInt());
     buttons.removeFromRight (8.0f);
     cancelButton->setBounds (buttons.removeFromRight (88.0f).toNearestInt());
+    const auto linkWidth = std::min ((float) linkButton->idealWidth(), buttons.getWidth());
+    linkButton->setBounds (buttons.withWidth (linkWidth).translated (-4.0f, 0.0f).toNearestInt());
     field.setBounds (juce::Rectangle<float> (c.getX(), c.getBottom() - 28.0f - 16.0f - 30.0f, c.getWidth(), 30.0f).toNearestInt());
 }
 

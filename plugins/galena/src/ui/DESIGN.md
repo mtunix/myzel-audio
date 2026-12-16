@@ -3,7 +3,8 @@
 Galena's editor on the tools lane's workbench kit (`common/ui/workbench/`, common/DESIGN.md, *Workbench*). The
 look and the layout come from the mock canvas (https://claude.ai/artifact/FU7CPzLpj9EHN3TykZeqyu, layout A
 "Scope", approved 2026-12-04, PLAN.md Settled 24) with the curve inset removed: the kit's header, a toolbar over
-the scope and the meters, the control bar. No status line: help comes as a card beside the control (Settled 84).
+the scope and the meters, the control bar. No status line: help comes as a card beside the control (Settled 84),
+and F1 grows it into the control's manual section (Settled 125 and 126).
 The decisions behind this page are PLAN.md, Settled 81–98, and for Input, Learn and Auto Gain's read-out 114–116 and 118–120.
 
 ## Identity
@@ -170,6 +171,18 @@ meters it follows the pointer. Leaving the control, a press, a menu or a dialog 
 scope from the picture to a line changes the words without a new wait. It never takes the mouse and is hidden from
 assistive tech (every control carries the same sentence as its description).
 
+Where the manual has the control's entry (`ManualMap.tsv`: every control, the scope, the meters, the toolbar and
+the header), the card ends in a line, **Manual ›** in `secondary` (10.5) and the F1 keycap, 20 px under the
+sentence: not a link (the card takes no mouse), it says what F1 does. **F1** grows the help in place into the kit's
+manual card (common/DESIGN.md, *Workbench*, *The manual card*: 460 px, the control's name, its value, its
+sentence, the section or its *Controls* row, *See also*, Full manual ↗), and the small card stands aside while it
+is open. F1 again opens the section online. The same card opens from a control's right-click menu (**<Name> in the
+manual**) and from the keyboard. Mode links its *Controls* row, with *The four modes* under See also: that
+section's table has five columns, which the card shows as a line to the full manual (Settled 126). The scope
+and the meters are displays: where nothing beside them holds a card with its section (the minimum size), the card
+covers them, off the pointer's spot or, from the keyboard, their top edge. The toolbar's
+fields tag the factor in effect, as they show it.
+
 ## Controls and interaction rules
 
 The kit's (common/DESIGN.md, *Workbench*, *Controls*): every edit a host gesture, a drag or a burst of wheel
@@ -200,8 +213,9 @@ steps or arrow keys one gesture and one undo step, focus rings for the keyboard 
   holds no step, so neither changes. Both follow the frame clock's header update, which repaints only on a change.
 - **Oversampling** choices are the session's state (Settled 28), one undo step each, with presets and A/B.
 - **The scope's window** is UI state: no undo step.
-- **Menus** open under their field. Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes; Escape closes a
-  dialog, then the help card.
+- **Menus** open under their field. Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes; F1 grows the help
+  into the manual card, F1 again opens its section online; Escape closes the manual card, then a dialog, then the
+  help card. ⚙ › Help's dialog has **Manual ↗** (the manual's top online).
 
 ## Settings (the user's, never the session's)
 
@@ -267,7 +281,8 @@ Scenes: the default in both themes (also at 75, 150 and 200 %), the minimum size
 wide and XL, the help card in both themes, the Live, Filter and ⚙ menus, 32× at 96 kHz (the field reads 16×, the
 menu says why), Minimum phase, keyboard focus, Learn listening on a quiet programme under a −6 dB Ceiling (pressed as
 the editor opens: the scope shows the quiet bus, then the bus brought up into the Ceiling), Input as drive with Auto
-Gain off (Light). A menu is drawn by the look's own menu drawing under its field (a
+Gain off (Light), the grown manual card (`23-manual-*`: Auto Gain's section and Ceiling's row, Dark and Light, at
+the default and the minimum size). A menu is drawn by the look's own menu drawing under its field (a
 pop-up window does not stay open on a headless display without a window manager). The scenes are deterministic,
 two runs the same bytes: the real pointer is parked in the screen's far corner, off the window, and vblank does
 not drive the frame clock (`GalenaEditor::stopVBlankClock`), the scene's own frames do; the help-card scenes fail
@@ -281,7 +296,9 @@ and the bar's contents inside and apart, the compact breakpoint, the mock's size
 the scope at any Ceiling); Tab reaching every control in order, the scope no stop and a picture, titles,
 descriptions, the toggles' state, the knobs' focus rings clear of their read-outs and labels (focused and
 unfocused paint the same from the read-out down, at 1x and 2x, on both rails), every help text one sentence, the header's help; the help card (its delay,
-place, hover and focus, leaving); the toolbar (the defaults' read-outs, the latency against the host's, a Live
+place, hover and focus, leaving, its Manual › F1 line, standing aside for the grown card), ⚙ › Help's Manual ↗; the
+kit's manual card checks (`checkManualCard`: every control mapped, F1 by pointer and focus, closing, the press
+reaching the knob, the right-click item, placement at 760 × 420 and 920 × 560, contrast); the toolbar (the defaults' read-outs, the latency against the host's, a Live
 choice one undo step, the Filter and the latency following, the window as UI state, not undoable, bad values);
 the cap at 96, 192 and 44.1 kHz (the field against the factor the chain runs, the menu's note and tick); the
 Ceiling's lines (on the 0 dBFS lines at 0 dB, a drag of either line to a dB's height setting it in one gesture
@@ -324,12 +341,12 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 
 | File | Role |
 |---|---|
-| `GalenaEditor` | the editor on the kit's `EditorShell` and `PresetMenus`: layout, reflow, frame clock, the help card, Escape's order, `HelpHost` |
+| `GalenaEditor` | the editor on the kit's `EditorShell` and `PresetMenus`: layout, reflow, frame clock, the help card (`helpShown`, `helpHidden`; the shell is the `HelpHost` and owns the manual card), Escape's order |
 | `GalenaController` | the kit's `Controller` with Galena's help and steps, the oversampling state and the factor in effect, the latency, Auto Gain's figure, Learn, the UI state |
 | `Theme` | `brand()` (name, version), Bypass's strength for the removed part |
 | `UiState.h` | the frozen UI state keys |
 | `Help` | every control's name and sentence |
-| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
+| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*): every help ID (`helpIds`, the kit header's) |
 | `ScopeModel` | the editor's one reader of the feed: the history mirror, the meters |
 | `ScopeView` | the scope, `ColumnMap`, `ScopeGeometry` |
 | `DisplayToolbar` (with `FieldButton`), `MeterStrip`, `ControlBar` (with `LampButton` and `InputBinding`, the Input knob's binding that ends Learn first), `HelpCard` | the parts |

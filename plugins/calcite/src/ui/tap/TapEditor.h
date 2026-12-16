@@ -12,8 +12,8 @@ class TapProcessor;
 
 /**
     Calcite Tap's editor (src/ui/DESIGN.md): the name Switch lists it under, the link lamp and a meter of
-    what it sends. Free resizing from 320 × 140, on the kit's EditorShell (its size under the name "tap"; no Help:
-    no room for the dialog).
+    what it sends. Free resizing from 320 × 140, on the kit's EditorShell (its size under the name "tap"; no Help and
+    no grown help card: no room for either; ⚙ › Manual ↗ opens Tap's section online).
 */
 class TapEditor final : public ui::wb::EditorShell
 {

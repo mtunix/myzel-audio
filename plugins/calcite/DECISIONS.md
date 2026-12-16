@@ -232,3 +232,15 @@ building it; each with the alternative left.
     a colour of its own, the header's cube included. The lit panel, the lamp, Match and focus take the lane's amber
     and its Light split (common/DESIGN.md, *Workbench*, *Lane palette*); every contrast pair Calcite draws is one of
     the kit's. Alternative: the pale amber kept as Calcite's (close to the lane's amber, and one colour per tool).
+52. **F1 grows Switch's help into its manual section; Tap opens it from ⚙** (issue #74 of #65, 2026-12-16; the
+    maintainer's brief): Switch takes the kit's manual card (common/DESIGN.md, *Workbench*, *The manual card*); its
+    `LinkStatusLine` gains **Manual ›** and the F1 keycap; every control's right-click menu "<Name> in the manual",
+    ⚙ › Help a Manual ↗ link. Tap has no card: ⚙ › **Manual ↗** opens *Calcite Tap* online.
+53. **How Switch's card and link fit its small window** (issue #74, 2026-12-16; chosen while building it,
+    **awaiting the maintainer's review**): the keycap alone where the sentence needs the room (every help fits
+    beside it at 420 px); a help lingers 0.8 s after the pointer leaves its control and stays while the pointer is
+    on the line, except in Placement's slot away from the link, where it goes at once so the button comes back; at
+    420 × 240 the card is 144 px and its section scrolls; a panel is a button and is never covered: its card is
+    compact (name, state, links) in the room under it. Panels and slots link *Calcite Switch*, a Trim its
+    *Controls* row, Placement *Switch on another track*. Alternatives: covering the panel below its top edge (the
+    card with its section, over a click target); no F1 on Switch below a size.

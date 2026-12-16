@@ -2,8 +2,11 @@
 
 #include "Programme.h"
 
+#include "common/manual/Manual.h"
 #include "common/testing/UiTestKit.h"
 #include "common/testing/WorkbenchSelfTest.h"
+#include "common/ui/ManualSectionView.h"
+#include "common/ui/workbench/ManualLook.h"
 #include "common/ui/workbench/UserSettings.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/DisplayScales.h"
@@ -2004,6 +2007,52 @@ void checkStatusAndModes (HaliteProcessor& p, HaliteEditor& editor)
 
 } // namespace
 
+// The help card's body on Halite's manual (common/DESIGN.md, Manual, The section view; the cases are Galena's [manualview]).
+void checkManualSection()
+{
+    std::printf ("Manual section view\n");
+    const auto& manual = myzel::manual::PluginManual::get();
+    myzel::ui::ManualSectionView view (myzel::workbench::manualLook (ui::theme::current()));
+    view.setMaximumHeight (432);
+
+    auto all = true;
+    for (const auto& h : manual.doc().headings())
+        if (const auto s = manual.section (h.anchor))
+        {
+            view.setSection (s->markdown);
+            view.setSize (436, view.heightForWidth (436));
+            all = all && view.getHeight() <= 432 && (view.getHeight() > 0) == ! s->markdown.empty();
+        }
+    check (all, "every section of the embedded manual lays out on the 460 px card, at most 432 px tall");
+
+    const auto shapes = manual.section ("the-three-shapes");
+    check (shapes.has_value(), "the manual has The three shapes");
+    view.setSection (shapes ? shapes->markdown : std::string());
+    view.setHighlightedRow ("Split");
+    view.setSize (436, view.heightForWidth (436));
+    check (view.getHighlightedRowArea().has_value(), "Split's row is found by its bold name and marked");
+    check (view.getFullManualLines().empty(), "its table has three columns: drawn whole, no line to the full manual");
+
+    const auto threshold = manual.row ("controls", "Threshold");
+    check (threshold.has_value(), "the Controls table has Threshold");
+    if (threshold)
+        view.setRow (*threshold);
+    check (view.getPlainText().startsWith ("Threshold (Voice)\nRange: "),
+           "a row reads as a definition list: the first cell's qualifier on its own line, then Range");
+
+    for (const auto name : { myzel::workbench::ThemeName::dark, myzel::workbench::ThemeName::light })
+    {
+        juce::StringArray failed;
+        const auto pairs = myzel::workbench::manualLook (myzel::workbench::theme::tokens (name)).contrastPairs();
+        for (const auto& pair : pairs)
+            if (const auto ratio = myzel::ui::ManualLook::contrast (pair.foreground, pair.background); ratio < pair.minimum)
+                failed.add (pair.what + " " + juce::String (ratio, 2));
+        check (failed.isEmpty(), (juce::String (name == myzel::workbench::ThemeName::dark ? "Dark" : "Light") + ": the view's "
+                                  + juce::String ((int) pairs.size()) + " text and focus pairs meet their ratio"
+                                  + (failed.isEmpty() ? juce::String() : ": " + failed.joinIntoString ("; "))).toRawUTF8());
+    }
+}
+
 int runUiSelfTest (const ScratchSession& scratch)
 {
     failures = 0;
@@ -2030,6 +2079,7 @@ int runUiSelfTest (const ScratchSession& scratch)
     checkDisplay (p, *editor);
     checkSidebar (p, *editor);
     checkStatusAndModes (p, *editor);
+    checkManualSection();
 
     editor.reset();
     std::printf ("%s: %d failure%s\n", failures == 0 ? "PASS" : "FAIL", failures, failures == 1 ? "" : "s");

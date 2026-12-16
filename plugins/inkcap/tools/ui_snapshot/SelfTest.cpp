@@ -811,6 +811,7 @@ int runUiSelfTest (const ScratchSession& scratch)
     checkSession (p, *editor);
     checkTooltips (p, *editor);
     checkPlainTooltips (*editor, "glass face");
+    checkManualContrast();
 
     editor.reset();
     std::printf ("%s: %d failure%s\n", failures == 0 ? "PASS" : "FAIL", failures, failures == 1 ? "" : "s");

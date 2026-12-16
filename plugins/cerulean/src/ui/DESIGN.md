@@ -526,7 +526,7 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 ```
 cmake --build build-ui --target CeruleanUiSnapshot
 xvfb-run -a -s "-screen 0 3000x2000x24" build-ui/plugins/cerulean/tools/CeruleanUiSnapshot_artefacts/Release/CeruleanUiSnapshot <scratch dir>
-… CeruleanUiSnapshot --selftest    # panel: drag/fine/reset/wheel/detent/a11y/relabel/sync/freeze/deck/undo/presets/A-B/key sizes and lamp placement/duck strip/mix lock/scale/tips;
+… CeruleanUiSnapshot --selftest    # panel: drag/fine/reset/wheel/detent/a11y/relabel/sync/freeze/deck/undo/presets/A-B/key sizes and lamp placement/duck strip/mix lock/scale/tips/manual view contrast;
                                  # studio: switching/persistence/default view, sliders, typed values, relabel/sync, freeze, tempo, meters, tips
 … CeruleanUiSnapshot <dir> --tips  # the tooltip sheet: tooltips.png, tooltips@2x.png
 … CeruleanUiSnapshot --leakcheck   # open/close the editor 8× (use a Debug build for the leak detector)

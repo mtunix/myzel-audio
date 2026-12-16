@@ -310,7 +310,7 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 ```
 cmake --build build-ui --target UmberUiSnapshot
 xvfb-run -a -s "-screen 0 3000x2000x24" build-ui/plugins/umber/tools/UmberUiSnapshot_artefacts/Release/UmberUiSnapshot <scratch dir>
-… UmberUiSnapshot --selftest              # drag/fine/reset/wheel/detent/a11y/undo/presets/A-B/mix lock/scale/focus order/studio view/M/S layout/tooltip checks
+… UmberUiSnapshot --selftest              # drag/fine/reset/wheel/detent/a11y/undo/presets/A-B/mix lock/scale/focus order/studio view/M/S layout/tooltip checks/manual view contrast
 … UmberUiSnapshot --leakcheck             # open/close the editor 8× (use a Debug build for the leak detector)
 … UmberUiSnapshot <dir> --tips            # the tooltip sheet only: tooltips.png, tooltips@2x.png
 ```

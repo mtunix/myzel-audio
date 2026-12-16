@@ -13,6 +13,7 @@
 
 #include "SelfTest.h"
 
+#include "common/testing/ManualScenes.h"
 #include "common/testing/SnapshotTool.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -345,6 +346,24 @@ void timeRendering (ViewMode view)
     }
 }
 
+/** The help card's manual section (common/DESIGN.md, Manual, The section view) as the Tip's last section: Mulberry's
+    Tip palette on its bubble, 340 px wide, at most 60 % of the window tall. */
+void renderManualScenes (const juce::File& dir)
+{
+    using myzel::ui::ManualLook;
+    const auto& pal = myzel::ui::Theme::palette();
+    const auto look = ManualLook::family (pal);
+    const ManualCard card { pal.headerBottom, pal.bubbleFill, pal.bubbleEdge.withMultipliedAlpha (0.8f), 5.0f, 11, 7, 340, 348 };
+
+    saveManualScene (dir, { "manual-01-time-centre", "time-centre", {}, {}, {}, 0.0f, true }, look, card);
+    saveManualScene (dir, { "manual-02-loop-end", "the-loop-left-top-row", {}, {}, "Feedback", 1.0f, false }, look, card);
+    saveManualScene (dir, { "manual-03-loop-feedback", "the-loop-left-top-row", {}, {}, "Feedback", 0.0f, true }, look, card);
+    saveManualScene (dir, { "manual-04-machines", "the-machines", {}, {}, {}, 0.0f, false }, look, card);
+    saveManualScene (dir, { "manual-06-feedback-row", "the-loop-left-top-row", "Feedback", {}, {}, 0.0f, true }, look, card);
+    saveManualScene (dir, { "manual-05-subset", {}, {}, manualSubsetSample(), "Dual", 0.0f, true }, look,
+                     { pal.headerBottom, pal.bubbleFill, pal.bubbleEdge.withMultipliedAlpha (0.8f), 5.0f, 11, 7, 340, 1000 });
+}
+
 /** The tooltip sheet: Mulberry's kinds of tip as the kit draws them, then two kit patterns Mulberry does not use. */
 std::vector<myzel::ui::Tip> tipSheet()
 {
@@ -394,6 +413,7 @@ int main (int argc, char* argv[])
         .runSelfTest = runUiSelfTest,
         .renderScenes = [] (const juce::File& dir)
         {
+            renderManualScenes (dir);
             for (const auto& scene : scenes)
                 runScene (scene, dir);
         },

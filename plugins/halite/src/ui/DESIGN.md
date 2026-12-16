@@ -604,7 +604,11 @@ selected event, the Advanced row, the sidebar docked, collapsed and as an overla
 size), Live with Allround, Bypass with Listen, each band soloed (Ess with Harsh off, Harsh on and selected), Harsh inside the
 Ess band (the spectrum's chips side by side), the
 sidebar 3 s after a reset with the pointer on the totals, the dialogs, typed entry and hover help, a knob in keyboard focus (the large Threshold; a small one on the
-compact rails), the host playing from 0:42 (song positions in the list), Learn listening, learned and with too few esses; then the timing in
+compact rails), the host playing from 0:42 (song positions in the list), Learn listening, learned and with too few esses; first, apart from the
+editor, the help card's manual section on the 460 px card (`manual-*`: *The three shapes* with Split marked, Dark with @2x and Light;
+scrolled at 240 px with Spectral marked, under both fades; Wide marked at 240 px, scrolled into view by the
+view itself; the Threshold row; a sample of the whole subset in both themes; common/DESIGN.md, *Manual*,
+*The section view*); then the timing in
 *Performance* (`HALITE_TIMING_ONLY=1` runs the timing alone, `HALITE_TIMING_ONLY=window` the real window's
 alone; the window timing runs only on a screen of 2560 × 1600 or more, the documented setup, and is skipped on
 any other, so a plain `xvfb-run -a` never prints a window figure; it prints the message thread's cycles, its
@@ -648,7 +652,9 @@ collapsed and overlay); the help
 texts one sentence each, each whole in the status line at the default size (the display's hints included), and every
 focusable control described; the factory presets (the categories, the
 count, one loaded from the menu leaving Listen, Bypass and the latency, one undo step); the status line,
-Learn, Live.
+Learn, Live; the manual's section view (every section of the embedded manual on the 460 px card within 432 px,
+Split's row found and marked in *The three shapes*, drawn whole, the Threshold row as a definition list after its
+"(Voice)" line, every text and the focus ring at their contrast in Dark and Light).
 
 ```sh
 cmake --build build-dev --target HaliteUiSnapshot

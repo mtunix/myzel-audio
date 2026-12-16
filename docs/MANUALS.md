@@ -32,11 +32,16 @@ The plugin's help card draws a small subset of markdown. A section the map links
 a table it links a row of, use only:
 
 - paragraphs, **bold**, *italic* and `inline code`;
-- lists;
-- tables of up to three columns.
+- lists, bulleted or numbered, nested one level (a deeper item is drawn at the second level);
+- tables of up to three columns, each with its header row;
+- `###` subsections.
 
-Wider tables and images may appear in such a section, but the card shows them only as a link to the full
-manual. Lead with what the control does to the sound: the card is small and scrolls.
+Wider tables and images may appear in such a section, but the card shows each only as one line that opens the full
+manual ("Table in the full manual ↗"): an image counts when it stands alone in its paragraph; one inside a sentence
+shows as its alt text. Anything else is drawn as plain text: a fenced block as lines of code, a quote as a
+paragraph; rules and HTML comments are left out. A link is drawn as its text, so a reference to another section is
+written as its heading in italics (*Speed*), and the map's *See also* can link it. Lead with what the control does to the
+sound: the card is small and scrolls. How the card draws it: `common/DESIGN.md`, *Manual*, *The section view*.
 
 Sections no control links to (the quick start, measurements, limits) may use anything GitHub renders.
 
@@ -54,7 +59,13 @@ The row's first cell starts with the control's name in bold, with anything after
 
 A row is found under a section (its subsections included), in the first table that has it, by the whole
 first cell's text (`Threshold (Voice)`) or by one of its bold names (`Threshold`, `High`). The header row
-names the columns the card shows beside each cell, so every table has one.
+names the columns the card shows beside each cell, so every table has one. The card draws the row as a short
+list. Its title names the control, so the first cell's bold names are not repeated; what else that cell holds comes
+first: a range in parentheses (`**Feedback** (0 – 120 %)`) as Range, when the table has no Range column; anything
+else (`**Threshold** (Voice)`) as the whole cell on its own line. Then every other column under its header (Range,
+Default), then the description, the column headed "What it does" or else the last (which may have an empty
+header). The same bold name marks the current choice's
+row in a section's table (Halite's *The three shapes*: **Split**).
 
 ## The control map
 

@@ -20,10 +20,12 @@ if(MYZEL_LOG_TRACK_INFO)
     target_compile_definitions(MyzelPlugin INTERFACE MYZEL_LOG_TRACK_INFO=1)
 endif()
 
-# The plugin's manual: sections and table rows by anchor, the controls' map, the online link. JUCE-free.
+# The plugin's manual: sections and table rows by anchor, a section as the help card's blocks, the controls' map,
+# the online link. JUCE-free.
 # Its embedded text comes from <Project>Manual (cmake/MyzelPlugin.cmake), which every <Name>Shared links.
 add_library(MyzelManual INTERFACE)
-target_sources(MyzelManual INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/manual/Markdown.cpp ${CMAKE_CURRENT_SOURCE_DIR}/manual/Manual.cpp)
+target_sources(MyzelManual INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/manual/Markdown.cpp ${CMAKE_CURRENT_SOURCE_DIR}/manual/Blocks.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/manual/Manual.cpp)
 target_link_libraries(MyzelManual INTERFACE MyzelCommon)
 
 # Linked straight into each format's binary (myzel_add_plugin): a load-time read of the embedded manual, so the
@@ -68,6 +70,7 @@ target_sources(MyzelUi INTERFACE ${MYZEL_UI_SOURCES})
 target_link_libraries(MyzelUi INTERFACE
     MyzelCommon
     MyzelPlugin
+    MyzelManual
     MyzelUiAssets
     juce::juce_gui_extra
     melatonin_blur)

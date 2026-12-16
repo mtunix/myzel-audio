@@ -1,4 +1,5 @@
 #include "common/manual/Markdown.h"
+#include "common/manual/Scan.h"
 
 #include <algorithm>
 #include <cctype>
@@ -9,6 +10,10 @@ namespace myzel::manual
 namespace
 {
 
+using scan::isBlank;
+using scan::matching;
+using scan::trim;
+
 bool isAsciiAlnum (char c)
 {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
@@ -17,19 +22,6 @@ bool isAsciiAlnum (char c)
 bool isAsciiPunct (char c)
 {
     return (c >= '!' && c <= '/') || (c >= ':' && c <= '@') || (c >= '[' && c <= '`') || (c >= '{' && c <= '~');
-}
-
-bool isBlank (std::string_view s)
-{
-    return s.find_first_not_of (" \t") == std::string_view::npos;
-}
-
-std::string_view trim (std::string_view s)
-{
-    const auto first = s.find_first_not_of (" \t");
-    if (first == std::string_view::npos)
-        return {};
-    return s.substr (first, s.find_last_not_of (" \t") - first + 1);
 }
 
 constexpr char32_t replacement = 0xfffd;
@@ -174,21 +166,6 @@ std::size_t closingBacktickRun (std::string_view s, std::size_t from, std::size_
     return std::string_view::npos;
 }
 
-std::size_t matching (std::string_view s, std::size_t open, char openChar, char closeChar)
-{
-    int depth = 0;
-    for (auto i = open; i < s.size(); ++i)
-    {
-        if (s[i] == '\\')
-            ++i;
-        else if (s[i] == openChar)
-            ++depth;
-        else if (s[i] == closeChar && --depth == 0)
-            return i;
-    }
-    return std::string_view::npos;
-}
-
 bool spaceOrEdge (std::string_view s, std::size_t i, int offset)
 {
     const auto at = (std::ptrdiff_t) i + offset;
@@ -213,11 +190,178 @@ std::vector<std::string> boldNames (std::string_view cell)
     return names;
 }
 
-struct Fence
+// plainText's rule for one '*', '~' or '_': whether it is text rather than markup.
+bool delimiterIsText (std::string_view s, std::size_t i)
 {
-    char marker = 0;
-    std::size_t length = 0;
-};
+    const char c = s[i];
+    if (c == '_')
+    {
+        // Within a word, as in snake_case, an underscore is text.
+        const bool inWord = i > 0 && i + 1 < s.size() && isAsciiAlnum (s[i - 1]) && isAsciiAlnum (s[i + 1]);
+        return inWord || (spaceOrEdge (s, i, -1) && spaceOrEdge (s, i, 1));
+    }
+    // A delimiter touches text on one side; a lone '*' between spaces is text.
+    return spaceOrEdge (s, i, -1) && spaceOrEdge (s, i, 1) && (i + 1 >= s.size() || s[i + 1] != c);
+}
+
+std::size_t runEnd (std::string_view s, std::size_t i)
+{
+    auto end = i;
+    while (end < s.size() && s[end] == s[i])
+        ++end;
+    return end;
+}
+
+// Whether a later run of the delimiter can close the emphasis an opener here starts: two or more for bold, one or
+// three or more for italic, touching text on its left.
+bool closerAhead (std::string_view s, std::size_t from, char c, bool bold)
+{
+    for (auto k = from; k < s.size();)
+    {
+        if (s[k] == '\\')
+        {
+            k += 2;
+            continue;
+        }
+        if (s[k] != c)
+        {
+            ++k;
+            continue;
+        }
+        const auto end = runEnd (s, k);
+        const auto n = end - k;
+        if ((n > 1 || ! delimiterIsText (s, k)) && ! spaceOrEdge (s, k, -1) && (bold ? n >= 2 : n != 2))
+            return true;
+        k = end;
+    }
+    return false;
+}
+
+void emit (Inline& out, std::string_view text, bool bold, bool italic, bool code)
+{
+    if (text.empty())
+        return;
+    if (code)
+        bold = italic = false;
+    if (! out.empty() && out.back().bold == bold && out.back().italic == italic && out.back().code == code)
+        out.back().text.append (text);
+    else
+        out.push_back ({ std::string (text), bold, italic, code });
+}
+
+// Every character plainText keeps is emitted, in order, and nothing else: only the style is added.
+void parseInto (std::string_view s, Inline& out, bool bold, bool italic)
+{
+    for (std::size_t i = 0; i < s.size();)
+    {
+        const char c = s[i];
+        if (c == '\\' && i + 1 < s.size() && isAsciiPunct (s[i + 1]))
+        {
+            emit (out, s.substr (i + 1, 1), bold, italic, false);
+            i += 2;
+        }
+        else if (c == '`')
+        {
+            const auto run = runEnd (s, i);
+            const auto close = closingBacktickRun (s, run, run - i);
+            if (close == std::string_view::npos)
+            {
+                emit (out, s.substr (i, run - i), bold, italic, false);
+                i = run;
+                continue;
+            }
+            auto code = s.substr (run, close - run);
+            if (code.size() >= 2 && code.front() == ' ' && code.back() == ' ' && ! isBlank (code))
+                code = code.substr (1, code.size() - 2);
+            emit (out, code, bold, italic, true);
+            i = close + (run - i);
+        }
+        else if (c == '[' || (c == '!' && i + 1 < s.size() && s[i + 1] == '['))
+        {
+            const auto open = c == '[' ? i : i + 1;
+            const auto close = matching (s, open, '[', ']');
+            if (close == std::string_view::npos)
+            {
+                emit (out, s.substr (i, 1), bold, italic, false);
+                ++i;
+                continue;
+            }
+            parseInto (s.substr (open + 1, close - open - 1), out, bold, italic);
+            i = close + 1;
+            if (i < s.size() && (s[i] == '(' || s[i] == '['))
+            {
+                const auto end = matching (s, i, s[i], s[i] == '(' ? ')' : ']');
+                if (end != std::string_view::npos)
+                    i = end + 1;
+            }
+        }
+        else if (c == '<' && i + 1 < s.size() && (std::isalpha ((unsigned char) s[i + 1]) || s[i + 1] == '/'))
+        {
+            const auto close = s.find ('>', i);
+            if (close == std::string_view::npos)
+            {
+                emit (out, s.substr (i, 1), bold, italic, false);
+                ++i;
+                continue;
+            }
+            const auto inner = s.substr (i + 1, close - i - 1);
+            if (inner.find (':') != std::string_view::npos && inner.find (' ') == std::string_view::npos)
+                emit (out, inner, bold, italic, false);  // an autolink shows its address
+            i = close + 1;
+        }
+        else if (c == '*' || c == '~' || c == '_')
+        {
+            const auto end = runEnd (s, i);
+            const auto n = end - i;
+            if (n == 1 && delimiterIsText (s, i))
+                emit (out, s.substr (i, 1), bold, italic, false);
+            else if (c != '~')
+            {
+                // A run closes what is open, else opens what a later run closes; strikethrough styles nothing.
+                const bool canClose = ! spaceOrEdge (s, i, -1), canOpen = ! spaceOrEdge (s, end - 1, 1);
+                const auto toggle = [&] (bool& on, bool wantsBold)
+                {
+                    if (on && canClose)
+                        on = false;
+                    else if (! on && canOpen && closerAhead (s, end, c, wantsBold))
+                        on = true;
+                };
+                if (n >= 2)
+                    toggle (bold, true);
+                if (n != 2)
+                    toggle (italic, false);
+            }
+            i = end;
+        }
+        else
+        {
+            emit (out, s.substr (i, 1), bold, italic, false);
+            ++i;
+        }
+    }
+}
+
+} // namespace
+
+Inline parseInline (std::string_view s)
+{
+    Inline out;
+    parseInto (s, out, false, false);
+    return out;
+}
+
+std::string textOf (const Inline& spans)
+{
+    std::string out;
+    for (const auto& span : spans)
+        out += span.text;
+    return out;
+}
+
+std::string plainText (std::string_view s)
+{
+    return textOf (parseInline (s));
+}
 
 std::optional<Fence> fenceOf (std::string_view line)
 {
@@ -234,13 +378,14 @@ std::optional<Fence> fenceOf (std::string_view line)
     return Fence { marker, length };
 }
 
-struct AtxHeading
+bool closesFence (const Fence& open, std::string_view line)
 {
-    int level;
-    std::string_view content;
-};
+    const auto f = fenceOf (line);
+    return f && f->marker == open.marker && f->length >= open.length
+           && isBlank (line.substr (line.find (f->marker) + f->length));
+}
 
-std::optional<AtxHeading> headingOf (std::string_view line)
+std::optional<AtxHeading> atxHeading (std::string_view line)
 {
     const auto indent = line.find_first_not_of (' ');
     if (indent == std::string_view::npos || indent > 3)
@@ -257,95 +402,6 @@ std::optional<AtxHeading> headingOf (std::string_view line)
     else if (lastText + 1 < content.size() && (content[lastText] == ' ' || content[lastText] == '\t'))
         content = trim (content.substr (0, lastText));
     return AtxHeading { (int) hashes, content };
-}
-
-} // namespace
-
-std::string plainText (std::string_view s)
-{
-    std::string out;
-    out.reserve (s.size());
-    for (std::size_t i = 0; i < s.size();)
-    {
-        const char c = s[i];
-        if (c == '\\' && i + 1 < s.size() && isAsciiPunct (s[i + 1]))
-        {
-            out += s[i + 1];
-            i += 2;
-        }
-        else if (c == '`')
-        {
-            auto run = i;
-            while (run < s.size() && s[run] == '`')
-                ++run;
-            const auto close = closingBacktickRun (s, run, run - i);
-            if (close == std::string_view::npos)
-            {
-                out.append (s.substr (i, run - i));
-                i = run;
-                continue;
-            }
-            auto code = s.substr (run, close - run);
-            if (code.size() >= 2 && code.front() == ' ' && code.back() == ' ' && ! isBlank (code))
-                code = code.substr (1, code.size() - 2);
-            out.append (code);
-            i = close + (run - i);
-        }
-        else if (c == '[' || (c == '!' && i + 1 < s.size() && s[i + 1] == '['))
-        {
-            const auto open = c == '[' ? i : i + 1;
-            const auto close = matching (s, open, '[', ']');
-            if (close == std::string_view::npos)
-            {
-                out += c;
-                ++i;
-                continue;
-            }
-            out += plainText (s.substr (open + 1, close - open - 1));
-            i = close + 1;
-            if (i < s.size() && (s[i] == '(' || s[i] == '['))
-            {
-                const auto end = matching (s, i, s[i], s[i] == '(' ? ')' : ']');
-                if (end != std::string_view::npos)
-                    i = end + 1;
-            }
-        }
-        else if (c == '<' && i + 1 < s.size() && (std::isalpha ((unsigned char) s[i + 1]) || s[i + 1] == '/'))
-        {
-            const auto close = s.find ('>', i);
-            if (close == std::string_view::npos)
-            {
-                out += c;
-                ++i;
-                continue;
-            }
-            const auto inner = s.substr (i + 1, close - i - 1);
-            if (inner.find (':') != std::string_view::npos && inner.find (' ') == std::string_view::npos)
-                out.append (inner);  // an autolink shows its address
-            i = close + 1;
-        }
-        else if (c == '*' || c == '~')
-        {
-            // A delimiter touches text on one side; a lone '*' between spaces is text.
-            if (spaceOrEdge (s, i, -1) && spaceOrEdge (s, i, 1) && (i + 1 >= s.size() || s[i + 1] != c))
-                out += c;
-            ++i;
-        }
-        else if (c == '_')
-        {
-            // Within a word, as in snake_case, an underscore is text.
-            const bool inWord = i > 0 && i + 1 < s.size() && isAsciiAlnum (s[i - 1]) && isAsciiAlnum (s[i + 1]);
-            if (inWord || (spaceOrEdge (s, i, -1) && spaceOrEdge (s, i, 1)))
-                out += c;
-            ++i;
-        }
-        else
-        {
-            out += c;
-            ++i;
-        }
-    }
-    return out;
 }
 
 std::string slug (std::string_view headingMarkdown)
@@ -461,7 +517,7 @@ Document::Document (std::string_view markdown)
         {
             if (! fence)
                 fence = f;
-            else if (f->marker == fence->marker && f->length >= fence->length && isBlank (std::string_view (lines[i]).substr (lines[i].find (f->marker) + f->length)))
+            else if (closesFence (*fence, lines[i]))
                 fence.reset();
             code.push_back (i);
             continue;
@@ -471,7 +527,7 @@ Document::Document (std::string_view markdown)
             code.push_back (i);
             continue;
         }
-        const auto h = headingOf (lines[i]);
+        const auto h = atxHeading (lines[i]);
         if (! h)
             continue;
 

@@ -128,6 +128,8 @@ build/plugins/galena/tests/GalenaTests "[measure]"                # GalenaMeasur
 build/plugins/galena/tests/GalenaTests "[gatekit]"                # the shared gate kit on known answers: rows, the measure tool, the click metric, the golden check
 build/plugins/galena/tests/GalenaTests "[manual]"                 # the embedded manual: every heading's anchor against GitHub's, a section and a table row by anchor, the map's links
 build/plugins/galena/tests/GalenaTests "[manualkit]"              # the shared manual reader (common/manual) on known answers: anchors, sections, rows, the map file, the link
+build/plugins/galena/tests/GalenaTests "[manualcard]"             # the help card's markdown (common/manual/Blocks.h): spans, lists, tables, the full manual's lines, rows, malformed input
+build/plugins/galena/tests/GalenaTests "[manualview]"             # the section view (common/ui): every section of the seven manuals in both kits' looks, scrolling, the highlight, the link line, accessibility
 taskset -c 5 build/plugins/galena/tests/GalenaTests "[.perf]"     # % of one core per factor, filter, mode, Delta (note the load average)
 xvfb-run -a tools/pluginval.sh galena build 10 vst3,lv2            # pluginval, strictness 10, VST3 and LV2
 xvfb-run -a clap-validator validate build/plugins/galena/Galena_artefacts/Release/CLAP/Galena.clap   # clap-validator 0.4.1 (a release binary from free-audio/clap-validator)

@@ -305,7 +305,12 @@ time; 16 and 29 are the Drum with Swell, 32 Delta on 64k at 1/2, 33 Delta on 128
 (the longest A and B read-outs in the studio's row), 17 and 18 Duck's strip at 9 dB of reduction, at 100 %
 with @2x and at 75 %; 07 and 09 show Circuit dimmed at Drive 0, 19 Oil Can at Drive 5 on By
 machine (Valve, the value dimmed), 28 the studio's Circuit on By machine (Desk, the value
-dimmed), 30 on Class A, 31 a deck knob's value bubble, X-Feed hovered in Dual, with @2x); `--selftest` runs the
+dimmed), 30 on Class A, 31 a deck knob's value bubble, X-Feed hovered in Dual, with @2x), and first the help
+card's manual section in the Tip's palette on its 340 px bubble, at most 348 px tall (`manual-01` *Time (centre)*
+with @2x, `manual-03` *The loop* scrolling with Feedback marked, `manual-02` the same at its end (no fade), `manual-04` *The
+machines* with its table as the full manual's line, `manual-05` a sample of the whole subset, `manual-06` Feedback's
+row with its range; common/DESIGN.md,
+*Manual*, *The section view*); `--selftest` runs the
 interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
 detent, machine keys and legends (every key 67 px, Delta in the top row, its Memory a 4-step
 switch reading its size; every studio row inside the Machine card), machine changes that set A and B (every pair, both views,
@@ -332,7 +337,10 @@ circuit, its value dim, the dim at Drive 0 and back above it (automation and Dri
 tip's "(now: …)" following the machine by key, undo, automation, preset and A/B, the studio's row,
 value and tip agreeing with the deck's, its value dim as drawn (the name stays lit), its accessible
 value, typed names, refusals and the unchanged commit on By machine, Drive's pointers, and every
-deck title and value whole and apart at 66 px) and the shared editor checks. `--tips` renders the tooltip sheet
+deck title and value whole and apart at 66 px), the shared editor checks and the manual's section view (every
+section of the embedded manual within 348 px on the Tip, scrolling only when taller, *The loop* scrolling under its
+fade with Feedback's row marked, Feedback's row keeping its range as Range, the machines' table one line whose
+Return calls the caller; the shared checks add the view's contrast on Mulberry's Tip palette). `--tips` renders the tooltip sheet
 (`tooltips.png`, `tooltips@2x.png`): a machine key of each kind, Time in Dual with the panel's
 drag, Output, Duck on, Feedback, Drive with its pointer to Circuit, Hold, the studio's Time,
 Param A, Mode and Hold Mode's choices, Circuit's on Oil Can, Bypass, the header's Save, two plain

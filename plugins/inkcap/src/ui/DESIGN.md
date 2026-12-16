@@ -240,7 +240,8 @@ as, the user category, search, save, rename, a click that loads, delete, Escape)
 session's page; the tooltips (each control's tip and its plain text, every tooltip in sections
 on the main page, each module page and the browser, the On/Off tags following *bypass*, Lock and
 the mix lock, the seed line's Sync and Free with a host playing and stopped, the face's
-`TipWindow` showing a tip in sections, and the kit's `checkPlainTooltips`). It replaces the
+`TipWindow` showing a tip in sections, and the kit's `checkPlainTooltips`); the manual section view's contrast on
+the kit palette's Tip (`checkManualContrast`). It replaces the
 shared `runEditorChecks`, which assume the shared header (PLAN.md, *Shared infrastructure*).
 `--tips` renders the tooltip sheet (`tooltips.png`, `tooltips@2x.png`): every tip of the face on
 the glass, the seed line's in both clocks and the padlock's locked and unlocked.

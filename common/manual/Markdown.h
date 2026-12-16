@@ -14,9 +14,47 @@
 namespace myzel::manual
 {
 
-/** Inline markdown as the text GitHub shows: code spans, emphasis, strikethrough and links reduced
-    to their text, backslash escapes resolved. */
+/** A run of inline text in one style. Code is never bold or italic. */
+struct Span
+{
+    std::string text;
+    bool bold = false, italic = false, code = false;
+
+    bool operator== (const Span&) const = default;
+};
+
+using Inline = std::vector<Span>;
+
+/** Inline markdown as styled spans, as the help card draws it: code spans, bold, italic; strikethrough, links
+    and HTML reduced to their text, backslash escapes resolved. An emphasis that does not close styles nothing. */
+Inline parseInline (std::string_view inlineMarkdown);
+
+/** The spans' text, joined. */
+std::string textOf (const Inline&);
+
+/** Inline markdown as the text GitHub shows: parseInline's text. */
 std::string plainText (std::string_view inlineMarkdown);
+
+/** An ATX heading line ("## Title"): its '#' count and its content, a closing run of '#' dropped. */
+struct AtxHeading
+{
+    int level = 0;
+    std::string_view content;
+};
+
+std::optional<AtxHeading> atxHeading (std::string_view line);
+
+/** A fenced code block's opening line (three or more '`' or '~', indented up to three spaces). */
+struct Fence
+{
+    char marker = 0;
+    std::size_t length = 0;
+};
+
+std::optional<Fence> fenceOf (std::string_view line);
+
+/** Whether a line closes the block that `open` opened. */
+bool closesFence (const Fence& open, std::string_view line);
 
 /** GitHub's anchor for a heading's markdown, before a repeat is numbered: plain text, lower case,
     every character but letters, marks, decimal digits, spaces, '-' and '_' dropped, each space a

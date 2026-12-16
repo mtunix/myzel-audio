@@ -1,6 +1,8 @@
 #include "SelfTest.h"
 
+#include "common/manual/Manual.h"
 #include "common/testing/EditorSelfTest.h"
+#include "common/ui/ManualSectionView.h"
 #include "common/ui/StudioMeters.h"
 
 #include "dsp/NoteValues.h"
@@ -100,6 +102,60 @@ bool titledWithMachine (juce::Component& c, Machine m)
     return tip.title == info (m).name && tip.description.isNotEmpty()
            && dynamic_cast<juce::TooltipClient&> (c).getTooltip().contains (tip.description);
 }
+}
+
+// The help card's body on Mulberry's manual, in its Tip palette (common/DESIGN.md, Manual, The section view; the
+// cases are Galena's [manualview]).
+void checkManualSection()
+{
+    std::printf ("Manual section view\n");
+    const auto& manual = myzel::manual::PluginManual::get();
+    myzel::ui::ManualSectionView view (myzel::ui::ManualLook::family (ui::Theme::palette()));
+    view.setMaximumHeight (348);
+
+    auto all = true;
+    for (const auto& h : manual.doc().headings())
+        if (const auto s = manual.section (h.anchor))
+        {
+            view.setSection (s->markdown);
+            view.setSize (318, view.heightForWidth (318));
+            all = all && view.getHeight() <= 348 && (view.getHeight() > 0) == ! s->markdown.empty();
+        }
+    check (all, "every section of the embedded manual lays out on the 340 px Tip, at most 348 px tall");
+
+    const auto time = manual.section ("time-centre");
+    check (time.has_value(), "the manual has Time (centre)");
+    view.setSection (time ? time->markdown : std::string());
+    view.setSize (318, view.heightForWidth (318));
+    check (view.isScrollable() == (view.contentHeightForWidth (318) > 348), "it scrolls only if taller than the Tip allows");
+
+    const auto loop = manual.section ("the-loop-left-top-row");
+    view.setSection (loop ? loop->markdown : std::string());
+    view.setHighlightedRow ("Feedback");
+    view.setSize (318, view.heightForWidth (318));
+    check (view.isScrollable() && view.showsFade() && view.getHeight() == 348, "The loop is taller: it scrolls, under the fade");
+    check (view.getHighlightedRowArea().has_value(), "Feedback's row is found by its bold name and marked");
+    view.setHighlightedRow ({});
+
+    const auto feedback = manual.row ("the-loop-left-top-row", "Feedback");
+    if (feedback)
+        view.setRow (*feedback);
+    check (feedback.has_value() && view.getPlainText().startsWith (juce::CharPointer_UTF8 ("Range: 0 \xe2\x80\x93 120 %\n")),
+           "Feedback's row keeps the range its first cell carries, as Range");
+
+    const auto machines = manual.section ("the-machines");
+    view.setSection (machines ? machines->markdown : std::string());
+    view.setSize (318, view.heightForWidth (318));
+    auto opened = 0;
+    view.onOpenFullManual = [&opened] { ++opened; };
+    const auto lines = view.getFullManualLines();
+    check (lines.size() == 1, "the machines' six-column table is one line to the full manual");
+    if (! lines.empty())
+    {
+        juce::Component& line = *lines.front();
+        line.keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+    }
+    check (opened == 1, "Return on it calls the caller");
 }
 
 int runUiSelfTest (const ScratchSession& scratch)
@@ -1393,6 +1449,7 @@ int runUiSelfTest (const ScratchSession& scratch)
 
     runEditorChecks (processor, *editor, scratch, { .pluginName = "Mulberry", .parameter = params::feedback,
                                                     .lockableIds = ui::presetFormat().lockableIds });
+    checkManualSection();
     editor.reset();
 
     std::printf ("%s: %d failure(s)\n", failures == 0 ? "PASSED" : "FAILED", failures);

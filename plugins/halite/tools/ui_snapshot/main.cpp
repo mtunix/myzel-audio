@@ -14,7 +14,9 @@
 #include "Programme.h"
 #include "SelfTest.h"
 
+#include "common/testing/ManualScenes.h"
 #include "common/testing/SnapshotTool.h"
+#include "common/ui/workbench/ManualLook.h"
 
 #include <atomic>
 #include <chrono>
@@ -277,6 +279,33 @@ std::vector<Scene> scenes()
                            }
                    }));
     return s;
+}
+
+// The help card's manual section (common/DESIGN.md, Manual, The section view) on the workbench's card: 460 px wide, at
+// most 60 % of the default window tall.
+void renderManualScenes (const juce::File& dir)
+{
+    namespace wb = myzel::workbench;
+    for (const auto name : { wb::ThemeName::dark, wb::ThemeName::light })
+    {
+        const auto& t = wb::theme::tokens (name);
+        const auto look = wb::manualLook (t);
+        const auto dark = name == wb::ThemeName::dark;
+        ManualCard card { t.background, t.raised, t.line, 8.0f, 12, 10, 460, 432 };
+
+        saveManualScene (dir, { dark ? "manual-01-three-shapes-dark" : "manual-02-three-shapes-light", "the-three-shapes", {}, {}, "Split", 0.0f, dark },
+                         look, card);
+        saveManualScene (dir, { dark ? "manual-05-subset-dark" : "manual-06-subset-light", {}, {}, manualSubsetSample(), "Dual", 0.0f, dark },
+                         look, { t.background, t.raised, t.line, 8.0f, 12, 10, 460, 1000 });
+        if (! dark)
+            continue;
+
+        card.maxHeight = 240;
+        saveManualScene (dir, { "manual-03-three-shapes-scrolled-dark", "the-three-shapes", {}, {}, "Spectral", 0.4f, true }, look, card);
+        saveManualScene (dir, { "manual-07-wide-in-view-dark", "the-three-shapes", {}, {}, "Wide", -1.0f, true }, look, card);
+        card.maxHeight = 432;
+        saveManualScene (dir, { "manual-04-threshold-row-dark", "controls", "Threshold", {}, {}, 0.0f, true }, look, card);
+    }
 }
 
 void timeRendering()
@@ -580,6 +609,7 @@ int main (int argc, char* argv[])
             // HALITE_TIMING_ONLY=1: the timing alone, without the scenes.
             if (juce::SystemStats::getEnvironmentVariable ("HALITE_TIMING_ONLY", {}).isNotEmpty())
                 return;
+            renderManualScenes (dir);
             for (const auto& scene : scenes())
                 runScene (scene, dir);
         },

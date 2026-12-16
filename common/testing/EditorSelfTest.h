@@ -5,6 +5,7 @@
 #include "common/testing/ScratchSession.h"
 #include "common/testing/UiTestKit.h"
 #include "common/ui/LampButton.h"
+#include "common/ui/ManualSectionView.h"
 #include "common/ui/PluginEditor.h"
 
 namespace myzel::testing
@@ -557,6 +558,18 @@ inline void checkStartWetMenu (ui::PluginEditor& editor, const EditorCheckSpec& 
     check (presets.isMixLocked() == locked, "choosing leaves the open instance's mix lock alone");
 }
 
+/** The manual section view's family look on this plugin's palette (common/DESIGN.md, Manual, The section view):
+    every text it draws at 4.5:1, the focus ring at 3:1. */
+inline void checkManualContrast()
+{
+    std::printf ("Manual section view: contrast on this plugin's Tip palette\n");
+    for (const auto& pair : ui::ManualLook::family (ui::Theme::palette()).contrastPairs())
+    {
+        const auto ratio = ui::ManualLook::contrast (pair.foreground, pair.background);
+        check (ratio >= pair.minimum, (pair.what + " " + juce::String (ratio, 2) + ":1 (at least " + juce::String (pair.minimum, 1) + ")").toRawUTF8());
+    }
+}
+
 /** Every check of the shared editor code, in order. Starts and ends in the panel view. */
 template <typename Processor, typename Editor>
 void runEditorChecks (Processor& processor, Editor& editor, const ScratchSession& scratch, const EditorCheckSpec& spec)
@@ -569,6 +582,7 @@ void runEditorChecks (Processor& processor, Editor& editor, const ScratchSession
     checkLampKeys (editor);
     checkPlainTooltipsInViews (editor);
     checkTwoViews (processor, editor, spec);
+    checkManualContrast();
 }
 
 } // namespace myzel::testing

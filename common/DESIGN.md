@@ -23,12 +23,12 @@ target that links it, so there too JUCE is linked once.
 | `MyzelDsp` | `dsp/`: header-only DSP blocks (below) |
 | `MyzelPlugin` | `plugin/`: undo, presets, A/B, UI state keys, session state, the settings file, Start Wet; links `clap_juce_extensions` for Start Wet's CLAP query, in every format |
 | `MyzelUiAssets` | the Inter typeface (SIL OFL 1.1, `ui/assets/fonts/OFL.txt`) |
-| `MyzelUi` | `ui/`: theme, widgets, header, two-view editor, studio controls |
+| `MyzelUi` | `ui/`: theme, widgets, header, two-view editor, studio controls, the manual's section view; links `MyzelManual` |
 | `MyzelWorkbenchAssets` | Inter and JetBrains Mono for the workbench (SIL OFL 1.1, `ui/workbench/assets/fonts/ATTRIBUTION.md`) |
 | `MyzelWorkbench` | `ui/workbench/`: the tools lane's kit (*Workbench*), on `MyzelUi`; linked by a workbench plugin's own CMake |
 | `MyzelGates` | `testing/Gates.cpp`, `testing/Signals.cpp`: the gate kit (*Tests and tools*): the measurement tools' gate rows, the click metric and the golden check, JUCE-free; linked by each `<Name>Measure` and each test executable that uses it |
 | `MyzelStandalone` | `standalone/`: the Standalone app, linked into each `<Name>_Standalone` only |
-| `MyzelManual` | `manual/`: the plugin's manual by anchor, the controls' map, the online link, JUCE-free (*Manual*); with each plugin folder's `<Project>Manual` (its embedded manual), linked by every `<Name>Shared`; `MyzelManualKeep` (`manual/Keep.cpp`), an object linked into each format's binary so it keeps the manual |
+| `MyzelManual` | `manual/`: the plugin's manual by anchor, a section as the help card's blocks, the controls' map, the online link, JUCE-free (*Manual*); with each plugin folder's `<Project>Manual` (its embedded manual), linked by every `<Name>Shared`; `MyzelManualKeep` (`manual/Keep.cpp`), an object linked into each format's binary so it keeps the manual |
 
 `cmake/MyzelPlugin.cmake` defines `myzel_add_plugin()`, which turns a `plugins/<name>/`
 folder into `<Name>JuceConfig`, `<Name>Dsp`, `<Name>Shared` and the plugin (VST3, LV2, CLAP,
@@ -127,6 +127,7 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 | `InlineDialog` | in-editor prompts (save, rename, delete) |
 | `KitLookAndFeel` | popup menus, tooltips (in sections, below), text fields |
 | `Tip` | a tooltip in sections, its plain text and markup; `setTip`, `TipWindow` (below) |
+| `ManualSectionView` | a manual section or table row as the help card's body, in either kit's look (*Manual*, *The section view*) |
 | `LockBadge` | the mix lock's padlock after Mix: dim while off, lit while on; a click, Space or Return toggles the lock; takes clicks only in the hit area its placement gives it |
 | `ToggleAccessibility` | what screen readers get from an on/off button (`LockBadge`, toggle keys): a toggle button, checked while on, with JUCE's stock value (On / Off), title and help |
 | `ReductionStrip` | a panel's gain-reduction strip (Cerulean's and Mulberry's Duck): a slim LED window set into the panel (a key LED's rim and lens), lit from the top down in the plugin's colour by the value, scale and cut-off of the studio meter's reduction bar (`StudioMeters::reductionDbForGain`, 0–24 dB, `minimumShownDb`); dimmed to 40 % and unlit while inactive. The owner calls `tick (active)` from the frame clock; it repaints its own bounds only when the lit length moves a device pixel (at the scale last painted) or the state changes. No mouse, focus or accessibility of its own. `getPaintCount` lets self-tests count real paints |
@@ -345,6 +346,7 @@ self-test runs.
 | `StatusLine`, `Dialog` | the help line; the in-editor card |
 | `WorkbenchLook` | popup menus, text fields, the corner resizer |
 | `UserSettings` | theme and window size in the plugin's settings file |
+| `ManualLook` | `manualLook (tokens)`: the section view's look on the help card (*Manual*, *The section view*) |
 | `DrawCache`, `Raster.h` | cached chips and dashed lines, the opaque images (`opaque`); column drawing into image pixels |
 | `assets/fonts` | Inter 4.1 and JetBrains Mono 2.304 (`MyzelWorkbenchAssets`) |
 
@@ -557,7 +559,8 @@ for it, the map's format and what is checked: [`docs/MANUALS.md`](../docs/MANUAL
   (line)` and `rowNamed (firstCell, name)` (the whole first cell's plain text, or one of its bold names).
   Anchors are GitHub's (`slug`, repeats numbered `-1`, `-2` as github-slugger numbers them; the anchor `""`
   of a heading with no letters links nothing); `plainText` is a heading's or a cell's text as GitHub shows
-  it. ATX headings only; fenced code holds no headings or tables; malformed UTF-8 reads as U+FFFD and is
+  it, the text of `parseInline`'s styled spans (*The section view*), so the two never disagree. `atxHeading`,
+  `fenceOf` and `closesFence` are the line rules `Document` and the card's parser share. ATX headings only; fenced code holds no headings or tables; malformed UTF-8 reads as U+FFFD and is
   dropped. `slug` is exact for ASCII, Latin-1 and the heading symbols `docs/MANUALS.md` allows, which
   `tools/release.py check` enforces; beyond them it approximates. Each plugin's `[manual]` test pins its
   manual's anchors to GitHub's.
@@ -575,6 +578,90 @@ for it, the map's format and what is checked: [`docs/MANUALS.md`](../docs/MANUAL
   line (`docs/MANUALS.md`). Each starts empty; the editors' F1 wiring fills it. `tools/release.py check`
   (`check_manual_links`) verifies every entry against the manual, and so do the plugin's `[manual]` tests;
   it also fails on a heading character outside the set `slug` gets exactly right.
+
+### The section view
+
+`ui/ManualSectionView` draws one manual section, or one table row, as the body of the grown help card (#65,
+#73); the card's frame, header, *See also* and F1 are the editors' (#74, #75). It takes markdown (a `Section`'s
+body), a `TableRow`, or blocks; the look; the name of a row to mark; a maximum height; and `onOpenFullManual`.
+`heightForWidth (w)` returns the height the content needs at `w`, up to the maximum. What the view draws is always
+laid out at its own width; a measure at another width goes to a second slot and leaves it alone, and sizing the view
+to the width measured last takes that layout instead of making a new one.
+
+**The parser** (`manual/Blocks.h`, JUCE-free): `parseInline` gives styled spans (bold, italic, code; strikethrough,
+links and HTML reduced to their text as `plainText` does; an emphasis that does not close styles nothing);
+`parseBlocks` gives paragraphs, headings, list items (bulleted or numbered, renumbered from the first as GitHub
+shows them; nested one level, anything deeper reads at the second), tables and full manual lines. A table wider than
+`maxTableColumns` (3), or a paragraph of nothing but images, is one line, "Table in the full manual ↗" or "Picture
+in the full manual ↗"; the table's rows stay in the block. Everything else falls back to a paragraph of its text,
+never to an exception: a fenced block's lines in the code face (wrapped only where wider than the card), a quote's
+text, an image within text as its alt text (as `plainText`); rules and `<!-- -->` comments are left out. Links
+between sections stay text. `rowBlocks` makes a control's row a definition list. The card's title names the
+control, so the first cell's bold names are left out, and what else it holds (commas between names aside) comes
+first: a range in parentheses, "(0 – 120 %)" (a digit, "…", "–" or a list of choices in it), as a Range definition
+when the table has no Range column (the family manuals'); anything else, "(Voice)", "(toolbar)", Calcite's phrases,
+as the whole first cell on a line of its own. Then each other column as a term and its cell (Range, Default), then
+the description as a paragraph: the column headed "What it does", else the last (Calcite's has no header). Empty
+cells are left out.
+
+**What it draws**, in each kit's look (`ManualLook`, a plain value: colours, faces, the line pitch):
+
+| | Workbench (`workbench::manualLook (tokens)`, Dark or Light) | Family (`ManualLook::family (palette)`) |
+|---|---|---|
+| ground (the fade's) | `raised`, the help card's fill | `bubbleFill`, the Tip's |
+| text | Inter 10.5 (`type::label`, the help card's own body) in `secondary`; bold SemiBold in `text` | Inter Medium 11.5 in `headerLegend` (as the Tip's description); bold SemiBold |
+| code | JetBrains Mono 10.5 in `text` on a `track` chip | the system's monospaced face, 11, on a white 7 % chip: DejaVu Sans Mono on Linux (fontconfig's), Menlo on macOS, Lucida Console on Windows (the family kit bundles no mono face; a plugin with one passes it) |
+| subsection heading | SemiBold 10.5 in `text`: under the card's title (SemiBold 11, Galena's `HelpCard`) by size, over the body by weight and ink | SemiBold 12 in `headerLegend`: under the Tip's title (SemiBold 13), over the body by size and weight |
+| table header, terms | Medium 10 capitals, tracked 0.08, `secondary` (the part titles') | SemiBold 9.5 capitals, tracked 0.08, `headerLegendDim` (the Tip's tag), lifted toward `headerLegend` in twentieths until it reads at 4.5:1 on the bubble (Inkcap's: 4.19 → 4.71) |
+| row dividers | 1 px `line` | 1 px white 11 % (the Tip's hairline) |
+| marked row | `selectedTint`, the name in `accentText` | `accent` at 16 %, the name in `accent` |
+| full manual's line | Medium 11 in `accentText`, underlined under the pointer, a 1.5 px `focus` ring for the keyboard | Medium 11.5 in `accent`, the same, `focusOnDark` |
+| scroll bar | 3 px `zeroLine` thumb, `focus` while the view has the keyboard | `headerLegendDim` at 55 %, `focusOnDark` |
+
+- **The card's title stays above a subsection heading:** the editors' cards (#74, #75) set their title larger than
+  the look's `heading`, in either kit; the look's sizes are not shrunk to make room (the body is the kit's help text
+  size).
+- **Contrast:** `ManualLook::contrastPairs()` lists every text the view draws over the card, the marked row's tint
+  and a code chip (4.5:1), and the focus ring (3:1). The family plugins' self-tests check them on their own palettes
+  (`testing/EditorSelfTest.h`, `checkManualContrast`), Halite's on the workbench's Dark and Light.
+- **Layout:** paragraphs 8 px apart, items 3, a heading 12 above and 4 below; lines 15 px in both kits; bullets a
+  dot, one level in a dash, numbers in the dim ink; italic is the face slanted (0.18 shear: neither kit carries an
+  italic). Table columns take their natural widths where they all fit, the last the rest; otherwise a column under
+  35 % of the width (a name, a range) keeps its width and the others keep their longest word and share the rest by
+  what they would like; a word longer than a line breaks between glyphs. A run of spaces is one, except in code.
+- **The marked row**: the first row, in any table of the section, whose first cell is `rowNamed` the highlighted
+  name; the tint under the whole row, the bold name (the whole cell if it has none) in the accent's ink. When a row
+  is marked, or the content first laid out, and the row lies outside what the view shows, the view scrolls so it
+  starts a line and a half below the top (the line before it whole, for context); a row already in view stays where
+  it is.
+- **Scrolling:** past the maximum height the view is the maximum tall and scrolls: the wheel (as JUCE's Viewport
+  steps, a notch about a line and a half), a drag on the content (or on the bar, moving the thumb), and, while the
+  view has keyboard focus, arrows (a line), Page Up and Down (a page less a line), Home and End. The text is then laid
+  out once more, 8 px narrower, for the bar; a 24 px fade into the ground covers the bottom edge until the end is
+  reached, and a 10 px one the top edge once scrolled down (it hides the cut-off line above). A view that fits draws neither, takes no focus and passes the wheel on. A click never takes the focus
+  (the kit's rule); the card gives it, or forwards keys to `keyPressed`.
+- **Cache:** the content is laid out once per width (shaped words, placed glyph runs, fills), in two slots: the
+  view's own width and the width measured last; scrolling, painting and another `heightForWidth` at either reuse
+  them (`getLayoutCount` counts the layouts). Paint draws only what
+  the scroll shows.
+- **The full manual's line** is a child button: a click, Return or Space calls `onOpenFullManual`; the pointing
+  hand; reached by Tab, which scrolls it into view. Its accessible title is the line without the arrow.
+- **Accessibility:** static text whose text interface reads the content as plain text in reading order
+  (`plainTextOf`: a line per paragraph, heading, item ("• " or its number first), table row (cells joined by "; "),
+  definition ("Range: …") and full manual line); the lines are buttons after it.
+- **Glyphs:** Inter carries the manuals' symbols (Ⓜ, ↗, →, ↔, …, −, ×, •), in both kits' faces, and JetBrains Mono
+  the code spans' (−, ·); `[manualview]` checks them. The gear, ⚙ (U+2699, in the manuals' "⚙ menu"), is not in
+  Inter: it is drawn by the system's fallback font, as is any other character none of the faces has.
+- **Colours** are the look's: no literal but the family's white hairline and chip alphas.
+
+Tests (Galena's suite, as the manual kit's): `[manualcard]`, the parser (spans, `plainText`'s text pinned on known
+answers, lists, tables, rows with what their first cell holds, malformed input); `[manualview]`, the view (every
+section of the seven manuals from disk at 280, 340 and 480 px in the workbench's Dark and Light and in the family
+look on Galena's palette, a stand-in: each family plugin's own palette is its self-test's; every *Controls* row as a
+definition list; scrolling, both fades, the bar, the layout count, a measure at another width leaving the view
+alone, the marked row's tint and scrolling into view, the line's callback, the accessible text, the workbench's
+contrast). Halite's and Mulberry's snapshot tools render it on their cards (`testing/ManualScenes.h`) and check it
+in their self-tests.
 
 ## Presets, A/B, session
 
@@ -660,9 +747,10 @@ by `tools/release.py screenshots <id>` (`docs/RELEASING.md`, *The screenshots*).
 | `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, `--tips` (only the tooltip sheet: `saveTipSheet` draws the plugin's representative tips with the real `KitLookAndFeel` into `tooltips.png` and `tooltips@2x.png`), all in a scratch session. The plugin brings its scenes, meter seeding, self-test and tips |
 | `StartWetChecks` | Start Wet's cases through a send effect's processor (return track, other tracks, Always and Never, restores in every order, a prepare on another thread, later track changes, outside a wrapper), called from each plugin's `StartWetTests.cpp` |
 | `ClapHostStub` | a CLAP host serving only track info (`clap.track-info/1`, or the draft ID alone) with the flags a test sets, counting the queries (Start Wet's tests) |
+| `ManualScenes` | `saveManualScene`: a section view of the binary's manual (a section, a row, or a sample of the subset, `manualSubsetSample`) on a stand-in card over a backdrop, at 1x and 2x, for the snapshot tools (Halite's workbench card, Mulberry's Tip) |
 | `ManualChecks` | the `[manual]` checks each plugin's `ManualTests.cpp` runs on its embedded manual (*Manual*): every anchor against the test's fixed list from GitHub, unknown anchors and rows empty, the online link, every map entry resolving; `checkNoManual` for a plugin without one |
 | `WorkbenchSelfTest` | `checkContrast`: the lane palette's contrast pairs and the plugin's own in both themes, and the palette's rules (*Workbench*, *Lane palette*); the workbench editor shell's checks (`checkShell<Editor>`, on editors of their own): opening size, limits and free aspect, every ⚙ size set, ticked and stored under the editor's name, the size and theme never in the session, `setWindowSize`'s minimum, Help offered or not, Dark and Light applied, ticked and stored, a new editor in the user's theme, System following the desktop, Escape with nothing open left to the host, the undo keys through the controller (or left to the host without a history), and closing on the desktop with a part in keyboard focus |
-| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), ⚙ › Start Wet where the header has it (On return tracks by default, each choice stored and ticked, the open instance's mix lock left alone), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), tooltips (`checkPlainTooltips`, both views: no tooltip, accessible help or title holds the markup, every stored tip matches its tooltip, and the editor's `TipWindow` shows a tip in sections), and the two views (switching, header keys, session and default view, following a restored session) |
+| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), ⚙ › Start Wet where the header has it (On return tracks by default, each choice stored and ticked, the open instance's mix lock left alone), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), tooltips (`checkPlainTooltips`, both views: no tooltip, accessible help or title holds the markup, every stored tip matches its tooltip, and the editor's `TipWindow` shows a tip in sections), the two views (switching, header keys, session and default view, following a restored session), and the manual section view's contrast on the plugin's Tip palette (`checkManualContrast`, also run by Inkcap's own self-test) |
 
 `Tip` has unit tests in Mulberry's suite (`plugins/mulberry/tests/TipTests.cpp`, `[tips]`: markup
 round trip, plain text, a plain string as description only, setTip and the window's choice), the
@@ -725,7 +813,8 @@ and Viridian. The golden check: Agate, Basalt, Cerulean, Galena, Halite, Inkcap 
 The kit's own tests are in Galena's suite (`plugins/galena/tests/GateKitTests.cpp`, `[gatekit]`).
 
 The manual code's own tests are there too (`plugins/galena/tests/ManualKitTests.cpp`, `[manualkit]`: slugs,
-repeats, fenced code, sections, rows, the map file, the online link).
+repeats, fenced code, sections, rows, the map file, the online link). The help card's parser and section view have theirs beside them
+(`ManualCardTests.cpp`, `[manualcard]`, `[manualview]`; *Manual*, *The section view*).
 
 The root `CMakeLists.txt` builds with `-ffp-contract=off` on Clang and GCC: Apple's arm64 Clang
 otherwise fuses `a * b + c`, which rounds differently from the Linux and Windows builds and breaks

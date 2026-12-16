@@ -79,6 +79,7 @@ build/plugins/basalt/tests/BasaltTests "[gates][opto]"                # one mode
 build/plugins/basalt/tests/BasaltTests "[golden]"                     # every model's render of the committed excerpts against tests/golden
 BASALT_UPDATE_GOLDEN=1 build/plugins/basalt/tests/BasaltTests "[golden]"  # re-record them: only for an intended sound change, said so in the commit
 build/plugins/basalt/tests/BasaltTests "[measure]"                    # BasaltMeasure's self-tests: every measurement against a known answer
+build/plugins/basalt/tests/BasaltTests "[manual]"                     # no manual until M5: the embedded one is empty and every lookup comes back empty
 build/plugins/basalt/tests/BasaltTests "[.perf]"                      # CPU against the budget, every model and stereo mode at 48 kHz (local only)
 build/plugins/basalt/tests/BasaltTests "[.corpus]"                    # the committed excerpts' reduction statistics (local only)
 build/plugins/basalt/tests/BasaltTests_dynamics                       # the dynamics core and Clean alone (src/dsp/dynamics, src/dsp/models/clean); -s prints the figures

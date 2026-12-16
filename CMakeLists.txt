@@ -37,6 +37,13 @@ set(MYZEL_COMPANY_NAME "Myzel Audio")
 set(MYZEL_ID_PREFIX "com.myzelaudio")  # bundle and CLAP IDs: com.myzelaudio.<plugin>
 set(MYZEL_LV2_PREFIX "urn:myzelaudio")  # LV2 URIs: urn:myzelaudio:<plugin>
 set(MYZEL_MANUFACTURER_CODE Myzl)
+set(MYZEL_REPOSITORY_URL "https://github.com/mtunix/myzel-audio")  # the manuals online: <url>/blob/<ref>/plugins/<plugin>/docs/MANUAL.md
+
+# release.yml sets release-<suite>, so an installed plugin opens the manual it was built with.
+set(MYZEL_MANUAL_REF dev CACHE STRING "Branch or tag the plugins' manual links read (release builds: release-<suite version>)")
+if(NOT MYZEL_MANUAL_REF MATCHES "^[A-Za-z0-9._/-]+$")
+    message(FATAL_ERROR "MYZEL_MANUAL_REF '${MYZEL_MANUAL_REF}' is no branch or tag name (letters, digits, . _ / -)")
+endif()
 
 foreach(plugin IN LISTS MYZEL_PLUGINS)
     if(NOT plugin IN_LIST MYZEL_ALL_PLUGINS)
@@ -184,8 +191,12 @@ if(MYZEL_BUILD_TESTS)
         add_test(NAME "test names are ASCII"
                  COMMAND ${Python3_EXECUTABLE} tools/check_test_names.py common ${myzel_test_name_dirs}
                  WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+        # release.py check's manual links (docs/MANUALS.md): its fixtures, and the repository's maps.
+        add_test(NAME "release.py manual links"
+                 COMMAND ${Python3_EXECUTABLE} -B tools/release_test.py
+                 WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
     else()
-        message(STATUS "Python 3 not found: the ASCII test-name check is skipped")
+        message(STATUS "Python 3 not found: the ASCII test-name check and release.py's manual-link tests are skipped")
     endif()
 endif()
 

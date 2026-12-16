@@ -252,6 +252,7 @@ the glass, the seed line's in both clocks and the padlock's locked and unlocked.
 | `Theme.{h,cpp}` | `Glass`, `GlassFonts`, metrics and the layout grid; the kit's palette for dialogs and menus |
 | `GlassWidgets.{h,cpp}` | `SoftKey`, `TypedEntry`, glyphs (padlock, gear, chevron), fitted text, focus ring |
 | `Texts.h` | the tooltips: one tip per control |
+| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
 | `InkcapController.{h,cpp}` | the model the pages share: values in display terms, edits, seed actions, pages, messages |
 | `InkcapEditor.{h,cpp}` | the editor: the face, scale, frame clock, session listener, dialog, look-and-feel |
 | `Display.{h,cpp}` | the glass: header, status and seed line, pages, the seed and ⚙ menus, shortcuts |

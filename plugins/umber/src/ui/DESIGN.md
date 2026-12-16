@@ -289,6 +289,7 @@ towards DELTA on the panel, and is the empty stretch of Mix's name line in the s
 | `Header` | Umber's header: name, texts and its settings entries (quality); the rail itself is the shared `HeaderBar` |
 | `FactoryPresets` | the factory presets and Umber's preset format (`presetFormat()`); the preset and A/B logic is shared (`common/plugin/`: `PresetManager`, `AbCompare`) |
 | `Texts` | the circuit table (the studio's circuit note, the circuit tips with their good-for tags) and taglines; tips, one per control for both views, and the panel's detents (`catchesAt`) |
+| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
 | `MainPanel` | the panel view: composition, lamps and meter per frame |
 | `StudioLayout` | the studio view's layout grid |
 | `StudioPanel` | the studio view: composition, meters per frame |

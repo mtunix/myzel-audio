@@ -30,8 +30,11 @@
 # Creates, for a plugin in plugins/<name>/:
 #   <Name>JuceConfig  compile settings, with <NAME>_VERSION_STRING
 #   <Name>Dsp         src/dsp (no GUI)
-#   <Name>Shared      processor + DSP + UI (PLUGIN_DIR, UI_DIR, the common/ kit), for the plugin,
-#                     its tests and its tools
+#   <Name>Shared      processor + DSP + UI (PLUGIN_DIR, UI_DIR, the common/ kit) and the manual, for the
+#                     plugin, its tests and its tools
+#   <Project>Manual   the folder's docs/MANUAL.md and src/ui/ManualMap.tsv, embedded (none without a manual),
+#                     with MYZEL_MANUAL_REF for the online link (common/DESIGN.md, Manual); each format's
+#                     binary keeps it through MyzelManualKeep
 #   <Name>            the plugin: VST3, LV2, CLAP and Standalone (plus AU on Apple), vendor IDs from the
 #                     root CMakeLists.txt
 # and adds tools/ and tests/ when MYZEL_BUILD_TOOLS / MYZEL_BUILD_TESTS ask for them. Their executables
@@ -78,8 +81,43 @@ function(myzel_add_plugin name)
     file(GLOB plugin_sources CONFIGURE_DEPENDS ${dir}/${ARG_PLUGIN_DIR}/*.cpp)
     list(REMOVE_ITEM plugin_sources ${dir}/${ARG_PLUGIN_DIR}/PluginEntry.cpp)   # plugin targets only
 
+    # The manual (common/DESIGN.md, Manual): docs/MANUAL.md and src/ui/ManualMap.tsv, once per folder.
+    set(manual ${PROJECT_NAME}Manual)
+    if(NOT TARGET ${manual})
+        get_filename_component(MANUAL_PLUGIN ${dir} NAME)
+        set(map ${dir}/src/ui/ManualMap.tsv)
+        # Globbed so that a manual or a map added later reconfigures the build.
+        file(GLOB manual_md CONFIGURE_DEPENDS ${dir}/docs/MANUAL.md)
+        file(GLOB manual_map CONFIGURE_DEPENDS ${map})
+        if(manual_md)
+            if(NOT manual_map)
+                message(FATAL_ERROR "${dir}/docs/MANUAL.md needs ${map} (docs/MANUALS.md)")
+            endif()
+            # A namespace of its own, beside the kit's fonts and the plugin's own binary data.
+            juce_add_binary_data(${manual}Data
+                HEADER_NAME ${manual}Data.h
+                NAMESPACE ${manual}Data
+                SOURCES ${dir}/docs/MANUAL.md ${map})
+            set(MANUAL_INCLUDE "#include <${manual}Data.h>")
+            set(MANUAL_MARKDOWN "{ ${manual}Data::MANUAL_md, (std::size_t) ${manual}Data::MANUAL_mdSize }")
+            set(MANUAL_MAP "{ ${manual}Data::ManualMap_tsv, (std::size_t) ${manual}Data::ManualMap_tsvSize }")
+        else()
+            set(MANUAL_INCLUDE "")
+            set(MANUAL_MARKDOWN "{}")
+            set(MANUAL_MAP "{}")
+        endif()
+        configure_file(${CMAKE_SOURCE_DIR}/cmake/ManualEmbedded.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/${manual}.cpp @ONLY)
+        add_library(${manual} STATIC ${CMAKE_CURRENT_BINARY_DIR}/${manual}.cpp)
+        target_include_directories(${manual} PRIVATE ${CMAKE_SOURCE_DIR})
+        target_compile_features(${manual} PRIVATE cxx_std_20)
+        if(TARGET ${manual}Data)
+            target_link_libraries(${manual} PRIVATE ${manual}Data)
+        endif()
+    endif()
+
     add_library(${name}Shared INTERFACE)
     target_sources(${name}Shared INTERFACE ${plugin_sources} ${ui_sources})
+    target_link_libraries(${name}Shared INTERFACE ${manual} MyzelManual)
     if(ARG_GENERIC_EDITOR)
         target_link_libraries(${name}Shared INTERFACE ${name}Dsp MyzelPlugin juce::juce_audio_utils)
     else()
@@ -150,6 +188,13 @@ function(myzel_add_plugin name)
         CLAP_ID "${MYZEL_ID_PREFIX}.${lower}"
         CLAP_FEATURES ${ARG_CLAP_FEATURES}
         CLAP_PROCESS_EVENTS_RESOLUTION_SAMPLES 64)
+
+    # Each format's binary links MyzelManualKeep's object itself: the shared code is an archive, and nothing in
+    # it calls the manual until an editor shows it, so the linker would leave the manual out.
+    get_target_property(formats_built ${name} JUCE_ACTIVE_PLUGIN_TARGETS)
+    foreach(format_target IN LISTS formats_built ITEMS ${name}_CLAP)
+        target_sources(${format_target} PRIVATE $<TARGET_OBJECTS:MyzelManualKeep>)
+    endforeach()
 
     if(MYZEL_COPY_PLUGINS)
         add_custom_command(TARGET ${name}_CLAP POST_BUILD

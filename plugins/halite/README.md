@@ -116,6 +116,7 @@ build/plugins/halite/tests/HaliteTests "[chain]"                  # output = ali
 build/plugins/halite/tests/HaliteTests "[identity]"               # the path with nothing to remove: the input delayed, bit for bit
 build/plugins/halite/tests/HaliteTests "[family]"                 # through the processor, reducing: every layout and key, 44.1–192 kHz latency, block sizes, state, bit-identical renders, every parameter heard
 build/plugins/halite/tests/HaliteTests "[display]"                # the display's mappings: the dB, frequency and column scales, the spectrum's hit-testing
+build/plugins/halite/tests/HaliteTests "[manual]"                 # the embedded manual: every heading's anchor against GitHub's, a section and a table row by anchor, the map's links
 build/plugins/halite/tests/HaliteTests_reduction                  # the reduction (src/dsp/shapes, src/dsp/chain): every gate below
 build/plugins/halite/tests/HaliteTests_reduction "[identity]"     # no esses: the aligned input bit for bit, every shape, stereo mode, latency
 build/plugins/halite/tests/HaliteTests_reduction "[accuracy]"     # accuracy (Split and Spectral on the band's own power, Wide on the landing, Harsh on its band's power) and collateral; [rates]: 44.1–192 kHz

@@ -672,6 +672,7 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 | `Theme` | `brand()` (name, version), the contrast pairs of Halite's own beyond the lane palette's, the dimmed Harsh chip's strength |
 | `UiState.h` | the frozen UI state keys |
 | `Help` | every control's name and sentence |
+| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
 | `DisplayToolbar`, `ControlBar` (and `AdvancedRow`) | the parts |
 | `DisplayModel` | the display's one reader of the feed: history mirror, events, ess candidates, cut, meters, spectrum, freeze |
 | `DisplayScales` | the display's mappings and hit-testing, apart from any component (`tests/DisplayTests.cpp`) |

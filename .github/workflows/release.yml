@@ -75,6 +75,8 @@ jobs:
     env:
       CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/CPM
       PLUGIN: ${{ matrix.plugin }}
+      # The plugins' manual links open the manual of this release (common/DESIGN.md, Manual).
+      MANUAL_REF: release-${{ needs.plugins.outputs.suite }}
     steps:
       # Git for Windows checks out CRLF by default, and Git Bash then fails on the .sh scripts.
       - name: Keep LF line endings
@@ -89,7 +91,7 @@ jobs:
           key: cpm-win-${{ hashFiles('CMakeLists.txt', 'cmake/patches/**') }}
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMYZEL_ENABLE_LTO=ON -DMYZEL_BUILD_TOOLS=OFF "-DMYZEL_PLUGINS=$PLUGIN"
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMYZEL_ENABLE_LTO=ON -DMYZEL_BUILD_TOOLS=OFF "-DMYZEL_PLUGINS=$PLUGIN" "-DMYZEL_MANUAL_REF=$MANUAL_REF"
 
       - name: Build
         run: cmake --build build --config Release --parallel
@@ -145,6 +147,8 @@ jobs:
     env:
       CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/CPM
       PLUGIN: ${{ matrix.plugin }}
+      # The plugins' manual links open the manual of this release (common/DESIGN.md, Manual).
+      MANUAL_REF: release-${{ needs.plugins.outputs.suite }}
     steps:
       - uses: actions/checkout@v4
 
@@ -158,7 +162,7 @@ jobs:
       - name: Configure
         run: |
           cmake -S . -B build -G Xcode -DCMAKE_BUILD_TYPE=Release -DMYZEL_ENABLE_LTO=ON -DMYZEL_BUILD_TOOLS=OFF \
-            "-DMYZEL_PLUGINS=$PLUGIN" "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+            "-DMYZEL_PLUGINS=$PLUGIN" "-DMYZEL_MANUAL_REF=$MANUAL_REF" "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
 
       - name: Build
         run: cmake --build build --config Release --parallel
@@ -246,6 +250,8 @@ jobs:
         shell: bash
     env:
       PLUGIN: ${{ matrix.plugin }}
+      # The plugins' manual links open the manual of this release (common/DESIGN.md, Manual).
+      MANUAL_REF: release-${{ needs.plugins.outputs.suite }}
       DEBIAN_FRONTEND: noninteractive
       CC: gcc-13
       CXX: g++-13
@@ -277,7 +283,7 @@ jobs:
       - name: Configure
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMYZEL_ENABLE_LTO=ON -DMYZEL_BUILD_TOOLS=OFF \
-            -DMYZEL_STATIC_RUNTIME=ON "-DMYZEL_PLUGINS=$PLUGIN" "-DCPM_SOURCE_CACHE=$PWD/.cache/CPM" \
+            -DMYZEL_STATIC_RUNTIME=ON "-DMYZEL_PLUGINS=$PLUGIN" "-DMYZEL_MANUAL_REF=$MANUAL_REF" "-DCPM_SOURCE_CACHE=$PWD/.cache/CPM" \
             "-DCMAKE_AR=$(command -v gcc-ar-13)" "-DCMAKE_RANLIB=$(command -v gcc-ranlib-13)"
 
       - name: Build

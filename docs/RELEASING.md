@@ -25,7 +25,7 @@ tools/release.py prepare
 
 It lists every plugin with the commits since the last `release-*` tag that touch what it ships: the
 plugin minus its docs, tests and tools, and the shared code it links (`common/ui/workbench` for the
-workbench plugins, the rest of `common/ui`, `common/dsp` and `common/plugin` for all, `common/standalone`
+workbench plugins, the rest of `common/ui`, `common/dsp`, `common/manual` and `common/plugin` for all, `common/standalone`
 for those with one). Then it stops and asks for a decision on each changed plugin, given as
 `--bump <id>=patch|minor|major|none`:
 
@@ -101,7 +101,9 @@ plugin already, released or not.
 
 ## 4. Verify
 
-- `tools/release.py check` with no errors (one is a committed screenshot nothing shows). Its warnings: a plugin changed without a bump, a bumped
+- `tools/release.py check` with no errors (one is a committed screenshot nothing shows; another, a control
+  whose manual link in its `src/ui/ManualMap.tsv` names an anchor or a table row its manual lacks:
+  [`docs/MANUALS.md`](MANUALS.md), checked for every plugin with a manual, released or not). Its warnings: a plugin changed without a bump, a bumped
   plugin whose screenshots were not re-rendered.
 - The full gate (root `CLAUDE.md`, *Verify what you changed*): `cmake --build build-dev` and
   `ctest --test-dir build-dev -j 6`.
@@ -126,6 +128,9 @@ tag's run (about 40 minutes) builds, tests and attests the installers and puts t
 `SHA256SUMS`, in a **draft** release whose text quotes the changelog. `ship` follows it, re-runs jobs
 GitHub never gave a runner (macOS capacity: cancelled or failed with no step run, up to three times),
 then prints the draft. Pushing `main` also deploys the website (`pages.yml`).
+
+The tag's run builds with `MYZEL_MANUAL_REF=release-<suite>`, so each plugin's *Full manual* link opens
+the manual at that tag; every other build links the `dev` branch (`common/DESIGN.md`, *Manual*).
 
 No dry run by default: the tag's run publishes nothing, and a re-run replaces its own draft. When it
 fails, fix on `dev`, commit, and `tools/release.py ship --retag` deletes the draft and the tag and tags

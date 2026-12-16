@@ -118,6 +118,7 @@ build/plugins/calcite/tests/CalciteTests "[render]"               # rendering pa
 build/plugins/calcite/tests/CalciteTests "[loudness]"             # K-weighting, EBU Tech 3341, the window, the match (synthetic and the committed masters)
 build/plugins/calcite/tests/CalciteTests "[clicks]"               # every switch below −60 dB
 build/plugins/calcite/tests/CalciteTests "[realtime]"             # no allocation on either audio thread
+build/plugins/calcite/tests/CalciteTests "[manual]"               # the embedded manual: every heading's anchor against GitHub's, a section and a table row by anchor, the map's links
 build/plugins/calcite/tests/CalciteTests "[.perf]"                # the cost of each plugin (hidden)
 xvfb-run -a tools/pluginval.sh calcite build 10 vst3,lv2           # pluginval, strictness 10, both plugins
 xvfb-run -a clap-validator validate build/plugins/calcite/CalciteSwitch_artefacts/Release/CLAP/CalciteSwitch.clap   # clap-validator 0.4.1 (a release binary from free-audio/clap-validator); the same for CalciteTap

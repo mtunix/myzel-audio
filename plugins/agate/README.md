@@ -64,6 +64,7 @@ build/plugins/agate/tests/AgateTests_<area>                     # one area alone
 build/plugins/agate/tests/AgateTests "[gates]"                  # Gates 1-7 through the real engine and processor on CI's reduced grids
 build/plugins/agate/tests/AgateTests "[golden]"                 # Gate 7's goldens per tier (AGATE_UPDATE_GOLDEN=1 re-records: intended sound changes only)
 build/plugins/agate/tests/AgateTests "[measure]"                # AgateMeasure's measurements on known answers
+build/plugins/agate/tests/AgateTests "[manual]"                 # no manual until M5: the embedded one is empty and every lookup comes back empty
 build/plugins/agate/tests/AgateTests "[.slow]"                  # the full grids (minutes)
 AGATE_PERF_CPU=4 build/plugins/agate/tests/AgateTests "[.perf]" # Gate 12, the measuring thread on one P-core of the reference machine
 xvfb-run -a tools/pluginval.sh agate build 10 vst3,lv2          # pluginval, strictness 10, VST3 and LV2

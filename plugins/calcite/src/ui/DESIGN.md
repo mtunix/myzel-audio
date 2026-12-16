@@ -12,6 +12,7 @@ match figure and Trim under its panel (*Settled* 48).
 |---|---|
 | `common/CalciteUi` | `brand()` for both plugins, the `MiniHeader`, the `KitHost` the kit's controller needs, the lamp, part titles in capitals |
 | `switch/SwitchController` | the kit's `Controller` with Switch's help texts, Trim's step and the status line's right side |
+| `ManualMap.tsv` | each control's (both editors') link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
 | `switch/SwitchParts` | `ListenPanel` (Mix's and each slot's, a slot's with its `SlotMenuButton`), `PlacementButton`, `LinkStatusLine` |
 | `switch/SwitchEditor` | the editor on the kit's `EditorShell` (theme, window size under `switch` and the slots' extra width, ⚙, Escape): layout, frame clock, menus, the arrow keys |
 | `tap/TapEditor` | the editor: name field, lamp, send meter |

@@ -126,6 +126,8 @@ build/plugins/galena/tests/GalenaTests "[gates]"                  # every gate o
 build/plugins/galena/tests/GalenaTests "[golden]"                 # the committed excerpts against tests/golden, and bit-identity across block sizes
 build/plugins/galena/tests/GalenaTests "[measure]"                # GalenaMeasure's self-test: every measurement on a known answer, ADAA against an exact reference
 build/plugins/galena/tests/GalenaTests "[gatekit]"                # the shared gate kit on known answers: rows, the measure tool, the click metric, the golden check
+build/plugins/galena/tests/GalenaTests "[manual]"                 # the embedded manual: every heading's anchor against GitHub's, a section and a table row by anchor, the map's links
+build/plugins/galena/tests/GalenaTests "[manualkit]"              # the shared manual reader (common/manual) on known answers: anchors, sections, rows, the map file, the link
 taskset -c 5 build/plugins/galena/tests/GalenaTests "[.perf]"     # % of one core per factor, filter, mode, Delta (note the load average)
 xvfb-run -a tools/pluginval.sh galena build 10 vst3,lv2            # pluginval, strictness 10, VST3 and LV2
 xvfb-run -a clap-validator validate build/plugins/galena/Galena_artefacts/Release/CLAP/Galena.clap   # clap-validator 0.4.1 (a release binary from free-audio/clap-validator)

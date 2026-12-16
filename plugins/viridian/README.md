@@ -83,6 +83,7 @@ build/plugins/viridian/tests/ViridianTests "[aliasing]"          # aliasing at e
 build/plugins/viridian/tests/ViridianTests "[gates][.report]"    # aliasing against Drive at Init, THD against level, the long automation runs
 build/plugins/viridian/tests/ViridianTests "[.perf]"             # CPU against the budget (medians): up to the rails at Drive 0 against the budget, into them (Drive +24 dB, louder input, boosts) against the ceiling, during a model change; the longest callback around every change and while every knob moves
 build/plugins/viridian/tests/ViridianTests "[realtime]"          # no allocation while every parameter is automated
+build/plugins/viridian/tests/ViridianTests "[manual]"            # no manual until M5: the embedded one is empty and every lookup comes back empty
 build/plugins/viridian/tests/ViridianTests_network               # frequency map, matched sections, networks
 build/plugins/viridian/tests/ViridianTests_network "[.report]"   # error by octave and phase, per rate
 build/plugins/viridian/tests/ViridianTests_network "[.perf]"     # CPU of the sections

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Myzel Audio releases(docs/RELEASING.md).
 
-  tools/release.py check      versions, notes and every list of released plugins agree; no TODO(release) left
+  tools/release.py check      versions, notes and every list of released plugins agree; no TODO(release) left;
+                              every control's manual link (src/ui/ManualMap.tsv) is in its manual
   tools/release.py prepare    bump, add the notes' sections, update the version lines, re-render the screenshots
       [--bump <id>=patch|minor|major|none …] [--suite X.Y.Z] [--build build-dev] [--no-render]
   tools/release.py screenshots <id> …   re-render the plugins' committed screenshots [--build build-dev]
@@ -18,10 +19,12 @@ import json
 import os
 import re
 import shutil
+import string
 import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -114,7 +117,7 @@ class Plugin:
     def source_paths(self):
         """What a user can hear or see: the plugin minus docs, tests and tools, and the shared code it links."""
         paths = [f"plugins/{self.id}", f":(exclude)plugins/{self.id}/docs", f":(exclude)plugins/{self.id}/tests",
-                 f":(exclude)plugins/{self.id}/tools", "common/dsp", "common/plugin", "common/ui",
+                 f":(exclude)plugins/{self.id}/tools", "common/dsp", "common/manual", "common/plugin", "common/ui",
                  ":(exclude,glob)**/*.md"]
         if not self.workbench:
             paths.append(":(exclude)common/ui/workbench")
@@ -375,6 +378,232 @@ def check_history(r, ps, suite):
         r.error(f"installer/VERSION is still {suite} ({tag}), but plugins changed version or joined")
 
 
+def md_plain(s):
+    """Inline markdown as the text GitHub shows; common/manual/Markdown.cpp's plainText, step for step."""
+    out, i = [], 0
+    edge = lambda k: k < 0 or k >= len(s) or s[k] in " \t"
+    while i < len(s):
+        c = s[i]
+        if c == "\\" and i + 1 < len(s) and s[i + 1] in string.punctuation:
+            out.append(s[i + 1])
+            i += 2
+        elif c == "`":
+            run = i
+            while run < len(s) and s[run] == "`":
+                run += 1
+            m = re.compile(rf"(?<!`){'`' * (run - i)}(?!`)").search(s, run)
+            if m is None:
+                out.append(s[i:run])
+                i = run
+                continue
+            code = s[run:m.start()]
+            if len(code) >= 2 and code[0] == " " and code[-1] == " " and code.strip():
+                code = code[1:-1]
+            out.append(code)
+            i = m.end()
+        elif c == "[" or (c == "!" and s[i + 1:i + 2] == "["):
+            start = i if c == "[" else i + 1
+            close = md_matching(s, start, "[", "]")
+            if close is None:
+                out.append(c)
+                i += 1
+                continue
+            out.append(md_plain(s[start + 1:close]))
+            i = close + 1
+            if i < len(s) and s[i] in "([":
+                end = md_matching(s, i, s[i], ")" if s[i] == "(" else "]")
+                if end is not None:
+                    i = end + 1
+        elif c == "<" and i + 1 < len(s) and (s[i + 1].isascii() and s[i + 1].isalpha() or s[i + 1] == "/"):
+            close = s.find(">", i)
+            if close < 0:
+                out.append(c)
+                i += 1
+                continue
+            inner = s[i + 1:close]
+            if ":" in inner and " " not in inner:
+                out.append(inner)
+            i = close + 1
+        elif c in "*~":
+            if edge(i - 1) and edge(i + 1) and s[i + 1:i + 2] != c:
+                out.append(c)
+            i += 1
+        elif c == "_":
+            in_word = 0 < i < len(s) - 1 and s[i - 1].isascii() and s[i - 1].isalnum() and s[i + 1].isascii() \
+                and s[i + 1].isalnum()
+            if in_word or (edge(i - 1) and edge(i + 1)):
+                out.append(c)
+            i += 1
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def md_matching(s, open_at, open_char, close_char):
+    depth, i = 0, open_at
+    while i < len(s):
+        if s[i] == "\\":
+            i += 1
+        elif s[i] == open_char:
+            depth += 1
+        elif s[i] == close_char:
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return None
+
+
+def md_slug(heading):
+    """GitHub's anchor for a heading (github-slugger): letters, marks, decimal digits, '_', '-' and spaces kept,
+    spaces as '-'."""
+    return "".join("-" if ch == " " else ch for ch in md_plain(heading).lower()
+                   if ch in " -" or unicodedata.category(ch)[0] in "LM" or unicodedata.category(ch) in ("Nd", "Pc"))
+
+
+# What a heading may hold beyond ASCII and the Latin-1 letters, where the plugins' anchors and GitHub's are
+# known to agree (docs/MANUALS.md, Headings and anchors).
+HEADING_SYMBOLS = "\u2699"
+
+
+def heading_errors(manual_text):
+    """Headings whose anchor the plugin might compute differently from GitHub: one message per heading."""
+    errors = []
+    latin1_letters = lambda ch: ch in "\u00aa\u00b5\u00ba" or ("\u00c0" <= ch <= "\u00ff" and ch not in "\u00d7\u00f7")
+    doc = ManualDoc(manual_text)
+    for _, _, line, text in doc.heads_with_text():
+        odd = sorted({ch for ch in text if not (" " <= ch <= "~" or latin1_letters(ch) or ch in HEADING_SYMBOLS)})
+        if odd:
+            errors.append(f"line {line + 1}: the heading '{text}' holds {' '.join(odd)}, outside ASCII, the Latin-1 "
+                          f"letters and {HEADING_SYMBOLS}")
+        if re.search(r"&(#\d+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);", text):
+            errors.append(f"line {line + 1}: the heading '{text}' holds an HTML entity")
+        if re.search(r":[a-z0-9_+-]+:", text):
+            errors.append(f"line {line + 1}: the heading '{text}' holds an emoji shortcode")
+    return errors
+
+
+def md_cells(line):
+    line = line.strip()
+    if line.startswith("|"):
+        line = line[1:]
+    if line.endswith("|") and not line.endswith("\\|"):
+        line = line[:-1]
+    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line)]
+
+
+class ManualDoc:
+    """A manual's headings with GitHub's anchors, and its tables; common/manual/Markdown.cpp's Document."""
+
+    def __init__(self, text):
+        self.lines = text.replace("\r\n", "\n").split("\n")
+        self.heads, self.texts, self.code, seen, fence = [], [], set(), {}, None
+        for i, line in enumerate(self.lines):
+            f = re.match(r" {0,3}(`{3,}|~{3,})", line)
+            if f:
+                if fence is None:
+                    fence = f.group(1)
+                elif f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence) and not line[f.end():].strip():
+                    fence = None
+                self.code.add(i)
+                continue
+            if fence is not None:
+                self.code.add(i)
+                continue
+            h = re.match(r" {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$", line)
+            if not h:
+                continue
+            content = re.sub(r"(^|[ \t]+)#+$", "", h.group(2) or "").strip()
+            base = anchor = md_slug(content)
+            while anchor in seen:
+                seen[base] += 1
+                anchor = f"{base}-{seen[base]}"
+            seen[anchor] = 0
+            self.heads.append((len(h.group(1)), anchor, i))
+            self.texts.append(content)
+
+    def anchors(self):
+        return [a for _, a, _ in self.heads]
+
+    def heads_with_text(self):
+        return [(lv, a, line, text) for (lv, a, line), text in zip(self.heads, self.texts)]
+
+    def section_lines(self, anchor):
+        if not anchor:
+            return None   # a heading of no letters has the anchor "", which links nothing
+        for n, (level, a, line) in enumerate(self.heads):
+            if a == anchor:
+                end = next((l for lv, _, l in self.heads[n + 1:] if lv <= level), len(self.lines))
+                return line + 1, end
+        return None
+
+    def has_row(self, anchor, name):
+        span = self.section_lines(anchor)
+        if span is None:
+            return False
+        start, end = span
+        delimiter = re.compile(r"\s*:?-+:?\s*")
+        i = start
+        while i + 1 < end:
+            line, nxt = self.lines[i], self.lines[i + 1]
+            if i in self.code or "|" not in line or "-" not in nxt \
+                    or not all(delimiter.fullmatch(c) for c in md_cells(nxt)):
+                i += 1
+                continue
+            j = i + 2
+            while j < end and self.lines[j].strip() and "|" in self.lines[j] and j not in self.code:
+                first = md_cells(self.lines[j])[0]
+                if name and (md_plain(first) == name or name in [md_plain(b) for b in re.findall(r"\*\*(.*?)\*\*", first)]):
+                    return True
+                j += 1
+            i = j
+        return False
+
+
+def manual_link_errors(manual_text, map_text):
+    """What is wrong with a ManualMap.tsv against its manual (docs/MANUALS.md): one message per entry."""
+    doc, errors, ids = ManualDoc(manual_text), [], set()
+    anchors = set(doc.anchors()) - {""}
+    for n, line in enumerate(map_text.splitlines(), 1):
+        if not line.strip() or line.strip().startswith("#"):
+            continue
+        fields = [f.strip() for f in line.split("\t")]
+        cid = fields[0]
+        if len(fields) < 2 or not cid or not fields[1]:
+            errors.append(f"line {n}: '{line.strip()}' is not '<control ID><TAB><anchor>[<TAB><row>[<TAB><see also>]]'")
+            continue
+        if cid in ids:
+            errors.append(f"line {n}: {cid} is listed twice")
+        ids.add(cid)
+        anchor, row = fields[1], fields[2] if len(fields) > 2 else ""
+        if anchor not in anchors:
+            errors.append(f"line {n}: {cid} links '#{anchor}', which no heading of the manual has")
+        elif row and not doc.has_row(anchor, row):
+            errors.append(f"line {n}: {cid} links the row '{row}' under '#{anchor}', which no table there has")
+        for also in (fields[3].split() if len(fields) > 3 else []):
+            if also not in anchors:
+                errors.append(f"line {n}: {cid}'s See also '#{also}' is no heading of the manual")
+    return errors
+
+
+def check_manual_links(r, root=ROOT):
+    """Every plugin with a manual, released or not: each control's link in its map is an anchor (and row) of it."""
+    for d in sorted(p for p in (root / "plugins").iterdir() if p.is_dir()):
+        manual, links = d / "docs/MANUAL.md", d / "src/ui/ManualMap.tsv"
+        if not manual.exists():
+            continue
+        where = f"plugins/{d.name}/src/ui/ManualMap.tsv"
+        if not links.exists():
+            r.error(f"{where} is missing: plugins/{d.name}/docs/MANUAL.md needs one (docs/MANUALS.md)")
+            continue
+        text = manual.read_text(encoding="utf-8")
+        for e in heading_errors(text):
+            r.error(f"plugins/{d.name}/docs/MANUAL.md ({d.name}), {e}")
+        for e in manual_link_errors(text, links.read_text(encoding="utf-8")):
+            r.error(f"{where} ({d.name}), {e}")
+
+
 def check(args=None, quiet=False):
     r = Report()
     ps, suite = plugins(), suite_version()
@@ -390,6 +619,7 @@ def check(args=None, quiet=False):
     check_placeholders(r, ps, suite)
     check_installers_name_no_plugin(r, ps)
     check_history(r, ps, suite)
+    check_manual_links(r)
     if not quiet:
         r.print()
     return r

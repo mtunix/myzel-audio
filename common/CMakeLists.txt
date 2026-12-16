@@ -20,6 +20,18 @@ if(MYZEL_LOG_TRACK_INFO)
     target_compile_definitions(MyzelPlugin INTERFACE MYZEL_LOG_TRACK_INFO=1)
 endif()
 
+# The plugin's manual: sections and table rows by anchor, the controls' map, the online link. JUCE-free.
+# Its embedded text comes from <Project>Manual (cmake/MyzelPlugin.cmake), which every <Name>Shared links.
+add_library(MyzelManual INTERFACE)
+target_sources(MyzelManual INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/manual/Markdown.cpp ${CMAKE_CURRENT_SOURCE_DIR}/manual/Manual.cpp)
+target_link_libraries(MyzelManual INTERFACE MyzelCommon)
+
+# Linked straight into each format's binary (myzel_add_plugin): a load-time read of the embedded manual, so the
+# plugins carry it before any editor calls it, through the linker's and LTO's dead-code removal.
+add_library(MyzelManualKeep OBJECT ${CMAKE_CURRENT_SOURCE_DIR}/manual/Keep.cpp)
+target_include_directories(MyzelManualKeep PRIVATE ${PROJECT_SOURCE_DIR})
+target_compile_features(MyzelManualKeep PRIVATE cxx_std_20)
+
 # The tests' allocation counter (testing/Allocations.h). It replaces the global operator new, so
 # only executables link it, each once. JUCE-free.
 add_library(MyzelAllocations INTERFACE)

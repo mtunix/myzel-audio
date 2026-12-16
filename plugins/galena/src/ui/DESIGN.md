@@ -329,6 +329,7 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 | `Theme` | `brand()` (name, version), Bypass's strength for the removed part |
 | `UiState.h` | the frozen UI state keys |
 | `Help` | every control's name and sentence |
+| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
 | `ScopeModel` | the editor's one reader of the feed: the history mirror, the meters |
 | `ScopeView` | the scope, `ColumnMap`, `ScopeGeometry` |
 | `DisplayToolbar` (with `FieldButton`), `MeterStrip`, `ControlBar` (with `LampButton` and `InputBinding`, the Input knob's binding that ends Learn first), `HelpCard` | the parts |

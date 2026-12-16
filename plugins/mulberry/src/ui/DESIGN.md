@@ -349,6 +349,7 @@ and choices patterns.
 | `KnobScale.{h,cpp}` | printed scales that crossfade with a control's meaning |
 | `PanelController.{h,cpp}` | the model shared by both views: meanings, texts, Tap, the machine and SYNC actions |
 | `Texts.h` | tips, one per control for both views, and the gestures each view adds (`panelDrag`, `catchesAt`, `studioTyping`) |
+| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
 | `MainPanel.{h,cpp}` | the panel view |
 | `AdvancedDrawer.{h,cpp}` | the Advanced deck and its tab |
 | `StudioPanel.{h,cpp}` | the studio view and its echo graph |

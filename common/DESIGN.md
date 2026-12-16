@@ -1,11 +1,11 @@
 # Shared code (`common/`)
 
 Everything the plugins share: the UI kit, the two-view editor, presets and A/B, session state,
-DSP blocks and the test helpers. A plugin keeps only what is its own: DSP, parameters,
+DSP blocks, the manual's reader and the test helpers. A plugin keeps only what is its own: DSP, parameters,
 layout, colours, its displays (Umber's VU meter, Cerulean's tail display, Mulberry's echo map)
 and its texts.
 
-Includes read `common/<area>/<File>.h`. Namespaces: `myzel::ui`, `myzel::plugin`, `myzel::dsp`,
+Includes read `common/<area>/<File>.h`. Namespaces: `myzel::ui`, `myzel::plugin`, `myzel::dsp`, `myzel::manual`,
 `myzel::testing`, and `myzel::workbench` for the tools lane's kit (*Workbench*). Each plugin's
 `ui/Theme.h` imports `myzel::ui` (a workbench plugin's imports `myzel::workbench`), so plugin UI code
 uses the kit unqualified.
@@ -28,6 +28,7 @@ target that links it, so there too JUCE is linked once.
 | `MyzelWorkbench` | `ui/workbench/`: the tools lane's kit (*Workbench*), on `MyzelUi`; linked by a workbench plugin's own CMake |
 | `MyzelGates` | `testing/Gates.cpp`, `testing/Signals.cpp`: the gate kit (*Tests and tools*): the measurement tools' gate rows, the click metric and the golden check, JUCE-free; linked by each `<Name>Measure` and each test executable that uses it |
 | `MyzelStandalone` | `standalone/`: the Standalone app, linked into each `<Name>_Standalone` only |
+| `MyzelManual` | `manual/`: the plugin's manual by anchor, the controls' map, the online link, JUCE-free (*Manual*); with each plugin folder's `<Project>Manual` (its embedded manual), linked by every `<Name>Shared`; `MyzelManualKeep` (`manual/Keep.cpp`), an object linked into each format's binary so it keeps the manual |
 
 `cmake/MyzelPlugin.cmake` defines `myzel_add_plugin()`, which turns a `plugins/<name>/`
 folder into `<Name>JuceConfig`, `<Name>Dsp`, `<Name>Shared` and the plugin (VST3, LV2, CLAP,
@@ -525,6 +526,56 @@ focus to the editor's `HelpHost`, which Halite shows in the status line. Galena 
 shows a help card of its own from `HelpHost::showHelp` / `hideHelp` (`HelpCard`; its `src/ui/DESIGN.md`, Settled
 84). The family's `Tip` is for `PluginEditor` and its look.
 
+## Manual
+
+Each plugin carries its own `docs/MANUAL.md`, so the help a control shows (F1 grows its help into a card
+with the control's manual section, #65) is always the manual of the build. `common/manual/` (`myzel::manual`,
+target `MyzelManual`) is JUCE-free: tests and tools walk a manual without an editor. How a manual is written
+for it, the map's format and what is checked: [`docs/MANUALS.md`](../docs/MANUALS.md).
+
+- **Embedding**: `myzel_add_plugin` gives each plugin folder a static library `<Project>Manual`
+  (`CeruleanManual`, one `CalciteManual` for Tap and Switch): `docs/MANUAL.md` and `src/ui/ManualMap.tsv`
+  through `juce_add_binary_data` (namespace `<Project>ManualData`, apart from the kit's fonts and the plugin's
+  own binary data), and a source generated from `cmake/ManualEmbedded.cpp.in` that defines `embedded()`: the
+  folder's name, the two texts, the ref and the repository. A folder without a manual (Basalt, Viridian,
+  Agate until M5) gets the same library with empty texts; one with a manual and no map stops the configure,
+  and adding either file configures again (both are globbed). Every `<Name>Shared` links it and
+  `MyzelManual`, so the plugin, its tests and its tools have it. The plugin's shared code is an archive and
+  nothing in it calls the manual before an editor shows it, so each format's binary (VST3, CLAP, LV2,
+  Standalone, AU) also links `MyzelManualKeep`'s object (`manual/Keep.cpp`): a load-time volatile read of
+  the embedded texts, which neither the linker nor LTO may remove, keeps them in every artefact.
+- **One manual per binary**: `embedded()` is defined once in each binary, so no binary links two plugins'
+  manuals (both would define it; a linker takes one archive's copy and ignores the other). A test that walks
+  every manual builds `Document`s from the `docs/MANUAL.md` files on disk, or runs in each plugin's suite.
+- **`Markdown.h`**: `Document` splits a manual once: `headings()` (`Heading`: plain text, level, anchor,
+  line), `section (anchor)` (`Section`: the heading's plain text, level, anchor, and its body markdown
+  without the heading line, from the next line to the next heading of the same or a higher level,
+  subsections included, outer blank lines trimmed), `row (anchor, rowName)` (`TableRow`: the heading the
+  table sits under and its anchor, then (column header as plain text, cell as markdown) pairs left to
+  right; the first row `rowNamed` so in the first table under the section that has one). The table rules
+  are public for a renderer that marks a row in a section's body: `tableCells (line)`, `isDelimiterRow
+  (line)` and `rowNamed (firstCell, name)` (the whole first cell's plain text, or one of its bold names).
+  Anchors are GitHub's (`slug`, repeats numbered `-1`, `-2` as github-slugger numbers them; the anchor `""`
+  of a heading with no letters links nothing); `plainText` is a heading's or a cell's text as GitHub shows
+  it. ATX headings only; fenced code holds no headings or tables; malformed UTF-8 reads as U+FFFD and is
+  dropped. `slug` is exact for ASCII, Latin-1 and the heading symbols `docs/MANUALS.md` allows, which
+  `tools/release.py check` enforces; beyond them it approximates. Each plugin's `[manual]` test pins its
+  manual's anchors to GitHub's.
+- **`Manual.h`**: `PluginManual::get()`, this binary's manual, split on first use (never on the audio
+  thread). `available()` is false without a manual, and then every lookup is empty, as is a lookup of an
+  unknown anchor or row: `std::optional`, never an assertion. `section`, `row`, `link (controlId)` (a
+  `ManualLink`: `anchor`, `row` (empty for a section, `isRow()`), `seeAlso` anchors), `links()` (the whole
+  map, `parseMap`), `doc()`, and `url (anchor)`: the full manual online,
+  `<MYZEL_REPOSITORY_URL>/blob/<MYZEL_MANUAL_REF>/plugins/<folder>/docs/MANUAL.md#<anchor>`.
+- **The ref**: `MYZEL_MANUAL_REF` (root `CMakeLists.txt`, default `dev`); the release workflow configures
+  every build with `release-<suite>` (`installer/VERSION`), the tag that release is, so an installed plugin
+  opens the manual it shipped with and a local or CI build the `dev` branch. Only `<Project>Manual`'s
+  generated source changes with it.
+- **The map** (`ManualMap.tsv`, beside the help texts): control ID, anchor, row, *See also*, one control per
+  line (`docs/MANUALS.md`). Each starts empty; the editors' F1 wiring fills it. `tools/release.py check`
+  (`check_manual_links`) verifies every entry against the manual, and so do the plugin's `[manual]` tests;
+  it also fails on a heading character outside the set `slug` gets exactly right.
+
 ## Presets, A/B, session
 
 - `PresetHost`: what the processor offers (state, undo, UI state) and its hooks (preset applied,
@@ -609,6 +660,7 @@ by `tools/release.py screenshots <id>` (`docs/RELEASING.md`, *The screenshots*).
 | `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, `--tips` (only the tooltip sheet: `saveTipSheet` draws the plugin's representative tips with the real `KitLookAndFeel` into `tooltips.png` and `tooltips@2x.png`), all in a scratch session. The plugin brings its scenes, meter seeding, self-test and tips |
 | `StartWetChecks` | Start Wet's cases through a send effect's processor (return track, other tracks, Always and Never, restores in every order, a prepare on another thread, later track changes, outside a wrapper), called from each plugin's `StartWetTests.cpp` |
 | `ClapHostStub` | a CLAP host serving only track info (`clap.track-info/1`, or the draft ID alone) with the flags a test sets, counting the queries (Start Wet's tests) |
+| `ManualChecks` | the `[manual]` checks each plugin's `ManualTests.cpp` runs on its embedded manual (*Manual*): every anchor against the test's fixed list from GitHub, unknown anchors and rows empty, the online link, every map entry resolving; `checkNoManual` for a plugin without one |
 | `WorkbenchSelfTest` | `checkContrast`: the lane palette's contrast pairs and the plugin's own in both themes, and the palette's rules (*Workbench*, *Lane palette*); the workbench editor shell's checks (`checkShell<Editor>`, on editors of their own): opening size, limits and free aspect, every ⚙ size set, ticked and stored under the editor's name, the size and theme never in the session, `setWindowSize`'s minimum, Help offered or not, Dark and Light applied, ticked and stored, a new editor in the user's theme, System following the desktop, Escape with nothing open left to the host, the undo keys through the controller (or left to the host without a history), and closing on the desktop with a part in keyboard focus |
 | `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), ⚙ › Start Wet where the header has it (On return tracks by default, each choice stored and ticked, the open instance's mix lock left alone), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), tooltips (`checkPlainTooltips`, both views: no tooltip, accessible help or title holds the markup, every stored tip matches its tooltip, and the editor's `TipWindow` shows a tip in sections), and the two views (switching, header keys, session and default view, following a restored session) |
 
@@ -671,6 +723,9 @@ and Viridian. The golden check: Agate, Basalt, Cerulean, Galena, Halite, Inkcap 
 `Golden.h`, which lays a render out), Mulberry, Umber and Viridian.
 
 The kit's own tests are in Galena's suite (`plugins/galena/tests/GateKitTests.cpp`, `[gatekit]`).
+
+The manual code's own tests are there too (`plugins/galena/tests/ManualKitTests.cpp`, `[manualkit]`: slugs,
+repeats, fenced code, sections, rows, the map file, the online link).
 
 The root `CMakeLists.txt` builds with `-ffp-contract=off` on Clang and GCC: Apple's arm64 Clang
 otherwise fuses `a * b + c`, which rounds differently from the Linux and Windows builds and breaks

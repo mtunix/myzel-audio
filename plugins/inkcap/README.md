@@ -109,6 +109,7 @@ ctest --test-dir build/plugins/inkcap --output-on-failure      # every Inkcap su
 build/plugins/inkcap/tests/InkcapTests                         # parameters, processor, state, undo, seeds, presets
 build/plugins/inkcap/tests/InkcapTests "[seeds]"               # the seed in the processor: paste, reroll, history, lock, presets
 build/plugins/inkcap/tests/InkcapTests "[presets]"             # the factory set, Init, every preset playing, host programs
+build/plugins/inkcap/tests/InkcapTests "[manual]"              # the embedded manual: every heading's anchor against GitHub's, a section and a table row by anchor, the map's links
 build/plugins/inkcap/tests/InkcapTests_common                  # SeedRng, SeedCode (golden values), GridClock, CaptureBuffer
 build/plugins/inkcap/tests/InkcapTests_chain                   # the chain: Damage-0 null, determinism, bar 17, loops, clicks, Mix, automation, Match, telemetry
 build/plugins/inkcap/tests/InkcapTests_chain "[mix]"           # a partial Mix against the in-phase sum (Crush's pair, Bits' converter)

@@ -91,6 +91,7 @@ ctest --test-dir build --output-on-failure                           # all suite
 xvfb-run -a tools/pluginval.sh umber build                       # pluginval, strictness 10
 build/plugins/umber/tests/UmberTests "[.perf]"                # CPU report
 build/plugins/umber/tests/UmberTests "[.quality]"             # aliasing report
+build/plugins/umber/tests/UmberTests "[manual]"               # the embedded manual: every heading's anchor against GitHub's, a section and a table row by anchor, the map's links
 UMBER_UPDATE_GOLDEN=1 build/plugins/umber/tests/UmberTests "[golden]"   # re-record after an intended sound change
 build/plugins/umber/tools/UmberCalibrate_artefacts/Release/UmberCalibrate --jobs 2 plugins/umber/src/dsp/chain/AutoGainTables.h   # regenerate Auto gain tables
 ```

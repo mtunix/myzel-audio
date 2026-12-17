@@ -6,13 +6,13 @@ namespace myzel::ui
 {
 
 PresetDisplay::PresetDisplay()
-    : juce::Button ("Preset")
+    : TipButton ("Preset")
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
     setTitle ("Preset");
-    setTip (*this, Tip ("Click to browse, save or manage presets.").withTitle ("Presets"));
+    setTip (*this, Tip ("Click to browse, save or manage presets.").withTitle ("Presets").withManual ("preset"));
 }
 
 void PresetDisplay::setPreset (const juce::String& newName, const juce::String& newCategory, bool isModified)

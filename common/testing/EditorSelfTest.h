@@ -3,6 +3,7 @@
 #include "common/plugin/StartWet.h"
 #include "common/plugin/UiState.h"
 #include "common/testing/ScratchSession.h"
+#include "common/testing/TipManualChecks.h"
 #include "common/testing/UiTestKit.h"
 #include "common/ui/LampButton.h"
 #include "common/ui/ManualSectionView.h"
@@ -17,6 +18,7 @@ struct EditorCheckSpec
     juce::String pluginName;          // the default-view setting's name
     const char* parameter = nullptr;  // a sound parameter the checks edit; not a lockable one
     juce::StringArray lockableIds;    // the plugin's PresetFormat::lockableIds
+    std::function<void (bool open)> setDeckOpen;   // the panel's Advanced deck, where it has one: the grown Tip's checks open it
 };
 
 namespace detail
@@ -570,6 +572,30 @@ inline void checkManualContrast()
     }
 }
 
+/** checkTipManual on the two views (and the panel with its deck open), at the smallest scale and at 100 %. */
+inline void checkTipManualInViews (ui::PluginEditor& editor, const EditorCheckSpec& spec)
+{
+    TipManualSpec t;
+    t.views.push_back ({ "panel", [&editor, &spec]
+    {
+        editor.setView (ui::ViewMode::panel);
+        if (spec.setDeckOpen != nullptr)
+            spec.setDeckOpen (false);
+    } });
+    if (spec.setDeckOpen != nullptr)
+        t.views.push_back ({ "panel, deck open", [&editor, &spec]
+        {
+            editor.setView (ui::ViewMode::panel);
+            spec.setDeckOpen (true);
+        } });
+    t.views.push_back ({ "studio", [&editor] { editor.setView (ui::ViewMode::studio); } });
+    t.sizes.push_back ({ "75 %", [&editor] { editor.setScale (ui::metrics::minScale); } });
+    t.sizes.push_back ({ "100 %", [&editor] { editor.setScale (1.0f); } });
+    t.dragParameter = spec.parameter;
+    t.tips = &editor.getTipWindow();
+    checkTipManual (editor, editor.getTipManual(), t);
+}
+
 /** Every check of the shared editor code, in order. Starts and ends in the panel view. */
 template <typename Processor, typename Editor>
 void runEditorChecks (Processor& processor, Editor& editor, const ScratchSession& scratch, const EditorCheckSpec& spec)
@@ -581,6 +607,7 @@ void runEditorChecks (Processor& processor, Editor& editor, const ScratchSession
     checkStartWetMenu (editor, spec);
     checkLampKeys (editor);
     checkPlainTooltipsInViews (editor);
+    checkTipManualInViews (editor, spec);
     checkTwoViews (processor, editor, spec);
     checkManualContrast();
 }

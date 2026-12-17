@@ -6,6 +6,14 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
 
 ## Milestones
 
+**F1 grows the Tip into its manual section (#75), 2026-12-16: built, awaiting the maintainer's look at the cards and
+the host check (REAPER, Ardour).** The face takes the kit's `TipManual`: every tip (the soft keys, the preset's name,
+the seed line, Lock, Reroll, the padlock; 10 IDs in `ManualMap.tsv`) ends in its Manual line, and F1 or the
+right-click entry grows it into the 340 px card in the glass's Tip palette, placed in the face beside the control
+(Settled 62 for *a/b* and *undo*). JetBrains Mono Regular now comes from the shared kit (one copy per binary);
+Medium stays Inkcap's. Self-test: the kit's `checkTipManual` at 75 and 100 % (10 cards, none over its control);
+scenes 40–42.
+
 **M0 status (2026-11-13): done.** `plugins/inkcap` via `myzel_add_plugin()` with
 `GENERIC_EDITOR`, plugin code `Inkc` (provisional until *Open* 1), in the root CMake, the three CI
 matrices and `CLAUDE.md`. The frozen parameter layout, 40 parameters, ranges and defaults in

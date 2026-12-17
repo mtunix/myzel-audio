@@ -54,7 +54,8 @@ myzel::ui::Tip circuitTip (int model)
     return myzel::ui::Tip (c.sound)
         .withTitle (params::modelNames()[model])
         .withTag (tips::circuitTag)
-        .withGoodFor (goodFor);
+        .withGoodFor (goodFor)
+        .withManual (params::model);
 }
 
 juce::String circuitTagline (int model)

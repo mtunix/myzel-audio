@@ -1,12 +1,13 @@
 #pragma once
 
 #include "common/ui/Drawing.h"
+#include "common/ui/TipButton.h"
 
 namespace myzel::ui
 {
 
 /** The read-out window in the header showing the preset; clicking opens the preset menu. */
-class PresetDisplay final : public juce::Button
+class PresetDisplay final : public TipButton
 {
 public:
     PresetDisplay();

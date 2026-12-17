@@ -1,6 +1,7 @@
 #include "common/ui/HeaderBar.h"
 
 #include "common/plugin/StartWet.h"
+#include "common/ui/KitLookAndFeel.h"
 #include "common/ui/Theme.h"
 
 namespace myzel::ui
@@ -65,24 +66,27 @@ HeaderBar::HeaderBar (plugin::PresetHost& h, plugin::PresetManager& pm, plugin::
     const auto compare = juce::String ("A and B hold two versions of your sound to compare.");
     setTip (prevButton, "Previous preset");
     setTip (nextButton, "Next preset");
-    setTip (slotA, Tip ("Switch to A.").withTitle ("A").withContext (compare));
-    setTip (slotB, Tip ("Switch to B.").withTitle ("B").withContext (compare));
-    setTip (copyButton, Tip ("Copy the version you're hearing to the other slot.").withTitle ("Copy").withContext (compare));
+    // The kit's keys name their manual entries the same in every plugin: each family map links ab, save and view.
+    setTip (slotA, Tip ("Switch to A.").withTitle ("A").withContext (compare).withManual ("ab"));
+    setTip (slotB, Tip ("Switch to B.").withTitle ("B").withContext (compare).withManual ("ab"));
+    setTip (copyButton, Tip ("Copy the version you're hearing to the other slot.").withTitle ("Copy").withContext (compare).withManual ("ab"));
     setTip (undoButton, "Undo");
     setTip (redoButton, "Redo");
     setTip (settingsButton, config.settingsTooltip);
     settingsButton.setTitle ("Settings");
     setTip (saveButton, Tip ("Save your changes.").withTitle ("Save")
-                            .withContext ("Factory presets can't be overwritten, so you'll be asked for a new name."));
+                            .withContext ("Factory presets can't be overwritten, so you'll be asked for a new name.")
+                            .withManual ("save"));
     saveButton.setTitle ("Save preset");
     saveButton.setLit (true);
     panelViewButton.setSegment (HeaderButton::Segment::left);
     studioViewButton.setSegment (HeaderButton::Segment::right);
     const auto lastUsed = juce::String ("New instances open in the view you used last.");
-    setTip (panelViewButton, Tip ("Switch to the hardware-style panel.").withTitle ("Panel view").withContext (lastUsed));
+    setTip (panelViewButton, Tip ("Switch to the hardware-style panel.").withTitle ("Panel view").withContext (lastUsed).withManual ("view"));
     setTip (studioViewButton, Tip ("Switch to the studio view: every control on one screen, with exact values and meters.")
                                   .withTitle ("Studio view")
-                                  .withContext (lastUsed));
+                                  .withContext (lastUsed)
+                                  .withManual ("view"));
     panelViewButton.setTitle ("Panel view");
     studioViewButton.setTitle ("Studio view");
     slotA.setTitle ("Compare slot A");
@@ -228,12 +232,7 @@ void HeaderBar::paint (juce::Graphics& g)
 //==============================================================================
 juce::PopupMenu::Options HeaderBar::menuOptionsFor (juce::Component& target) const
 {
-    auto options = juce::PopupMenu::Options().withTargetComponent (&target).withMinimumWidth (target.getWidth());
-
-    if (auto* editor = findParentComponentOfClass<juce::AudioProcessorEditor>())
-        options = options.withParentComponent (editor);
-
-    return options;
+    return ui::menuOptionsFor (target, target.getWidth());
 }
 
 void HeaderBar::showPresetMenu()

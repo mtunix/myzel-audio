@@ -196,7 +196,7 @@ myzel::ui::Tip PanelController::algorithmTip (Algorithm a)
         return {};
     }();
 
-    return myzel::ui::Tip (text.sound).withTitle (info (a).name).withTag (tips::algorithmTag).withGoodFor (text.goodFor);
+    return myzel::ui::Tip (text.sound).withTitle (info (a).name).withTag (tips::algorithmTag).withGoodFor (text.goodFor).withManual ("algorithm");
 }
 
 myzel::ui::Tip PanelController::characterTip (Algorithm a, bool isParamB)
@@ -236,7 +236,7 @@ myzel::ui::Tip PanelController::characterTip (Algorithm a, bool isParamB)
         return { "", "" };
     }();
 
-    return myzel::ui::Tip (text.text).withTitle (text.title).withTag (juce::String (info (a).name) + " algorithm");
+    return myzel::ui::Tip (text.text).withTitle (text.title).withTag (juce::String (info (a).name) + " algorithm").withManual (isParamB ? "paramB" : "paramA");
 }
 
 juce::String PanelController::algorithmTagline (Algorithm a)

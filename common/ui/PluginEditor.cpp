@@ -113,6 +113,7 @@ PluginEditor::PluginEditor (juce::AudioProcessor& p, std::unique_ptr<EditorContr
 
     tooltips = std::make_unique<TipWindow> (&content, 900);
     tooltips->setOpaque (false);
+    manual = std::make_unique<TipManual> (content, tooltips.get());
 
     controller->getPresets().onChange = [this]
     {
@@ -133,6 +134,7 @@ PluginEditor::~PluginEditor()
 {
     host.getState().state.removeListener (this);
     controller->getPresets().onChange = nullptr;
+    manual.reset();
     tooltips.reset();
     view.reset();
     setLookAndFeel (nullptr);
@@ -143,6 +145,8 @@ void PluginEditor::showView (ViewMode mode)
     if (view != nullptr && view->getMode() == mode)
         return;
 
+    if (manual != nullptr)
+        manual->getHelp().close();
     view.reset();
     view = makeView (mode, *controller);
 
@@ -234,6 +238,7 @@ void PluginEditor::animateFrame (double timeSeconds)
     lastFrameTime = timeSeconds;
 
     view->animateFrame (dt);
+    manual->frame();
 
     // Undo history and the preset's modified flag change behind the header's back.
     if (++framesSinceRefresh >= 6)
@@ -262,6 +267,12 @@ void PluginEditor::valueTreeRedirected (juce::ValueTree&)
 void PluginEditor::setScale (float newScale)
 {
     applyBaseSize (newScale);
+}
+
+bool PluginEditor::keyPressed (const juce::KeyPress& key)
+{
+    // F1 and, while the card is open, Escape; every other key goes on to the host.
+    return manual->keyPressed (key);
 }
 
 void PluginEditor::paint (juce::Graphics& g)

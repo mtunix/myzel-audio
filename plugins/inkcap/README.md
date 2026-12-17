@@ -179,5 +179,5 @@ Each module's `NOTES.md` says which parts come from where.
 ## Licence
 
 AGPLv3. See [LICENSE](../../LICENSE). Built with [JUCE](https://juce.com) under its AGPLv3 option.
-The display's typeface is JetBrains Mono (SIL Open Font License 1.1, `src/ui/assets/fonts/OFL.txt`);
-Inter comes with the shared kit. The repository's NOTICE lists both.
+The display's typeface is JetBrains Mono (SIL Open Font License 1.1): Medium in `src/ui/assets/fonts/OFL.txt`,
+Regular with Inter in the shared kit (`common/ui/assets/fonts/OFL.txt`). The repository's NOTICE lists both.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/StudioTheme.h"
+#include "common/ui/TipButton.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -13,7 +14,8 @@ namespace myzel::ui
 
     Drag anywhere on the row (up or right raises, Shift = fine), double-click = default, mouse
     wheel, arrow keys / Page / Home / End / Delete. Click the value (or press Return, or
-    Alt/Ctrl/right-click) to type a value with units ("4.2 s", "85 ms", "1/8D", "+7").
+    Alt/Ctrl-click) to type a value with units ("4.2 s", "85 ms", "1/8D", "+7"); a right-click types one too, or
+    opens a menu with that and the row's manual entry where its Tip has one (TipManual).
     Every edit is a host gesture and an undo transaction.
 */
 class StudioSlider final : public juce::Component,
@@ -119,6 +121,7 @@ public:
     static constexpr float fullRangePixels = 300.0f;
 
 private:
+    bool showMenu();
     void timerCallback() override;
     void valueChanged (float denormalised);
     void finishWheelGesture();
@@ -162,7 +165,7 @@ private:
     Momentary toggles (Freeze in momentary mode) report press and release through onPress; the
     click that follows a mouse press is swallowed (takeMomentaryClick()), as on the panel's keys.
 */
-class StudioToggle final : public juce::Button
+class StudioToggle final : public TipButton
 {
 public:
     enum class Style
@@ -203,7 +206,7 @@ private:
     One row of a selector list (an algorithm, a circuit): number, name and a few words on its
     character. Radio-grouped. Up/Down arrows ask for the previous/next entry through onStep.
 */
-class SelectorRow final : public juce::Button
+class SelectorRow final : public TipButton
 {
 public:
     SelectorRow (int index, const juce::String& name, const juce::String& tagline);

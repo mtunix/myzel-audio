@@ -1,1 +1,47 @@
 # Control ID	anchor	row	see also (anchors, space-separated); docs/MANUALS.md
+machine	the-machines		the-loop-left-top-row
+paramA	the-colour-left-bottom-row	A	the-machines
+paramB	the-colour-left-bottom-row	B	the-machines
+time	time-centre		mode-and-output-right
+sync	time-centre
+tap	time-centre
+hold	time-centre		advanced-deck
+feedback	the-loop-left-top-row	Feedback	echo-map
+drive	the-loop-left-top-row	Drive	advanced-deck
+wobble	the-loop-left-top-row	Wobble	advanced-deck
+diffuse	the-loop-left-top-row	Diffuse
+clear	the-loop-left-top-row
+lowCut	the-colour-left-bottom-row	Low Cut
+highCut	the-colour-left-bottom-row	High Cut
+mode	mode-and-output-right		echo-map
+width	mode-and-output-right		advanced-deck
+timeRight	mode-and-output-right		time-centre
+steps	mode-and-output-right		echo-map
+mix	mode-and-output-right		header
+output	mode-and-output-right
+duck	mode-and-output-right		advanced-deck
+wetOnly	mode-and-output-right		header
+echoMap	echo-map		mode-and-output-right
+meters	studio-view		mode-and-output-right
+advanced	advanced-deck
+groove	advanced-deck	Groove	mode-and-output-right
+feel	advanced-deck	Feel	time-centre
+crossFeed	advanced-deck	X-Feed	mode-and-output-right
+panRule	advanced-deck	Step Pan	mode-and-output-right
+wobbleRate	advanced-deck	Rate	the-machines
+wobbleShape	advanced-deck	Shape	the-machines
+noise	advanced-deck	Noise	the-machines
+driveCircuit	advanced-deck	Circuit	the-loop-left-top-row
+trails	advanced-deck	Trails	trails-and-bypass
+duckAmount	advanced-deck	Duck Amount / Threshold / Release	mode-and-output-right
+duckThreshold	advanced-deck	Duck Amount / Threshold / Release	mode-and-output-right
+duckRelease	advanced-deck	Duck Amount / Threshold / Release	mode-and-output-right
+bpm	advanced-deck	BPM	time-centre
+holdMode	advanced-deck	Hold Mode	time-centre
+bypass	header		trails-and-bypass
+settings	header
+mixLock	header		mode-and-output-right
+preset	header		presets
+ab	header		presets
+save	header		presets
+view	header		studio-view

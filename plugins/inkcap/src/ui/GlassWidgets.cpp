@@ -4,7 +4,7 @@ namespace inkcap::ui
 {
 
 SoftKey::SoftKey (const juce::String& keyText, const juce::String& accessibleTitle, Icon i)
-    : juce::Button (keyText),
+    : myzel::ui::TipButton (keyText),
       icon (i)
 {
     setTitle (accessibleTitle.isNotEmpty() ? accessibleTitle : keyText);
@@ -54,7 +54,7 @@ void SoftKey::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    juce::Button::mouseDown (e);
+    myzel::ui::TipButton::mouseDown (e);
 }
 
 void SoftKey::paintButton (juce::Graphics& g, bool highlighted, bool down)

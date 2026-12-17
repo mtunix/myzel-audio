@@ -186,6 +186,10 @@ void StudioEcho::paint (juce::Graphics& g)
 
 void StudioEcho::mouseDown (const juce::MouseEvent& e)
 {
+    // A right-click is the manual's entry (TipManual): it edits no step.
+    if (e.mods.isRightButtonDown())
+        return;
+
     for (int k = 0; k < dsp::maxPatternSteps; ++k)
         if (stepArea (k).expanded (3.0f, 0.0f).contains (e.position))
         {

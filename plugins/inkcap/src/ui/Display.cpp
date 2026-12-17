@@ -1,5 +1,6 @@
 #include "ui/Display.h"
 
+#include "common/ui/KitLookAndFeel.h"
 #include "dsp/common/SeedCode.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/Texts.h"
@@ -30,10 +31,10 @@ namespace
 
 //==============================================================================
 /** The seed line: the clock, the seed's word and code, the padlock; or a message for a moment. */
-class StatusLine::SeedButton final : public juce::Button
+class StatusLine::SeedButton final : public myzel::ui::TipButton
 {
 public:
-    explicit SeedButton (StatusLine& s) : juce::Button ("seed"), line (s)
+    explicit SeedButton (StatusLine& s) : myzel::ui::TipButton ("seed"), line (s)
     {
         setTitle ("Seed");
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
@@ -194,10 +195,10 @@ void StatusLine::openEntry (const char* parameterId)
 
 //==============================================================================
 /** The preset's number and name in the header: a click opens the browser. */
-class Display::PresetButton final : public juce::Button
+class Display::PresetButton final : public myzel::ui::TipButton
 {
 public:
-    explicit PresetButton (Display& d) : juce::Button ("preset"), display (d)
+    explicit PresetButton (Display& d) : myzel::ui::TipButton ("preset"), display (d)
     {
         setTitle ("Preset");
         setTip (*this, tips::preset());
@@ -581,12 +582,8 @@ juce::PopupMenu Display::settingsMenu()
 
 void Display::showMenu (juce::PopupMenu menu, juce::Component& target, int minimumWidth)
 {
-    auto options = juce::PopupMenu::Options().withTargetComponent (&target).withMinimumWidth (minimumWidth);
-    if (auto* editor = findParentComponentOfClass<juce::AudioProcessorEditor>())
-        options = options.withParentComponent (editor);
-
     juce::Component::SafePointer<Display> safe (this);
-    menu.showMenuAsync (options, [safe] (int result)
+    menu.showMenuAsync (myzel::ui::menuOptionsFor (target, minimumWidth), [safe] (int result)
     {
         if (safe != nullptr && result != 0)
             safe->performMenuItem (result);

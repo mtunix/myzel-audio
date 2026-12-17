@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/Tip.h"
+#include "common/ui/TipButton.h"
 #include "common/ui/ToggleAccessibility.h"
 
 namespace myzel::ui
@@ -11,7 +12,7 @@ namespace myzel::ui
     A click, Space, Return or a screen reader's toggle runs onClick, which flips the lock; the
     owner shows the result with setLocked(). Same glyph everywhere: the owner inks it and places it.
 */
-class LockBadge final : public juce::Button
+class LockBadge final : public TipButton
 {
 public:
     struct Inks
@@ -20,7 +21,7 @@ public:
     };
 
     LockBadge()
-        : juce::Button ("Mix lock")
+        : TipButton ("Mix lock")
     {
         setClickingTogglesState (false);
         setMouseCursor (juce::MouseCursor::PointingHandCursor);

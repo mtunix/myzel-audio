@@ -315,3 +315,9 @@ settled; where they and this list disagree, this list is what the code does.
    saturation. Hold remains the clean infinite loop.
 4. **Noise** defaults to 0; presets turn it on where the hiss is the point.
 5. **Max Time** is 4 s (12 s buffers per line for Loop's third head and Groove's double loop).
+6. **The machine keys link *The machines*, Ⓜ the control it edits** (issue #75 of #65, 2026-12-16; chosen while
+   building it, **awaiting the maintainer's review**): a machine key's grown Tip shows *The machines*, whose six-column
+   table the card draws as one line to the full manual, as #65 settled for that table; Ⓜ's tip names `width`,
+   `timeRight` or `steps` with the mode, all linking *Mode and output*, whose Mode table explains Ⓜ per mode; the
+   deck's Width shares `width`. Alternatives: the machines table split into narrower ones the card can draw; Ⓜ
+   linking its row of the *Advanced deck* table (Width only).

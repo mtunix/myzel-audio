@@ -176,7 +176,7 @@ the header), the card ends in a line, **Manual ›** in `secondary` (10.5) and t
 sentence: not a link (the card takes no mouse), it says what F1 does. **F1** grows the help in place into the kit's
 manual card (common/DESIGN.md, *Workbench*, *The manual card*: 460 px, the control's name, its value, its
 sentence, the section or its *Controls* row, *See also*, Full manual ↗), and the small card stands aside while it
-is open. F1 again opens the section online. The same card opens from a control's right-click menu (**<Name> in the
+is open. F1 again opens the section online. While it is open, the pointer resting on another control for the small card's 0.6 s moves the card there, or closes it where that help has no entry (common/DESIGN.md, *Workbench*, *The manual card*). The same card opens from a control's right-click menu (**<Name> in the
 manual**) and from the keyboard. Mode links its *Controls* row, with *The four modes* under See also: that
 section's table has five columns, which the card shows as a line to the full manual (Settled 126). The scope
 and the meters are displays: where nothing beside them holds a card with its section (the minimum size), the card

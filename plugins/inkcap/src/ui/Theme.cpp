@@ -3,6 +3,7 @@
 #include "common/ui/StudioTheme.h"
 
 #include <InkcapAssets.h>
+#include <MyzelAssets.h>
 
 namespace inkcap::ui
 {
@@ -169,8 +170,8 @@ const Glass& Theme::glass() noexcept
 }
 
 GlassFonts::GlassFonts()
-    : regular (juce::Typeface::createSystemTypefaceFor (InkcapAssets::JetBrainsMonoRegular_ttf,
-                                                        (size_t) InkcapAssets::JetBrainsMonoRegular_ttfSize)),
+    : regular (juce::Typeface::createSystemTypefaceFor (MyzelAssets::JetBrainsMonoRegular_ttf,
+                                                        (size_t) MyzelAssets::JetBrainsMonoRegular_ttfSize)),
       medium  (juce::Typeface::createSystemTypefaceFor (InkcapAssets::JetBrainsMonoMedium_ttf,
                                                         (size_t) InkcapAssets::JetBrainsMonoMedium_ttfSize))
 {

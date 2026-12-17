@@ -118,7 +118,9 @@ read-out, typed entry, screen readers) stays the parameter's, "By machine".
 ## Controls and interaction rules
 
 The family's rules (`common/DESIGN.md`): vertical drag, Shift fine, double-click default,
-Alt/Ctrl/right-click to type, wheel, arrows; every edit one host gesture and one undo step.
+Alt/Ctrl-click to type, a right-click for a menu with Type a value... and the control's manual entry (a key's
+right-click only the entry, pressing nothing), F1 for the Tip's manual section, wheel, arrows; every edit one host
+gesture and one undo step.
 Mulberry's additions:
 
 - **Controls that change meaning** re-bind or re-style and crossfade their printed scale
@@ -196,6 +198,17 @@ Mulberry's additions:
   machine naming the machine's circuit ("now: Valve", `circuitTip`), so it is set again with the
   machine. The studio's mode rows (`modeTip`) use the studio's names (Right, the Stereo and Time
   cards), and its Drive points to Circuit on the Time card (`driveStudio`).
+- **The manual in the Tip** (#75; `common/DESIGN.md`, *Tooltips*, *The grown Tip*): every tip names its
+  control's entry in `ManualMap.tsv` (the parameter's ID; Ⓜ's the one it edits in its mode, `width`, `timeRight`
+  or `steps`; `echoMap`, `meters`, `advanced`, `tap`; the kit header's `ab`, `save`, `view`, `preset`; Bypass, ⚙
+  and the padlock `bypass`, `settings`, `mixLock`) and ends in its Manual line. The loop's and the colour's knobs,
+  A and B and the deck's link their row of the *Controls* tables (the line says Controls); Time, SYNC, TAP and HOLD
+  *Time (centre)*; Mode, its rows and Ⓜ *Mode and output (right)*, whose three-column Mode table the card draws
+  with the row's mode marked; the machine keys and rows *The machines*, whose six-column table the card shows as
+  one line to the full manual. F1 grows the tip under the pointer or in focus into the card, 340 px, right of the
+  control or left of it. While it is open, the pointer resting 0.9 s on another control moves the card there, or closes it where that control has no entry (common/DESIGN.md, *Tooltips*, *The grown Tip*). On macOS, and in any host that keeps F1, F1 may never arrive (the plugin does not ask the host for keys): the right-click entry is the way in.
+- **Host check (REAPER, Ardour): pending.** F1, F1 again, Escape, the right-click entry and a click on another
+  control, in both views, with the deck open and at 75 %: the result goes here once the maintainer reports it.
 - **Key roles** (`common/DESIGN.md`): the machine keys, TAP and CLEAR (actions; CLEAR is bound
   to a parameter, but a press does something once rather than switching a state) are select keys
   with the LED bar; SYNC, HOLD (also momentary), DUCK, WET and the deck's TRAILS are toggle keys, a
@@ -310,7 +323,9 @@ card's manual section in the Tip's palette on its 340 px bubble, at most 348 px 
 with @2x, `manual-03` *The loop* scrolling with Feedback marked, `manual-02` the same at its end (no fade), `manual-04` *The
 machines* with its table as the full manual's line, `manual-05` a sample of the whole subset, `manual-06` Feedback's
 row with its range; common/DESIGN.md,
-*Manual*, *The section view*); `--selftest` runs the
+*Manual*, *The section view*), and the grown Tip (F1) in 40–45: 40 Feedback's row with @2x, 41 Time's (its gesture row) in
+Dual at 75 %, 42 the deck's Circuit row, 43 the studio's Single row with the Mode table's row marked, with @2x, 44
+the studio's B at 75 %, 45 a sheet of tips with their Manual line; `--selftest` runs the
 interaction checks (`tools/ui_snapshot/SelfTest.cpp`: knobs,
 detent, machine keys and legends (every key 67 px, Delta in the top row, its Memory a 4-step
 switch reading its size; every studio row inside the Machine card), machine changes that set A and B (every pair, both views,
@@ -340,7 +355,8 @@ value, typed names, refusals and the unchanged commit on By machine, Drive's poi
 deck title and value whole and apart at 66 px), the shared editor checks and the manual's section view (every
 section of the embedded manual within 348 px on the Tip, scrolling only when taller, *The loop* scrolling under its
 fade with Feedback's row marked, Feedback's row keeping its range as Range, the machines' table one line whose
-Return calls the caller; the shared checks add the view's contrast on Mulberry's Tip palette). `--tips` renders the tooltip sheet
+Return calls the caller; the shared checks add the view's contrast on Mulberry's Tip palette, and the grown Tip,
+`checkTipManual`: the panel, the panel with the deck open and the studio, at 75 and 100 %). `--tips` renders the tooltip sheet
 (`tooltips.png`, `tooltips@2x.png`): a machine key of each kind, Time in Dual with the panel's
 drag, Output, Duck on, Feedback, Drive with its pointer to Circuit, Hold, the studio's Time,
 Param A, Mode and Hold Mode's choices, Circuit's on Oil Can, Bypass, the header's Save, two plain
@@ -357,7 +373,7 @@ and choices patterns.
 | `KnobScale.{h,cpp}` | printed scales that crossfade with a control's meaning |
 | `PanelController.{h,cpp}` | the model shared by both views: meanings, texts, Tap, the machine and SYNC actions |
 | `Texts.h` | tips, one per control for both views, and the gestures each view adds (`panelDrag`, `catchesAt`, `studioTyping`) |
-| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
+| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*): every ID a tip names |
 | `MainPanel.{h,cpp}` | the panel view |
 | `AdvancedDrawer.{h,cpp}` | the Advanced deck and its tab |
 | `StudioPanel.{h,cpp}` | the studio view and its echo graph |

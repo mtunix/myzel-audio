@@ -32,11 +32,11 @@ TEST_CASE ("Tips: the seed line's tip is tagged with its clock", "[tips]")
     CHECK (sync.toPlainText()
            == "Sync. The seed behind the chaos: the same seed gives the same glitches. "
               "Click for the seed menu: copy, paste, type a word or go back to an earlier seed. "
-              "Inkcap follows your song position, so the glitches land on the same bars every play.");
+              "Inkcap follows your song position, so the glitches land on the same bars every play. Manual: Seeds.");
     CHECK (free.toPlainText()
            == "Free. The seed behind the chaos: the same seed gives the same glitches. "
               "Click for the seed menu: copy, paste, type a word or go back to an earlier seed. "
-              "The transport is stopped, or this is the Standalone, so the grid runs on its own.");
+              "The transport is stopped, or this is the Standalone, so the grid runs on its own. Manual: Seeds.");
 }
 
 TEST_CASE ("Tips: every tip has a title and reads as plain sentences", "[tips]")
@@ -48,7 +48,7 @@ TEST_CASE ("Tips: every tip has a title and reads as plain sentences", "[tips]")
 
         CHECK (tip.title.isNotEmpty());
         CHECK_FALSE (tip.isPlain());
-        CHECK_FALSE (plain.contains (tip.title + "."));
+        CHECK_FALSE (tip.withManual ({}).toPlainText().contains (tip.title + "."));   // the Manual line may name a section after it
         CHECK_FALSE (plain.contains (Tip::markupHeader));
         CHECK_FALSE (plain.containsAnyOf ("\n\t"));
         CHECK_FALSE (plain.contains (".."));
@@ -67,10 +67,10 @@ TEST_CASE ("Tips: toggles leave On and Off to the key, and second actions stay i
         CHECK_FALSE (tip.toPlainText().startsWith ("Off"));
     }
 
-    CHECK (tips::bypass().toPlainText() == "Hear your dry sound, kept in time.");
-    CHECK (tips::undo().toPlainText() == "Undo the last change. Right-click to redo.");
-    CHECK (tips::ab().toPlainText() == "Switch between two settings to compare them. Right-click to copy this one to the other.");
-    CHECK (tips::reroll().toPlainText() == "Roll a new seed: different glitches and wobble, with the same settings. Earlier seeds stay in the seed menu.");
-    CHECK (tips::mixLockOff().toPlainText() == "Keep Mix where it is when you change presets or switch A/B. Useful on a send.");
-    CHECK (tips::mixLockOn().toPlainText() == "Mix is locked: presets and A/B won't change it. Click to unlock.");
+    CHECK (tips::bypass().toPlainText() == "Hear your dry sound, kept in time. Manual: Mix, Output, Bypass, Match and tempo.");
+    CHECK (tips::undo().toPlainText() == "Undo the last change. Right-click to redo. Manual: Presets.");
+    CHECK (tips::ab().toPlainText() == "Switch between two settings to compare them. Right-click to copy this one to the other. Manual: Presets.");
+    CHECK (tips::reroll().toPlainText() == "Roll a new seed: different glitches and wobble, with the same settings. Earlier seeds stay in the seed menu. Manual: Seeds.");
+    CHECK (tips::mixLockOff().toPlainText() == "Keep Mix where it is when you change presets or switch A/B. Useful on a send. Manual: Mix, Output, Bypass, Match and tempo.");
+    CHECK (tips::mixLockOn().toPlainText() == "Mix is locked: presets and A/B won't change it. Click to unlock. Manual: Mix, Output, Bypass, Match and tempo.");
 }

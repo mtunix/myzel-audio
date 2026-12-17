@@ -6,7 +6,7 @@ namespace myzel::ui
 {
 
 HeaderButton::HeaderButton (const juce::String& t, Icon i)
-    : juce::Button (t),
+    : TipButton (t),
       text (t),
       icon (i)
 {

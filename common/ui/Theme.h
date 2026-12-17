@@ -97,7 +97,7 @@ namespace metrics
     inline constexpr float legendFadeSeconds = 0.18f;   // relabel crossfade
 }
 
-/** Shared typefaces (Inter, SIL OFL 1.1), loaded once and shared via SharedResourcePointer. */
+/** Shared typefaces (Inter and JetBrains Mono, SIL OFL 1.1), loaded once and shared via SharedResourcePointer. */
 class Fonts
 {
 public:
@@ -106,11 +106,12 @@ public:
     juce::Font legend (float height) const;     // Inter SemiBold
     juce::Font label (float height) const;      // Inter Medium
     juce::Font display (float height) const;    // Inter Display Black (headlines)
+    juce::Font mono (float height) const;       // JetBrains Mono Regular (a manual's code)
 
     juce::Typeface::Ptr getMedium() const { return medium; }
 
 private:
-    juce::Typeface::Ptr medium, semiBold, black;
+    juce::Typeface::Ptr medium, semiBold, black, monoRegular;
 
     JUCE_DECLARE_NON_COPYABLE (Fonts)
 };

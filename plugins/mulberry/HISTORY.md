@@ -254,6 +254,17 @@ the steady crest + 3 dB).
   signal exactly. Held and ringing out alike are below −120 dBFS within 50 ms, and no slot is busy
   after it. No allocation on the audio thread.
 
+### F1 grows the Tip into its manual section (2026-12-16, issue #75)
+
+Built, awaiting the maintainer's look at the cards and the host check (REAPER, Ardour). Every tip names its
+`ManualMap.tsv` entry (46 IDs: the parameters, Ⓜ by mode, TAP, the echo map, the meters, ADVANCED, the kit header's
+keys) and ends in its Manual line; F1 or the right-click entry grows it into the 340 px card in Mulberry's Tip
+palette, beside the control in both views (Settled 6). The loop's, the colour's and the deck's controls show their
+*Controls* rows, the mode rows the Mode table with their row marked. `MulberryUiSnapshot --selftest`: the kit's
+`checkTipManual` on the panel, the panel with the deck open and the studio, at 75 and 100 % (38, 53 and 58 cards,
+none over its control, the lowest 136 px); 0 failures. Scenes 40–45; `manual-05` is 15 px shorter with JetBrains
+Mono, the kit's bundled code face, in place of the system's.
+
 ### UI and presets (M4)
 
 `MulberryUiSnapshot --selftest` passes (0 failures), including the shared editor checks; 33

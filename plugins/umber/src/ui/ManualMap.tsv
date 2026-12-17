@@ -1,1 +1,25 @@
 # Control ID	anchor	row	see also (anchors, space-separated); docs/MANUALS.md
+model	the-circuits		what-bias-does-on-each-circuit drive-section-centre
+drive	drive-section-centre		studio-view
+slam	drive-section-centre
+sideDrive	drive-section-centre		into-the-circuit-top-left
+stereoMode	into-the-circuit-top-left		drive-section-centre
+emphasis	into-the-circuit-top-left		tips
+bias	into-the-circuit-top-left		what-bias-does-on-each-circuit
+lowCut	eq-bottom-left
+weight	eq-bottom-left
+highCut	eq-bottom-left
+tone	eq-bottom-left
+mix	output-right		header
+output	output-right
+autoGain	output-right
+delta	output-right
+vuMeter	output-right
+meters	studio-view
+bypass	header
+settings	header		quality-and-cpu
+mixLock	header		output-right
+preset	header		presets
+ab	header		presets
+save	header		presets
+view	header		studio-view

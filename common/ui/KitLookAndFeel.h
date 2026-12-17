@@ -47,4 +47,34 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (KitLookAndFeel)
 };
 
+/** A tip's sections as the tooltip draws them, without the bubble and the Manual line: the grown Tip's header. */
+class TipSections
+{
+public:
+    /** The bubble's text inset: what a card drawing the sections in its own padding lines them up with. */
+    static constexpr float padX = 11.0f, padY = 7.0f;
+
+    struct Card
+    {
+        float width = 0.0f;       // the sections' width (the card's less its padding); 0: the bubble's own
+        float tagInset = 0.0f;    // room kept right of the tag's row (the card's ×)
+        juce::String value;       // the control's value, after the tip's own tag on its row
+    };
+
+    TipSections (const Tip&, const Card&);
+    ~TipSections();
+
+    /** From the top of the first line to the bottom of the last. */
+    int getHeight() const;
+
+    void draw (juce::Graphics&, juce::Point<float> topLeft) const;
+
+private:
+    juce::SharedResourcePointer<Fonts> fonts;
+    std::unique_ptr<KitLookAndFeel::TipLayout> layout;
+};
+
+/** A popup menu's options in the kit's editors: aimed at its target, inside the editor (the host's window). */
+juce::PopupMenu::Options menuOptionsFor (juce::Component& target, int minimumWidth = 0);
+
 } // namespace myzel::ui

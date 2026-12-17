@@ -122,7 +122,9 @@ The header name is 12.5 px with +0.26 tracking. Values and menus use Medium 12.5
 | Drag | vertical. Full range is 260 px (Drive: 320 px). Unbounded: the cursor hides and returns. | — |
 | Shift-drag / Shift-wheel / Shift-arrows | ×0.12 (fine) | — |
 | Double-click / Delete | reset to the parameter default | — |
-| Alt-, Ctrl-/Cmd- or right-click / Return | type a value (parsed by the parameter's own text function) | — |
+| Alt-, Ctrl-/Cmd-click / Return | type a value (parsed by the parameter's own text function) | — |
+| Right-click | a menu: Type a value..., then <Name> in the manual (F1) | <Name> in the manual (F1); the key is not pressed |
+| F1 (pointer over it, or focused) | its Tip grown into its manual section; F1 again opens the section online | the same |
 | Wheel | ±6 % per notch. One host gesture per burst (closed after 350 ms). | — |
 | Arrows / PgUp / PgDn / Home / End | step 2 % / 10 % / min / max | Space/Return toggles |
 | Hover | shows the value above the knob (over the top of its scale, so the name stays readable), plus a faint ring | brighter key face |
@@ -161,6 +163,16 @@ The header name is 12.5 px with +0.26 tracking. Values and menus use Medium 12.5
   switches (SLAM, WEIGHT, AUTO, DELTA, Bypass, the padlock) carry an On/Off tag that follows the
   key. The VU meter's says what it shows and that a click switches; the studio meters' that a
   click resets the peaks.
+- **The manual in the Tip** (#75; `common/DESIGN.md`, *Tooltips*, *The grown Tip*): every tip names its
+  control's entry in `ManualMap.tsv` (the parameter's ID, MID's `drive`; `vuMeter`, `meters`; the kit header's
+  `ab`, `save`, `view`, `preset`; Bypass, ⚙ and the padlock `bypass`, `settings`, `mixLock`) and ends in its Manual
+  line. The knobs and keys link their section under *Controls* (*Drive section*, *Into the circuit*, *EQ*,
+  *Output*, *Header*); the circuit keys and rows *The circuits*, whose three-column table the card draws with the
+  key's own circuit marked. F1 grows the tip under the pointer or in focus into the card, 340 px, right of the
+  control or left of it; a knob's or a row's right-click is a menu with Type a value... and the manual entry, a
+  key's right-click only the entry. The VU meter's right-click offers the entry and leaves the meter as it is. While it is open, the pointer resting 0.9 s on another control moves the card there, or closes it where that control has no entry (common/DESIGN.md, *Tooltips*, *The grown Tip*). On macOS, and in any host that keeps F1, F1 may never arrive (the plugin does not ask the host for keys): the right-click entry is the way in.
+- **Host check (REAPER, Ardour): pending.** F1, F1 again, Escape, the right-click entry and a click on another
+  control, in both views, in M/S and at 75 %: the result goes here once the maintainer reports it.
 - Weight's LED dims to 28 % when Low Cut is Off, because Weight has no effect then.
 
 ## Animation
@@ -289,7 +301,7 @@ towards DELTA on the panel, and is the empty stretch of Mix's name line in the s
 | `Header` | Umber's header: name, texts and its settings entries (quality); the rail itself is the shared `HeaderBar` |
 | `FactoryPresets` | the factory presets and Umber's preset format (`presetFormat()`); the preset and A/B logic is shared (`common/plugin/`: `PresetManager`, `AbCompare`) |
 | `Texts` | the circuit table (the studio's circuit note, the circuit tips with their good-for tags) and taglines; tips, one per control for both views, and the panel's detents (`catchesAt`) |
-| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
+| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*): every ID a tip names |
 | `MainPanel` | the panel view: composition, lamps and meter per frame |
 | `StudioLayout` | the studio view's layout grid |
 | `StudioPanel` | the studio view: composition, meters per frame |
@@ -310,7 +322,7 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 ```
 cmake --build build-ui --target UmberUiSnapshot
 xvfb-run -a -s "-screen 0 3000x2000x24" build-ui/plugins/umber/tools/UmberUiSnapshot_artefacts/Release/UmberUiSnapshot <scratch dir>
-… UmberUiSnapshot --selftest              # drag/fine/reset/wheel/detent/a11y/undo/presets/A-B/mix lock/scale/focus order/studio view/M/S layout/tooltip checks/manual view contrast
+… UmberUiSnapshot --selftest              # drag/fine/reset/wheel/detent/a11y/undo/presets/A-B/mix lock/scale/focus order/studio view/M/S layout/tooltip checks/manual view contrast/grown Tip
 … UmberUiSnapshot --leakcheck             # open/close the editor 8× (use a Debug build for the leak detector)
 … UmberUiSnapshot <dir> --tips            # the tooltip sheet only: tooltips.png, tooltips@2x.png
 ```
@@ -324,7 +336,10 @@ toggle keys' On/Off tag follows the key and stays out of the plain text; and the
 (`checkPlainTooltips`, also in M/S). `--tips` draws every circuit's tip, Drive, MID, SIDE on the
 panel and in the studio, Stereo's choices, Tone's detent, Emphasis, Bias, the toggles on and off,
 the VU meter, the studio meters, Bypass, the mix lock, the settings and a plain string. Scene 17
-(SIDE hovered) shows the tip in sections, as the editor's tooltip window does.
+(SIDE hovered) shows the tip in sections, as the editor's tooltip window does, with its Manual line. The grown
+Tip's checks are the kit's (`checkTipManual`: both views, at 75 and 100 %); scenes 20–24 show it: 20 the Reel
+key's, its row marked, with @2x; 21 Bias's at 75 %; 22 the studio's Emphasis with @2x; 23 the studio's Auto at
+75 %; 24 a sheet of tips with their Manual line.
 
 The xvfb screen must be larger than the editor. On the default 640 × 480 screen, JUCE constrains
 the window and the snapshots come out at 75 %. The tool writes user presets and the default-view

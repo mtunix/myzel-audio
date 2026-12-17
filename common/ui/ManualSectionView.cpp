@@ -506,7 +506,7 @@ ManualLook ManualLook::family (const Palette& pal, std::optional<juce::Font> cod
 
     l.body = fonts->label (11.5f);
     l.bold = fonts->legend (11.5f);
-    l.code = codeFont.value_or (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.0f, juce::Font::plain)));
+    l.code = codeFont.value_or (fonts->mono (11.0f));
     l.heading = fonts->legend (12.0f);
     l.label = fonts->legend (9.5f).withExtraKerningFactor (0.08f);
     l.link = fonts->label (11.5f);

@@ -55,6 +55,9 @@ juce::StringArray tooltipsWithoutSections (juce::Component& root)
     juce::StringArray missing;
     std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
     {
+        if (dynamic_cast<myzel::ui::ManualCard*> (&c) != nullptr)
+            return;
+
         if (auto* client = dynamic_cast<juce::TooltipClient*> (&c))
         {
             const auto plain = client->getTooltip();
@@ -638,6 +641,19 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (r.begins == 1 && r.ends == 1, "one host gesture per drag");
         map.mouseDoubleClick (makeEvent (map, area.getCentre(), {}, 2));
         check (std::abs (valueOf (processor, params::stepId (1).toRawUTF8()) - 100.0f) < 0.01f, "double-click resets it to full");
+
+        // A right-click is the manual's entry: no step moves, and no gesture opens (so no undo step).
+        GestureRecorder right;
+        processor.getState().getParameter (params::stepId (1))->addListener (&right);
+        const auto rightButton = juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier);
+        const auto low = juce::Point<float> (area.getCentreX(), area.getBottom() - 1.0f);
+        map.mouseDown (makeEvent (map, low, rightButton));
+        map.mouseDrag (makeEvent (map, low, rightButton, 1, true));
+        map.mouseUp (makeEvent (map, low, {}, 1, true));
+        map.mouseDoubleClick (makeEvent (map, low, rightButton, 2));
+        processor.getState().getParameter (params::stepId (1))->removeListener (&right);
+        check (std::abs (valueOf (processor, params::stepId (1).toRawUTF8()) - 100.0f) < 0.01f && right.begins == 0,
+               "a right-click on the echo map changes no step");
         setParam (processor, params::mode, 0.0f);
         frames (*editor, 1);
     }
@@ -1448,7 +1464,8 @@ int runUiSelfTest (const ScratchSession& scratch)
     }
 
     runEditorChecks (processor, *editor, scratch, { .pluginName = "Mulberry", .parameter = params::feedback,
-                                                    .lockableIds = ui::presetFormat().lockableIds });
+                                                    .lockableIds = ui::presetFormat().lockableIds,
+                                                    .setDeckOpen = [&editor] (bool open) { editor->getMainPanel().setAdvancedOpen (open); } });
     checkManualSection();
     editor.reset();
 

@@ -1,12 +1,13 @@
 #pragma once
 
 #include "common/ui/Theme.h"
+#include "common/ui/TipButton.h"
 
 namespace myzel::ui
 {
 
 /** Small key on the header rail: a text label or a procedurally drawn icon. */
-class HeaderButton final : public juce::Button
+class HeaderButton final : public TipButton
 {
 public:
     enum class Icon

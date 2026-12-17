@@ -6,6 +6,7 @@
 #include "common/ui/InlineDialog.h"
 #include "common/ui/KitLookAndFeel.h"
 #include "common/ui/LockBadge.h"
+#include "common/ui/TipManual.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -14,7 +15,8 @@ namespace myzel::ui
 
 /**
     The editor window: shows one view at a time (the panel or the studio view), scales it, and
-    follows the session (scale and view are stored in the UI state).
+    follows the session (scale and view are stored in the UI state). F1 grows a control's Tip into its
+    manual section (TipManual), in either view.
 
     The views are made by the plugin's factory and share the controller, which the editor owns
     and which outlives them. The editor also owns what both views show the same way: the header
@@ -22,6 +24,7 @@ namespace myzel::ui
     Switching views replaces only the view, so nothing in the header moves.
 */
 class PluginEditor : public juce::AudioProcessorEditor,
+                     public TipManualHost,
                      private juce::ValueTree::Listener
 {
 public:
@@ -43,12 +46,15 @@ public:
     HeaderBar& getHeader() noexcept { return header; }
     InlineDialog& getDialog() noexcept { return dialog; }
     LockBadge& getMixLockBadge() noexcept { return mixLockBadge; }
+    TipManual& getTipManual() override { return *manual; }
+    TipWindow& getTipWindow() noexcept { return *tooltips; }
 
     /** One frame of the frame clock (called on vblank; the snapshot tool drives it directly). */
     void animateFrame (double timeSeconds);
 
     void paint (juce::Graphics& g) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
 
     /** JUCE's focus order, with the mix-lock padlock right after the view's Mix control. */
     std::unique_ptr<juce::ComponentTraverser> createKeyboardFocusTraverser() override;
@@ -72,6 +78,7 @@ private:
     LockBadge mixLockBadge;
     std::unique_ptr<EditorView> view;
     std::unique_ptr<TipWindow> tooltips;
+    std::unique_ptr<TipManual> manual;                // the grown Tip, in the scaled layer: placed in base units
 
     const int baseWidth;
     float scale = 1.0f;

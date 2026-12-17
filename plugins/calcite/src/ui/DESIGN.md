@@ -141,7 +141,8 @@ Margins 12 px either side. A taller window gives its space to the meter's bars a
   the pointer is on the line, except in Placement's slot (but on the link): there it goes at once and the button
   comes back.
 - **The manual card** (Switch): F1 on a control, or its right-click menu's **<Name> in the manual**, grows its help
-  into the card, 460 px or the window less 32 px wide, at most 60 % of the window tall (144 px at 420 × 240, where
+  into the card (which follows the pointer resting 0.9 s on another control, or closes where that help has no entry;
+  common/DESIGN.md, *Workbench*, *The manual card*), 460 px or the window less 32 px wide, at most 60 % of the window tall (144 px at 420 × 240, where
   the section scrolls). Match shows *Loudness match*, a Trim or Listen its *Controls* row, the panels *Calcite
   Switch*, Placement *Switch on another track*. A panel is a button and is never covered: its card is compact (the
   name, its state, See also where it fits, Full manual ↗) in the room under it, at 420 × 240 and 700 × 400 alike.

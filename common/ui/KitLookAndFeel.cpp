@@ -3,6 +3,8 @@
 #include "common/ui/Drawing.h"
 #include "common/ui/Theme.h"
 
+#include <juce_audio_processors/juce_audio_processors.h>
+
 #include <optional>
 
 namespace myzel::ui
@@ -10,13 +12,13 @@ namespace myzel::ui
 
 namespace
 {
-    constexpr float maxTextWidth = 280.0f, padX = 11.0f, padY = 7.0f;
+    constexpr float maxTextWidth = 280.0f, padX = TipSections::padX, padY = TipSections::padY;
     constexpr float titleGap = 4.5f, tagGap = 16.0f, sectionGap = 6.0f;
     constexpr float iconSize = 12.0f, iconGap = 4.0f, itemGap = 12.0f, rowGap = 4.0f;
     constexpr float keycapHeight = 13.0f, keycapPad = 3.0f, columnGap = 8.0f, choiceGap = 4.0f;
     constexpr float iconStroke = 1.3f;
 
-    juce::TextLayout layoutTooltip (const juce::String& text, const Fonts& fonts)
+    juce::TextLayout layoutTooltip (const juce::String& text, const Fonts& fonts, float width = maxTextWidth)
     {
         const auto& pal = Theme::palette();
         juce::AttributedString s;
@@ -24,7 +26,7 @@ namespace
         s.append (text, fonts.label (12.5f), pal.headerLegend);
 
         juce::TextLayout tl;
-        tl.createLayoutWithBalancedLineLengths (s, maxTextWidth);
+        tl.createLayoutWithBalancedLineLengths (s, width);
         return tl;
     }
 
@@ -76,7 +78,7 @@ namespace
         return tl.getNumLines() > 0 ? tl.getLine (0).ascent : 0.0f;
     }
 
-    enum class Glyph { chip, reel, drag, reset, catches, advanced, type, shift };
+    enum class Glyph { chip, reel, drag, reset, catches, advanced, type, shift, book };
 
     /** The kit's 12-unit stroke icons (the mocks' SVGs), drawn into a box of iconSize. */
     juce::Path glyphPath (Glyph glyph)
@@ -130,6 +132,17 @@ namespace
                 line (4.0f, 1.5f, 8.0f, 1.5f);
                 line (4.0f, 10.5f, 8.0f, 10.5f);
                 line (6.0f, 1.5f, 6.0f, 10.5f);
+                break;
+            case Glyph::book:
+                // An open book: two pages from the spine.
+                p.startNewSubPath (6.0f, 3.2f);
+                p.quadraticTo (4.0f, 1.8f, 1.2f, 2.2f);
+                p.lineTo (1.2f, 9.6f);
+                p.quadraticTo (4.0f, 9.2f, 6.0f, 10.6f);
+                p.quadraticTo (8.0f, 9.2f, 10.8f, 9.6f);
+                p.lineTo (10.8f, 2.2f);
+                p.quadraticTo (8.0f, 1.8f, 6.0f, 3.2f);
+                p.lineTo (6.0f, 10.6f);
                 break;
             case Glyph::shift:
                 // The Shift key's hollow arrow, in an 8-unit box.
@@ -216,7 +229,13 @@ public:
             return;
         }
 
-        layOut (Tip::fromMarkup (text), fonts);
+        layOut (Tip::fromMarkup (text), fonts, true, {});
+    }
+
+    /** The tip's sections as the grown card's header: the card's width, no Manual line, the value on the tag's row. */
+    TipLayout (const Tip& tip, const Fonts& fonts, const TipSections::Card& card)
+    {
+        layOut (tip, fonts, false, card);
     }
 
     const juce::String text;
@@ -233,6 +252,18 @@ public:
         g.setColour (pal.bubbleEdge.withMultipliedAlpha (0.8f));
         g.drawRoundedRectangle (area.reduced (0.5f), 5.0f, 1.0f);
 
+        if (plain)
+        {
+            texts.front().layout.draw (g, area.reduced (padX, padY));
+            return;
+        }
+        drawSections (g);
+    }
+
+    /** The sections without the bubble, in the bubble's coordinates (the text starts at padX, padY). */
+    void drawSections (juce::Graphics& g) const
+    {
+        const auto& pal = Theme::palette();
         g.setColour (juce::Colours::white.withAlpha (0.11f));
         for (const auto& h : hairlines)
             g.fillRect (h);
@@ -247,7 +278,7 @@ public:
             drawGlyph (g, i.glyph, i.topLeft, pal.headerLegendDim);
 
         for (const auto& t : texts)
-            t.layout.draw (g, plain ? area.reduced (padX, padY) : t.area);
+            t.layout.draw (g, t.area);
     }
 
 private:
@@ -286,25 +317,60 @@ private:
         static constexpr float shiftKeycapWidth = 15.0f;
     };
 
-    void layOut (const Tip& tip, const Fonts& fonts)
+    void layOut (const Tip& tip, const Fonts& fonts, bool withManualLine, const TipSections::Card& card)
     {
         const auto& pal = Theme::palette();
         const auto ink = pal.headerLegend, dim = pal.headerLegendDim;
+        const auto fixedWidth = card.width;
+        const auto& value = card.value;
+
+        // The tag's row: the tip's own tag in tracked capitals, then (on the card) the control's value in the stronger ink.
+        const auto ownTag = tip.tagText().toUpperCase();
+        const auto tagFont = drawing::tracked (fonts.legend (9.5f), 0.08f), valueFont = fonts.label (11.0f);
+        const auto makeTag = [&] (const juce::String& own) -> std::optional<juce::TextLayout>
+        {
+            if (own.isEmpty() && value.isEmpty())
+                return std::nullopt;
+            juce::AttributedString s;
+            s.setJustification (juce::Justification::topLeft);
+            if (own.isNotEmpty())
+                s.append (own, tagFont, dim);
+            if (own.isNotEmpty() && value.isNotEmpty())
+                s.append (juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 ")), valueFont, dim);
+            if (value.isNotEmpty())
+                s.append (value, valueFont, ink);
+            juce::TextLayout tl;
+            tl.createLayout (s, 1.0e5f);
+            return tl;
+        };
 
         std::optional<juce::TextLayout> title, tag;
         if (tip.title.isNotEmpty())
             title = oneLine (tip.title, fonts.legend (13.0f), ink);
-        if (tip.tagText().isNotEmpty())
-            tag = oneLine (tip.tagText().toUpperCase(), drawing::tracked (fonts.legend (9.5f), 0.08f), dim);
+        tag = makeTag (ownTag);
 
-        const auto hasIcon = tip.icon != Tip::Icon::none && tag.has_value();
-        const auto tagWidth = tag.has_value() ? tag->getWidth() + (hasIcon ? iconSize + iconGap : 0.0f) : 0.0f;
+        const auto hasIcon = tip.icon != Tip::Icon::none && tag.has_value() && ownTag.isNotEmpty();
+        auto tagWidth = tag.has_value() ? tag->getWidth() + (hasIcon ? iconSize + iconGap : 0.0f) : 0.0f;
+
+        // On the card a row too narrow elides the tip's own tag first, before the title wraps.
+        if (fixedWidth > 0.0f && tag.has_value() && ownTag.isNotEmpty() && value.isNotEmpty() && title.has_value())
+        {
+            const auto room = fixedWidth - card.tagInset - title->getWidth() - tagGap;
+            const juce::String ellipsis (juce::CharPointer_UTF8 ("\xe2\x80\xa6"));
+            auto own = ownTag;
+            while (tagWidth > room && own.isNotEmpty())
+            {
+                own = own.length() > 2 ? own.dropLastCharacters (own.endsWith (ellipsis) ? 2 : 1).trimEnd() + ellipsis : juce::String();
+                tag = makeTag (own);
+                tagWidth = tag->getWidth() + (hasIcon && own.isNotEmpty() ? iconSize + iconGap : 0.0f);
+            }
+        }
         const auto headerWidth = (title.has_value() ? title->getWidth() : 0.0f)
                                  + (title.has_value() && tag.has_value() ? tagGap : 0.0f) + tagWidth;
 
         std::optional<juce::TextLayout> description;
         if (tip.description.isNotEmpty())
-            description = layoutTooltip (tip.description, fonts);
+            description = layoutTooltip (tip.description, fonts, fixedWidth > 0.0f ? std::floor (fixedWidth) : maxTextWidth);
 
         const auto contextFont = fonts.label (11.5f), rowFont = fonts.label (11.0f);
         const auto keycapFont = fonts.label (9.5f);
@@ -353,17 +419,33 @@ private:
         for (const auto& c : tip.choices)
             longestChoice = std::max (longestChoice, nameColumn + columnGap + oneLine (c.meaning, contextFont, dim).getWidth());
 
+        // The last section: the manual's book, "Manual:" and the section's heading, F1 as a keycap at the right.
+        const auto section = withManualLine ? tip.manualSection() : juce::String();
+        const auto manualLabelFont = rowFont, manualSectionFont = fonts.legend (11.0f);
+        const auto manualLead = juce::String ("Manual: ");
+        std::optional<juce::TextLayout> f1;
+        auto manualWidth = 0.0f;
+        if (section.isNotEmpty())
+        {
+            f1 = oneLine ("F1", keycapFont, ink);
+            manualWidth = iconSize + iconGap + juce::GlyphArrangement::getStringWidth (manualLabelFont, manualLead)
+                          + juce::GlyphArrangement::getStringWidth (manualSectionFont, section) + itemGap
+                          + std::ceil (f1->getWidth() + 2.0f * keycapPad + 2.0f);
+        }
+
         // As wide as the widest section, up to the kit's 280: a wrapping one at its balanced width.
         auto width = std::max ({ headerWidth, description.has_value() ? description->getWidth() : 0.0f,
-                                 rowWidth (gestureRow), rowWidth (goodForRow), longestChoice });
+                                 rowWidth (gestureRow), rowWidth (goodForRow), longestChoice, manualWidth });
         if (tip.context.isNotEmpty())
             width = std::max (width, withoutOrphan (tip.context, contextFont, dim, maxTextWidth).getWidth());
         width = std::ceil (std::min (width, maxTextWidth));
+        if (fixedWidth > 0.0f)
+            width = std::floor (fixedWidth);
 
         auto y = padY;
 
         // A title that would run into the tag wraps in the room left of it.
-        const auto titleRoom = width - (tag.has_value() ? tagGap + tagWidth : 0.0f);
+        const auto titleRoom = width - card.tagInset - (tag.has_value() ? tagGap + tagWidth : 0.0f);
         if (title.has_value() && title->getWidth() > titleRoom)
             title = wrapped (tip.title, fonts.legend (13.0f), ink, std::max (titleRoom, 40.0f));
 
@@ -381,7 +463,7 @@ private:
             if (tag.has_value())
             {
                 const auto tagTop = baseline - firstAscent (*tag);
-                const auto x = padX + width - tag->getWidth();
+                const auto x = padX + width - card.tagInset - tag->getWidth();
 
                 // The icon centres on the caps, which sit on the baseline.
                 if (hasIcon)
@@ -445,6 +527,39 @@ private:
                 texts.push_back ({ std::move (meaning), { padX + nameColumn + columnGap, y, width - nameColumn - columnGap, meaningHeight } });
                 y += h + (i + 1 < tip.choices.size() ? choiceGap : 0.0f);
             }
+        }
+
+        if (f1.has_value())
+        {
+            hairline();
+            const auto capWidth = std::ceil (f1->getWidth() + 2.0f * keycapPad + 2.0f);
+            const auto lineHeight = std::max (iconSize, std::ceil (manualLabelFont.getHeight() * 1.2f));
+            const auto centreY = y + lineHeight * 0.5f;
+            icons.push_back ({ Glyph::book, { padX, centreY - iconSize * 0.5f } });
+
+            // The heading gives way (an ellipsis) before the keycap does.
+            const auto left = padX + iconSize + iconGap;
+            const auto room = std::max (20.0f, width - (left - padX) - itemGap - capWidth);
+            const auto sectionRoom = room - juce::GlyphArrangement::getStringWidth (manualLabelFont, manualLead);
+            auto shown = section;
+            const juce::String ellipsis (juce::CharPointer_UTF8 ("\xe2\x80\xa6"));
+            while (shown.length() > 1 && juce::GlyphArrangement::getStringWidth (manualSectionFont, shown) > sectionRoom)
+                shown = shown.dropLastCharacters (2).trimEnd() + ellipsis;
+            juce::AttributedString line;
+            line.setJustification (juce::Justification::topLeft);
+            line.append (manualLead, manualLabelFont, dim);
+            line.append (shown, manualSectionFont, ink);
+            juce::TextLayout tl;
+            tl.createLayout (line, room + 1.0f);
+            const auto th = tl.getHeight();
+            texts.push_back ({ std::move (tl), { left, centreY - th * 0.5f, room, th } });
+
+            const auto cap = juce::Rectangle<float> (capWidth, keycapHeight)
+                                 .withPosition (std::round (padX + width - capWidth), std::round (centreY - keycapHeight * 0.5f));
+            keycaps.push_back (cap);
+            const auto fw = f1->getWidth(), fh = f1->getHeight();
+            texts.push_back ({ std::move (*f1), { cap.getX() + keycapPad + 1.0f, centreY - fh * 0.5f, fw + 1.0f, fh } });
+            y += lineHeight;
         }
 
         size = { (int) (width + 2.0f * padX), (int) std::ceil (y + padY) };
@@ -521,6 +636,35 @@ private:
     std::vector<PlacedIcon> icons;
     std::vector<juce::Rectangle<float>> hairlines, keycaps;
 };
+
+TipSections::TipSections (const Tip& tip, const Card& card)
+    : layout (std::make_unique<KitLookAndFeel::TipLayout> (tip, *fonts, card))
+{
+}
+
+TipSections::~TipSections() = default;
+
+int TipSections::getHeight() const
+{
+    return layout->size.y - 2 * (int) padY;
+}
+
+void TipSections::draw (juce::Graphics& g, juce::Point<float> topLeft) const
+{
+    juce::Graphics::ScopedSaveState saved (g);
+    g.addTransform (juce::AffineTransform::translation (topLeft.x - padX, topLeft.y - padY));
+    layout->drawSections (g);
+}
+
+juce::PopupMenu::Options menuOptionsFor (juce::Component& target, int minimumWidth)
+{
+    auto options = juce::PopupMenu::Options().withTargetComponent (&target).withMinimumWidth (minimumWidth);
+
+    if (auto* editor = target.findParentComponentOfClass<juce::AudioProcessorEditor>())
+        options = options.withParentComponent (editor);
+
+    return options;
+}
 
 KitLookAndFeel::~KitLookAndFeel() = default;
 

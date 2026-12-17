@@ -7,8 +7,9 @@ namespace myzel::ui
 
 /**
     A tooltip in sections (common/DESIGN.md, Tooltips): a title row with an optional tag, the
-    description, then context, a gesture row, "good for" tags and a list of choices. Every
-    section but the description is optional. A plain string converts to a description-only tip.
+    description, then context, a gesture row, "good for" tags, a list of choices and, last, the
+    control's manual section (Manual: <section>, F1). Every section but the description is optional.
+    A plain string converts to a description-only tip.
 
     A component carries a tip twice: getTooltip() is plain sentences (screen readers, the Slider's
     value box, the self-tests), and the markup rides in a component property that TipWindow hands
@@ -69,6 +70,7 @@ struct Tip
     std::vector<GestureItem> gestures;
     juce::StringArray goodFor;
     std::vector<Choice> choices;
+    juce::String manual;    // the control's ID in the plugin's ManualMap.tsv (docs/MANUALS.md)
 
     bool operator== (const Tip&) const = default;
 
@@ -79,6 +81,7 @@ struct Tip
     Tip withGesture (Gesture g, const juce::String& label = {}) const;
     Tip withGoodFor (const juce::StringArray& tags) const;
     Tip withChoice (const juce::String& name, const juce::String& meaning) const;
+    Tip withManual (const juce::String& controlId) const;
 
     /** Drag, Shift for fine, double-click resets: the panel's knob gestures. */
     Tip withDragGestures() const;
@@ -89,11 +92,16 @@ struct Tip
     /** Only a description: draws as the plain bubble. */
     bool isPlain() const;
 
+    /** What the Manual line names: the section the map links the control to, or the top-level section a table
+        row sits under ("Controls"); empty where this binary's map or manual has no entry for it. */
+    juce::String manualSection() const;
+
     /**
         Plain sentences, in reading order: the tag ("Dual mode."; a state is left out, since a
         toggle reports it itself), description, context, the gestures as one sentence ("Drag,
         Shift-drag for fine, double-click to reset."), "Good for a, b and c.", then the choices
-        ("L/R: everything."). The title is left out: it is the control's accessible name.
+        ("L/R: everything."), and "Manual: <section>." where the map has the control. The title is
+        left out: it is the control's accessible name.
     */
     juce::String toPlainText() const;
 
@@ -131,6 +139,9 @@ public:
     explicit TipWindow (juce::Component* parent, int delayMs = 900);
 
     juce::String getTipFor (juce::Component& component) override;
+
+    /** False for a component whose tip is not to show now (while a grown Tip is open, TipManual's); unset: every one. */
+    std::function<bool (juce::Component&)> shows;
 
     /** What the window shows for a component whose tooltip (as JUCE found it) is plainTooltip. */
     static juce::String textFor (juce::Component& component, const juce::String& plainTooltip);

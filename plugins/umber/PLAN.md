@@ -192,6 +192,13 @@ Mid and Side lookups are bit-identical to the 32-point table (`[autogain]`, and 
 | ✅ **M4: UI** | Procedural studio-hardware UI (matte panel, single amber accent), VU meter, 26 factory presets, A/B, undo, scaling (see `src/ui/DESIGN.md`) |
 | **M5: Ship** | Performance pass (Desk/Fuzz over budget), aliasing work on Class A, docs, Linux packages (tarball and/or Flatpak/AUR), Windows/macOS CI |
 
+- **F1 grows the Tip into its manual section (#75), 2026-12-16: built, awaiting the maintainer's look at the cards
+  and the host check (REAPER, Ardour).** Every tip names its `ManualMap.tsv` entry (24 IDs: the parameters, MID as
+  Drive, the VU meter, the studio meters, the kit header's keys) and ends in its Manual line; F1 or the right-click
+  entry grows it into the 340 px card in Umber's Tip palette, beside the control in both views; the circuit keys'
+  card draws *The circuits* with the key's row marked. Self-test: the kit's `checkTipManual` in both views at 75
+  and 100 % (28 cards each, none over its control). Scenes 20–24; scene 17's tip gains its Manual line.
+
 ## Repository layout (planned)
 
 ```

@@ -15,13 +15,12 @@ myzel_add_plugin(Inkcap
     VST3_CATEGORIES Fx Distortion
     CLAP_FEATURES audio-effect multi-effects distortion glitch stereo mono)
 
-# The display's monospaced face, JetBrains Mono (SIL OFL 1.1, src/ui/assets/fonts/OFL.txt).
-# Inter comes with the shared kit.
+# The display's monospaced face, JetBrains Mono (SIL OFL 1.1, src/ui/assets/fonts/OFL.txt): Medium here; Regular
+# and Inter come with the shared kit (MyzelUiAssets).
 juce_add_binary_data(InkcapAssets
     HEADER_NAME InkcapAssets.h
     NAMESPACE InkcapAssets
     SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/assets/fonts/JetBrainsMono-Regular.ttf
         ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/assets/fonts/JetBrainsMono-Medium.ttf)
 set_target_properties(InkcapAssets PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(InkcapShared INTERFACE InkcapAssets)

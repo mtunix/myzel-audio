@@ -1,5 +1,9 @@
 #include "common/ui/Tip.h"
 
+#include "common/manual/Manual.h"
+
+#include <algorithm>
+
 namespace myzel::ui
 {
 
@@ -136,6 +140,38 @@ Tip Tip::withChoice (const juce::String& name, const juce::String& meaning) cons
     return t;
 }
 
+Tip Tip::withManual (const juce::String& controlId) const
+{
+    auto t = *this;
+    t.manual = controlId;
+    return t;
+}
+
+juce::String Tip::manualSection() const
+{
+    if (manual.isEmpty())
+        return {};
+
+    const auto& m = myzel::manual::PluginManual::get();
+    const auto link = m.link (manual.toStdString());
+    if (! link || ! (link->isRow() ? m.row (link->anchor, link->row).has_value() : m.section (link->anchor).has_value()))
+        return {};
+
+    const auto& headings = m.doc().headings();
+    const auto at = std::find_if (headings.begin(), headings.end(), [&] (const auto& h) { return h.anchor == link->anchor; });
+    if (at == headings.end())
+        return {};
+
+    // A row is named by the top-level section its table sits in (the family manuals' Controls).
+    auto named = at;
+    if (link->isRow())
+        for (auto h = at; h->level > 2 && h != headings.begin();)
+            if ((--h)->level <= 2)
+                named = h;
+
+    return juce::String::fromUTF8 (named->text.data(), (int) named->text.size());
+}
+
 juce::String Tip::tagText() const
 {
     switch (state)
@@ -152,7 +188,7 @@ juce::String Tip::tagText() const
 bool Tip::isPlain() const
 {
     return title.isEmpty() && tag.isEmpty() && state == State::none && context.isEmpty() && gestures.empty()
-           && goodFor.isEmpty() && choices.empty();
+           && goodFor.isEmpty() && choices.empty() && manual.isEmpty();
 }
 
 juce::String Tip::toPlainText() const
@@ -191,6 +227,9 @@ juce::String Tip::toPlainText() const
     for (const auto& c : choices)
         parts.add (c.name + ": " + c.meaning.trim());
 
+    if (const auto section = manualSection(); section.isNotEmpty())
+        parts.add ("Manual: " + section + ".");
+
     parts.removeEmptyStrings();
     return parts.joinIntoString (" ");
 }
@@ -222,6 +261,8 @@ juce::String Tip::toMarkup() const
     for (const auto& c : choices)
         lines.add ("choice: " + escape (c.name) + "\t" + escape (c.meaning));
 
+    add ("manual", manual);
+
     // The header alone would read as a plain "[tip]": markup always has its line break.
     return lines.joinIntoString ("\n") + (lines.size() == 1 ? "\n" : "");
 }
@@ -251,6 +292,7 @@ Tip Tip::fromMarkup (const juce::String& text)
         else if (key == "state")    t.state = raw == "on" ? State::on : raw == "off" ? State::off : raw == "button" ? State::button : State::none;
         else if (key == "text")     t.description = unescape (raw);
         else if (key == "context")  t.context = unescape (raw);
+        else if (key == "manual")   t.manual = unescape (raw);
         else if (key == "good")     t.goodFor.add (unescape (raw));
         else if (key == "choice")   t.choices.push_back ({ unescape (raw.upToFirstOccurrenceOf ("\t", false, false)),
                                                            unescape (raw.fromFirstOccurrenceOf ("\t", false, false)) });
@@ -312,6 +354,8 @@ TipWindow::TipWindow (juce::Component* parent, int delayMs)
 
 juce::String TipWindow::getTipFor (juce::Component& component)
 {
+    if (shows != nullptr && ! shows (component))
+        return {};
     return textFor (component, juce::TooltipWindow::getTipFor (component));
 }
 

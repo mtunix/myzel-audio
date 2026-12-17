@@ -47,8 +47,8 @@ struct ManualLook
     /** WCAG 2 contrast ratio of two opaque colours (1 … 21). */
     static double contrast (juce::Colour, juce::Colour);
 
-    /** A family plugin's Tip palette on its bubble (KitLookAndFeel's tooltip): Inter, with the system's monospaced
-        face for code, as the family kit carries none; a plugin with a mono face of its own passes it. */
+    /** A family plugin's Tip palette on its bubble (KitLookAndFeel's tooltip): Inter, and the kit's JetBrains Mono
+        for code unless a plugin passes another face. */
     static ManualLook family (const Palette&, std::optional<juce::Font> codeFont = std::nullopt);
 };
 

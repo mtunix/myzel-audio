@@ -22,7 +22,7 @@ namespace
 }
 
 LampButton::LampButton (const juce::String& labelText, Shape s, Role r)
-    : juce::Button (labelText),
+    : TipButton (labelText),
       label (labelText),
       shape (s),
       role (r)

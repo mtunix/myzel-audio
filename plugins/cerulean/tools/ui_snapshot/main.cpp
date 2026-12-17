@@ -14,6 +14,7 @@
 #include "SelfTest.h"
 
 #include "common/testing/SnapshotTool.h"
+#include "common/testing/TipManualChecks.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -349,6 +350,18 @@ const std::vector<Scene> scenes {
           o.confirmLabel = "Save";
           e.getDialog().open (o);
       }, false, true },
+
+    // The grown Tip (F1): a section on the panel, a deck row, the studio's, at 100 % and at the smallest scale.
+    { "30-grown-tip", nullptr, -15.0f, 1.0f,
+      [] (CeruleanEditor& e) { openGrownTip (e, e.getTipManual(), params::mix); }, true },
+    { "31-grown-tip-75", nullptr, -15.0f, 0.75f,
+      [] (CeruleanEditor& e) { openGrownTip (e, e.getTipManual(), params::decay); } },
+    { "32-grown-tip-deck-row", [] (CeruleanProcessor& p) { p.getUiState().setProperty (uistate::advancedOpen, true, nullptr); }, -15.0f, 1.0f,
+      [] (CeruleanEditor& e) { openGrownTip (e, e.getTipManual(), params::lowEnd); } },
+    { "33-studio-grown-tip", [] (CeruleanProcessor& p) { algorithm (p, A::halo); }, -15.0f, 1.0f,
+      [] (CeruleanEditor& e) { openGrownTip (e, e.getTipManual(), params::duckThreshold); }, true, true },
+    { "34-studio-grown-tip-75", nullptr, -15.0f, 0.75f,
+      [] (CeruleanEditor& e) { openGrownTip (e, e.getTipManual(), "algorithm"); }, false, true },
 };
 
 void timeRendering (ViewMode view)
@@ -470,6 +483,11 @@ int main (int argc, char* argv[])
         {
             for (const auto& scene : scenes)
                 runScene (scene, dir);
+
+            namespace tips = cerulean::ui::tips;
+            saveTipSheet (dir, "35-tips-manual-line", { tips::panelDrag (tips::decay()),
+                                                       tips::catchesAt (tips::lowEnd(), tips::catchesAt1x),
+                                                       cerulean::ui::PanelController::algorithmTip (cerulean::Algorithm::halo) });
         },
         .timeRendering = []
         {

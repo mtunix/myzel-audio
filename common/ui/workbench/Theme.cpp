@@ -2,6 +2,7 @@
 
 #include "common/ui/StudioTheme.h"
 
+#include <MyzelAssets.h>
 #include <WorkbenchAssets.h>
 
 namespace myzel::workbench
@@ -318,7 +319,7 @@ Fonts::Fonts()
     : regular (load (WorkbenchAssets::InterRegular_ttf, WorkbenchAssets::InterRegular_ttfSize)),
       medium (load (WorkbenchAssets::InterMedium_ttf, WorkbenchAssets::InterMedium_ttfSize)),
       semiBold (load (WorkbenchAssets::InterSemiBold_ttf, WorkbenchAssets::InterSemiBold_ttfSize)),
-      monoRegular (load (WorkbenchAssets::JetBrainsMonoRegular_ttf, WorkbenchAssets::JetBrainsMonoRegular_ttfSize)),
+      monoRegular (load (MyzelAssets::JetBrainsMonoRegular_ttf, MyzelAssets::JetBrainsMonoRegular_ttfSize)),
       monoMed (load (WorkbenchAssets::JetBrainsMonoMedium_ttf, WorkbenchAssets::JetBrainsMonoMedium_ttfSize))
 {
 }

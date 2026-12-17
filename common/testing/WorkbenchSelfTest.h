@@ -440,6 +440,30 @@ void checkManualCard (Processor& p, const ManualCardSpec& spec)
     editor->hideHelp (row, false);
     frames (60);
 
+    // The open card follows the pointer once it rests on another control (the follow delay, ended here at once); a
+    // pass moves nothing; resting on a control without an entry closes it.
+    {
+        help.open (sectioned, { sectionHelp.id, sectionHelp.title, sectionHelp.text }, false);
+        editor->showHelp (row, rowHelp, false);
+        const auto pending = help.isFollowPending();
+        editor->hideHelp (row, false);
+        frames (60);
+        const auto passed = ! help.isFollowPending() && help.source() == sectioned;
+        editor->showHelp (row, rowHelp, false);
+        help.finishFollow();
+        const auto area = editor->getLocalArea (row, row->getLocalBounds());
+        expect (pending && passed && help.isOpen() && help.source() == row && card.getContent().title == rowHelp.title
+                    && card.showsRow() && ! card.getBounds().intersects (area) && editor->getLocalBounds().contains (card.getBounds()),
+                text ("resting on another control moves the card there, off it; a pass moves nothing",
+                      juce::String (help.getFollowDelay()) + " ms, " + card.getContent().title + " " + card.getContent().tag));
+        editor->hideHelp (row, false);
+        editor->showHelp (sectioned, { sectionHelp.title, sectionHelp.text, {} }, false);
+        help.finishFollow();
+        expect (! help.isOpen(), "resting on a control without an entry closes the card");
+        editor->hideHelp (sectioned, false);
+        frames (60);
+    }
+
     row->grabKeyboardFocus();
     const auto focused = row->hasKeyboardFocus (false);
     editor->keyPressed (f1);

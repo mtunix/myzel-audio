@@ -78,7 +78,9 @@ threshold	controls	Threshold	the-three-shapes speed
 learn	learn
 ```
 
-- **Control ID**: the parameter's ID, or the control's own name where it is no parameter (Learn, Listen).
+- **Control ID**: the parameter's ID, or the control's own name where it is no parameter (Learn, Listen). It is
+  the ID the control's help names: a workbench `HelpText::id`, a family or Inkcap `Tip::manual`. Every control
+  whose help names one is listed; the editors' self-tests fail on one the map lacks.
 - **anchor**: the control's section, or the section whose table holds its row.
 - **row**: the row's bold name; empty when the control has a section of its own.
 - **see also**: anchors of related sections, separated by spaces; may be left out.

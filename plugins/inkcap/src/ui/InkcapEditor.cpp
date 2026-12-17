@@ -69,6 +69,7 @@ InkcapEditor::InkcapEditor (InkcapProcessor& p)
 
     tooltips = std::make_unique<myzel::ui::TipWindow> (&face, 900);
     tooltips->setOpaque (false);
+    manual = std::make_unique<myzel::ui::TipManual> (face, tooltips.get());
 
     auto& display = face.display;
     display.getScale = [this] { return scale; };
@@ -85,6 +86,7 @@ InkcapEditor::~InkcapEditor()
     processor.getState().state.removeListener (this);
     controller->getPresets().onChange = nullptr;
     controller->setHint ({});
+    manual.reset();
     tooltips.reset();
     setLookAndFeel (nullptr);
 }
@@ -134,12 +136,13 @@ void InkcapEditor::animateFrame (double timeSeconds)
     controller->tick (dt);
     face.display.update();
     face.strip.update();
+    manual->frame();
 }
 
 bool InkcapEditor::keyPressed (const juce::KeyPress& key)
 {
-    // Nothing inside has focus yet: the display's shortcuts still work.
-    return face.display.keyPressed (key);
+    // F1 and, while the card is open, Escape first; nothing inside has focus yet: the display's shortcuts still work.
+    return manual->keyPressed (key) || face.display.keyPressed (key);
 }
 
 void InkcapEditor::valueTreeRedirected (juce::ValueTree&)

@@ -1,6 +1,7 @@
 #include "common/ui/StudioControls.h"
 
 #include "common/ui/Drawing.h"
+#include "common/ui/TipManual.h"
 
 namespace myzel::ui
 {
@@ -418,6 +419,10 @@ void StudioSlider::mouseExit (const juce::MouseEvent&)  { hovering = false; repa
 
 void StudioSlider::mouseDown (const juce::MouseEvent& e)
 {
+    // The right button only: a Ctrl-click (a popup click on macOS) still types a value.
+    if (e.mods.isRightButtonDown() && showMenu())
+        return;
+
     if (e.mods.isPopupMenu() || e.mods.isAltDown() || e.mods.isCommandDown() || e.mods.isCtrlDown())
     {
         showTextEntry();
@@ -572,6 +577,28 @@ void StudioSlider::focusLost (FocusChangeType)
     repaint();
 }
 
+bool StudioSlider::showMenu()
+{
+    // Right-click: typing a value stays the first entry, the control's manual section follows.
+    juce::PopupMenu manual;
+    if (! TipManual::addMenuItem (manual, *this))
+        return false;
+
+    juce::PopupMenu menu;
+    menu.addItem (1, "Type a value...");
+    menu.addSeparator();
+    for (juce::PopupMenu::MenuItemIterator it (manual); it.next();)
+        menu.addItem (it.getItem());
+
+    menu.showMenuAsync (menuOptionsFor (*this),
+                        [safe = juce::Component::SafePointer<StudioSlider> (this)] (int result)
+                        {
+                            if (safe != nullptr && result == 1)
+                                safe->showTextEntry();
+                        });
+    return true;
+}
+
 void StudioSlider::showTextEntry()
 {
     const auto& p = pal();
@@ -629,7 +656,7 @@ std::unique_ptr<juce::AccessibilityHandler> StudioSlider::createAccessibilityHan
 
 //==============================================================================
 StudioToggle::StudioToggle (const juce::String& l, Style s)
-    : juce::Button (l),
+    : TipButton (l),
       label (l),
       style (s)
 {
@@ -777,7 +804,7 @@ void StudioToggle::paintButton (juce::Graphics& g, bool highlighted, bool down)
 
 //==============================================================================
 SelectorRow::SelectorRow (int i, const juce::String& n, const juce::String& t)
-    : juce::Button (n),
+    : TipButton (n),
       index (i),
       name (n),
       tagline (t)

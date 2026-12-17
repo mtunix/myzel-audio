@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/TipButton.h"
 #include "ui/Theme.h"
 
 namespace inkcap::ui
@@ -10,7 +11,7 @@ namespace inkcap::ui
     amber (a page that is open, the type in use), a caution key is coral while lit (Bypass); a
     disabled key fades to the faint ink. Keyboard: Space or Return presses it.
 */
-class SoftKey final : public juce::Button
+class SoftKey final : public myzel::ui::TipButton
 {
 public:
     enum class Icon
@@ -32,7 +33,8 @@ public:
     /** Width of the text at the display's size: what the layout gives the key. */
     float idealWidth() const;
 
-    /** Right-click (or Ctrl-click): a key's second action, such as Redo on undo. */
+    /** Right-click (or Ctrl-click): a key's second action, such as Redo on undo; a key without one offers its manual
+        entry there (TipButton). */
     std::function<void()> onSecondaryClick;
 
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;

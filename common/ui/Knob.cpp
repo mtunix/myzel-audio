@@ -1,5 +1,7 @@
 #include "common/ui/Knob.h"
 
+#include "common/ui/TipManual.h"
+
 namespace myzel::ui
 {
 
@@ -275,6 +277,10 @@ void Knob::mouseExit (const juce::MouseEvent&)
 
 void Knob::mouseDown (const juce::MouseEvent& e)
 {
+    // The right button only: a Ctrl-click (a popup click on macOS) still types a value.
+    if (e.mods.isRightButtonDown() && showMenu())
+        return;
+
     if (e.mods.isPopupMenu() || e.mods.isAltDown() || e.mods.isCommandDown() || e.mods.isCtrlDown())
     {
         showTextEntry();
@@ -441,6 +447,28 @@ void Knob::focusLost (FocusChangeType)
 }
 
 //==============================================================================
+bool Knob::showMenu()
+{
+    // Right-click: typing a value stays the first entry, the control's manual section follows.
+    juce::PopupMenu manual;
+    if (! TipManual::addMenuItem (manual, *this))
+        return false;
+
+    juce::PopupMenu menu;
+    menu.addItem (1, "Type a value...");
+    menu.addSeparator();
+    for (juce::PopupMenu::MenuItemIterator it (manual); it.next();)
+        menu.addItem (it.getItem());
+
+    menu.showMenuAsync (menuOptionsFor (*this),
+                        [safe = juce::Component::SafePointer<Knob> (this)] (int result)
+                        {
+                            if (safe != nullptr && result == 1)
+                                safe->showTextEntry();
+                        });
+    return true;
+}
+
 void Knob::showTextEntry()
 {
     const auto& pal = Theme::palette();

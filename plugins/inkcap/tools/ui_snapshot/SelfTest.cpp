@@ -84,6 +84,9 @@ juce::StringArray tooltipsWithoutSections (juce::Component& root)
     juce::StringArray missing;
     std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
     {
+        if (dynamic_cast<myzel::ui::ManualCard*> (&c) != nullptr)
+            return;
+
         if (auto* client = dynamic_cast<juce::TooltipClient*> (&c))
             if (const auto plain = client->getTooltip(); plain.isNotEmpty() && tipOf (c).isPlain())
                 missing.add (plain);
@@ -707,8 +710,8 @@ void checkTooltips (InkcapProcessor& p, InkcapEditor& editor)
                && carries (d.getPresetButton(), tips::preset()),
            "the soft keys and the preset name carry their tips, titled, the tooltip their plain text");
     check (carries (strip.getLock(), tips::lock()) && carries (strip.getReroll(), tips::reroll()), "and the Lock and Reroll pills theirs");
-    check (d.getUndoKey().getTooltip() == "Undo the last change. Right-click to redo."
-               && d.getAbKey().getTooltip() == "Switch between two settings to compare them. Right-click to copy this one to the other.",
+    check (d.getUndoKey().getTooltip() == "Undo the last change. Right-click to redo. Manual: Presets."
+               && d.getAbKey().getTooltip() == "Switch between two settings to compare them. Right-click to copy this one to the other. Manual: Presets.",
            "the keys' second action (right-click) stays in their plain text");
 
     auto& bypass = d.getBypassKey();
@@ -812,6 +815,15 @@ int runUiSelfTest (const ScratchSession& scratch)
     checkTooltips (p, *editor);
     checkPlainTooltips (*editor, "glass face");
     checkManualContrast();
+
+    TipManualSpec grown;
+    grown.views.push_back ({ "glass face", [] {} });
+    grown.sizes.push_back ({ "75 %", [&editor] { editor->setScale (ui::metrics::minScale); } });
+    grown.sizes.push_back ({ "100 %", [&editor] { editor->setScale (1.0f); } });
+    grown.dragControl = [&editor]() -> juce::Component* { return &editor->getStrip().getMix(); };
+    grown.dragged = p.getState().getParameter (editor->getStrip().getMix().getParameterId());
+    grown.tips = &editor->getTipWindow();
+    checkTipManual (*editor, editor->getTipManual(), grown);
 
     editor.reset();
     std::printf ("%s: %d failure%s\n", failures == 0 ? "PASS" : "FAIL", failures, failures == 1 ? "" : "s");

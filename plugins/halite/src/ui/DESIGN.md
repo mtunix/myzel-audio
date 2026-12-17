@@ -207,7 +207,7 @@ Both are in the kit's `Widgets` with the rest; their look is written here, where
 - **Shortcuts** (anywhere in the editor): Ctrl / Cmd + Z undo, + Shift (or Ctrl + Y) redo, F1 grows the help
   under the pointer (else in focus) into the manual card, F1 again opens its section online; Escape closes the
   manual card, then a dialog or the overlay sidebar. A control's right-click menu offers **<Name> in the manual**
-  too. Shape's card shows *The three shapes* with the current shape's row marked; a control without a section of
+  too. While it is open, the pointer resting on another control for 0.9 s moves the card there, or closes it where that help has no entry (common/DESIGN.md, *Workbench*, *The manual card*). Shape's card shows *The three shapes* with the current shape's row marked; a control without a section of
   its own (Range, the thresholds, Detect Low and High) its *Controls* row.
 - **Learn:** a click starts an 8 s capture (`LearnControl::start`), again restarts it. When it ends the
   status line says what was set for 3 s and the histogram shows the capture marked *Learned* (or *too few

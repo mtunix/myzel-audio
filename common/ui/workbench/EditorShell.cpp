@@ -270,6 +270,7 @@ void EditorShell::showHelp (const juce::Component* source, const HelpText& help,
         endLinger();
     if (! fromFocus && lingering.getComponent() == source)
         lingering = nullptr;
+    manualHelp.setFollowDelay (juce::roundToInt (1000.0 * manualFollowDelay()));
     manualHelp.shown (source, { help.id, help.title, help.text }, fromFocus);
     helpShown (source, help, fromFocus);
 }
@@ -278,6 +279,8 @@ void EditorShell::hideHelp (const juce::Component* source, bool fromFocus)
 {
     if (! fromFocus && helpLinger() > 0.0f && source != nullptr)
     {
+        // The help lingers for the status line, but a control the pointer left no longer waits to take the card.
+        manualHelp.cancelFollow (source);
         if (lingering != nullptr && lingering.getComponent() != source)
             endLinger();
         lingering = const_cast<juce::Component*> (source);

@@ -52,6 +52,13 @@ Keys that switch something on and off (Freeze, Duck, Wet, the Sync keys, and Lay
 the Advanced deck) have a round lamp that lights while on. The algorithm keys, which pick
 one of ten, have a bar lamp instead.
 
+**This manual in the plugin.** Hover over a control for its tooltip; its last line names the control's section
+of this manual. Press **F1** while the pointer is over the control, or while it has keyboard focus, and the tooltip
+grows into that section, beside the control: **Esc**, its **×** or a click anywhere else closes it (a click on
+another control still works that control), and **F1** again or **Full manual ↗** opens this manual in your
+browser, at the version you have installed. Rest the pointer on another control and the card moves to it (or closes, where this manual has nothing on it, and that control's own tooltip shows); passing over controls on the way to the card does not move it. Right-click a control for the same: **<Name> in the manual**, on a
+knob after **Type a value...**. On macOS, and in any host that keeps F1 for itself, use the right-click entry.
+
 ### Decay and Freeze (centre)
 
 - **Decay** (0.1 s – 60 s): how long the reverb takes to die away by 60 dB, measured in the mids.

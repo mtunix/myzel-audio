@@ -276,6 +276,13 @@ Every algorithm gets at least 3. Same preset format and manager as Umber.
 | **M5: Ship v1.0** | ✅ All ten algorithms, ✅ manual, ✅ 47 factory presets, ✅ studio view (2026-11-11), ✅ screenshots, ✅ Linux tarball (`tools/package.sh`), CI written for Linux + unsigned Windows/macOS (not yet run on GitHub). ✅ renamed Cirrus → Cerulean with a deep-blue palette, ✅ mix lock, ✅ presets as host programs, ✅ Freeze Layer (2026-11-11). Left: listening pass and preset voicing by ear, first GitHub release |
 | **M6: Later** | Built-in MIDI learn / MIDI-triggered Freeze and preset switching (incl. next/previous); Flatpak/AUR; AU on macOS; review the Umber/Cerulean overlap (incl. the two-view editor: `PanelController`, `EditorView`, the studio widgets; the header, dialog, mix-lock badge and frame clock now live in the shared `PluginEditor`, 2026-11-11) |
 
+- **F1 grows the Tip into its manual section (#75), 2026-12-16: built, awaiting the maintainer's look at the cards
+  and the host check (REAPER, Ardour).** Every tip names its `ManualMap.tsv` entry (39 IDs: the parameters, the
+  tail display and graph, the meters, ADVANCED, the kit header's keys) and ends in its Manual line; F1 or the
+  right-click entry grows it into the 340 px card in Cerulean's Tip palette, beside the control in both views
+  (Settled 6 for the algorithm keys). Self-test: the kit's `checkTipManual` on the panel, the panel with the deck
+  open and the studio, at 75 and 100 % (35 to 49 cards each, none over its control). Scenes 30–35.
+
 ## Measured status (2026-11-10)
 
 At 48 kHz, Decay 3 s, default controls (`CeruleanMeasure`); every algorithm passes all quality gates.
@@ -350,3 +357,9 @@ docs/                  MANUAL.md, screenshots
    Trails, Duck, tempo sync, quality modes, Halo/Choir/Echo design, palette, presets, milestone
    order and packaging were settled in a grilling session; the answers are written into the
    sections above.
+6. **The algorithm keys and Param A/B link *The algorithms*** (issue #75 of #65, 2026-12-16; chosen while
+   building it, **awaiting the maintainer's review**): their grown Tip shows that section, whose five-column table
+   the card draws as one line to the full manual (`docs/MANUALS.md`, the table rule), with *Shaping the space*
+   under See also for Param A/B. Alternative: the table split into two of three columns (what it is and good for;
+   Param A and B), so the card could draw it and mark the key's row; left for the maintainer, as it rewrites the
+   manual's best-known table.

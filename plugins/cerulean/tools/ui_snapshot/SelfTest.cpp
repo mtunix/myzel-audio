@@ -72,6 +72,9 @@ juce::StringArray tooltipsWithoutSections (juce::Component& root)
     juce::StringArray missing;
     std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
     {
+        if (dynamic_cast<myzel::ui::ManualCard*> (&c) != nullptr)
+            return;
+
         if (auto* client = dynamic_cast<juce::TooltipClient*> (&c))
         {
             const auto plain = client->getTooltip();
@@ -189,7 +192,7 @@ int runUiSelfTest (const ScratchSession& scratch)
 
         setParam (processor, params::algorithm, (float) (int) Algorithm::room);
         frames (*editor, 1);
-        check (panel.findKnob (params::paramA)->getTooltip().endsWith ("Catches at Even, double-click to reset."),
+        check (panel.findKnob (params::paramA)->getTooltip().contains ("Catches at Even, double-click to reset."),
                "Room's Early/Late says where it catches");
         auto& um = processor.getUndoManager();
         panel.getAlgorithmKey ((int) Algorithm::plate).onClick();
@@ -253,13 +256,13 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (valueOf (processor, params::freeze) > 0.5f, "latching: a click freezes");
         key.onClick();
         check (valueOf (processor, params::freeze) < 0.5f, "latching: a second click releases");
-        check (tagFollowsToggle (key) && key.getTooltip().endsWith ("Momentary mode under Advanced."),
+        check (tagFollowsToggle (key) && key.getTooltip().contains ("Momentary mode under Advanced."),
                "latching: the tip has the On/Off tag and Momentary mode under Advanced");
 
         setParam (processor, params::freezeMode, 1.0f);
         frames (*editor, 1);
         check (key.isMomentary(), "Freeze Mode Momentary makes the key momentary");
-        check (tipOf (key).tag == tips::momentaryTag && key.getTooltip().startsWith ("Momentary. ") && key.getTooltip().endsWith ("Latch mode under Advanced."),
+        check (tipOf (key).tag == tips::momentaryTag && key.getTooltip().startsWith ("Momentary. ") && key.getTooltip().contains ("Latch mode under Advanced."),
                "and its tip is tagged Momentary, with Latch mode under Advanced");
         const auto c = key.getLocalBounds().toFloat().getCentre();
         static_cast<juce::Component&> (key).mouseDown (makeEvent (key, c, juce::ModifierKeys::leftButtonModifier));
@@ -649,18 +652,18 @@ int runUiSelfTest (const ScratchSession& scratch)
     std::printf ("Tooltips have sections\n");
     {
         check (tooltipsWithoutSections (*editor).isEmpty(), "panel and deck: every tooltip has sections but the preset arrows, undo and redo");
-        check (tagFollowsToggle (panel.getDuckKey()) && panel.getDuckKey().getTooltip().endsWith ("Fine-tune under Advanced."),
+        check (tagFollowsToggle (panel.getDuckKey()) && panel.getDuckKey().getTooltip().contains ("Fine-tune under Advanced."),
                "DUCK: On/Off, and Fine-tune under Advanced");
         check (tagFollowsToggle (panel.getWetKey()), "WET: On/Off");
         check (tagFollowsToggle (*panel.getDrawer().findKey (params::trails)) && tagFollowsToggle (*panel.getDrawer().findKey (params::freezeLayer)),
                "the deck's TRAILS and LAYER: On/Off");
         check (tagFollowsToggle (editor->getHeader().getBypassButton()), "Bypass: On/Off");
-        check (panel.findKnob (params::mod)->getTooltip().endsWith ("Mod Rate under Advanced."), "Mod points to Mod Rate under Advanced");
+        check (panel.findKnob (params::mod)->getTooltip().contains ("Mod Rate under Advanced."), "Mod points to Mod Rate under Advanced");
         check (tipOf (*panel.findKnob (params::decay)).gestures.size() == 3, "Decay: drag, Shift for fine, double-click");
-        check (panel.findKnob (params::tone)->getTooltip().endsWith ("Catches at Flat, double-click to reset.")
-                   && panel.findKnob (params::output)->getTooltip().endsWith ("Catches at 0 dB, double-click to reset.")
-                   && panel.findKnob (params::lowEnd)->getTooltip().endsWith ("Catches at 1x, double-click to reset.")
-                   && panel.findKnob (params::modRate)->getTooltip().endsWith ("Catches at 1x, double-click to reset."),
+        check (panel.findKnob (params::tone)->getTooltip().contains ("Catches at Flat, double-click to reset.")
+                   && panel.findKnob (params::output)->getTooltip().contains ("Catches at 0 dB, double-click to reset.")
+                   && panel.findKnob (params::lowEnd)->getTooltip().contains ("Catches at 1x, double-click to reset.")
+                   && panel.findKnob (params::modRate)->getTooltip().contains ("Catches at 1x, double-click to reset."),
                "Tone, Output, Low End and Mod Rate say where they catch");
         check (tipOf (*panel.findKnob (params::duckAmount)).tag == "Duck" && tipOf (*panel.findKnob (params::freezeMode)).choices.size() == 2,
                "the deck's Duck controls are tagged Duck; Freeze's Mode lists Latch and Momentary");
@@ -823,7 +826,7 @@ int runUiSelfTest (const ScratchSession& scratch)
 
             const auto decayTip = tipOf (*studio.findSlider (params::decay));
             check (decayTip.context == tips::decayHandle && decayTip.gestures.size() == 2
-                       && studio.findSlider (params::decay)->getTooltip().endsWith ("Drag, click the value to type one, like 4.2 s or 800 ms."),
+                       && studio.findSlider (params::decay)->getTooltip().contains ("Drag, click the value to type one, like 4.2 s or 800 ms."),
                    "Decay: the graph's handle, drag, and a typed value");
             check (tagFollowsToggle (*studio.findToggle (params::duck)) && tipOf (*studio.findToggle (params::duck)).gestures.empty(),
                    "the studio's Duck: On/Off, nothing under Advanced");
@@ -920,7 +923,8 @@ int runUiSelfTest (const ScratchSession& scratch)
 
     processor.getState().getParameter (params::decay)->removeListener (&rec);
     runEditorChecks (processor, *editor, scratch, { .pluginName = "Cerulean", .parameter = params::decay,
-                                                    .lockableIds = ui::presetFormat().lockableIds });
+                                                    .lockableIds = ui::presetFormat().lockableIds,
+                                                    .setDeckOpen = [&editor] (bool open) { editor->getMainPanel().setAdvancedOpen (open); } });
     editor.reset();
 
     std::printf ("%s: %d failure(s)\n", failures == 0 ? "PASSED" : "FAILED", failures);

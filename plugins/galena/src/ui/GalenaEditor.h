@@ -69,6 +69,7 @@ public:
 private:
     void helpShown (const juce::Component*, const myzel::workbench::HelpText&, bool fromFocus) override;
     void helpHidden (const juce::Component*, bool fromFocus) override;
+    double manualFollowDelay() const override { return ui::HelpCard::delaySeconds; }   // the small card's own delay
     void uiChanged() override;
     void sessionRestored() override;
     void openHelp() override;

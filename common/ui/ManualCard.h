@@ -174,11 +174,14 @@ private:
     the help under the pointer and in keyboard focus; F1 grows that help into the card and F1 again opens the full
     manual; Escape, the card's × or a press anywhere else closes it, and the press still reaches what it landed on
     (a drag turns the knob); the pointer leaving does not. It listens to every press in the editor and to the keys
-    of the window around it, so F1 works with nothing in focus, where the host passes the key on.
+    of the window around it, so F1 works with nothing in focus, where the host passes the key on. While it is open,
+    the pointer resting on another control with help for the follow delay moves the card there, or closes it where
+    that control has no entry; passing over a control moves nothing.
 */
 class ManualHelp final : private juce::MouseListener,
                          private juce::KeyListener,
-                         private juce::ComponentListener
+                         private juce::ComponentListener,
+                         private juce::Timer
 {
 public:
     struct Topic
@@ -190,8 +193,22 @@ public:
                 cardPlacement::Axis = cardPlacement::Axis::vertical);
     ~ManualHelp() override;
 
+    /** The help under the pointer or in focus; under the pointer while the card is open, another control's starts
+        the follow delay. */
     void shown (const juce::Component* source, const Topic&, bool fromFocus);
     void hidden (const juce::Component* source, bool fromFocus);
+
+    /** The pointer left this control, though its help lingers (the workbench's status line): it no longer waits to
+        take the card. */
+    void cancelFollow (const juce::Component* source);
+
+    /** How long the pointer rests on another control before the open card follows it (the kit's tip delay). */
+    void setFollowDelay (int milliseconds) noexcept { followDelayMs = milliseconds; }
+    int getFollowDelay() const noexcept { return followDelayMs; }
+
+    /** Whether a control waits to take the card; finishFollow() ends the wait now, as the timer would (tests). */
+    bool isFollowPending() const noexcept { return following != nullptr; }
+    void finishFollow();
 
     /** The map's entry for a control's ID in this binary's manual, if any. */
     static std::optional<manual::ManualLink> linkFor (const juce::String& id);
@@ -224,6 +241,10 @@ public:
     /** The value tag for a control's help (its read-out, its choice); empty for none. */
     std::function<juce::String (const juce::Component* source, const Topic&)> valueOf;
 
+    /** Called as a help is about to grow into the card, before its link is looked up: the kit may bring the topic up
+        to date (the family's Tip card reads the control's tip as it is now, whichever path delivered F1). */
+    std::function<void (const juce::Component* source, Topic&)> onOpening;
+
     /** Opt-in (the workbench's displays): the card may cover this part's body, off the pointer's spot or, from the
         keyboard, its top edge, where nothing outside it holds a card with its section. Unset: never. */
     std::function<bool (const juce::Component& source)> mayCover;
@@ -245,6 +266,8 @@ public:
 private:
     void mouseDown (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&, juce::Component*) override;
+    void timerCallback() override;
+    void follow();
     void componentParentHierarchyChanged (juce::Component&) override;
     void componentMovedOrResized (juce::Component&, bool wasMoved, bool wasResized) override;
     void listenToWindow();
@@ -256,7 +279,9 @@ private:
     const int width;
     const cardPlacement::Axis axis;
     juce::Component::SafePointer<juce::Component> hoverSource, focusSource, opened, window;
-    Topic hoverTopic, focusTopic, openedTopic;
+    Topic hoverTopic, focusTopic, openedTopic, followingTopic;
+    juce::Component::SafePointer<juce::Component> following;
+    int followDelayMs = 900;
     std::optional<juce::Rectangle<int>> pointerSpot;  // in the control's coordinates, where it was opened by pointer
     bool enabled = true;
 };

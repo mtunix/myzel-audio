@@ -751,6 +751,8 @@ The full entries, with every measured number, are in `HISTORY.md` (*Measured sta
 - Delta (2026-12-09, issue #34, `MulberryMeasure delta`, `MulberryTests_delta -s`, 48 kHz stereo)
 - Clean Reverse (2026-12-06, issue #10, `MulberryTests_clean "[reverse]"`, 48 kHz stereo)
 - Clear (2026-12-09, issue #32, `MulberryTests "[clear]"`, 48 kHz stereo)
+- F1 grows the Tip into its manual section (2026-12-16, issue #75; built, awaiting the maintainer's look at the
+  cards and the host check)
 - UI and presets (M4)
 - M5 (partial)
 

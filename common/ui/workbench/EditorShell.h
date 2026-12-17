@@ -119,6 +119,10 @@ protected:
     /** The pointer is on the part that keeps a lingering help (the status line): it stays, for the line and for F1. */
     virtual bool keepsHelp() const { return false; }
 
+    /** How long the pointer rests on another control before the open card follows it (seconds): the editor's own help
+        delay where it has one (Galena's small card), else the family's Tip delay. */
+    virtual double manualFollowDelay() const { return 0.9; }
+
     /** The card opened or closed (Galena hides its small card meanwhile). */
     virtual void manualCardChanged (bool /*isOpen*/) {}
     virtual void openHelp() {}

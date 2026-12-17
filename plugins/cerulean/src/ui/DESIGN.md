@@ -174,7 +174,9 @@ value printed underneath:
 | Drag | vertical. Full range is 260 px (Decay: 320 px, deck: 200 px, switches: 16 px per step). Unbounded: the cursor hides and returns. | — |
 | Shift-drag / Shift-wheel / Shift-arrows | ×0.12 (fine) | — |
 | Double-click / Delete | reset to the parameter default | — |
-| Alt-, Ctrl-/Cmd- or right-click / Return | type a value (parsed by the parameter's own text function) | — |
+| Alt-, Ctrl-/Cmd-click / Return | type a value (parsed by the parameter's own text function) | — |
+| Right-click | a menu: Type a value..., then <Name> in the manual (F1) | <Name> in the manual (F1); the key is not pressed |
+| F1 (pointer over it, or focused) | its Tip grown into its manual section; F1 again opens the section online | the same |
 | Wheel | ±6 % per notch, one step on switches. One host gesture per burst (closed after 350 ms). | — |
 | Arrows / PgUp / PgDn / Home / End | step 2 % (or one switch step) / 10 % / min / max | Space/Return toggles |
 | Hover | shows the value just above the knob (over the top scale mark; the legend stays), plus a faint ring | brighter key face |
@@ -222,6 +224,17 @@ value printed underneath:
   the algorithm (`characterTip`), and FREEZE's with Freeze Mode. The tail display, the studio's
   tail graph (its handles as context, with their drag gestures) and the studio meters have tips
   too.
+- **The manual in the Tip** (#75; `common/DESIGN.md`, *Tooltips*, *The grown Tip*): every tip names its
+  control's entry in `ManualMap.tsv` (the parameter's ID; `tailDisplay`, `tailGraph`, `meters`, `advanced`; the
+  kit header's `ab`, `save`, `view`, `preset`; Bypass, ⚙ and the padlock `bypass`, `settings`, `mixLock`) and ends in
+  its Manual line. The panel's knobs link their section (*Decay and Freeze*, *Shaping the space*, *Output*), the
+  deck's their row of the *Advanced deck* table (the line says Controls), the algorithm keys, rows and Param A/B
+  *The algorithms*, whose five-column table the card shows as one line to the full manual (the table rule,
+  `docs/MANUALS.md`), with *Shaping the space* under See also for Param A/B. F1 grows the tip under the pointer or
+  in focus into the card, 340 px, right of the control or left of it; a knob's or a row's right-click is a menu
+  with Type a value... and the manual entry, a key's right-click only the entry. While it is open, the pointer resting 0.9 s on another control moves the card there, or closes it where that control has no entry (common/DESIGN.md, *Tooltips*, *The grown Tip*). On macOS, and in any host that keeps F1, F1 may never arrive (the plugin does not ask the host for keys): the right-click entry is the way in.
+- **Host check (REAPER, Ardour): pending.** F1, F1 again, Escape, the right-click entry and a click on another
+  control, in both views and at 75 %: the result goes here once the maintainer reports it.
 
 ## Tail display
 
@@ -346,7 +359,7 @@ user's in `Cerulean.settings` (`common/plugin/SettingsFile.h`): `defaultView` an
 | `FactoryPresets` | the factory presets and Cerulean's preset format (`presetFormat()`); the preset and A/B logic is shared (`common/plugin/`: `PresetManager`, `AbCompare`) |
 | `PanelController` | Cerulean's editor model (an `EditorController`): parameter meanings (`Meanings`), value texts, tail shape, the algorithm and Param A/B tips |
 | `Texts` | tips, one per control for both views, and the gestures each view adds (`panelDrag`, `catchesAt`, `studioTyping`) |
-| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
+| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*): every ID a tip names |
 | `MainPanel` | the panel view: composition, per-frame animation, meaning changes |
 | `StudioTheme` | the tail graph's studio colours and the studio layout grid |
 | `StudioTail` | the studio tail graph (per-band curves, RT60 read-outs, live level) |
@@ -452,7 +465,8 @@ bar; it takes the same gestures.
 | Gesture | Does |
 |---|---|
 | Drag anywhere on the row | right/up raises: 300 px full range (stepped: 16 px per step), Shift ×0.1 |
-| Click the value (no drag), Return, Alt/Ctrl/Cmd/right-click | text field over the value; Return or focus loss commits, Escape cancels |
+| Click the value (no drag), Return, Alt/Ctrl/Cmd-click | text field over the value; Return or focus loss commits, Escape cancels |
+| Right-click | a menu: Type a value..., then <Name> in the manual (F1) |
 | Double-click (bar or name), Delete | parameter default |
 | Wheel | ±3 % per notch, one step on stepped controls; one host gesture per burst (350 ms) |
 | Arrows / PgUp / PgDn / Home / End | 1 % (Shift 0.2 %) or one step / 10 % / min / max |
@@ -526,14 +540,16 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 ```
 cmake --build build-ui --target CeruleanUiSnapshot
 xvfb-run -a -s "-screen 0 3000x2000x24" build-ui/plugins/cerulean/tools/CeruleanUiSnapshot_artefacts/Release/CeruleanUiSnapshot <scratch dir>
-… CeruleanUiSnapshot --selftest    # panel: drag/fine/reset/wheel/detent/a11y/relabel/sync/freeze/deck/undo/presets/A-B/key sizes and lamp placement/duck strip/mix lock/scale/tips/manual view contrast;
+… CeruleanUiSnapshot --selftest    # panel: drag/fine/reset/wheel/detent/a11y/relabel/sync/freeze/deck/undo/presets/A-B/key sizes and lamp placement/duck strip/mix lock/scale/tips/manual view contrast/grown Tip;
                                  # studio: switching/persistence/default view, sliders, typed values, relabel/sync, freeze, tempo, meters, tips
 … CeruleanUiSnapshot <dir> --tips  # the tooltip sheet: tooltips.png, tooltips@2x.png
 … CeruleanUiSnapshot --leakcheck   # open/close the editor 8× (use a Debug build for the leak detector)
 ```
 
 Scenes 01–17 are the panel (15 and 16: Duck's strip at 9 dB of reduction, at 100 % with @2x and at
-75 %; 17 a deck knob's value bubble, Low Cut hovered, with @2x), 20–29 the studio view. The self-test's duck strip checks set `duckGain` and measure the
+75 %; 17 a deck knob's value bubble, Low Cut hovered, with @2x), 20–29 the studio view, 30–35 the grown Tip (F1):
+30 Mix's on the panel with @2x, 31 Decay's at 75 %, 32 Low End's deck row, 33 the studio's Threshold row with @2x,
+34 the Room row's at 75 %, 35 a sheet of tips with their Manual line (Decay, Low End, Halo). The self-test's duck strip checks set `duckGain` and measure the
 drawn pixels at 75, 100 and 200 %: empty at 0 dB, the top quarter at 6 dB, full at 24 dB and
 past it, the studio meter's value, no repaint while the value holds or moves under a pixel at
 100 %, no paint at all over 30 idle frames on screen (counted, with Duck on at 0 dB, with a held
@@ -544,7 +560,8 @@ algorithm key and row titled, tagged Algorithm and with its good-for tags; Param
 algorithm tags, and their plain text, following the algorithm by key, automation, undo and preset
 in both views; Room's Early/Late catching on the panel only; FREEZE's tip following Freeze Mode in
 both views; the On/Off tags following each toggle; and every tooltip in sections but the preset
-arrows, undo and redo (both views, the deck included). `--tips` renders the tooltip sheet: the
+arrows, undo and redo (both views, the deck included). The grown Tip's checks are the kit's (`checkTipManual`: the
+panel, the panel with the deck open and the studio, at 75 and 100 %). `--tips` renders the tooltip sheet: the
 ten algorithms, then one tip of each kind (Param A/B, Decay on the panel and in the studio, a
 detent, Freeze latching and momentary, Duck, Mod, Size, the Sync keys, Freeze's Mode, LATCH,
 Layer, Low End, Low Cut, Release, Tempo, the tail display and graph, the meters, Wet, Bypass, the

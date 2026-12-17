@@ -13,6 +13,7 @@
 #include "SelfTest.h"
 
 #include "common/testing/SnapshotTool.h"
+#include "common/testing/TipManualChecks.h"
 
 namespace
 {
@@ -220,6 +221,10 @@ std::vector<Scene> scenes()
     s.push_back ({ "22-flash", thrift(), [] (InkcapEditor& e) { e.getController().flash ("seed 8719-8E02 copied"); } });
     s.push_back ({ "30-scale-75", thrift(), nullptr, 0.75f });
     s.push_back ({ "31-scale-200", thrift(), nullptr, 2.0f });
+
+    // The grown Tip (F1): the seed line's (the status line, bottom left), and Bypass's at the smallest scale.
+    s.push_back ({ "40-grown-tip", thrift(), [] (InkcapEditor& e) { openGrownTip (e, e.getTipManual(), "seed"); }, 1.0f, true });
+    s.push_back ({ "41-grown-tip-75", thrift(), [] (InkcapEditor& e) { openGrownTip (e, e.getTipManual(), "bypass"); }, 0.75f });
     return s;
 }
 
@@ -269,6 +274,9 @@ int main (int argc, char* argv[])
         {
             for (const auto& scene : scenes())
                 runScene (scene, dir);
+
+            namespace tips = inkcap::ui::tips;
+            saveTipSheet (dir, "42-tips-manual-line", { tips::seed (true), tips::undo(), tips::lock().withState (myzel::ui::Tip::State::on) });
         },
         .timeRendering = timeRendering,
         .tipSheet = tipSheet,

@@ -182,11 +182,17 @@ older Umber without M/S opens an M/S preset or session in Side mode and ignores 
 |---|---|
 | Drag up/down | Adjust (Shift for fine) |
 | Double-click | Reset to default |
-| Right-click, Alt-, Ctrl- or Cmd-click | Type a value ("120 Hz", "Highs 4", "Cold 2.5", "−6 dB", …; any minus or dash sign works) |
+| Alt-, Ctrl- or Cmd-click | Type a value ("120 Hz", "Highs 4", "Cold 2.5", "−6 dB", …; any minus or dash sign works) |
+| Right-click | A menu: **Type a value...**, and **<Name> in the manual** (keys: the manual entry only) |
+| F1 | Over a control, or with it in keyboard focus: its tooltip grows into its section of this manual |
 | Mouse wheel | Adjust (Shift for fine). Stereo moves one position per notch |
 | Arrow keys, Page Up/Down, Home/End | Step, big step, minimum, maximum |
 
-Hover over any control for a tooltip and its current value.
+Hover over any control for a tooltip and its current value. The tooltip's last line names the control's section
+of this manual, and **F1** grows the tooltip into that section, beside the control: **Esc**, its **×** or a click
+anywhere else closes it (a click on another control still works that control), and **F1** again or **Full
+manual ↗** opens this manual in your browser, at the version you have installed. Rest the pointer on another control and the card moves to it (or closes, where this manual has nothing on it, and that control's own tooltip shows); passing over controls on the way to the card does not move it. On macOS, and in any host that
+keeps F1 for itself, use the right-click entry.
 
 ## Tips
 

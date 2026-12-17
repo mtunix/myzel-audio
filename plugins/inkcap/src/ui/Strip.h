@@ -91,7 +91,7 @@ private:
 };
 
 /** A pill key on the body: Lock (light, latching, with an LED) or Reroll (dark, momentary). */
-class Pill final : public juce::Button
+class Pill final : public myzel::ui::TipButton
 {
 public:
     Pill (const juce::String& text, bool dark, bool latching);

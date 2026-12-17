@@ -411,7 +411,7 @@ std::unique_ptr<juce::AccessibilityHandler> StripKnob::createAccessibilityHandle
 
 //==============================================================================
 Pill::Pill (const juce::String& label, bool isDark, bool isLatching)
-    : juce::Button (label), dark (isDark), latching (isLatching)
+    : myzel::ui::TipButton (label), dark (isDark), latching (isLatching)
 {
     setTitle (label);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);

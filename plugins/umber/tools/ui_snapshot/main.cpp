@@ -12,6 +12,7 @@
 #include "SelfTest.h"
 
 #include "common/testing/SnapshotTool.h"
+#include "common/testing/TipManualChecks.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -231,6 +232,16 @@ const std::vector<Scene> scenes {
           midSide (p);
       },
       { 0.0f, 0.0f, 0.0f }, 1.0f, [] (UmberEditor& e) { e.getStudioPanel().getMeters().setLevelsForSnapshot ({ -16.0f, -9.0f, -15.0f }); }, true },
+
+    // The grown Tip (F1): a circuit key's (its row marked), a knob's, the studio's, at 100 % and at the smallest scale.
+    { "20-grown-tip", [] (UmberProcessor& p) { setParam (p, params::model, 3.0f); }, { 0.1f, 0.1f, 0.0f }, 1.0f,
+      [] (UmberEditor& e) { openGrownTip (e, e.getTipManual(), params::model); }, true },
+    { "21-grown-tip-75", nullptr, { 0.1f, 0.1f, 0.0f }, 0.75f,
+      [] (UmberEditor& e) { openGrownTip (e, e.getTipManual(), params::bias); } },
+    { "22-studio-grown-tip", [] (UmberProcessor& p) { p.getUiState().setProperty (uistate::view, studioView, nullptr); },
+      { 0.1f, 0.1f, 0.0f }, 1.0f, [] (UmberEditor& e) { openGrownTip (e, e.getTipManual(), params::emphasis); }, true },
+    { "23-studio-grown-tip-75", [] (UmberProcessor& p) { p.getUiState().setProperty (uistate::view, studioView, nullptr); },
+      { 0.1f, 0.1f, 0.0f }, 0.75f, [] (UmberEditor& e) { openGrownTip (e, e.getTipManual(), params::autoGain); } },
 };
 
 void timeRendering()
@@ -297,6 +308,10 @@ int main (int argc, char* argv[])
         {
             for (const auto& scene : scenes)
                 runScene (scene, dir);
+
+            namespace tips = umber::ui::tips;
+            saveTipSheet (dir, "24-tips-manual-line", { tips::catchesAt (tips::bias(), tips::catchesAt0), umber::ui::circuitTip (1),
+                                                       tips::autoGain().withState (myzel::ui::Tip::State::on) });
         },
         .timeRendering = timeRendering,
         .tipSheet = tipSheet,

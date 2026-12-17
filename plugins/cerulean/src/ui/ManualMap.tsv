@@ -1,1 +1,40 @@
 # Control ID	anchor	row	see also (anchors, space-separated); docs/MANUALS.md
+algorithm	the-algorithms		trails-and-bypass
+paramA	the-algorithms		shaping-the-space-left
+paramB	the-algorithms		shaping-the-space-left
+decay	decay-and-freeze-centre		studio-view
+freeze	decay-and-freeze-centre		advanced-deck
+freezeLayer	decay-and-freeze-centre		advanced-deck
+preDelay	shaping-the-space-left		studio-view
+preDelaySync	shaping-the-space-left
+echoSync	shaping-the-space-left		the-algorithms
+size	shaping-the-space-left
+mod	shaping-the-space-left		advanced-deck
+tone	shaping-the-space-left		decay-and-freeze-centre
+tailDisplay	output-right		decay-and-freeze-centre
+tailGraph	studio-view		decay-and-freeze-centre
+meters	studio-view		output-right
+mix	output-right		header
+output	output-right
+duck	output-right		advanced-deck
+wetOnly	output-right		header
+advanced	advanced-deck
+lowEnd	advanced-deck	Low End	decay-and-freeze-centre
+diffusion	advanced-deck	Diffusion
+modRate	advanced-deck	Mod Rate	shaping-the-space-left
+width	advanced-deck	Width
+inLowCut	advanced-deck	Input Low Cut / High Cut
+inHighCut	advanced-deck	Input Low Cut / High Cut
+duckAmount	advanced-deck	Duck Amount / Threshold / Release	output-right
+duckThreshold	advanced-deck	Duck Amount / Threshold / Release	output-right
+duckRelease	advanced-deck	Duck Amount / Threshold / Release	output-right
+bpm	advanced-deck	BPM	shaping-the-space-left
+freezeMode	advanced-deck	Freeze Mode	decay-and-freeze-centre
+trails	advanced-deck	Trails	trails-and-bypass
+bypass	header		trails-and-bypass
+settings	header
+mixLock	header		output-right
+preset	header		footswitches-and-automation
+ab	header
+save	header
+view	header		studio-view

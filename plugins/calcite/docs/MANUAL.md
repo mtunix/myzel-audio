@@ -112,8 +112,9 @@ From the top:
 - **The manual card:** **F1** on whatever is under the pointer or in keyboard focus, or *Name* in the manual in a
   control's right-click menu. It shows the control's value, its section or its row of *Controls*, and *See also*
   links to related sections; **Full manual ↗**, or F1 again, opens the section here in your browser. Escape, the ×,
-  or a click anywhere else closes it (the click still works); in the smallest window its text scrolls, and beside a
-  panel it shows only the name and the links.
+  or a click anywhere else closes it (the click still works). Rest the pointer on another control and the card moves
+  to it (or closes, where this manual has nothing on it); passing over controls on the way does not move it. In the
+  smallest window its text scrolls, and beside a panel it shows only the name and the links.
 
 **→** steps from Mix to REF 1, REF 2 and on, **←** back, while Switch's window has keyboard focus
 (click a panel first); empty slots are skipped, and a held key steps once. With a Trim in focus they

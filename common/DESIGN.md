@@ -22,9 +22,9 @@ target that links it, so there too JUCE is linked once.
 |---|---|
 | `MyzelDsp` | `dsp/`: header-only DSP blocks (below) |
 | `MyzelPlugin` | `plugin/`: undo, presets, A/B, UI state keys, session state, the settings file, Start Wet; links `clap_juce_extensions` for Start Wet's CLAP query, in every format |
-| `MyzelUiAssets` | the Inter typeface (SIL OFL 1.1, `ui/assets/fonts/OFL.txt`) |
+| `MyzelUiAssets` | Inter, and JetBrains Mono Regular (SIL OFL 1.1, `ui/assets/fonts/OFL.txt`): the one copy of the mono face every kit draws with (the family's manual card, the workbench, Inkcap's display), so no binary carries it twice |
 | `MyzelUi` | `ui/`: theme, widgets, header, two-view editor, studio controls, the manual's section view; links `MyzelManual` |
-| `MyzelWorkbenchAssets` | Inter and JetBrains Mono for the workbench (SIL OFL 1.1, `ui/workbench/assets/fonts/ATTRIBUTION.md`) |
+| `MyzelWorkbenchAssets` | Inter and JetBrains Mono Medium for the workbench (SIL OFL 1.1, `ui/workbench/assets/fonts/ATTRIBUTION.md`); its Regular is `MyzelUiAssets`' |
 | `MyzelWorkbench` | `ui/workbench/`: the tools lane's kit (*Workbench*), on `MyzelUi`; linked by a workbench plugin's own CMake |
 | `MyzelGates` | `testing/Gates.cpp`, `testing/Signals.cpp`: the gate kit (*Tests and tools*): the measurement tools' gate rows, the click metric and the golden check, JUCE-free; linked by each `<Name>Measure` and each test executable that uses it |
 | `MyzelStandalone` | `standalone/`: the Standalone app, linked into each `<Name>_Standalone` only |
@@ -120,13 +120,15 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 |---|---|
 | `Drawing` | cached layers, the 4-unit grid snap, legends, screws, recesses, grooves, shadows, grain, glow |
 | `PanelArtwork` | the static front panel from a spec (knob scales, wells, grooves, legends) |
-| `Knob` | rotary control: drag/fine/wheel/keys/typed entry, re-bindable, accessibility; takes the mouse down to just above its printed title (`getHitBounds`: the title's centre less 8 px), so the title's row is the panel's; double-click and Delete return to the parameter's default, or to the view's reset value (`setResetValue`, asked at the gesture, as Slider's double-click return value: Mulberry's A and B, the machine's starting point) |
+| `Knob` | rotary control: drag/fine/wheel/keys/typed entry (Alt, Ctrl or Cmd-click; a right-click too, or, where its Tip has a manual entry, a menu with **Type a value...** and **<Name> in the manual**, F1), re-bindable, accessibility; takes the mouse down to just above its printed title (`getHitBounds`: the title's centre less 8 px), so the title's row is the panel's; double-click and Delete return to the parameter's default, or to the view's reset value (`setResetValue`, asked at the gesture, as Slider's double-click return value: Mulberry's A and B, the machine's starting point) |
 | `LampButton` | console key, a select key (LED bar) or a toggle key (round lamp); square, wide, compact; latching or momentary; Space or Return clicks it; takes the mouse on the key and 4 px around it (`getHitBounds`), not on the rest of its margin (shadow, focus ring) |
 | `ValueBubble` | the value read-out while hovering or dragging (above large knobs, over a deck knob's printed value); one per panel, a child of the panel, and a knob converts its anchor into the bubble's parent, so knobs nested deeper (the decks' trays) place it right |
 | `HeaderButton`, `PresetDisplay`, `HeaderBar` | the header rail (`HeaderConfig` per plugin) |
 | `InlineDialog` | in-editor prompts (save, rename, delete) |
 | `KitLookAndFeel` | popup menus, tooltips (in sections, below), text fields |
 | `Tip` | a tooltip in sections, its plain text and markup; `setTip`, `TipWindow` (below) |
+| `TipManual` | F1 growing a Tip into its manual section: `TipCard` (the card in the Tip's look), `TipManual` (the behaviour), `TipManualHost` (*Tooltips*, *The grown Tip*) |
+| `TipButton` | the kit's buttons' base (keys, header keys, the preset field, the padlock, studio toggles and rows): a right-click opens the Tip's manual entry where it has one and presses nothing |
 | `ManualSectionView` | a manual section or table row as the help card's body, in either kit's look (*Manual*, *The section view*) |
 | `LockBadge` | the mix lock's padlock after Mix: dim while off, lit while on; a click, Space or Return toggles the lock; takes clicks only in the hit area its placement gives it |
 | `ToggleAccessibility` | what screen readers get from an on/off button (`LockBadge`, toggle keys): a toggle button, checked while on, with JUCE's stock value (On / Off), title and help |
@@ -181,6 +183,11 @@ A tooltip is a `Tip` (`ui/Tip.h`), drawn by `KitLookAndFeel` in sections, top to
   a keycap starts with a capital.
 - **Choices**: name (SemiBold 11.5, `headerLegend`) and meaning (`headerLegendDim`) in two columns,
   4 px between rows. Keycaps sit on whole pixels.
+- **Manual** (#75): where the plugin's map has the Tip's control (`Tip::manual`, its ID in `ManualMap.tsv`), a
+  last line: a 12 px open book (`headerLegendDim`), "Manual:" (11, `headerLegendDim`) and the section's heading
+  (SemiBold 11, `headerLegend`), or the top-level section a table row sits in ("Controls"), and an F1 keycap at
+  the right. A heading too long for the line ends in an ellipsis before the keycap gives way. A Tip whose ID the
+  map lacks, or whose entry the manual lacks, shows no line (`Tip::manualSection` is empty).
 
 Every section but the description is optional. Each one after the description sits under a
 hairline (white at 11 %, inset to the text, 6 px either side); an empty section leaves its
@@ -200,7 +207,8 @@ an on/off tag is filled in on each look; nothing is parsed). A plain
 string is a description-only tip: nothing is stored and it draws as one paragraph, as before.
 The plain text, in order: the tag as a sentence ("Dual mode.", a state left out since a toggle
 reports it), description, context, the gestures as one sentence ("Drag, Shift-drag for fine,
-double-click to reset."), "Good for a, b and c.", the choices ("L/R: Everything."). Labels and
+double-click to reset."), "Good for a, b and c.", the choices ("L/R: Everything."), and "Manual:
+<section>." where the Manual line shows (the ID rides in the markup's `manual:` line). Labels and
 meanings keep their case as written, since they name controls. The title is left out: it is the
 control's accessible name.
 
@@ -211,7 +219,77 @@ view relabels (machine, mode, Hold Mode); an on/off tag needs nothing (`State::b
 shared keys are tips too: the header's (A, B, copy, Save and the view switch with context; preset
 arrows and undo/redo stay one line), the preset field, the padlock, the studio meters.
 `HeaderConfig`'s tooltips, `LockBadge::setTooltips` and `StudioMeters` take a `Tip`, which a plain
-string converts to.
+string converts to. A plugin's tips name their manual entries (`withManual`, the control's parameter ID or its own
+name), so one ID serves both views; the kit's header keys name `ab` (A, B, copy), `save`, `view` and the preset
+field `preset`. The preset arrows, undo and redo stay one-line tips with no entry.
+
+### The grown Tip
+
+F1 grows a Tip into its manual section (#65, #75), in the family editors (`PluginEditor`, both views the same) and
+Inkcap's face: `ui/TipManual` around the shared `ManualCard`, `cardPlacement` and `ManualHelp` (*Manual*, *The
+card*).
+
+- **What opens it:** F1 on the control under the pointer (the one the tooltip window would show the tip of, before
+  or after its delay), else the one in keyboard focus, where its Tip has a map entry (`TipManual::hasEntry`); the
+  editor's `keyPressed` hands F1 and Escape to `TipManual::keyPressed`, and `ManualHelp`'s key listener on the window
+  takes F1 with nothing in focus. Either way the topic is read from the control's tip as F1 arrives
+  (`ManualHelp::onOpening`). The right-click entry **<Name> in the manual** with F1 beside it
+  (`TipManual::addMenuItem`, the menu parented into the editor by `menuOptionsFor`, as the header's): on a knob or a
+  studio row after **Type a value...** (their right-click typed a value directly before; without an entry it still
+  does), alone on a key, the header's keys, the preset field and the padlock (`TipButton`: the right-click then
+  presses nothing), and alone on a display with a tip (the tail display and graph, the meters, the echo map, the VU
+  meter), which then edits, resets or switches nothing. Only the right button counts: on macOS a Ctrl-click is a
+  popup click too, and keeps typing a value. A key whose right-click already does something (Inkcap's undo and
+  a/b) keeps it; F1 still works there. Only F1 is bound. The family plugins do not ask the host for keys
+  (`KEYBOARD_FOCUS`, *Build*), so on macOS, and in any host that keeps F1, F1 may never arrive: there the right-click
+  entry is the way in.
+- **What it shows:** `TipCard`, the Tip's own sections as the bubble draws them (`TipSections`; the Manual line
+  aside) over a hairline, **From the manual** and the section's heading, the section in `ManualLook::family`, and a
+  footer with **See also** and **Full manual ↗** (F1). The Tip's sections take the card's whole width (less the ×
+  on the title's row), so their hairlines meet the card's. The tag's row carries the control's current value, as
+  #65 settled: after the Tip's own tag where it has one ("DUCK · −40.0 dB"; the tag dim in its capitals, a middle
+  dot, the value in `headerLegend`), else alone; a toggle's value is its On or Off, in the tag's capitals; a select
+  key's value is its name, so a section with a row per choice marks it (Umber's circuits, Mulberry's modes). A row
+  too narrow elides the Tip's own tag first, then the title wraps. The value and the header follow the control while
+  the card is open: the frame clock reads the value and the tip again (`TipManual::frame`), and the card is laid
+  out and placed again when its header changes height (automation relabelling Param A).
+- **When the window is low:** the card has three levels, `ManualCard`'s. Where the window holds the whole Tip and a
+  line and a half of section, all of it shows. Where it does not, the Tip's body (description, context, gestures,
+  good-for, choices) is left out and only its title row stays, over the section. Where even that does not fit, the
+  section goes too and the card is compact: the title row and the footer.
+- **Size and place:** 340 px wide (`tipCardWidth`), or the window's width less 32 px; at most 60 % of the window
+  tall, then the section scrolls. Placed in the editor's scaled layer in base units, so the card scales with the
+  window and its place is the same at every scale: right of the control, else left, else above or below
+  (`Axis::horizontal`), inside the window less 16 px, never over the control (`mayCover` unset).
+- **Closing:** Escape, the ×, a press anywhere else in the editor (which still reaches its control: a drag turns the
+  knob), a switch of view. The pointer leaving does not close it.
+- **Following the pointer:** while the card is open, the pointer resting on another control with a tip for the Tip's
+  delay (0.9 s) moves the card there: regrown for that control (its tag, its section from the top, its See also),
+  placed beside it by the same rules, the keyboard kept in the card if it was there. A control whose tip has no
+  entry closes the card instead, and its own tip shows after it. Passing over controls on the way to the card moves
+  nothing; the pointer on the card or on bare panel keeps it where it is (`ManualHelp`'s follow delay,
+  `setFollowDelay`). From the keyboard the card takes the focus and gives it back. F1 again, or Full manual ↗, opens the section online (`PluginManual::url`, the installed release's).
+  While it is open the tooltip window shows no other tip (`TipWindow::shows`); the card's own links keep theirs.
+- **The look** (`tipCardLook (palette)`): the bubble's fill made opaque (the card holds a section to read), its edge
+  at 80 %, corner 5, padding 11 × 9; title SemiBold 13 over the section's headings (SemiBold 12); "From the manual"
+  and "See also" Medium 11 in the section's dim ink; links Medium 11.5 in `accent`; the F1 keycap the Tip's (white
+  28 % edge, Medium 9.5); `focusOnDark` for the focus ring. Every pair is in the card's and the section's
+  `contrastPairs()`, which the self-tests check on each plugin's palette (the family has no light theme).
+- **Tests:** `testing/TipManualChecks.h`, `checkTipManual` (run by `runEditorChecks` on both views, the panel's deck
+  open too where it has one, and by Inkcap's self-test on its face): every tip in sections names an entry the map
+  and the manual hold and ends its plain text in its Manual line; the bubble draws it; F1 by pointer (the window's
+  real mouse events) and by focus; no other tip over the card; the pointer leaving keeps it; resting on another
+  mapped control moving the card there (off it, inside the window), a shorter pass leaving it, resting on a control
+  without an entry closing it (the follow delay ended at once, `finishFollow`); F1 again and Full
+  manual ↗ (recorded through `openUrl`); Escape, the × and a click beside it; a press on another control closing it
+  and dragging that control; a switch of view closing it; F1 and Escape through the window's key listener with the
+  tip read as F1 arrives; the header holding the Tip's sections (taller than a title for a tip with gestures); the
+  tag against the value the control shows (its screen reader value, or a toggle's state), and following it while
+  open; the header following the tip while open; the right-click entry, a knob's menu instead of its text field, a
+  key's right-click pressing nothing, and without an entry a knob's right-click still typing and a key's still
+  pressing it; every shown control's card inside the window at its width and off its control, at 75 % and
+  100 %; the title over the headings; contrast. Each snapshot tool renders grown Tips (`openGrownTip`) at 100 % and
+  75 % in each view, and a sheet of tips with their Manual line.
 
 ## Two views
 
@@ -240,6 +318,8 @@ layer over the view:
   of it in both. The editor's focus traversers (keyboard, and screen readers, the editor being a
   focus container) are JUCE's order with the padlock moved to just after Mix;
 - the `InlineDialog`, on top of everything;
+- the `TipManual`, F1's grown Tip (*Tooltips*, *The grown Tip*): its card in the scaled layer, closed when the
+  view switches;
 - the frame clock: one `VBlankAttachment` that clamps the frame time (at most 0.1 s), calls the
   view's `animateFrame (dt)` and refreshes the header every 6 frames;
 - `PresetManager::onChange` (header and padlock) and the session listener: a session restored
@@ -355,7 +435,7 @@ self-test runs.
 | `UserSettings` | theme and window size in the plugin's settings file |
 | `ManualLook` | `manualLook (tokens)`: the section view's look on the help card (*Manual*, *The section view*) |
 | `DrawCache`, `Raster.h` | cached chips and dashed lines, the opaque images (`opaque`); column drawing into image pixels |
-| `assets/fonts` | Inter 4.1 and JetBrains Mono 2.304 (`MyzelWorkbenchAssets`) |
+| `assets/fonts` | Inter 4.1 and JetBrains Mono Medium 2.304 (`MyzelWorkbenchAssets`); JetBrains Mono Regular is the shared kit's (`ui/assets/fonts`, *Build*) |
 
 ### Tokens
 
@@ -569,7 +649,13 @@ and opened by `ui::ManualHelp` (*Manual*, *The card*, for what is kit-neutral). 
   (`HelpHost::releaseHelp`), ends it. Galena's small card does without (0: it goes at once).
 - **Closing:** Escape (the card first, then what `dismiss()` closes), the ×, a press anywhere else in the editor
   (which still reaches its control: a drag turns the knob), a menu opening, ⚙ › Help. The pointer leaving does not
-  close it. From the keyboard the card takes the focus (Tab reaches its links, the arrows scroll the section) and
+  close it.
+- **Following the pointer:** while it is open, the pointer resting on another control with help moves the card there
+  (regrown and placed for that control), or closes it where that help has no entry; passing over a control moves
+  nothing, and the pointer on the card or the status line keeps it. The delay is the editor's own help delay where
+  it has one (Galena's small card, 0.6 s), else the family Tip's 0.9 s (`EditorShell::manualFollowDelay`). A control
+  whose help lingers for the status line no longer waits to take the card once the pointer has left it
+  (`ManualHelp::cancelFollow`). From the keyboard the card takes the focus (Tab reaches its links, the arrows scroll the section) and
   gives it back on closing.
 - **The look** (`manualCardLook`): `raised` fill, 1 px `line` edge, corner 8, padding 14 × 12; title SemiBold 12.5
   (`type::preset`) in `text`, the tag mono 10.5 in `secondary`, the sentence Inter 11 in `secondary`; a `line`
@@ -581,7 +667,8 @@ and opened by `ui::ManualHelp` (*Manual*, *The card*, for what is kit-neutral). 
 - **Tests:** `testing/WorkbenchSelfTest.h`, `checkManualCard`: every kit control's help has an ID, a map entry and
   a card; F1 by pointer and by focus; leaving keeps it; F1 again and Full manual ↗ open the URL (recorded through
   `openUrl`, no browser); See also swaps; Escape, the × and a press close it, the press dragging the knob; the tag
-  following the value; the card following its control through a resize and closing when it hides; the
+  following the value; resting on another control moving the card there, a pass leaving it, a control without an
+  entry closing it; the card following its control through a resize and closing when it hides; the
   right-click item, and a right-click presses no button; every shown control's card inside the window, off the
   control, at least compact, at the minimum and default sizes; the title over the heading; contrast; the theme.
   `checkStatusLink`: the real pointer (warped under xvfb) from a control over the bare padding onto the status
@@ -637,7 +724,9 @@ for it, the map's format and what is checked: [`docs/MANUALS.md`](../docs/MANUAL
   generated source changes with it.
 - **The map** (`ManualMap.tsv`, beside the help texts): control ID, anchor, row, *See also*, one control per
   line (`docs/MANUALS.md`). The workbench editors' list every ID their help reports (`HelpText::id`, stamped by
-  each plugin's `helpFor` and the kit's `Controller::help`); the family's are #75's. `tools/release.py check`
+  each plugin's `helpFor` and the kit's `Controller::help`); the family's and Inkcap's every ID their Tips name
+  (`Tip::manual`, set in each plugin's `Texts.h` and tip builders, and the kit header's `ab`, `save`, `view` and
+  `preset`). `tools/release.py check`
   (`check_manual_links`) verifies every entry against the manual, and so do the plugin's `[manual]` tests;
   it also fails on a heading character outside the set `slug` gets exactly right.
 
@@ -672,7 +761,7 @@ cells are left out.
 |---|---|---|
 | ground (the fade's) | `raised`, the help card's fill | `bubbleFill`, the Tip's |
 | text | Inter 10.5 (`type::label`, the help card's own body) in `secondary`; bold SemiBold in `text` | Inter Medium 11.5 in `headerLegend` (as the Tip's description); bold SemiBold |
-| code | JetBrains Mono 10.5 in `text` on a `track` chip | the system's monospaced face, 11, on a white 7 % chip: DejaVu Sans Mono on Linux (fontconfig's), Menlo on macOS, Lucida Console on Windows (the family kit bundles no mono face; a plugin with one passes it) |
+| code | JetBrains Mono 10.5 in `text` on a `track` chip | JetBrains Mono Regular 11 (the kit's bundled face, `Fonts::mono`; never a system face) on a white 7 % chip |
 | subsection heading | SemiBold 10.5 in `text`: under the grown card's title (SemiBold 12.5) and the small `HelpCard`'s (SemiBold 11) by size, over the body by weight and ink | SemiBold 12 in `headerLegend`: under the Tip's title (SemiBold 13), over the body by size and weight |
 | table header, terms | Medium 10 capitals, tracked 0.08, `secondary` (the part titles') | SemiBold 9.5 capitals, tracked 0.08, `headerLegendDim` (the Tip's tag), lifted toward `headerLegend` in twentieths until it reads at 4.5:1 on the bubble (Inkcap's: 4.19 → 4.71) |
 | row dividers | 1 px `line` | 1 px white 11 % (the Tip's hairline) |
@@ -755,10 +844,14 @@ in their self-tests.
   press has reached its target; a key listener on the window around the editor catches F1 with nothing in focus;
   `valueOf` is the kit's; `setEnabled (false)` for an editor without a card. `place()` reads the control's bounds
   as they are now (a pointer's spot is kept in the control's coordinates), on a resize and when *See also* swaps
-  the section, and closes the card when the control is gone or hidden. It tries, in order: the card whole beside
+  the section, and closes the card when the control is gone or hidden. While open, the help under the pointer
+  that rests on another control for the follow delay (`setFollowDelay`) takes the card, or closes it where its ID
+  has no entry; one passed over (`hidden`, `cancelFollow`) takes nothing; `finishFollow` ends the delay at once
+  (tests). It tries, in order: the card whole beside
   the control; shrunk to `minimumHeight`; where the kit allows it (`mayCover`, unset: never; #75 leaves it so), over
   the control's body, off the pointer's spot or its top edge; compact beside it; compact at the edge, the last
-  resort of a tiny window.
+  resort of a tiny window. `onOpening` lets a kit read the control's whole help as the card opens (the family's
+  Tip).
 
 ## Presets, A/B, session
 
@@ -844,14 +937,16 @@ by `tools/release.py screenshots <id>` (`docs/RELEASING.md`, *The screenshots*).
 | `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, `--tips` (only the tooltip sheet: `saveTipSheet` draws the plugin's representative tips with the real `KitLookAndFeel` into `tooltips.png` and `tooltips@2x.png`), all in a scratch session. The plugin brings its scenes, meter seeding, self-test and tips |
 | `StartWetChecks` | Start Wet's cases through a send effect's processor (return track, other tracks, Always and Never, restores in every order, a prepare on another thread, later track changes, outside a wrapper), called from each plugin's `StartWetTests.cpp` |
 | `ClapHostStub` | a CLAP host serving only track info (`clap.track-info/1`, or the draft ID alone) with the flags a test sets, counting the queries (Start Wet's tests) |
+| `TipManualChecks` | `checkTipManual` (*Tooltips*, *The grown Tip*), for any editor with a `TipManual`; `openGrownTip`, a snapshot scene's card |
 | `ManualScenes` | `saveManualScene`: a section view of the binary's manual (a section, a row, or a sample of the subset, `manualSubsetSample`) on a stand-in card over a backdrop, at 1x and 2x, for the snapshot tools (Halite's workbench card, Mulberry's Tip) |
 | `ManualChecks` | the `[manual]` checks each plugin's `ManualTests.cpp` runs on its embedded manual (*Manual*): every anchor against the test's fixed list from GitHub, unknown anchors and rows empty, the online link, every map entry resolving; `checkNoManual` for a plugin without one |
 | `WorkbenchSelfTest` | `checkContrast`: the lane palette's contrast pairs and the plugin's own in both themes, and the palette's rules (*Workbench*, *Lane palette*); the workbench editor shell's checks (`checkShell<Editor>`, on editors of their own): opening size, limits and free aspect, every ⚙ size set, ticked and stored under the editor's name, the size and theme never in the session, `setWindowSize`'s minimum, Help offered or not, Dark and Light applied, ticked and stored, a new editor in the user's theme, System following the desktop, Escape with nothing open left to the host, the undo keys through the controller (or left to the host without a history), and closing on the desktop with a part in keyboard focus |
-| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), ⚙ › Start Wet where the header has it (On return tracks by default, each choice stored and ticked, the open instance's mix lock left alone), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), tooltips (`checkPlainTooltips`, both views: no tooltip, accessible help or title holds the markup, every stored tip matches its tooltip, and the editor's `TipWindow` shows a tip in sections), the two views (switching, header keys, session and default view, following a restored session), and the manual section view's contrast on the plugin's Tip palette (`checkManualContrast`, also run by Inkcap's own self-test) |
+| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), ⚙ › Start Wet where the header has it (On return tracks by default, each choice stored and ticked, the open instance's mix lock left alone), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), tooltips (`checkPlainTooltips`, both views: no tooltip, accessible help or title holds the markup, every stored tip matches its tooltip, and the editor's `TipWindow` shows a tip in sections), the two views (switching, header keys, session and default view, following a restored session), and the manual section view's contrast on the plugin's Tip palette (`checkManualContrast`, also run by Inkcap's own self-test), and the grown Tip (`checkTipManualInViews`; `EditorCheckSpec::setDeckOpen` adds the panel with its deck open) |
 
 `Tip` has unit tests in Mulberry's suite (`plugins/mulberry/tests/TipTests.cpp`, `[tips]`: markup
-round trip, plain text, a plain string as description only, setTip and the window's choice), the
-kit having none of its own.
+round trip, plain text, a plain string as description only, setTip and the window's choice, the Manual
+line), the kit having none of its own. Cerulean's and Mulberry's `[tips]` pin their texts without the Manual line
+(`withManual ({})`) and the line itself on a section and a row; Umber's and Inkcap's pin them with it.
 
 Checks of a plugin's own UI stay in its `SelfTest.cpp`. CI runs every self-test on Linux (a
 plugin still on the generic editor has no snapshot tool, and CI skips the step for it). Inkcap's

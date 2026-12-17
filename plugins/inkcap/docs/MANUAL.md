@@ -299,6 +299,7 @@ menu, the window size (75 % to 200 %) and the version.
 | Control row | drag, wheel, arrows, double-click or Return: type, Alt-click: default |
 | Module key | click or Space: on/off |
 | MIX, OUT | drag up/down, wheel, arrows, double-click: default, right-click or Alt-click: type |
+| A key, the seed or the preset name | F1 (over it, or focused): its tooltip grows into its section of this manual, beside it; F1 again: this manual in your browser; Esc, its × or a click elsewhere: closed; resting on another control: the card moves there (or closes, if this manual has nothing on it). Right-click: the same entry (*a/b* and *undo* keep theirs: copy, redo). On macOS, and in any host that keeps F1, use the right-click |
 
 ## Latency, tail and CPU
 

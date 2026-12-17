@@ -2,6 +2,7 @@
 
 #include "common/ui/InlineDialog.h"
 #include "common/ui/KitLookAndFeel.h"
+#include "common/ui/TipManual.h"
 #include "ui/Display.h"
 #include "ui/InkcapController.h"
 #include "ui/Strip.h"
@@ -18,10 +19,11 @@ class InkcapProcessor;
     (presets, A/B, undo) but not on the shared PluginEditor, whose header rail and view switch
     the face has no place for (PLAN.md, Settled 9). It brings what PluginEditor would: the
     scale (75-200 % in the shared steps, fixed aspect, stored in the session), the frame clock,
-    the session listener, the in-editor dialog and the kit's look-and-feel for menus, tooltips
-    and text fields.
+    the session listener, the in-editor dialog, the kit's look-and-feel for menus, tooltips
+    and text fields, and F1 growing a Tip into its manual section (TipManual).
 */
 class InkcapEditor final : public juce::AudioProcessorEditor,
+                           public myzel::ui::TipManualHost,
                            private juce::ValueTree::Listener
 {
 public:
@@ -38,6 +40,8 @@ public:
     ui::Display& getDisplay() noexcept { return face.display; }
     ui::Strip& getStrip() noexcept { return face.strip; }
     myzel::ui::InlineDialog& getDialog() noexcept { return face.dialog; }
+    myzel::ui::TipManual& getTipManual() override { return *manual; }
+    myzel::ui::TipWindow& getTipWindow() noexcept { return *tooltips; }
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -64,6 +68,7 @@ private:
     std::unique_ptr<ui::InkcapController> controller;  // outlives the face
     Face face;
     std::unique_ptr<myzel::ui::TipWindow> tooltips;
+    std::unique_ptr<myzel::ui::TipManual> manual;      // the grown Tip, in the face: placed in base units
 
     float scale = 1.0f;
     juce::VBlankAttachment vblank;

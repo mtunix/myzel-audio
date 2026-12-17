@@ -15,6 +15,7 @@
 
 #include "common/testing/ManualScenes.h"
 #include "common/testing/SnapshotTool.h"
+#include "common/testing/TipManualChecks.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -288,6 +289,19 @@ const std::vector<Scene> scenes {
           setParam (p, params::paramB, 0.0f);    // Syllabic, the longest read-outs
       },
       -14.0f, 1.0f, nullptr, false, true },
+
+    // The grown Tip (F1): a row (Feedback), Time with its gesture row, a deck row, a mode's row marked in the studio,
+    // at 100 % and at 75 %.
+    { "40-grown-tip", nullptr, -14.0f, 1.0f,
+      [] (MulberryEditor& e) { openGrownTip (e, e.getTipManual(), params::feedback); }, true },
+    { "41-grown-tip-75", [] (MulberryProcessor& p) { setParam (p, params::mode, (float) (int) Mode::dual); }, -14.0f, 0.75f,
+      [] (MulberryEditor& e) { openGrownTip (e, e.getTipManual(), params::time); } },
+    { "42-grown-tip-deck", [] (MulberryProcessor& p) { p.getUiState().setProperty (uistate::advancedOpen, true, nullptr); }, -14.0f, 1.0f,
+      [] (MulberryEditor& e) { openGrownTip (e, e.getTipManual(), params::driveCircuit); } },
+    { "43-studio-grown-tip", [] (MulberryProcessor& p) { setParam (p, params::mode, (float) (int) Mode::pingPong); }, -14.0f, 1.0f,
+      [] (MulberryEditor& e) { openGrownTip (e, e.getTipManual(), params::mode); }, true, true },
+    { "44-studio-grown-tip-75", nullptr, -14.0f, 0.75f,
+      [] (MulberryEditor& e) { openGrownTip (e, e.getTipManual(), params::paramB); }, false, true },
 };
 
 void timeRendering (ViewMode view)
@@ -416,6 +430,11 @@ int main (int argc, char* argv[])
             renderManualScenes (dir);
             for (const auto& scene : scenes)
                 runScene (scene, dir);
+
+            namespace tips = mulberry::ui::tips;
+            using mulberry::ui::PanelController;
+            saveTipSheet (dir, "45-tips-manual-line", { tips::feedback(), PanelController::machineTip (M::reel),
+                                                       PanelController::modeAmountTip (Mode::pattern) });
         },
         .timeRendering = []
         {

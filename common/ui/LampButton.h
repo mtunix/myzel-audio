@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/Drawing.h"
+#include "common/ui/TipButton.h"
 
 namespace myzel::ui
 {
@@ -12,7 +13,7 @@ namespace myzel::ui
     The lamp fades towards the toggle state (~80 ms) when tick() is called by the editor's
     frame clock. The key face is cached; only the lamp and the label are drawn per frame.
 */
-class LampButton final : public juce::Button
+class LampButton final : public TipButton
 {
 public:
     /** Where a select key's LED bar sits (a toggle key's lamp: see Role). */

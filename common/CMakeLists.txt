@@ -52,15 +52,17 @@ add_library(MyzelStandalone INTERFACE)
 target_sources(MyzelStandalone INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/standalone/StandaloneApp.cpp)
 target_compile_definitions(MyzelStandalone INTERFACE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
 
-# The bundled Inter typeface (SIL OFL 1.1, see ui/assets/fonts/OFL.txt). Everything else in
-# the UI is drawn procedurally.
+# The bundled typefaces (SIL OFL 1.1, see ui/assets/fonts/OFL.txt): Inter, and JetBrains Mono Regular for code and
+# values, one copy for every kit (the family's manual card, the workbench, Inkcap's display). Everything else in the
+# UI is drawn procedurally.
 juce_add_binary_data(MyzelUiAssets
     HEADER_NAME MyzelAssets.h
     NAMESPACE MyzelAssets
     SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/ui/assets/fonts/Inter-Medium.otf
         ${CMAKE_CURRENT_SOURCE_DIR}/ui/assets/fonts/Inter-SemiBold.otf
-        ${CMAKE_CURRENT_SOURCE_DIR}/ui/assets/fonts/InterDisplay-Black.otf)
+        ${CMAKE_CURRENT_SOURCE_DIR}/ui/assets/fonts/InterDisplay-Black.otf
+        ${CMAKE_CURRENT_SOURCE_DIR}/ui/assets/fonts/JetBrainsMono-Regular.ttf)
 set_target_properties(MyzelUiAssets PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # The UI kit: theme, fonts and the shared widgets.
@@ -76,7 +78,7 @@ target_link_libraries(MyzelUi INTERFACE
     melatonin_blur)
 
 # The tools lane's workbench kit (ui/workbench): Navy theme, widgets, header, status line, dialog, settings,
-# with Inter and JetBrains Mono (SIL OFL 1.1, ui/workbench/assets/fonts/ATTRIBUTION.md). Linked by the
+# with Inter and JetBrains Mono Medium (SIL OFL 1.1, ui/workbench/assets/fonts/ATTRIBUTION.md; Regular is MyzelUiAssets'). Linked by the
 # workbench plugins only; each defines myzel::workbench::brand() (its name and accent).
 juce_add_binary_data(MyzelWorkbenchAssets
     HEADER_NAME WorkbenchAssets.h
@@ -85,7 +87,6 @@ juce_add_binary_data(MyzelWorkbenchAssets
         ${CMAKE_CURRENT_SOURCE_DIR}/ui/workbench/assets/fonts/Inter-Regular.ttf
         ${CMAKE_CURRENT_SOURCE_DIR}/ui/workbench/assets/fonts/Inter-Medium.ttf
         ${CMAKE_CURRENT_SOURCE_DIR}/ui/workbench/assets/fonts/Inter-SemiBold.ttf
-        ${CMAKE_CURRENT_SOURCE_DIR}/ui/workbench/assets/fonts/JetBrainsMono-Regular.ttf
         ${CMAKE_CURRENT_SOURCE_DIR}/ui/workbench/assets/fonts/JetBrainsMono-Medium.ttf)
 set_target_properties(MyzelWorkbenchAssets PROPERTIES POSITION_INDEPENDENT_CODE ON EXCLUDE_FROM_ALL ON)
 

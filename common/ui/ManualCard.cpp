@@ -702,16 +702,67 @@ void ManualHelp::shown (const juce::Component* source, const Topic& t, bool from
     {
         hoverSource = s;
         hoverTopic = t;
+
+        // The open card follows the pointer to another control once it rests there; the card's own parts and the
+        // control it shows keep it where it is.
+        if (isOpen() && s != nullptr && s != opened.getComponent() && s != &card && ! card.isParentOf (s))
+        {
+            followingTopic = t;
+            if (following.getComponent() != s)
+            {
+                following = s;
+                startTimer (std::max (1, followDelayMs));
+            }
+        }
+        else
+            cancelFollow (following);
     }
 }
 
 void ManualHelp::hidden (const juce::Component* source, bool fromFocus)
 {
-    // The card stays while you read: only the help F1 would grow is forgotten.
+    // The card stays while you read: only the help F1 would grow is forgotten, and a control passed over takes nothing.
     if (fromFocus && focusSource == source)
         focusSource = nullptr;
     else if (! fromFocus && hoverSource == source)
         hoverSource = nullptr;
+    if (! fromFocus)
+        cancelFollow (source);
+}
+
+void ManualHelp::cancelFollow (const juce::Component* source)
+{
+    if (source != nullptr && following.getComponent() == source)
+    {
+        following = nullptr;
+        stopTimer();
+    }
+}
+
+void ManualHelp::timerCallback()
+{
+    follow();
+}
+
+void ManualHelp::finishFollow()
+{
+    if (following != nullptr)
+        follow();
+}
+
+void ManualHelp::follow()
+{
+    stopTimer();
+    auto* target = following.getComponent();
+    following = nullptr;
+    if (! isOpen() || target == nullptr || ! editor.isParentOf (target))
+        return;
+
+    // A control with an entry takes the card (keeping the keyboard in it); one without closes it, and its own help
+    // shows as usual.
+    const auto keyboard = card.hasKeyboardFocus (true);
+    if (! linkFor (followingTopic.id) || ! open (target, followingTopic, keyboard))
+        close();
 }
 
 std::optional<manual::ManualLink> ManualHelp::linkFor (const juce::String& id)
@@ -735,8 +786,12 @@ bool ManualHelp::openCurrent()
     return false;
 }
 
-bool ManualHelp::open (const juce::Component* source, const Topic& t, bool fromKeyboard)
+bool ManualHelp::open (const juce::Component* source, const Topic& given, bool fromKeyboard)
 {
+    auto t = given;
+    if (enabled && source != nullptr && onOpening != nullptr)
+        onOpening (source, t);
+
     const auto link = linkFor (t.id);
     if (! enabled || source == nullptr || ! link)
         return false;
@@ -777,6 +832,8 @@ bool ManualHelp::open (const juce::Component* source, const Topic& t, bool fromK
 
 void ManualHelp::close()
 {
+    following = nullptr;
+    stopTimer();
     if (! isOpen())
         return;
 

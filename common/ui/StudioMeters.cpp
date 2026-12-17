@@ -154,9 +154,11 @@ void StudioMeters::resetPeaks()
     repaint();
 }
 
-void StudioMeters::mouseDown (const juce::MouseEvent&)
+void StudioMeters::mouseDown (const juce::MouseEvent& e)
 {
-    resetPeaks();
+    // A right-click is the manual's entry (TipManual): the peaks stay.
+    if (! e.mods.isRightButtonDown())
+        resetPeaks();
 }
 
 void StudioMeters::resized()

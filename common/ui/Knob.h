@@ -36,8 +36,9 @@ struct KnobStyle
 /**
     A rotary control bound to one plugin parameter.
 
-    Vertical drag (Shift = fine), double-click = default, Alt/Ctrl/Cmd-click or right-click =
-    type a value, mouse wheel, arrow keys. Every edit is a host gesture and an undo transaction.
+    Vertical drag (Shift = fine), double-click = default, Alt/Ctrl/Cmd-click = type a value,
+    right-click = type a value, or a menu with it and the knob's manual entry where its Tip has one
+    (TipManual), mouse wheel, arrow keys. Every edit is a host gesture and an undo transaction.
     The static artwork (shadow, skirt, cap) is cached per physical scale; only the knurling and
     the pointer are drawn per frame, so the lighting never rotates with the knob.
 */
@@ -130,6 +131,7 @@ private:
     float valueFromRaw (float raw) const noexcept;
     void nudge (float amount);
     void showTextEntry();
+    bool showMenu();
     void updateBubble();
 
     float radius() const noexcept { return style.diameter * 0.5f; }

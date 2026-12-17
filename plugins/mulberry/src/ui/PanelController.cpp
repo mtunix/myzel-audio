@@ -298,22 +298,27 @@ myzel::ui::Tip PanelController::machineTip (Machine m)
     const auto electronic = info (m).kind == MachineKind::electronic;
     return tips::titled (info (m).name, machineFace (m).tip)
         .withTag (electronic ? tips::electronicTag : tips::mechanicalTag, electronic ? myzel::ui::Tip::Icon::chip : myzel::ui::Tip::Icon::reel)
-        .withContext (electronic ? tips::electronic : tips::mechanical);
+        .withContext (electronic ? tips::electronic : tips::mechanical)
+        .withManual (params::machine);
 }
 
 myzel::ui::Tip PanelController::modeTip (Mode m)
 {
-    switch (m)
+    const auto tip = [m]() -> myzel::ui::Tip
     {
-        case Mode::single:   return tips::titled ("Single", "Each side echoes itself. Width sets the spread; 0 is a mono echo.");
-        case Mode::dual:     return tips::titled ("Dual", "Two separate echoes: Time sets the left one and Right the right one. "
-                                                          "Cross-feed is on the Stereo card.");
-        case Mode::pingPong: return tips::titled ("Ping-Pong", "Echoes bounce between left and right; Width sets how far.");
-        case Mode::pattern:  return tips::titled ("Pattern", "A rhythm of up to 16 echoes across Time, each with its own level: "
-                                                             "drag the steps in the echo graph. Steps and Pan are on the Stereo card, "
-                                                             "Groove on the Time card.");
-    }
-    return {};
+        switch (m)
+        {
+            case Mode::single:   return tips::titled ("Single", "Each side echoes itself. Width sets the spread; 0 is a mono echo.");
+            case Mode::dual:     return tips::titled ("Dual", "Two separate echoes: Time sets the left one and Right the right one. "
+                                                              "Cross-feed is on the Stereo card.");
+            case Mode::pingPong: return tips::titled ("Ping-Pong", "Echoes bounce between left and right; Width sets how far.");
+            case Mode::pattern:  return tips::titled ("Pattern", "A rhythm of up to 16 echoes across Time, each with its own level: "
+                                                                 "drag the steps in the echo graph. Steps and Pan are on the Stereo card, "
+                                                                 "Groove on the Time card.");
+        }
+        return {};
+    }();
+    return tip.withManual (params::mode);
 }
 
 myzel::ui::Tip PanelController::characterTip (Machine m, bool isParamB)
@@ -321,7 +326,8 @@ myzel::ui::Tip PanelController::characterTip (Machine m, bool isParamB)
     const auto legend = juce::String (isParamB ? info (m).paramB : info (m).paramA);
     return myzel::ui::Tip (machineFace (m).knob (isParamB).tip)
         .withTitle (legend.substring (0, 1) + legend.substring (1).toLowerCase())
-        .withTag (juce::String (info (m).name) + " machine");
+        .withTag (juce::String (info (m).name) + " machine")
+        .withManual (isParamB ? params::paramB : params::paramA);
 }
 
 myzel::ui::Tip PanelController::timeTip (Mode m)
@@ -329,9 +335,9 @@ myzel::ui::Tip PanelController::timeTip (Mode m)
     switch (m)
     {
         case Mode::single:
-        case Mode::pingPong: return tips::titled ("Time", tips::time);
-        case Mode::dual:     return tips::titled ("Time", tips::timeDual).withTag (tips::dualMode);
-        case Mode::pattern:  return tips::titled ("Time", tips::timePattern).withTag (tips::patternMode);
+        case Mode::pingPong: return tips::titled ("Time", tips::time).withManual (params::time);
+        case Mode::dual:     return tips::titled ("Time", tips::timeDual).withTag (tips::dualMode).withManual (params::time);
+        case Mode::pattern:  return tips::titled ("Time", tips::timePattern).withTag (tips::patternMode).withManual (params::time);
     }
     return {};
 }
@@ -341,9 +347,9 @@ myzel::ui::Tip PanelController::modeAmountTip (Mode m)
     switch (m)
     {
         case Mode::single:
-        case Mode::pingPong: return tips::titled ("Width", tips::width);
-        case Mode::dual:     return tips::titled ("Right time", tips::rightTime).withTag (tips::dualMode);
-        case Mode::pattern:  return tips::titled ("Steps", tips::steps).withTag (tips::patternMode);
+        case Mode::pingPong: return tips::titled ("Width", tips::width).withManual (params::width);
+        case Mode::dual:     return tips::titled ("Right time", tips::rightTime).withTag (tips::dualMode).withManual (params::timeRight);
+        case Mode::pattern:  return tips::titled ("Steps", tips::steps).withTag (tips::patternMode).withManual (params::steps);
     }
     return {};
 }
@@ -376,7 +382,8 @@ myzel::ui::Tip PanelController::circuitTip (Machine m)
         .withChoice (names[0], machines)
         .withChoice (names[1 + (int) dsp::drive::Circuit::desk], "A console.")
         .withChoice (names[1 + (int) dsp::drive::Circuit::classA], "A transistor stage.")
-        .withChoice (names[1 + (int) dsp::drive::Circuit::valve], "A valve stage.");
+        .withChoice (names[1 + (int) dsp::drive::Circuit::valve], "A valve stage.")
+        .withManual (params::driveCircuit);
 }
 
 } // namespace mulberry::ui

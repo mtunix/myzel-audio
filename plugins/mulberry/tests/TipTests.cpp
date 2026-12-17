@@ -84,22 +84,22 @@ TEST_CASE ("Tip: plain text reads as sentences, without the markup", "[tips]")
     using mulberry::Mode;
     using mulberry::ui::PanelController;
 
-    CHECK (tips::panelDrag (PanelController::timeTip (Mode::dual)).toPlainText()
+    CHECK (tips::panelDrag (PanelController::timeTip (Mode::dual)).withManual ({}).toPlainText()
            == "Dual mode. The left echo's time; Right time sets the right one. With Sync on, a note value at the song tempo. "
               "Drag, Shift-drag for fine, double-click to reset.");
-    CHECK (tips::catchesAt (tips::output(), tips::catchesAt0dB).toPlainText() == "Output level. Catches at 0 dB, double-click to reset.");
-    CHECK (tips::studioTyping (PanelController::timeTip (Mode::single)).toPlainText()
+    CHECK (tips::catchesAt (tips::output(), tips::catchesAt0dB).withManual ({}).toPlainText() == "Output level. Catches at 0 dB, double-click to reset.");
+    CHECK (tips::studioTyping (PanelController::timeTip (Mode::single)).withManual ({}).toPlainText()
            == juce::String (tips::time) + " Click the value to type one, like 375 ms or 1/8D.");
-    CHECK (tips::duck().withGesture (Gesture::advanced, tips::duckHint).toPlainText()
+    CHECK (tips::duck().withGesture (Gesture::advanced, tips::duckHint).withManual ({}).toPlainText()
            == "Turns the echoes down while you play and brings them back when you stop, so they don't crowd you. Fine-tune under Advanced.");
-    CHECK (PanelController::machineTip (mulberry::Machine::rack).toPlainText()
+    CHECK (PanelController::machineTip (mulberry::Machine::rack).withManual ({}).toPlainText()
            == "Electronic machine. An early digital rack delay, grainy, with a limited top end. A Time change crossfades, with no pitch glide. "
               "A circuit holds the sound, and Wobble is a regular modulation.");
-    CHECK (PanelController::machineTip (mulberry::Machine::delta).toPlainText().startsWith ("Electronic machine. "));
+    CHECK (PanelController::machineTip (mulberry::Machine::delta).withManual ({}).toPlainText().startsWith ("Electronic machine. "));
 
     const auto reverse = PanelController::characterTip (mulberry::Machine::clean, true);
     CHECK (reverse.title == "Reverse");
-    CHECK (reverse.toPlainText().startsWith ("Clean machine. Each repeat plays backwards."));
+    CHECK (reverse.withManual ({}).toPlainText().startsWith ("Clean machine. Each repeat plays backwards."));
 
     const auto stereo = Tip ("What gets saturated.").withChoice ("L/R", "Everything.").withChoice ("Mid", "Only the centre.");
     CHECK (stereo.toPlainText() == "What gets saturated. L/R: Everything. Mid: Only the centre.");
@@ -176,13 +176,13 @@ TEST_CASE ("Tip: Circuit names the machine's circuit, Drive points to Circuit", 
     using mulberry::Machine;
     using mulberry::ui::PanelController;
 
-    CHECK (PanelController::circuitTip (Machine::oilCan).toPlainText()
+    CHECK (PanelController::circuitTip (Machine::oilCan).withManual ({}).toPlainText()
            == "What Drive saturates. By machine: The one that suits the machine (now: Valve). Desk: A console. "
               "Class A: A transistor stage. Valve: A valve stage.");
     CHECK (PanelController::circuitTip (Machine::oilCan).title == "Circuit");
 
-    CHECK (tips::drive().withGesture (Gesture::advanced, tips::circuitHint).toPlainText().endsWith ("Oil Can and Drum. Choose the circuit under Advanced."));
-    CHECK (tips::driveStudio().toPlainText().endsWith ("Oil Can and Drum. Choose another with Circuit, on the Time card."));
+    CHECK (tips::drive().withGesture (Gesture::advanced, tips::circuitHint).withManual ({}).toPlainText().endsWith ("Oil Can and Drum. Choose the circuit under Advanced."));
+    CHECK (tips::driveStudio().withManual ({}).toPlainText().endsWith ("Oil Can and Drum. Choose another with Circuit, on the Time card."));
 }
 
 TEST_CASE ("Circuit's value text is the circuit in use", "[tips]")
@@ -203,4 +203,13 @@ TEST_CASE ("Circuit's value text is the circuit in use", "[tips]")
     }
 
     CHECK (PanelController::circuitText (Machine::oilCan, 2) == "Class A");
+}
+
+TEST_CASE ("Tips: a mapped tip ends in its Manual line, a section's heading or Controls for a table row", "[tips]")
+{
+    namespace tips = mulberry::ui::tips;
+    CHECK (tips::sync().toPlainText().endsWith (" Manual: Time (centre)."));
+    CHECK (tips::feedback().toPlainText().endsWith (" Manual: Controls."));
+    CHECK (mulberry::ui::PanelController::machineTip (mulberry::Machine::reel).toPlainText().endsWith (" Manual: The machines."));
+    CHECK (Tip::fromMarkup (tips::feedback().toMarkup()) == tips::feedback());
 }

@@ -1,1 +1,11 @@
 # Control ID	anchor	row	see also (anchors, space-separated); docs/MANUALS.md
+seed	seeds		keyboard-and-mouse
+lock	seeds		presets
+reroll	seeds
+preset	presets		the-face
+presets	presets		the-face
+ab	presets		the--menu
+undo	presets		keyboard-and-mouse
+bypass	mix-output-bypass-match-and-tempo		latency-tail-and-cpu
+mixLock	mix-output-bypass-match-and-tempo		the--menu
+settings	the--menu		mix-output-bypass-match-and-tempo

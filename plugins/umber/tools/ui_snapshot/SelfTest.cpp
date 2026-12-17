@@ -44,6 +44,9 @@ juce::StringArray tooltipsWithoutSections (juce::Component& root)
     juce::StringArray missing;
     std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
     {
+        if (dynamic_cast<myzel::ui::ManualCard*> (&c) != nullptr)
+            return;
+
         if (auto* client = dynamic_cast<juce::TooltipClient*> (&c))
         {
             const auto plain = client->getTooltip();
@@ -308,7 +311,7 @@ int runUiSelfTest (const ScratchSession& scratch)
             keysNameTheirCircuit = keysNameTheirCircuit && titledWithCircuit (keyTitled (panel, params::modelNames()[i] + " model"), i);
         check (keysNameTheirCircuit, "every circuit key's tip is titled with its circuit, tagged Circuit, with what it is good on");
 
-        check (shows (*drive, ui::tips::drive()) && tipOf (*drive).tag.isEmpty() && drive->getTooltip().endsWith ("Drag, Shift-drag for fine, double-click to reset."),
+        check (shows (*drive, ui::tips::drive()) && tipOf (*drive).tag.isEmpty() && drive->getTooltip().contains ("Drag, Shift-drag for fine, double-click to reset."),
                "Drive's tip has no tag outside M/S, and the panel's drag");
         check (shows (*tone, ui::tips::catchesAt (ui::tips::tone(), ui::tips::catchesAtFlat)) && tone->getTooltip().contains ("Catches at Flat"),
                "Tone's tip says it catches at Flat");
@@ -536,7 +539,7 @@ int runUiSelfTest (const ScratchSession& scratch)
 
     processor.getState().getParameter (params::drive)->removeListener (&rec);
     runEditorChecks (processor, *editor, scratch, { .pluginName = "Umber", .parameter = params::drive,
-                                                    .lockableIds = ui::presetFormat().lockableIds });
+                                                    .lockableIds = ui::presetFormat().lockableIds, .setDeckOpen = {} });
     editor.reset();
 
     std::printf ("%s: %d failure(s)\n", failures == 0 ? "PASSED" : "FAILED", failures);

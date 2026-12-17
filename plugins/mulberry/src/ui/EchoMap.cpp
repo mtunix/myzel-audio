@@ -414,7 +414,8 @@ void EchoMap::renderGlass (juce::Graphics& g, juce::Rectangle<float>) const
 //==============================================================================
 void EchoMap::mouseDown (const juce::MouseEvent& e)
 {
-    if (shape.plan.mode != Mode::pattern)
+    // A right-click is the manual's entry (TipManual): it edits no step.
+    if (shape.plan.mode != Mode::pattern || e.mods.isRightButtonDown())
         return;
     draggingStep = stepAt (e.position);
     if (draggingStep >= 0)
@@ -443,7 +444,7 @@ void EchoMap::mouseUp (const juce::MouseEvent&)
 
 void EchoMap::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (shape.plan.mode != Mode::pattern || onStepReset == nullptr)
+    if (shape.plan.mode != Mode::pattern || onStepReset == nullptr || e.mods.isRightButtonDown())
         return;
     if (const auto k = stepAt (e.position); k >= 0)
         onStepReset (k);

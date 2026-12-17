@@ -3,10 +3,10 @@
 Inkcap is the first plugin of the second lane, and its face is not the family's panel kit: a warm
 grey appliance with one dark glass display and a thin strip of physical keys (PLAN.md, *UI: the
 glass face*, *Settled* 3, 4 and 9). Everything is drawn in code in `src/ui`; the bundled assets
-are JetBrains Mono (`assets/fonts`, SIL OFL 1.1, `OFL.txt`) and the kit's Inter. Read
-`common/DESIGN.md` first: Inkcap borrows the kit's `EditorController`, `InlineDialog`,
-`KitLookAndFeel` (menus, tooltips, text fields), its tips (`Tip`, `TipWindow`) and the mix lock's
-`LockBadge`, and changes nothing in `common/ui/`.
+are JetBrains Mono Medium (`assets/fonts`, SIL OFL 1.1, `OFL.txt`), and the kit's Inter and JetBrains Mono
+Regular (`common/ui/assets/fonts`, one copy for every kit). Read `common/DESIGN.md` first: Inkcap borrows the kit's
+`EditorController`, `InlineDialog`, `KitLookAndFeel` (menus, tooltips, text fields), its tips (`Tip`, `TipWindow`),
+F1's grown Tip (`TipManual`, `TipButton`) and the mix lock's `LockBadge`, and changes nothing in `common/ui/`.
 
 The design follows the chosen mock (*M4 · Glass face*, 960 × 600 artboard; the face is its inner
 928 × 568) to the pixel on the main page; the module page and the preset browser are designed
@@ -145,6 +145,16 @@ parameter's own parser reads it, and text it does not understand changes nothing
   locked padlock); *bypass*, Lock and the padlock carry an On/Off tag that follows the key. The
   seed line's tip is tagged with its clock, Sync or Free, with what that means as context, and
   is set again where the line follows the host (`StatusLine::update`).
+- **The manual in the Tip** (#75; `common/DESIGN.md`, *Tooltips*, *The grown Tip*): every tip names its
+  entry in `ManualMap.tsv` (`seed`, `lock`, `reroll`, `preset`, `presets`, `ab`, `undo`, `bypass`, `settings`,
+  `mixLock`) and ends in its Manual line: the seed line, Lock and Reroll *Seeds*; the preset's name, *presets*,
+  *a/b* and *undo* *Presets*; *bypass* and the padlock *Mix, Output, Bypass, Match and tempo*; ⚙ *The ⚙ menu*.
+  F1 grows the tip under the pointer or in focus into the card in the glass's Tip palette, 340 px, placed in the
+  face in base units, beside the control, never over it. The soft keys, the preset's name, the seed line and the
+  pills are `TipButton`s: a right-click offers the entry and presses nothing, but *a/b* and *undo* keep their
+  second action on it (copy, redo), so F1 is their only way to the card there. While it is open, the pointer resting 0.9 s on another control moves the card there, or closes it where that control has no entry (common/DESIGN.md, *Tooltips*, *The grown Tip*). On macOS, and in any host that keeps F1, F1 may never arrive (the plugin does not ask the host for keys): the right-click entry is the way in.
+- **Host check (REAPER, Ardour): pending.** F1, F1 again, Escape, the right-click entry and a click on another
+  control, with the browser open too and at 75 %: the result goes here once the maintainer reports it.
 - **Soft keys:** *presets* (lit while the browser is open), *a/b* (switches; the active letter is
   amber; right-click copies the slot in use to the other), *undo* (dimmed with nothing to undo;
   right-click redoes), *bypass* (caution while on), ⚙.
@@ -222,7 +232,9 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 `InkcapUiSnapshot <dir>` plays two seconds of a drum-like signal through the processor (real
 telemetry), then renders: each page at Damage 0, 62 and 100 (`01-main`, `02-glitch-page`,
 `03-presets`), the default, the other five module pages, Bypass, the locks, every module off,
-the save dialog, typed entry, a read-out and a message on the seed line, and 75 % and 200 %.
+the save dialog, typed entry, a read-out and a message on the seed line, and 75 % and 200 %; then the grown Tip
+(F1): `40-grown-tip` the seed line's with @2x, `41-grown-tip-75` *bypass*'s at 75 %, and `42-tips-manual-line`, a
+sheet of tips with their Manual line.
 The browser lists the factory set; the scenes save a few user presets in the scratch session
 after it. The scenes' sound is the mock's setting (worn tape with a chewing malfunction) on the
 factory preset Thrift Store Find, so the header names a preset that ships, marked as changed.
@@ -241,7 +253,8 @@ session's page; the tooltips (each control's tip and its plain text, every toolt
 on the main page, each module page and the browser, the On/Off tags following *bypass*, Lock and
 the mix lock, the seed line's Sync and Free with a host playing and stopped, the face's
 `TipWindow` showing a tip in sections, and the kit's `checkPlainTooltips`); the manual section view's contrast on
-the kit palette's Tip (`checkManualContrast`). It replaces the
+the kit palette's Tip (`checkManualContrast`); the grown Tip (the kit's `checkTipManual` on the face at 75 and
+100 %, dragging MIX for the press that closes the card). It replaces the
 shared `runEditorChecks`, which assume the shared header (PLAN.md, *Shared infrastructure*).
 `--tips` renders the tooltip sheet (`tooltips.png`, `tooltips@2x.png`): every tip of the face on
 the glass, the seed line's in both clocks and the padlock's locked and unlocked.
@@ -253,7 +266,7 @@ the glass, the seed line's in both clocks and the padlock's locked and unlocked.
 | `Theme.{h,cpp}` | `Glass`, `GlassFonts`, metrics and the layout grid; the kit's palette for dialogs and menus |
 | `GlassWidgets.{h,cpp}` | `SoftKey`, `TypedEntry`, glyphs (padlock, gear, chevron), fitted text, focus ring |
 | `Texts.h` | the tooltips: one tip per control |
-| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*); empty until F1 is wired |
+| `ManualMap.tsv` | each control's link into `docs/MANUAL.md`, embedded with it (`docs/MANUALS.md`; `common/DESIGN.md`, *Manual*): every ID a tip names |
 | `InkcapController.{h,cpp}` | the model the pages share: values in display terms, edits, seed actions, pages, messages |
 | `InkcapEditor.{h,cpp}` | the editor: the face, scale, frame clock, session listener, dialog, look-and-feel |
 | `Display.{h,cpp}` | the glass: header, status and seed line, pages, the seed and ⚙ menus, shortcuts |

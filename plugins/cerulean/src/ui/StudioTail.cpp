@@ -359,6 +359,9 @@ void StudioTail::mouseUp (const juce::MouseEvent& e)
 
 void StudioTail::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (e.mods.isRightButtonDown())
+        return;
+
     const auto h = handleAt (e.position);
 
     if (auto* att = attachmentFor (h))

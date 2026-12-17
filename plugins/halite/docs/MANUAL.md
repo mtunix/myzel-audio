@@ -260,7 +260,7 @@ control, header to control bar. **⚙ › Help** sums this up, and its **Manual 
 name, its value and its sentence, then its section of this manual, or its row of the *Controls* table, with the
 current choice marked (Shape: the shape you use). The links under *See also* show related sections in the same
 card; **Full manual ↗**, or F1 again, opens the section here in your browser. Escape, the ×, or a click anywhere
-else closes the card (the click still works: a drag on a knob turns it); moving the pointer away does not. A
+else closes the card (the click still works: a drag on a knob turns it); moving the pointer away does not. Rest the pointer on another control and the card moves to it (or closes, where this manual has nothing on it); passing over controls on the way to the card does not move it. A
 button's right-click menu offers the card too.
 
 

@@ -334,6 +334,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **M3 status (2026-11-13): voiced by measurement; the listening pass is not done.**
 - **M4 status (2026-11-13): done.**
 - **M5 status (2026-11-13): done, but for the release itself.**
+- **F1 grows the Tip into its manual section (#75), 2026-12-16: built, awaiting the maintainer's look at the cards and the host check.**
 
 ## Repository layout
 

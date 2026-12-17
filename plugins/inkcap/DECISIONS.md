@@ -311,3 +311,8 @@ rather than reading it whole; new entries are appended here.
     and 1, Mix 100 and 37 %, at 44.1, 48, 96 and 192 kHz (416 renders, all exact); the suite runs
     the 48 kHz grid and one setting at each other rate. A step anywhere in the dry path then fails
     the gate rather than hiding under −100 dB.
+62. ***a/b* and *undo* keep their right-click** (issue #75 of #65, 2026-12-16; chosen while building it, **awaiting
+    the maintainer's review**): every tip of the face names its manual entry and F1 grows it, and the soft keys, the
+    seed line, the preset's name and the pills offer the entry on a right-click (pressing nothing), but *a/b* and
+    *undo* keep copy and redo there (src/ui/DESIGN.md, *Soft keys*), so F1 is their only way to the card. Alternative:
+    their right-click a menu holding both, at the cost of a second click for copy and redo.

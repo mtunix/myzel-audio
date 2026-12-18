@@ -10,7 +10,7 @@
 #   tests                   GalenaTests; tests/support the gates, shared with tools/measure
 #   tools/measure           GalenaMeasure: every gate of PLAN.md, the listening kit
 #   tools/ui_snapshot       GalenaUiSnapshot: the editor's scenes, timings and self-test
-project(Galena VERSION 0.1.0 LANGUAGES C CXX)
+project(Galena VERSION 0.2.0 LANGUAGES C CXX)
 
 # Code Glna is frozen with the name after the registry screen (PLAN.md, Plugin metadata, Open 1).
 myzel_add_plugin(Galena

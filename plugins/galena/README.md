@@ -82,7 +82,7 @@ How it's built, building, testing and measuring. Setup for the whole repository:
 
 ### Status
 
-Version 0.1.0 ([release notes](docs/RELEASE_NOTES.md)). Verified on Linux: every test suite (96 cases),
+Version 0.2.0 ([release notes](docs/RELEASE_NOTES.md)). Verified on Linux: every test suite (159 cases),
 every gate of `GalenaMeasure` on its full grids, the editor's self-test, pluginval at strictness 10 on
 the VST3 and the LV2, clap-validator 0.4.1 on the CLAP (no failures; one warning, the release notes'
 *Known issues*), the Standalone starting and running under a virtual display, the release tarball and

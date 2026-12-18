@@ -5,7 +5,7 @@
 #   src/tap      Calcite Tap: processor, session state (name, link ID)
 #   src/switch   Calcite Switch: processor, parameters, session state
 #   src/ui       the editors: common/ (brand, header, theme), tap/, switch/
-project(Calcite VERSION 0.1.0 LANGUAGES C CXX)
+project(Calcite VERSION 0.2.0 LANGUAGES C CXX)
 
 # No Standalone: the pair only works in a host (PLAN.md, Agreed 10). Keyboard focus: Tap's name field and
 # Switch's typed Trim and arrow keys (src/ui/DESIGN.md). Codes ClTp and ClSw are frozen with the name (PLAN.md, Open 1).

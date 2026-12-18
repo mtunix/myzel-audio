@@ -76,7 +76,7 @@ How it's built, building and testing. Setup for the whole repository: [DEVELOPME
 
 ### Status
 
-Version 0.1.0 ([release notes](docs/RELEASE_NOTES.md)). Verified on Linux: every test suite (50 cases, one of them Tap and Switch on two threads),
+Version 0.2.0 ([release notes](docs/RELEASE_NOTES.md)). Verified on Linux: every test suite (62 cases, one of them Tap and Switch on two threads),
 the editors' self-test, pluginval at strictness 10 on the VST3 and the LV2 of both plugins,
 clap-validator 0.4.1 on both CLAPs (no fault in Calcite; the release notes' *Known issues*), the
 release tarball and its `install.sh`, and REAPER 7.85 (aligned bit for bit through anticipative

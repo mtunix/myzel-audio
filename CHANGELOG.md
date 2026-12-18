@@ -6,6 +6,21 @@ own notes in full: [Cerulean](plugins/cerulean/docs/RELEASE_NOTES.md),
 [Halite](plugins/halite/docs/RELEASE_NOTES.md), [Calcite](plugins/calcite/docs/RELEASE_NOTES.md),
 [Galena](plugins/galena/docs/RELEASE_NOTES.md).
 
+## 0.4.0
+
+Cerulean 0.4.0, Mulberry 0.4.0, Umber 0.3.0, Halite 0.3.0, Calcite 0.2.0, Galena 0.2.0.
+
+- **Every plugin: the manual in the plugin.** Press **F1** over a control, or right-click it › *<Name>
+  in the manual*, and its tooltip or help grows into the control's part of the manual, beside it;
+  **Full manual ↗** opens the whole manual at the version you have installed.
+- **Calcite:** Switch holds up to 16 references in slots, one panel each, with a Trim per slot and a
+  **Reference** parameter to pick one; **Match** starts off; Listen steps with the **arrow keys**,
+  and Space is your host's again.
+- **Galena and Calcite** take the tools lane's shared amber, as in Halite.
+
+Sessions and presets from 0.3.0 load as they were saved. In Calcite, an automation lane on Trim needs
+moving to Trim 1.
+
 ## 0.3.0
 
 Cerulean 0.3.0, Mulberry 0.3.0, Umber 0.2.1, Halite 0.2.1, Calcite 0.1.0, Galena 0.1.0.

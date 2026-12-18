@@ -1,5 +1,14 @@
 # Umber release notes
 
+## 0.3.0
+
+- **The manual in the plugin.** A tooltip's last line names the control's section of the manual.
+  Press **F1** over a control, or right-click it › *<Name> in the manual*, and the tooltip grows into
+  that section beside the control; **Full manual ↗**, or F1 again, opens the manual in your browser
+  at the version you have installed. On macOS, and in hosts that keep F1 for themselves, use the
+  right-click entry.
+- Presets and sessions load as before.
+
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
 > not user documentation (that is each plugin's README and manual). The plan they cite is the
 > plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.

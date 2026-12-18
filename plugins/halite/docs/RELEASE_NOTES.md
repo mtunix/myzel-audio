@@ -1,5 +1,13 @@
 # Halite release notes
 
+## 0.3.0
+
+- **The manual in the plugin.** A control's help ends in **Manual ›**: click it, press **F1** over the
+  control, or right-click it › *<Name> in the manual*, and the help grows into a card with that
+  control's part of the manual. **Full manual ↗**, or F1 again, opens it in your browser at the
+  version you have installed.
+- Presets and sessions load as before.
+
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
 > not user documentation (that is each plugin's README and manual). The plan they cite is the
 > plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.

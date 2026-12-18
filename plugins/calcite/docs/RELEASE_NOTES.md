@@ -1,5 +1,24 @@
 # Calcite release notes
 
+## 0.2.0
+
+- **Reference slots:** Switch holds up to 16 references, one panel each (REF 1, REF 2, …). A new Tap
+  takes the next empty slot by itself; the **⌄** on a panel chooses which Tap it plays. Past three,
+  the window grows by a panel. Click between any two for the 20 ms crossfade. Each slot has its own
+  **Trim**, and the new **Reference** parameter picks the slot Listen plays.
+- **Match starts off:** a new Switch plays the reference at its own level until you switch Match on.
+  The loudness difference shows either way.
+- **Listen is on the arrow keys:** **→** steps from Mix to REF 1, REF 2 and on, **←** back, while
+  Switch's window has keyboard focus. Space is your host's again (play and stop); to switch from
+  anywhere, map the Listen parameter to a key.
+- **The manual in the plugin.** A control's help ends in **Manual ›**: click it, press **F1** over the
+  control, or right-click it › *<Name> in the manual*, and the help grows into a card with that
+  control's part of the manual. **Full manual ↗**, or F1 again, opens it in your browser at the
+  version you have installed.
+- **The tools lane's amber** in place of Calcite's paler one, as in Halite and Galena.
+- **A 0.1.0 session** opens with its reference and Trim in slot 1, and Match as it was saved. An
+  automation lane on Trim needs moving to Trim 1.
+
 > Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
 > not user documentation (that is each plugin's README and manual). The plan they cite is the
 > plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.

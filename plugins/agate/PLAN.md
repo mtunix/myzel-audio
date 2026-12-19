@@ -583,8 +583,10 @@ At 48 kHz, one core, gated in cycles on the reference machine (i9-12900K) and re
   **M2** (#5, sound-identical, the voice battery bit-exact after each step; `src/dsp/engine/NOTES.md`,
   *Measured in M2*): 106.8 → 97.9 at r 0.5, 111.2 → 99.0 at r 1.02, 196.9 → 185.2 at r 2, 281.7 →
   268.2 at r 4, 64 voices 6.94 → 6.30 %, the engine with no voice 41.3 → 25.6. Every M2 figure was
-  taken at a load average of 3.5–6.7 and is void, so the budget is neither met nor failed yet: r
-  1.02 reads about 1 % over.
+  taken at a load average of 3.5–6.7 and is void. **The first valid run** (2026-12-19, load 1.84,
+  the M3 code): **fails by 0.6–1.7 %**: 98.5 cycles at r 0.5 and 99.6 at r 1.02 against 97.9, 64
+  voices 6.41 % against 6.4 %; r 2 185.5 and r 4 270.5 pass; 64 voices from disk 0 underruns, the
+  loader 13.0 % of a core, worst time to empty 0.247 s.
 - **The load rule:** every cycle figure is taken with the measuring thread pinned to a P-core of the
   reference and the 1-minute load average at or below 2; above, the run is void (Settled 23).
 - **A Flex voice:** ≤ 1 % at r = 1 and Speed 0.5–1, ≤ 1.2 % at Speed 2, scaling with r (≤ 4 % at
@@ -669,7 +671,8 @@ has a *Gates* table); this list is the summary.
 12. **Perf:** cost per voice per tier at ratios 0.5, 1.02 (the 2× path), 2, 4 in cycles on the
     reference machine, through the engine, the copy path at r = 1 reported (*Performance budget*,
     its load rule); 64 voices at once; 64 streaming voices from disk with the loader's CPU and the
-    worst time to empty. M2: every figure void (load average above 2); open (#5).
+    worst time to empty. M2: every figure void (load average above 2). M3, the first valid run (load
+    1.84): r 0.5 98.5 and r 1.02 99.6 cycles against 97.9, 64 voices 6.41 % against 6.4 %: open (#5).
 13. **Browser** (`src/formats/NOTES.md`, *Browser back end*): a folder of 10,000 files lists with no
     gap over 20 ms between the editor's frames and no audio-thread allocation; a preview starts
     within 50 ms of the click from an SSD (first non-zero output sample, page cache dropped); the

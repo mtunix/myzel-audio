@@ -920,7 +920,9 @@ which use the same fades. The rest are reported in the same table.
   processor test checks a layout change mid-note).
 - Volume and CC 7, 11 apply to every bus after the voices, through the bus gain smoother; at their
   neutral values the multiply is skipped. Pan and CC 10 enter each voice's pan (*Gains and pan*).
-- The preview voice (`PLAN.md`, *Browser*, M3) is outside the pool and always plays through Main.
+- The preview voice (`PLAN.md`, *Browser*, M3) is outside the pool and always plays through Main:
+  `Preview.{h,cpp}` beside the engine, mixed by the processor after the engine's block, at the
+  browser's preview level, never on an auxiliary bus (`../../formats/NOTES.md`, *Browser back end*).
 
 ## Performance
 
@@ -1129,6 +1131,12 @@ throughout, each with the alternative not taken.
   hashed only the names) resets their counters; zone counters move to their group's new index by
   handle, without allocating (a spare table swapped in). A key-switch range edit resets the latched
   switch to the new default; other edits keep both.
+- **The CCs a load starts from** *(M3)*. A snapshot carries a load counter
+  (`EngineSnapshot::loadEpoch`, one more for every session or file load, never for an edit) and the
+  import's starting CC values (`initialCcs`, SFZ `set_ccN`). A swap to a new load counter applies
+  them as controller events at the swap, on the channel the MPE layout leaves for global
+  controllers (16 when channel 1 is an MPE member channel, else 1); numbers from 120 up (channel
+  mode messages) are skipped. An edit keeps the player's CCs. Tested in `AgateTests "[import][sfz]"`.
 - **The latch across loads.** The publisher stamps each snapshot with a key-switch epoch
   (`EngineSnapshot::keySwitchEpoch`); the instrument host starts a new one for every load (session,
   file) and every edit of the key-switch keys. A swap to a new epoch latches the snapshot's

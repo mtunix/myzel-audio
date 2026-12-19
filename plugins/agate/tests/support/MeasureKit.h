@@ -16,6 +16,7 @@ using myzel::testing::gates::runJobs;
 using myzel::testing::gates::format;
 using myzel::testing::gates::gated;
 using myzel::testing::gates::reported;
+using myzel::testing::gates::notGated;
 using myzel::testing::gates::percentile;
 using myzel::testing::gates::loadAverage;
 

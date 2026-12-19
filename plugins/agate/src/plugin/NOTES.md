@@ -202,6 +202,8 @@ AgateState  stateVersion=1
   Instrument                the instrument document; no properties for a new session
     document=…              the .agate JSON text (M1)
     documentPath=…          the .agate it was last loaded from or saved to (M1)
+  UI                        presets and A/B (M3, (i)): presetName, presetIsUser, presetFile, abActive,
+                            PresetBaseline, SlotA and SlotB (each with its Instrument); once the presets are made
 ```
 
 - **Frozen:** the root tag `AgateState`, the child type `Instrument`, `stateVersion` 1 (tested).
@@ -434,9 +436,87 @@ presets and sessions unchanged):
 8. **Mix lock:** Agate has no mix (`lockableIds` empty; `canLockMix()` false).
 9. Agate's own UI-state key for the current instrument file's path, beside `presetName`.
 
-The work belongs to M3 (formats and state), with the kit move (`PLAN.md`, *Shared infrastructure*)
-or before it; it touches `common/`, so it reads every plugin's docs and runs every plugin's
-self-test.
+**As built (M3, 2026-12-19)**, the kit side in `common/DESIGN.md`, *Presets, A/B, session*; Agate's
+in `Presets.{h,cpp}` beside this file. Where it differs from the points above, the reason follows.
+
+1. `PresetFormat::document` is a `PresetDocument`: `childType` `Instrument`, `fileExtension`
+   `.agate`, `userFolderName`, `factoryFolder`, and three functions: `readHeader (File)`, `read (File,
+   snapshot&) → Result` on the kit's reader thread, `write (File) → Result`. **Deviation:** `write`
+   takes no snapshot; it is Agate's own `saveInstrumentFile`, which writes the instrument as played
+   (the latched key switch, an edit still being located: Settled 35), newer than any snapshot the
+   state tree holds. The kit never writes a sound that is not the live one (rename moves the file).
+2. `presets::readPreset` reads the file (≤ 64 MiB) and parses it once for its `globals`, which become
+   the snapshot's parameters (21: Quality stays the machine's choice); the `Instrument` child holds the
+   file's text **verbatim** with the file as `documentPath`, so the instrument host's read reports what
+   the file holds (clamps, unknown keys), as for a session. The kit swaps the child through one
+   undoable action; `presetDocumentChanging` and `presetDocumentChanged` call the processor's
+   `beginInstrumentChildChange` and `instrumentChildChanged`, which hand the child to
+   `InstrumentHost::loadSessionDocument`: parsed and located on the host's worker, the parameters
+   keeping the preset's values, the processor's document revision updated as `setStateInformation`
+   does. Nothing in a load touches disk on the message thread. **Deviation (Settled 34):** a preset
+   is a document load, so the history is cleared once it applies (`InstrumentBuilder::instrumentLoaded`):
+   the swap is undoable only while the load is pending. `presetApplied` is not used: undo and redo
+   must rebuild too, and it runs only after a load. Since the M3 review an undo or a redo over a
+   rebuild in flight refuses whole (Settled 50): `PresetHost::presetDocumentBusy()` is
+   `InstrumentHost::isLoading()`, the swap's `undo` and repeated `perform` refuse while it is true,
+   and a `DocumentGate` action opens every load's transaction so a redo refuses before any
+   parameter moves (an undo meets the swap first, as the last action); JUCE then clears the history,
+   as Settled 34 asks. Before, an undo during the load swapped the child back while the host's
+   worker was still building the loaded document, which then applied over the undone one.
+   Tested in `AgateTests_presetkit` (a stand-in host, both directions).
+3. `documentRevision()` is the XXH64 of the child's text, computed again only after a
+   `ValueTree::Listener` on the state saw the child change (any thread: an atomic flag). A content
+   hash rather than an edit counter, so the baseline in the session's UI state (`PresetBaseline`)
+   still matches after a reload, and an edit undone to the same text reads as unmodified **when
+   the text is what this version writes** (an `.agate` saved by this Agate, Settled 62): a file
+   written by another version or by hand is read verbatim, and the first save or edit rewrites it
+   in this version's form, so undoing that edit gives other bytes and the instrument reads as
+   modified until saved. Known cases: a key switch latched since the load is written into the
+   saved state's copy of the document (*State*), so after a reload such an instrument reads as
+   modified; a fresh instance, or a sound applied without a baseline (A/B recall of a slot never
+   saved, `setInstrumentData`), reads as modified, since there is no baseline to match. The hash is
+   computed on the message thread when the flag is set (about 1 ms per MB of document text,
+   **not measured** separately; a 20,000-zone document is 1.3 MB).
+4. **Factory folder:** `presets::factoryDirectory()`, `<app data>/Myzel Audio/Agate/Factory` unless
+   `setFactoryDirectoryOverride` points elsewhere (tests; the content pack's install place, M5), read
+   when the presets are made. Factory files cannot be saved over (Save as).
+5. `presets::readHeader` reads 4 KiB, then 64 KiB if `meta` has not ended, and pulls `category`,
+   `author` and `description`'s first line through the formats' JSON reader; the name is the file's.
+   A head that is not `"format": "agate"` is not listed; a meta past 64 KiB lists without one.
+   Measured (2026-12-19, `AgateTests "[presets]"`): a 1.3 MB instrument of 20,000 zones lists from its
+   first 4,096 bytes; 1,000 instruments of 159 kB list in 22 ms from the page cache and in 612 and
+   690 ms out of it (`posix_fadvise DONTNEED`, two runs, load average about 4.7), on the message thread
+   when the presets are made. The header read never allocated more than 4 × its input over 20,433
+   truncated, bit-flipped and randomly damaged heads (`[presets][fuzz]`).
+6. *Save* is `saveCurrent()` over `presetFile`, *Save as* `saveAs (File)` anywhere (the extension
+   added), `saveUserPreset (name)` into the user folder. **Decision:** the user folder is
+   `<app data>/Myzel Audio/Agate/Instruments`, not `Presets`: the files are instruments, which the UI
+   names so, and no `.xml` parameter preset will ever share the folder. Rejected: `Presets`, the
+   siblings' name.
+7. A/B as specified; measured: a session with two instruments in A/B holds their three documents
+   and nothing else (35.6 kB against 40.4 kB of the documents as escaped XML plus 8 kB; each sample
+   alone is 72 kB).
+8. As specified: `lockableIds` empty.
+9. **Deviation:** the current file is the kit's UI-state key `presetFile`, not Agate's own: the kit's
+   Save and its current-entry lookup (names repeat across folders) need it. The session's `UI` child
+   (`presets::uiState`) appears the first time the presets are made.
+
+`AgateProcessor::getPresets()` makes them on first use (the editor, M4), so an instance a host only
+plays never scans a folder. The processor's own `loadInstrumentFile` stays as before (globals as
+gestures, the child rewritten); the M4 editor opens files through `Presets::manager().loadFile` so
+the preset field, the baseline and A/B follow. *(M3 integration)* The codec reads **every instrument
+format** through `formats::importInstrument`: an import's child is the converted document with the
+source file as its path, and its write refuses a file that is not `.agate`, so Save never
+overwrites an `.sfz` or a bank (*Save as* gives it a file). One instrument of several (a bank's
+preset, a library's, a pack's) cannot be named by a `File`, so `AgateProcessor::openInstrument
+(file, item, name)` loads it through the host and names it with `setCurrent (name)`: no file, so
+Save refuses until *Save as*. Known limit: a kit read still in flight when such a load starts can
+apply after it (the newest request wins inside each path, not across them); M4's single open
+command goes through one path. Rejected: an item encoded in a pseudo-path (`bank.sf2#12`) that the
+kit's `loadFile` would pass on (every `File` call on it would then lie). Agate has no `ParameterUndoRecorder` until M4 wires
+one history for every edit (`OPERATIONS.md`), so a preset's parameter changes are not undo steps yet.
+Tests: `AgateTests "[presets]"` (this side, through the processor), `AgateTests_presetkit` (the kit:
+the golden text and the document kind on a stand-in codec).
 
 ## Answers to `PLAN.md` *Open* 5 and *Open* 6
 
@@ -575,6 +655,9 @@ formula above (rejected: the longest one-shot, which is unbounded for long files
   the newest posted edit while its new samples are still being located, else the applied instrument.
   Before, it returned the applied one, so an operation committed right after a drop built on the
   instrument without the drop and would have undone it (found by the M2 demo).
+- *(M3 integration)* **Loads of every format, relink, the browser's calls**: `OPERATIONS.md`, *Loads,
+  relink and the browser*. A drop of one instrument file opens it; `relink` and `acceptRelinkOffer`
+  are builder operations; the builder's analysis has the browser's disk cache behind it.
 - *(Integration)* **Flex in the plugin:** `makeEngineParts()` builds the Flex factory, so Bungee is in
   every format's binary (its MPL-2.0 text and NOTICE paragraph since M1).
 

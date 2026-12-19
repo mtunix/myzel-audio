@@ -190,6 +190,7 @@ zone that uses a file at once.
 | `xfadeSource` | what the zones' `xfade.velocity` widths measure: `{ "id": "velocity" }` (the default), `{ "id": "cc", "cc": 1 }` or `{ "id": "macro", "index": 1 }` (the engine's *Crossfades*) |
 | `rules` | the selection rules, combinable (all must hold), each absent when unused: `keySwitch: { "lo", "hi", "mode" }` (`mode` ∈ `last` (latching, SFZ `sw_last`), `down` (held), `up` (not held), `previous` (the previous note)); `cc: [{ "cc", "lo", "hi" }]` (up to 4); `articulation: { "lo", "hi" }` (the ID's source is the instrument's `articulationCc` or the processor's per-note articulation); `channel: { "lo", "hi" }` (1–16); `bend: { "lo", "hi" }` (−1 … +1, normalised; importers divide SFZ's −8192 … 8191 by 8192); `tempo: { "lo", "hi" }` (BPM); `trigger` ∈ `attack release first legato`; `releaseIgnoresSustain` (SFZ `release_key`); `releaseDecay` (dB per second the note was held); `releaseVelocity` ∈ `noteOn release` (which velocity a release-triggered voice uses); `roundRobin: { "chain", "position", "length", "mode" }` (below) |
 | `voiceLimit` | 0 = none |
+| `extensions` | an object of importers' additive data (`{"multisample": {…}}`), kept verbatim; zones carry the same key |
 | `notePolyphony`, `noteSelfMask` | 0 = none; per key, with SFZ's velocity self-mask (default on) |
 | `choke` | `{ "class": 0, "chokedBy": [], "fade": 0.006 }`: a new voice of class *c* (1–32) stops every sounding voice whose group's `chokedBy` contains *c*; `fade` in s (0.002–0.5) or `"release"`. A symmetric choke is `class: 4, chokedBy: [4]` |
 | `zones` | the zones |
@@ -332,12 +333,11 @@ the sound.
 
 ### Presets
 
-The `.agate` document is Agate's preset. `common/plugin/PresetManager` stores parameter snapshots
-as XML (`PresetFormat`, **source**); Agate's preset field and browser load `.agate` files instead,
-and the shared manager needs a document-backed kind (`PLAN.md`, *Shared infrastructure*: checked
-here, a new kind is needed; the design of that kind belongs to the M3/M4 work on `common/`).
-A/B compares two documents; undo covers document edits with the same transaction rules as
-parameters. A CLAP host's preset discovery could list `.agate` files later through
+The `.agate` document is Agate's preset, through the shared manager's document kind (built in M3:
+`../plugin/NOTES.md`, *(i)*, and `common/DESIGN.md`, *Presets, A/B, session*): the list reads each
+file's head for `meta.category` and the info line, a load reads the file off the message thread and
+puts its text verbatim in the session's `Instrument` child, and A/B compares two documents. A preset
+load is a document load (Settled 34). A CLAP host's preset discovery could list `.agate` files later through
 clap-juce-extensions' `supportsPresetLoad` (**source**: the hook exists; not planned for v1).
 
 ## Fingerprint
@@ -403,6 +403,62 @@ separators (**Agate's design**):
   declared size (Bitwig and Decent Sampler zips go through the same reader).
 - **Export as pack** collects the instrument's samples as they are (FLAC stays FLAC), rewrites
   `path` to the pack-relative one and keeps the fingerprints.
+
+**As built (M3)** (`Pack.h`, `PackZip.h`):
+
+- **The zip layer** (`zip::`, `PackZip.h`) is Agate's own reader and writer for every zip it touches:
+  packs, `.multisample`, session containers, and the Decent Sampler importer's `.dslibrary`. The
+  reader finds the end record within the last 22 + 65,535 bytes and refuses Zip64 markers, more
+  than one disk, a central directory outside the file, an entry count the directory cannot hold, a
+  local header that is missing or names another entry, a stored entry whose two sizes differ, and
+  data that runs into the directory. A name holding a NUL, `..`, a leading `/` or `\`, a drive
+  letter or a backslash refuses the **whole archive**, as does a duplicate name (provisional;
+  rejected: skipping the entry and loading the rest, since such a name means the archive was made
+  to escape and nothing in it is trusted). Since the M3 review a name is also refused for what
+  Windows cannot hold: a control character (below 0x20, or 0x7F), a component ending in `.` or a
+  space, or a device name (`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM0`–`9`, `LPT0`–`9`,
+  by the stem before the first `.`, any case); duplicates are compared case-folded, since
+  `Felt.wav` and `felt.wav` are one file on Windows and macOS (Settled 54). The writers name what
+  they write through `zip::safeComponent`, which replaces the same characters, so a pack, an
+  unpack or a `.multisample` written on Linux opens everywhere. Entries copied out (`copyEntry`,
+  extraction) are read with their CRC-32 checked; a stored entry **read in place** is not
+  (the frame reader reads it in pieces, out of order), so a damaged stored sample plays damaged
+  rather than refusing (Settled 55; rejected: a CRC pass over every stored entry at load, a
+  second read of the whole pack). A deflated entry's declared size is never trusted for an
+  allocation (the buffer grows as data inflates, up to the declared size at most, and the copy
+  block is 64 KiB), and an entry that claims more than **100 times its compressed size plus
+  64 KiB** is refused before inflating (`maxInflateRatio`, `inflateAllowance`; Settled 52): a 4 GB
+  entry of zeros fits in 4 MB deflated, and would fill the cache. Audio and XML compress 1.1–10:1;
+  a long silent WAV deflated past 100:1 is refused (accepted: such an entry is stored by every
+  tool that writes these formats).
+- **The extracted cache** (`<user cache>/…/extracted/`) is trimmed after each extraction to
+  **2 GiB** (`maxExtractedBytes`), least recently opened archive first, never the archive being
+  opened (an open touches its folder) (Settled 53; rejected: no bound, which grew with every
+  re-zipped library ever previewed; a size per archive, which a library of many small zips
+  evades).
+- **Limits:** refused at 65,535 entries or more and above 4 GiB − 2 bytes (`maxEntries` 65,534,
+  `maxArchiveBytes` 0xFFFFFFFE), because 0xFFFF and 0xFFFFFFFF are the Zip64 markers (provisional;
+  rejected: allowing exactly 65,535 entries or 4 GiB − 1, which readers take for Zip64). Both are
+  checked before a byte is written (tested with a sparse 4 GiB file and 65,535 entries); a file
+  is read twice (CRC, then copy) and the write fails if it changed in between.
+- **Writer:** stored, the UTF-8 flag, a fixed date (1980-01-01, so the same files pack to the same
+  bytes), 1 MiB blocks, through a temporary file renamed into place.
+- **Read in place:** the stream area's `FrameReader` opens a zip-container sample through
+  `zip::openArchiveEntry`: a stored entry streams from the archive; a deflated one is extracted
+  once, on the loader thread, to `<user cache>/Myzel Audio/Agate/extracted/<archive xxh64>/`. The
+  user cache is `$XDG_CACHE_HOME` or `~/.cache` on Linux, `~/Library/Caches` on macOS,
+  `%LOCALAPPDATA%` on Windows. Directories are cached per process by path, size and modification time.
+- **`pack::write`** takes each sample once across the instruments (by file, or by archive and
+  entry), copies an entry of another archive out as a file of its own (its fingerprint then that
+  file's), keeps an SF2 whole with its container, names each document after `meta.name` (`/ \ : * ?
+  " < > |` replaced by `_`), and writes `manifest.json`, the documents, `Samples/`, `Licences/` in
+  that order. A sample not found is left out with its reference kept, and reported.
+- **`pack::readInstrument`** turns each pack-relative path into a zip-container sample whose
+  fingerprint is the pack's; an SF2 inside a pack is extracted to the cache and read from there.
+  `pack::unpack` writes every entry into a folder, where the documents resolve by relative path and
+  every file's fingerprint equals the one the pack stored (tested; repacked, every sample entry's
+  CRC is the same). `pack::readContents` refuses a manifest that is not `agatepack` JSON or lists no
+  document present; a newer `version` is read and noted (`newerVersion`).
 
 ## Host session state
 
@@ -470,6 +526,50 @@ siblings' shared session code stay as they are):
   never parses or waits. A state that fails to parse leaves the current instrument as it is and
   shows the error; a state from Agate's own future version follows *Compatibility*.
 
+**As built (M3)** (`SessionDocument.h`, the processor's `getStateInformation` and
+`setStateInformation`):
+
+- **Saving:** the plain blob is written as before; when the document says `embedSamplesInSession`
+  it becomes `session.xml` of the container. `session::Embedder` holds each sample's bytes and CRC
+  by entry name between saves (read again when the file's size or modification time changes, and
+  checked against the fingerprint), so a second save copies only. The locations are the host's when
+  they are the document's samples, else `locateSamples` runs in the call. A sample the document
+  holds without a fingerprint gets the found file's in the copy saved (an embedded copy is found by
+  it). A container that cannot be written (over the zip limits) leaves the plain blob: the session
+  keeps its references, never a partial container.
+- **Entry names** `samples/<xxh64>-<file name>`; a sample already playing from the embedded cache
+  keeps its plain name, so load → save gives the same bytes (tested).
+- **Loading:** a blob starting `PK\x03\x04` goes to `session::readEmbedded`. A damaged directory,
+  `session.xml` or `manifest.json` (CRC, sizes, names, the `format`) refuses the whole state: the
+  instrument stays as it is and `AgateProcessor::lastStateReport()` says why. A damaged sample entry
+  (CRC, or the XXH64 of its bytes) is left out and reported `notRestored`; the rest loads and that
+  sample relinks like a missing one. The samples are written to the embedded cache in the call
+  (provisional; rejected: a worker, since the host's data is valid only during the call and a copy
+  would double the memory); a cache file with the right fingerprint is reused. The plain form is
+  refused when the length JUCE writes before the XML exceeds the bytes given: JUCE's XML reader
+  takes a text cut short at its closing tags for whole (**measured**: a blob cut 10 bytes before
+  its end loaded as a complete state before this check).
+- `AgateProcessor::embeddedSampleBytes()` gives the held total for the UI's 512 MiB warning (M4).
+- **The flag is found however the document is spaced** (the M3 review): `wantsEmbedding` looks at
+  each `"embedSamplesInSession"` for optional whitespace, `:`, whitespace and `true`, and only then
+  parses the document to confirm; a compact `"embedSamplesInSession":true` (another writer, a
+  minifier) was read as off and the session saved without its samples. The scan keeps the save of
+  a document without the flag free of a parse.
+- **What a save leaves out is reported** (Settled 56): `embeddedSamplesOf` adds a `notEmbedded`
+  item (an error) per sample missing or changed at its path, and `AgateProcessor::lastSaveReport()`
+  holds the last `getStateInformation`'s items for the M4 warning; the save itself still goes ahead
+  with the samples it has (the host is saving a project; refusing would lose the whole state).
+  Rejected: failing the save, or a silent omission (the review's case: a session that seemed
+  self-contained, opened on another machine with a sample silent).
+- **A/B slots are not embedded** (Settled 57): the slot not shown is held as its document text in
+  the `UI` child, and its samples are whatever the current instrument's embedding covers; a slot
+  with samples of its own relinks like any document. The M4 A/B control says so in its tooltip.
+  Rejected: embedding both slots' samples (doubles a save for a comparison aid).
+- **Measured** (`AgateTests "[gate11]"`, 2026-12-19): three 48 kHz stereo WAVs of 1,500,312 bytes
+  give a 1,515,954-byte container (+1.04 %, almost all of it the 14.6 kB `session.xml`; the bound
+  is 1 % + 4 kB = 1,519,411); without embedding the blob is 14,607 bytes for an 8,025-byte document
+  (bound 16,217).
+
 ## Relink
 
 When a sample does not resolve, the instrument still loads: the zones that use it are silent and
@@ -506,6 +606,36 @@ found samples' `path` becomes relative to the new document folder (kept as it wa
 path exists, across Windows drives) with `absolutePath` and the fingerprint refreshed. Steps 1c–5
 are M3's.
 
+**As built (M3)** (`Relink.h`, `SampleFiles.h`):
+
+- `locateSamples (instrument, documentFile)` runs 1a–1d and then the embedded cache (the exact
+  `<xxh64>-<name>`, then any `<xxh64>-*` with a matching fingerprint) over `relink::userPlaces()`;
+  an overload takes the places explicitly. Remaps apply to `absolutePath`, relink folders to a
+  relative `path`.
+- **Memory:** `<user app data>/Myzel Audio/Agate/Relink.json` (`{"format": "agate-relink",
+  "version": 1, "remaps", "folders"}`), newest first, 64 of each (provisional: M4's `UserSettings`
+  may take it over).
+- **Step 4:** the trailing folders both paths share are dropped from both, which gives the
+  shortest remap: `/old/lib/Strings/a.wav` found at `/media/disk/lib/Strings/a.wav` teaches `/old/`
+  → `/media/disk/` (provisional; rejected: the example above, which keeps `lib/Strings/` and so fixes
+  only that one folder). A file found in its own folder teaches nothing. A remap's prefix matches
+  case-insensitively on Windows and macOS, as their file systems do (`relink::pathStartsWith`; the
+  M3 review: `C:\Users\Me\Lib\` did not match a remembered `c:\users\me\lib\`), and exactly on Linux.
+- **`relink::search`** (steps 2 to 5): the learnt and remembered remaps first, then one listing of
+  the chosen folders; per sample, same name (case-insensitive) and size → XXH64, then same size
+  under any name → XXH64 (`renamed`, info); a same-name file with another size or hash becomes an
+  `Offer` (`changedFile`), never taken; `acceptChanged` takes it on the user's word. `relink::Job`
+  runs a search on its own thread, cancellable; `done` runs on that thread and the caller posts it.
+- **Gate 11 relocation as built** (`AgateTests_formats "[gate11]"`, 24 samples in nested folders,
+  Linux only): (a) 24/24 by relative path; (b) 24/24 by fingerprint, one remap learnt, and after
+  `remember` the next load resolves without a search; (c) 24/24 renamed, by size and hash;
+  (d) the replaced file marked *changed*, offered, not used; (e) the zones marked, the reference
+  unchanged after a re-save elsewhere. The session stores `documentPath` absolute, so a moved
+  *session* folder resolves by (b); (a) holds for a moved `.agate` with its samples, tested at the
+  document level, which is what the session carries.
+- **Measured:** listing 10,000 empty files in 200 folders took 0.018 to 0.024 s (load average 5.2 to
+  8.0, under `/tmp` on the SSD), against ≤ 2 s.
+
 ## Import
 
 Every importer runs on a background thread, never touches the audio thread, and returns an Agate
@@ -516,6 +646,42 @@ zone (SF2) or an element path (XML). Items are grouped by `what` with a count, s
 file with one unsupported opcode yields one line. Nothing unknown is dropped without a line
 (`PLAN.md`). The report shows in the status line (a count) and a panel; `meta.importedFrom`
 records the source and its fingerprint.
+
+### The entry point (M3 integration)
+
+`Import.{h,cpp}` is the one way in, used by the processor's load (`InstrumentHost::loadFile`), the
+presets kit (`../plugin/Presets.cpp`), the browser's Load and preview, and a drop of one instrument
+file (`../plugin/OPERATIONS.md`, *Loads, relink and the browser*):
+
+- `sniffInstrumentFormat (file)` tells the format by **content first, the name second** (**Agate's
+  design**): a folder holding `multisample.xml` is a `.multisample`; of the first 4 KiB, `RIFF…sfbk`
+  is a SoundFont (any other RIFF is audio), a zip is told by its directory (`manifest.json` a pack,
+  `multisample.xml` a `.multisample`, any `.dspreset` a library), `FORM`, `fLaC` and `OggS` are
+  audio, and a text by its first markers (`{` with `agate`, `<DecentSampler`, `<multisample`, an SFZ
+  header). A text no marker tells keeps its name's format, and the importer reports what it holds.
+  So a SoundFont named `.sfz` opens as a SoundFont, and a WAV named `.sf2` is no instrument.
+  Rejected: the extension alone (a renamed or mislabelled file fails with a parse error that names
+  the wrong format).
+- `listInstruments (file)`: the instruments of a file of several, each with the `item` the importer
+  takes: an SF2 or SF3 preset's phdr record index, in `readSoundFontBank`'s order (bank, program,
+  stable); a library's `.dspreset` entry, natural order; a pack's document entry. A file of one
+  instrument lists one with an empty item. The browser's bounded header walk
+  (`BrowserInfo`, *Browser back end*) gives the same items in the same order; a test holds the two
+  together (`AgateTests "[import][browser]"`).
+- `importInstrument (file, item)`: the importer for the sniffed format; an empty item takes a file's
+  first instrument. `item` for a SoundFont is digits only (at most six), anything else is refused.
+- **SoundFont samples are read where they sit in the bank** by the stream's `FileReaderSource`
+  itself (`SampleContainer::sf2`), so the store, the host, the preview and the gate rigs all read
+  them with no wrapper of their own. Rejected: wrapping each reader site with
+  `makeSoundFontReaderSource` (kept for tests that read one sample alone).
+- **An import is never overwritten**: its session document is the converted Agate document with the
+  source file as its path (relative sample paths resolve against it), and the presets' Save refuses
+  to write over it; *Save as* gives it a `.agate`.
+- **SFZ `set_ccN`** becomes the CC a load starts from: the host keeps the import's values
+  (`sfzInitialCcValues`, × 127, rounded) in the snapshot with a load counter, and the engine applies
+  them as controller events when the counter changes, on the channel the MPE layout leaves for
+  global controllers. An edit never sends them again (the player's CC stays). Rejected: the processor
+  injecting CC events into the next block (late by a block and not deterministic offline).
 
 **Partitioning (Agate's design):** Agate keeps envelopes, filters and LFOs per instrument with
 offsets per group, and choke classes and rules per group. When regions or zones of one source
@@ -599,83 +765,260 @@ EGs (`lfoN_*`, `egN_*`) in none. The mapping below covers every opcode the surve
 | `hint_*`, `sample_quality`, `load_*`, `image`, `md5`, `global_label`, … (instrument and engine hints) | ignored, `info` | |
 | everything else (v2 `lfoN_*`, `egN_*`, `varNN_*`, `noise_*`, `waveguide`, wavetable opcodes, `effectN`, `*_random` other than mapped) | `unsupported`, listed | |
 
+**As built (M3)** (`SfzParser.{h,cpp}`, `SfzImport.{h,cpp}`, `SfzSpecOpcodes.inc`; tests
+`tests/formats/Sfz*Tests.cpp`). Entry points: `importSfz (file, options)` and `importSfzText (text,
+file, options)`, both returning `DocumentRead`; `sfzInitialCcValues (instrument)` gives the
+processor the `set_ccN` values of CCs that stayed CCs. **Agate's design** throughout, each with the
+alternative not taken:
+
+- **Two layers.** `sfz::parse` turns text into definitions (name, value, file, line), scopes
+  and regions (each region the list of definitions in force after inheritance), curves and text
+  items; the mapper reads only that. Rejected: mapping while lexing (inheritance and `#define`
+  order make one pass fragile).
+- **Classification from the spec.** `tools/formats/sfz_spec_opcodes.py` turns sfzformat's
+  `syntax.yml` (commit 60f8abbe) into `SfzSpecOpcodes.inc`: every opcode name, alias and
+  modulation form with digits normalised to `N`, and its canonical name. An opcode Agate maps is in
+  the importer's own table; one the spec knows and Agate does not is `unsupported`; `hint_*`,
+  `load_*`, `sample_quality`, `region_label`, `*_label` without a use and the like are `ignored`
+  (info); a name the spec does not know is `unknownKey`. So every opcode yields exactly one item
+  kind, counted by distinct definitions (`[report]` checks the feature file against its list).
+  Rejected: a hand list of unsupported opcodes (it would miss the long tail the survey found).
+- **Limits** (set ten times above the largest committed kit, Virtuosity's `02-full-kit`: 677
+  includes, 1.01 MB, 8,902 regions, 182,166 inherited definitions; Settled 51): include depth 32,
+  **16,384 includes** read, **16 MiB** of text with includes, a 64 KiB value after `$` expansion,
+  **all `$` expansion together at most 4 × the text read + 16 KiB**, **131,072 regions**, and
+  **2 Mi** inherited definitions over all regions (a long header above many short regions otherwise
+  grows as their product): beyond each, an `error` item and the rest is dropped. Each header level
+  indexes its opcodes by name, so a long group costs linear time. The M3 review found the earlier
+  caps (64 MiB, 10⁶ regions, 4 Mi, no include count, no expansion total) let one small file reach
+  gigabytes: a 9-level fan-out of 8 includes each reads 8⁹ files of a few bytes, and sixteen doubling
+  `#define`s used 2,000 times expand a 30 kB file to 128 MB. Both are tests now (`[sfz][fuzz]`):
+  the fan-out stops at the include cap with 176 × the text read allocated (bound 256 × + 64 KiB),
+  the defines at 131 kB expanded for 30 kB of text. Rejected: a byte budget alone (a fan-out of empty
+  files costs per include, not per byte).
+- **Pitch.** `tune` + `transpose` (+ `group_tune` …) at 100 % key tracking fold into the root
+  (whole semitones) and `fineTune` (the rest, within ±50 cents); at other tracking they become a
+  `constant → pitch` slot. Rejected: always a slot (it uses one of the 24 for most libraries).
+- **Levels.** `amp_keytrack` is about `amp_keycenter`, default 60; Agate's `keyLevel` is about the
+  root, so the zone level takes `track × (root − center)`. Rejected: ignoring the centre (wrong by
+  up to tens of dB at the ends of a range).
+- **Velocity.** Gain at velocity v is `1 − t·(1 − c(v))` with `t` = `amp_veltrack`/100 and `c` the
+  `amp_velcurve_N` points (0 at 0, 1 at 127 by default) or `(v/127)²`, written as breakpoints at
+  1–127, collinear points removed; the most common curve is the instrument's (`perInstrument` item
+  when regions differ). Rejected: a per-group curve by partitioning (the engine holds one curve).
+- **Per-instrument settings** (envelopes 1–3, filters, LFO rates, bend, the key-switch range): the
+  most common value over regions; envelope times and sustains, cutoffs and resonances that differ
+  become zone offsets; a region without a filter under a filtered instrument gets +120 semitones of
+  cutoff (`perInstrument` item). Filter types, LFO rates and bend that differ are reported.
+- **Choke.** SFZ group numbers that some `off_by` names become choke classes in order of first
+  `off_by` (at most 32; beyond, `dropped off_by`); a `group=N` nobody turns off needs no class. A
+  zone with no sample (`*silence`, `end=-1`) whose choke numbers got no class is left out (`dropped
+  silent zone`): the full Virtuosity kit names 78 `off_by` numbers.
+- **Groups.** Regions of one SFZ scope that differ in a group-level setting (rules, choke, voices,
+  crossfade curve and source, CC slots, `sw_label`) split into Agate groups, named label ›
+  `sw_label` › "Group N" with " · n", reported `split`. Slots every group shares are unscoped, the
+  rest scoped per group, at most 24.
+- **Macros.** The first eight CCs that only drive slots (not 1, 7, 10, 11, 64, 66, 67, nor a rule
+  or crossfade CC) become macros, CCs with a `label_ccN` first, named by the label or "CC N" and
+  set from `set_ccN`. The other CCs' `set_ccN` go to `extensions.sfz` as `{"setCc":{"N":value}}`.
+  Rejected: every CC a macro (eight is the engine's count).
+- **CC crossfades** set the group's crossfade source to that CC and use the velocity fields for its
+  range (the engine's convention); `xfin_*` with lo l, hi h become lo = l + 1 and a width h − l − 1.
+- **Samples** are read for their header only (`readSfzSampleHeader`: length, rate, channels, the
+  `smpl` unity note and first loop, loop end + 1), once per path; a missing file is a
+  `missingSample` error and the zone keeps its reference. The sample table holds the path as
+  written (with `default_path`, `\` → `/`) and the absolute path.
+- **IDs** come from a `juce::Random` seeded with the text's XXH64: the same file loads the same
+  instrument.
+- **Not mapped although listed above:** `polyphony=legato_*` (no such value seen; reported as an
+  unknown value); `offset_mode=percent` without a readable file is taken in frames (reported).
+- **Not verified:** the shapes of ARIA's built-in curves 4–6 (taken as x², sin and cos quarter
+  waves: **inference**); ARIA's `*_shape` law (mapped to the engine's curve as −shape/10,
+  `approximated`); how another player renders any of the exported files (no SFZ player here;
+  sfizz is not installed).
+
 ### SF2 and SF3
 
 Spec: *SoundFont Technical Specification 2.04* (**source**, sections as listed). SF3 is not part
 of it: FluidSynth reads it as a non-standard extension from MuseScore's sftools (**source**).
+Code: `SoundFont.h` (listing and import), `SoundFontReader.h` (the samples in place).
 
 **Structure:** `RIFF sfbk` with `LIST INFO` (`ifil` version, names, copyright `ICOP`), `LIST sdta`
-(`smpl` 16-bit little-endian mono data; `sm24` the low bytes for 24-bit, read when `ifil` ≥ 2.04),
-`LIST pdta` (`phdr`, `pbag`, `pmod`, `pgen`, `inst`, `ibag`, `imod`, `igen`, `shdr`; each list ends
-in a terminal record). Every chunk size is checked against its parent and record sizes (38, 4, 10,
-4, 22, 4, 10, 4, 46 bytes); a structurally bad file is refused, an unknown chunk is skipped
-(§10.2).
+(`smpl` 16-bit little-endian mono data; `sm24` the low bytes for 24-bit, read when `ifil` is 2.04 or
+a later 2.x), `LIST pdta` (`phdr`, `pbag`, `pmod`, `pgen`, `inst`, `ibag`, `imod`, `igen`, `shdr`;
+each list ends in a terminal record). The top `RIFF` size is taken as at most the file's length; a
+child chunk that runs past its parent, a `pdta` chunk whose size is not a multiple of its record
+size (38, 4, 10, 4, 22, 4, 10, 4, 46 bytes), a missing `pdta` chunk, or bag and generator indices
+that are not monotonic or point past their lists refuse the file ("damaged SoundFont: …"); an
+unknown chunk is skipped (§10.2) and listed (`unknownChunk`, `info`); `INFO` above 1 MiB is refused. `sdta` is never
+read at import: its headers give the sample data's offsets, and each sample is read by the player.
 
-**What one import makes (Agate's design):** one Agate instrument per **preset** (the browser lists
-an `.sf2`'s presets as `bank:program Name` entries inside the file). Each preset zone becomes an
-Agate group (named after its SF2 instrument), and each instrument zone that intersects the preset
-zone's key and velocity ranges becomes a zone (empty intersections are dropped). *Proposed
-changes* 7 rewords the plan's "presets as groups".
+**Listing (Gate 13):** `formats::readSoundFontBank (file)` reads the RIFF headers, `INFO` and `phdr`
+only: `{ version, name, engineer, copyright, comment, presets: [{ index, bank, program, name }] }`,
+sorted by bank then program, for the browser's `bank:program Name` entries.
+
+**What one import makes (Agate's design):** `formats::importSoundFont (file, presetIndex)` makes
+one Agate instrument of one **preset** (the browser lists an `.sf2`'s presets as entries inside the
+file). Each preset zone becomes an Agate group (named after its SF2 instrument), and each instrument
+zone that intersects the preset zone's key and velocity ranges becomes a zone (empty intersections
+are dropped, `emptyZone`). A preset zone's instrument zones with different exclusive classes or
+different modulation (*Modulators* below) partition into groups `<name> · 2` … (`partitioned`).
+Instrument-level values (envelopes, filter, LFOs) are the most common across the zones; the rest
+are zone offsets. `meta`: `INAM` → name (else the preset's), `IENG` → author, `ICMT` →
+description, `ICOP` → licence attribution, `importedFrom` `sf2` or `sf3` with the file's
+fingerprint. IDs are drawn from a generator seeded with the file's XXH64 and the preset index, so an
+import is deterministic apart from its date.
 
 **Generator values** (§9.4, §8.5): start from the defaults (§8.1.3), replace by the instrument's
 global zone, then by the local zone (absolute values); preset global then local zone replace each
 other at preset level, and the preset value is **added** to the instrument value for value
-generators; key and velocity ranges **intersect**; generators illegal at preset level (§8.5: the
-sample offsets, `keynum`, `velocity`, `sampleModes`, `exclusiveClass`, `overridingRootKey`) are
-ignored there.
+generators; the sum is clamped to the generator's range and reported (`outOfRange`; FluidR3 sums
+`scaleTuning` below 0 in 13 presets, `initialAttenuation` below 0 in 3, and `initialFilterFc` above 13500 cents in 9); key and velocity ranges
+**intersect**; generators illegal at preset level (§8.5: the sample offsets, `keynum`, `velocity`,
+`sampleModes`, `exclusiveClass`, `overridingRootKey`) are ignored there (`ignoredAtPresetLevel`).
+An instrument zone after the first without `sampleID` is ignored (`ignoredZone`, §7.9).
 
 **Units:** timecents *tc* → seconds 2^(tc/1200), −32768 → 0; absolute cents *c* → Hz
-8.176·2^(c/1200); centibels → dB ÷ 10; 0.1 % units ÷ 1000.
+8.176·2^(c/1200); 0.1 % units ÷ 1000. Centibels follow FluidSynth (*FluidSynth measurements*
+below), not the specification's ÷ 10.
 
 | Generator (number) | Agate |
 |---|---|
-| `keyRange` (43), `velRange` (44) | `key.lo/hi`, `velocity` (intersected) |
+| `keyRange` (43), `velRange` (44) | `key.lo/hi`, `velocity` (intersected; velocity 0 → 1) |
 | `overridingRootKey` (58), else `shdr.byOriginalPitch` | `key.root`; 255 and 128–254 mean 60 (§7.10) |
-| `coarseTune` (51), `fineTune` (52), `shdr.chPitchCorrection` | `fineTune` = 100·coarse + fine + correction |
-| `scaleTuning` (56) | `pitchTrack` = value/100 |
-| `startAddrsOffset` (0), `startAddrsCoarseOffset` (4), `endAddrsOffset` (1), `endAddrsCoarseOffset` (12), loop offsets (2, 3, 45, 50) | `start`, `end`, `loop.start/end` = header point + fine + 32768·coarse, relative to `dwStart`; `dwEnd` and `dwEndloop` already point one past (§7.10), so no `+1` |
+| `coarseTune` (51), `fineTune` (52), `shdr.chPitchCorrection` | cents = 100·coarse + fine + correction; whole steps of `100·pitchTrack` cents move the root so `fineTune` stays within ±100; a one-key zone with `scaleTuning` 0 carries its tuning in a tracked root (tracking makes no difference on one key); beyond what the root can carry (the root would leave 0–127) the cents clamp (`clamped`) |
+| `scaleTuning` (56) | `pitchTrack` = value/100 (0–2; above clamps, `clamped`) |
+| `startAddrsOffset` (0), `startAddrsCoarseOffset` (4), `endAddrsOffset` (1), `endAddrsCoarseOffset` (12), loop offsets (2, 3, 45, 50) | `start`, `end`, `loop.start/end` = header point + fine + 32768·coarse, relative to `dwStart`; `dwEnd` and `dwEndloop` already point one past (§7.10), so no `+1`; an end at the sample's end is `endOfSample`; `anchor` = `start`; loop points outside the zone or an empty loop play without the loop (`badLoop`) |
 | `sampleModes` (54) | 0, 2 → loop off; 1 → forward, loops through release; 3 → forward + `playToEndOnRelease` |
-| `initialAttenuation` (48) | `level` = −value/10 dB (FluidSynth scales attenuation differently from the spec text: **not verified**, checked against FluidSynth renders in M3) |
-| `pan` (17) | `pan` = value/500 |
-| `delayVolEnv` … `releaseVolEnv` (33–38) | `globals.ampAttack` … `ampRelease` and `env1` (delay, hold); `sustainVolEnv` cB attenuation → level 10^(−cB/200); the attack is linear in amplitude, decay and release linear in dB (§8.1.2 text) → `attackCurve` 0, decay and release curves +1 (the engine's exponential; `approximated`) |
-| `keynumToVolEnvHold` (39), `keynumToVolEnvDecay` (40), and 31, 32 for the modulation envelope | `approximated`: evaluated at the zone's centre key, (60 − key)·value timecents added |
-| `delayModEnv` … `releaseModEnv` (25–30), `modEnvToPitch` (7), `modEnvToFilterFc` (11) | `env2`; slots `env2 → pitch` (cents/100), `env2 → filter1.cutoff` (cents/100) |
-| `delayModLFO` (21), `freqModLFO` (22), `modLfoToPitch` (5), `modLfoToFilterFc` (10), `modLfoToVolume` (13) | `lfo1` (triangle), slots to pitch, cutoff, `amp.volume` (cB/10) |
-| `delayVibLFO` (23), `freqVibLFO` (24), `vibLfoToPitch` (6) | `lfo2` (triangle), slot to pitch |
-| `initialFilterFc` (8), `initialFilterQ` (9) | `filter1` lowpass 12 dB; off when Fc ≥ 13500 cents and Q = 0 (≈ 19.9 kHz, the spec's "does not affect the signal" above 20 kHz with Q 0); resonance from the peak height Q/10 dB, and the spec's DC drop of half that height (§8.1.2, 9) as a level offset of −Q/20 dB |
-| `exclusiveClass` (57) | group `choke`: `class` = `chokedBy` = the value (symmetric, scope the whole preset, §8.1.2); zones of different classes partition |
-| `keynum` (46), `velocity` (47) | `approximated`: `keynum` → `pitchTrack` 0 with the pitch of that key; `velocity` → `unsupported` |
+| `initialAttenuation` (48) | `level` = −0.4·value/10 dB (`formats::attenuationScale` = 0.4, FluidSynth's scaling, measured) |
+| `pan` (17) | `pan` = value/500, and a level correction for the pan laws (*Pan* below) |
+| `delayVolEnv` … `releaseVolEnv` (33–38) | `globals.ampAttack` … `ampRelease` and `env1` delay, hold (*Volume envelope* below) |
+| `keynumToVolEnvHold` (39), `keynumToVolEnvDecay` (40), and 31, 32 for the modulation envelope | `approximated` (`keyScaledEnvelope`): evaluated at the zone's centre key, (60 − key)·value timecents added |
+| `delayModEnv` … `releaseModEnv` (25–30), `modEnvToPitch` (7), `modEnvToFilterFc` (11) | `env2`, linear segments (curves 0; the decay to a sustain s takes T·(1 − s), the envelope being linear in its value, §8.1.2); slots `env2 → pitch` (cents/100), `env2 → filter1.cutoff` (cents/100) |
+| `delayModLFO` (21), `freqModLFO` (22), `modLfoToPitch` (5), `modLfoToFilterFc` (10), `modLfoToVolume` (13) | `lfo1` (triangle, per voice), slots to pitch, cutoff, `amp.volume` (cB × 0.4 / 10, the attenuation scale) |
+| `delayVibLFO` (23), `freqVibLFO` (24), `vibLfoToPitch` (6) | `lfo2` (triangle, per voice), slot to pitch; LFO rates and delays differing between zones take the most common (`lfoPerZone`) |
+| `initialFilterFc` (8), `initialFilterQ` (9) | `filter1` lowpass 12 dB when any zone filters (Fc < 13500 cents or Q > 0) or modulates the cutoff; zones without a filter get a cutoff offset to 20 kHz (`filterOpen`); resonance r = (Q/10 dB)/29.03 (the engine's 0…1, as SFZ's); the DC drop of half the peak height (§8.1.2, 9) as a level offset −Q/20 dB |
+| `exclusiveClass` (57) | group `choke`: classes renumbered 1…32 in order of use, `chokeClass` = `chokedBy` = the class (symmetric); zones of different classes partition |
+| `keynum` (46) | `approximated`: `pitchTrack` 0 with the pitch of that key |
+| `velocity` (47) | `unsupported` |
 | `chorusEffectsSend` (15), `reverbEffectsSend` (16) | ignored, `info` |
 | `instrument` (41), `sampleID` (53) | structure |
-| unused and reserved (14, 18–20, 42, 49, 55, 59, 60) | ignored (§8.1) |
+| unused and reserved (14, 18–20, 42, 49, 55, 59, 60) | ignored, `info` (§8.1) |
 
-**Modulators:** the ten default modulators (§8.4) are applied unless the file supersedes them:
-velocity → attenuation (960 cB, concave) → `voice.velocityCurve = sf2Concave`; velocity → cutoff
-(−2400 cents) → slot `velocity → filter1.cutoff`, amount −24 semitones at velocity 0, inverted source;
-channel pressure and CC1 → vibrato depth (50 cents each) → slots `aftertouch`/`modWheel` →
-`lfo2.depth` (the LFO's pitch slot amount is 0.5 semitones); CC7, CC11 → attenuation, CC10 → pan:
-covered by the engine's own CC 7, 10, 11 handling (`volumeCcs`, not mapped by the importer); CC91,
-CC93 → sends: ignored; pitch wheel → pitch with sensitivity 2 semitones → `voice.bendUp/Down = 2`.
-File modulators (`pmod`, `imod`) map when source and destination have Agate equivalents (sources:
-velocity, key, poly and channel pressure, pitch wheel, CC n; destinations: pitch, cutoff,
-resonance, attenuation, pan, LFO and envelope generators that are slot targets) with the
-transform's shape (linear, concave, convex, switch; unipolar or bipolar; direction) as the slot
-curve and the amount source as Via; the rest are `unsupported`, counted per (source,
-destination).
+**Volume envelope (Agate's design from the FluidSynth renders):** delay and hold as given; the
+attack is linear in amplitude (`attackCurve` 0). FluidSynth's decay and release are linear in dB at
+96 dB per set time, and its sustain spans 96 dB over 0…1000 cB (0.96 of the specification's
+centibels; 1000 cB and above is silence). Agate's segment with curve c is exactly linear in dB from
+1 to s = 10^(−S/20) when e^(−κ) = s, κ = c·ln 1001, so:
 
-**Samples:** a mono sample is a sample-table entry `{container: sf2, index}`; a left/right pair
-(`sfSampleType` 4 and 2 linked through `wSampleLink`) whose two zones have the same ranges in one
-instrument becomes one stereo zone (`index` the left, `pair` the right) with the right sample's
-pitch generators, as §7.10 requires; otherwise each side is a mono zone panned by its generator.
-ROM samples (bit 15) are `unsupported`. The player reads `smpl` (and `sm24`) regions directly from
-the `.sf2` file through a PCM-region reader; nothing is extracted.
+- a decay to S ≤ 60.01 dB: time T·S/96, `decayCurve` S/60.01, exact;
+- a deeper decay (to silence included): ENV 1 decays T·60.01/96 with c = 1 to 1/1001 (−60.01 dB),
+  and ENV 3, delayed to that point (delay + attack + hold + the decay), rises linearly over
+  T·(S − 60.01)/96 on a slot `env3 → amp.volume` of −(S − 60.01) dB (its release 20 s, so the tail
+  stays put while ENV 1 releases); exact in dB until the release;
+- the release: T·60.01/96 with c = 1 (the exact slope to −60 dB, then the arrival);
+- the decay curve is the instrument's: zones whose sustain needs another curve keep their time
+  and level but not the shape (`envelopeCurve`); FluidR3 has one sustain level in most presets.
+
+**Pan:** FluidSynth pans a voice at constant power; Agate's pan keeps the near side at 1 and lowers
+the far one by cos(π/2·|p|), so a hard-panned mono zone is 3.01 dB below a centred one in Agate and
+equal in FluidSynth, and a hard-panned stereo pair (two FluidSynth voices) is 3.01 dB above a
+centred mono voice in FluidSynth and equal to it in Agate. The import adds
+−10·log10 ((1 + cos²(π/2·|p|))/2) dB to a mono zone's level and +3.01 dB to a stereo zone's, so the
+balance between zones is FluidSynth's (an absolute offset remains: *FluidSynth measurements*).
+
+**Modulators:** the default modulators (§8.4) apply unless a file modulator with the same source,
+destination and amount source supersedes them: velocity → attenuation (960 cB, concave) →
+`voice.velocityCurve = sf2Concave` (another amount: breakpoints, `velocityCurve`); channel pressure
+and CC1 → vibrato depth (50 cents each) → slots `lfo2 → pitch` via `modWheel` and via `aftertouch`
+(0 at the via's minimum, 0.5 semitone at its maximum, added to `vibLfoToPitch`); CC7, CC11 →
+attenuation and CC10 → pan: the engine's own CC 7, 10, 11 handling; CC91, CC93 → sends: ignored;
+pitch wheel → pitch with sensitivity 2 → `voice.bendUp/Down = 2`. **The default velocity → cutoff
+modulator (−2400 cents) is not applied**: FluidSynth 2.3.4 does not apply it either (measured: a
+filtered zone at velocities 100, 64, 40 loses exactly the velocity curve's −4.20, −11.90, −20.10 dB
+and nothing more); FluidR3's 58 instrument modulators all set it to 0. File modulators (`pmod`,
+`imod`) map when the source (velocity, key, poly and channel pressure, pitch wheel, CC n) and the
+destination (pitch, cutoff, resonance, attenuation, pan, the LFOs' pitch, cutoff and volume
+depths) have Agate equivalents: the transform's shape (linear, concave, convex, switch; unipolar or
+bipolar; direction) becomes the slot's source breakpoints, the amount source its Via. The rest are
+`unsupportedModulator` "<source> → <destination>", counted. Slots are exact per group (`scope`),
+one unscoped slot when every group agrees; a group's zones with different slots partition; beyond
+24 slots the rest are dropped (`dropped`).
+
+**Samples (decided in M3):** a mono sample is a sample-table entry `{container: sf2, index}` whose
+`path` is the bank; a left/right pair (`sfSampleType` 4 and 2 linked through `wSampleLink`) whose
+two zones have the same ranges in one instrument becomes one stereo zone (`index` the left, `pair`
+the right) with the right sample's pitch generators, as §7.10 requires (`stereoPitch` when the two
+differ, `stereoPan` when they are not panned hard left and right); a side without its partner is a
+mono zone (`stereoSplit`). ROM samples (bit 15) are `unsupported` (`romSample`); a header outside
+`smpl` is an `error` (`badSample`). **The player reads the samples in place**:
+`formats::makeSoundFontReaderSource (next)` opens `sf2` containers and passes every other source to
+`next`; the integrator passes it where `stream::makeFileReaderSource()` is used today (the
+instrument host's two call sites). A PCM sample reads 16-bit frames (plus the `sm24` byte) in
+8192-frame chunks from the file, a pair as two channels; nothing is extracted. Rejected: extracting
+each sample to a WAV in the cache at import (a second copy of every bank; the in-place reader is
+about 200 lines).
 
 **SF3** (**source**: FluidSynth): `ifil` major version 3; `sfSampleType` flag `0x10` marks an Ogg
-Vorbis sample whose `dwStart`/`dwEnd` are **byte** offsets of its Ogg stream inside `smpl` and
-whose loop points are frame positions in the decoded sample (already relative; FluidSynth skips the
-SF2 subtraction for them). Agate decodes each SF3 sample with JUCE's Ogg Vorbis reader over a
-`SubregionStream` of the file into RAM at load (SF3 samples are always preloaded: Vorbis seeking is
-too slow for the streaming path, **inference**).
+Vorbis sample whose `dwStart`/`dwEnd` are **byte** offsets of its Ogg stream inside `smpl` and whose
+loop points are frame positions in the decoded sample (already relative; FluidSynth skips the SF2
+subtraction for them). The importer reads the decoded length from the Ogg header for positions that
+need it. The reader decodes a sample with JUCE's Ogg Vorbis reader over its bytes **whole on the
+first read** (into the reader's memory; the store then streams from it like any file). Rejected:
+decoding every sample at load (an SF3 preset's other samples are never read).
+
+**FluidSynth measurements** (2.3.4, `fluidsynth -ni -q -g 1 -R 0 -C 0 -r 48000 -O float`, the
+generated feature bank, 20 ms RMS windows, pitch from an FFT peak refined on the DTFT):
+
+| Case | FluidSynth | Reading |
+|---|---|---|
+| `initialAttenuation` 100, 200, 480 cB | −4.00, −8.00, −19.20 dB | 0.4 × the specification's ÷ 10 |
+| preset-level +60 cB | −2.40 dB more | the same scale, added |
+| `sustainVolEnv` 200, 400 cB | −19.2, −38.4 dB | 96 dB over 0…1000 cB |
+| decay 2 s to silence | −9.34 dB at 200 ms, −47.7 dB at 1 s | linear in dB, 96 dB per set time |
+| release 1 s | −47.6 dB at 0.5 s | the same |
+| attack 0.5 s | −20.2 dB at 50 ms, −8.03 dB at 200 ms | linear in amplitude |
+| velocity 100, 64, 32 (no filter) | −4.20, −11.90, −24.0 dB | 40·log10 (v/127), `sf2Concave` |
+| the same through Fc 10000 cents, Q 100 | the same −4.20, −11.90, −20.10 dB (velocity 40) | no default velocity → cutoff |
+| `pan` −250 | total power unchanged | constant-power pan |
+| pitch: coarse +7, fine −37, root override, correction −12, `scaleTuning` 0 with coarse −5, a 22.05 kHz sample, preset coarse +12 | 392.00, 287.46, 293.66, 218.48, 164.81, 220.00, 783.99 Hz | the specification's formulas exactly |
+
+**Gate 10 against FluidSynth** (`AgateTests "[sf2][fluidsynth]"`, `tests/SoundFontRenderTests.cpp`;
+skips without FluidSynth): every note rendered by FluidSynth from one MIDI file and by the engine
+(`EngineRig`, 48 kHz, the instrument's globals as host parameters, note-on at velocity v/127, off
+at 1.5 s); one absolute offset per renderer pair, set on the feature bank's centred mono note
+(5.90 dB: FluidSynth's `-g 1` against Agate's unity); levels at 50, 200 and 1000 ms (20 ms RMS,
+rows where both are within 60 dB of the calibration note), pitch of the strongest partial over
+0.3–0.7 s where FluidSynth's own partial holds within 3 cents across the two halves. Measured
+2026-12-19:
+
+| Bank | Pitch within 2 cents | Level within 1 dB | Misses |
+|---|---|---|---|
+| `features.sf2` (the exact cases: levels, velocity, envelopes, pitch, filter, stereo, positions, kit) | 37 of 37 | 119 of 123 | gated, every row (since the M3 review; Settled 60): the 4 misses are held by name, the rows of *Modulation* (LFO volume at 1 s, +1.05 dB) and *Envelope mixed* (a zone whose decay needs another curve: +1.35, +5.89, +24.8 dB, `envelopeCurve`) |
+| `FluidR3_GS.sf2`, 33 presets × velocity 127 and 80 | 4 of 8 | 126 of 180 | reported: `scaleTuning` sums below 0 clamped (Punch, Car-Crash), a coarse tune beyond what root and fine can carry with `scaleTuning` 25 (Bubble, `clamped`), noise and sweeps at 200 ms (Horse Gallop, Gtr. Cut Noise), the LFO volume and pitch rows of the SFX sounds |
+| `FluidR3_GS.sf3` | 4 of 4 | 126 of 180 | as the SF2 (the decoded samples differ by the codec) |
+
+The FluidR3 rows are a report tier: the bank is sound effects (noise, sweeps, LFO-modulated pitch),
+where neither a single pitch nor a stable level exists for most notes. The gate's pitch and level
+check runs on the feature bank. *ConvertWithMoss differs, because* it could not run here (this
+session's permission policy refused it, 2026-12-19): the replacement oracles are the FluidSynth
+renders and the feature bank's expectations, written by hand from the specification and the
+measurements above (`tests/formats/SoundFontTests.cpp`).
+
+**Robustness (Gate 10):** `AgateTests_formats "[sf2][fuzz]"`: truncated copies at 10,000 random
+lengths, 10,000 single-bit flips, and every RIFF chunk's size set to 0, 1, its size + 1, + 46, − 2,
+2³¹ and 0xFFFFFFF0, of `features.sf2`, `FluidR3_GS.sf3` and `FluidR3_GS.sf2`, each copy ending at a
+page that faults when read (POSIX), listing and importing one preset. No crash, no read past the
+input; the most allocated by one copy (a counting allocator, total bytes): 413 kB for the 147 kB
+feature bank (2.8 ×), 1.54 MB for the 568 kB SF3 (2.7 ×), 1.53 MB for the 3.2 MB SF2 (0.48 ×),
+within the gate's 4 × the input. About 6 s for the three.
+
+**Test material:** `tests/data/formats/fluidr3/FluidR3_GS.sf2` (3.2 MB, Debian
+`fluid-soundfont-gs` 3.1-5.3, MIT, its README and LICENSE beside it), `FluidR3_GS.sf3` (568 kB) and
+`soundfont/features.sf2` (147 kB, 14 presets) written by `tests/data/formats/generate_soundfont.py`
+(`python3 -I`; the SF3 with ffmpeg's libvorbis `-q:a 4 -fflags +bitexact`, byte-identical on a
+rerun with the same ffmpeg; `--no-sf3` skips it). The SF3's first sample decodes at 17.1 dB
+waveform SNR against the SF2's, at the same alignment.
 
 ### Bitwig `.multisample`
 
@@ -707,40 +1050,117 @@ ignore it.
 | `select@low/high`, fades | kept in `extensions.multisample.select`; `unsupported` unless the full range (no Agate source for Bitwig's select dimension) |
 | `loop@mode` `off` / `loop` / `ping-pong`, `@start`, `@stop`, `@fade` | `loop.mode` off / forward / alternate, `start`, `end` (exclusive like the sample range), `crossfade` = fade·(stop − start) |
 
+**As built (M3)** (`Multisample.h`: `multisample::importFile` for a zip or a folder,
+`importArchive` for a stream):
+
+- Numbers are parsed strictly; a DTD or an entity refuses the file, as does nesting deeper than 64
+  or `multisample.xml` above 16 MiB.
+- `tune` beyond ±1 semitone at `track` 1 moves the root by the rounded semitones (`transposed`,
+  info) and keeps the rest in `fineTune`; at other tracks it is clamped to ±100 cents
+  (`approximated`) (provisional; rejected: clamping always, which loses a transposition a
+  key-tracked zone carries exactly).
+- `velocity@low` 0 reads as 1 (Agate's range starts at 1), silently.
+- `loop@fade` gives `crossfade = round(fade · (stop − start))`, clamped to the run-up from the
+  zone's start (Agate's crossfade reads before the loop start; `clamped`); a loop without `stop`
+  takes the entry's frame count from its WAV header.
+- Group colours map to the nearest of the lane's six categorical colours in OKLab (`d92e24` → the
+  rose); the hex values are copied from `common/DESIGN.md`, *Lane palette*, until M4's Theme
+  (provisional).
+- `@parameter-1…3`, `select` and the group colour are kept under the key `extensions`
+  (`{"multisample": {…}}`) in the zone's and group's unknown-key bags; the `.agate` reader knows an
+  `extensions` object on a group or zone and keeps it verbatim without a note (M3 integration).
+- Report codes: `rounded` (fractional positions), `transposed`, `ignored` (`sample@round-robin`),
+  `kept` (parameters), `unsupported select`, `unknownAttribute element@name`, `unknownElement
+  path`, `missingFile`, `unsafePath` (a sample path that leaves the archive: that sample is left
+  out), `compressedEntry` (deflated entries, extracted to the cache to play), `caseMismatch`,
+  `clamped`, `noLength`.
+- A sample's fingerprint is the archive's (*Fingerprint*); `importedFrom` records the archive. IDs
+  are drawn from a seed of the XML's XXH64, so a file imports to the same IDs every time.
+
 ### Decent Sampler `.dspreset`, `.dslibrary`
 
-Spec: the developer guide (**source**). A `.dspreset` is XML with a `<DecentSampler>` root; a
-`.dslibrary` is the zipped library folder (a user's statement on the vendor's Q&A, **source**;
-no official description found), extracted to the user cache folder on first open (its entries are
-usually compressed) and browsed like a folder; a `.dsbundle` is a folder. `DSLibraryInfo.xml`
-gives the library's name and preset menu for the browser.
+Spec: the developer guide (**source**; *The groups element* and *The DSLibraryInfo.xml file* read
+again 2026-12-19, guide version 1.40.1). A `.dspreset` is XML with a `<DecentSampler>` root; a
+`.dslibrary` is the zipped library folder (a user's statement on the vendor's Q&A, **source**; no
+official description found). Code: `DecentSampler.h`. The XML is refused above 16 MiB, nested
+deeper than 64 levels, or with a DTD; JUCE's parser reads it.
 
-Attributes inherit `<groups>` → `<group>` → `<sample>` where the guide says so; `volume` accepts a
-linear value or a `dB` suffix; booleans accept `true`/`false` and `1`/`0` (the vendor's own
-boilerplate writes `loopEnabled="1"`, **source**).
+**Entry points:** `decentsampler::importPreset (file)` (samples resolve from the preset's folder;
+`ref.path` relative to it, as SFZ), `importPresetText (xml, file)`, `readLibrary (file)` (the
+browser's listing: the library's name from `DSLibraryInfo.xml`'s `<DecentSamplerLibraryInfo name>`
+at the shallowest level, else the file's name, and every `.dspreset` entry sorted by name;
+`<presetMenu>` is not read), `importLibraryPreset (file, entry)`. A library's samples are zip
+containers (`{type: zip, entry}`, `path` the library's file name) read through the zip layer:
+stored entries in place, compressed ones extracted once to the cache (`zip::openArchiveEntry`).
+Sample paths resolve from the preset entry's folder with `.` and `..` (presets in `Presets/` reach
+`../Samples/`); a path that climbs out of the archive's root or is absolute is refused for that
+sample (`unsafePath`, `error`); entry names with `..` or an absolute path refuse the whole archive
+(the zip layer).
+
+Attributes inherit `<groups>` → `<group>` → `<sample>` (the most specific level that has one wins;
+of two aliases on one level the guide's `ampEnv…` spelling wins); `volume` is the exception: the
+three levels multiply (`<groups>` and `<group>` volumes go to the group's level, the sample's to the
+zone's), and `globalPan` and `groupPan` add to the inherited `pan`. `volume` accepts a linear value
+or a `dB` suffix (a linear 0 or below is −96 dB); booleans accept `true`/`false` and `1`/`0` (the
+vendor's own boilerplate writes `loopEnabled="1"`, **source**). `minVersion` is ignored silently.
 
 | Decent Sampler | Agate |
 |---|---|
-| `<groups>` `volume`/`globalVolume`, `globalPan`, `globalTuning`, `glideTime`, `glideMode` | added to every group's `level` and `pan`; `globals.tune` (semitones); `globals.glide` (ms); `globals.polyMode = legato` when `glideMode` is `legato` and glide is non-zero |
-| `<group>` `name`, `enabled="false"`, `volume`/`groupVolume`, `groupPan`, `groupTuning` | group `name`, `mute`, `level`, `pan`; `groupTuning` added to the zones' `fineTune` |
-| `ampVelTrack` (0–1) | velocity curve: gain = 1 − t + t·v/127 (the guide defines t = 1 as gain v/127; the blend for t < 1 is **inference**) |
-| `pitchKeyTrack` | `pitchTrack` |
-| `path`, `rootNote`, `loNote`, `hiNote`, `loVel`, `hiVel` | sample table, `key`, `velocity` |
-| `loCCN`/`hiCCN` | `rules.cc` (partitioning) |
+| `<groups>` `volume`/`globalVolume`, `globalPan`, `globalTuning`, `glideTime`, `glideMode` | added to every group's `level` and `pan`; `globals.tune` (semitones; `approximated` where a zone has `pitchKeyTrack` < 1 without `tuningIgnoresKeyTrack`, since Decent Sampler scales it); `globals.glide` (ms); `globals.polyMode = legato` when `glideMode` is `legato` and glide is non-zero (`always`: `approximated`) |
+| `<group>` `name` (else "Group n"), `enabled="false"`, `volume`/`groupVolume`, `groupPan`, `groupTuning` | group `name`, `mute`, `level`, `pan`; `groupTuning` added to the zones' tuning |
+| `ampVelTrack` (0–1; 1 when absent, **inference**) | the instrument's velocity curve: `linear` at 1, else breakpoints (1, 1 − t + t/127), (127, 1) (the guide defines t = 1 as gain v/127; the blend for t < 1 is **inference**); zones that differ keep the most common (`ampVelTrack`, `approximated`) |
+| `pitchKeyTrack` (0–1, clamped to 0–2) | `pitchTrack` |
+| `path`, `name`, `rootNote` (required; 60 and `missingAttribute` when absent), `loNote`, `hiNote`, `loVel`, `hiVel` | sample table, zone name, `key`, `velocity` (0 → 1) |
+| `loCCN`/`hiCCN` (−1 off) | `rules.cc` (up to four; partitioning) |
 | `start`, `end` (inclusive; default length − 1) | `start`, `end + 1` |
-| `tuning` (semitones), `volume`, `pan` | `fineTune` = 100·tuning, `level`, `pan` |
-| `trigger` `attack` / `release` / `first` / `legato` / `continuous` | `rules.trigger`; `continuous` (background sounds) `unsupported` |
-| `releaseTriggerDecay` (`dB` suffix: dB/s; plain: linear factor per second) | `rules.releaseDecay` in dB/s (20·log10 of the factor) |
-| `loopEnabled`, `loopStart`, `loopEnd` (inclusive), `loopCrossfade` (frames), `loopCrossfadeMode` `linear`/`equal_power`, `loopDuringRelease` | `loop` (`end + 1`), `crossfadeShape` (`linear` → `equalGain`, `equal_power` → `equalPower`), `playToEndOnRelease = !loopDuringRelease` |
-| `attack`/`ampEnvAttack`, `decay`, `sustain`, `release`, `ampEnvHold`, `ampEnvDelay`, `attackCurve`, `decayCurve`, `releaseCurve` (−100 … 100) | `globals.ampAttack` … `ampRelease` and `env1` (delay, hold, curves ÷ 100); values differing between groups → group offsets |
+| `tuning` (semitones), `tuningIgnoresKeyTrack` | cents = 100·(tuning + groupTuning), scaled by `pitchKeyTrack` unless ignored; whole semitones move the root at a key track of 1, else clamp to ±100 (`clamped`) |
+| `volume`, `pan`, `output1Volume` | zone `level`, `pan` ÷ 100, `output1Volume` added to the level |
+| `trigger` `attack` / `release` / `first` / `legato` / `continuous` | `rules.trigger`; `continuous` (background sounds without a note) `unsupported`: its group is muted |
+| `releaseTriggerDecay` (`dB` suffix: dB/s; plain: a linear factor per second, 0 none) | `rules.releaseDecay` in dB/s (−20·log10 of the factor), 0…96 |
+| `loopEnabled`, `loopStart`, `loopEnd` (inclusive), `loopCrossfade` (frames), `loopCrossfadeMode` `linear`/`equal_power` (default), `loopDuringRelease` | `loop` forward (`end + 1`), `crossfadeShape` (`linear` → `equalGain`, `equal_power` → `equalPower`), `playToEndOnRelease = !loopDuringRelease`; without `loopEnabled`, given points mean a loop (**inference**: the guide gives no default); enabled without points: the WAV's first `smpl` loop (the guide's rule), else the whole sample (`wholeLoop`, `info`; a library's samples are not opened at import, so they loop whole) |
+| `attack`/`ampEnvAttack`, `decay`, `sustain`, `release`, `ampEnvHold`, `ampEnvDelay` (defaults 0, 0, 1, 0.1 s when absent everywhere: **not verified**) | `globals.ampAttack` … `ampRelease` and `env1` delay, hold from the most common values; every zone's difference as its offsets |
+| `attackCurve`, `decayCurve`, `releaseCurve` (−100 logarithmic … 100 exponential; defaults −100, 100, 100) | `env1` curves: attack −value/100, decay and release value/100 (a logarithmic attack and an exponential decay both move fast first, Agate's c > 0: **inference**, the guide gives no formula); the instrument's, most common (`envelopeCurve` when zones differ) |
 | `ampEnvEnabled="false"` | `oneShot` |
-| `seqMode` `always` / `round_robin` / `random` / `true_random`, `seqLength`, `seqPosition` | none / zone `roundRobin` `cycle` / `random` / `random` (`approximated`: Agate's random never repeats the last) |
-| `tags`, `silencedByTags`, `silencingMode` (`fast`, `normal`), `silencingDecay` | group `choke`: each tag a class; a sample silenced by tag *t* gets `chokedBy` [class of *t*]; `fast` → `fade: 0.006`, `normal` → `"release"`, `silencingDecay` → `fade` |
-| `output1Target` (`MAIN_OUTPUT`) | Main; other targets and `output2…8Target` `unsupported` (the auxiliary target names are **not verified**) |
-| `sampleMode="slice_stretch"`, `beats`, `originalTempo`, `slices`, `sliceGrid` | `flex` `followTempo` with `beats`/`tempo`; `slices` → `approximated` (one zone, Flex) |
-| `playbackMode` `memory` | `info` (*Load into RAM* is the user's setting, not the instrument's) |
-| `previousNotes`, `legatoInterval`, `delay`, `retrigger*`, `glide*` per sample | `unsupported` |
-| `<oscillator>`, `<effects>`, `<modulators>`, `<buses>`, `<ui>`, `<midi>`, `<tags>` (tag volumes), `<noteSequences>`, `<arpeggiator>` | `unsupported` (one report line per element kind; custom UIs are not Agate's, `PLAN.md`) |
+| `seqMode` `always` / `round_robin` / `random` / `true_random`, `seqLength`, `seqPosition` | positions that differ inside a group: zone `rrPosition`/`rrLength` (`round_robin`), random ranges (`random`, `approximated`: may repeat); positions on whole groups: group chains named after the mode (`round_robin` → cycle, `random` → random without repeat, the guide's "not the same one twice in a row"), length `seqLength` or the highest position; `true_random`: random ranges [(p − 1)/L, p/L) on the zones, exact; lengths above 16 wrap (`clamped`). The counter is per key in Agate; Decent Sampler's is **not verified** |
+| `tags`, `silencedByTags`, `silencingMode` (`fast`, `normal`), `silencingDecay` | group `choke`: each tag named in some `silencedByTags` is a class (1…32, in order of use); a group's `chokeClass` is the first such tag it carries (a second: `tags`, `approximated`), `chokedBy` the classes of its `silencedByTags`; `fast` → 6 ms, `normal` → release, `silencingDecay` > 0 → that fade (2 ms…0.5 s); partitioning |
+| `output1Target` `MAIN_OUTPUT` / `AUX_STEREO_OUTPUT_n` (the guide's names) | zone `output` −1 (the group's, Main) / n for n = 1…8 (Out n + 1); above 8 `approximated` to Main; `BUS_n`, `NO_OUTPUT` `unsupported` (Main); `output2…8Target` other than `NO_OUTPUT` `unsupported` |
+| `sampleMode="slice_stretch"`, `beats`, `originalTempo`, `slices` | `flex` on, Follow tempo, `beats` → tempo source loop length, `originalTempo` → manual tempo; `approximated` (`sliceStretch`: the whole region through Flex, the slice points unused); `sliceGrid`, `sliceLoopMode`, `sliceEnvelope` `unsupported` |
+| `playbackMode` other than `auto` | `info` (*Load into RAM* is the user's setting, not the instrument's) |
+| `previousNotes`, `legatoInterval`, `delay`, `delayUnit`, `retrigger*`, `onLoCCN`/`onHiCCN`, `glideTime`/`glideMode` on a group or sample | `unsupported`, one line each |
+| `<oscillator>`, `<effects>`, `<modulators>`, `<buses>`, `<ui>`, `<midi>`, `<tags>` (tag volumes), `<noteSequences>`, `<arpeggiator>` | `unsupported` (`unsupportedElement`, one report line per element kind; custom UIs are not Agate's, `PLAN.md`) |
+| any other attribute or element | `unknownAttribute` / `unknownElement`, `unsupported` |
+
+**Partitioning:** one Agate group per Decent Sampler group and combination of the settings that are
+a group's in Agate (trigger, release decay, CC rules, round-robin chain, choke, the `continuous`
+mute): `<name> · 2` … (`partitioned`). Envelope values differ per zone through offsets, so they
+never partition.
+
+**Oracle:** *ConvertWithMoss differs, because* it could not run here (this session's permission
+policy refused it, 2026-12-19); the vendor's `SFZ2DS` was not run either. The replacement is the
+generated feature preset with expectations written by hand from the guide
+(`tests/formats/DecentSamplerTests.cpp`), and the vendor's 17 example presets imported with their
+reports (their samples are not committed, so every sample reports `missingFile`).
+
+**Robustness (Gate 10):** `AgateTests_formats "[dspreset][fuzz]"`: the feature preset truncated at
+every byte (4,027 copies) and 10,000 single-bit flips; the feature library truncated at every third
+byte, 10,000 flips, and every 32-bit field after each `PK` signature set to 0xFFFFFFF0; the two
+hostile libraries (an entry named `../evil.dspreset`, one named `/etc/evil.dspreset`) are refused by
+listing and import. No crash. Allocation (a counting allocator, total bytes of one import): the
+intact preset 329 kB (82 × its 4 kB; 291 kB of it without its three samples' fingerprints, an empty
+preset 8.6 kB: about 9 kB per zone of XML elements, zone structs and validation), the intact
+library 90 kB; no damaged copy allocates more than the intact file (the worst 331 kB and 171 kB).
+**Provisional reading of the 4 × bound for XML:** the bound holds against the intact file's own
+allocation (a damaged copy, including a size lie, never allocates more than 4 × what the intact one
+does), not against the input's byte count, which a text format that expands each 130-byte
+`<sample>` into a zone cannot meet; *Proposed changes* lists it for `PLAN.md`.
+
+**Test material:** `tests/data/formats/decentsampler/examples/` (the 17 example presets' texts as
+published, MIT, LICENSE and README beside them, 53 kB); `features/Features.dspreset` with three
+0.25 s 22.05 kHz tones (`looped.wav` carries a `smpl` loop), `features.dslibrary` (a deflated zip
+with `DSLibraryInfo.xml`, a preset in `Presets/` reaching `../Samples/`, a deflated and a stored
+tone), `hostile-dotdot.dslibrary`, `hostile-absolute.dslibrary`: 51 kB in all, written by
+`tests/data/formats/generate_decentsampler.py` (`python3 -I`; fixed zip dates, byte-identical on a
+rerun).
 
 ### WAV, AIFF metadata
 
@@ -780,6 +1200,54 @@ one `<region>` per zone; v1 opcodes where they suffice, then v2, then ARIA (sfiz
 | Flex | a rendered Flex file (`rendered`) is exported in place of the original; otherwise lost | |
 | Quick, UI state, analysis cache | not written | |
 
+**As built (M3)** (`SfzExport.{h,cpp}`: `exportSfz (instrument, sfzFile, options)` returns the text,
+the report and the sample copies; `writeSfz` writes through a temporary file and copies the samples
+when collecting). **Agate's design**, with the alternative not taken:
+
+- **Layout.** A header comment, `<control>` (`default_path` when collecting; each macro a slot reads
+  as `label_ccN`/`set_ccN`; the extension's `set_ccN`), `<curve>` headers from index 7 for slot
+  breakpoints, `<global>` (amplitude envelope from the host parameters, `fileg_*`/`pitcheg_*` only
+  when a slot reads ENV 2 or 3, filters, velocity curve, bend, key-switch range, v1 LFO rates,
+  unscoped slots), one `<group>` per Agate group (label, rules, trigger, choke, voices, crossfade
+  curve, its scoped slots), one `<region>` per zone with every value spelled out (`loop_mode`
+  always, `amp_keycenter` = root beside `amp_keytrack`, group level and pan folded into `volume` and
+  `pan`, offsets folded into the region's envelope, cutoff and resonance values). Rejected: v2
+  `<master>`/`egN` forms (sfizz reads v1 fully; v1 keeps other players working).
+- **Macro CCs.** A macro named "CC N" goes back to CC N when free; the others take free CCs from 20
+  up, skipping 1, 7, 10, 11, 64, 66, 67 and every CC a slot, rule, crossfade or `set_ccN` uses.
+  Rejected: CC 20 + index (it collided with plain CC slots in the feature file's round trip).
+- **Choke.** `group` = the class, `off_by` = the lowest class that chokes the group (`lost` when
+  more than one), `off_mode` `normal` for release, `fast` for 6 ms, else `time` + `off_time`.
+- **Round robin.** A zone's own `seq_*` as is; a group chain in cycle mode becomes each zone's
+  `seq_*` (`approximated`), a random chain is `lost`.
+- **Numbers** have six significant digits (a float sum reads 0.3, not 0.30000001); frames are
+  integers; `loop_crossfade` is written exact in seconds at the sample's rate, or at 48 kHz
+  (`approximated`) when the rate is unknown.
+- **The report** (codes `lost` and `approximated`, by `what`, counted): drive and drive offsets,
+  parallel routing, blend, ladder (→ `lpf_4p`), ENV velocity sensitivities, LFO 4, LFO shapes other
+  than a free triangle, envelope curves (→ ARIA shapes), the instrument's voice cap, glide mode, MPE,
+  the articulation CC, volume CCs, the host parameters SFZ does not hold, every matrix slot without
+  an SFZ form, bypassed slots, articulation rules, release velocity, random chains, several choking
+  classes, zone fades, the loop crossfade shape, mute and solo, Flex (the rendered file when there
+  is one); `info` for tints, the anchor, Quick and the latched key switch.
+- **Samples inside a container** (the M3 review; Settled 58): SFZ has no way to name a member of an
+  SF2 or a zip, so a zone playing one (an SF2 or Decent Sampler import, a `.multisample` or a pack)
+  writes `<Name> Samples/<stem>.wav`, collecting or not, decoded on `writeSfz` (an SF2 sample
+  through the SoundFont reader, a zip's WAV entry copied byte for byte, another zip entry decoded
+  and written as WAV at its own depth), each with an `info` item `containerSample`. Before, the
+  `.sfz` named the `.sf2` or the archive and every player read it as one unreadable sample.
+  Rejected: refusing the export (an SF2 to SFZ is a common conversion). Tested:
+  `[sfz][export]` writes features.sf2 and Toy Xylophone, the WAVs equal the source frames bit for
+  bit, and the `.sfz` reimports with no sample missing.
+- **Labels** (`group_label`, `label_ccN`) hold the rest of their line, so a name holding `=`, `<`,
+  `>` or `//` would end the label or open an opcode or a header: those become `-`, `(`, `)` and
+  `/`, reported `approximated` `label` (Settled 58).
+- **A changed sample is never exported** (Settled 59, every exporter): `exportLocationOf` gives the
+  sample's location as the host resolved it and re-reads the fingerprint of a found file; a file
+  whose fingerprint differs from the document's is left out and reported `changedSample` (pack and
+  `.multisample`) instead of shipping another recording under the instrument's name. A sample with
+  no location is looked for at its absolute path the same way.
+
 ### Bitwig `.multisample`
 
 A stored zip (Agate's writer) with `multisample.xml` and the samples under their names; the
@@ -794,6 +1262,17 @@ leaves to "the preset of the relevant instrument" (its README): envelopes, filte
 macros, group rules (key switches, CC ranges, channels, release triggers), choke, voice limits,
 outputs, pan, fades, anchor, Flex (a rendered file is exported instead), Quick, crossfade
 curves, `playToEndOnRelease`, round-robin chains across groups.
+
+
+**As built (M3)** (`multisample::exportFile`, `exportLosses`): `exportLosses` lists what will be lost
+before writing (code `lost`, by field, with counts; reverse loops and round robin `approximated`).
+WAV samples are copied byte for byte; the others are converted with JUCE's writer at their own bit
+depth (float sources to 32-bit float) and reported `converted`; an SF2 sample needs the decoder
+hook (`SampleDecoder`), else it is `unreadableSample`. A sample not found leaves its zones out
+(`missingSample`). Entry names are made unique ignoring case (" (2)"). The group colour written is
+the imported one while the tint still maps to it, else the tint's colour; a group at tint 0 without
+an imported colour gets none, so a round trip adds no colour. A reverse loop is written forward.
+`select` is written only from `extensions`.
 
 ## Round trips and the oracle (Gate 10)
 
@@ -823,17 +1302,58 @@ curves, `playToEndOnRelease`, round-robin chains across groups.
   set, and a CI run of the seeds; no crash, no read outside a chunk, no allocation above the file
   size × 4.
 
+- **`.multisample` as built (M3):** ConvertWithMoss was not run (this session's permission policy
+  refused to execute it again; *Test material*), so the oracle for `.multisample` is the
+  replacement named there: Toy Xylophone's mapping read by hand from its `multisample.xml`, its
+  lengths from the WAV headers through the in-place reader, and hand-written expectations for the
+  feature file. Both committed files go import → export → import equal on the carried set (less the
+  feature file's zone on a missing sample, left out and reported), WAV entries byte-identical;
+  Agate → export → import over 60 generated instruments (a WAV kept; a 24-bit AIFF, a FLAC and a
+  32-bit float WAV converted; up to 3 groups of 5 zones with loops, round robin, fades, fine tune,
+  pitch tracking, reverse) equal on the carried set, converted samples decoding bit-identical. No
+  disagreement to triage. Toy Xylophone's C3 played through the processor from inside its archive
+  equals the decoded entry bit for bit.
+- **SFZ as built (M3):** ConvertWithMoss was not run (this session's permission policy refused
+  it again), so "ConvertWithMoss differs" has nothing to record; the oracle is the replacement
+  under *Test material*: the feature file's expectations written by hand from the mapping table
+  (`[sfz][import]`: the feature file's mapped values checked one by one, 256 checks), ganjo's paths and round
+  robins read by hand, and sfizz's parser as the syntax reference. The round trips compare a
+  projection of what each zone plays, not the data's layout, since a re-import may group and fold
+  differently (`tests/formats/SfzRoundTripTests.cpp`): per zone the sample's file name, key and
+  velocity ranges and fades, crossfade source and curve, positions, loop, output, round robin,
+  random range, every rule, the choke relation (classes renumbered by first use, only classes some
+  group is choked by), voices, and its slots (macros by name, constant pitch slots folded in), all
+  exact; pitch and level at both ends of the range, pan, effective envelope times and sustains,
+  cutoff (octaves) and resonance within 2 × 10⁻³ relative; per instrument the velocity curve at nine
+  velocities, bend, key-switch range, filter types, the values of the macros slots read and the
+  extension's `set_ccN`. Since the M3 review the instrument level also compares each LFO a slot
+  reads (shape, rate, delay, fade), each active filter's key tracking and centre, and the
+  envelope curves of ENV 1 and of every envelope a slot reads; the import gives an LFO a slot reads
+  but no region sets a rate for the spec's 0 Hz triangle (Agate's floor, 0.01 Hz), which it had left
+  at the engine's default sine.
+- **Decent Sampler and `.multisample` start offsets** (the M3 review): a zone's `anchor` and loop
+  start were left at 0 when the file set a start and no loop, and the validation then reported a
+  `clamped` item the file never caused; both importers set them to the start (tested in `[dspreset]`
+  and `[multisample]`).
+- **FluidSynth gated** (Settled 60): every row of the feature bank is a gate row (pitch within 2
+  cents, level within 1 dB at 50, 200, 1000 ms) through the shared kit's `checkRows`; the four rows
+  that differ are held by name: preset 9 key 60 at 1000 ms (1.05 dB) and preset 13 key 62 at 50,
+  200 and 1000 ms (1.35, 5.89, 24.8 dB): the LFO's volume modulation at 1 s, and a zone whose decay
+  needs another curve than Agate's (`envelopeCurve`, *Gate 10 against FluidSynth* below;
+  **measured** 2026-12-19). Before, presets 9 and 13 were left out of the check, so a regression in
+  their other rows went unseen. FluidR3 stays reported (`[sf2][fluidsynth]`).
+
 ## Test material
 
-Committed under `plugins/agate/tests/data/formats/`, each set with its licence file beside it, about
-5 MB in all (**Agate's design**; licences checked in this run, **source** for each):
+Committed under `plugins/agate/tests/data/formats/`, each set with its licence file beside it,
+5.72 MB in all (**measured** at the M3 integration, 5,724,035 bytes) (**Agate's design**; licences checked in this run, **source** for each):
 
 | Set | Licence (checked) | Size | What it covers |
 |---|---|---|---|
 | Bitwig *Toy Xylophone* (`test-data/` of the Bitwig repository) | MIT, Copyright (c) 2021 Bitwig (the repository's LICENSE; no separate notice for the test data, so the repository licence covers it: **inference**) | 675 kB | a real `.multisample` from its authors: stored zip, 24-bit mono, defaults, a name/root mismatch |
 | SFZ texts from sfzinstruments: `ganjo` (backslash paths, spaces, `seq_*`), `karoryfer.cowsynth` (17 patches), a subset of `virtuosity_drums` and `karoryfer.frankensnare` (`#include`, `#define`, `<master>`, `<curve>`, CC modulation, `group`/`off_by`), `sfztemplates` | CC0 1.0 (each repository's LICENSE, line 3 "CC0 1.0 Universal") | < 1 MB of text | real-world syntax at scale; **the audio is not committed**: mapping tests run with samples missing (zones load silent and marked) and compare mapping tables |
 | `FluidR3_GS.sf2` (Frank Wen) | MIT ("I hereby release Fluid under the MIT license", Debian `fluid-soundfont-gm` copyright; COPYING not opened, **not verified** beyond that file) | 3.2 MB | **measured**: `ifil` 2.1, 33 presets, 48 samples (40 mono, 4 left/right pairs), 38 distinct instrument-level and 12 preset-level generators, 58 instrument modulators |
-| an SF3 made from `FluidR3_GS.sf2` by a committed script (samples to Ogg Vorbis with ffmpeg's libvorbis, available here) | MIT (derived) | ≈ 0.4 MB (estimate) | SF3 byte offsets, relative loops |
+| an SF3 made from `FluidR3_GS.sf2` by a committed script (samples to Ogg Vorbis with ffmpeg's libvorbis, available here) | MIT (derived) | 568 kB (**measured**, 567,670 bytes) | SF3 byte offsets, relative loops |
 | Decent Sampler examples 001 (boilerplate) and the presets of 007, 012, 013, 015 as text | MIT, Copyright (c) 2024 Decent Samples (the repository's LICENSE) | text only | the vendor's own idioms (`dB` suffix, `loopEnabled="1"`, inheritance from `<groups>`) |
 | generated feature files, one per format (`.sfz`, `.sf2`, `.multisample`, `.dspreset` and a `.dslibrary` zip), written by a committed script with short synthetic tones (0.25 s, 16-bit) | CC0 (ours) | ≈ 1 MB | every mapped opcode, generator, attribute; every `unsupported` item once (the report must list it) |
 
@@ -921,6 +1441,130 @@ the M0 integration; every figure is a target for M3 to measure).
   output bit-identical to a run without previews (Out 2 routing, so Main's preview does not mix
   in).
 
+### As built (M3)
+
+Five pieces, the first three in the formats area (no plugin code; `AgateTests_formats "[browser]"`):
+
+- `BrowserFiles.{h,cpp}`: the kind of every name the browser shows, by extension only (WAV,
+  AIFF, FLAC, OGG; `.agate`, `.agatepack`; SFZ, SF2, SF3, `.dspreset`, `.dslibrary`,
+  `.multisample`; other names are not listed, nor are dot-names); the search query; the places.
+  - **Query.** Words match the name (case-insensitive, every word); a type word (`audio`,
+    `instrument`, an extension, `ds`, `multi`, `pack`, `sf`, or `type:<word>`) narrows the kinds;
+    a note name (`C3`, `F#2`, `Bb-1`) or `key:<0…127>` narrows to that root key. The note follows
+    the Middle C setting (C3 = 60 by default, `../dsp/analysis/NOTES.md`). A bare number is a name
+    word, never a key: "808" must find the 808s. A file's key for the search is the name's
+    (`analysis::parseName`) or a header root the info reads already found; the search never opens
+    a file.
+  - **Places** (favourites in the user's order, the factory folder, recent audio files, recent
+    instruments, 20 each, newest first) are an XML text kept in the user's settings file
+    (`common/plugin/SettingsFile.h`, key `browserPlaces`), never in the session. The factory folder
+    defaults to `userApplicationDataDirectory/Myzel Audio/Agate/Factory`. A search walks the
+    favourites, then the factory folder.
+- `BrowserListing.{h,cpp}`: one thread ("Agate browser listing") walks a folder (its own entries)
+  or the places (recursively, symbolic links followed without cycles, folders not matched) with
+  `RangedDirectoryIterator`, never opening a file, and queues batches of at most 256 under a mutex
+  the message thread takes once per drain. A new walk bumps a generation; batches of an older one
+  are dropped. A search stops at 10,000 matches and says so (`truncated()`). The list is ordered
+  folders first, then by natural name order; the drain merges each batch in (`Listing::listOrder`).
+- `BrowserInfo.{h,cpp}`: the info line, on a second thread ("Agate browser info"), the rows on
+  screen first (`prioritise` puts them at the queue's front), each file read once per size and
+  modification time. Every read goes through a bounded stream that counts the bytes and records
+  the ranges, so the 1 MiB limit is checked, not assumed.
+  - Audio: the format's own reader for rate, bits, channels, length; for WAV a chunk walk that
+    reads only the first `smpl`, `inst` and `acid` (at most 64 KiB each) and skips `data`
+    (`analysis::readHeader` loads whole WAVs up to 64 MB, too much for a list). Since the M3 review
+    the walk reads through the same bounded stream with a budget of 1 MiB beyond the format
+    reader's, stops at the RIFF chunk's end and the file's, and takes a chunk kind once: a WAV of
+    thousands of small `smpl` chunks read them all before; AIFF through
+    `analysis::readHeader`. The root key comes from the header, else the name, else the analysis
+    cache (a voiced pitch, by fingerprint); the tempo from `acid`, else a name's "120 bpm". The
+    info says which (`Source`).
+  - Instruments, at most their first 1 MiB: SFZ regions and groups counted; `.dspreset` samples
+    and groups counted; `.agate` its name and counts when the whole document fits; SF2 and SF3
+    walked as RIFF (`INFO`: name, `ifil` 3 = SF3; `sdta` skipped by its size; `pdta`: the
+    presets from `phdr` sorted by bank and program, zones from `shdr`); `.multisample`,
+    `.dslibrary` and `.agatepack` through `juce::ZipFile` on the bounded stream (the central
+    directory and one small entry: `multisample.xml`, each `.dspreset`'s name, the pack's
+    `manifest.json`). A file larger than what was read is marked `partial`.
+- `BrowserCache.{h,cpp}`: the analysis cache on disk, a `ResultCache` under
+  `../dsp/analysis/Cache.h` (*The cache* there). One file per key, under a folder per analysis
+  version (`<cache>/v<N>/<CacheKey::fileName()>`; the M3 review: an older Agate and a newer one
+  sharing the cache deleted each other's entries as mismatched), holding magic `AGAC`, a format version (1), the analysis version, the key echoed, the
+  file's rate, channels and frames, then tagged sections (pitch, loudness, onsets, loop, crop),
+  each with its length. Every read is bounds-checked; a short, flipped or mismatched entry is
+  treated as absent and deleted. Writes go through a temporary file and a rename. The cache is
+  held to 256 MB by deleting the least recently used files (a hit touches the file's time) on the
+  first write of a run and every 100 writes. `TieredCache` keeps a memory cache in front;
+  `sharedAnalysisCache()` is one per process.
+- `src/dsp/engine/Preview.{h,cpp}` (the audio side) and `src/plugin/BrowserPreview.{h,cpp}` (the
+  message side), with `AgateProcessor::getPreview()`, and `src/plugin/Browser.{h,cpp}`, the
+  facade M4's sidebar drives: places and settings, open and search, the rows on screen, the info
+  lines, select (Auto-preview; the pitch job for a selected audio file with no root, run urgent on
+  its own one-worker service with the disk cache behind it), preview, Load (every instrument format
+  through `importInstrument`, a bank's preset by its `item`; an audio file onto a group with
+  `addToGroup`), Send to (`InstrumentBuilder::drop` with the
+  target, no key: each target's default). The browser's own settings (Auto-preview, pitch, follow
+  tempo, preview level, Middle C) sit beside the places (key `browserSettings`).
+  - **Several instances share the settings file** (Settled 61): every change re-reads the file
+    under a process-wide named lock (`juce::InterProcessLock`), applies itself and saves, so two
+    plugin instances or a host's two processes keep each other's favourites; recent files are
+    queued and written one second after the last use (and when the browser closes), so a run of
+    previews costs one write, not one per click. Rejected: one writer per process (a host
+    sandboxes plugins in separate processes); writing on every preview (a file write on each click).
+  - **Load checks the name, not the content** (the M3 review): `load` tells an instrument by its
+    name (a folder holding `multisample.xml` counts as `.multisample`), as a drop does, and the
+    worker's import refuses a misnamed file with a report; sniffing the bytes opened the file on
+    the message thread, which a slow or network folder stalls.
+  - **The preview voice.** A click asks the shared store for the file as a one-zone instrument
+    planned to stream (its head only, `planResidency` with `loadIntoRam` off; the store shares a
+    version with an instrument that uses the same file). With the header known the request goes
+    out at once; otherwise a worker thread reads the header first. When the head is ready the
+    message thread posts a start (the data, its ring, the region, ratio, gain, and a Flex slot when
+    it follows the tempo) through a 16-entry SPSC queue; the audio thread takes the newest start at
+    the block start. It renders with its own `VoiceSource` and player into its own scratch and adds
+    to Main after the engine, at the preview level (default −12 dB, not scaled by Volume). A new
+    click, a stop, the host's transport going from playing to stopped, or an underrun ends the
+    current preview with a 2 ms raised-cosine fade; the next starts when the fade ends. A looping
+    instrument zone plays 4 s, then releases with a 100 ms fade; a stop, a new click or a host stop
+    during that release shortens it to 2 ms from the gain it has reached (the M3 review: Gate 13 (b)
+    could wait up to 100 ms behind a release). Offline renders play no preview.
+    The message side holds each preview's data until the audio side no longer uses it (the voice
+    publishes the oldest serial in use), then frees it after `syncWithLoader()`.
+  - **Rings**: the preview's own pool of 1 + 4 spare rings sized for 96 kHz, made when the preview
+    is first used and prepared with the processor from then on; a faster file gets a pool of its
+    own. **Pitch**: the file's own, or the key last played against its root (60 when unknown).
+    **Instruments**: `.agate` read on the worker, the zone middle C plays at velocity 100, else the
+    nearest; the other formats say "not previewed yet" until the integrator sets the shared
+    importer (`BrowserPreview::setInstrumentReader`).
+
+**Measured** (2026-12-19, `AgateMeasure browser --quick`, load average 10.1: the host was busy
+with other builds, so the timed figures are void under the load rule and are to be re-measured on
+a quiet machine; they passed even so). Since the M3 review (a) drives the `Browser` facade itself
+(its settings in a scratch file, a listener's model, `open`, the rows on screen, `service()` on the
+16 ms drain) instead of the listing alone, and (c) gates that Main carried the previews (Out 2's
+identity says nothing if no preview sounded). The run after the fixes (2026-12-19, full grid, 2
+jobs, load average 4.40, so the timed rows are void as well; all passed): (a) longest gap 17.5 ms,
+40 batches of at most 256 in 642 ms, longest `Browser::service` 2.6 ms, 278 info lines read, no
+allocation on the audio thread; (b) worst 12.6 ms header unread and 13.4 ms header read (8 trials
+each, median 12.2 ms, page cache 0 % left); (c) 42 previews sounded on Main, steals 0, Out 2
+bit-identical, no allocation. The first run's table:
+
+| Row | Measured | Gate |
+|---|---|---|
+| (a) longest gap between 60 Hz frames while 10,000 files list | 17.6 ms | ≤ 20 ms |
+| (a) allocations on the audio thread meanwhile | 0 | 0 |
+| (a) largest batch; time to list; longest drain | 256; 642 ms in 40 batches; 2.2 ms | ≤ 256; reported |
+| (b) click to first non-zero sample, header unread, page cache dropped (mincore: 0 % left) | worst 23.0 ms, median 12.2 ms (3 trials) | ≤ 50 ms |
+| (b) the same with the header already read | worst 23.2 ms (3 trials) | ≤ 50 ms |
+| (c) steals with 64 held voices and 21 previews started and stopped | 0 | 0 |
+| (c) Out 2 against a run without previews | bit-identical | bit-identical |
+| (c) allocations in `processBlock` across the previews | 0 | 0 |
+
+The rig: a 48 kHz, 512-sample audio thread paced by the wall clock with allocations counted on it;
+the message thread's 60 Hz frames and 16 ms drains on one thread as JUCE runs timers; (b)
+`fdatasync` then `posix_fadvise (POSIX_FADV_DONTNEED)` per file, checked with `mincore`, Linux
+only (elsewhere the row says not gated). Listening renders: `.cache/agate/listening/browser/`.
+
 ## Implementation (M1)
 
 The `.agate` reader and writer as built in M1 part a (`AgateDocument.{h,cpp}`, `Json.{h,cpp}`,
@@ -1006,15 +1650,109 @@ measured in M1/M3; a failed measurement changes the number only with a recorded 
 | Gate | Check for formats |
 |---|---|
 | 10 · Formats: round trips | For each of the four import formats and the committed set: `import → export → import` equal on the carried field set (*Round trips*) with the tolerances given there; `Agate → export → import` likewise for SFZ and `.multisample`; `.agate` save → load → save byte-identical for every committed document and for a randomised document generator (1,000 seeds, every schema field); a document with unknown keys at every level and an unknown enum value round-trips them verbatim; older-version fixtures load (from v2 on) |
-| 10 · Formats: oracle | Agate's mapping table of each committed library equals its import of ConvertWithMoss's `.multisample` expectation (keys, velocities, roots exact; positions ±1 frame; tune ±1 cent; gain ±0.1 dB), apart from disagreements recorded here with a reason; FluidSynth renders of the SF2 set reported (pitch ±2 cents, level ±1 dB at 50/200/1000 ms) and gated once the attenuation scaling is settled |
+| 10 · Formats: oracle | Agate's mapping table of each committed library equals its import of ConvertWithMoss's `.multisample` expectation (keys, velocities, roots exact; positions ±1 frame; tune ±1 cent; gain ±0.1 dB), apart from disagreements recorded here with a reason (not run in M3: ConvertWithMoss could not execute here); FluidSynth renders of the feature bank gated (pitch ±2 cents, level ±1 dB at 50/200/1000 ms; four rows held by name, Settled 60), FluidR3 reported |
 | 10 · Formats: reports | Every `unsupported` item in the generated feature files appears in the load report exactly once per kind with its count; no item is silent (a test compares the report to the list of unsupported opcodes, generators and elements in this file) |
-| 10 · Formats: robustness | The parsers never crash, never read outside a chunk or entry, never allocate more than 4 × the input size on the fuzz seeds and on truncated, bit-flipped and size-lied copies of every committed file (one copy per byte position for files under 4 kB, 10,000 random positions above); zip names with `..` or absolute paths are refused |
+| 10 · Formats: robustness | The parsers never crash, never read outside a chunk or entry, never allocate more than 4 × the input size on the fuzz seeds and on truncated, bit-flipped and size-lied copies of every committed file (one copy per byte position for files under 4 kB, 10,000 random positions above); SFZ instead within 40 × (parse) and 256 × (import) the input plus a fixed allowance, with caps on includes, expansion and regions (Settled 51, 65); zip names with `..`, absolute paths, or names Windows cannot hold are refused, and a deflated entry above 100 × its compressed size (Settled 52, 54) |
 | 10 · Formats: cost (provisional) | Importing the committed `virtuosity_drums` subset (≈ 400 `.sfz` files with includes) parses at ≥ 20,000 regions per second on one core; an import never runs on the audio thread (`AllocationTests`-style check on the audio callback during an import) |
 | 11 · State: relocation | Save an instrument and a host session; then (a) move the session's folder and the samples together: every zone resolves by relative path; (b) move the samples elsewhere and add that folder to the search: every zone resolves by fingerprint; (c) rename the sample files: every zone resolves by size and hash; (d) replace one file by a different recording with the same name: it is marked *changed*, never used silently; (e) delete one: the instrument loads, its zones are silent and marked, and a re-save keeps the reference unchanged. 100 % in (a)–(c), on Linux, Windows and macOS (path separators, case) |
 | 11 · State: embedding | With `embedSamplesInSession` on: save → load in a fresh instance → every sample's full-file XXH64 equals the original's; the session blob size is within 1 % + 4 kB of the sum of the samples; with it off the blob holds no audio (≤ the document size + 8 kB) |
 | 11 · State: robustness | A truncated or corrupted session blob leaves the current instrument untouched and reports; a session from a newer schema follows *Compatibility* |
 | 11 · State: relink cost (provisional) | Listing 10,000 files for a relink search ≤ 2 s on an SSD; the search runs off the message thread (the editor misses no frame, Gate 13's rule) |
 | 13 · Browser | *Browser back end* (a), (b), (c); header reads for the info line: listing an SFZ, SF2, `.multisample` or `.dspreset` entry reads at most its first 1 MiB (SF2: the `pdta` list via the RIFF offsets) and never the sample data |
+
+**Gate 10 for `.multisample` and Gate 11, as built** (**measured** 2026-12-19, `AgateTests_formats`
+and `AgateTests`, Release, Linux):
+
+- **Reports:** the feature file's `unsupported` items are exactly `unsupported select`,
+  `unknownAttribute sample@foo`, `unknownElement multisample/sample/bar`, once each with count 1.
+- **Robustness:** 66,512 imports of mutated copies of Toy Xylophone, the feature file and a
+  deflated copy of it (every truncation within 4 kB of the end and 1,000 others; 10,000 random
+  bit flips and every byte of the last 4 kB; each size and offset field of the directory, the
+  local headers and the end record set to 0, 1, 2³¹ − 1, 2³² − 2, 2³² − 1, the file size and one
+  more; one mutation at every byte of each XML, wrapped again), each placed against a guard page:
+  no crash, no read past the end; 19,274 refused. Allocation: at most 3.40 × the input on inputs of
+  4 kB and more; below that a fixed cost of at most 862 bytes above 4 × the input (the refusal's
+  message, the empty instrument), allowed up to 4 KiB in the test. A deflated entry that inflates
+  far (a zip bomb) is bounded by its declared size and the 16 MiB cap on `multisample.xml`, not by
+  4 × the input. Names with `..`, a leading `/`, a drive letter or a backslash refuse the archive.
+- **`.agatepack` and the embedded state** (added after the M3 review, `[pack][gate10][fuzz]`,
+  2026-12-19): truncations, 2,000 bit flips and every size and offset field lied, each copy against
+  a guard page: 3,205 pack reads (1,128 refused) and 3,115 state reads (1,130 refused), no crash, no
+  read past the end, at most 2.75 × and 2.97 × the input allocated (inputs of 4 kB and more; the
+  fixed excess on small inputs at most 173 bytes). A deflated entry of 32 MiB of zeros (a 32 kB
+  bomb) and a `multisample.xml` of whitespace that inflates past 100 × are refused before inflating,
+  and the extracted cache stays empty.
+- **Gate 11:** relocation (a)–(e) and the relink cost under *Relink*, *As built*; embedding sizes
+  under *Host session state*, *As built*: a fresh instance with the originals moved away plays
+  every sample from the state, each cache file's full XXH64 equal to the original's, each key
+  bit-identical to its source; a second save and a save after reloading give the same bytes.
+  Robustness: seven truncations and five flips of structure (end record, directory, `session.xml`,
+  `manifest.json`) and four truncations of the plain form leave the instrument and the state as they
+  were, with `lastStateReport()` failed; a damaged sample entry loses that sample only
+  (`notRestored`). A document of a newer `version` loads with `newerVersion` and keeps its text; one
+  needing a newer reader is refused and its text kept.
+
+**Gate 10 for SFZ, as built** (**measured** 2026-12-19, `AgateTests_formats`, Release, Linux; the
+material under *Test material*, `tests/data/formats/sfz/`):
+
+- **Material:** 886 kB of text with each set's CC0 licence beside it, the folder layout the
+  includes need kept: ganjo (`ganjo.sfz`), cowsynth (17 `.sfz`), sfztemplates (2), Virtuosity's
+  `Programs/` closure of `01-basic-kit` and `02-full-kit` (397 files, 636 kB), Frankensnare's
+  closures of `05-14x5maplebrush`, `13-20x6poplarbrush`, `30-zigguratlev2` and `99-extras` (77 kB;
+  `<master>`, `<curve>`, `off_by`, `_onccN`, `seq_length`); upstream commits ganjo `ccff5cd5cd3b`,
+  cowsynth `5a5b5afc2dab`, virtuosity_drums `9f04cf9a7345`, frankensnare `9151c2d79fcb`, sfztemplates
+  `1d5c851615f3`. The feature set (`sfz/feature/`, 56 kB) is written by
+  `tests/data/formats/generate_sfz.py`: `feature.sfz`, two includes, two 0.25 s 48 kHz tones (one
+  with a `smpl` unity note and loop) and `expected-report.txt`.
+
+- **Round trips:** import → export → import equal on the projection (*Round trips*, SFZ) for the
+  feature file, ganjo, cowsynth baggy and fancy pad, Virtuosity basic and full kit (1,676 and 5,556
+  zones) and four Frankensnare programs; a second export of the re-import projects the same again.
+  Agate → export → import over 40 generated instruments (2–6 groups of 1–8 zones; filters, velocity
+  curves, rules, triggers, choke, voices, loops, crossfades by velocity and CC, round robin,
+  random ranges, envelope and cutoff offsets, macro, CC, velocity, LFO-with-Via, inverted-level and
+  constant-pitch slots) equal on the projection, with no export item but `info`. `writeSfz` with
+  *Collect samples* copies both WAVs into `<Name> Samples/` and the copy reads back equal.
+- **Reports:** the feature file's load report equals `expected-report.txt` (52 lines written from
+  the mapping table: 25 `unsupported`, 19 `approximated`, 4 `info`, 4 `error`), every `(code,
+  what)` once with its count and nothing else. The export report lists drive, LFO 4, zone fades,
+  mute/solo, release velocity and an aftertouch → drive slot (`[export]`).
+- **Robustness:** 2,704,756 imports (`AGATE_SFZ_FUZZ=full`, 531 s at load ≈ 6): each of the 472
+  committed `.sfz`/`.sfzh` files truncated, one bit flipped and size-lied (cut and padded with NUL
+  to its length, as a torn write leaves it) at every byte position for the 443 files under 4 kB and
+  at 10,000 random positions for the 29 above, each copy imported alone (includes refused, samples
+  unread) with its last byte against a page that faults: no crash, no read past the text, no
+  refusal (SFZ has no invalid file, only reported text). The default run takes one position in 16
+  and one damage per position (57,038 imports, 11 s). Hostile shapes: a doubling `#define` chain
+  (stopped by the 64 KiB value cap), a self-including file pair (cycle and depth guards), a group of
+  20,000 opcodes over 100,000 regions (stopped by the 4 Mi inherited-definition cap; before the cap
+  and the per-level index it grew as the product of both). The `[sfz]` cases (default fuzz run
+  included) also passed in a build with `-fsanitize=address,undefined` (GCC 13,
+  `-fno-sanitize-recover=undefined`, leak checking on): no sanitizer report, 163 s.
+- **Allocation — fails the 4 × text:** cumulative bytes allocated (the counting allocator counts
+  every `new`, not the peak) reach 29.5 × the input in the parse and 159 × in the whole import
+  (inputs of 4 kB and more; the worst both small cowsynth and feature files), and 98–115 × over the
+  Virtuosity kits (1.0 MB of text with includes: 99.5 MB allocated, 8,902 regions). SFZ is the
+  densest text of the four formats: `key=60` is 6 bytes and becomes a definition of 72 bytes, and
+  a region of 30 bytes becomes a zone of several hundred plus validation's own scratch (25 % of the
+  import's allocations in a DHAT profile, `engine::validate`). What the test gates instead
+  (provisional, `[fuzz]`): parse ≤ 40 × input + 16 KiB and import ≤ 256 × input + 64 KiB for every
+  fuzz copy (worst margins 11.5 kB and 29 kB), plus the caps above for the blow-ups a linear bound
+  cannot see. Two allocation sinks found by DHAT were fixed on the way: the velocity curve copied
+  its point map at each of 127 velocities per region (950 kB of the feature file's 2 MB) and is
+  now built once per distinct curve; `<curve>` breakpoints are built once per index.
+- **Cost (provisional; void):** the Virtuosity subset (01 and 02, 10,578 regions parsed) parses at
+  786,739 regions/s and imports with its samples missing at 82,487 regions/s, best of 5 on one core;
+  the 1-minute load average was 4.24, above 2, so the figures are void (`[cost]` checks ≥ 20,000
+  only at a load of 2 or less and warns otherwise). After the M3 review's limits (2026-12-19):
+  761,007 and 82,812 regions/s at load 4.20, void as well; the default fuzz run gives the same
+  worst ratios (parse 29.1 ×, import 158 ×, margins −11.6 kB and −30.2 kB against the bounds).
+- **What the allocation rows count:** `myzel::testing` counts `operator new` only. JUCE's
+  `HeapBlock`, `MemoryBlock` and `String` storage allocate through `malloc`/`realloc`, which the
+  counter does not see, so a buffer the zip reader or a WAV reader grows that way is outside every
+  allocation row of Gate 10 (the M3 review). The sizes such buffers reach are bounded by the checks
+  above (declared sizes, the inflate ratio, the per-file caps) rather than measured. Rejected: an
+  interposed `malloc` (not portable to the Windows and macOS runs).
 
 ## Proposed changes to PLAN.md
 
@@ -1075,11 +1813,15 @@ pitch tracking, 9's curves and 10's velocity curve are in the engine's NOTES wit
 - How FluidSynth scales `initialAttenuation` against the specification's centibels; the SF2
   specification's concave transform formula (§9.5 not read in full).
 - The `smpl` chunk's loop-end convention (inclusive assumed).
-- Bitwig's key and velocity fade semantics (width inside the range assumed).
+- Bitwig's key and velocity fade semantics (width inside the range assumed; ConvertWithMoss not
+  run in M3 either, so still unchecked against another reader).
 - Decent Sampler's auxiliary output target names; `.dslibrary` beyond a user's statement; the
   `<modulators>` and `<effects>` details (not mapped in v1).
 - How often each host calls `getStateInformation`; the size at which embedded sessions become
   a problem in Ardour, Bitwig and Reaper.
+- Gate 11 relocation on Windows and macOS (separators, case-insensitive file systems): run on
+  Linux only; the cache folders on those systems are written from the documentation.
+- The relink listing on a slow or network disk, and on a tree of 100,000 files.
 - FluidR3's own COPYING file (only Debian's copyright summary read).
 - Any trademark register; the EU and German registers in particular.
 - Whether Versilian's "2.1.1 Community Edition" on the web page and the GitHub 1.1.0 SFZ release

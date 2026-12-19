@@ -16,13 +16,25 @@ endfunction()
 file(GLOB AGATE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
 file(GLOB AGATE_SUPPORT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/support/*.cpp)
 
-add_executable(AgateTests ${AGATE_TEST_SOURCES} ${AGATE_SUPPORT_SOURCES})
+# Every test executable keeps the user's folders in a temporary folder of its own (env/UserFolders.cpp).
+set(AGATE_TEST_ENV ${CMAKE_CURRENT_SOURCE_DIR}/env/UserFolders.cpp)
+
+add_executable(AgateTests ${AGATE_TEST_SOURCES} ${AGATE_SUPPORT_SOURCES} ${AGATE_TEST_ENV})
 target_include_directories(AgateTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(AgateTests PRIVATE AgateShared MyzelAllocations MyzelGates Catch2::Catch2WithMain)
 myzel_prebuilt_juce(AgateTests test)
 target_compile_definitions(AgateTests PRIVATE
     AGATE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 agate_discover_paced_tests(AgateTests)
+
+# The shared preset kit (common/plugin) alone, without an Agate source: its parameter-only output
+# against the golden text recorded before the file-backed kind, and that kind on a stand-in codec.
+add_executable(AgateTests_presetkit ${CMAKE_CURRENT_SOURCE_DIR}/kit/PresetKitTests.cpp ${AGATE_TEST_ENV})
+target_link_libraries(AgateTests_presetkit PRIVATE AgateJuceConfig MyzelPlugin Catch2::Catch2WithMain)
+myzel_prebuilt_juce(AgateTests_presetkit test)
+target_compile_definitions(AgateTests_presetkit PRIVATE
+    AGATE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+catch_discover_tests(AgateTests_presetkit TEST_PREFIX "presetkit: ")
 
 # Per-area tests: tests/<area>/*.cpp against that area's own .cpp files only, without the processor.
 # Areas meet through header-only contracts and interfaces (src/dsp/engine/INTERFACES.md), so no area
@@ -45,15 +57,23 @@ function(agate_area_sources area out)
         file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/dsp/engine/voice/*.cpp)
     elseif(area STREQUAL "formats")
         file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/formats/*.cpp ${src}/dsp/engine/Instrument*.cpp)
+        # The browser's back end reads names, WAV and AIFF headers and the cache key the analysis area's way.
+        list(APPEND files ${src}/dsp/analysis/Names.cpp ${src}/dsp/analysis/Cache.cpp ${src}/dsp/analysis/AudioFile.cpp)
     elseif(area STREQUAL "build")
         # The instrument-building operations over the instrument data and the document; the drop targets
         # and the slicing call the analysis area's steps and are tested in AgateTests (src/dsp/build/NOTES.md).
         file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/dsp/build/*.cpp ${src}/formats/*.cpp ${src}/dsp/engine/Instrument*.cpp)
         list(FILTER files EXCLUDE REGEX "/dsp/build/(Drop|QuickSlicing|ClientPort|ZoneAnalysis|FlexRender)\\.cpp$")
+        list(FILTER files EXCLUDE REGEX "/formats/Browser[^/]*\\.cpp$")
     elseif(area STREQUAL "flex")
         # The FIFO's plane O is the loader's half-band (src/dsp/flex/NOTES.md, The Flex voice).
         file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/dsp/flex/*.cpp)
         list(APPEND files ${src}/dsp/stream/HalfBand.cpp)
+    elseif(area STREQUAL "stream")
+        # The file reader opens zip entries and SoundFont samples in place (src/formats/NOTES.md, `.agatepack`, SF2 and SF3).
+        file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/dsp/stream/*.cpp)
+        list(APPEND files ${src}/formats/PackZip.cpp ${src}/formats/Fingerprint.cpp ${src}/formats/SoundFontReader.cpp
+                          ${src}/formats/SoundFont.cpp ${src}/dsp/engine/InstrumentModel.cpp)
     elseif(NOT area STREQUAL "interfaces")
         file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/dsp/${area}/*.cpp)
     endif()
@@ -67,7 +87,7 @@ foreach(area IN LISTS AGATE_AREAS)
     endif()
 
     agate_area_sources(${area} area_sources)
-    add_executable(AgateTests_${area} ${area_tests} ${area_sources})
+    add_executable(AgateTests_${area} ${area_tests} ${area_sources} ${AGATE_TEST_ENV})
     target_include_directories(AgateTests_${area} PRIVATE
         ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
     target_link_libraries(AgateTests_${area} PRIVATE
@@ -86,7 +106,7 @@ foreach(area IN LISTS AGATE_AREAS)
     if(area STREQUAL "flex")
         target_link_libraries(AgateTests_flex PRIVATE AgateBungee MyzelAllocations)
     endif()
-    if(area STREQUAL "stream" OR area STREQUAL "engine")
+    if(area STREQUAL "stream" OR area STREQUAL "engine" OR area STREQUAL "formats")
         target_link_libraries(AgateTests_${area} PRIVATE MyzelAllocations)
     endif()
     if(area STREQUAL "voice")

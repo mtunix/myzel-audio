@@ -53,8 +53,8 @@ public:
     /** Any thread: the session's Instrument child, read on the worker; an empty document clears the instrument. Returns its data revision. */
     std::uint64_t loadSessionDocument (const juce::String& document, const juce::String& documentPath);
 
-    /** Message thread: reads an .agate file on the worker. */
-    void loadFile (const juce::File&);
+    /** Message thread: reads an instrument file of any format on the worker (formats::importInstrument); `item` picks one of several. */
+    void loadFile (const juce::File&, const juce::String& item = {});
 
     /** Message thread: an edit; the whole value, so undo keeps values and calls this again. Returns its data revision. */
     std::uint64_t setInstrument (engine::Instrument, const juce::File& documentFile);
@@ -133,6 +133,7 @@ private:
         Source source = Source::session;
         juce::String document, documentPath;
         juce::File file;
+        juce::String item;
         std::optional<engine::Instrument> instrument;
         juce::File documentFile;
     };
@@ -218,6 +219,8 @@ private:
     std::uint64_t appliedRevision = 0;
     std::uint64_t currentDataRevision = 0;
     std::uint32_t keySwitchEpoch = 0;       // stamped on each snapshot: bumped by a load and a key-switch edit
+    std::uint32_t loadEpoch = 0;            // stamped on each snapshot: bumped by a load only, which sends initialCcs
+    std::vector<std::pair<std::uint8_t, std::uint8_t>> initialCcs;
     bool snapshotComplete = true;           // the last snapshot was built with every sample ready, failed or missing (none at first)
     std::vector<Notice> notices;
 

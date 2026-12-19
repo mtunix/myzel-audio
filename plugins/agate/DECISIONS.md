@@ -162,3 +162,76 @@ rather than reading it whole; new entries are appended here.
     figure stands. Rejected: an opt-in flag alone (it relies on remembering).
 48. **The voice battery gates on every render bit-exact** (2026-12-18, M2 agent): Settled 31's rule was
     checked only within 1e-6, which a sound change can pass.
+49. **Gate 9's Normalise row on the NSynth holdout counts the run after the M2 fix** (2026-12-19,
+    manager; amends 47 for this row): Normalise has no tuned constant, so a bug fixed after seeing the
+    holdout cannot fit it to the holdout. The first figure (1.22 LU against 0.1) stays in HISTORY.md's M2
+    entry and PLAN's *Analysis* gives both. The other holdout failures stand.
+50. **A document load's undo and redo refuse whole while the host rebuilds** (2026-12-19, M3 agent, from
+    the M3 state review; completes 34): `PresetHost::presetDocumentBusy()` (Agate: the instrument host is
+    loading) makes the swap's undo and repeated perform refuse, and a gate action opening the load's
+    transaction makes a redo refuse before any parameter moves; JUCE then clears the history. An undo
+    during the rebuild had swapped the child back while the worker built the loaded document, which
+    then applied over it. Rejected: restoring a snapshot of the host's instrument on undo (two sources
+    of truth for one load).
+51. **SFZ caps sit ten times above the largest committed kit, with an include count and an expansion
+    budget** (2026-12-19, M3 agent, from the M3 formats review): 16,384 includes, 16 MiB of text,
+    131,072 regions, 2 Mi inherited definitions, all `$` expansion at most 4 × the text read + 16 KiB.
+    A 9-level include fan-out and reused doubling defines reached gigabytes under the old caps.
+    Rejected: a byte budget alone (a fan-out of empty files costs per include).
+52. **A zip entry claiming more than 100 × its compressed size + 64 KiB is refused** (2026-12-19, M3
+    agent, formats review): a deflated bomb filled the extraction cache. Audio and XML compress
+    1.1–10:1; a long silent WAV deflated past 100:1 is refused (such entries are stored by the tools
+    that write these formats). Rejected: no ratio (the declared size bounds memory, not disk); a
+    ratio per file type; refusing the whole archive.
+53. **The extracted-entry cache is held to 2 GiB, least recently opened archive first** (2026-12-19, M3
+    agent, formats review): it grew with every re-zipped library previewed. Never the archive being
+    opened. Rejected: no bound; a size per archive (many small zips evade it).
+54. **Zip names Windows or macOS cannot hold refuse the archive; duplicates compare case-folded; the
+    writers sanitise what they name** (2026-12-19, M3 agent, formats review): control characters,
+    trailing `.` or space, device names (`CON`, `COM1`, …); `zip::safeComponent` for packs, unpacks and
+    `.multisample` exports, so a file written on Linux opens everywhere. Rejected: renaming on read
+    (an archive that escapes is not trusted, as for `..`).
+55. **A stored entry read in place is not CRC-checked** (2026-12-19, M3 agent, formats review): the frame
+    reader reads it in pieces, out of order; entries copied out are. A damaged stored sample plays
+    damaged. Rejected: a CRC pass over every stored entry at load (a second read of the whole pack).
+56. **A save that leaves a sample out of the embedding says which** (2026-12-19, M3 agent, state
+    review): `notEmbedded` items in `AgateProcessor::lastSaveReport()` for the M4 warning; the save goes
+    ahead with the samples it has. Rejected: failing the save (the host loses the whole state); a
+    silent omission (the session seems self-contained and is not).
+57. **A/B slots' samples are not embedded** (2026-12-19, M3 agent, state review): the hidden slot is a
+    document text; its samples are embedded only where the current instrument uses them, and it
+    relinks like any document. The M4 A/B control says so. Rejected: embedding both slots (doubles a
+    save for a comparison aid).
+58. **SFZ export decodes container samples to WAV and sanitises labels** (2026-12-19, M3 agent, formats
+    review): an SF2 or zip member becomes `<Name> Samples/<stem>.wav` (a WAV entry byte for byte), since
+    SFZ cannot name a member and every player read the container as one bad sample; `=`, `<`, `>`, `//`
+    in a label become `-`, `(`, `)`, `/` and are reported. Rejected: refusing the export.
+59. **No exporter ships a changed sample** (2026-12-19, M3 agent, formats review): a found file is
+    fingerprinted again at export and one that differs from the document's is left out and reported
+    `changedSample`. Rejected: exporting what is at the path (another recording under the instrument's
+    name).
+60. **FluidSynth's feature-bank rows are gated, the four that differ held by name** (2026-12-19, M3
+    agent, formats review): presets 9 (key 60, 1000 ms: the LFO's volume modulation) and 13 (key 62, 50,
+    200, 1000 ms: a decay needing another curve, `envelopeCurve`) differ; both presets had been left out
+    of the check, so their other rows were never gated. The ConvertWithMoss oracle row stays not run. Rejected: loosening the 1 dB bound.
+61. **The browser writes the settings file read-modify-write under a named lock, recents a second after
+    the last use** (2026-12-19, M3 agent, browser review): two instances overwrote each other's
+    favourites, and each preview wrote the file. Rejected: one writer per process (hosts sandbox
+    plugins in separate processes); a write per click.
+62. **"Undone to the same text reads unmodified" holds for documents this version writes** (2026-12-19,
+    M3 agent, state review): a foreign or older `.agate` is kept verbatim until its first edit rewrites
+    it, so undoing that edit gives other bytes. A sound with no baseline reads modified. Rejected:
+    normalising every document on load (the file's text is what the report and the session keep).
+63. **Every Agate test executable runs with `HOME` and `XDG_CACHE_HOME` in a temporary folder** (Linux;
+    2026-12-19, M3 agent, state and browser reviews): the runs wrote the developer's settings, relink
+    memory and caches, and an earlier run's cache answered a later one. A Catch listener in
+    `tests/env/`, not in `tests/support/` (AgateMeasure compiles that without Catch). Rejected: an
+    override per test (one forgotten writes the real folder).
+64. **The analysis disk cache keeps one folder per analysis version** (`<cache>/v<N>/`; 2026-12-19, M3
+    agent, browser review): two Agate versions sharing the cache deleted each other's entries as
+    mismatched. Rejected: keeping only the newest version's entries.
+65. **SFZ allocation is gated at 40 × (parse) and 256 × (import) the text + a fixed allowance, not 4 ×**
+    (2026-12-19, M3 agent; PLAN *Gates* 10): SFZ is the densest text (`key=60` is 6 bytes and becomes a
+    72-byte definition), and the parsers' bound counts every allocation, not the peak; the hostile
+    shapes are stopped by the caps (51) instead. The other formats hold 4 ×. Rejected: 4 × for SFZ
+    (fails on every real file, measured 29.5 × parse, 159 × import).

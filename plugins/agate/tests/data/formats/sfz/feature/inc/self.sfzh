@@ -1,0 +1,2 @@
+#include "inc/self.sfzh"
+<region>sample=tone_plain.wav key=118

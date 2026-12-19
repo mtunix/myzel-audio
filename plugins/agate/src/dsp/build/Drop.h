@@ -34,6 +34,13 @@ struct DropSettings
     bool autoLoop = true;                   // Optimized
     bool normalise = true;                  // Optimized: one gain per stack to the target loudness
     std::optional<double> hostTempo;        // Slice: the tempo when the file has none
+
+    /**
+        Optimized: an existing group's ID (the browser's Load into the selected group). Each zone
+        then lands there on its root key alone, never spread over the keys between roots; a group
+        gone meanwhile gives a new one, with a note.
+    */
+    juce::String intoGroup;
 };
 
 /** An auto-loop candidate as the zone's loop: forward, its crossfade correlated with the candidate's r. */

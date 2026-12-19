@@ -4,10 +4,12 @@
 #include "dsp/build/Drop.h"
 #include "dsp/build/Record.h"
 #include "dsp/build/ZoneAnalysis.h"
+#include "formats/Relink.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 #include <juce_events/juce_events.h>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -29,6 +31,7 @@ public:
     explicit InstrumentBuilder (AgateProcessor&);
     ~InstrumentBuilder() override;
 
+    /** The five drop targets; one instrument file dropped alone opens instead (AgateProcessor::openInstrument), as a finished operation with no undo step. */
     std::shared_ptr<build::Operation> drop (std::vector<juce::File>, const build::DropSettings&);
     std::shared_ptr<build::Operation> setQuickMode (engine::QuickMode);
     std::shared_ptr<build::Operation> slice (const engine::QuickSettings::Slice&);
@@ -53,6 +56,18 @@ public:
     /** Arms the recorder with Quick's Record settings; the take loads into Classic when it ends. */
     std::shared_ptr<build::RecordOperation> record();
     void stopRecording();
+
+    /**
+        Relink (../formats/NOTES.md, Relink, steps 2 to 5): searches the folders for every missing or
+        changed sample on a thread of its own, remembers the moves learnt and the folders, and fixes
+        every sample found in one undo step. `onOutcome` (message thread, once) gets the search's
+        outcome however it ended: the *changed* offers for acceptRelinkOffer, the report.
+    */
+    std::shared_ptr<build::Operation> relink (const juce::Array<juce::File>& folders,
+                                              std::function<void (const formats::relink::Outcome&)> onOutcome = {});
+
+    /** The user takes a *changed* file for its sample (Relink 5): one undo step; the new fingerprint is saved with the next save. */
+    std::shared_ptr<build::Operation> acceptRelinkOffer (const formats::relink::Offer&);
 
     /** The slice pattern as a MIDI file to drag out; none without a slice set. */
     juce::File dragMidi();

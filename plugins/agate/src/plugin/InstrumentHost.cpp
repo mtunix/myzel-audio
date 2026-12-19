@@ -1,10 +1,13 @@
 #include "plugin/InstrumentHost.h"
 
 #include "dsp/stream/FrameReader.h"
+#include "formats/Import.h"
+#include "formats/SfzImport.h"
 #include "formats/SessionDocument.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <set>
 #include <thread>
 #include <unordered_map>
@@ -147,12 +150,13 @@ std::uint64_t InstrumentHost::loadSessionDocument (const juce::String& document,
     return revision;
 }
 
-void InstrumentHost::loadFile (const juce::File& file)
+void InstrumentHost::loadFile (const juce::File& file, const juce::String& item)
 {
     Job job;
     job.revision = job.dataRevision = ++postedRevision;
     job.source = Source::file;
     job.file = file;
+    job.item = item;
     postedLoad.store (job.revision);
     post (std::move (job));
 }
@@ -436,7 +440,7 @@ InstrumentHost::Prepared InstrumentHost::prepare (Job job)
 
         case Source::file:
         {
-            auto read = formats::readDocumentFile (job.file);
+            auto read = formats::importInstrument (job.file, job.item);
             p.result = read.result;
             p.report = std::move (read.report);
             p.instrument = std::move (read.instrument);
@@ -538,7 +542,15 @@ void InstrumentHost::apply (Prepared p)
     }
 
     if (p.source != Source::edit)
+    {
         appliedLoad.store (p.revision);
+
+        // The CCs an imported file asks to start from (SFZ set_ccN), sent once at the load's swap.
+        ++loadEpoch;
+        initialCcs.clear();
+        for (const auto& [number, value] : formats::sfzInitialCcValues (p.instrument))
+            initialCcs.emplace_back ((std::uint8_t) number, (std::uint8_t) std::lround (value * 127.0f));
+    }
 
     // A load restores its saved latch; an edit keeps the engine's, unless it changes the keys.
     const auto newKeys = ! sameKeySwitchKeys (p.instrument.voice.keySwitch, current.voice.keySwitch);
@@ -610,6 +622,8 @@ void InstrumentHost::rebuild()
     const std::lock_guard<std::mutex> guard (engineLock);
     auto snapshot = engine.buildSnapshot (current, resolved);
     snapshot->keySwitchEpoch = keySwitchEpoch;
+    snapshot->loadEpoch = loadEpoch;
+    snapshot->initialCcs = initialCcs;
     engine.publish (std::move (snapshot));
 
     voiceCap.store (current.voice.polyphony, std::memory_order_relaxed);

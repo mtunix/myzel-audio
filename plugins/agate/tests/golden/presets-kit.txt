@@ -1,0 +1,334 @@
+# parameters only
+## entries
+Init | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Init" category="Basics" presetVersion="2"/>
+
+Loud | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Loud" category="Basics" presetVersion="2" gain="12.0" mode="1"
+           mix="50.0" seed="BBBB-0002"/>
+
+Half | Other | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Half" category="Other" presetVersion="2" gain="-6.5" mix="25.0"/>
+
+
+## fresh
+Init [Basics] index 0 factory clean
+gain=0.0000 mode=0.0000 mix=100.0000 bypass=0.0000 seed=AAAA-0001
+<?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset presetVersion="2" gain="0.0" mode="0.0" mix="100.0"/>
+
+## load Loud
+Loud [Basics] index 1 factory clean
+gain=12.0000 mode=1.0000 mix=50.0000 bypass=0.0000 seed=AAAA-0001 applied 1
+## undo
+Loud [Basics] index 1 factory modified
+gain=0.0000 mode=0.0000 mix=100.0000 bypass=0.0000 seed=AAAA-0001
+## redo
+Loud [Basics] index 1 factory clean
+gain=12.0000 mode=1.0000 mix=50.0000 bypass=0.0000 seed=AAAA-0001
+## edited
+Loud [Basics] index 1 factory modified
+gain=3.2500 mode=1.0000 mix=50.0000 bypass=0.0000 seed=AAAA-0001
+## save
+|My One [User] index 3 user clean
+<?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset presetVersion="2" gain="3.25" mode="1.0" mix="50.0" name="My One"
+           category="User"/>
+
+Init | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Init" category="Basics" presetVersion="2"/>
+
+Loud | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Loud" category="Basics" presetVersion="2" gain="12.0" mode="1"
+           mix="50.0" seed="BBBB-0002"/>
+
+Half | Other | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Half" category="Other" presetVersion="2" gain="-6.5" mix="25.0"/>
+
+My One | User | user | My One.xml | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset presetVersion="2" gain="3.25" mode="1.0" mix="50.0" name="My One"
+           category="User"/>
+
+
+## exists
+10
+## empty name
+Please enter a name.
+## step +1
+Init [Basics] index 0 factory clean
+gain=0.0000 mode=0.0000 mix=100.0000 bypass=0.0000 seed=AAAA-0001
+## step -1
+My One [User] index 3 user clean
+gain=3.2500 mode=1.0000 mix=50.0000 bypass=0.0000 seed=AAAA-0001
+## rename
+|Renamed [User] index 3 user clean
+<?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset presetVersion="2" gain="3.25" mode="1.0" mix="50.0" name="Renamed"
+           category="User"/>
+
+Init | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Init" category="Basics" presetVersion="2"/>
+
+Loud | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Loud" category="Basics" presetVersion="2" gain="12.0" mode="1"
+           mix="50.0" seed="BBBB-0002"/>
+
+Half | Other | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Half" category="Other" presetVersion="2" gain="-6.5" mix="25.0"/>
+
+Renamed | User | user | Renamed.xml | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset presetVersion="2" gain="3.25" mode="1.0" mix="50.0" name="Renamed"
+           category="User"/>
+
+
+## rename factory
+Factory presets cannot be renamed.
+## mix lock
+Half [Other] index 2 factory clean
+gain=-6.5000 mode=0.0000 mix=40.0000 bypass=0.0000 seed=AAAA-0001 locked 1
+## A/B to empty B
+Loud [Basics] index 1 factory clean slot 1
+<?xml version="1.0" encoding="UTF-8"?>
+
+<UI presetName="Loud" presetIsUser="0" mixLock="0" abActive="1">
+  <SlotA presetVersion="2" gain="12.0" mode="1.0" mix="50.0" presetName="Loud"
+         presetIsUser="0"/>
+  <SlotB presetVersion="2" gain="12.0" mode="1.0" mix="50.0" presetName="Loud"
+         presetIsUser="0"/>
+</UI>
+
+## A/B back to A
+Loud [Basics] index 1 factory clean slot 0
+gain=12.0000 mode=1.0000 mix=50.0000 bypass=0.0000 seed=AAAA-0001
+<?xml version="1.0" encoding="UTF-8"?>
+
+<UI presetName="Loud" presetIsUser="0" mixLock="0" abActive="0">
+  <SlotA presetVersion="2" gain="12.0" mode="1.0" mix="50.0" presetName="Loud"
+         presetIsUser="0"/>
+  <SlotB presetVersion="2" gain="-3.0" mode="1.0" mix="50.0" presetName="Loud"
+         presetIsUser="0"/>
+</UI>
+
+## A/B undo
+Loud [Basics] index 1 factory modified
+gain=-3.0000 mode=1.0000 mix=50.0000 bypass=0.0000 seed=AAAA-0001
+## A/B copy
+<?xml version="1.0" encoding="UTF-8"?>
+
+<UI presetName="Loud" presetIsUser="0" mixLock="0" abActive="0">
+  <SlotA presetVersion="2" gain="12.0" mode="1.0" mix="50.0" presetName="Loud"
+         presetIsUser="0"/>
+  <SlotB presetVersion="2" gain="-3.0" mode="1.0" mix="50.0" presetName="Loud"
+         presetIsUser="0"/>
+</UI>
+
+## delete
+|Loud [Basics] index 1 factory modified
+Init | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Init" category="Basics" presetVersion="2"/>
+
+Loud | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Loud" category="Basics" presetVersion="2" gain="12.0" mode="1"
+           mix="50.0" seed="BBBB-0002"/>
+
+Half | Other | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Half" category="Other" presetVersion="2" gain="-6.5" mix="25.0"/>
+
+
+## delete factory
+Factory presets cannot be deleted.
+## session
+<?xml version="1.0" encoding="UTF-8"?> <KitState seed="AAAA-0001" stateVersion="3"><PARAM id="bypass" value="0.0"/><PARAM id="gain" value="-3.0"/><PARAM id="mix" value="50.0"/><PARAM id="mode" value="1.0"/><UI presetName="Loud" presetIsUser="0" mixLock="0" abActive="0"><SlotA presetVersion="2" gain="12.0" mode="1.0" mix="50.0" presetName="Loud" presetIsUser="0"/><SlotB presetVersion="2" gain="-3.0" mode="1.0" mix="50.0" presetName="Loud" presetIsUser="0"/></UI></KitState>
+## restored
+Loud [Basics] index 1 factory modified
+gain=-3.0000 mode=1.0000 mix=50.0000 bypass=0.0000 seed=AAAA-0001
+same bytes 1
+## host calls
+Loud/factory My One/user Init/factory My One/user Renamed/user lock Half/factory unlock Loud/factory Loud/factory applied 6
+# with a state property
+## entries
+Init | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Init" category="Basics" presetVersion="2"/>
+
+Loud | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Loud" category="Basics" presetVersion="2" gain="12.0" mode="1"
+           mix="50.0" seed="BBBB-0002"/>
+
+Half | Other | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Half" category="Other" presetVersion="2" gain="-6.5" mix="25.0"/>
+
+
+## fresh
+Init [Basics] index 0 factory clean
+gain=0.0000 mode=0.0000 mix=100.0000 bypass=0.0000 seed=AAAA-0001
+<?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset presetVersion="2" gain="0.0" mode="0.0" mix="100.0" seed="AAAA-0001"/>
+
+## load Loud
+Loud [Basics] index 1 factory clean
+gain=12.0000 mode=1.0000 mix=50.0000 bypass=0.0000 seed=BBBB-0002 applied 1
+## undo
+Loud [Basics] index 1 factory modified
+gain=0.0000 mode=0.0000 mix=100.0000 bypass=0.0000 seed=AAAA-0001
+## redo
+Loud [Basics] index 1 factory clean
+gain=12.0000 mode=1.0000 mix=50.0000 bypass=0.0000 seed=BBBB-0002
+## edited
+Loud [Basics] index 1 factory modified
+gain=3.2500 mode=1.0000 mix=50.0000 bypass=0.0000 seed=BBBB-0002
+## save
+|My One [User] index 3 user clean
+<?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset presetVersion="2" gain="3.25" mode="1.0" mix="50.0" seed="BBBB-0002"
+           name="My One" category="User"/>
+
+Init | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Init" category="Basics" presetVersion="2"/>
+
+Loud | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Loud" category="Basics" presetVersion="2" gain="12.0" mode="1"
+           mix="50.0" seed="BBBB-0002"/>
+
+Half | Other | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Half" category="Other" presetVersion="2" gain="-6.5" mix="25.0"/>
+
+My One | User | user | My One.xml | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset presetVersion="2" gain="3.25" mode="1.0" mix="50.0" seed="BBBB-0002"
+           name="My One" category="User"/>
+
+
+## exists
+10
+## empty name
+Please enter a name.
+## step +1
+Init [Basics] index 0 factory clean
+gain=0.0000 mode=0.0000 mix=100.0000 bypass=0.0000 seed=AAAA-0001
+## step -1
+My One [User] index 3 user clean
+gain=3.2500 mode=1.0000 mix=50.0000 bypass=0.0000 seed=BBBB-0002
+## rename
+|Renamed [User] index 3 user clean
+<?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset presetVersion="2" gain="3.25" mode="1.0" mix="50.0" seed="BBBB-0002"
+           name="Renamed" category="User"/>
+
+Init | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Init" category="Basics" presetVersion="2"/>
+
+Loud | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Loud" category="Basics" presetVersion="2" gain="12.0" mode="1"
+           mix="50.0" seed="BBBB-0002"/>
+
+Half | Other | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Half" category="Other" presetVersion="2" gain="-6.5" mix="25.0"/>
+
+Renamed | User | user | Renamed.xml | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset presetVersion="2" gain="3.25" mode="1.0" mix="50.0" seed="BBBB-0002"
+           name="Renamed" category="User"/>
+
+
+## rename factory
+Factory presets cannot be renamed.
+## mix lock
+Half [Other] index 2 factory clean
+gain=-6.5000 mode=0.0000 mix=40.0000 bypass=0.0000 seed=AAAA-0001 locked 1
+## seed lock
+Loud [Basics] index 1 factory clean
+gain=12.0000 mode=1.0000 mix=50.0000 bypass=0.0000 seed=AAAA-0001
+## seed unlocked
+Init [Basics] index 0 factory clean
+gain=0.0000 mode=0.0000 mix=100.0000 bypass=0.0000 seed=AAAA-0001
+## A/B to empty B
+Loud [Basics] index 1 factory clean slot 1
+<?xml version="1.0" encoding="UTF-8"?>
+
+<UI presetName="Loud" presetIsUser="0" mixLock="0" seedLock="0" abActive="1">
+  <SlotA presetVersion="2" gain="12.0" mode="1.0" mix="50.0" seed="BBBB-0002"
+         presetName="Loud" presetIsUser="0"/>
+  <SlotB presetVersion="2" gain="12.0" mode="1.0" mix="50.0" seed="BBBB-0002"
+         presetName="Loud" presetIsUser="0"/>
+</UI>
+
+## A/B back to A
+Loud [Basics] index 1 factory clean slot 0
+gain=12.0000 mode=1.0000 mix=50.0000 bypass=0.0000 seed=BBBB-0002
+<?xml version="1.0" encoding="UTF-8"?>
+
+<UI presetName="Loud" presetIsUser="0" mixLock="0" seedLock="0" abActive="0">
+  <SlotA presetVersion="2" gain="12.0" mode="1.0" mix="50.0" seed="BBBB-0002"
+         presetName="Loud" presetIsUser="0"/>
+  <SlotB presetVersion="2" gain="-3.0" mode="1.0" mix="50.0" seed="BBBB-0002"
+         presetName="Loud" presetIsUser="0"/>
+</UI>
+
+## A/B undo
+Loud [Basics] index 1 factory modified
+gain=-3.0000 mode=1.0000 mix=50.0000 bypass=0.0000 seed=BBBB-0002
+## A/B copy
+<?xml version="1.0" encoding="UTF-8"?>
+
+<UI presetName="Loud" presetIsUser="0" mixLock="0" seedLock="0" abActive="0">
+  <SlotA presetVersion="2" gain="12.0" mode="1.0" mix="50.0" seed="BBBB-0002"
+         presetName="Loud" presetIsUser="0"/>
+  <SlotB presetVersion="2" gain="-3.0" mode="1.0" mix="50.0" seed="BBBB-0002"
+         presetName="Loud" presetIsUser="0"/>
+</UI>
+
+## delete
+|Loud [Basics] index 1 factory modified
+Init | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Init" category="Basics" presetVersion="2"/>
+
+Loud | Basics | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Loud" category="Basics" presetVersion="2" gain="12.0" mode="1"
+           mix="50.0" seed="BBBB-0002"/>
+
+Half | Other | factory |  | <?xml version="1.0" encoding="UTF-8"?>
+
+<KitPreset name="Half" category="Other" presetVersion="2" gain="-6.5" mix="25.0"/>
+
+
+## delete factory
+Factory presets cannot be deleted.
+## session
+<?xml version="1.0" encoding="UTF-8"?> <KitState seed="BBBB-0002" stateVersion="3"><PARAM id="bypass" value="0.0"/><PARAM id="gain" value="-3.0"/><PARAM id="mix" value="50.0"/><PARAM id="mode" value="1.0"/><UI presetName="Loud" presetIsUser="0" mixLock="0" seedLock="0" abActive="0"><SlotA presetVersion="2" gain="12.0" mode="1.0" mix="50.0" seed="BBBB-0002" presetName="Loud" presetIsUser="0"/><SlotB presetVersion="2" gain="-3.0" mode="1.0" mix="50.0" seed="BBBB-0002" presetName="Loud" presetIsUser="0"/></UI></KitState>
+## restored
+Loud [Basics] index 1 factory modified
+gain=-3.0000 mode=1.0000 mix=50.0000 bypass=0.0000 seed=BBBB-0002
+same bytes 1
+## host calls
+Loud/factory My One/user Init/factory My One/user Renamed/user lock Half/factory unlock Loud/factory Init/factory Loud/factory Loud/factory applied 8

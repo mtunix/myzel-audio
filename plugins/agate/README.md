@@ -69,7 +69,14 @@ build/plugins/agate/tests/AgateTests "[flex]"                   # Flex through t
 build/plugins/agate/tests/AgateTests "[processor]"              # loads against operations, undo and Save; Save during a pending edit
 build/plugins/agate/tests/AgateTests "[seams]"                  # a one-period X = 0 loop plays the unlooped file exactly
 taskset -c 4 build/plugins/agate/tests/AgateTests "[.perf][seams]"  # that loop's cycles against the unlooped file (void above load 2)
+build/plugins/agate/tests/AgateTests "[presets]"               # instruments as presets: folders, load and save, A/B, the header read
+build/plugins/agate/tests/AgateTests "[gate11]"                # the session state: embedding, relocation, damaged and newer states
+build/plugins/agate/tests/AgateTests "[browser]"               # the browser facade, the preview voice and Gate 13's back end
+build/plugins/agate/tests/AgateTests "[sf2][fluidsynth]"       # SF2 renders against FluidSynth (skipped without it; known rows held)
 build/plugins/agate/tests/AgateTests_<area>                     # one area alone: interfaces, player, stream, voice, engine, formats, flex, analysis, build
+build/plugins/agate/tests/AgateTests_formats "[sfz]"           # one format: [sfz], [sf2], [multisample], [dspreset], [pack], [zip], [relink], [browser]
+AGATE_SFZ_FUZZ=full build/plugins/agate/tests/AgateTests_formats "[sfz][fuzz]"   # every byte position (about 9 minutes)
+build/plugins/agate/tests/AgateTests_presetkit                  # the shared preset kit's document kind on a stand-in host
 build/plugins/agate/tests/AgateTests "[gates]"                  # Gates 1-7 through the real engine and processor on CI's reduced grids
 build/plugins/agate/tests/AgateTests "[golden]"                 # Gate 7's goldens per tier (AGATE_UPDATE_GOLDEN=1 re-records: intended sound changes only)
 build/plugins/agate/tests/AgateTests "[measure]"                # AgateMeasure's measurements on known answers
@@ -98,6 +105,7 @@ build/plugins/agate/tools/AgateMeasure flex --dump DIR          # also writes ev
                                                                 #   (autoloop --dump: every candidate's seam metrics; clicks --dump: each render)
 build/plugins/agate/tools/AgateMeasure clicks --quick           # one gate on CI's grid
 build/plugins/agate/tools/AgateMeasure stream                   # Gate 6, paced in real time (60 s nominal); run it alone
+build/plugins/agate/tools/AgateMeasure browser                  # Gate 13: the facade listing 10,000 files, preview latency, previews beside a full pool
 build/plugins/agate/tools/AgateMeasure perf --cpu 4             # Gate 12, cycles per voice (the measuring thread on a P-core; void above load 2);
                                                                 #   64 voices streaming from .cache/agate/perf, unpinned
 taskset -c 4 build/plugins/agate/tests/AgateTests_voice "[.perf]"  # the voice DSP's components alone (voice NOTES, Cost)
@@ -107,7 +115,9 @@ build/plugins/agate/tools/AgateMeasure --help                   # every gate and
 
 An area's target compiles that area's sources (`src/dsp/<area>`, or `src/formats`) and those of
 the areas it builds on (`tests/CMakeLists.txt`), without the processor; it appears once its test
-folder has a source file (reconfigure after adding the first one).
+folder has a source file (reconfigure after adding the first one). Every test executable runs with
+`HOME` and `XDG_CACHE_HOME` in a temporary folder of its own on Linux (`tests/env/UserFolders.cpp`),
+so no run reads or writes your settings, relink memory or caches.
 
 ## Licence
 

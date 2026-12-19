@@ -473,6 +473,15 @@ struct Engine::Impl
         if (! sessionMpe)
             mpe = MpeLayout::fromMode (next->voice.mpe);
 
+        // A load's starting CCs arrive as the messages would, on a channel outside an MPE zone's members.
+        if (old == nullptr || next->loadEpoch != old->loadEpoch)
+        {
+            const auto channel = mpe.isMember (0) ? 15 : 0;
+            for (const auto& [number, value] : next->initialCcs)
+                if (number < 120)
+                    controlChange (channel, number, value, now);
+        }
+
         telemetry.polyphony.store (next->voice.polyphony, std::memory_order_relaxed);
         telemetry.memoryBytes.store (next->memoryBytes, std::memory_order_relaxed);
     }

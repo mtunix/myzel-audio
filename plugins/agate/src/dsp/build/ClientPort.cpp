@@ -2,6 +2,7 @@
 
 #include "dsp/analysis/Cache.h"
 #include "dsp/analysis/Onsets.h"
+#include "formats/BrowserCache.h"
 
 #include <mutex>
 
@@ -21,7 +22,8 @@ std::shared_ptr<analysis::Service> sharedAnalysisService()
     analysis::Stages stages;
     analysis::addPitchStages (stages);
     analysis::addTimeStages (stages);
-    auto s = std::make_shared<analysis::Service> (std::move (stages), 0, std::make_shared<analysis::MemoryCache>());
+    // The disk cache the browser shares (../../formats/NOTES.md, Browser back end): a drop of files analysed before is instant.
+    auto s = std::make_shared<analysis::Service> (std::move (stages), 0, formats::browser::sharedAnalysisCache());
     shared = s;
     return s;
 }

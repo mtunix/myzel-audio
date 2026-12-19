@@ -1,0 +1,13 @@
+Bitwig .multisample test set (src/formats/NOTES.md, Test material; Gate 10)
+
+Toy Xylophone.multisample
+    From Bitwig's format repository, https://github.com/bitwig/multisample, test-data/,
+    commit 4e7971f18848114f229bdefcb2bb47552f55aff6, unchanged (675,432 bytes).
+    MIT licence, Copyright (c) 2021 Bitwig: LICENSE-bitwig-multisample.txt beside this file.
+    Nine samples in one implicit group; the expectations in tests/formats/MultisampleTests.cpp are
+    read from its multisample.xml by hand, the sample lengths from the WAV headers.
+
+features.multisample
+    Written by ../generate_multisample.py (python3 -I generate_multisample.py; deterministic, the
+    same bytes on every run). CC0: generated, no recorded material. Every attribute and element of
+    the format once, plus the items the load report must list.

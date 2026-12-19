@@ -279,7 +279,8 @@ host decides what a drop of a file does.
 - binds `EditTarget` to the processor (`getInstrumentData`, the host's document, the host's sample
   locations) and commits each edit as one undo step on its `juce::UndoManager`;
 - binds `AnalysisPort` to an `analysis::Client` on `sharedAnalysisService()`, one service per
-  process with every stage, kept by a weak pointer so its workers stop with the last instance;
+  process with every stage, kept by a weak pointer so its workers stop with the last instance; its
+  cache is the browser's, memory over disk (*(M3)* `formats::browser::sharedAnalysisCache()`);
 - owns the mailbox (async), the io thread and the record timer;
 - passes the host tempo (`AgateProcessor::getHostTempo`, the last block's) to Slice and Drag MIDI.
 

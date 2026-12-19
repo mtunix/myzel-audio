@@ -1,6 +1,8 @@
 #include "plugin/PluginProcessor.h"
 
+#include "plugin/BrowserPreview.h"
 #include "plugin/InstrumentBuilder.h"
+#include "plugin/Presets.h"
 
 #include "common/plugin/SessionState.h"
 #include "formats/SessionDocument.h"
@@ -72,10 +74,27 @@ AgateProcessor::~AgateProcessor()
         if (auto* macro = dynamic_cast<MacroParameter*> (apvts.getParameter (id)))
             macro->setModulationSink (nullptr);
 
-    // The host's worker and timer reach the engine; they stop first, after the builder that edits through them.
+    // The host's worker and timer reach the engine; they stop first, after the builder that edits through them
+    // and the presets that use the builder's history.
+    presets.reset();
+    preview.store (nullptr);
+    previewOwner.reset();
     builder.reset();
     host.reset();
     engine.reset();
+}
+
+BrowserPreview& AgateProcessor::getPreview()
+{
+    const std::lock_guard<std::mutex> guard (previewLock);
+    if (previewOwner == nullptr)
+    {
+        previewOwner = std::make_unique<BrowserPreview>();
+        if (preparedRate > 0.0)
+            previewOwner->prepare (preparedRate, preparedBlock);
+        preview.store (previewOwner.get(), std::memory_order_release);
+    }
+    return *previewOwner;
 }
 
 InstrumentBuilder& AgateProcessor::getBuilder()
@@ -83,6 +102,33 @@ InstrumentBuilder& AgateProcessor::getBuilder()
     if (builder == nullptr)
         builder = std::make_unique<InstrumentBuilder> (*this);
     return *builder;
+}
+
+Presets& AgateProcessor::getPresets()
+{
+    if (presets == nullptr)
+        presets = std::make_unique<Presets> (*this);
+    return *presets;
+}
+
+void AgateProcessor::openInstrument (const juce::File& file, const juce::String& item, const juce::String& name)
+{
+    auto& manager = getPresets().manager();
+    if (item.isEmpty())
+    {
+        manager.loadFile (file);
+        return;
+    }
+
+    loadInstrumentFile (file, item);
+    manager.setCurrent (name.isNotEmpty() ? name : file.getFileNameWithoutExtension(), false);
+}
+
+void AgateProcessor::instrumentChildChanged()
+{
+    const auto child = getInstrument();
+    documentRevision.store (host->loadSessionDocument (child[formats::session::documentProperty].toString(),
+                                                       child[formats::session::documentPathProperty].toString()));
 }
 
 bool AgateProcessor::isRecordInputOn() const
@@ -103,6 +149,14 @@ void AgateProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
     midiDecoder.reset();
     numDirect = 0;
     prepared = true;
+
+    {
+        const std::lock_guard<std::mutex> guard (previewLock);
+        preparedRate = sampleRate;
+        preparedBlock = maximumBlockSize;
+        if (previewOwner != nullptr)
+            previewOwner->prepare (sampleRate, maximumBlockSize);
+    }
     setLatencySamples (0);
 }
 
@@ -292,6 +346,10 @@ void AgateProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     context.offline = isNonRealtime();
 
     engine->process ({ events.data(), (size_t) numEvents }, context, buses, numSamples);
+
+    // After the engine, which replaces Main: the preview adds to it and never touches a voice of the pool.
+    if (auto* p = preview.load (std::memory_order_acquire); p != nullptr && buses.enabled (0))
+        p->process (buses.channels[0][0], buses.channels[0][1], numSamples, { events.data(), (size_t) numEvents }, context.transport, context.offline);
 }
 
 void AgateProcessor::captureRecordInput (const juce::AudioBuffer<float>& buffer, int numSamples) noexcept
@@ -537,13 +595,109 @@ void AgateProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.removeProperty (myzel::plugin::sessionState::versionId, nullptr);
     state.setProperty (myzel::plugin::sessionState::versionId, stateVersion, nullptr);
 
-    if (const auto xml = state.createXml())
-        copyXmlToBinary (*xml, destData);
+    auto child = state.getChildWithName (stateKeys::instrument);
+    const auto document = child[formats::session::documentProperty].toString();
+    const auto embedding = formats::session::wantsEmbedding (document);
+    std::vector<formats::SampleLocation> locations;
+
+    // Embed samples in the session (src/formats/NOTES.md, Host session state): the plain blob becomes the zip's first entry.
+    if (embedding)
+    {
+        auto read = formats::session::restore (document, child[formats::session::documentPathProperty].toString());
+        if (! read.empty && read.read.result.wasOk())
+        {
+            // The host's locations serve when they are this document's samples; a load still in flight is located here.
+            locations = host->sampleLocations();
+            const auto& samples = read.read.instrument.samples;
+            const auto current = std::all_of (samples.begin(), samples.end(), [&] (const engine::SampleRef& ref)
+            {
+                return std::any_of (locations.begin(), locations.end(), [&] (const formats::SampleLocation& l)
+                                    { return l.sampleId == ref.id && (l.status != formats::SampleStatus::found || ! ref.fingerprint.known() || l.fingerprint == ref.fingerprint); });
+            });
+            if (! current)
+                locations = formats::locateSamples (read.read.instrument, read.documentFile);
+
+            // An embedded copy is found by its fingerprint: a sample the document holds without one gets it in the copy saved.
+            bool filled = false;
+            for (auto& ref : read.read.instrument.samples)
+                for (const auto& l : locations)
+                    if (! ref.fingerprint.known() && l.sampleId == ref.id && l.status == formats::SampleStatus::found)
+                    {
+                        ref.fingerprint = l.fingerprint;
+                        filled = true;
+                    }
+            if (filled)
+                child.setProperty (formats::session::documentProperty, formats::session::store (read.read.instrument, read.documentFile).document, nullptr);
+        }
+    }
+    else
+        embedder.clear();
+
+    StateReport report;
+    const auto keep = [&]
+    {
+        const std::lock_guard<std::mutex> guard (stateReportLock);
+        saveReport = report;
+    };
+
+    const auto xml = state.createXml();
+    if (xml == nullptr)
+        return;
+
+    copyXmlToBinary (*xml, destData);
+    if (! embedding)
+        return keep();
+
+    const auto blob = destData;
+    const auto samples = formats::session::embeddedSamplesOf (locations, &report.items);
+    if (report.result = embedder.write (blob, samples, destData, report.items); report.result.failed())
+        destData = blob;        // too large for a zip, or out of memory: the session keeps its references, never a broken blob
+    keep();
+}
+
+AgateProcessor::StateReport AgateProcessor::lastSaveReport() const
+{
+    const std::lock_guard<std::mutex> guard (stateReportLock);
+    return saveReport;
+}
+
+AgateProcessor::StateReport AgateProcessor::lastStateReport() const
+{
+    const std::lock_guard<std::mutex> guard (stateReportLock);
+    return stateReport;
 }
 
 void AgateProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    StateReport report;
+    formats::session::StateRead embedded;
+
+    if (sizeInBytes > 0 && formats::session::isEmbeddedState (data, (size_t) sizeInBytes))
+    {
+        embedded = formats::session::readEmbedded (data, (size_t) sizeInBytes);
+        report.items = embedded.items;
+        if (embedded.result.failed())
+        {
+            report.result = embedded.result;
+            const std::lock_guard<std::mutex> guard (stateReportLock);
+            stateReport = report;
+            return;
+        }
+
+        data = embedded.stateXml.getData();
+        sizeInBytes = (int) embedded.stateXml.getSize();
+    }
+
+    // JUCE's XML reader takes a text cut short at its closing tags as whole: the length written before it tells.
+    const auto cutShort = sizeInBytes >= 8 && juce::ByteOrder::littleEndianInt (juce::addBytesToPointer (data, 4)) > (juce::uint32) sizeInBytes - 8;
+    auto state = cutShort ? juce::ValueTree() : myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+
+    {
+        const std::lock_guard<std::mutex> guard (stateReportLock);
+        stateReport = report;
+        if (! state.isValid())
+            stateReport.result = juce::Result::fail ("the session state could not be read; the instrument is unchanged");
+    }
 
     if (! state.isValid())
         return;

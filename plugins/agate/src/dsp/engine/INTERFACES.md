@@ -114,8 +114,8 @@ call the editor makes, with its threads, cancel and undo.
   `BlockContext::transport` (the processor reads the play head once per block); without one a Flex
   zone plays at its own tempo.
 - **Analysis** runs behind one `Service` per process (`build::sharedAnalysisService()`: the pitch
-  side's and the time side's stages, `clamp (cores − 2, 1, 4)` workers, a `MemoryCache` for the
-  option-independent kinds); each `InstrumentBuilder` holds a `Client` through `build::ClientPort`.
+  side's and the time side's stages, `clamp (cores − 2, 1, 4)` workers, the shared memory-over-disk
+  cache for the option-independent kinds); each `InstrumentBuilder` holds a `Client` through `build::ClientPort`.
 - **Operations** (`src/dsp/build`) read and commit whole instruments through `EditTarget`; in the
   plugin that is the processor, read with `InstrumentHost::latestInstrument()` (the newest posted
   edit while its new samples are located) and committed with `setInstrumentData`, one undo step each.

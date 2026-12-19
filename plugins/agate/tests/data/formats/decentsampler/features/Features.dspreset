@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DecentSampler minVersion="1.0.0" madeUpRoot="x">
+  <ui width="812" height="375"><tab name="main"><labeled-knob x="10" y="10" label="Tone"/></tab></ui>
+  <groups attack="0.01" decay="0.5" sustain="0.8" release="0.3" volume="-6dB" globalPan="10" glideTime="0.05" glideMode="legato">
+    <group name="Basics" volume="0.5" groupPan="-20" groupTuning="0.25">
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="50" hiNote="60" loVel="0" hiVel="100" volume="-3dB" pan="-50" start="10" end="4999"/>
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="61" hiNote="64" tuning="2.5" volume="0.25" attack="0.2" sustain="0.5"/>
+      <sample path="Samples/tone440.wav" rootNote="69" loNote="65" hiNote="70" pitchKeyTrack="0" tuning="0.5" ampEnvAttack="0.4" attack="0.9"/>
+      <sample path="Samples/tone440.wav" rootNote="69" loNote="71" hiNote="72" pitchKeyTrack="0" tuning="0.5" tuningIgnoresKeyTrack="true"/>
+    </group>
+    <group name="Loops" ampEnvEnabled="1">
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="40" hiNote="41" loopEnabled="1" loopStart="1000" loopEnd="3999" loopCrossfade="100" loopCrossfadeMode="linear"/>
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="42" hiNote="42" loopEnabled="true" loopStart="1000" loopEnd="3999" loopCrossfade="50" loopDuringRelease="false"/>
+      <sample path="Samples/looped.wav" rootNote="57" loNote="43" hiNote="43" loopEnabled="true"/>
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="44" hiNote="44" loopEnabled="0" loopStart="1000" loopEnd="3999"/>
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="45" hiNote="45" ampEnvEnabled="false"/>
+    </group>
+    <group name="Rules" trigger="release" releaseTriggerDecay="3dB" loCC64="64" hiCC64="127" output1Target="AUX_STEREO_OUTPUT_2">
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="30" hiNote="31"/>
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="32" hiNote="33" trigger="first" releaseTriggerDecay="0.5"/>
+    </group>
+    <group name="RR 1" seqMode="round_robin" seqPosition="1" tags="hat" silencedByTags="hat" silencingMode="normal">
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="20" hiNote="20"/>
+    </group>
+    <group name="RR 2" seqMode="round_robin" seqPosition="2" tags="open" silencedByTags="hat" silencingDecay="0.05">
+      <sample path="Samples/tone440.wav" rootNote="69" loNote="20" hiNote="20"/>
+    </group>
+    <group name="Zone RR" seqMode="round_robin" ampVelTrack="0.5">
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="22" hiNote="22" seqPosition="1"/>
+      <sample path="Samples/tone440.wav" rootNote="69" loNote="22" hiNote="22" seqPosition="2"/>
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="22" hiNote="22" seqPosition="3"/>
+    </group>
+    <group name="True random" seqMode="true_random" seqLength="4">
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="24" hiNote="24" seqPosition="1"/>
+      <sample path="Samples/tone440.wav" rootNote="69" loNote="24" hiNote="24" seqPosition="3"/>
+    </group>
+    <group name="Muted" enabled="false" attackCurve="0">
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="80" hiNote="80"/>
+      <oscillator waveform="sine"/>
+    </group>
+    <group name="Background" trigger="continuous">
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="0" hiNote="127" previousNotes="60" delay="0.5"/>
+    </group>
+    <group name="Stretch">
+      <sample path="Samples/tone220.wav" rootNote="57" loNote="90" hiNote="90" sampleMode="slice_stretch" beats="8" slices="0 1000" playbackMode="memory"/>
+      <sample path="Samples/missing.wav" rootNote="57" loNote="91" hiNote="91"/>
+      <sample rootNote="57" loNote="92" hiNote="92"/>
+    </group>
+  </groups>
+  <effects><effect type="lowpass" frequency="2000"/></effects>
+  <modulators><lfo shape="sine" frequency="2"/></modulators>
+  <midi><cc number="1"/></midi>
+  <unknownThing/>
+</DecentSampler>

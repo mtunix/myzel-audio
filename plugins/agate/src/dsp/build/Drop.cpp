@@ -250,7 +250,19 @@ engine::Instrument assembleOptimized (engine::Instrument instrument, const std::
         distinct.push_back (root);
     const auto keyRanges = analysis::chromaticKeyRanges (distinct);
 
-    const auto g = landGroup (instrument, dropName (usable), random);
+    size_t g = 0;
+    const auto into = std::find_if (instrument.groups.begin(), instrument.groups.end(),
+                                    [&] (const engine::Group& group) { return settings.intoGroup.isNotEmpty() && group.id == settings.intoGroup; });
+    const auto atRoots = into != instrument.groups.end();
+    if (atRoots)
+        g = (size_t) std::distance (instrument.groups.begin(), into);
+    else
+    {
+        if (settings.intoGroup.isNotEmpty())
+            notes.add ("The group to add to is gone: the files went into a new group");
+        g = landGroup (instrument, dropName (usable), random);
+    }
+
     juce::StringArray added;
     std::vector<engine::Zone> zones;
     int unconfident = 0, disagree = 0, uncertainStacks = 0, looped = 0;
@@ -291,8 +303,8 @@ engine::Instrument assembleOptimized (engine::Instrument instrument, const std::
             const auto sampleId = addSample (instrument, f.probe, documentFile, random);
             auto z = newZone (instrument, added, sampleId, displayName (f.probe.file), random);
             analysis::applyRoot (z, roots[m], 0);
-            z.keyLo = keyRanges[s].lo;
-            z.keyHi = keyRanges[s].hi;
+            z.keyLo = atRoots ? distinct[s] : keyRanges[s].lo;
+            z.keyHi = atRoots ? distinct[s] : keyRanges[s].hi;
             z.velLo = velocity[k].lo;
             z.velHi = velocity[k].hi;
             z.levelDb = levels[k];

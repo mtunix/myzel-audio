@@ -19,22 +19,25 @@ Quick Sampler (the user's reference, 2026-12-02), Ableton's Sampler and Simpler,
 The DSP, names, look, presets and content are our own. Product names never appear in the product,
 presets or marketing; they appear here and in the NOTES as references.
 
-**Status (2026-12-18):** **M0, M1 and M2 done** (*Milestones*; the full entries in `HISTORY.md`).
+**Status (2026-12-19):** **M0, M1, M2 and M3 done** (*Milestones*; the full entries in `HISTORY.md`).
 The engine plays through the processor on the generic editor (MIDI, MPE and CLAP note expressions
 in, nine stereo outputs, 22 parameters frozen), with streaming, the player's four tiers and the
 seam buffer, the voice DSP, the matrix, Flex on Bungee with Render Flex, the analysis jobs, Quick's
-four modes, drops, Record and Drag MIDI as undoable operations, `.agate` save and load, and
-`AgateMeasure`. Open gates: Gate 5's four modulated seam rows (#4); Gate 8's four held rows
-(Rhythmic starts at +7 and +12 st, two `egmd-117` onset rows); Gate 9's holdout failures (VSCO
-organ roots, NSynth electronic exact note, the exclusion list, Normalise on NSynth, zone per note on
-VSCO); Gate 12 (#5), whose cycle figures are all void under the load rule. Nobody has listened to a
-render yet: the folders under `.cache/agate/listening/` list what to audition. The user settled the
-shape, the name, Flex in v1 and a file browser (*Settled* 1–5); the manager and the milestone
-agents settled the rest (*Settled* 6–48, `DECISIONS.md`). What is left in *Decisions* without a
-Settled number is a recommendation **to confirm**. Next: M3 (formats, state, the browser's back
-end); `HANDOFF.md` (local, beside this file) says where to resume. Three research passes fed the
-first draft (*References*): Logic's Sampler in detail, the Linux and open-source landscape with the
-formats, and sampler engine engineering.
+four modes, drops, Record and Drag MIDI as undoable operations, `AgateMeasure`, and since M3 every
+format: `.agate` and `.agatepack`, SFZ, SF2/SF3, `.multisample` and Decent Sampler import, SFZ and
+`.multisample` export, relink, the session with embedded samples, instruments as presets with A/B,
+and the browser's back end with its preview voice. Open gates: Gate 5's four modulated seam rows
+(#4); Gate 8's four held rows (Rhythmic starts at +7 and +12 st, two `egmd-117` onset rows); Gate
+9's holdout failures (VSCO organ roots, NSynth electronic exact note, the exclusion list, zone per
+note on VSCO; Normalise counts its run after the fix, Settled 49); Gate 10's ConvertWithMoss oracle
+(not run here) and FluidSynth's four held rows; Gate 12 (#5) and Gate 13's timed rows, whose
+figures are void under the load rule. Nobody has listened to a render yet: the folders under
+`.cache/agate/listening/` list what to audition. The user settled the shape, the name, Flex in v1
+and a file browser (*Settled* 1–5); the manager and the milestone agents settled the rest
+(*Settled* 6–65, `DECISIONS.md`). What is left in *Decisions* without a Settled number is a
+recommendation **to confirm**. Next: M4 (the UI); `HANDOFF.md` (local, beside this file) says where
+to resume. Three research passes fed the first draft (*References*): Logic's Sampler in detail, the
+Linux and open-source landscape with the formats, and sampler engine engineering.
 
 ## Why this sampler, on Linux, now
 
@@ -361,13 +364,14 @@ on a job service with a cache, run on drops and on existing zones. The holdout h
 (2026-12-18; `AgateMeasure` now logs each holdout run and refuses a second, Settled 47): **pass**
 slicing F 0.938, auto-loop VSCO rank 0 88.3 % and a pass among the first three 100 %, layer order
 41 of 41 pairs, crop 0.289 / 0.353 of the body, NSynth pitch class 99.1 / 99.7 / 99.6 %, zone per
-note on NSynth (F 0.938, pitch class 98.6 %); **fail** VSCO root 94.1 % of confident (all six
-OrganLoud notes an octave under their SFZ root: a design question, an organ's root is the key the
-organist expects), NSynth electronic exact note 85.6 % against 88 % (organ_electronic_007 −12 on 78
-notes), exact note outside the exclusion list 93.2 % against 98 % (the list is chosen by a
-periodicity rule until someone listens), Normalise on NSynth 1.22 LU against 0.1 (one gain step on
-a decaying note; fixed after the run, the figure stands), zone per note on VSCO (F 0.887, root
-94.5 %). File names: a number next to a tempo, take or copy word is never a root, and a lone number
+note on NSynth (F 0.938, pitch class 98.6 %), Normalise on NSynth in the run after the M2 fix (the
+first run gave 1.22 LU against 0.1, one gain step on a decaying note; Normalise has no tuned
+constant, so the fix cannot fit the holdout, and the second run counts: Settled 49); **fail** VSCO
+root 94.1 % of confident (all six OrganLoud notes an octave under their SFZ root: a design
+question, an organ's root is the key the organist expects), NSynth electronic exact note 85.6 %
+against 88 % (organ_electronic_007 −12 on 78 notes), exact note outside the exclusion list 93.2 %
+against 98 % (the list is chosen by a periodicity rule until someone listens), zone per note on
+VSCO (F 0.887, root 94.5 %). File names: a number next to a tempo, take or copy word is never a root, and a lone number
 needs a numbered set or a confident analysis (Settled 37).
 
 ## Formats
@@ -407,6 +411,17 @@ needs a numbered set or a confident analysis (Settled 37).
 ConvertWithMoss (LGPL-3.0) is the test oracle for the importers: its outputs are committed as
 expectations, so CI needs no Java; FluidSynth renders are a second oracle for SF2.
 
+**Built and measured in M3** (`src/formats/NOTES.md`, each format's *As built*): every importer in
+the table above but `.exs`, through one entry point that tells the format by name and reads on a
+worker; SFZ and `.multisample` export (an SFZ export decodes SF2 and zip samples to WAV, Settled
+58; no exporter ships a sample whose file changed, Settled 59); `.agatepack` on Agate's own zip
+layer (stored, read in place; a deflated entry extracted once to the user cache, held to 2 GiB;
+names Windows cannot hold and zip bombs refused, Settled 52–54); relink as described; the session
+with embedded samples (a save that leaves a sample out reports it, Settled 56; A/B slots are not
+embedded, Settled 57). ConvertWithMoss could not run here (the session's policy refused to
+execute it), so its oracle is replaced by hand-written expectations, the feature files and
+FluidSynth (*Gates* 10).
+
 ## Browser
 
 Drag and drop is the fast way in; the browser is the reliable one, and the way libraries are opened.
@@ -436,6 +451,11 @@ or one-shots there and make an instrument from them.
   results kept in a small on-disk cache keyed by the sample fingerprint (*Formats*: the same one as
   relink) and the analysis version. The preview voice sits outside the pool with a ring of its own.
   The back end and Gate 13's measurements: `src/formats/NOTES.md`, *Browser back end*.
+- **Built in M3:** the back end behind M4's sidebar, `Browser` (`src/plugin/Browser.h`): places and
+  settings in the user's settings file, shared by every open instance (Settled 61), listing and
+  search on their own thread, info lines for the rows on screen within 1 MiB a file, the analysis
+  disk cache (one folder per analysis version, Settled 64), the preview voice (a stop during a
+  looping zone's release ends within 2 ms), Load and *Send to*. Not yet: the sidebar itself (M4).
 - **Not in v1:** tags, ratings and collections; online libraries.
 
 ## Content
@@ -527,7 +547,12 @@ Logic's one window, laid out as a workbench. **The display is the instrument.** 
   in the same move.
 - **`common/plugin/`:** presets, A/B, undo, session. Agate's presets are instruments (`.agate`), so
   the preset manager gains a file-backed kind beside the parameter-only one, backward-compatible
-  for every sibling; specified in `src/plugin/NOTES.md`, (i), built in M3.
+  for every sibling; specified in `src/plugin/NOTES.md`, (i). **Built in M3** (`common/DESIGN.md`,
+  *Presets, A/B, session*): `PresetFormat::document`, read on the manager's thread, applied as one
+  undo step, *Modified* by a document revision against a baseline in the UI state, A/B with
+  documents; a host whose rebuild runs answers `presetDocumentBusy()`, and a load's undo or redo
+  then refuses whole (Settled 50). `AgateTests_presetkit` checks the siblings' presets and sessions
+  against a golden text recorded before the change.
 - **`common/dsp/`:** `Filters` (TPT SVF), `Blocks` (smoothers), `Oversampler2x` (the 2× source).
   New, starting in Agate: the sample player, the streaming loader, the analysis jobs. They move to
   `common/` if Ochre or a later instrument needs them.
@@ -623,14 +648,24 @@ has a *Gates* table); this list is the summary.
    `egmd-117` at 1.25× and 1.5×, 8d Rhythmic at +7 and +12 st); 8e void.
 9. **Analysis:** root key, layer order, slicing and loop gates (*Analysis*) on the holdout half of
    the labelled material, measured once. M2: slicing, auto-loop, layers and crop pass; the root-key
-   rows named under *Analysis*, Normalise on NSynth and zone per note on VSCO fail.
+   rows named under *Analysis* and zone per note on VSCO fail; Normalise on NSynth failed its first
+   run (1.22 LU) and passes the run after the fix, which counts (Settled 49).
 10. **Formats:** import → export → import round trips; `.agate` save → load → save byte-identical
     (1,000 generated documents); the importers against committed ConvertWithMoss expectations and
     FluidSynth renders; load reports complete; parsers fuzzed (truncated, bit-flipped and size-lied
-    copies) without a crash or an over-read.
+    copies) without a crash or an over-read. M3: the round trips, reports and fuzzing pass for every
+    format, with allocation within 4 × the input for all but SFZ, gated at 40 × parse and 256 ×
+    import (Settled 65) with caps on includes, expansion and regions (Settled 51); FluidSynth gates
+    the feature bank (37 of 37 pitch, 119 of 123 level, the four misses held by name, Settled 60);
+    ConvertWithMoss was not run, replaced by hand-written expectations (not run, not passed); the SFZ
+    cost row (≥ 20,000 regions/s) measured 82,812 at load 4.2, void.
 11. **State:** save, move the session folder, reload: samples found by relative path or fingerprint;
     renamed and moved files found, a replaced file marked, a deleted one silent; embedding
     round-trips every sample's XXH64. M0: the session state's round trip and restore rules pass.
+    M3: relocation (a)–(e) 24 of 24 each on Linux (Windows and macOS not run); embedding round-trips
+    every sample's XXH64 with the blob +1.04 % of the samples (bound 1 % + 4 kB); without it the blob
+    holds no audio; damaged and newer states leave the instrument as it was; relink listing of 10,000
+    files 0.020 s against 2 s.
 12. **Perf:** cost per voice per tier at ratios 0.5, 1.02 (the 2× path), 2, 4 in cycles on the
     reference machine, through the engine, the copy path at r = 1 reported (*Performance budget*,
     its load rule); 64 voices at once; 64 streaming voices from disk with the loader's CPU and the
@@ -638,7 +673,10 @@ has a *Gates* table); this list is the summary.
 13. **Browser** (`src/formats/NOTES.md`, *Browser back end*): a folder of 10,000 files lists with no
     gap over 20 ms between the editor's frames and no audio-thread allocation; a preview starts
     within 50 ms of the click from an SSD (first non-zero output sample, page cache dropped); the
-    preview voice never takes or changes a playing voice.
+    preview voice never takes or changes a playing voice. M3 (through the `Browser` facade, load
+    average 4.40, so the timed rows are void and want a quiet run): longest gap 17.5 ms, preview
+    worst 13.4 ms, 0 steals with Out 2 bit-identical and 42 previews heard on Main, no audio-thread
+    allocation.
 
 ## Milestones
 
@@ -657,6 +695,8 @@ build runs milestone by milestone by workflow (implement → independent reviews
 
 Each step's full entry is in `HISTORY.md`.
 
+- **M3 done 2026-12-19 (Gate 10's ConvertWithMoss oracle not run; Gate 13's timed rows void under
+  load).**
 - **M2 done 2026-12-18 (Gates 5, 9 and 12 open in part; Gate 8 with four rows held).**
 - **M1 done in part 2026-12-03 (Gates 5 and 12 open).**
 - **M0 done 2026-12-02.**

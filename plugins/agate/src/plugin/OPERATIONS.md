@@ -5,7 +5,8 @@
 > plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 Every call the M4 editor (and M3's browser, through *Send to*) makes to change the instrument, as
-joined in the M2 integration (2026-12-18). The behaviour of each operation is its area's
+joined in the M2 integration (2026-12-18) and extended by the M3 one (2026-12-19: loads of every
+format, relink, the browser's calls). The behaviour of each operation is its area's
 (`../dsp/build/NOTES.md`, `../dsp/analysis/NOTES.md`, `../dsp/flex/NOTES.md`); this page says what
 to call, on which thread it runs, how it is cancelled and what lands in the undo history.
 
@@ -13,13 +14,17 @@ to call, on which thread it runs, how it is cancelled and what lands in the undo
 
 - **`AgateProcessor`** (`PluginProcessor.h`) holds the instrument and plays it. Its data calls are
   the whole-value ones: `getInstrumentData()`, `setInstrumentData (instrument, documentFile)`,
-  `saveInstrumentFile (file)`, and `getInstrumentHost()` for loads, the load report, sample
-  locations and stream settings.
+  `saveInstrumentFile (file)`, `openInstrument (file, item, name)` and `loadInstrumentFile (file,
+  item)`, and `getInstrumentHost()` for loads, the load report, sample locations and stream settings.
+- **`Browser`** (`Browser.h`, M3's back end for the M4 sidebar) previews, opens and sends files on;
+  its loads and sends are the calls below, nothing of its own.
 - **`InstrumentBuilder`** (`InstrumentBuilder.h`, `processor.getBuilder()`, made on first use) runs
   every operation that builds or analyses: drops, Quick, Record, Drag MIDI, the zone jobs, Crop to
   new file and Render Flex. It owns the undo history (`undoManager()`), the io thread, the mailbox
   and the binding to the process-wide analysis service (`build::sharedAnalysisService()`: the five
-  stages, `clamp (cores − 2, 1, 4)` workers, the in-memory result cache).
+  stages, `clamp (cores − 2, 1, 4)` workers, the browser's result cache: memory in front of the disk
+  cache, `formats::browser::sharedAnalysisCache()`, so a file analysed once, by a drop or by the
+  browser, is not analysed again).
 
 Everything on this page is **message thread** unless marked. Nothing here runs on the audio thread:
 the audio thread sees an edit only as the next engine snapshot (`../dsp/engine/INTERFACES.md`).
@@ -80,6 +85,28 @@ An operation returns `std::shared_ptr<build::Operation>` (`../dsp/build/Operatio
 | `renderFlex (zoneId)` | Render Flex at the zone's Speed (with Follow tempo, the host tempo now); the file beside the instrument (`<name> Flex/<zone id>.wav`), then the zone plays it as plain audio | io: the render | the result is dropped (the file may stay) | one step; fails if the zone's Flex or region changed meanwhile |
 | `liveFlex (zoneId)` | back to the live stretcher (the file stays on disk) | none | n/a | one step |
 
+### Loads, relink and the browser (M3)
+
+| Call | What | Work off the message thread | Cancel | Undo |
+|---|---|---|---|---|
+| `processor.openInstrument (file)` | the editor's and the browser's Open: any format (`../formats/NOTES.md`, *Import: the entry point*) through the presets kit (`getPresets().manager().loadFile`), so the preset name, baseline and A/B follow; an import's file is its current preset, but Save refuses to write over it (*Save as* gives it a `.agate`) | the kit's reader: `formats::importInstrument`; the host's worker: locate and load the samples | a newer load replaces it (the newest request wins) | none: a load clears the history (*Loads*) |
+| `processor.openInstrument (file, item, name)` | one instrument of several: an SF2 or SF3 preset (`item` the phdr record's index), a Decent Sampler library's preset or a pack's document (`item` the zip entry), as `formats::listInstruments` and `browser::Info::presets` list them; named `name` as the current preset, with no file | the host's worker: the import, locate, load | as above | none |
+| `processor.loadInstrumentFile (file, item)` | the same load without the presets kit (tests, tools); the session's document becomes the import with the file as its path | the host's worker | as above | none |
+| `getPresets().manager().saveCurrent()`, `saveAs (file)` | Save writes the `.agate` it came from; refused for an import ("was imported: save it as an Agate instrument") | none (synchronous write) | n/a | none |
+| `drop ({ file }, …)` of one instrument file (any format above, or a folder holding `multisample.xml`) | opens it as `openInstrument (file)` instead of mapping it as audio; the operation finishes at once with no edit: `done`, or `failed` when another load was already pending (Settled 34's commit check refuses even an unchanged commit), while the open is posted either way and, as the newest, wins | as `openInstrument` | n/a | none; the load clears the history |
+| `relink (folders, onOutcome)` | Relink steps 2 to 5 (`../formats/NOTES.md`, *Relink*): searches the folders for every missing or changed sample, remembers what it learnt and the folders, and fixes every sample found; `onOutcome` (message thread, once) gets the *changed* offers and the report. Fails while a load or an edit with new samples is pending | its own thread (`relink::Job`): the search, fingerprints, the memory's save | `cancel()` stops the search; nothing is committed or remembered | one step, *Relink samples*, with only the samples found; one whose reference the user changed meanwhile is left; none if nothing was found |
+| `acceptRelinkOffer (offer)` | takes a *changed* file for its sample (Relink step 5); the new fingerprint goes into the next save | none | n/a | one step, *Use changed sample* |
+| `browser.load (file, item, name)` | Load: an instrument file opens (`openInstrument`); refused for a file of no instrument format | as `openInstrument` | as `openInstrument` | none |
+| `browser.addToGroup (file, groupId)` | Load of an audio file onto the selected group: an Optimized drop into that group, the zone on its root key alone; a group gone meanwhile gives a new one and a note | as `drop` | as `drop` | one step |
+| `browser.sendTo (files, target)` | *Send to*: `drop` with that target's defaults | as `drop` | as `drop` | as `drop` |
+| `browser.preview (file, item)` | previews an audio file, or an instrument's (or a bank preset's) first zone, on the preview voice; never touches the instrument | the preview's reader thread: the import (`formats::importInstrument`), locate, the head of the sample | `stopPreview()`, or the next preview | none |
+
+`formats::importInstrument (file, item)` and `formats::listInstruments (file)` are synchronous and
+read files: any thread but the audio thread, never the message thread for a large bank. The
+exporters (`writeSfz`, `multisample::exportFile`, `pack::write`) are format functions the editor
+runs on a thread of its own until M4 wraps them as operations; they change nothing, so there is
+nothing to undo.
+
 **Edits the user makes while a job runs** (`analyseZones`): the zone is kept as it was at
 submission, and each result is written only into the field groups that have not changed since
 (`build::editedGroups`: root and tune; loop; start, end and fades; level; key and velocity ranges).
@@ -99,4 +126,6 @@ their roots).
 processor's Record path and undo), `"[zones]"` (the zone jobs, the edit-meanwhile rule, Crop to new
 file), `"[build][flex]"` (Render Flex and Live Flex), `"[m2]"` (the M2 demo through the processor and
 `deliverPending`: a folder dropped on Optimized and played; a Quick Slice replayed at 120 BPM from its
-Drag MIDI pattern with Flex); `AgateTests_build` (the area alone, no analysis code).
+Drag MIDI pattern with Flex); `"[import]"` (every format through the processor, the presets kit,
+the browser and a drop; a pack by entry; a missing sample marked, then relink and its undo; SFZ's
+starting CCs); `AgateTests_build` (the area alone, no analysis code).

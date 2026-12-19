@@ -56,7 +56,7 @@ TEST_CASE ("Onsets: SuperFlux on the E-GMD excerpts as the prototype picks them"
     }
 }
 
-TEST_CASE ("Onsets: sensitivity maps to δ, doubling per 12.5 %", "[analysis][onsets]")
+TEST_CASE ("Onsets: sensitivity maps to delta, doubling per 12.5 %", "[analysis][onsets]")
 {
     CHECK (std::abs (deltaOf (50.0) - 0.4) < 1.0e-12);
     CHECK (std::abs (deltaOf (100.0) - 0.025) < 1.0e-12);

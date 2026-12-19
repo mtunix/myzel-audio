@@ -95,7 +95,9 @@ All decoding runs on the loader threads (*Loader pool*), never on the audio or t
    audio thread is a blocking read). *(M1)* The loader reads through `FrameReader` (one open file,
    one thread at a time: `read()` returns the frames read, which may be fewer, or −1 on failure),
    opened by a `ReaderSource`: `makeFileReaderSource()` for real files (a manager per open, so workers
-   open concurrently), `FaultReaderSource` for the tests. `readFrames()` reads again after a short
+   open concurrently; *(M3)* a sample inside a container is read where it sits: a stored zip entry
+   in place, a SoundFont's sample from the bank through `formats::openSoundFontSample`, so every
+   reader site gets both), `FaultReaderSource` for the tests. `readFrames()` reads again after a short
    read, and frames outside the file read as zeros without touching the reader.
 2. **Decode to float32**, deinterleaved, through the reader's `read()` into float. Integer PCM keeps
    its values exactly where float can hold them (16 and 24 bits: **measured**, every decoded sample

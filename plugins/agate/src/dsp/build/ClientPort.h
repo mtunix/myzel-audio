@@ -30,7 +30,7 @@ private:
     analysis::Client client;
 };
 
-/** The process's analysis service with every stage (pitch, loudness, crop, onsets, loop) and the in-memory result cache, made on first use. */
+/** The process's analysis service with every stage (pitch, loudness, crop, onsets, loop) and the shared result cache (memory over disk), made on first use. */
 std::shared_ptr<analysis::Service> sharedAnalysisService();
 
 } // namespace agate::build

@@ -4,6 +4,9 @@
 #include "dsp/build/Quick.h"
 #include "dsp/build/QuickSlicing.h"
 #include "dsp/build/SliceMidi.h"
+#include "formats/Import.h"
+#include "formats/Multisample.h"
+#include "formats/Relink.h"
 #include "plugin/PluginProcessor.h"
 
 #include <algorithm>
@@ -43,6 +46,101 @@ namespace
         build::InstrumentEdit edit;
         juce::File documentFile;
         std::uint64_t generation = 0;
+    };
+
+    bool sameReference (const engine::SampleRef& a, const engine::SampleRef& b)
+    {
+        return a.path == b.path && a.absolutePath == b.absolutePath && a.fingerprint == b.fingerprint && a.container == b.container;
+    }
+
+    /** The edit a relink makes: each sample found gets the file's paths and fingerprint, unless the user changed its reference meanwhile. */
+    engine::Instrument relinked (engine::Instrument current, const engine::Instrument& searched, const std::vector<formats::SampleLocation>& found,
+                                 const juce::File& documentFile)
+    {
+        std::vector<formats::SampleLocation> fixed;
+        for (const auto& l : found)
+        {
+            const auto* now = current.findSample (l.sampleId);
+            const auto* then = searched.findSample (l.sampleId);
+            if (l.status == formats::SampleStatus::found && now != nullptr && then != nullptr && sameReference (*now, *then))
+                fixed.push_back (l);
+        }
+        formats::rebaseSamplePaths (current, fixed, documentFile);
+        return current;
+    }
+
+    /** Relink steps 2 to 5 (../formats/NOTES.md, Relink) on the relink job's thread; one undo step for every sample found. */
+    class RelinkOperation final : public build::Operation
+    {
+    public:
+        RelinkOperation (build::Context& c, AgateProcessor& p) : Operation (c, "Relink samples"), processor (p) {}
+
+        ~RelinkOperation() override { job.stop(); }
+
+        void start (const juce::Array<juce::File>& folders)
+        {
+            auto& host = processor.getInstrumentHost();
+            if (host.isLoading() || host.pendingEdit().has_value())
+            {
+                fail ("An instrument is loading: relink once it has loaded");
+                return;
+            }
+
+            searched = host.instrument();
+            documentFile = host.documentFile();
+            const auto locations = host.sampleLocations();
+            before = locations;
+
+            auto post = poster<RelinkOperation>();
+            job.start (searched, locations, folders, formats::relink::loadMemory(), [post, folders] (formats::relink::Outcome o)
+            {
+                // Remembered on the job's thread: the memory file is the user's settings, never the message thread's work.
+                if (! o.cancelled)
+                    formats::relink::remember (o.learnt, folders);
+                auto shared = std::make_shared<formats::relink::Outcome> (std::move (o));
+                post ([shared] (RelinkOperation& self) { self.finishWith (*shared); });
+            });
+        }
+
+        const formats::relink::Outcome& outcome() const noexcept { return result; }
+
+    private:
+        float workProgress() const override { return 0.0f; }
+        void stopWork() override { job.cancel(); }
+
+        void finishWith (const formats::relink::Outcome& o)
+        {
+            result = o;
+            if (o.cancelled)
+                return;
+
+            for (const auto& item : o.report.items)
+                note (item.message.isNotEmpty() ? item.what + " " + item.where + ": " + item.message : item.code);
+
+            // Only what the search found: a sample found before keeps its reference as it is.
+            std::vector<formats::SampleLocation> found;
+            for (const auto& l : o.locations)
+            {
+                const auto was = std::find_if (before.begin(), before.end(), [&] (const formats::SampleLocation& b) { return b.sampleId == l.sampleId; });
+                if (l.status == formats::SampleStatus::found && (was == before.end() || was->status != formats::SampleStatus::found))
+                    found.push_back (l);
+            }
+
+            if (found.empty())
+            {
+                finishUnchanged();
+                return;
+            }
+
+            commit ([this, found] (engine::Instrument current) { return relinked (std::move (current), searched, found, documentFile); });
+        }
+
+        AgateProcessor& processor;
+        formats::relink::Job job;
+        engine::Instrument searched;
+        juce::File documentFile;
+        std::vector<formats::SampleLocation> before;
+        formats::relink::Outcome result;
     };
 
     juce::File recordFolderFor (const juce::File& documentFile)
@@ -140,6 +238,22 @@ std::optional<double> InstrumentBuilder::hostTempo() const
 
 std::shared_ptr<build::Operation> InstrumentBuilder::drop (std::vector<juce::File> files, const build::DropSettings& settings)
 {
+    // One instrument file dropped alone opens as the instrument (PLAN.md, Two depths: drop a multisample format).
+    // Told by its name, or a folder holding multisample.xml: the message thread opens no file.
+    if (files.size() == 1)
+    {
+        const auto& f = files.front();
+        const auto isInstrument = f.isDirectory() ? f.getChildFile (formats::multisample::xmlEntry).existsAsFile()
+                                                  : formats::instrumentFormatOfName (f.getFileName()).has_value();
+        if (isInstrument)
+        {
+            // Finished before the load is posted: a load pending refuses any commit, even an unchanged one.
+            auto op = build::finishedOperation (*ctx, "Open " + f.getFileNameWithoutExtension(), [] (engine::Instrument i) { return i; });
+            processor.openInstrument (f);
+            return op;
+        }
+    }
+
     auto s = settings;
     if (! s.hostTempo.has_value())
         s.hostTempo = hostTempo();
@@ -227,6 +341,31 @@ void InstrumentBuilder::stopRecording()
 {
     if (auto r = recording.lock())
         r->stopRecording();
+}
+
+std::shared_ptr<build::Operation> InstrumentBuilder::relink (const juce::Array<juce::File>& folders,
+                                                             std::function<void (const formats::relink::Outcome&)> onOutcome)
+{
+    auto op = std::make_shared<RelinkOperation> (*ctx, processor);
+    if (onOutcome != nullptr)
+        op->onFinished = [onOutcome] (const build::Operation& o) { onOutcome (static_cast<const RelinkOperation&> (o).outcome()); };
+    op->start (folders);
+    return keep (op);
+}
+
+std::shared_ptr<build::Operation> InstrumentBuilder::acceptRelinkOffer (const formats::relink::Offer& offer)
+{
+    const auto searched = processor.getInstrumentHost().instrument();
+    auto locations = processor.getInstrumentHost().sampleLocations();
+    formats::relink::acceptChanged (locations, offer);
+    std::vector<formats::SampleLocation> accepted;
+    for (const auto& l : locations)
+        if (l.sampleId == offer.sampleId && l.status == formats::SampleStatus::found)
+            accepted.push_back (l);
+
+    const auto documentFile = processor.getInstrumentHost().documentFile();
+    return build::finishedOperation (*ctx, "Use changed sample", [&] (engine::Instrument current)
+                                     { return relinked (std::move (current), searched, accepted, documentFile); });
 }
 
 juce::File InstrumentBuilder::dragMidi()

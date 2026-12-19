@@ -766,8 +766,9 @@ region:
 | loop: the first 8 candidates (s, e, NCC, r, X) | *next candidate* |
 | crop: the 1 ms envelope's level per 10 ms block (int8 dB re peak) | crop threshold |
 
-- **Where:** `userApplicationDataDirectory/Myzel Audio/Agate/AnalysisCache/` (shared by every
-  instance and format), one file per entry, `<first 2 hex>/<xxh64>-<size>-<region>.agac`.
+- **Where:** `<user cache>/Myzel Audio/Agate/AnalysisCache/` as built in M3 (the user cache
+  folder, `../../formats/NOTES.md`, *`.agatepack`*, As built; the plan said `userApplicationDataDirectory`),
+  shared by every instance and format, one file per entry, `<first 2 hex>/<xxh64>-<size>-<region>.agac`.
 - **Format:** little-endian; magic `AGAC`, format version (uint16), analysis version (uint16), then
   tagged sections (`uint32 tag, uint32 length, payload`); unknown tags skipped. A file whose
   analysis version differs from the build's is ignored and overwritten: the version is bumped
@@ -783,8 +784,12 @@ region:
 version (`analysisVersion` in `AnalysisJobs.h`); its file name adds the kind,
 `<first 2 hex>/<xxh64>-<size>-<start>_<end>-<kind>.agac`, so each kind's entry is written and
 dropped alone. Only pitch and loudness are cached in M2 (`cacheableKinds`). The service takes any
-`ResultCache` (find, store); M2 ships `MemoryCache` (LRU, 4096 entries, per process). The on-disk
-cache above is M3, behind the same interface.
+`ResultCache` (find, store); M2 ships `MemoryCache` (LRU, 4096 entries, per process). *(M3)* The
+on-disk cache is `formats::browser::DiskCache` behind the same interface, with a memory tier in
+front (`TieredCache`, `../../formats/NOTES.md`, *Browser back end*); the builder's service and the
+browser's share it (`sharedAnalysisCache()`). Each analysis version keeps a folder of its own,
+`v<N>/<first 2 hex>/…` (Settled 64): two Agate versions sharing the cache no longer delete each
+other's entries as mismatched; an older version's folder ages out through the size cap.
 
 ## Gates
 

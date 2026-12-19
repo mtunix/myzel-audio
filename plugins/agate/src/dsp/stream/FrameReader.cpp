@@ -1,5 +1,8 @@
 #include "dsp/stream/FrameReader.h"
 
+#include "formats/PackZip.h"
+#include "formats/SoundFontReader.h"
+
 #include <algorithm>
 #include <array>
 
@@ -26,11 +29,16 @@ namespace
     public:
         std::unique_ptr<FrameReader> open (const SampleSource& source) override
         {
-            // Packs and SoundFonts come with the formats milestone (PLAN.md, M3).
-            if (source.container.type != engine::SampleContainer::Type::none)
-                return nullptr;
+            // A SoundFont's sample is read where it sits in the bank (../../formats/NOTES.md, SF2 and SF3).
+            if (source.container.type == engine::SampleContainer::Type::sf2)
+                return formats::openSoundFontSample (source.file, source.container.index, source.container.pair);
 
-            auto stream = source.file.createInputStream();
+            std::unique_ptr<juce::InputStream> stream;
+            if (source.container.type == engine::SampleContainer::Type::zip)
+                stream = formats::zip::openArchiveEntry (source.file, source.container.entry);   // read in place (../../formats/NOTES.md, `.agatepack`)
+            else if (source.container.type == engine::SampleContainer::Type::none)
+                stream = source.file.createInputStream();
+
             if (stream == nullptr)
                 return nullptr;
 

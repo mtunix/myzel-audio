@@ -1,0 +1,5 @@
+Decent Sampler example presets, the .dspreset texts only (no samples, images or impulse
+responses), from Decent Samples' DecentSampler-Sample-Library-Examples repository
+(https://github.com/DecentSamples/DecentSampler-Sample-Library-Examples), fetched 2026-12-19,
+MIT licence (LICENSE beside this file). Unchanged. Agate's import tests read them for mapping
+and report coverage; their samples are absent, so every sample is reported missing.

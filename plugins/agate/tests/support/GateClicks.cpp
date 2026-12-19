@@ -448,7 +448,8 @@ std::vector<Row> clicks (const Options& o)
                 jobs.push_back ([&, rate, block] { return runCase (c, rate, block, *files[rate], o.dumpDir); });
     auto rows = kit::runJobs (jobs, o.jobs);
 
-    rows.push_back (kit::notBuilt (gate, "later milestones", "Flex Speed change", "M2 (Flex)"));
+    // Gate 4's Speed jump is measured on a Flex voice, where the stretcher is: the flex gate's "4 Speed jump" rows.
+    rows.push_back (kit::notGated (gate, "Flex", "Flex Speed change", "measured by AgateMeasure flex, rows \"4 Speed jump, rhythmic\" and \"tonal\""));
     return rows;
 }
 

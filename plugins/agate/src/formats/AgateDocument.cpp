@@ -2101,6 +2101,7 @@ namespace
                         return true;
                     });
                 }
+                else if (key == "extensions" && in.peek() == Type::object) keepPreserved (c, key);   // importers' additive data (NOTES.md, Groups)
                 else if (key == "zones")
                 {
                     g.zones.clear();
@@ -2159,6 +2160,7 @@ namespace
                 if (key == "id") readString (c, key, z.id);
                 else if (key == "name") readString (c, key, z.name);
                 else if (key == "sample") readOptionalString (c, key, z.sampleId);
+                else if (key == "extensions" && in.peek() == Type::object) keepPreserved (c, key);
                 else if (key == "key")
                 {
                     readChild (c, key, [&] (Ctx& o, const juce::String& k)

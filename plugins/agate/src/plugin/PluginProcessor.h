@@ -3,6 +3,7 @@
 #include "dsp/build/RecordBuffer.h"
 #include "dsp/engine/Engine.h"
 #include "dsp/engine/MidiDecoder.h"
+#include "formats/SessionDocument.h"
 #include "plugin/InstrumentHost.h"
 #include "plugin/Parameters.h"
 
@@ -20,6 +21,8 @@ namespace agate
 {
 
 class InstrumentBuilder;
+class BrowserPreview;
+class Presets;
 
 /**
     The sampler's processor (src/plugin/NOTES.md): the engine in processBlock, fed one stream of
@@ -82,11 +85,39 @@ public:
     /** Bumped whenever the saved-state format changes, so old sessions can be migrated. */
     static constexpr int stateVersion = 1;
 
+    /**
+        What the last setStateInformation could not do (src/formats/NOTES.md, Host session state): a
+        damaged state (`result` failed, nothing applied) or embedded samples not restored. Any thread.
+    */
+    struct StateReport
+    {
+        juce::Result result = juce::Result::ok();
+        std::vector<formats::ReportItem> items;
+    };
+    StateReport lastStateReport() const;
+
+    /** What the last getStateInformation left out with *Embed samples* on (missing, changed or unreadable samples): the M4 warning. Any thread. */
+    StateReport lastSaveReport() const;
+
+    /** The embedded samples' bytes held for the next save (*Embed samples in the session*); the UI warns above 512 MiB. Any thread. */
+    std::int64_t embeddedSampleBytes() const { return embedder.heldBytes(); }
+
     //==============================================================================
     // The instrument, for the editor (message thread; src/plugin/NOTES.md, Instrument).
 
-    /** Opens an .agate file in the background; its globals set the parameters once it is read. */
-    void loadInstrumentFile (const juce::File& file) { host->loadFile (file); }
+    /**
+        Opens an instrument file of any format Agate reads in the background (formats::importInstrument);
+        its globals set the parameters once it is read. `item` picks one of a bank's, a library's or a
+        pack's instruments (formats::listInstruments).
+    */
+    void loadInstrumentFile (const juce::File& file, const juce::String& item = {}) { host->loadFile (file, item); }
+
+    /**
+        The editor's and the browser's open (OPERATIONS.md, Loads): a whole file through the presets,
+        so its name, baseline and A/B follow; one instrument of several by `item`, directly, named
+        `name` as the current preset (Save as gives it a file).
+    */
+    void openInstrument (const juce::File& file, const juce::String& item = {}, const juce::String& name = {});
 
     /** An edit: the whole instrument, so an undo step is a value. The session's document follows it. */
     void setInstrumentData (engine::Instrument instrument, const juce::File& documentFile);
@@ -101,6 +132,18 @@ public:
 
     /** Drops, Quick, Record and Drag MIDI on this instrument (src/dsp/build/NOTES.md); made on first use. Message thread. */
     InstrumentBuilder& getBuilder();
+
+    /** The browser's preview voice (src/formats/NOTES.md, Browser back end): made on first use, then prepared with the processor. Message thread. */
+    BrowserPreview& getPreview();
+
+    /** Instruments as presets, and A/B (Presets.h, NOTES.md (i)); made on first use. Message thread. */
+    Presets& getPresets();
+
+    /** Presets: the Instrument child is about to be replaced; a state saved meanwhile writes it as it stands. */
+    void beginInstrumentChildChange() noexcept { documentRevision.store (changingDocument); }
+
+    /** Presets: the Instrument child was replaced; the host reads it as a session's document, the parameters keep their values. */
+    void instrumentChildChanged();
 
     /** Quick's recorder, fed from the Record input in processBlock. */
     build::RecordBuffer& getRecorder() noexcept { return recorder; }
@@ -166,6 +209,12 @@ private:
     std::unique_ptr<engine::Engine> engine;
     std::unique_ptr<InstrumentHost> host;
     std::unique_ptr<InstrumentBuilder> builder;
+    std::mutex previewLock;                                 // prepareToPlay and the preview's first use
+    std::unique_ptr<BrowserPreview> previewOwner;
+    std::atomic<BrowserPreview*> preview { nullptr };       // published once prepared: from then on processBlock runs it
+    double preparedRate = 0.0;
+    int preparedBlock = 0;
+    std::unique_ptr<Presets> presets;
     build::RecordBuffer recorder;
     std::atomic<double> hostTempo { 0.0 };
     bool prepared = false;
@@ -173,6 +222,10 @@ private:
     // The host's data revision the Instrument child's document was written from; changingDocument while it is rewritten.
     static constexpr std::uint64_t changingDocument = std::numeric_limits<std::uint64_t>::max();
     std::atomic<std::uint64_t> documentRevision { 0 };
+
+    formats::session::Embedder embedder;                        // the embedded samples' bytes between saves
+    mutable std::mutex stateReportLock;
+    StateReport stateReport, saveReport;
 
     engine::MidiDecoder midiDecoder;
     std::vector<engine::Event> events;                          // the merged block, capacity maxEventsPerBlock

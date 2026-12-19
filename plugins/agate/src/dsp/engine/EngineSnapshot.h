@@ -113,6 +113,13 @@ struct EngineSnapshot
     /** Set by the publisher: a swap to a new epoch latches the instrument's loaded key switch (NOTES.md, The latch across loads). */
     std::uint32_t keySwitchEpoch = 0;
 
+    /**
+        Set by the publisher: the CC values (0…127) a load starts from, as a CC message at the swap
+        to a new loadEpoch (SFZ `set_ccN`; NOTES.md, The latch across loads). An edit never re-sends them.
+    */
+    std::uint32_t loadEpoch = 0;
+    std::vector<std::pair<std::uint8_t, std::uint8_t>> initialCcs;
+
     VoiceSettings voice;
     std::array<float, numKeys> velocityCurve {};    // the instrument's amplitude curve per MIDI velocity, before ENV 1's sensitivity
     std::shared_ptr<const voice::CompiledMatrix> matrix;

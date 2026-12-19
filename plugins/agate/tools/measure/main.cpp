@@ -9,6 +9,7 @@
 //     AgateMeasure selftest              every measurement against a known answer
 //     AgateMeasure --help                every option
 
+#include "support/GateBrowser.h"
 #include "support/Measure.h"
 #include "support/MeasureKit.h"
 
@@ -62,6 +63,9 @@ Gates
   autoloop     Gate 9, auto-loop: rank 0 and the first three on VSCO's sustained notes; NSynth's loop role reported
                (--quick: every fourth NSynth note; --dump DIR: every candidate's seam metrics as TSV)
   zonepernote  Gate 9, zone per note: 20 sequences of 8 labelled notes per set, slice F and root per slice
+  browser      Gate 13: 10,000 files listed (longest gap between 60 Hz frames, audio-thread allocations), a preview's
+               click-to-sound latency with its file dropped from the page cache, previews over a full cap (steals,
+               Out 2 bit-identical); wall clock, so run alone
   golden       Gate 7's goldens alone (with --update-golden: re-record them, for an intended sound change only)
   all          identity, aliasing, passband, clicks, seams, determinism, flex, and Gate 9's rootkey, layers, loudness,
                crop, onsets, autoloop, zonepernote (on --split's half; not gated without the local corpus); stream,
@@ -156,6 +160,8 @@ Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error
             return onsets (o);
         if (gate == "autoloop")
             return autoLoop (o);
+        if (gate == "browser")
+            return browser (o);
         if (gate == "zonepernote")
             return zonePerNote (o);
         return selfTest (o);
@@ -223,7 +229,7 @@ int main (int argc, char** argv)
     myzel::testing::gates::MeasureTool tool;
     tool.name = "AgateMeasure";
     tool.usage = usage;
-    tool.gates = { "identity", "aliasing", "passband", "clicks", "seams", "stream", "determinism", "perf", "flex", "flexperf", "selftest", "golden", "rootkey", "layers", "loudness", "crop", "onsets", "autoloop", "zonepernote" };
+    tool.gates = { "identity", "aliasing", "passband", "clicks", "seams", "stream", "determinism", "perf", "flex", "flexperf", "selftest", "golden", "rootkey", "layers", "loudness", "crop", "onsets", "autoloop", "zonepernote", "browser" };
     tool.all = { "identity", "aliasing", "passband", "clicks", "seams", "determinism", "flex", "rootkey", "layers", "loudness", "crop", "onsets",
                  "autoloop", "zonepernote" };
     tool.run = [&] (const std::string& gate) { return run (gate, o); };

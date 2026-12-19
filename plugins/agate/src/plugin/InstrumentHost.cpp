@@ -142,6 +142,7 @@ std::uint64_t InstrumentHost::loadSessionDocument (const juce::String& document,
     job.document = document;
     job.documentPath = documentPath;
     const auto revision = job.revision;
+    postedLoad.store (revision);
     post (std::move (job));
     return revision;
 }
@@ -152,6 +153,7 @@ void InstrumentHost::loadFile (const juce::File& file)
     job.revision = job.dataRevision = ++postedRevision;
     job.source = Source::file;
     job.file = file;
+    postedLoad.store (job.revision);
     post (std::move (job));
 }
 
@@ -181,6 +183,12 @@ std::uint64_t InstrumentHost::postEdit (engine::Instrument instrument, const juc
     job.source = Source::edit;
     job.documentFile = documentFile;
     const auto result = job.dataRevision;
+    {
+        const std::lock_guard<std::mutex> guard (editLock);
+        newestEditRevision = job.revision;
+        newestEdit = instrument;
+        newestEditDocument = documentFile;
+    }
 
     // An edit whose samples are all known is applied at once; a new sample is found on the worker.
     if (cached (instrument, documentFile).has_value())
@@ -230,6 +238,48 @@ engine::Instrument InstrumentHost::instrument() const
 juce::File InstrumentHost::documentFile() const
 {
     const std::lock_guard<std::mutex> guard (hostLock);
+    return currentDocumentFile;
+}
+
+std::optional<engine::Instrument> InstrumentHost::pendingEdit() const
+{
+    std::optional<std::pair<std::uint64_t, engine::Instrument>> posted;
+    {
+        const std::lock_guard<std::mutex> guard (editLock);
+        // A load posted after the edit makes the edit stale; what it brings is known once it applies.
+        if (newestEditRevision != 0 && newestEditRevision == postedRevision.load())
+            posted.emplace (newestEditRevision, newestEdit);
+    }
+    const std::lock_guard<std::mutex> guard (hostLock);
+    if (posted.has_value() && appliedRevision < posted->first)
+        return std::move (posted->second);
+    return std::nullopt;
+}
+
+engine::Instrument InstrumentHost::latestInstrument() const
+{
+    if (auto pending = pendingEdit())
+        return std::move (*pending);
+    return instrument();
+}
+
+bool InstrumentHost::isLoading() const
+{
+    const std::lock_guard<std::mutex> guard (hostLock);
+    return postedLoad.load() > appliedRevision;
+}
+
+juce::File InstrumentHost::latestDocumentFile() const
+{
+    std::optional<std::pair<std::uint64_t, juce::File>> posted;
+    {
+        const std::lock_guard<std::mutex> guard (editLock);
+        if (newestEditRevision != 0 && newestEditRevision == postedRevision.load())
+            posted.emplace (newestEditRevision, newestEditDocument);
+    }
+    const std::lock_guard<std::mutex> guard (hostLock);
+    if (posted.has_value() && appliedRevision < posted->first)
+        return posted->second;
     return currentDocumentFile;
 }
 
@@ -486,6 +536,9 @@ void InstrumentHost::apply (Prepared p)
         notices.push_back ({ p.source, p.result });
         return;
     }
+
+    if (p.source != Source::edit)
+        appliedLoad.store (p.revision);
 
     // A load restores its saved latch; an edit keeps the engine's, unless it changes the keys.
     const auto newKeys = ! sameKeySwitchKeys (p.instrument.voice.keySwitch, current.voice.keySwitch);

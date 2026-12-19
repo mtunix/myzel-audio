@@ -2,6 +2,7 @@
 
 #include "common/dsp/Oversampler2x.h"
 
+#include <algorithm>
 #include <array>
 
 namespace agate::stream::halfBand
@@ -35,21 +36,33 @@ double tap (int k) noexcept { return taps().g[(size_t) k]; }
 void computeOdd (const float* e, float* o, int n) noexcept
 {
     const auto& g = taps().g;
+    constexpr int chunk = 8 * block;
 
-    for (int i = 0; i < n; i += block)
+    // A chunk's inputs widened to double once, not once per tap: the same values, so the same sums.
+    std::array<double, chunk + 2 * margin> x;
+
+    for (int c = 0; c < n; c += chunk)
     {
-        std::array<double, block> acc {};
-        for (int k = 0; k < margin; ++k)
-        {
-            const auto gk = g[(size_t) k];
-            const auto* before = e + i - k;
-            const auto* after = e + i + 1 + k;
-            for (int t = 0; t < block; ++t)
-                acc[(size_t) t] += gk * ((double) before[t] + (double) after[t]);
-        }
+        const auto outputs = std::min (chunk, roundUp (n - c));
+        const auto* from = e + c - (margin - 1);
+        for (int j = 0; j < outputs + 2 * margin - 1; ++j)
+            x[(size_t) j] = (double) from[j];
 
-        for (int t = 0; t < block; ++t)
-            o[i + t] = (float) acc[(size_t) t];
+        for (int i = 0; i < outputs; i += block)
+        {
+            std::array<double, block> acc {};
+            for (int k = 0; k < margin; ++k)
+            {
+                const auto gk = g[(size_t) k];
+                const auto* before = x.data() + (margin - 1) + i - k;
+                const auto* after = x.data() + margin + i + k;
+                for (int t = 0; t < block; ++t)
+                    acc[(size_t) t] += gk * (before[t] + after[t]);
+            }
+
+            for (int t = 0; t < block; ++t)
+                o[c + i + t] = (float) acc[(size_t) t];
+        }
     }
 }
 

@@ -193,7 +193,9 @@ cutoffs never changed and the coefficient cache skipped them.
 
 **The budget** (`PLAN.md`, *Performance budget*) **is not met.** The gate is the voice through the
 engine (Gate 12, `../NOTES.md`, *Measured in M1b*): 111–113 cycles per sample at r 0.5 and 1.02
-(≤ 97.9), 199 at r = 2 (≤ 195.8), 285 at r = 4 (≤ 342.6). The sum of this bench's components, the
+(≤ 97.9), 199 at r = 2 (≤ 195.8), 285 at r = 4 (≤ 342.6). *(M2)* 97.9 / 99.0 / 185.2 / 268.2 after
+the exact savings below and in the engine (`../NOTES.md`, *Measured in M2*; void, load average 6):
+r 1.02 still about 1 % over. The sum of this bench's components, the
 player's Standard stereo 23.1 at r ≤ rx (`../../player/NOTES.md`) plus 64.1 here, is 87: it leaves
 out what the engine spends per voice besides (its tick, telemetry, the bus sums: 37.3 cycles through
 the engine for the player-only voice at the copy path, against 5.3 + 17.6 benched, so about 14;
@@ -227,6 +229,25 @@ any refactor here (`AGATE_VOICE_REFERENCE=<file> AGATE_VOICE_REFERENCE_MODE=writ
 - **The gains' selects in four lanes.** `emitGains` picks per sample between the gain and the
   unmultiplied sample (Gate 1's x·1.0 rule) with SSE2/NEON masks; GCC does not vectorise the select
   itself under `-ftrapping-math`.
+
+*(M2, issue #5)* More of the same, each exact and checked with the battery (696 of 696 bit-exact
+after each step); their effect through the engine is in `../NOTES.md`, *Measured in M2* (this
+bench's rows do not resolve them: run to run they move by more, at load average 7):
+
+- **The control compare in place.** `ControlInputs::matches()` compares the control's and the sums'
+  runs where they lie (`memcmp`), instead of copying them into a temporary first; an envelope's
+  twelve inputs likewise (its six control fields, its five times and its sustain among the sums).
+- **An SVF section's k** (1/q) is divided again only for a new q: an LP 24's first section never
+  changes it, the others only with the resonance.
+- **`Segment::advance (n)`** skips the division and the `ceil` when the arrival is further than
+  n samples by a margin (10⁻¹²) far above the products' rounding: there the quotient exceeds n
+  whatever its rounding, so the result is the one the division gives.
+- The LFO's age in seconds is divided only inside the fade-in branch that reads it; `remember()`
+  copies a whole tick with a constant-size `memcpy`.
+- **The filters read and write floats.** Undriven and with no bank crossfade, `shape()` hands the
+  source and `shaped` to `FilterBank::processFloat()`, the fused loop instanced for float in and
+  out: each sample is widened as it is read and rounded as it is written, the conversions the
+  double path did in two passes of their own. The ladder keeps the double path.
 
 **Not met, and the options.** The four-LFO, eight-slot row is 89 + 23 = 112 cycles: that row is
 not the budget's voice, and Gate 12 reports it. Of its 89, about 55 are the tick (amortised over

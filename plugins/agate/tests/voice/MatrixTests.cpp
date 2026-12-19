@@ -156,7 +156,6 @@ TEST_CASE ("Matrix: compiling drops silent slots and clamps amounts to the targe
     add (ModSource::velocity, ModTarget::filter1Cutoff, 0.0f);             // default slot 3
     add (ModSource::none, ModTarget::pitch, 5.0f);
     add (ModSource::velocity, ModTarget::none, 5.0f);
-    add (ModSource::velocity, ModTarget::flexSpeed, 1.0f);
     add (ModSource::velocity, ModTarget::pitch, 5.0f).bypass = true;
     add (ModSource::velocity, ModTarget::pitch, 5.0f).scopeGroupId = "gGone";
 
@@ -170,10 +169,12 @@ TEST_CASE ("Matrix: compiling drops silent slots and clamps amounts to the targe
     via.via.source = ModSource::modWheel;
     via.amountAtViaMin = -9.0f;
     add (ModSource::velocity, ModTarget::pitch, 2.0f).scopeGroupId = "gB";
+    add (ModSource::velocity, ModTarget::flexSpeed, 9.0f);
 
     const std::vector<juce::String> groups { "gA", "gB" };
     const auto m = CompiledMatrix::compile (instrument, groups);
-    REQUIRE (m->slots.size() == 4);
+    REQUIRE (m->slots.size() == 5);
+    REQUIRE (juce::exactlyEqual (m->slots[4].amount, 2.0f));
     REQUIRE (juce::exactlyEqual (m->slots[0].amount, 96.0f));
     REQUIRE (juce::exactlyEqual (m->slots[1].amount, -1.0f));
     REQUIRE (juce::exactlyEqual (m->slots[2].amountAtViaMin, -1.0f));
@@ -182,7 +183,7 @@ TEST_CASE ("Matrix: compiling drops silent slots and clamps amounts to the targe
     REQUIRE (m->reads (ModSource::modWheel));
     REQUIRE_FALSE (m->reads (ModSource::lfo1));
     REQUIRE (m->noteOnSlots.size() == 1);
-    REQUIRE (m->tickSlots.size() == 3);
+    REQUIRE (m->tickSlots.size() == 4);
 }
 
 TEST_CASE ("Matrix: a scoped slot reaches only its group's voices", "[matrix]")

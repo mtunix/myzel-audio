@@ -442,6 +442,7 @@ struct FlexSettings
     TempoSource tempoSource = TempoSource::manual;
     double beats = 0.0;                     // for loopLength
     juce::String renderedSampleId;          // written by Render Flex; empty: none
+    std::int64_t renderedLength = 0;        // the rendered file's frames up to the zone's end, before the stretcher's tail
 
     UnknownProperties unknown;
     bool operator== (const FlexSettings&) const = default;

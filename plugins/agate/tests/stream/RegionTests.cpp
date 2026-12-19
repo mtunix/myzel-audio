@@ -253,3 +253,33 @@ TEST_CASE ("Regions: several zones on one file add their regions", "[regions]")
     CHECK (has (plan, 0, head));
     CHECK (has (plan, 900000 - head, 900000));
 }
+
+TEST_CASE ("Regions: a Render Flex file loads beside the original, its loop scaled by the stretched zone", "[regions]")
+{
+    engine::Zone z;
+    z.start = 100000;
+    z.end = 1100000;
+    z.loop.mode = engine::LoopMode::forward;
+    z.loop.start = 600000;
+    z.loop.end = 1100000;
+    z.flex = engine::FlexSettings {};
+    z.flex->enabled = true;
+    z.flex->renderedSampleId = "s00000002";
+    z.flex->renderedLength = 2000000;      // Speed 0.5: the zone's million frames stretched to two
+    auto in = oneZone (z);
+    engine::SampleRef rendered;
+    rendered.id = "s00000002";
+    rendered.info = engine::SampleInfo { 2000000 + 4096, 48000.0, 2, 32, "wav" };
+    in.samples.push_back (rendered);
+
+    const auto plans = planResidency (in, streaming());
+    REQUIRE (plans.size() == 2);
+    CHECK (plans[0].sampleId == "s00000001");
+    CHECK (plans[1].sampleId == "s00000002");
+    CHECK (has (plans[1].resident, 0, head));
+    CHECK (has (plans[1].resident, 1000000, 2000000));
+
+    // Flex off: the file is not played and not loaded.
+    in.groups[0].zones[0].flex->enabled = false;
+    CHECK (planResidency (in, streaming()).size() == 1);
+}

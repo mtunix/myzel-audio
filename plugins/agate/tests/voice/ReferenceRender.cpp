@@ -255,5 +255,6 @@ TEST_CASE ("Voice reference renders", "[.reference]")
 
     std::printf ("%d of %zu renders bit-exact; worst difference %.3e of the render's peak (%s)\n", exact, names.size(), worst,
                  worstName.c_str());
-    CHECK (worst <= 1.0e-6);
+    // Settled 31: a refactor of the voice is bit-exact on every render; the 1e-6 figure is the diagnostic.
+    CHECK (exact == (int) names.size());
 }

@@ -30,7 +30,7 @@ agate_discover_paced_tests(AgateTests)
 # needs the areas together runs in AgateTests and AgateMeasure. A target appears once its test
 # folder has sources (reconfigure after adding the first file). `interfaces` has no sources: it
 # compiles each contract header alone.
-set(AGATE_AREAS interfaces player stream voice engine formats flex analysis)
+set(AGATE_AREAS interfaces player stream voice engine formats flex analysis build)
 
 function(agate_area_sources area out)
     set(src ${PROJECT_SOURCE_DIR}/src)
@@ -45,6 +45,15 @@ function(agate_area_sources area out)
         file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/dsp/engine/voice/*.cpp)
     elseif(area STREQUAL "formats")
         file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/formats/*.cpp ${src}/dsp/engine/Instrument*.cpp)
+    elseif(area STREQUAL "build")
+        # The instrument-building operations over the instrument data and the document; the drop targets
+        # and the slicing call the analysis area's steps and are tested in AgateTests (src/dsp/build/NOTES.md).
+        file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/dsp/build/*.cpp ${src}/formats/*.cpp ${src}/dsp/engine/Instrument*.cpp)
+        list(FILTER files EXCLUDE REGEX "/dsp/build/(Drop|QuickSlicing|ClientPort|ZoneAnalysis|FlexRender)\\.cpp$")
+    elseif(area STREQUAL "flex")
+        # The FIFO's plane O is the loader's half-band (src/dsp/flex/NOTES.md, The Flex voice).
+        file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/dsp/flex/*.cpp)
+        list(APPEND files ${src}/dsp/stream/HalfBand.cpp)
     elseif(NOT area STREQUAL "interfaces")
         file(GLOB_RECURSE files CONFIGURE_DEPENDS ${src}/dsp/${area}/*.cpp)
     endif()
@@ -70,8 +79,12 @@ foreach(area IN LISTS AGATE_AREAS)
         # The sample store hands finished loads to the message thread (MessageManager::callAsync).
         target_link_libraries(AgateTests_stream PRIVATE juce::juce_events)
     endif()
+    if(area STREQUAL "build")
+        # The operations' mailbox posts to the message thread; the recorder's tests count allocations.
+        target_link_libraries(AgateTests_build PRIVATE juce::juce_events MyzelAllocations)
+    endif()
     if(area STREQUAL "flex")
-        target_link_libraries(AgateTests_flex PRIVATE AgateBungee)
+        target_link_libraries(AgateTests_flex PRIVATE AgateBungee MyzelAllocations)
     endif()
     if(area STREQUAL "stream" OR area STREQUAL "engine")
         target_link_libraries(AgateTests_${area} PRIVATE MyzelAllocations)

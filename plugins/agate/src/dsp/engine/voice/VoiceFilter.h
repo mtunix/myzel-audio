@@ -30,6 +30,10 @@ struct SvfCoefficients
     double g = 0.0, k = 1.0, a1 = 0.0, a2 = 0.0, a3 = 0.0;
 
     void set (double prewarped, double q) noexcept;
+
+private:
+    double kOfQ = 0.0;              // the q that k was made from, once hasK
+    bool hasK = false;
 };
 
 /** One SVF's state; process() is TptSvf::process to the bit (FilterTests). */
@@ -162,11 +166,18 @@ public:
     */
     void process (double* left, double* right, int n, const double* blend, double* scratchLeft, double* scratchRight) noexcept;
 
+    /**
+        process() from floats to floats: each sample widened as it is read and rounded as it is written,
+        so the output equals process() between the two conversions to the bit. For mono (inRight null)
+        outRight is scratch of n floats. False, with nothing written, where either slot is a ladder.
+    */
+    bool processFloat (const float* inLeft, const float* inRight, float* outLeft, float* outRight, int n, const double* blend) noexcept;
+
     const FilterSlot& slot (int i) const noexcept { return slots[(size_t) i]; }
 
 private:
-    template <SectionChain First, SectionChain Second>
-    void processFused (double* left, double* right, int n, const double* blend, double* scratch) noexcept;
+    template <SectionChain First, SectionChain Second, typename In, typename Out>
+    void processFused (const In* inLeft, const In* inRight, Out* outLeft, Out* outRight, int n, const double* blend) noexcept;
 
     void processSlots (double* left, double* right, int n, const double* blend, double* scratchLeft, double* scratchRight) noexcept;
 

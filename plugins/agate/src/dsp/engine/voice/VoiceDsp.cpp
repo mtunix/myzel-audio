@@ -36,6 +36,8 @@ namespace
 
     int samplesFor (double seconds, double rate) noexcept { return std::max (1, (int) std::lround (seconds * rate)); }
 
+    constexpr int historyTick = 16;
+
     void emit (float* out, const float* x, int n, bool replace) noexcept
     {
         if (replace)
@@ -153,6 +155,19 @@ void ControlInputs::set (const VoiceControl& c, const engine::TargetSums& sums) 
     std::memcpy (v + 30, s + (int) ModTarget::lfo1Rate, 4 * sizeof (float));
     std::memcpy (v + 34, s + (int) ModTarget::env1Delay, 18 * sizeof (float));
     tempo = c.tempoBpm;
+}
+
+bool ControlInputs::matches (const VoiceControl& c, const engine::TargetSums& sums) const noexcept
+{
+    using engine::ModTarget;
+
+    const auto* v = values.data();
+    const auto* s = sums.values.data();
+    return std::memcmp (v, &c, 24 * sizeof (float)) == 0
+        && std::memcmp (v + 24, s + (int) ModTarget::filter1Cutoff, 6 * sizeof (float)) == 0
+        && std::memcmp (v + 30, s + (int) ModTarget::lfo1Rate, 4 * sizeof (float)) == 0
+        && std::memcmp (v + 34, s + (int) ModTarget::env1Delay, 18 * sizeof (float)) == 0
+        && std::memcmp (&tempo, &c.tempoBpm, sizeof (tempo)) == 0;
 }
 
 bool ControlInputs::operator== (const ControlInputs& other) const noexcept
@@ -302,7 +317,6 @@ void SamplerVoice::tick (const VoiceControl& control, const engine::ModSources& 
         values.fixed[(size_t) envelopeSource (e)] = (float) (envelopes[(size_t) e].get() * modEnvelopeScale[(size_t) e - 1]);
 
     std::array<double, engine::numLfos> raw {};
-    const auto seconds = (double) age / rate;
 
     for (int i = 0; i < engine::numLfos; ++i)
     {
@@ -315,7 +329,7 @@ void SamplerVoice::tick (const VoiceControl& control, const engine::ModSources& 
         }
         else if (matrix.reads (lfoSource (i)))
         {
-            raw[(size_t) i] = lfos[(size_t) i].value (l.shape) * lfoFadeGain (l, seconds);
+            raw[(size_t) i] = lfos[(size_t) i].value (l.shape) * lfoFadeGain (l, (double) age / rate);
             values.fixed[(size_t) lfoSource (i)] = (float) (raw[(size_t) i] * lfoDepth[(size_t) i]);
         }
     }
@@ -348,13 +362,10 @@ void SamplerVoice::applyControl (const VoiceControl& control, const engine::Targ
     controlStale = false;
 
     // With the inputs of the last call every step below would leave its state as it is.
-    ControlInputs inputs;
-    inputs.set (control, sums);
-
-    if (! stale && inputs == controlInputs)
+    if (! stale && controlInputs.matches (control, sums))
         return;
 
-    controlInputs = inputs;
+    controlInputs.set (control, sums);
 
     for (int f = 0; f < engine::numFilters; ++f)
     {
@@ -457,15 +468,19 @@ void SamplerVoice::applyControl (const VoiceControl& control, const engine::Targ
         auto& env = envelopes[(size_t) e];
         const auto& c = control.envelopes[(size_t) e];
 
-        const std::array<float, 12> own { c.delay, c.attack, c.hold, c.decay, c.sustain, c.release,
-                                          sums[engine::envTimeTarget (e, 0)], sums[engine::envTimeTarget (e, 1)],
-                                          sums[engine::envTimeTarget (e, 2)], sums[engine::envTimeTarget (e, 3)],
-                                          sums[engine::envTimeTarget (e, 4)], sums[engine::envSustainTarget (e)] };
+        // The control's six fields, then the matrix's five times and its sustain, compared where they lie.
+        static_assert (sizeof (EnvelopeControl) == 6 * sizeof (float));
+        auto& own = envelopeInputs[(size_t) e];
+        const auto* times = &sums.values[(size_t) engine::envTimeTarget (e, 0)];
+        const auto& sustainSum = sums.values[(size_t) engine::envSustainTarget (e)];
 
-        if (! stale && std::memcmp (own.data(), envelopeInputs[(size_t) e].data(), sizeof (own)) == 0)
+        if (! stale && std::memcmp (own.data(), &c, 6 * sizeof (float)) == 0 && std::memcmp (own.data() + 6, times, 5 * sizeof (float)) == 0
+            && std::memcmp (own.data() + 11, &sustainSum, sizeof (float)) == 0)
             continue;
 
-        envelopeInputs[(size_t) e] = own;
+        std::memcpy (own.data(), &c, 6 * sizeof (float));
+        std::memcpy (own.data() + 6, times, 5 * sizeof (float));
+        own[11] = sustainSum;
         env.setTimes (envelopeTimes (e, c, sums));
         env.setCurves (envelopeCurves (e));
         env.setSustain ((double) c.sustain + sums[engine::envSustainTarget (e)], immediately);
@@ -538,6 +553,12 @@ void SamplerVoice::shape (const float* const* input, int n) noexcept
         for (int i = 0; i < n; ++i)
             blends[(size_t) i] = blendSmoother.next();
 
+    // Undriven, with no bank crossfade: the filters read the source and write shaped themselves, the
+    // same conversions without the two copies.
+    if (! driving && ! bankFading && filtering
+        && bank.processFloat (input[0], stereo ? input[1] : nullptr, shaped[0].data(), shaped[1].data(), n, blends.data()))
+        return;
+
     for (int i = 0; i < n; ++i)
     {
         if (driving)
@@ -609,8 +630,12 @@ void SamplerVoice::remember (const float* const* input, int n) noexcept
     {
         const auto m = std::min (n - done, driveWarmupSamples - historyPosition);
 
+        // A whole tick is the usual piece: a copy of constant size the compiler writes out inline.
         for (int c = 0; c < channels; ++c)
-            std::copy (input[c] + done, input[c] + done + m, history[(size_t) c].begin() + historyPosition);
+            if (m == historyTick)
+                std::memcpy (history[(size_t) c].data() + historyPosition, input[c] + done, historyTick * sizeof (float));
+            else
+                std::copy (input[c] + done, input[c] + done + m, history[(size_t) c].begin() + historyPosition);
 
         historyPosition = (historyPosition + m) % driveWarmupSamples;
         done += m;

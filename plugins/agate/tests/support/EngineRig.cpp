@@ -94,6 +94,7 @@ EngineRig::EngineRig (RigSetup s) : config (std::move (s))
     parts.players = player::makePlayerFactory();
     parts.voices = voice::makeVoiceFactory();
     parts.stream = stream::makeStreamPort (pool);
+    parts.flex = flex::makeFactory();
     eng = std::make_unique<engine::Engine> (std::move (parts));
     eng->prepare (config.hostRate, config.maxBlock);
     eng->setObserver (&log);

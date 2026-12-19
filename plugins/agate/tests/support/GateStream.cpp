@@ -161,6 +161,7 @@ namespace
         Rendered rendered;
         std::uint32_t underruns = 0, hardUnderruns = 0;
         double loaderCpu = 0.0, busy = 0.0, seconds = 0.0, worstToEmpty = 0.0;
+        kit::OtherThreadCounters::Totals loaderWork;
         std::map<engine::Handle, int> fileOfZone;
         std::vector<engine::VoiceEvent> underrunKills;
         long allocations = 0;
@@ -200,6 +201,7 @@ namespace
         rig.loader().stats().resetWorst();
         const auto busy0 = rig.loader().stats().busyMs.load();
         const auto process0 = kit::processCpuSeconds();
+        const kit::OtherThreadCounters loaderCounters;
         const auto total = (std::int64_t) (seconds * rate);
         run.rendered = rig.render (script.events, total, { block, 0u, true, keepAudio }, [&] (std::int64_t pos)
                                    {
@@ -208,6 +210,7 @@ namespace
                                    });
         run.loaderCpu = (kit::processCpuSeconds() - process0 - run.rendered.audioCpuSeconds) / seconds;
         run.busy = (rig.loader().stats().busyMs.load() - busy0) / 1000.0 / seconds;
+        run.loaderWork = loaderCounters.read();
         run.worstToEmpty = rig.loader().stats().worstSecondsToEmpty.load();
         run.underruns = rig.telemetry().underruns.load();
         run.hardUnderruns = rig.telemetry().hardUnderruns.load();
@@ -225,6 +228,18 @@ namespace
                             block, r.rendered.worstLateMs, 100.0 * r.loaderCpu, 100.0 * r.busy, r.worstToEmpty > 1.0e8 ? 0.0 : r.worstToEmpty);
     }
 
+    // The loader CPU row's note: its threads' work in instructions, which the clock does not scale (src/dsp/stream/NOTES.md, The loader's CPU figure).
+    std::string describeLoaderWork (const Run& r)
+    {
+        const auto& w = r.loaderWork;
+        if (w.threads == 0)
+            return kit::format ("busy %.0f %%", 100.0 * r.busy);
+        return kit::format ("busy %.0f %%; %d threads but the audio one, in user space: %.0f M instructions per second, %.2f per cycle, at %.2f GHz, "
+                            "%.0f %% of the cycles on efficiency cores",
+                            100.0 * r.busy, w.threads, w.instructions / r.seconds * 1.0e-6, w.cycles > 0.0 ? w.instructions / w.cycles : 0.0,
+                            w.userSeconds > 0.0 ? w.cycles / w.userSeconds * 1.0e-9 : 0.0, w.cycles > 0.0 ? 100.0 * w.efficiencyCycles / w.cycles : 0.0);
+    }
+
     //==========================================================================
     std::vector<Row> nominalRows (const Files& files, const std::string& name, int voices, double seconds, std::int64_t head, int workers, int semis, bool gated)
     {
@@ -239,7 +254,7 @@ namespace
             rows.push_back (kit::gated (gate, group, "underruns", (double) r.underruns, 0.0, 0.0, 0.0, "", kit::format ("%d notes; ", notes) + describeRun (r)));
             rows.push_back (kit::gated (gate, group, "hard underruns", (double) r.hardUnderruns, 0.0, 0.0, 0.0, ""));
             rows.push_back (kit::gated (gate, group, "allocations in process()", (double) r.allocations, 0.0, 0.0, 0.0, ""));
-            rows.push_back (kit::reported (gate, group, "loader CPU", 100.0 * r.loaderCpu, "% of a core", kit::format ("busy %.0f %%", 100.0 * r.busy)));
+            rows.push_back (kit::reported (gate, group, "loader CPU", 100.0 * r.loaderCpu, "% of a core", describeLoaderWork (r)));
             rows.push_back (kit::reported (gate, group, "worst time to empty", r.worstToEmpty > 1.0e8 ? 0.0 : r.worstToEmpty, "s"));
             rows.push_back (kit::reported (gate, group, "worst block lateness", r.rendered.worstLateMs, "ms", "the audio thread's pacing, not the loader"));
         }
@@ -485,7 +500,7 @@ std::vector<Row> diskStreaming (const Options& o)
     return {
         kit::gated ("perf", group, "underruns", (double) r.underruns, 0.0, 0.0, 0.0, "", describeRun (r) + "; " + folder.getFullPathName().toStdString()),
         kit::gated ("perf", group, "hard underruns", (double) r.hardUnderruns, 0.0, 0.0, 0.0, ""),
-        kit::reported ("perf", group, "loader CPU", 100.0 * r.loaderCpu, "% of a core", kit::format ("busy %.0f %%", 100.0 * r.busy)),
+        kit::reported ("perf", group, "loader CPU", 100.0 * r.loaderCpu, "% of a core", describeLoaderWork (r)),
         kit::reported ("perf", group, "worst time to empty", r.worstToEmpty > 1.0e8 ? 0.0 : r.worstToEmpty, "s"),
     };
 }

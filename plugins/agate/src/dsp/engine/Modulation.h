@@ -139,7 +139,7 @@ enum class ModTarget : std::uint8_t
     env2Sustain,
     env3Sustain,
     glide,
-    flexSpeed       // M2 (../flex/NOTES.md); kept so documents from M2 on read in M1 builds
+    flexSpeed       // M2 (../flex/NOTES.md, Speed): octaves on a Flex voice's Speed, the sum clamped to ±2
 };
 
 inline constexpr int numModTargets = 43;
@@ -231,7 +231,7 @@ inline constexpr std::array<ModTargetInfo, numModTargets> modTargets { {
 
 inline constexpr const ModTargetInfo& infoOf (ModTarget t) noexcept { return modTargets[(size_t) t]; }
 
-/** M1's targets: every one but none and flexSpeed (NOTES.md: "41 targets in M1"). */
+/** M1's targets: every one but none and flexSpeed, which M2's Flex reads (NOTES.md: "41 targets in M1"). */
 inline constexpr int numM1Targets = numModTargets - 2;
 
 /** Target of a per-envelope time (0 delay … 4 release) or the LFO rate and depth, by index. */

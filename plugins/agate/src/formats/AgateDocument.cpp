@@ -755,6 +755,7 @@ namespace
                 fo.add ("tempoSource", nameNode (f.tempoSource, tempoSourceNames));
                 fo.add ("beats", Node::number (f.beats));
                 fo.add ("rendered", stringOrNull (f.renderedSampleId));
+                fo.add ("renderedLength", Node::integer (f.renderedLength), f.renderedLength != 0 || fo.keeps ("renderedLength"));
                 o.add ("flex", fo.finish());
             }
             else
@@ -952,6 +953,17 @@ namespace
 
             c.bag.set (c.within, key, fromUtf8 (compact));
             note (Severity::info, "unknownKey", key, pathOf (c, key), "not known to this version of Agate; kept as it is");
+        }
+
+        /** A member Agate keeps verbatim in the bag on purpose (Quick's stashed zones): known, so no note. */
+        void keepPreserved (Ctx& c, const juce::String& key)
+        {
+            std::string compact;
+            if (! in.capture (compact))
+                return;
+
+            accepted (c, key);
+            c.bag.set (c.within, key, fromUtf8 (compact));
         }
 
         void keepWrongType (Ctx& c, const juce::String& key, const char* expected)
@@ -2328,6 +2340,7 @@ namespace
                 else if (key == "tempoSource") readEnum (c, key, f.tempoSource, tempoSourceNames);
                 else if (key == "beats") readDouble (c, key, f.beats);
                 else if (key == "rendered") readOptionalString (c, key, f.renderedSampleId);
+                else if (key == "renderedLength") readInt64 (c, key, f.renderedLength);
                 else return false;
                 return true;
             });
@@ -2484,7 +2497,14 @@ namespace
             readMembers (c, [&] (const juce::String& key)
             {
                 if (key == "mode") readEnum (c, key, q.mode, quickModeNames);
-                else if (key == "classic" || key == "oneShot") readChild (c, key, [] (Ctx&, const juce::String&) { return false; });
+                else if (key == "classic") readChild (c, key, [&] (Ctx& o, const juce::String& k)
+                {
+                    if (k != "zones")
+                        return false;
+                    keepPreserved (o, k);
+                    return true;
+                });
+                else if (key == "oneShot") readChild (c, key, [] (Ctx&, const juce::String&) { return false; });
                 else if (key == "slice")
                 {
                     auto& s = q.slice;
@@ -2499,6 +2519,7 @@ namespace
                         else if (k == "playMode") readEnum (o, k, s.playMode, slicePlayModeNames);
                         else if (k == "fadeIn") readFloat (o, k, s.fadeIn);
                         else if (k == "fadeOut") readFloat (o, k, s.fadeOut);
+                        else if (k == "zones") keepPreserved (o, k);
                         else return false;
                         return true;
                     });

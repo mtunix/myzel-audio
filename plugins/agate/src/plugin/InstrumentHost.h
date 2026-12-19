@@ -85,6 +85,23 @@ public:
     /** Message thread; copies, taken under the host's lock. */
     engine::Instrument instrument() const;
     juce::File documentFile() const;
+
+    /**
+        Message thread: the newest edit posted while its samples are still being located, else
+        instrument(). An edit applies once its new samples are found, so an operation building on the
+        data right after another's commit must start from this, not from instrument().
+    */
+    engine::Instrument latestInstrument() const;
+    juce::File latestDocumentFile() const;
+
+    /** Message thread: the newest posted edit while its samples are still being located; none once it applied or a load came after it. */
+    std::optional<engine::Instrument> pendingEdit() const;
+
+    /** Any thread: a session or file document is posted and has not applied yet; an edit posted now would replace it. */
+    bool isLoading() const;
+
+    /** Any thread: advances each time a session or file document applies (OPERATIONS.md, Loads). */
+    std::uint64_t loadGeneration() const noexcept { return appliedLoad.load(); }
     formats::LoadReport loadReport() const;
     std::vector<formats::SampleLocation> sampleLocations() const;
     std::uint64_t revision() const;
@@ -179,7 +196,14 @@ private:
     std::optional<Job> pendingJob;
     std::vector<Prepared> finished;
     std::atomic<std::uint64_t> postedRevision { 0 };
+    std::atomic<std::uint64_t> postedLoad { 0 };        // the newest session or file document's revision
+    std::atomic<std::uint64_t> appliedLoad { 0 };       // the last one that applied
     bool busy = false;                      // under jobLock: the worker holds a job
+
+    mutable std::mutex editLock;            // the newest posted edit; never held with another lock
+    std::uint64_t newestEditRevision = 0;
+    engine::Instrument newestEdit;
+    juce::File newestEditDocument;
 
     mutable std::mutex cacheLock;
     std::map<juce::String, Located> sampleCache;   // the current instrument's samples, and any an edit added since

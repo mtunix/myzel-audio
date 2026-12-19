@@ -1,9 +1,9 @@
 // AgateMeasure: renders signals through Agate's real engine (and its processor where a gate says
-// so) and measures the gates of PLAN.md (Gates 1–7 and 12) with the rows of the area NOTES
-// (src/dsp/player, stream and engine NOTES.md, Gates). The measurements live in tests/support,
+// so) and measures the gates of PLAN.md (Gates 1–9 and 12) with the rows of the area NOTES
+// (src/dsp/player, stream, engine, flex and analysis NOTES.md, Gates). The measurements live in tests/support,
 // shared with tests/GateTests.cpp; this prints them in full.
 //
-//     AgateMeasure all                   identity, aliasing, passband, clicks, seams, determinism: the full grids
+//     AgateMeasure all                   Gates 1-5, 7, 8 (a-d) and 9: the full grids
 //     AgateMeasure clicks --quick        one gate on CI's grid
 //     AgateMeasure stream --voices 128   Gate 6 with another size
 //     AgateMeasure selftest              every measurement against a known answer
@@ -17,8 +17,10 @@
 #include <juce_events/juce_events.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <set>
 
 using namespace agate::measure;
 using myzel::testing::gates::UsageError;
@@ -46,9 +48,24 @@ Gates
   perf         Gate 12: cycles per voice per tier at r = 0.5, 1 (the copy path, reported), 1.02, 2, 4 through the
                engine; 64 voices streaming files from disk with the loader's CPU and the worst time to empty
                (run with --cpu on a P-core and the load average at or below 2)
+  flex         Gate 8 (a)-(d) and Gate 4's Speed jump: Flex voices of both types through the engine, the study's
+               TLSD and onset measures on the synthetic kit, bursts and tones and the committed E-GMD and VSCO excerpts
+  flexperf     Gate 8 (e): a Flex voice's cycles over a plain voice's, sixteen voices' note-on and worst block at
+               128, the pool's memory (run alone, with --cpu on a P-core; void above a load average of 2)
   selftest     the measurements on known answers
+  rootkey      Gate 9, root key: VSCO and NSynth (per source) on the labelled corpus's half, file names, the exclusion
+               list, fine tune on synthetic tones at 44.1 and 48 kHz
+  layers       Gate 9, layer order: VSCO's low and high layers by attack-weighted loudness; NSynth stacks reported
+  loudness     Gate 9, normalise: BS.1770 on known signals (EBU Tech 3341's shapes), and against libebur128 when installed
+  crop         Gate 9, crop: the step metric at both new ends of every file
+  onsets       Gate 9, slicing: SuperFlux at δ 0.4 on E-GMD's half after the lag audit, pooled F at ±50 ms
+  autoloop     Gate 9, auto-loop: rank 0 and the first three on VSCO's sustained notes; NSynth's loop role reported
+               (--quick: every fourth NSynth note; --dump DIR: every candidate's seam metrics as TSV)
+  zonepernote  Gate 9, zone per note: 20 sequences of 8 labelled notes per set, slice F and root per slice
   golden       Gate 7's goldens alone (with --update-golden: re-record them, for an intended sound change only)
-  all          identity, aliasing, passband, clicks, seams, determinism (stream and perf run on their own)
+  all          identity, aliasing, passband, clicks, seams, determinism, flex, and Gate 9's rootkey, layers, loudness,
+               crop, onsets, autoloop, zonepernote (on --split's half; not gated without the local corpus); stream,
+               perf and flexperf run on their own
 
 Options
   --quick            the reduced grids CI runs
@@ -64,6 +81,11 @@ Options
   --seconds S        stream, perf: length of the nominal row (default 60; --quick 8)
   --stall-ms MS      stream: the stall (default 3000)
   --dump DIR         clicks writes each render (Main L, Out 2 L interleaved) to DIR as float32 for checking a row by hand
+  --split HALF       rootkey, layers, loudness, crop, onsets, autoloop, zonepernote: tune (default) or holdout (measured once, at the end)
+  --holdout-again    run a holdout gate already logged in the corpus's holdout-runs.tsv (the figure is not to be used)
+  --local-corpus DIR rootkey, layers, loudness, crop, onsets, autoloop, zonepernote: the local corpus (default $AGATE_CORPUS)
+  --exclusions FILE  rootkey: write the exclusion list (TSV)
+  --listening DIR    rootkey: copy each excluded file with a reference tone at its label for listening
   --tsv FILE         every row as TSV (- for stdout)
   --all-rows         print every row; by default a group whose rows all pass is one line
   --help
@@ -71,8 +93,35 @@ Options
 Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error or a gate that throws.
 )";
 
+    /** The holdout is measured once (src/dsp/analysis/NOTES.md, Gates): each run is logged in the local corpus, and a second refused. */
+    void logHoldoutRun (const std::string& gate, const Options& o)
+    {
+        static const std::set<std::string> analysisGates { "rootkey", "layers", "loudness", "crop", "onsets", "autoloop", "zonepernote" };
+        if (o.split != "holdout" || ! analysisGates.contains (gate))
+            return;
+
+        const auto* env = std::getenv ("AGATE_CORPUS");
+        const auto dir = ! o.localCorpus.empty() ? juce::File (o.localCorpus) : env != nullptr ? juce::File (juce::String (env)) : juce::File();
+        if (dir == juce::File() || ! dir.isDirectory())
+            return;
+
+        const auto log = dir.getChildFile ("holdout-runs.tsv");
+        juce::StringArray lines;
+        log.readLines (lines);
+        for (const auto& line : lines)
+            if (line.upToFirstOccurrenceOf ("\t", false, false) == juce::String (gate) && ! o.holdoutAgain)
+            {
+                std::fprintf (stderr, "AgateMeasure: the holdout of %s was measured already (%s); --holdout-again runs it anyway, and that figure is not to be used\n",
+                              gate.c_str(), log.getFullPathName().toRawUTF8());
+                std::exit (2);
+            }
+
+        log.appendText (juce::String (gate) + "\t" + juce::Time::getCurrentTime().toISO8601 (true) + (o.holdoutAgain ? "\tagain\n" : "\n"));
+    }
+
     std::vector<Row> run (const std::string& gate, const Options& o)
     {
+        logHoldoutRun (gate, o);
         if (gate == "identity")
             return identity (o);
         if (gate == "aliasing")
@@ -89,8 +138,26 @@ Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error
             return determinism (o);
         if (gate == "perf")
             return perf (o);
+        if (gate == "flex")
+            return flexGate (o);
+        if (gate == "flexperf")
+            return flexCost (o);
         if (gate == "golden")
             return goldens (o);
+        if (gate == "rootkey")
+            return rootKey (o);
+        if (gate == "layers")
+            return layers (o);
+        if (gate == "loudness")
+            return loudness (o);
+        if (gate == "crop")
+            return crop (o);
+        if (gate == "onsets")
+            return onsets (o);
+        if (gate == "autoloop")
+            return autoLoop (o);
+        if (gate == "zonepernote")
+            return zonePerNote (o);
         return selfTest (o);
     }
 
@@ -127,6 +194,20 @@ Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error
             o.stallMs = std::max (0.0, std::atof (value().c_str()));
         else if (a == "--dump")
             o.dumpDir = value();
+        else if (a == "--split")
+        {
+            o.split = value();
+            if (o.split != "tune" && o.split != "holdout")
+                throw UsageError { "--split is tune or holdout" };
+        }
+        else if (a == "--holdout-again")
+            o.holdoutAgain = true;
+        else if (a == "--local-corpus")
+            o.localCorpus = value();
+        else if (a == "--exclusions")
+            o.exclusionsOut = value();
+        else if (a == "--listening")
+            o.listeningDir = value();
         else
             return false;
         return true;
@@ -142,8 +223,9 @@ int main (int argc, char** argv)
     myzel::testing::gates::MeasureTool tool;
     tool.name = "AgateMeasure";
     tool.usage = usage;
-    tool.gates = { "identity", "aliasing", "passband", "clicks", "seams", "stream", "determinism", "perf", "selftest", "golden" };
-    tool.all = { "identity", "aliasing", "passband", "clicks", "seams", "determinism" };
+    tool.gates = { "identity", "aliasing", "passband", "clicks", "seams", "stream", "determinism", "perf", "flex", "flexperf", "selftest", "golden", "rootkey", "layers", "loudness", "crop", "onsets", "autoloop", "zonepernote" };
+    tool.all = { "identity", "aliasing", "passband", "clicks", "seams", "determinism", "flex", "rootkey", "layers", "loudness", "crop", "onsets",
+                 "autoloop", "zonepernote" };
     tool.run = [&] (const std::string& gate) { return run (gate, o); };
     tool.option = [&] (const std::string& a, const std::function<std::string()>& value) { return option (o, a, value); };
     tool.header = [&] { return kit::format ("%s, %d jobs, load average %.2f", o.quick ? "quick grids" : "full grids", o.jobs, kit::loadAverage()); };

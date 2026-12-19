@@ -1,6 +1,7 @@
 #include "dsp/player/Kernels.h"
 
 #include "common/dsp/FloatCompare.h"
+#include "common/dsp/Oversampler2x.h"
 
 #include <algorithm>
 #include <cmath>
@@ -174,6 +175,11 @@ void KernelSet::prepare (double hostRate)
     for (int i = 0; i <= gainPoints; ++i)
         equalPowerTable[(size_t) i] = (float) std::sin (0.5 * std::numbers::pi * i / gainPoints);
     equalPowerTable[gainPoints + 1] = equalPowerTable[gainPoints];
+
+    // The stream area's taps (HalfBand.cpp): upsample()'s 2·c[47 − k].
+    const myzel::dsp::LinearPhaseHalfBand<47> filter (135.7);
+    for (int k = 0; k < halfBandTaps; ++k)
+        halfBandTable[(size_t) k] = 2.0 * filter.coefficient (47 - k);
 }
 
 const ScaledKernel& KernelSet::scaled (Tier tier) const noexcept

@@ -11,7 +11,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cmath>
+#include <cstring>
+#include <mutex>
 #include <numbers>
 
 namespace agate::engine
@@ -50,6 +53,10 @@ namespace
 
     void approach (float& x, float target, float a) noexcept
     {
+        // Settled to the bit, the step below would leave x as it is.
+        if (std::bit_cast<std::uint32_t> (x) == std::bit_cast<std::uint32_t> (target))
+            return;
+
         const auto d = target - x;
         x = std::abs (d) <= 1.0e-6f ? target : x + a * d;
     }
@@ -128,10 +135,16 @@ namespace
         player::LoopSpec loop;
 
         voice::VoiceControl control;
+        std::uint64_t controlEpoch = 0;                 // the inputs control was made from (NOTES.md, Performance): 0 never
+        int controlZone = -1, controlKey = -1;
+        const stream::SampleData* ratioData = nullptr;  // ratioOfPitch was made from this file and pitch; null: none yet
+        double ratioPitch = 0.0, ratioOfPitch = 1.0;
         voice::VoiceStart start;                        // kept for a relaunch at the start sample
         std::int64_t offset = 0;
         float gainL = 1.0f, gainR = 1.0f;
         double ratio = 1.0;
+        double flexSpeed = 1.0;
+        flex::Config flexConfig;                        // when its source plays Flex: its stretcher slot's
     };
 
     struct SelectOptions
@@ -403,6 +416,7 @@ struct Engine::Impl
 
         auto* old = current;
         current = next;
+        ++controlEpoch;
 
         for (int i = 0; i < numActive; ++i)
         {
@@ -532,6 +546,13 @@ struct Engine::Impl
         for (size_t f = 0; f < (size_t) numFilters; ++f)
             cutoffSemitones[f] = semitonesOfHz (p.filterCutoff[f]);
 
+        const ControlParameters seen { cutoffSemitones, p.filterResonance, { p.ampAttack, p.ampDecay, p.ampSustain, p.ampRelease }, tempo() };
+        if (std::memcmp (&seen, &controlParameters, sizeof (seen)) != 0)
+        {
+            controlParameters = seen;
+            ++controlEpoch;
+        }
+
         updateBusTarget();
 
         if (snapSmoothers)
@@ -585,8 +606,9 @@ struct Engine::Impl
         approach (instrument.bend, bendTarget, coeffBend);
         approach (instrument.modWheel, modWheelTarget, coeffCc);
         approach (instrument.aftertouch, aftertouchTarget, coeffCc);
-        for (size_t i = 0; i < (size_t) numCcs; ++i)
-            approach (instrument.cc[i], ccTarget[i], coeffCc);
+        if (std::memcmp (instrument.cc.data(), ccTarget.data(), sizeof (ccTarget)) != 0)
+            for (size_t i = 0; i < (size_t) numCcs; ++i)
+                approach (instrument.cc[i], ccTarget[i], coeffCc);
         for (size_t m = 0; m < (size_t) numMacros; ++m)
             approach (instrument.macro[m], std::clamp (context.parameters.macros[m], 0.0f, 1.0f), coeffMacro);
 
@@ -669,6 +691,15 @@ struct Engine::Impl
         return c;
     }
 
+    /** controlFor's inputs are the snapshot, the block's parameters, the zone and the key: computed again only when one of them moved. */
+    void setControl (Slot& v) const noexcept
+    {
+        v.control = controlFor (v);
+        v.controlEpoch = controlEpoch;
+        v.controlZone = v.zone;
+        v.controlKey = v.key;
+    }
+
     void tickSlot (Slot& v, int s, std::int64_t t) noexcept
     {
         sums.clear();
@@ -677,12 +708,16 @@ struct Engine::Impl
         if (v.zone < 0)
         {
             v.dsp->tick (v.control, sources, *v.settings->matrix, sums);
+            if (v.source.isFlex())
+                v.source.setFlexControl (v.flexSpeed, rate, context.offline, underrunSamples);
             v.source.beginTick (v.ratio);
             v.dsp->setGains (v.gainL, v.gainR);
             return;
         }
 
-        v.control = controlFor (v);
+        if (v.controlEpoch != controlEpoch || v.controlZone != v.zone || v.controlKey != v.key)
+            setControl (v);
+
         v.dsp->tick (v.control, sources, *v.settings->matrix, sums);
 
         const auto previousRatio = v.ratio;
@@ -733,8 +768,26 @@ struct Engine::Impl
                          + (note.member ? (double) note.bend * memberBend() : 0.0) + (double) note.tuning
                          + (double) sums[ModTarget::pitch];
 
-        v.ratio = std::clamp (std::exp2 (pitch / 12.0) * v.data->fileRate / rate, 1.0 / 16777216.0, 4096.0);
+        // The same pitch gives the same ratio: the exp2 runs only when the pitch moved.
+        if (v.ratioData != v.data || std::bit_cast<std::uint64_t> (pitch) != std::bit_cast<std::uint64_t> (v.ratioPitch))
+        {
+            v.ratioData = v.data;
+            v.ratioPitch = pitch;
+            v.ratioOfPitch = std::clamp (std::exp2 (pitch / 12.0) * v.data->fileRate / rate, 1.0 / 16777216.0, 4096.0);
+        }
+
+        v.ratio = v.ratioOfPitch;
         v.bus = z.output;
+
+        if (v.source.isFlex())
+        {
+            // Speed: the zone's, the matrix's octaves, and with Follow tempo the host's tempo over the zone's (../flex/NOTES.md, Speed).
+            auto speed = (double) z.flex.speed * std::exp2 (std::clamp ((double) sums[ModTarget::flexSpeed], -2.0, 2.0));
+            if (z.flex.followTempo && context.transport.hasTempo && context.transport.tempoBpm > 0.0)
+                speed *= context.transport.tempoBpm / z.flex.tempo;
+            v.flexSpeed = std::clamp (speed, 1.0 / 32.0, 32.0);
+            v.source.setFlexControl (v.flexSpeed, rate, context.offline, underrunSamples);
+        }
 
         float coordinate = v.coordinate;
         const bool continuous = g.crossfadeSource != CrossfadeSource::velocity;
@@ -1756,12 +1809,14 @@ struct Engine::Impl
 
     /** Stealing order (NOTES.md, Voices): released voices, the quietest; held voices older than 50 ms, the quietest; the oldest. Ties to the older. */
     template <typename InScope>
-    int pickVictim (InScope&& inScope, std::int64_t t) const noexcept
+    int pickVictim (InScope&& inScope, std::int64_t t, bool preferFlex = false) const noexcept
     {
         int released = -1, held = -1, oldest = -1;
-        auto quieter = [this] (int a, int b)
+        auto quieter = [this, preferFlex] (int a, int b)
         {
             const auto &x = slots[(size_t) a], &y = slots[(size_t) b];
+            if (preferFlex && x.source.isFlex() != y.source.isFlex())
+                return x.source.isFlex();
             return x.level < y.level || (juce::exactlyEqual (x.level, y.level) && x.serial < y.serial);
         };
 
@@ -1834,9 +1889,23 @@ struct Engine::Impl
                 kill (victim, killSamples, VoiceEvent::Reason::voiceLimit, t);
             }
 
+        const auto* data = snap.samples[(size_t) z.sample].get();
+        const auto flexZone = z.flex.on && snap.flexPool != nullptr;
+        auto isFlex = [] (const Slot& v) { return v.source.isFlex(); };
+
+        if (flexZone)
+            while (countWhere (isFlex) >= snap.voice.flexPolyphony)
+            {
+                const auto victim = pickVictim (isFlex, t);
+                if (victim < 0)
+                    break;
+                kill (victim, killSamples, VoiceEvent::Reason::flexLimit, t);
+            }
+
         while (countWhere ([] (const Slot&) { return true; }) >= snap.voice.polyphony)
         {
-            const auto victim = pickVictim ([] (const Slot&) { return true; }, t);
+            // The plain order (released, then held past 50 ms, then oldest); within a rank a Flex voice, the costliest, goes first.
+            const auto victim = pickVictim ([] (const Slot&) { return true; }, t, true);
             if (victim < 0)
                 break;
             kill (victim, killSamples, VoiceEvent::Reason::steal, t);
@@ -1846,8 +1915,27 @@ struct Engine::Impl
         if (s < 0)
             return -1;
 
+        flex::Voice* stretcher = nullptr;
+        flex::Config flexConfig;
+        if (flexZone)
+        {
+            flexConfig = { z.flex.type, std::clamp (data->channels, 1, 2), data->fileRate };
+            stretcher = snap.flexPool->acquire (flexConfig);
+
+            // Every slot of the config fades a stolen voice: the oldest of them is cut, as freeSlot cuts one.
+            if (stretcher == nullptr)
+                if (const auto cut = oldestFading ([&flexConfig] (const Slot& v) { return v.source.isFlex() && v.flexConfig == flexConfig; }); cut >= 0)
+                {
+                    telemetry.forcedCuts.fetch_add (1, std::memory_order_relaxed);
+                    endSlot (cut, t, VoiceEvent::Reason::forcedCut);
+                    stretcher = snap.flexPool->acquire (flexConfig);
+                }
+
+            if (stretcher == nullptr)
+                return -1;
+        }
+
         auto& v = slots[(size_t) s];
-        const auto* data = snap.samples[(size_t) z.sample].get();
 
         v.region = z.region;
         if (a.releaseVoice)
@@ -1862,7 +1950,12 @@ struct Engine::Impl
         const auto direction = v.region.reverse ? -1 : 1;
         const auto playFrom = v.region.reverse ? v.region.end - 1 - offset : v.region.start + offset;
 
-        v.source.open (*data, snap.rings.get(), playFrom, direction);
+        if (stretcher != nullptr)
+            v.source.openFlex (*data, snap.rings.get(), playFrom, direction, *snap.flexPool, *stretcher);
+        else
+            v.source.open (*data, snap.rings.get(), playFrom, direction);
+        v.flexConfig = flexConfig;
+        v.flexSpeed = 1.0;
         v.data = data;
         v.owner = current;
         v.settings = current;
@@ -1913,7 +2006,8 @@ struct Engine::Impl
         const auto& z = current->zones[(size_t) v.zone];
         auto& note = notes[(size_t) v.note];
 
-        v.control = controlFor (v);
+        setControl (v);
+        v.ratioData = nullptr;
         v.start.control = v.control;
         v.dsp->start (v.start);
 
@@ -1945,6 +2039,17 @@ struct Engine::Impl
                 launch (v);
     }
 
+    template <typename InScope>
+    int oldestFading (InScope&& inScope) const noexcept
+    {
+        int oldest = -1;
+        for (int i = 0; i < numActive; ++i)
+            if (const auto s = active[(size_t) i]; slots[(size_t) s].state == SlotState::killing && inScope (slots[(size_t) s])
+                                                    && (oldest < 0 || slots[(size_t) s].serial < slots[(size_t) oldest].serial))
+                oldest = s;
+        return oldest;
+    }
+
     int freeSlot (std::int64_t t) noexcept
     {
         const auto poolSize = std::min ((int) slots.size(), current->voice.polyphony + overflowVoices);
@@ -1952,11 +2057,7 @@ struct Engine::Impl
             if (slots[(size_t) s].state == SlotState::idle)
                 return s;
 
-        int oldest = -1;
-        for (int i = 0; i < numActive; ++i)
-            if (const auto s = active[(size_t) i]; slots[(size_t) s].state == SlotState::killing
-                                                    && (oldest < 0 || slots[(size_t) s].serial < slots[(size_t) oldest].serial))
-                oldest = s;
+        const auto oldest = oldestFading ([] (const Slot&) { return true; });
 
         if (oldest >= 0)
         {
@@ -2118,6 +2219,17 @@ struct Engine::Impl
     std::array<float, numFilters> cutoffSemitones {};
     bool snapSmoothers = true;
 
+    /** What controlFor reads from the block besides the snapshot; a change starts a new controlEpoch. */
+    struct ControlParameters
+    {
+        std::array<float, numFilters> cutoffSemitones {}, resonance {};
+        std::array<float, 4> amp {};
+        double tempo = 0.0;
+    };
+
+    ControlParameters controlParameters;
+    std::uint64_t controlEpoch = 1;
+
     std::array<std::uint8_t, numCcs> ccRaw {};
     std::array<float, numCcs> ccTarget {};
     InstrumentSources instrument;
@@ -2173,6 +2285,10 @@ struct Engine::Impl
     float coeffCc = 0.0f, coeffBend = 0.0f, coeffMacro = 0.0f, coeffExpression = 0.0f;
     int killSamples = 288, underrunSamples = 96, rampSamples = 96;
     std::int64_t youngSamples = 2400;
+
+    // The last snapshot's stretcher slots, handed back to the next build that needs the same (message thread).
+    std::mutex flexPoolLock;
+    std::weak_ptr<flex::Pool> lastFlexPool;
 };
 
 //==============================================================================
@@ -2187,7 +2303,11 @@ void Engine::prepare (double sampleRate, int maximumBlockSize) { impl->prepare (
 
 std::unique_ptr<EngineSnapshot> Engine::buildSnapshot (const Instrument& instrument, std::span<const ResolvedSample> samples) const
 {
-    return buildEngineSnapshot (instrument, samples, *impl->parts.voices, impl->parts.stream.get());
+    const std::scoped_lock lock (impl->flexPoolLock);
+    auto s = buildEngineSnapshot (instrument, samples, *impl->parts.voices, impl->parts.stream.get(), impl->parts.flex.get(), impl->lastFlexPool.lock());
+    if (s->flexPool != nullptr)
+        impl->lastFlexPool = s->flexPool;
+    return s;
 }
 
 void Engine::publish (std::unique_ptr<EngineSnapshot> s) { impl->publish (std::move (s)); }

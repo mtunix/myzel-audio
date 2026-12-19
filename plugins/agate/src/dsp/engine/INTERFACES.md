@@ -12,6 +12,7 @@ only by agreement, reported with the change; private members and helpers are the
 | `stream/SampleData.h` | `SampleData`, `Region` (P = 400, planes E and O), `StreamRing` (layout and atomics), `SampleView`, `FrameRun` | header-only (the read protocol) | audio reads, loader writes |
 | `stream/Stream.h` | `StreamPort` (rings and their memory, start, restart, stop, offline wait), `SampleStore`, `planResidency()` | stream | as marked per call |
 | `stream/VoiceSource.h` | `VoiceSource` (one per pool voice: its player and ring, the run-out restart, the underrun margin `framesNeeded` and the offline wait behind one verdict per tick) | header-only (stream) | audio; built on message |
+| `flex/Flex.h` | `flex::Config`, `Start`, `Supply`, `Want`, `Voice` (one stretcher slot: its FIFO view, start, refill, loop, release, end, file position), `Pool` (slots per config), `Factory`, `makeFactory()`, `overflowSlots` | flex | factory and pool: message; slot: audio |
 | `stream/Store.h` | `Store` (the `SampleStore`), `sharedStore()` (one per process while an instance lives) | stream | message |
 | `engine/Modulation.h` | sources, targets with ids, units, limits, rates; `InstrumentSources`, `NoteSources`, `TargetSums` | header-only | any |
 | `engine/Instrument.h` | `Instrument`, `Group`, `Zone`, `Rules`, `MatrixSlot`, settings, `Globals`, `Handle` | header-only; the instrument area adds message-thread helpers in `Instrument*.cpp` | message |
@@ -23,9 +24,12 @@ only by agreement, reported with the change; private members and helpers are the
 | `formats/AgateDocument.h` | `readDocument`, `writeDocument`, `LoadReport` | instrument area | message or background |
 | `plugin/InstrumentHost.h` | `InstrumentHost`: instrument data → located, loaded samples → snapshot → engine; the editor's load, edit and save calls | integration (`src/plugin`) | message, its worker thread |
 | `plugin/Parameters.h` | `MacroParameter` (CLAP mono and per-note modulation), `MacroModulationSink` | integration | audio (modulation), message |
+| `analysis/AnalysisJobs.h` | `JobRequest`, `JobResult` and its kinds, `Stages`, `Service` (the worker pool), `Client` (one per instance), `FieldGroup` | analysis | service: any; client: message; stages: worker |
+| `build/Operation.h` | `Operation` (progress, cancel, one `InstrumentEdit`), `EditTarget`, `AnalysisPort`, `Mailbox`, `Context` | build | message; file work on the context's io thread |
+| `plugin/InstrumentBuilder.h` | the operations the editor calls, each one undo step (`../../plugin/OPERATIONS.md`) | integration (`src/plugin`) | message |
 
 **Dependency injection.** The engine reaches the player, the voice DSP and the streams only through
-`EngineParts` (`PlayerFactory`, `VoiceFactory`, `StreamPort`), virtual calls once per segment or tick,
+`EngineParts` (`PlayerFactory`, `VoiceFactory`, `StreamPort`, and from M2 `flex::Factory`, null for none), virtual calls once per segment or tick,
 never per sample. Engine tests run on doubles (`tests/support/NullParts.h`); the processor gets the
 real areas from `makeEngineParts()`. Per-sample code stays inside each area's own translation units.
 
@@ -40,7 +44,8 @@ Headers are shared, so a contract header must compile after every edit. `AgateDs
 
 - **Snapshot** (message): resolve samples (`planResidency`, `SampleStore::request`), then
   `Engine::buildSnapshot` (it calls `VoiceFactory::compileMatrix` and, when a sample streams,
-  `StreamPort::makeRingPool`), stamps its `keySwitchEpoch` (the host's, new for each load and each
+  `StreamPort::makeRingPool`, and when a zone plays Flex `flex::Factory::makePool`, handed the last
+  snapshot's pool to reuse), stamps its `keySwitchEpoch` (the host's, new for each load and each
   edit of the key-switch keys: `NOTES.md`, *The latch across loads*), then `Engine::publish`. The
   audio thread swaps at a block start; retired snapshots go back through the engine's release queue
   to `collectGarbage()`, which deletes them after `StreamPort::syncWithLoader()`. The ring pool
@@ -97,3 +102,25 @@ on top (`../../plugin/NOTES.md`, *Built in M1*, for the processor side):
 - **Offline**: the processor passes `isNonRealtime()` as `BlockContext::offline`; a streaming voice
   waits for its data (measured: the demo's offline render streaming equals resident memory to the
   bit, `[demo][stream]`).
+
+## Joined in M2 (the integration, 2026-12-18)
+
+The M2 areas meet the M1 engine through the headers above; `../../plugin/OPERATIONS.md` lists every
+call the editor makes, with its threads, cancel and undo.
+
+- **Flex** is a fourth part: `makeEngineParts()` sets `parts.flex = flex::makeFactory()`, so the
+  processor plays Flex zones (Bungee links into `AgateDsp`, hence into every format); `NullParts`
+  leaves it null and Flex zones play as plain ones. The host tempo reaches Follow tempo through
+  `BlockContext::transport` (the processor reads the play head once per block); without one a Flex
+  zone plays at its own tempo.
+- **Analysis** runs behind one `Service` per process (`build::sharedAnalysisService()`: the pitch
+  side's and the time side's stages, `clamp (cores − 2, 1, 4)` workers, a `MemoryCache` for the
+  option-independent kinds); each `InstrumentBuilder` holds a `Client` through `build::ClientPort`.
+- **Operations** (`src/dsp/build`) read and commit whole instruments through `EditTarget`; in the
+  plugin that is the processor, read with `InstrumentHost::latestInstrument()` (the newest posted
+  edit while its new samples are located) and committed with `setInstrumentData`, one undo step each.
+- **Record** captures the Record bus at the top of `processBlock`, before the engine writes Main
+  (which may share its channels), into a `RecordBuffer` armed on the message thread.
+- No contract header of M1 changed its public part except as each area reported: `EngineParts::flex`,
+  `VoiceEvent::Reason::flexLimit`, `buildEngineSnapshot`'s Flex parameters, `VoiceSource`'s Flex
+  calls, and `engine::flexZoneTempo` (`SnapshotBuild.h`, the Follow-tempo rule Render Flex shares).

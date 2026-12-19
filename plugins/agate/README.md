@@ -5,12 +5,15 @@ Agate maps it across the keys, finds each file's pitch, stacks the velocity laye
 loops what sustains. The key map, the zone list and the waveform stay in view and editable in one
 window.
 
-**Status: in development (M1, the engine).** The plugin builds in every format as an instrument and
-plays instruments: the sample player, the streaming store, the voices and the engine run in the
-processor, the session carries the `.agate` document, and CLAP note IDs, expressions, chokes and
-per-note macro modulation reach the voices. Instruments are built in code or opened from `.agate`
-files so far; the editor is JUCE's generic one until M4. The plan, the references and every gate:
-[PLAN.md](PLAN.md); how Agate meets each host format: [src/plugin/NOTES.md](src/plugin/NOTES.md).
+**Status: in development (M2, analysis, Flex and Quick).** The plugin builds in every format as an
+instrument and plays instruments: the sample player, the streaming store, the voices, Flex
+time-stretch and the engine run in the processor, the session carries the `.agate` document, and
+CLAP note IDs, expressions, chokes and per-note macro modulation reach the voices. Drops (Chromatic,
+Optimized, Velocity stack, Slice, Zone per note) analyse the files for root, layers, loops and crop;
+Quick's four modes, Record and Drag MIDI build one-sound instruments. These are operations the editor
+will call from M4 ([src/plugin/OPERATIONS.md](src/plugin/OPERATIONS.md)); the editor is JUCE's
+generic one until then. The plan, the references and every gate: [PLAN.md](PLAN.md); how Agate meets
+each host format: [src/plugin/NOTES.md](src/plugin/NOTES.md).
 
 Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
 Licence: AGPLv3. Third plugin of the tools lane after [Halite](../halite) and [Basalt](../basalt);
@@ -60,7 +63,13 @@ build/plugins/agate/tests/AgateTests "[state]"                  # session round 
 build/plugins/agate/tests/AgateTests "[realtime]"               # no allocation in processBlock: notes, automation, an instrument playing, streaming, CLAP events
 build/plugins/agate/tests/AgateTests "[integration]"            # the areas together: identity to the bit, state with an instrument, .agate files, missing samples, CLAP
 AGATE_DEMO_WAV=/tmp/demo.wav build/plugins/agate/tests/AgateTests "[demo]"   # the VSCO demo instrument; the env var keeps its render
-build/plugins/agate/tests/AgateTests_<area>                     # one area alone: interfaces, player, stream, voice, engine, formats, flex (Bungee smoke test)
+AGATE_M2_DEMO_DIR=/tmp/m2 build/plugins/agate/tests/AgateTests "[m2]"         # M2's demo: a folder on Optimized, a Quick Slice at 120 BPM with Flex
+build/plugins/agate/tests/AgateTests "[build]"                  # drops, Quick, Record, the zone jobs, Render Flex with the real analysis on the corpus
+build/plugins/agate/tests/AgateTests "[flex]"                   # Flex through the engine: identity when off, blocks, Render Flex, streaming, the cap, the steal order
+build/plugins/agate/tests/AgateTests "[processor]"              # loads against operations, undo and Save; Save during a pending edit
+build/plugins/agate/tests/AgateTests "[seams]"                  # a one-period X = 0 loop plays the unlooped file exactly
+taskset -c 4 build/plugins/agate/tests/AgateTests "[.perf][seams]"  # that loop's cycles against the unlooped file (void above load 2)
+build/plugins/agate/tests/AgateTests_<area>                     # one area alone: interfaces, player, stream, voice, engine, formats, flex, analysis, build
 build/plugins/agate/tests/AgateTests "[gates]"                  # Gates 1-7 through the real engine and processor on CI's reduced grids
 build/plugins/agate/tests/AgateTests "[golden]"                 # Gate 7's goldens per tier (AGATE_UPDATE_GOLDEN=1 re-records: intended sound changes only)
 build/plugins/agate/tests/AgateTests "[measure]"                # AgateMeasure's measurements on known answers
@@ -74,7 +83,19 @@ xvfb-run -a tools/pluginval.sh agate build 10 vst3,lv2          # pluginval, str
 gate's rows with their numbers:
 
 ```sh
-build/plugins/agate/tools/AgateMeasure all                      # identity, aliasing, passband, clicks, seams, determinism: the full grids
+build/plugins/agate/tools/AgateMeasure all                      # Gates 1-5, 7, 8 (a-d) and 9 on the tune half: the full grids
+build/plugins/agate/tools/AgateMeasure flex                     # Gate 8 (a)-(d) and Gate 4's Speed jump
+build/plugins/agate/tools/AgateMeasure flexperf --cpu 4         # Gate 8 (e), a Flex voice's cost; run it alone (void above load 2)
+AGATE_CORPUS=.cache/agate/corpus build/plugins/agate/tools/AgateMeasure rootkey layers loudness crop onsets autoloop zonepernote
+                                                                #   Gate 9 on the local corpus's tune half (tools/corpus fetches it);
+                                                                #   --split holdout measures the holdout, once, at the end: each run is
+                                                                #   logged in the corpus's holdout-runs.tsv and a second refused
+                                                                #   (--holdout-again runs it anyway; that figure is not used);
+                                                                #   --local-corpus DIR instead of $AGATE_CORPUS;
+                                                                #   rootkey --exclusions FILE writes the NSynth exclusion list,
+                                                                #   --listening DIR each excluded file beside a reference tone
+build/plugins/agate/tools/AgateMeasure flex --dump DIR          # also writes every Gate 8 input and the listening renders to DIR
+                                                                #   (autoloop --dump: every candidate's seam metrics; clicks --dump: each render)
 build/plugins/agate/tools/AgateMeasure clicks --quick           # one gate on CI's grid
 build/plugins/agate/tools/AgateMeasure stream                   # Gate 6, paced in real time (60 s nominal); run it alone
 build/plugins/agate/tools/AgateMeasure perf --cpu 4             # Gate 12, cycles per voice (the measuring thread on a P-core; void above load 2);

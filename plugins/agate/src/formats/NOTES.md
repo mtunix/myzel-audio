@@ -220,7 +220,7 @@ for zone round robin.
 | `output` | null = the group's |
 | `roundRobin`, `random` | as above |
 | `offsets` | as a group's |
-| `flex` | null or `{ "enabled", "type", "mode", "speed", "tempo", "tempoSource", "beats", "rendered" }`: `type` ∈ `rhythmic tonal` (default `rhythmic`, `../dsp/flex/NOTES.md`); `mode` ∈ `keepSpeed followTempo`; `speed` a factor; `tempo` the recorded BPM; `tempoSource` ∈ `acid grid loopLength manual`; `beats` for `loopLength`; `rendered` a sample `id` written by *Render Flex*, or null |
+| `flex` | null or `{ "enabled", "type", "mode", "speed", "tempo", "tempoSource", "beats", "rendered", "renderedLength" }`: `type` ∈ `rhythmic tonal` (default `rhythmic`, `../dsp/flex/NOTES.md`); `mode` ∈ `keepSpeed followTempo`; `speed` a factor; `tempo` the recorded BPM; `tempoSource` ∈ `acid grid loopLength manual`; `beats` for `loopLength`; `rendered` a sample `id` written by *Render Flex*, or null; `renderedLength` (written when non-zero, *M2*) the rendered file's frames up to the zone's end, before the stretcher's tail (`../dsp/flex/NOTES.md`, *Render Flex*) |
 | `slice` | null or `{ "index": 3 }`: this zone is slice 3 of a Quick slice set (*Quick and slices*) |
 | `missing` | never written: the run-time mark for a zone whose sample did not resolve |
 
@@ -277,6 +277,10 @@ equivalent:
   markers. **The zones are the truth:** a reader that knows nothing of Quick still plays the
   slices; Agate re-derives the markers from the zones on load.
 - `record`: `{ "start": "now", "threshold": -40, "maxSeconds": 60 }`, `start` ∈ `now threshold`.
+- `classic.zones`, `slice.zones` *(M2)*: the inactive mode's zones, an array in this document's
+  zone spelling, kept while the other mode plays so a switch back never converts destructively
+  (`../dsp/build/NOTES.md`, *Switching never converts destructively*). Known keys: the reader
+  keeps them verbatim (no load-report note) and the writer puts them back where they were.
 
 A document whose instrument has more than one group, or whose group has zones on different
 samples, opens in the full view even if `quick.mode` is set (`PLAN.md`: a one-group instrument

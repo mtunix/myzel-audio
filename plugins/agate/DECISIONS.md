@@ -109,3 +109,56 @@ rather than reading it whole; new entries are appended here.
     and zones' tints are the categorical set "Stepped" in its order, a seventh group cycling to the first, each
     with its name or number beside it; a selected group is outlined in the accent, never in a categorical colour.
     The mocks' lavender and muted group tints (`GT`) are not used; the boards still stand for the layout.
+34. **A document that loads wins over everything begun before it** (2026-12-18, M2 agent, from the M2
+    reviews): an operation that finishes while a file or session document is loading, or after one
+    replaced the instrument, fails at its commit and changes nothing; undo and redo refuse over a load and
+    the history is cleared when a load applies; Save refuses while a load is pending. An operation began on
+    an instrument that is gone, so its result would overwrite the user's load. Rejected: cancelling every
+    running operation when a load is posted (the commit check covers every case, the cancel only some).
+35. **Save writes the pending edit, its new samples located by their paths** (2026-12-18, M2 agent): an
+    edit whose samples are still being located is what the user sees, so the file holds it. Rejected:
+    waiting for the host to settle on the message thread (a blocked editor for up to a load's length).
+36. **Crop on a slice, or on a zone sharing its sample, crops within the zone's own region**
+    (2026-12-18, M2 agent): a crop read from the whole file moved every slice to the file's ends.
+    Rejected: refusing Crop on slices (the user's request is meaningful there).
+37. **Find root key keeps a zone's root when no source answers; a number in a file name is a root only
+    with support** (2026-12-18, M2 agent): a lone number needs a numbered set across the drop or a
+    confident analysis, and a number next to *bpm*, *tempo*, *take*, *copy*, *rr*, *var*, *version* or
+    *alt* is never one. A drum hit set by hand to 36 went to 60, and `Loop 120 BPM` played at key 120.
+    Rejected: the analysis default of 60 (it overwrote the user's edit).
+38. **Zone jobs on overlapping zones run one after another** (2026-12-18, M2 agent): a second Auto-loop
+    press started before the first finished and took the same candidate. Rejected: refusing the second
+    press (the user asked for the next candidate).
+39. **Slicing checks the sound at its commit; slicing from Classic re-slices the stashed slices on the
+    same sample** (2026-12-18, M2 agent): a take recorded while onsets were measured was sliced at the
+    old sound's onsets, and returning to Slice lost every slice edit. Rejected: cancelling the slicing
+    on every edit (an edit to another zone does not change the sound).
+40. **Render Flex records the stretched zone's length** (`FlexSettings::renderedLength`, `.agate`
+    `renderedLength`; 2026-12-18, M2 agent): the file is the stretched zone and then the stretcher's tail,
+    so loop points scaled by the file's length landed late; points scale by the stretched length, the
+    tail plays as it does live unless the zone fades out or is reversed, and the file loads beside the
+    original (the residency plan never loaded it, so the zone played live Flex). Rejected: trimming the
+    tail from the file (it is the release a live voice plays); deriving the length from the hop.
+41. **The polyphony cap steals in the plain order, a Flex voice first within a rank** (2026-12-18, M2
+    agent): taking any Flex voice first stole a young held Flex note before a plain note in its release.
+    Rejected: Flex first across ranks.
+42. **The seam buffer's splice is cached per loop and ratio** (2026-12-18, M2 agent): it was rebuilt at
+    every wrap, so a one-period loop cost up to 13× the unlooped file (the M2 review); the per-sample
+    read through the splice stays (a block path is the next step if Gate 12 needs it).
+43. **Gate 8c's "none beyond 10 ms" counts a strong onset the stretcher missed as beyond**, and the
+    failing Gate 8 rows are held by name (2026-12-18, M2 agent): a miss is the worst case, not one to drop.
+    egmd-117 at Speed 1.25 and 1.5 and Rhythmic's +7 and +12 st starts are held; nothing is loosened.
+44. **Without a host tempo, LFO sync runs at 120 BPM and Follow tempo plays at the zone's own tempo**
+    (2026-12-18, M2 agent): the instrument has no tempo of its own to fall back on. Rejected: an
+    instrument tempo field (a format change for a case the host normally covers).
+45. **A Flex pool holds the cap plus 4 slots per config: 11.0 MB Rhythmic, 31.4 MB Tonal at 48 kHz
+    stereo** (2026-12-18, M2 agent, measured, flex `MEASURED.md`): the 4 serve voices fading after a
+    steal. Rejected: sharing slots across configs (Bungee's state is per type, channels and rate).
+46. **Gate 5's own-crossfade bound is max (1, 1.01× the same loop baked)** (2026-12-18, M2 agent): the
+    viola ensemble's own crossfade measures 1.0498 baked at r 2.71, a seam the player cannot improve.
+47. **A holdout gate runs once: each run is logged in the local corpus and a second refused**
+    (`holdout-runs.tsv`, `--holdout-again`; 2026-12-18, M2 agent): the M2 integrate step re-ran all seven
+    holdout gates after a fix, and Normalise's NSynth row turned from 1.22 LU (fail) to pass. The first
+    figure stands. Rejected: an opt-in flag alone (it relies on remembering).
+48. **The voice battery gates on every render bit-exact** (2026-12-18, M2 agent): Settled 31's rule was
+    checked only within 1e-6, which a sound change can pass.

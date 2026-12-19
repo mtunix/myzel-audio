@@ -120,8 +120,7 @@ std::shared_ptr<const CompiledMatrix> CompiledMatrix::compile (const engine::Ins
 
         const auto& target = engine::infoOf (s.target);
 
-        if (s.bypass || s.source.source == ModSource::none || target.rate == engine::TargetRate::none
-            || s.target == ModTarget::flexSpeed)
+        if (s.bypass || s.source.source == ModSource::none || target.rate == engine::TargetRate::none)
             continue;
 
         Slot slot;

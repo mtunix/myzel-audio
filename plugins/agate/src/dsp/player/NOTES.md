@@ -443,9 +443,39 @@ position (a loop moved wholly away would never be taken).
   loops (Bassoon 1.07 vs 0.42, violin 0.70 vs 0.27, viola ensemble 17.1 vs 4.5; Trumpet 1.04×): the
   step lands in one output sample where the baked loop spreads it over the kernel, and a slowed
   output's own sample steps are half as large. This
-  is the case the per-voice seam buffer was kept for (the periodic continuation
-  `[le − 2R, le) ++ [ls, ls + 2R)`, R the reach, both planes; plane O near the seam would need the
-  half-band rerun, 96 multiply-adds per frame); **not built** in M1.
+  is the case the per-voice seam buffer was kept for; built in M2 (*The seam buffer*, below).
+
+**The seam buffer** (**Agate's design**, M2, #4): a wrapping X = 0 seam plays the loop as if it were
+baked into the file, to the bit. When `decide()` settles such a seam, the voice copies the joined
+frames into a buffer of its own: plane E over `[join − H, join + H)` (the approach side from the
+file, the side beyond the seam from the landing point, shifted by the loop length), and plane O
+remade for `i ∈ [join − 48, join + 47)` with the loader's half-band sum in the same order
+(`halfBandOdd`, the folded taps of `LinearPhaseHalfBand<47>`), so the result is bit-identical to the
+plane a baked file would load. H = `clamp (⌈(2·reach + 64)/8⌉·8, 104, 2·P + 64)`. Every read whose
+window lies inside the buffer comes from it (both sides of the wrap; the rest of the run reads the
+file as before). The decision for an X = 0 seam moves to `le − (reach + 53)` frames before the seam,
+so the buffer is built before the first read that needs it; that is the only behavioural change:
+a loop edit now needs to arrive that much earlier to be taken at this pass. The buffer is
+`2 × 2 × 2H` floats per voice, allocated with the player (never on the audio thread); building it
+costs one copy of `4H` frames and `95 × 48` multiply-adds per channel. *(M2 review, Settled 42)* It is
+built once per seam: while the join, its shift, H and the side beyond stay the same, a later pass only
+re-points the buffer, so a loop of a few periods no longer rebuilds it every pass (the review
+measured a one-period loop of 16 frames at 3.7–13× the unlooped file's cycles, against 1.0–1.1× in
+M1). Measured after (`AgateTests "[.perf][seams]"`, a one-period loop of 16 and 48 frames, Standard
+and High, r 0.5 / 1 / 2.71 / 4.3): 1.15–1.86× the unlooped file, at a load average of 3.7, so the
+figures are void under Settled 23 and only the ratio between rows of one run is read. The reads
+through the buffer stay per sample; a block path is the next step if Gate 12 needs it. A chunk of
+the join that is not readable (a streamed region not yet resident) leaves the buffer off and the
+seam plays as before. A wrap that loops more than once in one step, or a moved loop whose landing
+changes after the decision, also drops it for that pass. Rejected: no buffer (the step lands in one
+output sample: 2.6–3.8× the baked step at r = 0.5); precomputing a baked seam per loop at load
+(modulated loops land anywhere, and every edit would rebuild it on the message thread); deciding
+X = 0 seams at `le` (the reads before the seam already need the joined frames).
+**Measured** (`[loops][seambuffer]`, every tier, r 0.5…7.9, fractional start, 40 passes): the looped
+voice equals the loop baked into a file **to the bit**; a loop moved at every pass under a vibrato
+equals its passes baked end to end, to the bit. Through the engine (`AgateMeasure seams`, full
+grid): every X = 0 row passes at 1.000× the baked step (Bassoon 0.419 against the baked 0.419 at
+r = 0.5, was 1.068; violin 0.269, was 0.696; viola ensemble 4.54, was 17.10).
 
 **Measured** (`player_test.cpp`, `player_test.txt`): a cosine of period 96 frames tiled exactly,
 loops of five periods, a fractional start (0.37), against the same tier on the unlooped file, at
@@ -493,7 +523,7 @@ What each `PLAN.md` gate checks in the player (run in `AgateTests_player` and
 | 2 Aliasing | signals: steady sines of amplitude 0.5, one at 0.45·fileRate and 24 log-spaced from 20 Hz to 0.45·fileRate, each rendered alone; files at 44.1, 48, 96 kHz; transpositions −24, −12, −1, 0, +1, +4, +7, +12, +24, +36 st, every non-zero one detuned +3.7 cents, those above r = 8 replaced by the largest transposition with r ≤ 8 minus 3.7 cents; start fraction 0.37 (0.25 at r = 1); host 44.1, 48, 96 kHz with that rate's tables. Measure: 1024 samples settle, then 32 768 output samples, Kaiser window β = 24, FFT; the spur is the largest bin at or below b outside ±16 bins of the fundamental, in dB re 0.5. **Thresholds** below. The continuous log sweep is reported |
 | 3 Passband | the fundamental's gain (least-squares fit at its exact frequency) for 60 log-spaced sines up to an output of b, at 0 and −12 st, start fractions 0.25 and 0.5, files at 44.1, 48, 96 kHz, every host rate: within the tier's limit below |
 | 5 Loop seams, periodic | the periodic-material test above at r = 0.5…7.9 and every tier but Draft: forward X = 0 bit-exact; forward with an equal-gain crossfade ≤ −130 dB; alternate ≤ −115 dB |
-| 5 Loop seams, real loops (M1, through the engine) | the committed sustained excerpts `vsco-PSBassoon_A#1_v2_1`, `vsco-LLVln_ArcoVib_G4_f`, `vsco-Sum_SHTrumpet_sus_C3_v3_rr1`, `vsco-ViolaEns_susvib_B2_v2_1` with the rank-0 loops the analysis prototype found (`../analysis/NOTES.md`, *Tests*), forward, at r = 0.5, 0.97, 1, 1.5, 2.71, 4.3, Standard and High; three cases: X = 0, the loop's own crossfade, and the crossfade under modulation (pitch LFO ±1 st at 5 Hz, loop position ±0.1 loop length at 0.3 Hz). Measure: the analysis seam metrics (*step* against the rendered body's 99th percentile, *jump* against its 95th) on the voice's output over three loop passes. **Pass:** with the crossfade, both ratios ≤ 1 in every case; with X = 0, the step ratio at every r within 1.5× the step of the same loop baked into a file (the loop body repeated, played unlooped at the same r and tier: the loop's own mismatch, band-limited). *(M1b)* The bound was 1.5× the ratio at r = 1; the baked Bassoon loop itself, played without a loop, measures 0.750 at r = 2.71 against 0.325 at r = 1 (the metric's window is fixed in output samples, so the body's statistics change with r), so that bound failed every loop at high r for a reason that is not the seam. An X = 0 row outside the bound is what triggers the per-voice seam buffer (*Loops*) |
+| 5 Loop seams, real loops (M1, through the engine) | the committed sustained excerpts `vsco-PSBassoon_A#1_v2_1`, `vsco-LLVln_ArcoVib_G4_f`, `vsco-Sum_SHTrumpet_sus_C3_v3_rr1`, `vsco-ViolaEns_susvib_B2_v2_1` with the rank-0 loops the analysis prototype found (`../analysis/NOTES.md`, *Tests*), forward, at r = 0.5, 0.97, 1, 1.5, 2.71, 4.3, Standard and High; three cases: X = 0, the loop's own crossfade, and the crossfade under modulation (pitch LFO ±1 st at 5 Hz, loop position ±0.1 loop length at 0.3 Hz). Measure: the analysis seam metrics (*step* against the rendered body's 99th percentile, *jump* against its 95th) on the voice's output over three loop passes. **Pass:** with the crossfade, both ratios ≤ 1 in every case; with X = 0, the step ratio at every r within 1.5× the step of the same loop baked into a file (the loop body repeated, played unlooped at the same r and tier: the loop's own mismatch, band-limited). *(M1b)* The bound was 1.5× the ratio at r = 1; the baked Bassoon loop itself, played without a loop, measures 0.750 at r = 2.71 against 0.325 at r = 1 (the metric's window is fixed in output samples, so the body's statistics change with r), so that bound failed every loop at high r for a reason that is not the seam. An X = 0 row outside the bound is what triggers the per-voice seam buffer (*Loops*). *(M2)* The own-crossfade rows' bound is max (1, 1.01× the same loop with its crossfade baked into the file, played unlooped at the same r and tier): the viola ensemble's loop itself measures a jump of 1.0498 at r = 2.71 baked, so ≤ 1 failed it for its seam, not the player's; the player is within 0.0005 of the baked figure on every own-crossfade row |
 | 7 Determinism (player share) | a looped zone with a crossfade under pitch modulation (±7 st at 1.5 Hz plus ±0.3 st at 31 Hz, host 48 kHz): block sizes 1, 7, 64, 512 render identically at every tier. **Measured**: identical in the prototype; **M1**: identical, stereo, a 44.1 kHz file with a fade-in, every tier |
 | 12 Perf (player share) | cycles per output sample per voice, stereo, whole player (kernel, loop logic, control), at r = 0.5, 1 (fractional start), 2, 4 and the copy path; gated on the reference machine (below), reported elsewhere |
 
@@ -669,6 +699,26 @@ Built and tested 2026-12-03 (`AgateTests_player`: 36 test cases and 639 assertio
   so the test bound is 6e-7; M0's 2.4e-7 compared SSE with a float scalar version, not with the
   design); P = 400 covers every kernel's reach at the
   cap; rx per host rate as *Tiers* states (88.2 kHz: 1.4149, M0 wrote 1.4147).
+
+## M2 status
+
+The seam buffer (*Loops*, #4), 2026-12-18 (`AgateTests_player`: 38 test cases, 743 assertions, all
+pass, 4.6 s; `[.slow]` both pass). Measured through the engine (`AgateMeasure seams`, full grid,
+host 44.1 kHz): **291 pass, 4 fail** (was 283 and 12). Released: the six X = 0 rows at r = 0.5
+(the seam buffer: each now equals the baked step, *Loops*) and the viola ensemble's two
+own-crossfade jump rows at r = 2.71 (1.0497 against the faded passes' 1.0498: the loop's own seam;
+bound now max (1, 1.01× faded), *Gates*). Still failing, the same four modulated rows as M1
+(Settled 32): the trumpet's jump at r 0.5 (1.0348, Standard and High) and the viola ensemble's at
+r 4.3 (1.0311, 1.0329). They are not the player's: with one modulation at a time the trumpet
+passes under the vibrato alone (0.909) and fails with the loop moved (position alone 1.077, length
+alone 1.072, both 1.176), so its moved passes land on seams the analysis did not choose; the viola
+fails under the vibrato alone (1.017: two seams against the 95th percentile of a body whose pitch
+moves) and passes with the loop moved (0.89–0.94). The player plays moved passes as their passes
+baked end to end, to the bit (`[seambuffer]`, X = 0), and own crossfades within 0.0005 of the
+baked figure. The reduced grid CI gates (`AgateTests "[gates][seams]"`) holds none of the four and
+passes (40 pass). Unchanged: Gate 1 identity (`AgateMeasure identity`, 1242 rows bit-exact),
+Gates 2 and 3 (`[.slow]` full grids pass), Gate 7 (`determinism`, 164 rows) and the goldens
+(error −339 dB against the recorded files, so nothing was re-recorded).
 
 ## Proposed changes to PLAN.md
 

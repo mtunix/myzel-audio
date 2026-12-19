@@ -366,7 +366,14 @@ a kill fade does not count, so the overflow carries the fades.
   (`../stream/NOTES.md`, *Rings*).
 - **Per note:** one note-on starts at most `polyphony` voices, however many zones it layers; the
   rest are not started (*(M1b review)*: 10 000 stacked zones cost 5.9 ms in one note-on before).
-- **Flex voices** have their own cap and steal among themselves first (`../flex/NOTES.md`).
+- **Flex voices** (M2, `../flex/NOTES.md`, *As built in M2*): before the polyphony rule, a Flex note-on
+  while `flexPolyphony` Flex voices count steals among the Flex voices (the order above, reason
+  `flexLimit`); the polyphony rule keeps the order above and, within a rank (released, held past
+  50 ms, the rest), takes a Flex voice first (Settled 41: Flex first across ranks stole a young held
+  Flex note before a plain note in its release). The voice takes a
+  stretcher slot of its zone's config from the snapshot's pool; when every slot of it serves a fading
+  voice, the oldest of those is cut (a forced cut), and if none is fading the voice does not start.
+  Without a Flex factory in `EngineParts` (the area tests' parts), a Flex zone plays as a plain one.
 
 sfizz's default stealer is *oldest*; its envelope-and-age stealer (released voices under half the
 mean power, voices younger than half the oldest's age protected) is an option (**source**,
@@ -730,9 +737,9 @@ at 48 kHz, **source** `voice.cpp`), macros 10 ms.
 | ENV 1…3 delay, attack, hold, decay, release | octaves | ±5 | the field's range | tick |
 | ENV 1…3 sustain | | ±1 | 0…1 | tick |
 | Glide | octaves | ±5 | 0…5 s | tick |
-| Flex speed | | | `../flex/NOTES.md` | M2 |
+| Flex speed | octaves | ±2 | the sum clamped to ±2 octaves on the zone's Speed | tick |
 
-41 targets in M1. Each is additive in its unit; the octave targets multiply the base by 2^Σm.
+41 targets in M1; Flex speed is compiled from M2 (a Flex voice reads it each tick, `../flex/NOTES.md`, *As built in M2*). Each is additive in its unit; the octave targets multiply the base by 2^Σm.
 The `.agate` names of sources and targets are `../../formats/NOTES.md`, *Matrix*.
 Note-on-only targets read their sources at the note-on (an envelope reads its start level there).
 
@@ -922,10 +929,27 @@ which use the same fades. The rest are reported in the same table.
 is amortised over 16 samples; the per-sample work is the player, up to two filters (four SVF
 sections or the ladder), ENV 1 and its smoother, two two-pole gain smoothers and the bus sums. Drive
 adds the 2× half-bands and two ADAA evaluations per host sample when it is on; Gate 12 reports it on
-its own row. The budget is gated through the engine (Gate 12, *Measured in M1b*): the voice costs
-111–113 cycles at r 0.5 and 1.02, over the 0.1 % budget (97.9), and 199 at r = 2 (≤ 195.8). The
-`[.perf]` rows in `voice/NOTES.md`, *Cost*, are components for tuning (player 23 + voice DSP 64 = 87
-at r ≤ rx): they leave out the engine's own per-voice work, about 24 cycles for this voice.
+its own row. The budget is gated through the engine (Gate 12, *Measured in M1b*): in M1 the voice
+cost 109–113 cycles at r 0.5 and 1.02, over the 0.1 % budget (97.9), and 197–199 at r = 2 (≤ 195.8).
+*(M2)* Exact savings in the engine and the voice (*Measured in M2*) bring it to 97.9 / 99.0 / 185.2
+and 64 voices to 6.30 % (interleaved runs, load average 6, void by the rule): r 1.02 still misses
+by about 1 %. The `[.perf]` rows in `voice/NOTES.md`, *Cost*, are components for tuning (player 23 +
+voice DSP 64 = 87 at r ≤ rx): they leave out the engine's own per-voice work, about 24 cycles for
+this voice in M1, about 12 since M2.
+
+*(M2)* **The engine's tick skips what did not change** (exact: a skipped step would have left its
+state as it was, to the bit):
+
+- The 128 CC smoothers approach their targets only while one of them differs from its target
+  (`memcmp` of the two arrays); `approach()` returns at once for a value already at its target to
+  the bit. They were most of the engine's fixed cost: the engine with no voice went from 41 to 25.6
+  cycles per sample.
+- `controlFor()` (a voice's base controls: the zone's and the group's settings, the block's cutoff,
+  resonance and amp ADSR parameters, the tempo) runs again only when its inputs moved: a
+  `controlEpoch` advances with each new snapshot and each block whose `ControlParameters` (compared
+  bitwise) differ from the last; a slot keeps the epoch, zone and key its control was made from.
+- The ratio's `exp2` runs only for a new pitch (compared bitwise) or a new file; a launch clears
+  the cache.
 
 ## Gates
 
@@ -972,8 +996,8 @@ unless marked.
   the observer saw the kill it expects and that the new voice sounds on its bus at 0 dB ± 0.5.
   Reported: underrun −70.4, mute and zone deletion −83.0, level −12 dB −65.6, filter switched on
   −58.0 (44.1 kHz, block 1; −61.9 at block 64), drive 0 → 0.3 −46.9 (the driven sine's own crest is
-  −47.6 dB: the drive's harmonics, not the switch), loop on −87.2, Poly → Mono −83.0. Flex Speed:
-  not built (M2).
+  −47.6 dB: the drive's harmonics, not the switch), loop on −87.2, Poly → Mono −83.0. Flex Speed: a
+  jump from ½× to 2× in M2, `AgateMeasure flex` (`../flex/MEASURED.md`).
 - **Gate 4 found a bug, fixed:** in Legato, a held line whose next key is played only by another
   group fell silent (the replacement searched the victim's own group only); *Mono, legato, glide*.
 - **Gate 5:** `../player/NOTES.md`, *Gates*.
@@ -1010,6 +1034,40 @@ unless marked.
   budget voice. Not profiled further in M1; the voice DSP is `voice/`'s, the figures are reported,
   not tuned here. The disk row (unpinned since the review): 0 underruns, loader 35 % of a core,
   worst time to empty 0.247 s.
+
+### Measured in M2 (2026-12-18, perf agent, issue #5)
+
+Gate 12's rows judged by interleaved A/B runs: the old and the new `AgateMeasure` alternating,
+`perf --quick --cpu 4 --seconds 0.1`, the least of each row over N rounds (each round itself the
+least of three runs). Every load average was above 2, so **every figure is void by the rule**; the
+verify run takes the gated figure on a quiet machine. Cycles per voice per sample, Standard, the
+budget voice (two LP 24, three envelopes); 64 voices in % of a core:
+
+| Step | Rounds, load average | r 0.5 | r 1 (copy) | r 1.02 | r 2 | r 4 | 64 voices | Engine with no voice |
+|---|---|---|---|---|---|---|---|---|
+| M1 base → the engine's tick (CC skip, control epoch, ratio cache) | 8, 3.9–4.5 | 110.5 → 101.3 | 89.3 → 82.4 | 109.1 → 101.2 | 196.7 → 187.6 | 281.2 → 271.7 | 6.91 → 6.35 | 41.2 → 25.6 |
+| → the voice's tick, first part (`voice/NOTES.md`, *Cost*) | 8, 6.1–6.5 | 100.9 → 97.7 | 82.6 → 79.6 | 100.3 → 99.9 | 186.6 → 185.5 | 271.0 → 270.1 | 6.35 → 6.29 | 25.2 → 25.4 |
+| → envelope inputs compared in place, the history copy | 8, 6.4–6.7 | 98.9 → 97.3 | 80.2 → 79.9 | 99.5 → 99.4 | 185.1 → 184.3 | 270.0 → 268.6 | 6.29 → 6.24 | 25.1 → 25.0 |
+| → the filters read and write floats | 12, 5.2–5.7 | 97.7 → 97.6 | 79.8 → 79.0 | 99.6 → 98.7 | 185.1 → 185.0 | 269.1 → 268.3 | 6.26 → 6.27 | 25.5 → 25.7 |
+| **M1 base → M2, end to end** | 10, 6.0–6.5 | **106.8 → 97.9** | 90.7 → 79.3 | **111.2 → 99.0** | **196.9 → 185.2** | 281.7 → 268.2 | **6.94 → 6.30** (6 795 → 6 171 cycles) | 41.3 → 25.6 |
+
+Budgets: 97.9 at r 0.5 and 1.02, 195.8 at r 2, 342.6 at r 4, 6.4 % for 64 voices. Against them,
+void: r 0.5 at the line, r 1.02 about 1 % over, the rest pass. The rows between steps differ by a
+cycle or two from run to run (code layout, the hyperthread sibling of core 4 was not reserved): the
+end-to-end row is the one to quote. In that run the medians were about 70 % above the least.
+
+Every step is sound-identical: the voice's 696-render battery bit-exact after each; at the end
+`AgateMeasure all` on the full grids (identity, aliasing, passband, clicks, seams, determinism)
+returned all 2 068 rows with the same measured values and notes as the M1 base (seams' 12 known
+failures included, #4), the goldens matched (−339 dB, identical) and the 44 click renders
+(`clicks --quick --dump`) byte-identical.
+
+Where the rest goes (callgrind, the gate's rows): the player about 42 % of the instructions (the
+2× path's kernel, `../player/`), the voice's render about 28 % (the four SVF sections 19 %, the
+conversions, the gains), the engine's tick about 28 % (the voice's tick 19 %: the filters'
+coefficients for a modulated cutoff, one `tan` and one `exp2` per filter per tick, about 4 %; the
+matrix, the envelopes' `advance`, the LFOs). Further cuts that keep the bits are small; the
+`tan` and `exp2` by tables, or a cheaper LFO sine, would change the sound (`voice/NOTES.md`, *Cost*).
 
 ## Implementation
 

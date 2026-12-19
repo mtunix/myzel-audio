@@ -5,7 +5,9 @@
 #include "common/dsp/Filters.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 #include <utility>
 
@@ -34,7 +36,15 @@ double semitonesToHz (double semitones) noexcept { return 440.0 * std::exp2 ((se
 void SvfCoefficients::set (double prewarped, double q) noexcept
 {
     g = prewarped;
-    k = 1.0 / std::max (q, 0.05);
+
+    // q holds still while a cutoff moves (an LP 24's first section never changes it): the division runs only for a new q.
+    if (! hasK || std::bit_cast<std::uint64_t> (q) != std::bit_cast<std::uint64_t> (kOfQ))
+    {
+        kOfQ = q;
+        hasK = true;
+        k = 1.0 / std::max (q, 0.05);
+    }
+
     a1 = 1.0 / (1.0 + g * (g + k));
     a2 = g * a1;
     a3 = g * a2;
@@ -427,9 +437,9 @@ namespace
 
 // Both slots in one loop and both channels in one Pair: the four sections' recursions overlap,
 // where slot by slot each waited on its own (NOTES.md, Cost). A mono voice runs its channel twice
-// and keeps the left lane (the right one goes to scratch).
-template <SectionChain First, SectionChain Second>
-void FilterBank::processFused (double* left, double* right, int n, const double* blend, double* scratch) noexcept
+// and keeps the left lane (the right one goes to scratch). In and out may be the same doubles.
+template <SectionChain First, SectionChain Second, typename In, typename Out>
+void FilterBank::processFused (const In* inLeft, const In* inRight, Out* outLeft, Out* outRight, int n, const double* blend) noexcept
 {
     constexpr int n1 = sectionCount (First), n2 = sectionCount (Second);
     std::array<PairSection, 4> c;
@@ -460,14 +470,12 @@ void FilterBank::processFused (double* left, double* right, int n, const double*
     load (slots[0], 0, n1);
     load (slots[1], n1, n2);
 
-    const auto* inRight = right != nullptr ? right : left;
-    auto* outRight = right != nullptr ? right : scratch;
     const auto serial = routing == engine::FilterRouting::serial;
     const auto one = Pair::splat (1.0);
 
     for (int i = 0; i < n; ++i)
     {
-        const auto x = Pair::of (left[i], inRight[i]);
+        const auto x = Pair::of ((double) inLeft[i], (double) inRight[i]);
         const auto y1 = runChain<First> (x, c.data(), ic1.data(), ic2.data());
         Pair y;
 
@@ -490,8 +498,8 @@ void FilterBank::processFused (double* left, double* right, int n, const double*
             y = (one - b) * y1 + b * y2;
         }
 
-        left[i] = y.left();
-        outRight[i] = y.right();
+        outLeft[i] = (Out) y.left();
+        outRight[i] = (Out) y.right();
     }
 
     store (slots[0], 0, n1);
@@ -501,19 +509,39 @@ void FilterBank::processFused (double* left, double* right, int n, const double*
 void FilterBank::process (double* left, double* right, int n, const double* blend, double* scratchLeft,
                           double* scratchRight) noexcept
 {
-    using Fused = void (FilterBank::*) (double*, double*, int, const double*, double*) noexcept;
+    using Fused = void (FilterBank::*) (const double*, const double*, double*, double*, int, const double*) noexcept;
 
     static constexpr auto table = [] <size_t... i> (std::index_sequence<i...>)
     {
-        return std::array<Fused, sizeof... (i)> { &FilterBank::processFused<(SectionChain) (i / 5), (SectionChain) (i % 5)>... };
+        return std::array<Fused, sizeof... (i)> { &FilterBank::processFused<(SectionChain) (i / 5), (SectionChain) (i % 5), double, double>... };
     } (std::make_index_sequence<25>());
 
     const auto a = slots[0].chain(), b = slots[1].chain();
 
     if (a == SectionChain::ladder || b == SectionChain::ladder)
         processSlots (left, right, n, blend, scratchLeft, scratchRight);
+    else if (right != nullptr)
+        (this->*table[(size_t) a * 5 + (size_t) b]) (left, right, left, right, n, blend);
     else
-        (this->*table[(size_t) a * 5 + (size_t) b]) (left, right, n, blend, scratchLeft);
+        (this->*table[(size_t) a * 5 + (size_t) b]) (left, left, left, scratchLeft, n, blend);
+}
+
+bool FilterBank::processFloat (const float* inLeft, const float* inRight, float* outLeft, float* outRight, int n, const double* blend) noexcept
+{
+    using Fused = void (FilterBank::*) (const float*, const float*, float*, float*, int, const double*) noexcept;
+
+    static constexpr auto table = [] <size_t... i> (std::index_sequence<i...>)
+    {
+        return std::array<Fused, sizeof... (i)> { &FilterBank::processFused<(SectionChain) (i / 5), (SectionChain) (i % 5), float, float>... };
+    } (std::make_index_sequence<25>());
+
+    const auto a = slots[0].chain(), b = slots[1].chain();
+
+    if (a == SectionChain::ladder || b == SectionChain::ladder)
+        return false;
+
+    (this->*table[(size_t) a * 5 + (size_t) b]) (inLeft, inRight != nullptr ? inRight : inLeft, outLeft, outRight, n, blend);
+    return true;
 }
 
 void FilterBank::processSlots (double* left, double* right, int n, const double* blend, double* scratchLeft,

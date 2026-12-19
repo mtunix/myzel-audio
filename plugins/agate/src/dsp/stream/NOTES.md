@@ -117,7 +117,9 @@ All decoding runs on the loader threads (*Loader pool*), never on the audio or t
    directions (**measured**, `[view]`). Against `upsample()`'s own ring-buffer sum plane O differs
    by at most 2.98·10⁻⁸ (**measured**: half a float ulp, the rounding of the double sum), plane E
    not at all. `PlaneDecoder` makes both planes for regions and ring chunks alike, carrying the 96
-   frames a run shares with the next so each frame is read once per stream.
+   frames a run shares with the next so each frame is read once per stream. *(M2)* `computeOdd`
+   widens a chunk's inputs to double once rather than once per tap: the loader's CPU fell by 60 %,
+   plane O unchanged (*The loader's CPU figure*).
 6. **Pad, prefault, publish:** regions are allocated once at their final size, written completely
    (which also faults every page in), and `ready` is stored with release. The message thread then
    rebuilds the engine snapshot with the new `SampleData`.
@@ -148,6 +150,7 @@ frames of padding each side; everything clamped to the file.
 | a Flex zone (`../flex/NOTES.md`) | each region above extended by half of Bungee's largest input chunk on both sides (1 024 file frames for Rhythmic, 4 096 for Tonal at 48 kHz; twice that at 96 kHz) |
 | any, in *Load into RAM* or when the file is no longer than `H + C` | the whole file |
 | any whose length is unknown (no `info` in its `SampleRef`) | the whole file *(M1)* |
+| a Render Flex file (`flex.renderedSampleId` of a zone with Flex on; *M2 review*) | the rows above for the zone as it plays from the file: start 0, loop and crossfade scaled by the stretched length over the zone's (`../flex/NOTES.md`, *Render Flex*), no Flex widening; the whole file when the original's length is unknown. The original stays planned too: it plays live Flex if the file is missing |
 
 Regions closer than one chunk C are merged; at most 8 per file (more merge into the nearest). A
 zone's loop is always resident: the player wraps inside memory, loop modulation never waits on the
@@ -404,6 +407,16 @@ ring. What changes here (**Agate's design**):
   (*Resident regions*), so the note-on's pre-roll reads only resident frames.
 - **Ahead:** the underrun margin above uses the chunk's forward reach instead of the kernel's.
 
+**As built in M2** (2026-12-18, `VoiceSource.h`): `openFlex` opens the ring as `open` does and keeps
+the voice's stretcher slot; `start` starts the slot on the zone and the player on the slot's FIFO;
+each `beginTick` runs the player's, then refills the slot past the player's new read point.
+`keep` is the Flex reader's (the oldest and newest file frame each grain read), so the trailing
+edge follows the grains, and the ring's `rate` is `|s| · fileRate` every tick. A grain whose frames
+are not in the view yet is not computed: offline the source waits on the stream (`waitForData`,
+up to 8 times a tick) and retries, in real time the voice fades as an underrun (`ahead` answers
+`fade` once). The release with play to end restarts the ring for the run-out as a plain voice's
+does; a Flex voice's slot goes back to its pool at `stop`.
+
 ## The audio thread never waits
 
 The rules for everything on the audio side of this folder (and the engine's `process()`):
@@ -564,6 +577,55 @@ fault-injecting reader at 4 ms jitter per read, eight 16-bit stereo 20 s files, 
 RealtimeSanitizer: not built (no Clang ≥ 20); the allocation counter stands in. A bug in the
 measurement found on the way: the note script was built lane by lane, so a key's "held until" came
 from a later note of another lane and, at 60 s, every key looked held (fixed: built in time order).
+
+### The loader's CPU figure (M2, 2026-12-18, issue #7)
+
+The M1 verify run read the loader at 67.9 % of a core (busy 138 %) on the nominal row and 62.3 % on
+Gate 12's disk row, against 35 % and 28 % recorded in M1b. **Not a code regression:** built at the
+M1 commit (`a84f1bb`) and at the M2 base, interleaved on the nominal row (20 s, load average 4–6),
+the loader reads 30.3 / 30.2 % and 29.8 / 30.1 %, 33.8 % at 60 s, and its threads retire the same
+work to within 1 %: 100.8 / 100.7 G user-space instructions over the gate's rows at M1, 100.7 /
+100.7 G at the base (`perf_event_open` on each thread, both core types).
+
+**The figure is CPU seconds, and they depend on where the loader runs.** The reference is hybrid
+(P-cores 0–15, E-cores 16–23). The same build and the same instructions, the whole process pinned
+(**measured**, load average 4, twice each):
+
+| Cores | Loader CPU | Busy | Instructions per cycle | Clock |
+|---|---|---|---|---|
+| E-cores only (16–23) | 47.1 % | 112 % | 1.71 | 3.6 GHz |
+| P-cores only (0–15) | 28.5 % | 93 % | 2.31 | 4.7 GHz |
+
+Unpinned on a loaded machine the scheduler puts most of the loader on P-cores (about 20 % of its
+cycles on E-cores, measured below), so it reads like the P-core row. The verify run was the only
+one on a quiet machine (load average 1.96 at its start): a loader on the E-cores, at a lower clock
+than under load, accounts for 68 % and the higher busy figure. **Likely, not confirmed** (no quiet
+window since). Ruled out: the M1b ring reclaim, the dispatcher's 1 ms poll and the run length (all
+the same at `a84f1bb`; 60 s reads as 20 s); the page cache (the nominal row reads from memory).
+
+So the next run can tell, the loader CPU rows carry the work in units the placement does not
+scale, and the placement itself: user-space instructions per second of every thread but the audio
+one (the workers and the dispatcher, which JUCE leaves named after the process), instructions per
+cycle, the mean clock, and the share of cycles on E-cores (`kit::OtherThreadCounters`, Linux, one
+counter per core type; `GateStream.cpp`).
+
+**Where the work is:** callgrind on the loader threads (nominal row): 94 % of their instructions
+in `halfBand::computeOdd` (plane O), 2 % reading, the rest copies. `computeOdd` widened each input
+float to double once per tap, 96 times per input; it now widens a chunk's inputs once (64 outputs
+and their 95 frames of margin) into a stack array, the same doubles summed in the same order, so
+plane O does not move a bit (`[load]`, Gates 1 and 7). Nominal row, 20 s, interleaved, unpinned:
+
+| Build | Loader CPU | Busy | User-space instructions per second | Instructions per cycle |
+|---|---|---|---|---|
+| before (load average 3.7–7.4) | 33.1, 31.5, 30.0, 30.1, 30.5, 30.1, 29.7 % | 94–98 % | 2.75 G | 2.22–2.24 |
+| after (load average 3.7–7.4) | 13.9, 12.9, 12.1, 12.3, 12.5, 12.0, 12.1 % | 76–79 % | 1.62 G | 4.28 |
+
+Instructions fell by 41 % and each cycle retires about twice as many (the loads and
+widenings the taps no longer do), so the CPU fell by 60 %.
+
+Pinned after the change: E-cores 14.0 %, P-cores 11.3 % (busy 79 / 76 %). Busy is now mostly the
+fault reader's 4 ms jitter sleeps. Gate 12's disk row (8 s, `--quick`): 26.6 % of a core before,
+10.5 % after (busy 8 %, 28 % of the cycles on E-cores).
 
 ## M1 test plan
 

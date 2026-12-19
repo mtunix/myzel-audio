@@ -43,6 +43,9 @@ struct ControlInputs
 
     void set (const VoiceControl&, const engine::TargetSums&) noexcept;
     bool operator== (const ControlInputs&) const noexcept;
+
+    /** The same as set() then ==, without the copy: bitwise, so a −0 for a +0 counts as a change. */
+    bool matches (const VoiceControl&, const engine::TargetSums&) const noexcept;
 };
 
 class SamplerVoice final : public VoiceProcessor

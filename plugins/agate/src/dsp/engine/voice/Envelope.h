@@ -68,12 +68,19 @@ public:
     */
     int advance (int n) noexcept
     {
-        const auto toArrival = std::max (1.0, std::ceil ((1.0 - 1.0e-9 - u) / step));
+        // Far from the arrival the quotient below exceeds n whatever its rounding: the division is
+        // needed only near it (the margin 1e-12 is far above the products' rounding).
+        const auto rest = 1.0 - 1.0e-9 - u;
 
-        if (toArrival <= (double) n)
+        if (! (rest > (double) n * step * (1.0 + 1.0e-12)))
         {
-            u = s = 1.0;
-            return (int) toArrival;
+            const auto toArrival = std::max (1.0, std::ceil (rest / step));
+
+            if (toArrival <= (double) n)
+            {
+                u = s = 1.0;
+                return (int) toArrival;
+            }
         }
 
         u += (double) n * step;

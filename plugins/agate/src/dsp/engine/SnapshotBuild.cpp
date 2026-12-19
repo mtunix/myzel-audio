@@ -1,6 +1,7 @@
 #include "dsp/engine/SnapshotBuild.h"
 
 #include "dsp/engine/Selection.h"
+#include "dsp/flex/Flex.h"
 
 #include <algorithm>
 #include <unordered_map>
@@ -70,6 +71,49 @@ namespace
         return true;
     }
 
+    double zoneTempo (const FlexSettings& f, const player::PlayRegion& r, double fileRate) noexcept
+    {
+        return flexZoneTempo (f, r.loop.mode != LoopMode::off ? r.loop.end - r.loop.start : r.end - r.start, fileRate);
+    }
+
+    /**
+        A rendered Flex zone plays its rendered file as plain audio (../flex/NOTES.md, Render Flex): the
+        file is the zone's [start, end) stretched, so its points scale by the files' length ratio.
+    */
+    bool resolveRendered (const Zone& z, const stream::SampleData& rendered, const stream::SampleData* original, player::PlayRegion& r) noexcept
+    {
+        const auto end = original != nullptr ? (z.end < 0 ? original->frames : std::min (z.end, original->frames)) : z.end;
+        const auto start = std::max<std::int64_t> (0, z.start);
+        if (rendered.frames <= 0 || end <= start)
+            return false;
+
+        // The file is the stretched zone and then the stretcher's tail: points scale by the zone's own part
+        // (flex NOTES, Render Flex). A fade-out or a reverse zone ends where the zone ended; otherwise the tail plays, as live.
+        const auto stretched = z.flex->renderedLength > 0 ? std::min (z.flex->renderedLength, rendered.frames) : rendered.frames;
+        const auto k = (double) stretched / (double) (end - start);
+        auto scaled = [k, start] (std::int64_t frame) { return (std::int64_t) std::llround ((double) (frame - start) * k); };
+
+        r = {};
+        r.start = 0;
+        r.end = z.fadeOut > 0 || z.reverse ? stretched : rendered.frames;
+        r.fadeIn = std::clamp<std::int64_t> (std::llround ((double) z.fadeIn * k), 0, r.end);
+        r.fadeOut = std::clamp<std::int64_t> (std::llround ((double) z.fadeOut * k), 0, r.end);
+        r.reverse = z.reverse;
+        r.playToEnd = z.loop.playToEndOnRelease;
+
+        if (! z.oneShot && z.loop.mode != LoopMode::off)
+        {
+            auto& loop = r.loop;
+            loop.mode = z.loop.mode;
+            loop.start = std::clamp<std::int64_t> (scaled (z.loop.start), 0, r.end - 1);
+            loop.end = z.loop.end < 0 ? stretched : std::clamp<std::int64_t> (scaled (z.loop.end), loop.start + 1, r.end);
+            loop.crossfade = std::clamp<std::int64_t> (std::llround ((double) z.loop.crossfade * k), 0, std::min (loop.end - loop.start, loop.start));
+            loop.shape = z.loop.crossfadeShape;
+            loop.correlation = std::clamp (z.loop.crossfadeR, -0.5f, 1.0f);
+        }
+        return true;
+    }
+
     std::uint64_t fnv1a (std::uint64_t h, const juce::String& s) noexcept
     {
         for (auto p = s.toRawUTF8(); *p != 0; ++p)
@@ -79,8 +123,16 @@ namespace
     }
 } // namespace
 
+double flexZoneTempo (const FlexSettings& f, std::int64_t frames, double fileRate) noexcept
+{
+    if (f.tempoSource == TempoSource::loopLength && f.beats > 0.0 && fileRate > 0.0 && frames > 0)
+        return std::clamp (60.0 * f.beats * fileRate / (double) frames, 1.0, 999.0);
+    return std::clamp (f.tempo, 1.0, 999.0);
+}
+
 std::unique_ptr<EngineSnapshot> buildEngineSnapshot (const Instrument& instrument, std::span<const ResolvedSample> samples,
-                                                     const voice::VoiceFactory& voices, stream::StreamPort* stream)
+                                                     const voice::VoiceFactory& voices, stream::StreamPort* stream,
+                                                     flex::Factory* flex, std::shared_ptr<flex::Pool> previousFlex)
 {
     auto s = std::make_unique<EngineSnapshot>();
 
@@ -89,6 +141,7 @@ std::unique_ptr<EngineSnapshot> buildEngineSnapshot (const Instrument& instrumen
     s->voice.bendUp = std::clamp (s->voice.bendUp, 0, 96);
     s->voice.bendDown = std::clamp (s->voice.bendDown, 0, 96);
     s->voice.mpeBend = std::clamp (s->voice.mpeBend, 0, 96);
+    s->voice.flexPolyphony = std::clamp (s->voice.flexPolyphony, 1, 64);
     if (s->voice.seed == 0)
         s->voice.seed = 0x41474154u;
 
@@ -110,6 +163,7 @@ std::unique_ptr<EngineSnapshot> buildEngineSnapshot (const Instrument& instrumen
     std::vector<juce::String> chainNames;
     bool streams = false;
     double highestStreamingRate = 0.0;
+    std::vector<flex::Config> flexConfigs;
     std::vector<juce::String> groupIds;
 
     for (size_t gi = 0; gi < groupCount; ++gi)
@@ -187,12 +241,46 @@ std::unique_ptr<EngineSnapshot> buildEngineSnapshot (const Instrument& instrumen
                     sz.sample = it->second;
                     sz.fileId = data->fileId;
 
-                    if (! data->wholeFile)
+                    if (z.flex.has_value() && z.flex->enabled)
                     {
-                        streams = true;
-                        highestStreamingRate = std::max (highestStreamingRate, data->fileRate);
+                        sz.flex.on = true;
+                        sz.flex.type = z.flex->type;
+                        sz.flex.followTempo = z.flex->mode == FlexMode::followTempo;
+                        sz.flex.speed = std::clamp (z.flex->speed, 0.25f, 4.0f);
+                        sz.flex.tempo = zoneTempo (*z.flex, sz.region, data->fileRate);
                     }
                 }
+
+            // Render Flex's file, when it resolved, replaces the zone's sample and its Flex.
+            if (z.flex.has_value() && z.flex->enabled && z.flex->renderedSampleId.isNotEmpty())
+                if (auto it = sampleIndex.find (z.flex->renderedSampleId); it != sampleIndex.end())
+                    if (const auto& rendered = s->samples[(size_t) it->second]; rendered != nullptr && rendered->isReady())
+                    {
+                        const auto* original = sz.sample >= 0 ? s->samples[(size_t) sz.sample].get() : nullptr;
+                        if (resolveRendered (z, *rendered, original, sz.region))
+                        {
+                            sz.sample = it->second;
+                            sz.fileId = rendered->fileId;
+                            sz.flex = {};
+                        }
+                    }
+
+            if (sz.sample >= 0)
+            {
+                const auto& data = s->samples[(size_t) sz.sample];
+                if (! data->wholeFile)
+                {
+                    streams = true;
+                    highestStreamingRate = std::max (highestStreamingRate, data->fileRate);
+                }
+
+                if (sz.flex.on)
+                {
+                    const flex::Config c { sz.flex.type, std::clamp (data->channels, 1, 2), data->fileRate };
+                    if (std::find (flexConfigs.begin(), flexConfigs.end(), c) == flexConfigs.end())
+                        flexConfigs.push_back (c);
+                }
+            }
 
             s->zones.push_back (sz);
         }
@@ -243,6 +331,12 @@ std::unique_ptr<EngineSnapshot> buildEngineSnapshot (const Instrument& instrumen
 
     if (s->rings != nullptr)
         s->memoryBytes += stream->memoryBytes (*s->rings);
+
+    if (flex != nullptr && ! flexConfigs.empty())
+        s->flexPool = flex->makePool (flexConfigs, s->voice.flexPolyphony + flex::overflowSlots, std::move (previousFlex));
+
+    if (s->flexPool != nullptr)
+        s->memoryBytes += s->flexPool->memoryBytes();
 
     return s;
 }

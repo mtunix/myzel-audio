@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/build/RecordBuffer.h"
 #include "dsp/engine/Engine.h"
 #include "dsp/engine/MidiDecoder.h"
 #include "plugin/InstrumentHost.h"
@@ -17,6 +18,8 @@
 
 namespace agate
 {
+
+class InstrumentBuilder;
 
 /**
     The sampler's processor (src/plugin/NOTES.md): the engine in processBlock, fed one stream of
@@ -91,9 +94,22 @@ public:
     /** Saves the instrument with the parameters as its globals; it then lives at that path. */
     juce::Result saveInstrumentFile (const juce::File& file);
 
-    engine::Instrument getInstrumentData() const { return host->instrument(); }
+    /** The data as last set: an edit whose new samples are still being located included (InstrumentHost::latestInstrument). */
+    engine::Instrument getInstrumentData() const { return host->latestInstrument(); }
     InstrumentHost& getInstrumentHost() noexcept { return *host; }
     const engine::EngineTelemetry& getTelemetry() const noexcept { return engine->telemetry(); }
+
+    /** Drops, Quick, Record and Drag MIDI on this instrument (src/dsp/build/NOTES.md); made on first use. Message thread. */
+    InstrumentBuilder& getBuilder();
+
+    /** Quick's recorder, fed from the Record input in processBlock. */
+    build::RecordBuffer& getRecorder() noexcept { return recorder; }
+
+    /** Whether the host feeds the Record input (enabled and stereo). Message thread. */
+    bool isRecordInputOn() const;
+
+    /** The host's tempo in the last block, 0 when it gives none. Any thread. */
+    double getHostTempo() const noexcept { return hostTempo.load (std::memory_order_relaxed); }
 
     //==============================================================================
     /** Record is a side input: by default the CLAP wrapper marks the first input main (VST3: kMain, below). */
@@ -139,6 +155,9 @@ private:
     /** Message thread: the Instrument child's document and path from the current instrument and parameters. */
     void storeInstrumentInState (const engine::Instrument&, const juce::File& documentFile);
 
+    /** Audio thread: the Record input into the recorder, before the engine writes the shared channels. */
+    void captureRecordInput (const juce::AudioBuffer<float>&, int numSamples) noexcept;
+
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
     Vst3Extensions vst3Extensions;
@@ -146,6 +165,9 @@ private:
     std::mutex engineLock;
     std::unique_ptr<engine::Engine> engine;
     std::unique_ptr<InstrumentHost> host;
+    std::unique_ptr<InstrumentBuilder> builder;
+    build::RecordBuffer recorder;
+    std::atomic<double> hostTempo { 0.0 };
     bool prepared = false;
 
     // The host's data revision the Instrument child's document was written from; changingDocument while it is rewritten.

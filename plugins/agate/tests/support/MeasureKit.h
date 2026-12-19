@@ -56,4 +56,37 @@ private:
 double threadCpuSeconds();
 double processCpuSeconds();
 
+/**
+    User-space instructions and cycles, and user CPU seconds, of the process's other threads (all
+    but the calling one) that run when it is made (Linux; elsewhere zeros). Instructions are the
+    work whatever the clock: CPU seconds under a powersave governor are not.
+*/
+class OtherThreadCounters
+{
+public:
+    OtherThreadCounters();
+    ~OtherThreadCounters();
+    OtherThreadCounters (const OtherThreadCounters&) = delete;
+    OtherThreadCounters& operator= (const OtherThreadCounters&) = delete;
+
+    struct Totals
+    {
+        double instructions = 0.0, cycles = 0.0, userSeconds = 0.0;
+        double efficiencyCycles = 0.0;      // the part of cycles on a hybrid CPU's efficiency cores
+        int threads = 0;
+    };
+
+    /** Since construction; zero threads where the counters were refused. */
+    Totals read() const;
+
+private:
+    struct Counted
+    {
+        int tid = 0;
+        std::vector<int> instructions, cycles;     // one per core type on a hybrid CPU, performance cores first
+        double user0 = 0.0;
+    };
+    std::vector<Counted> threads;
+};
+
 } // namespace agate::measure::kit

@@ -15,6 +15,7 @@
 
 namespace agate::stream { class RingPool; }
 namespace agate::voice { class CompiledMatrix; }
+namespace agate::flex { class Pool; }
 
 // The instrument as the audio thread sees it (NOTES.md, Snapshots): built on the message thread
 // from the Instrument and the resolved samples, published atomically, never changed after, and
@@ -30,6 +31,16 @@ struct ResolvedSample
 {
     juce::String id;
     std::shared_ptr<const stream::SampleData> data;
+};
+
+/** A zone's Flex, resolved (../flex/NOTES.md, Speed, Follow tempo). */
+struct SnapshotFlex
+{
+    bool on = false;                        // enabled, its sample resolved, not rendered
+    FlexType type = FlexType::rhythmic;
+    bool followTempo = false;
+    float speed = 1.0f;                     // the Speed control, ¼…4
+    double tempo = 120.0;                   // the zone's own tempo, BPM, from its tempo source
 };
 
 struct SnapshotZone
@@ -53,6 +64,7 @@ struct SnapshotZone
     int rrPosition = 0, rrLength = 0;
     float randomLo = 0.0f, randomHi = 1.0f;
     Offsets offsets;                        // the group's plus the zone's
+    SnapshotFlex flex;
 };
 
 struct SnapshotGroup
@@ -107,6 +119,7 @@ struct EngineSnapshot
 
     std::vector<std::shared_ptr<const stream::SampleData>> samples;     // owning; the audio thread reads the raw pointers
     std::shared_ptr<stream::RingPool> rings;                            // null when nothing streams
+    std::shared_ptr<flex::Pool> flexPool;                               // null when no zone plays Flex
     std::int64_t memoryBytes = 0;
 
     /** Index of a zone or group by handle, −1 when absent; binary search, at a swap only. */

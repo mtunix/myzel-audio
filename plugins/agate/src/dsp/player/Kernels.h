@@ -95,6 +95,21 @@ double bandEdge (double hostRate) noexcept;
 /** rx = max (1, (1 − b/hostRate) / 0.5465): up to here the 2× path is alias-free. */
 double switchRatioFor (double hostRate) noexcept;
 
+/** The 2× source's half-band folded about its centre (../stream/HalfBand.h): O[i] = Σ g[k]·(E[i − k] + E[i + 1 + k]). */
+inline constexpr int halfBandTaps = 48;
+
+/**
+    Plane O at e[0] + ½ from plane E readable over e[−47 … 48]: each output alone, in double, its taps
+    in order, as the loader sums it, so a value made here equals the loader's to the bit.
+*/
+inline float halfBandOdd (const std::array<double, halfBandTaps>& g, const float* e) noexcept
+{
+    double acc = 0.0;
+    for (int k = 0; k < halfBandTaps; ++k)
+        acc += g[(size_t) k] * ((double) e[-k] + (double) e[1 + k]);
+    return (float) acc;
+}
+
 /** The tables of one host rate. Built on the message thread; read-only afterwards. */
 class KernelSet
 {
@@ -115,11 +130,15 @@ public:
     /** sin (π t / 2) at t = i / 1024, i = 0 … 1024, one guard point: the equal-power crossfade. */
     const std::array<float, gainPoints + 2>& equalPower() const noexcept { return equalPowerTable; }
 
+    /** LinearPhaseHalfBand<47> at 135.7 dB, folded: what the seam buffer remakes plane O with (ZonePlayer, Splice). */
+    const std::array<double, halfBandTaps>& halfBand() const noexcept { return halfBandTable; }
+
 private:
     double rate = 0.0, rx = 1.0, rxBack = 1.0;
     TwoXTable twoXTable;
     std::array<ScaledKernel, 3> scaledKernels;      // Standard, High, Render
     std::array<float, gainPoints + 2> equalPowerTable {};
+    std::array<double, halfBandTaps> halfBandTable {};
 };
 
 //==============================================================================

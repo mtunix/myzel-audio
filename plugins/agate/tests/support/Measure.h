@@ -44,6 +44,13 @@ struct Options
     double seconds = 0.0;
     double stallMs = 0.0;
     int cpu = -1;                   // perf: the core the measuring thread is pinned to; -1 unpinned
+
+    // Analysis, pitch side (Gate 9): the labelled corpus's half and where the local corpus lives.
+    std::string split = "tune";     // tune or holdout; the holdout is measured once, at the end (analysis NOTES)
+    std::string localCorpus;        // empty: $AGATE_CORPUS
+    std::string exclusionsOut;      // rootkey: the exclusion list as TSV
+    std::string listeningDir;       // rootkey: the excluded files' audio, each beside a reference tone
+    bool holdoutAgain = false;      // run a holdout gate the corpus's log says was measured already; its figure is not used
 };
 
 std::vector<Row> identity (const Options&);
@@ -54,6 +61,27 @@ std::vector<Row> seams (const Options&);
 std::vector<Row> streaming (const Options&);
 std::vector<Row> determinism (const Options&);
 std::vector<Row> perf (const Options&);
+
+/** Gate 9's root-key, file-name and fine-tune rows (src/dsp/analysis/NOTES.md, Gates). */
+std::vector<Row> rootKey (const Options&);
+/** Gate 9's layer-order rows. */
+std::vector<Row> layers (const Options&);
+/** Gate 9's normalise rows: the meter on known signals and against libebur128 when present. */
+std::vector<Row> loudness (const Options&);
+/** Gate 9's crop rows: the step metric at both new ends. */
+std::vector<Row> crop (const Options&);
+
+/** Gate 9's slicing rows: SuperFlux on E-GMD after the lag audit. */
+std::vector<Row> onsets (const Options&);
+/** Gate 9's auto-loop rows: VSCO's sustained notes gated, NSynth's loop role reported. */
+std::vector<Row> autoLoop (const Options&);
+/** Gate 9's zone-per-note rows: sequences of 8 labelled notes. */
+std::vector<Row> zonePerNote (const Options&);
+
+/** Gate 8 (a)–(d) and Gate 4's Speed jump: Flex voices through the engine (src/dsp/flex/NOTES.md, Gates). */
+std::vector<Row> flexGate (const Options&);
+/** Gate 8 (e): a Flex voice's cycles, sixteen voices' note-on and worst block, the pool's memory; void above a load average of 2. */
+std::vector<Row> flexCost (const Options&);
 
 /** Every measurement on a known answer (the reference fades, an exact identity, a known spur, a known seam). */
 std::vector<Row> selfTest (const Options&);

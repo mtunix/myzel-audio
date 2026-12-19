@@ -1,5 +1,7 @@
 #include "plugin/PluginProcessor.h"
 
+#include "plugin/InstrumentBuilder.h"
+
 #include "common/plugin/SessionState.h"
 #include "formats/SessionDocument.h"
 
@@ -70,9 +72,23 @@ AgateProcessor::~AgateProcessor()
         if (auto* macro = dynamic_cast<MacroParameter*> (apvts.getParameter (id)))
             macro->setModulationSink (nullptr);
 
-    // The host's worker and timer reach the engine; they stop first.
+    // The host's worker and timer reach the engine; they stop first, after the builder that edits through them.
+    builder.reset();
     host.reset();
     engine.reset();
+}
+
+InstrumentBuilder& AgateProcessor::getBuilder()
+{
+    if (builder == nullptr)
+        builder = std::make_unique<InstrumentBuilder> (*this);
+    return *builder;
+}
+
+bool AgateProcessor::isRecordInputOn() const
+{
+    const auto* bus = getBus (true, 0);
+    return bus != nullptr && bus->isEnabled() && bus->getNumberOfChannels() == 2;
 }
 
 void AgateProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
@@ -81,6 +97,8 @@ void AgateProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
         const std::lock_guard<std::mutex> guard (engineLock);
         engine->prepare (sampleRate, maximumBlockSize);
     }
+
+    recorder.prepare (sampleRate);
 
     midiDecoder.reset();
     numDirect = 0;
@@ -241,7 +259,9 @@ void AgateProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         return;
     }
 
-    // Record's input shares Main's channels until M2 records it: the engine overwrites every sample of every bus.
+    // Record's input shares Main's channels, which the engine overwrites: the recorder reads it first.
+    captureRecordInput (buffer, numSamples);
+
     engine::OutputBuses buses;
     for (int b = 0; b < engine::numOutputBuses; ++b)
     {
@@ -268,9 +288,22 @@ void AgateProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     engine::BlockContext context;
     context.parameters = readParameters();
     context.transport = readTransport();
+    hostTempo.store (context.transport.hasTempo ? context.transport.tempoBpm : 0.0, std::memory_order_relaxed);
     context.offline = isNonRealtime();
 
     engine->process ({ events.data(), (size_t) numEvents }, context, buses, numSamples);
+}
+
+void AgateProcessor::captureRecordInput (const juce::AudioBuffer<float>& buffer, int numSamples) noexcept
+{
+    std::array<const float*, 2> channels {};
+    int count = 0;
+    if (const auto* bus = getBus (true, 0); bus != nullptr && bus->isEnabled())
+        for (int ch = 0; ch < juce::jmin (2, bus->getNumberOfChannels()); ++ch)
+            if (const auto index = getChannelIndexInProcessBlockBuffer (true, 0, ch); index >= 0 && index < buffer.getNumChannels())
+                channels[(size_t) count++] = buffer.getReadPointer (index);
+
+    recorder.process (count > 0 ? channels.data() : nullptr, count, numSamples);
 }
 
 //==============================================================================
@@ -419,8 +452,30 @@ void AgateProcessor::setInstrumentData (engine::Instrument instrument, const juc
 
 juce::Result AgateProcessor::saveInstrumentFile (const juce::File& file)
 {
-    auto copy = withGlobals (host->instrumentAsPlayed().instrument);
-    formats::rebaseSamplePaths (copy, host->sampleLocations(), file);
+    // The copy is posted back as an edit, so it must be the newest data: never over a document still loading or a pending edit.
+    if (host->isLoading())
+        return juce::Result::fail ("An instrument is still loading: save it once it has loaded");
+
+    auto pending = host->pendingEdit();
+    auto copy = withGlobals (pending.has_value() ? std::move (*pending) : host->instrumentAsPlayed().instrument);
+
+    // A pending edit's new samples have no location yet: the path the edit gave them stands for one.
+    auto locations = host->sampleLocations();
+    for (const auto& s : copy.samples)
+    {
+        const auto located = std::any_of (locations.begin(), locations.end(), [&] (const formats::SampleLocation& l)
+                                          { return l.sampleId == s.id && l.status == formats::SampleStatus::found; });
+        if (! located && juce::File::isAbsolutePath (s.absolutePath) && juce::File (s.absolutePath).existsAsFile())
+        {
+            formats::SampleLocation l;
+            l.sampleId = s.id;
+            l.file = juce::File (s.absolutePath);
+            l.status = formats::SampleStatus::found;
+            l.fingerprint = s.fingerprint;
+            locations.push_back (std::move (l));
+        }
+    }
+    formats::rebaseSamplePaths (copy, locations, file);
 
     const auto result = formats::writeDocumentFile (copy, file);
     if (result.wasOk())
@@ -432,6 +487,9 @@ void AgateProcessor::instrumentApplied (InstrumentHost::Source source, const juc
 {
     if (result.failed())
         return;
+
+    if (source != InstrumentHost::Source::edit && builder != nullptr)
+        builder->instrumentLoaded();
 
     // A file is a preset: its globals set the parameters, one gesture each, and it becomes the session's document.
     if (source == InstrumentHost::Source::file)

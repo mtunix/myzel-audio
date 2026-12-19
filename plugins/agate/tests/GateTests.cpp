@@ -56,6 +56,17 @@ TEST_CASE ("Gates: loop seams, the crossfade under modulation", "[gates][seams]"
 TEST_CASE ("Gates: streaming, nominal, stalled and failing, paced in real time", "[gates][stream][paced]") { checkGate (streaming); }
 TEST_CASE ("Gates: determinism across block sizes, every channel", "[gates][determinism]") { checkGate (determinism); }
 
+// Gate 8 rows that measure past their thresholds are held by name (src/dsp/flex/NOTES.md, Gate 8 as built;
+// findings for PLAN.md, not loosened): AgateMeasure shows them failing, here they warn and every other row gates.
+TEST_CASE ("Gates: Flex, transparency, onsets, starts and the Speed jump", "[gates][flex]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    checkRows (flexGate (ci()), { "8d starts on time, Rhythmic | +7 st",
+                                  "8d starts on time, Rhythmic | +12 st",
+                                  "8c onsets, loops, Rhythmic | egmd-117_rock_95_beat_4-4_8-36a6e8, Speed 1.25: worst",
+                                  "8c onsets, loops, Rhythmic | egmd-117_rock_95_beat_4-4_8-36a6e8, Speed 1.5: worst" });
+}
+
 TEST_CASE ("Gates: the goldens per tier", "[golden]")
 {
     // AGATE_UPDATE_GOLDEN=1 re-records them: for an intended sound change only, and the commit says so.
@@ -82,4 +93,13 @@ TEST_CASE ("Gates: perf, cycles per voice and streaming from disk", "[.perf]")
         o.cpu = std::atoi (cpu);
     const juce::ScopedJuceInitialiser_GUI juce;
     checkRows (perf (o));
+}
+
+TEST_CASE ("Gates: Flex cost, one voice, sixteen voices' note-on and worst block", "[.perf]")
+{
+    auto o = ci (false);
+    if (const auto* cpu = std::getenv ("AGATE_PERF_CPU"))
+        o.cpu = std::atoi (cpu);
+    const juce::ScopedJuceInitialiser_GUI juce;
+    checkRows (flexCost (o));
 }

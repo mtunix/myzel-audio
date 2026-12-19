@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 
 namespace agate::player
 {
@@ -26,7 +27,7 @@ public:
         scaled
     };
 
-    explicit ZonePlayer (const KernelSet&) noexcept;
+    explicit ZonePlayer (const KernelSet&);
 
     void start (const StartParams&) noexcept override;
     void beginTick (double ratio) noexcept override;
@@ -70,6 +71,25 @@ private:
         double invX = 0.0;
     };
 
+    /**
+        The seam buffer of a seam without a crossfade (NOTES.md, Loops, The seam buffer): both planes of
+        the file as the voice meets it there, the frames before the seam joined to those it lands on,
+        plane O remade across the join. Reads within `zone` of the seam take it, before the wrap and after.
+    */
+    struct Splice
+    {
+        bool active = false, wrapped = false;
+        Pos at = 0, shift = 0;                  // the seam in the timeline; at − land, added to a position after the wrap
+        stream::FrameRun run;                   // file frames [run.first, run.end) of the joined planes
+    };
+
+    static constexpr int spliceHalf = 2 * stream::padFrames + 64;
+
+    struct SpliceFrames
+    {
+        std::array<std::array<float, 2 * spliceHalf>, 2> even {}, odd {};
+    };
+
     static constexpr std::int64_t unlimited = std::int64_t (1) << 40;
 
     const KernelSet& kernels;
@@ -96,6 +116,19 @@ private:
 
     Loop loop, pending;
     Seam seam;
+    Splice splice;
+    std::unique_ptr<SpliceFrames> spliceFrames;
+
+    // What spliceFrames hold: the same seam on the same sample is not built again (an unmoved loop builds once).
+    struct SpliceKey
+    {
+        std::int64_t join = 0, shift = 0;
+        std::int64_t half = 0;
+        bool beyondHigh = false;
+        bool operator== (const SpliceKey&) const = default;
+    };
+    SpliceKey spliceBuilt;
+    bool spliceHeld = false;
     bool inLoop = false, hasPending = false, leave = false;
     bool decided = false, crossWraps = true, adoptAtWrap = false;
     std::array<float, KernelSet::gainPoints + 2> correlatedGain {};
@@ -116,7 +149,11 @@ private:
     bool latch (const LoopSpec&, Loop&) const noexcept;
     void adopt (const Loop&) noexcept;
     void adoptPending() noexcept;
-    static Pos firstEvent (const Loop&) noexcept;
+    Pos firstEvent (const Loop&) const noexcept;
+    Pos lead (const Loop&) const noexcept;
+    Pos spliceZone() const noexcept;
+    void buildSplice() noexcept;
+    bool spliceRead (Pos t, Pos& p) const noexcept;
 
     bool decisionReached() const noexcept;
     void decide() noexcept;

@@ -33,7 +33,7 @@ namespace
     }
 } // namespace
 
-ZonePlayer::ZonePlayer (const KernelSet& k) noexcept : kernels (k) {}
+ZonePlayer::ZonePlayer (const KernelSet& k) : kernels (k), spliceFrames (std::make_unique<SpliceFrames>()) {}
 
 //==============================================================================
 void ZonePlayer::start (const StartParams& params) noexcept
@@ -80,6 +80,8 @@ void ZonePlayer::startAt (const StartParams& params, Pos fraction) noexcept
 
     leave = hasPending = false;
     seam = {};
+    splice.active = false;
+    spliceHeld = false;
     Loop first;
     if (! latch (region.loop, first))
         first = {};
@@ -309,9 +311,21 @@ void ZonePlayer::adoptPending() noexcept
     }
 }
 
-Pos ZonePlayer::firstEvent (const Loop& l) noexcept
+Pos ZonePlayer::firstEvent (const Loop& l) const noexcept
 {
-    return l.mode == LoopMode::forward ? l.le - l.xfade : l.last + 1;
+    return l.mode == LoopMode::forward ? l.le - lead (l) : l.last + 1;
+}
+
+Pos ZonePlayer::lead (const Loop& l) const noexcept
+{
+    // A seam without a crossfade is decided where the seam buffer's reads begin.
+    return l.xfade > 0 ? l.xfade : spliceZone();
+}
+
+Pos ZonePlayer::spliceZone() const noexcept
+{
+    // The kernel's window crosses the join, or its plane-O taps read values remade across it (±48 frames).
+    return wholePos (reach + halfBandTaps + 5);
 }
 
 //==============================================================================
@@ -320,9 +334,9 @@ Pos ZonePlayer::firstEvent (const Loop& l) noexcept
 bool ZonePlayer::decisionReached() const noexcept
 {
     if (loop.mode == LoopMode::forward)
-        return q >= loop.le - loop.xfade;
+        return q >= loop.le - lead (loop);
     if (loop.mode == LoopMode::reverse)
-        return dir < 0 && q < loop.ls + loop.xfade;
+        return dir < 0 && q < loop.ls + lead (loop);
     return false;
 }
 
@@ -345,7 +359,7 @@ void ZonePlayer::decide() noexcept
         }
         else if (pending.mode == loop.mode)
         {
-            if (forward ? q < pending.le - pending.xfade : q >= pending.ls + pending.xfade)
+            if (forward ? q < pending.le - lead (pending) : q >= pending.ls + lead (pending))
             {
                 adoptPending();
                 return;
@@ -369,6 +383,80 @@ void ZonePlayer::decide() noexcept
     decided = true;
     crossWraps = wraps;
     adoptAtWrap = adoptLater;
+
+    splice.active = false;
+    if (wraps && x == 0)
+        buildSplice();
+}
+
+void ZonePlayer::buildSplice() noexcept
+{
+    // In file frames: the side beyond the seam, in the direction of travel, is read `shift` frames away (NOTES.md, Reverse).
+    const bool forwardSeam = loop.mode == LoopMode::forward;
+    const auto tAt = intOf (seam.at), tLand = intOf (seam.land);
+    const auto join = reversed ? region.start + region.end - tAt : tAt;
+    const bool beyondHigh = forwardSeam != reversed;
+    const auto shift = reversed ? tAt - tLand : tLand - tAt;
+
+    const auto half = std::clamp ((2 * reach + 64 + 7) / 8 * 8, 104, spliceHalf);
+    const auto first = join - half, end = join + half;
+    auto& frames = *spliceFrames;
+    const auto last = (size_t) (numChannels - 1);
+
+    const SpliceKey key { join, shift, half, beyondHigh };
+    if (spliceHeld && key == spliceBuilt)
+    {
+        splice.run = { { frames.even[0].data(), frames.even[last].data() }, { frames.odd[0].data(), frames.odd[last].data() }, first, first, end };
+        splice.at = seam.at;
+        splice.shift = seam.at - seam.land;
+        splice.wrapped = false;
+        splice.active = true;
+        return;
+    }
+    spliceHeld = false;
+
+    for (int side = 0; side < 2; ++side)
+    {
+        const auto lo = side == 0 ? first : join, hi = side == 0 ? join : end;
+        const auto offset = (side == 1) == beyondHigh ? shift : std::int64_t (0);
+        for (auto f = lo; f < hi; f += 512)
+        {
+            const auto n = std::min<std::int64_t> (512, hi - f);
+            stream::FrameRun from;
+            if (! view.findWindow (f + offset, f + offset + n, from))
+                return;
+            for (int c = 0; c < numChannels; ++c)
+            {
+                std::copy_n (from.evenAt (c, f + offset), n, frames.even[(size_t) c].data() + (f - first));
+                std::copy_n (from.oddAt (c, f + offset), n, frames.odd[(size_t) c].data() + (f - first));
+            }
+        }
+    }
+
+    // O[i] reads E[i − 47 … i + 48]: the values whose taps straddle the join are remade from the joined frames.
+    for (int c = 0; c < numChannels; ++c)
+        for (auto i = join - halfBandTaps; i < join + halfBandTaps - 1; ++i)
+            frames.odd[(size_t) c][(size_t) (i - first)] = halfBandOdd (kernels.halfBand(), frames.even[(size_t) c].data() + (i - first));
+
+    spliceBuilt = key;
+    spliceHeld = true;
+    splice.run = { { frames.even[0].data(), frames.even[last].data() }, { frames.odd[0].data(), frames.odd[last].data() }, first, first, end };
+    splice.at = seam.at;
+    splice.shift = seam.at - seam.land;
+    splice.wrapped = false;
+    splice.active = true;
+}
+
+bool ZonePlayer::spliceRead (Pos t, Pos& p) const noexcept
+{
+    const auto u = splice.wrapped ? t + splice.shift : t;
+    const auto zone = spliceZone();
+    if (u < splice.at - zone || u >= splice.at + zone)
+        return false;
+
+    p = toFile (u);
+    const auto x = intOf (p);
+    return x - reach >= splice.run.first && x + reach + 1 <= splice.run.end;
 }
 
 bool ZonePlayer::pastSeam() const noexcept
@@ -391,18 +479,29 @@ void ZonePlayer::wrap() noexcept
         q -= seam.at - seam.land;
     else
         q += seam.land - seam.at;
+    splice.wrapped = true;
 
     if (adoptAtWrap)
     {
+        const auto landed = q;
+        const auto heading = dir;
         adoptPending();
         normalise();
+        if (q != landed || dir != heading)
+            splice.active = false;
     }
 
-    // A loop shorter than one step wraps more than once.
+    // A loop shorter than one step wraps more than once; the seam buffer no longer lies where the voice is.
     if (inLoop && loop.mode == LoopMode::forward && q >= loop.le)
+    {
         q -= loop.length * ((q - loop.le) / loop.length + 1);
+        splice.active = false;
+    }
     else if (inLoop && loop.mode == LoopMode::reverse && dir < 0 && q < loop.ls)
+    {
         q += loop.length * ((loop.ls - q - 1) / loop.length + 1);
+        splice.active = false;
+    }
 }
 
 bool ZonePlayer::turnReached() const noexcept
@@ -562,16 +661,19 @@ void ZonePlayer::readPath (Path p, const stream::FrameRun& run, Pos at, float* v
 
 void ZonePlayer::readAt (Pos t, int slot, float* v) noexcept
 {
-    const auto p = toFile (t);
+    Pos p = 0;
+    const bool joined = splice.active && slot == 0 && spliceRead (t, p);
+    if (! joined)
+        p = toFile (t);
     const auto x = intOf (p);
-    if (! window (slot, x))
+    if (! joined && ! window (slot, x))
     {
         v[0] = v[1] = 0.0f;
         hungry = true;
         return;
     }
 
-    const auto& run = runs[(size_t) slot];
+    const auto& run = joined ? splice.run : runs[(size_t) slot];
     if (step == 0 && inc == posOne && fractionOf (p) == 0)
     {
         for (int c = 0; c < numChannels; ++c)
@@ -812,7 +914,7 @@ int ZonePlayer::renderRun (float* const* out, int offset, int count) noexcept
         {
             case LoopMode::forward:
                 if (! decided)
-                    qb = std::min (qb, loop.le - loop.xfade);
+                    qb = std::min (qb, loop.le - lead (loop));
                 else
                     qb = std::min (qb, seam.x > 0 ? seam.at - seam.x : seam.at);
                 break;
@@ -820,7 +922,7 @@ int ZonePlayer::renderRun (float* const* out, int offset, int count) noexcept
                 if (dir > 0)
                     qb = std::min (qb, loop.last + 1);
                 else if (! decided)
-                    qa = std::max (qa, loop.ls + loop.xfade);
+                    qa = std::max (qa, loop.ls + lead (loop));
                 else
                     qa = std::max (qa, seam.x > 0 ? seam.at + seam.x + 1 : seam.at);
                 break;
@@ -834,6 +936,31 @@ int ZonePlayer::renderRun (float* const* out, int offset, int count) noexcept
                 break;
         }
     }
+    if (splice.active)
+    {
+        // The seam buffer's zone, in the voice's timeline: one sample at a time through readAt.
+        const auto centre = splice.wrapped ? splice.at - splice.shift : splice.at;
+        const auto zone = spliceZone();
+        if (dir > 0)
+        {
+            if (q < centre - zone)
+                qb = std::min (qb, centre - zone);
+            else if (q < centre + zone)
+                return 0;
+            else if (splice.wrapped)
+                splice.active = false;
+        }
+        else
+        {
+            if (q >= centre + zone)
+                qa = std::max (qa, centre + zone);
+            else if (q >= centre - zone)
+                return 0;
+            else if (splice.wrapped)
+                splice.active = false;
+        }
+    }
+
     if (q < qa || q >= qb)
         return 0;
 

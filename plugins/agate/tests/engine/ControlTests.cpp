@@ -286,3 +286,50 @@ TEST_CASE ("Control: fades and ramps follow the sample rate", "[control]")
     CHECK (k[0].fadeSamples == 265);
     CHECK (rig.voice (rig.slotOfStart (1)).started.startRampSamples == 0);
 }
+
+TEST_CASE ("Control: a sounding voice's control values follow every host parameter that changes under it", "[control]")
+{
+    // The engine recomputes a voice's control only when its inputs move (NOTES.md, Performance): each one must move it.
+    auto i = flat();
+    Rig rig;
+    auto& p = rig.context.parameters;
+    p.filterCutoff[0] = 1000.0f;
+    rig.context.transport.hasTempo = true;
+    rig.context.transport.tempoBpm = 90.0;
+    rig.load (i);
+    rig.run ({ on (0, 60) }, 64);
+    const auto slot = rig.slotOfStart (0);
+    const auto control = [&] { return rig.voice (slot).control; };
+
+    p.filterCutoff[0] = 2000.0f;
+    rig.run ({}, 32);
+    CHECK_THAT (control().cutoffSt[0], WithinAbs (69.0 + 12.0 * std::log2 (2000.0 / 440.0), 1.0e-4));
+
+    p.filterResonance[0] = 0.7f;
+    rig.run ({}, 32);
+    CHECK_THAT (control().resonance[0], WithinAbs (0.7, 1.0e-6));
+
+    p.ampDecay = 0.9f;
+    rig.run ({}, 32);
+    CHECK_THAT (control().envelopes[0].decay, WithinAbs (0.9, 1.0e-7));
+
+    p.ampSustain = 0.25f;
+    rig.run ({}, 32);
+    CHECK_THAT (control().envelopes[0].sustain, WithinAbs (0.25, 1.0e-7));
+
+    p.ampRelease = 1.5f;
+    rig.run ({}, 32);
+    CHECK_THAT (control().envelopes[0].release, WithinAbs (1.5, 1.0e-7));
+
+    p.ampAttack = 0.4f;
+    rig.run ({}, 32);
+    CHECK_THAT (control().envelopes[0].attack, WithinAbs (0.4, 1.0e-7));
+
+    rig.context.transport.tempoBpm = 132.0;
+    rig.run ({}, 32);
+    CHECK (juce::exactlyEqual (control().tempoBpm, 132.0));
+
+    rig.context.transport.hasTempo = false;
+    rig.run ({}, 32);
+    CHECK (juce::exactlyEqual (control().tempoBpm, 120.0));
+}

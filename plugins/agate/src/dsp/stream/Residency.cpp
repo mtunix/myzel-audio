@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace agate::stream
 {
@@ -101,6 +102,32 @@ namespace
             }
         }
     }
+
+    /** The zone as it plays from its Render Flex file: points scaled as the snapshot scales them (../engine/SnapshotBuild.cpp). */
+    std::optional<engine::Zone> renderedZone (const engine::Instrument& instrument, const engine::Zone& zone, std::int64_t renderedFrames)
+    {
+        const auto* original = instrument.findSample (zone.sampleId);
+        if (original == nullptr || ! original->info.has_value() || original->info->frames <= 0 || renderedFrames <= 0)
+            return std::nullopt;
+
+        const auto start = std::max<std::int64_t> (0, zone.start);
+        const auto end = zone.end < 0 ? original->info->frames : std::min (zone.end, original->info->frames);
+        if (end <= start)
+            return std::nullopt;
+
+        const auto stretched = zone.flex->renderedLength > 0 ? std::min (zone.flex->renderedLength, renderedFrames) : renderedFrames;
+        const auto k = (double) stretched / (double) (end - start);
+        auto scaled = [k, start] (std::int64_t frame) { return (std::int64_t) std::llround ((double) (frame - start) * k); };
+
+        auto r = zone;
+        r.flex.reset();
+        r.start = 0;
+        r.end = -1;
+        r.loop.start = scaled (zone.loop.start);
+        r.loop.end = zone.loop.end < 0 ? stretched : scaled (zone.loop.end);
+        r.loop.crossfade = std::llround ((double) zone.loop.crossfade * k);
+        return r;
+    }
 } // namespace
 
 std::vector<SamplePlan> planResidency (const engine::Instrument& instrument, const StreamSettings& settings)
@@ -123,12 +150,27 @@ std::vector<SamplePlan> planResidency (const engine::Instrument& instrument, con
 
         for (const auto& group : instrument.groups)
             for (const auto& zone : group.zones)
+            {
                 if (zone.sampleId == sample.id)
                 {
                     used = true;
                     if (known)
                         addZone (plan.resident, instrument, group, zone, frames, rate, head);
                 }
+
+                // A Render Flex file plays in the zone's place (../engine/NOTES.md): it loads beside the original, which plays live when the file is gone.
+                if (zone.flex.has_value() && zone.flex->enabled && zone.flex->renderedSampleId == sample.id)
+                {
+                    used = true;
+                    if (known)
+                    {
+                        if (const auto r = renderedZone (instrument, zone, frames))
+                            addZone (plan.resident, instrument, group, *r, frames, rate, head);
+                        else
+                            plan.resident.push_back ({ 0, frames });
+                    }
+                }
+            }
 
         if (! used)
             continue;

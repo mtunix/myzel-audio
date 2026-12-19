@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/flex/Flex.h"
 #include "dsp/player/Player.h"
 #include "dsp/stream/Stream.h"
 
@@ -11,7 +12,9 @@
 #include <utility>
 
 // One voice's sample source: its player and, when the sample streams, its ring (NOTES.md, Rings,
-// Underrun). Header-only, so every area target that drives a voice compiles it (INTERFACES.md).
+// Underrun); for a Flex voice also its stretcher slot, whose output the player reads instead of the
+// file (NOTES.md, Flex voices; ../flex/NOTES.md). Header-only, so every area target that drives a
+// voice compiles it (INTERFACES.md).
 
 namespace agate::stream
 {
@@ -58,27 +61,90 @@ public:
         return ring != nullptr;
     }
 
+    /**
+        Note-on of a Flex voice: as open(), and from start() on the player reads `slot`'s output; the
+        slot goes back to `pool` at stop().
+    */
+    bool openFlex (const SampleData& d, RingPool* rings, std::int64_t playFrom, int direction, flex::Pool& pool, flex::Voice& slot) noexcept
+    {
+        const auto streams = open (d, rings, playFrom, direction);
+        flexPool = &pool;
+        flex = &slot;
+        flexSupply = flex::Supply::enough;
+        lastPlayerRatio = 0.0;
+        return streams;
+    }
+
+    /**
+        A Flex voice's controls for its next start and ticks: Speed (a factor on the file's own speed),
+        the host's rate and offline state, and the longest fade the stretcher's output must cover.
+    */
+    void setFlexControl (double speed, double hostRate, bool offline, int fadeSamples) noexcept
+    {
+        flexSpeed = speed;
+        flexHostRate = hostRate;
+        flexOffline = offline;
+        flexFade = fadeSamples;
+    }
+
+    bool isFlex() const noexcept { return flex != nullptr; }
+
     /** Starts the player on this source's view; again at the start sample for a CLAP expression there. */
     void start (player::StartParams params) noexcept
     {
         params.view = view;
         region = params.region;
         loop = params.region.loop;
-        player->start (params);
+
+        if (flex != nullptr)
+            startFlex (params);
+        else
+            player->start (params);
     }
 
-    void beginTick (double ratio) noexcept { player->beginTick (ratio); }
+    void beginTick (double ratio) noexcept
+    {
+        if (flex == nullptr)
+        {
+            player->beginTick (ratio);
+            return;
+        }
+
+        double playerRatio = ratio, pitch = 1.0;
+        splitRatio (ratio, playerRatio, pitch);
+        player->beginTick (playerRatio);
+
+        // The player has moved the FIFO's trailing edge; the grains for this tick and a fade follow it.
+        const auto covered = std::max (lastPlayerRatio, playerRatio);
+        lastPlayerRatio = playerRatio;
+        const auto readFrame = player::intOf (player->position());
+        const auto supply = settle (flex->refill (readFrame, covered, stretchSpeed (playerRatio), pitch, flexFade),
+                                    [&] { return flex->refill (readFrame, covered, stretchSpeed (playerRatio), pitch, flexFade); });
+        if (supply != flex::Supply::enough)
+            flexSupply = supply;
+
+        if (ring != nullptr)
+            ring->rate.store ((float) (std::abs (flexSpeed) * data->fileRate), std::memory_order_relaxed);
+    }
 
     void setLoop (const player::LoopSpec& l) noexcept
     {
         loop = l;
-        player->setLoop (l);
+        if (flex != nullptr)
+            flex->setLoop (l);
+        else
+            player->setLoop (l);
     }
 
     /** The note's release: the player's, and for play to end on a looped streaming zone the ring restarts for the run-out. */
     void release() noexcept
     {
-        player->release();
+        // Flex unrolls the loop before the stretcher, so the stretcher takes the release; the ring's run-out is the same.
+        if (flex != nullptr)
+            flex->release();
+        else
+            player->release();
+
         if (ring != nullptr && region.playToEnd && region.loop.mode != player::LoopMode::off)
             restartForRunOut();
     }
@@ -99,7 +165,13 @@ public:
     */
     Ahead ahead (double ratio, int fadeSamples, bool offline) noexcept
     {
-        if (faded || data == nullptr || data->wholeFile)
+        if (flex != nullptr && ! faded && flexSupply != flex::Supply::enough)
+        {
+            faded = true;
+            return Ahead::fade;
+        }
+
+        if (faded || data == nullptr || data->wholeFile || flex != nullptr)
             return Ahead::enough;
 
         const auto position = player::intOf (player->position());
@@ -127,9 +199,17 @@ public:
         return true;
     }
 
-    /** The voice's end: its ring goes to stopping, and the loader frees it. */
+    /** The voice's end: its ring goes to stopping, and the loader frees it; a Flex slot goes back to its pool. */
     void stop() noexcept
     {
+        if (flex != nullptr)
+        {
+            flex->stop();
+            flexPool->release (flex);
+            flex = nullptr;
+            flexPool = nullptr;
+        }
+
         if (ring != nullptr && streamPort != nullptr)
             streamPort->stopStream (*ring);
         ring = nullptr;
@@ -137,11 +217,82 @@ public:
         data = nullptr;
     }
 
-    bool finished() const noexcept { return player->finished(); }
-    player::Pos position() const noexcept { return player->position(); }
+    bool finished() const noexcept
+    {
+        return player->finished() || (flex != nullptr && flex->finished (player::intOf (player->position())));
+    }
+
+    /** The file position playing now; for a Flex voice, where its stretcher's output came from. */
+    player::Pos position() const noexcept { return flex != nullptr ? flex->filePosition (player->position()) : player->position(); }
     bool streaming() const noexcept { return ring != nullptr; }
 
+    /** The player's cap for a Flex voice: beyond it the stretcher takes the rest of the pitch (../flex/NOTES.md, Structure). */
+    static constexpr double flexRatioCap = 4.0;
+
 private:
+    static void splitRatio (double ratio, double& playerRatio, double& pitch) noexcept
+    {
+        pitch = 1.0;
+        playerRatio = ratio;
+        if (ratio > flexRatioCap)
+        {
+            pitch = std::min (ratio / flexRatioCap, 4.0);
+            playerRatio = ratio / pitch;
+        }
+    }
+
+    /** The stretcher's input frames per output frame: Speed at the file's rate, whatever the pitch. */
+    double stretchSpeed (double playerRatio) const noexcept
+    {
+        return flexSpeed * data->fileRate / (playerRatio * flexHostRate);
+    }
+
+    /** Offline, a refill that waits on the source's stream waits for it (NOTES.md, Underrun), as a plain voice's read does. */
+    template <typename Retry>
+    flex::Supply settle (flex::Supply supply, Retry&& retry) noexcept
+    {
+        for (int i = 0; i < 8 && supply == flex::Supply::needData && flexOffline && streamPort != nullptr; ++i)
+        {
+            const auto w = flex->wanted();
+            if (! streamPort->waitForData (view, w.frame, w.direction, w.count))
+                break;
+            supply = retry();
+        }
+        return supply;
+    }
+
+    void startFlex (const player::StartParams& params) noexcept
+    {
+        double playerRatio = params.ratio, pitch = 1.0;
+        splitRatio (params.ratio, playerRatio, pitch);
+        lastPlayerRatio = playerRatio;
+        flexSupply = flex::Supply::enough;
+
+        flex::Start s;
+        s.source = view;
+        s.region = params.region;
+        s.offset = params.offset;
+        s.speed = stretchSpeed (playerRatio);
+        s.pitch = pitch;
+        s.ratio = playerRatio;
+        s.fadeSamples = flexFade;
+        const auto supply = settle (flex->start (s), [&] { return flex->refill (0, playerRatio, s.speed, pitch, flexFade); });
+        if (supply != flex::Supply::enough)
+            flexSupply = supply;
+
+        // The player reads the FIFO as a stream from the zone's start that never ends; the stretcher has the zone's loop and fades.
+        player::StartParams p = params;
+        p.view = flex->output();
+        p.region = {};
+        p.region.end = p.view.sample()->frames;
+        p.offset = 0;
+        p.ratio = playerRatio;
+        player->start (p);
+
+        if (ring != nullptr)
+            ring->rate.store ((float) (std::abs (flexSpeed) * data->fileRate), std::memory_order_relaxed);
+    }
+
     /** Play to end: the run-out after the loop streams from the end of the loop's resident region (NOTES.md, Rings). */
     void restartForRunOut() noexcept
     {
@@ -168,6 +319,13 @@ private:
     player::PlayRegion region;
     player::LoopSpec loop;
     bool faded = false, starvedSeen = false;
+
+    flex::Pool* flexPool = nullptr;
+    flex::Voice* flex = nullptr;
+    flex::Supply flexSupply = flex::Supply::enough;
+    double flexSpeed = 1.0, flexHostRate = 48000.0, lastPlayerRatio = 0.0;
+    bool flexOffline = false;
+    int flexFade = 0;
 };
 
 } // namespace agate::stream

@@ -24,6 +24,20 @@ counted. M2 implements this file in C++ under `src/dsp/analysis/` and measures e
 - **inference**: reasoning from sources, not measured;
 - **not verified**: looked for and not found, or not read.
 
+*(M2, pitch side)* Built: the job API (`AnalysisJobs.h`, `Service.cpp`), root key and fine tune
+(`Pitch`, `Fft`), loudness and layers (`Loudness`, `Drop`), file names (`Names`), header chunks and
+reading (`AudioFile`), crop (`Crop`), the cache key and an in-memory cache (`Cache`). Gate 9's
+root-key, layer, normalise and crop rows run as `AgateMeasure rootkey | layers | loudness | crop
+--split tune|holdout`; the figures are under *Gates*, *M2 results*. Marked *(M2)* below.
+
+*(M2, time side)* Built: auto-loop (`AutoLoop`), SuperFlux onsets and their slice starts
+(`Onsets`), equal and beat divisions, tempo and manual markers (`Slicing`), zone per note
+(`ZonePerNote`); `addTimeStages` adds the onset and loop stages to the job service. Gate 9's
+slicing, auto-loop and zone-per-note rows run as `AgateMeasure onsets | autoloop | zonepernote
+--split tune|holdout`; the figures are under *Gates*, *M2 results (time side)*. Tests:
+`AgateTests_analysis "[autoloop],[onsets],[slicing],[zonepernote]"` (the C++ equals the prototype's
+loops and onsets on the committed excerpts).
+
 ## Sources
 
 | Document | What it gives | Read |
@@ -101,6 +115,12 @@ layer sorting, key ranges) run when the last file of the drop has reported.
 | Slice | onsets | slices (*Slicing*) |
 | Zone per note | onsets, then root key per slice | *Zone per note* |
 
+*(M2, as built: `../build/NOTES.md`, *Drop targets*)* The build area makes no provisional zones: a
+drop's zones appear once, in one undoable edit when the last file has reported (the data model has
+no *pending* mark; the M4 editor draws a drop's progress from the operation). **Chromatic** runs no
+job: one key per file from the start key in natural name order, root = key, the header's loop
+applied. The Chromatic row above (a root-key job, midpoint ranges) is what **Optimized** does.
+
 ### Where the root key comes from
 
 Three sources, tried in the **user-set order** (a Settings list, default *header → name →
@@ -144,6 +164,11 @@ The grammar (**Agate's design**, tested on VSCO and NSynth names):
 4. A token is a **number** if it is 2 or 3 digits with value 12…127 (leading zeros allowed: `060`).
    A number is a root candidate only when the name has exactly one such token, or when the same
    token position varies across the drop's names while the rest is equal (a numbered key set).
+   *(M2 review, Settled 37)* A number next to `bpm` or `tempo`, or after `take`, `tk`, `copy`, `rr`,
+   `round`, `robin`, `var`, `variation`, `version`, `ver` or `alt`, counts something else and is never
+   a candidate (`Loop 120 BPM`, `Take 12`). A lone number (no numbered set across the drop) becomes
+   the root only with a confident analysis that agrees within ±1 semitone; without analysis it gives
+   no key.
 5. Tokens that are neither (`v1`, `pp`, `RR2`, `sus`, instrument words) are kept as **dynamic
    marks** for layers: `ppp pp p mp mf f ff fff` in that order, `v<n>`/`vel<n>`/`L<n>` by `n`, and
    numbers 1…127 next to `vel`.
@@ -154,8 +179,9 @@ The grammar (**Agate's design**, tested on VSCO and NSynth names):
 | `Sum_SHTrumpet_sus_C3_v3_rr1` | C3 → 60 or 48; dynamic `v3` |
 | `UR1_C3_f_RR2` | C3 → 60 or 48; dynamic `f` |
 | `068-049-025` (NSynth) | three numbers: no single candidate; resolved only by analysis |
-| `Bb2`, `eb3`, `Fs3`, `C#4` | 46/34, 63/51, 66/54, 73/61 |
-| `kick 60`, `Piano_060` | number 60 (one number token) |
+| `Bb2`, `eb3`, `Fs3`, `C#4` | 58/46, 63/51, 66/54, 73/61 |
+| `kick 60`, `Piano_060` | number 60 (one number token): the root with a confident analysis that agrees, or in a numbered set |
+| `Drum Loop 120 BPM`, `Snare Take 12` | none (a tempo, a take) |
 | `Snare_04` | none (4 < 12) |
 | `Toy Xylo C2` (`formats/NOTES.md`) | C2 → 48 or 36; a `.multisample` keeps its own root 60 regardless |
 
@@ -341,6 +367,30 @@ report.
 NSynth's 16 kHz rate and its synthetic patches' tuning make its cents a check of consistency, not
 of accuracy: the fine-tune gate is on synthetic tones (*Gates*).
 
+*(M2)* The C++ port (`Pitch.cpp`) follows the prototype constant for constant and reproduces its
+excerpt figures within ±0.5 cents (*Tests*). What the prototype left to the library:
+
+- **FFT:** an in-house radix-2 double FFT (`Fft.cpp`) for the difference function and the spectra,
+  and an exact DFT by Bluestein for the centroid's odd lengths: one code path on every platform,
+  so results are bit-identical across the CI's systems (*Jobs*, *Determinism*); JUCE's float FFT
+  would differ per platform backend (**Agate's design**).
+- **Rate:** a file above 48 kHz is halved (repeatedly) through a 63-tap Kaiser (β 8) half-band
+  before tracking; the 96 kHz test reads the same root and within 0.5 cents of the 48 kHz one.
+- **Length:** the tracker reads at most the first 20 s (a sustained note's stable part lies well
+  inside; a 30-minute file would otherwise take minutes). `stableSeconds` = stable frames × 4 ms.
+- **MPM fallback:** taken when the tracker's stable part has fewer than 10 frames; the result is
+  then marked `fromMpm` and confident only by the same d′ rule.
+- **Measured, tune halves, C++** (`AgateMeasure rootkey --split tune`): VSCO 94 / 94 confident
+  (95 notes, confident 98.9 %), cents median 0.42, p90 4.29; NSynth pitch class 98.2 / 100 / 99.2 %,
+  confident 87.5 / 97.8 / 98.6 %, exact 87.5 / 90.6 / 78.6 % (acoustic / electronic / synthetic):
+  the prototype's figures to the note. Synthetic fine tune max 1.58 cents (44.1 and 48 kHz).
+- **Tried and rejected** (tune half): a stricter octave-halving floor, where the sub-octave's
+  partial must stand within −20 or −15 dB instead of −25 dB. At −20 dB acoustic exact rises
+  87.5 → 88.6 % and nothing else gated moves (outside the list 94.9 %). At −15 dB it reaches
+  90.0 %, but two VSCO notes (bassoon D#3, oboe F4) go an octave up and the VSCO gate fails.
+  −25 dB stays: where the floor belongs depends on whether a sub-octave component that loud is
+  heard as the pitch, which only a listener can settle.
+
 ## Velocity layers
 
 | Step | Specification |
@@ -382,6 +432,13 @@ boundaries at the midpoints between centres, the lowest layer from 1, the loudes
 The attack window gives the widest margin, which is why it sorts. The centroid is a fallback only:
 it is right two times in three on normalised notes and wrong on a quarter of the natural pairs.
 
+*(M2)* `Drop.cpp` builds the order and ranges as above (`layerStack`). C++, tune halves: VSCO 47 / 47
+pairs, attack span median 14.93 LU, p10 5.62 (the prototype's 14.67 / 5.95: the per-file
+measures match the prototype within 0.05 LU on the excerpts, so the pair set or the stack's onset
+block differs; not chased, the order is what is gated); NSynth 159 stacks of ≥ 3, exact velocity
+order 45.9 %, adjacent pairs 62.8 %, 59.7 % flagged *order uncertain* (attack where the span is
+≥ 2 LU, centroid below).
+
 ## Auto-loop
 
 **Agate's design**, from the prototype. Runs on the stable part of the pitch job (start `a`, end
@@ -398,7 +455,7 @@ it is right two times in three on normalised notes and wrong on a quarter of the
 | Dedupe | a candidate within one period of an earlier one at both ends is dropped |
 | Refine | `s` within ±2 samples: the smallest `\|y[s] − y[e]\| + \|(y[s] − y[s−1]) − (y[e] − y[e−1])\|` |
 | Crossfade length (the *corr* rule) | `X = min(0.25·(e − s), s − a, max(10 ms, 4P)·(1 + 50·(1 − NCC)))` |
-| Crossfade gains | Fink, Holters, Zölzer eq. 17: `w(α) = α/√(1 − 2(1 − r)α(1 − α))`, `wᵢ(α) = (1 − α)/√(…)`, `α = (n + 0.5)/X`; `r` the correlation coefficient (eq. 18, means removed) between the last `X` frames before `e` and the last `X` frames before `s`, clamped to [−0.5, 1] so the gains stay ≤ 1. The end of the loop fades into the material before its start (a pre-loop crossfade) |
+| Crossfade gains | Fink, Holters, Zölzer eq. 17: `w(α) = α/√(1 − 2(1 − r)α(1 − α))`, `wᵢ(α) = (1 − α)/√(…)`, `α = (n + 0.5)/X`; `r` the correlation coefficient (eq. 18, means removed) between the last `X` frames before `e` and the last `X` frames before `s`, clamped to [−0.5, 1]. The gains stay ≤ 1 for r ≥ 0; below, a gain peaks at `1/√(1 − r²)` (at α = 1/(1 − r); 2/√3, +1.25 dB, at r = −0.5), which anti-correlated sides need to keep their power (*M2*: the M0 text said ≤ 1 throughout). The end of the loop fades into the material before its start (a pre-loop crossfade) |
 | Output | `loopStart = s`, `loopEnd = e`, `loopCrossfade = X`, `loopCrossfadeShape` = *correlated* with `r` stored; `loopOn` |
 
 **Next candidate:** the job keeps the first 8 ranked candidates; the *Auto-loop* button applied
@@ -459,6 +516,14 @@ Gate: "no clicks at the new ends" is measured with the loop's *step* metric at t
 the second-difference energy in the 1 ms window at each end (the fade included, silence outside)
 against the 99th percentile of the cropped body; ≤ 1 passes.
 
+*(M2)* Built in `Crop.cpp` as specified. The gate scores an end only when crop **moved** it: an end
+left at the file's own first or last frame is the file's (NSynth notes are cut at 4 s mid-decay, a
+step the fade then smooths but does not remove), reported apart. Measured, tune halves: moved ends
+worst 0.060 (VSCO, 96 files) and 0.068 (NSynth, 2169 files); kept ends worst 1.006 (VSCO
+`MOHorn_sus_A#1_v1_1`) and 8.62 (NSynth `guitar_electronic_022-041-025`, cut while loud). *Crop to
+new file* writes beside the source and refuses to overwrite it (the test checks the source stays
+byte-identical); the loop and root go into the new file's `smpl` through JUCE's WAV metadata.
+
 ## Slicing
 
 ### Onset detection function (SuperFlux, **source** for every constant except where marked)
@@ -482,10 +547,14 @@ paper's online mode sets them to 0).
 (the tuned value), 100 % → 0.025, 0 % → 6.4 (**Agate's design**: a doubling of δ per 12.5 % covers
 the measured sweep in both directions).
 
-**Slice start:** the onset frame time, moved back to the minimum of the 1 ms RMS envelope within the
-preceding 20 ms, then to the nearest zero crossing at or before it within 1 ms (**Agate's design**,
-not measured: matched detections run up to +9.0 ms late at the upper quartile and +25 ms at p95,
-see below).
+**Slice start:** the onset frame time, moved to the latest frame whose 1 ms energy is within 1 dB of
+the least in the 20 ms before it and the 10 ms after it, then to the nearest zero crossing at or
+before that within 1 ms (**Agate's design**, not measured: matched detections run up to +9.0 ms late
+at the upper quartile and +25 ms at p95, see below). *(M2)* The 10 ms ahead: a centred 2048-frame
+window sees a sharp attack two hops early (**measured**: a 1 kHz burst at 0.5 s after a −80 dB tone
+peaks at ODF frame 98, not 100), so a search that only looks back stopped 10 ms short of the quiet
+before the hit; the latest frame within 1 dB rather than the minimum, so a flat floor does not pull
+the start back by up to 20 ms.
 
 ### Measured
 
@@ -521,9 +590,12 @@ CI, not the gate.
   (or the start when there is none), snapped as above. Tempo, in the user-set order *header →
   name → length*: the `acid` chunk's tempo; a name token `\d{2,3}(\.\d+)?\s?bpm` (case-insensitive,
   60…200); the tempo in 70…180 BPM, closest to 120, at which the file's length is a whole number of
-  4/4 bars within 1 %; else the host tempo. The inspector shows which.
+  4/4 bars within 1 %; else the host tempo. The inspector shows which. *(M2)* The length rule tries
+  whole BPMs only (a whole tempo within 1 % always exists when a fractional one does, and a
+  fractional BPM from a length is never what the loop was made at).
 - **Manual markers:** added, moved and removed in the Wave view; a manual marker is never moved by
-  a re-run.
+  a re-run. *(M2, Agate's design)* An automatic boundary within 10 ms of a manual marker is dropped,
+  so a marker placed by hand on a hit replaces that hit's slice instead of leaving a sliver beside it.
 
 ## Zone per note
 
@@ -535,6 +607,30 @@ CI, not the gate.
 4. Segments with the same root become velocity layers by attack loudness (*Velocity layers*);
    segments within 1 LU of each other on one root become round-robin members instead.
 5. Key ranges as Chromatic.
+
+*(M2)* Built in `ZonePerNote.cpp`, with four rules tuned on the tune half (**Agate's design**;
+without them the gate's sequences scored F 0.33 on VSCO and 0.52 on NSynth, with 512 and 297 false
+splits, and 0.86 / 0.92 with the rise rule and the 100 ms spacing alone):
+
+- an onset splits only where the 50 ms after its slice start is at least 6 dB louder than the 50 ms
+  before (inside a held note the flux fires on bow changes, vibrato and tremolo at −3…+5 dB);
+- a rise above the crop threshold after at least 20 ms below it, reaching 12 dB above the threshold
+  within 300 ms, starts a note 5 ms early, as crop does; it stands only when its segment is
+  confidently pitched (VSCO's pp layers rise out of silence with flux peaks of 0.05…0.4, under δ;
+  release noises and a gated patch's pulses rise out of silence too);
+- boundaries at least 100 ms apart (the earliest kept);
+- a segment under 1.5 s that is unpitched after a pitched one (a release noise, NSynth's note-off
+  transient at 3 s), or under 0.5 s on the previous segment's root (an echo, a pulse), joins the
+  note before it.
+
+Then crop at −60 dB per segment, the pitch job, and layers from the quietest: a segment within
+1 LU of its layer's quietest member joins it as a round-robin member, otherwise it starts the next
+layer; velocity ranges split 1…127 evenly over the layers (as `Drop.cpp`). The pitch splits take a
+per-frame pitch track through `PitchTrack`, a callback, since the pitch job exposes no per-frame
+track; with none given (today), only onsets and silence split. The gate's reference for each note
+is where it becomes audible (its crop start in the mono mix), not the raw join, so a note's own
+leading silence is not scored as a late slice; transposing instruments are left out, as in the root
+gate.
 
 Gate (`PLAN.md`: "as root key and slicing"): measured on sequences built from holdout notes
 (*Gates*), since no labelled multi-note recording with an open licence was found in M0.
@@ -550,6 +646,21 @@ zone unless *keep stack balance* is ticked.
 
 Because the gate is relative and gain is linear, the result equals the target up to the absolute
 gate's change of membership (**inference**); Gate 9 checks the meter itself (*Gates*).
+*(M2, measured)* That change is not small on a decaying note: one holdout file landed 1.22 LU
+short (*M2 results*). The level is therefore solved on the file's K-weighted block powers, which
+the loudness result keeps (`LoudnessResult::blockPowers`, 10 floats a second). The method is a
+fixed point `g ← g + T − L(g)`, at most 8 steps, keeping the closest; the gates make `L` piecewise,
+so a jump can leave no exact solution. `normaliseLevels` over `LoudnessResult`s uses it; the
+overload over integrated values keeps the one step for callers without the blocks.
+
+*(M2)* `normaliseGainDb`, `normaliseLevels` (`Loudness.cpp`, `Drop.cpp`). The reference is
+libebur128 (MIT, installed system-wide on the measuring machine), loaded at run time by
+`AgateMeasure loudness`; nothing links it. A file that would need more than the zone's +24 dB
+(very quiet VSCO pp notes, a faint NSynth note) cannot reach the target and is counted apart, not
+scored. Tune halves: Agate against libebur128 within 5·10⁻¹¹ LU on 20 files per set (the same
+filters and gating, double precision); after normalising, within 1.3·10⁻⁶ LU of −12 LUFS. The EBU
+Tech 3341 cases 1–5 are rebuilt from their published level sequences (1 kHz, stereo), not the
+EBU's files (not downloaded): all within 0.03 LU.
 
 ## Threading, jobs and the cache
 
@@ -606,6 +717,41 @@ public:
 - **Determinism:** the same file, options and analysis version give bit-identical results on every
   platform the CI runs (no threading inside a job; FFTs from the one library the plugin uses).
 
+*(M2)* Built as `AnalysisJobs.h` (the contract) and `Service.cpp`:
+
+- **Stages:** the service runs `Stages`, one `std::function` per kind (pitch, loudness, crop,
+  onsets, loop), filled by each side's `add…Stages`: `addPitchStages` (pitch, loudness, crop),
+  `addTimeStages` (onsets, loop). The integrator composes both and owns the one process-wide
+  `Service`. A job asking for a kind with no stage fails with a reason; a stage that throws fails
+  its job, never the pool.
+- **Reading:** the job reads through JUCE's readers (`AudioFile.cpp`: WAV, AIFF, FLAC and the
+  rest `registerBasicFormats` covers), not the stream's loader: the analysis target links neither
+  stream nor formats, and a job decodes once into its own buffer anyway. A sample inside a
+  container fails with "not before M3". `readHeader` parses `smpl`, `inst` and `acid` by a RIFF
+  walk and AIFF `INST`/`MARK` through JUCE's metadata (*Where the root key comes from*); `smpl`
+  wins over `inst`, a loop covering the whole file is dropped (it is no loop).
+- **Order:** an `urgent` request (the browser's selection, a drop) goes behind earlier urgent jobs
+  and before every other queued job.
+- **Progress weights**, normalised over the kinds asked for: reading 0.01, pitch 0.85, loudness
+  0.03, crop 0.01, onsets 0.07, loop 0.41 (**measured**, `"[.perf]"` in the analysis tests: on the
+  20 s of the six pitch excerpts, pitch 1.71 s, loudness 0.046 s, reading 0.010 s, crop 0.002 s,
+  one thread; the integration's run, 2026-12-18 at load average 4, three runs alike: pitch 1.12 s,
+  loudness 0.036 s, crop 0.0014 s, onsets 0.090 s, loop 0.54 s, so onsets and loop are set at
+  0.080 and 0.48 of pitch's weight).
+- **Cancel:** measured: cancel to the cancelled callback under 50 ms while a long pitch job runs
+  (the test's bound); a cancelled job delivers `cancelled` with no results at all, even when a
+  stage had finished. A queued job is cancelled at once.
+- **Delivery:** each instance holds a `Client`. A worker hands the result to the client's shared
+  state and posts `callAsync`, which calls `Client::deliver` on the message thread; the client
+  detaches from that state when destroyed, so a result that arrives after the instance closed is
+  dropped, never called (tested). Destroying the `Service` cancels and joins every job.
+- *(Integration, 2026-12-18)* The build area's zone jobs compare each field group's values at
+  submission and at the end instead of keeping counters (`../build/NOTES.md`, *Zone analysis*): every
+  edit there is a whole-instrument value. `ZoneEditCounters` stays for a host that edits in place.
+- **Zone edits:** `ZoneEditCounters` (one counter per field group) and `applyRoot`, `applyCrop`,
+  `applyHeaderLoop` (`Drop.h`) turn a result into field values; the host records the counters at
+  submission and skips a group changed since.
+
 ### The cache
 
 Results that do not depend on the options are cached on disk, keyed by the sample's fingerprint
@@ -616,7 +762,7 @@ region:
 |---|---|
 | pitch: f0 (tracker, octave factor, fine), stable part, confidence figures, MPM f0, the name-independent part of the root decision | root order and Middle C (the name and header are re-read: cheap) |
 | loudness: integrated, attack-weighted, peak, centroid | layer order and ranges, normalise target |
-| onsets: every ODF peak passing the maximum and spacing conditions, as (frame, height above the moving mean) | sensitivity: an onset is a stored peak with height ≥ δ |
+| onsets: every ODF peak passing the maximum condition, as (frame, height above the moving mean) | sensitivity: an onset is a stored peak with height ≥ δ, taken in order when more than 30 ms after the previous one taken (*M2*: spacing depends on δ, so it is applied when selecting, not when storing; this reproduces the prototype's picks exactly) |
 | loop: the first 8 candidates (s, e, NCC, r, X) | *next candidate* |
 | crop: the 1 ms envelope's level per 10 ms block (int8 dB re peak) | crop threshold |
 
@@ -632,6 +778,13 @@ region:
   at start-up and after every 100 writes, on the pool's thread.
 - The browser's info line reads the cache first; a miss queues the pitch job for the selected file
   only, never for a whole folder.
+
+*(M2)* The key (`Cache.h`, `CacheKey`) is the fingerprint, the region, the kind and the analysis
+version (`analysisVersion` in `AnalysisJobs.h`); its file name adds the kind,
+`<first 2 hex>/<xxh64>-<size>-<start>_<end>-<kind>.agac`, so each kind's entry is written and
+dropped alone. Only pitch and loudness are cached in M2 (`cacheableKinds`). The service takes any
+`ResultCache` (find, store); M2 ships `MemoryCache` (LRU, 4096 entries, per process). The on-disk
+cache above is M3, behind the same interface.
 
 ## Gates
 
@@ -675,6 +828,119 @@ labels or the analysis is wrong is decided by listening in M2 (each against a re
 labelled pitch, three notes per instrument), not by the tracker; the list is committed with that
 reason per instrument, and only then does the exact-note gate run on the notes outside it.
 
+*(M2)* **The rule that stands in for the ear** (nobody could listen while building; the human pass
+is still owed). A note is on the list when its waveform repeats at an octave of the label's period
+more than at the period itself (`periodicityOfLabel`, `Pitch.h`): the normalised autocorrelation of
+the steady part (onset + 50 ms, at most 1 s, until a 10 ms block falls 20 dB under the loudest),
+`ρ̂(x)` the largest over integer lags within ±50 cents of `x`; *octave below* when
+`ρ̂(2P) − ρ̂(P) ≥ 0.2`, *octave above* when `P/2 ≥ 4` samples, `ρ̂(P/2) ≥ 0.8` and
+`ρ̂(P/2) ≥ ρ̂(P) − 0.05`. Time domain only, so it shares nothing with the tracker's partial measure
+(Settled 21). Frozen on the tune half: it lists flute_synthetic_000 (125), organ_electronic_001
+(37), organ_electronic_113 (25), string_acoustic_014 (8), keyboard_acoustic_004 (8),
+vocal_synthetic_003 (3) and 3 more instruments, 211 notes. Exact outside it is **94.3 %**, under
+the 98 % already on the tune half. mallet_acoustic_062's 79 confident disagreements stay in, because
+its waveform repeats at the label's period at least as much as at twice it (ρ̂(P) median 0.89,
+ρ̂(2P) 0.86). By this measure the label is the period, and the −12 is the octave check's halving. A smaller margin does not
+help (0.10 → 94.6 %, 0.03 → 95.4 %, 0 → 94.8 % while dropping 454 notes the analysis agrees with).
+Adding the label audit's failures reaches 98.8 % on the tune half, but that is the audit choosing
+the scored notes, which Settled 21 rules out: it is printed as a diagnostic row instead. Every
+excluded note and every confident disagreement the rule keeps are written for a listener
+(`AgateMeasure rootkey --exclusions FILE --listening DIR`); the holdout's are in
+`.cache/agate/listening/analysis/rootkey-holdout/` with a README.
+
+### M2 results (pitch side)
+
+`AgateMeasure rootkey layers loudness crop`, tune half while building, **holdout once** at the
+end (2026-12-18, 2 jobs, load average 7.6; no row depends on timing). Gated rows only, plus
+the reported figures the table above names.
+
+| Check | Pass | Tune half (C++) | Holdout |
+|---|---|---|---|
+| Root key, VSCO: correct of confident | ≥ 98 % | 94 / 94 | **94.1 % (95 / 101): FAIL**, all six OrganLoud notes (`Rode_Man3Open_*`) −12 |
+| Root key, VSCO: confident | ≥ 90 % | 98.9 % | 100 % |
+| Fine tune, VSCO (reported) | | median 0.42, p90 4.29 cents | median 0.44, p90 5.04 |
+| File names, VSCO | ≥ 98 % | 95 / 95 | 83 / 83 |
+| NSynth pitch class, acoustic / electronic / synthetic | ≥ 98 % each | 98.2 / 100 / 99.2 % | 99.1 / 99.7 / 99.6 % |
+| NSynth confident | ≥ 85 % each | 87.5 / 97.8 / 98.6 % | 93.1 / 98.8 / 87.8 % |
+| NSynth exact note | ≥ 85 / 88 / 76 % | 87.5 / 90.6 / 78.6 % | 97.0 / **85.6: FAIL** / 89.9 %; electronic: organ_electronic_007 −12 on 78 notes |
+| Exact outside the exclusion list | ≥ 98 % | 94.3 % (fail) | **93.2 % (1616 / 1734): FAIL**; 78 notes listed |
+| (diagnostic) outside the list and the audit | reported | 98.8 % | 99.0 % |
+| Fine tune, synthetic, 44.1 and 48 kHz | max ≤ 5 cents, no wrong note | max 1.58 | max 1.58 (the same seeded tones) |
+| Layer order, VSCO low/high pairs | every pair | 47 / 47 | 41 / 41; span median 15.6 LU, p10 6.25 |
+| Layer order, NSynth stacks (reported) | | exact 45.9 %, adjacent 62.8 % | exact 41.1 %, adjacent 58.6 % (141 stacks) |
+| Normalise: 997 Hz −20 dBFS, 44.1 / 48 / 96 kHz | −23.01 ± 0.05 | −23.008 / −23.010 / −23.028 | the same |
+| Normalise: EBU 3341 cases 1–5, rebuilt | ± 0.1 LU | within 0.03 | the same |
+| Normalise: Agate against libebur128, 20 files a set | ≤ 0.1 LU | 4.5·10⁻¹¹ / 1.2·10⁻¹¹ | 8.4·10⁻¹¹ / 6.2·10⁻¹² |
+| Normalise: after normalising, against −12 | ≤ 0.1 LU | 1.2·10⁻⁶ / 1.0·10⁻⁶ | VSCO 0.042 (8 of 20 need > +24 dB, left out); **NSynth 1.22: FAIL** |
+| Crop: step at the moved ends | ≤ 1 | 0.060 / 0.068 | 0.289 (VSCO, 65 files) / 0.353 (NSynth, 1927) |
+| Crop: step at the kept ends (reported) | | 1.01 / 8.62 | 2.70 / 29121 (a note cut loud at 4 s) |
+
+The failures, read after the run (nothing below was re-measured on the holdout):
+
+- **VSCO organ.** Every holdout OrganLoud note reads an octave under its SFZ root. Over all 101
+  notes, plain f0 is right on 95.0 % and MPM on 96.0 %; the per-note VSCO figures were not
+  dumped. A sub-octave (16′) rank is the likely cause (**inference**). For a sampler the key is the
+  root an organist expects, so unless a listener hears the label as wrong, this is a miss.
+  Files and the question are in `listening/analysis/rootkey-holdout/vsco-organ/`.
+- **NSynth electronic exact.** organ_electronic_007 reads −12 on 78 of 91 confident notes. Its
+  waveform repeats at the label's period (ρ̂(P) median 0.96, ρ̂(2P) 0.89, from the run's per-note
+  dump). The time-domain measure therefore backs the label, and the −12 is the octave check
+  halving on a sub-octave component within −25 dB. Whether that component is heard as the pitch is
+  the listening question. A laxer floor fixed such cases on the tune half but broke two VSCO
+  notes (*Root key*, *Measured*, M2), so it is not a threshold to move without a listener.
+- **Outside the list.** organ_electronic_007 (76 kept), keyboard_synthetic_000 (16) and
+  reed_acoustic_023 (10) carry most of it. Where the label is the period and the analysis is an
+  octave under it, the rule keeps the note, as it should. The figure then measures the octave
+  check, not the labels. The tune half showed this before the holdout run (above).
+- **Normalise, NSynth.** `mallet_acoustic_047-079-127`: 28 of its 37 blocks lie under −70 LUFS.
+  With the gain, some pass the gate, so one step of `T − I` landed 1.22 LU short (found by
+  re-running the prototype's loudness on the 20 files). Fixed after the run: `normaliseGainDb
+  (const LoudnessResult&, T)` solves on the stored block powers (*Normalise*). A test rebuilds the
+  case (a decaying 1 kHz note: one step misses by more than 1 LU, the solver lands within 0.1).
+  The holdout figure stands as measured. The M2 integrate step re-ran all seven holdout gates the
+  same day: every row as above but this one, which passed (1.1·10⁻⁶ LU) with the fix. That second
+  run is not used; `AgateMeasure` now logs each holdout run in the local corpus
+  (`holdout-runs.tsv`) and refuses a second unless `--holdout-again` (Settled 47).
+- **Root kept** *(M2 review, Settled 37)*: Find root key on a zone no source answers (no header,
+  no name key, no confident analysis: a drum hit) keeps its root and says so in the operation's
+  note; it used to write the analysis default 60 over a root set by hand.
+
+### M2 results (time side)
+
+`AgateMeasure onsets autoloop zonepernote`, tune half while building, **holdout once** at the end
+(2026-12-18, 2 jobs, load average 6–7; no row depends on timing). The C++ reproduces the
+prototype exactly on the tune half before any holdout run: slicing F 0.925 (P 0.983, R 0.874, F at
+±25 ms 0.904, per-render min 0.840, p10 0.887, median 0.946; timing median −1.25 ms, quartiles −5.7 /
++8.9, p5 −15.9, p95 +25.0; the lag audit leaves out exactly the three late renders); auto-loop VSCO
+rank 0 85.2 %, a pass among the first three 94.3 %, step ≤ 1 98.9 %, jump ≤ 1 86.4 %, NCC median
+0.9975, crossfade median 1067 frames: every figure as the prototype's. NSynth (every fourth note,
+458): rank 0 passes on 64.0 % of the 436 with a candidate (prototype 64.1 % of 437), a pass among
+the first three 82.6 % (82.4 %); the pitch job's stable part differs a little from the prototype's
+(decimation, MPM), so the candidate counts differ by one.
+
+| Check | Holdout | Bound | Verdict |
+|---|---|---|---|
+| Slicing, F at ±50 ms, pooled | **0.938** (32 renders; TP 3934, FP 103, FN 421; P 0.975, R 0.903; F at ±25 ms 0.919; per-render min 0.836, p10 0.897, median 0.948; timing median −4.1 ms, quartiles −8.4 / +3.1, p5 −18.8, p95 +23.8) | ≥ 0.90 | pass |
+| Slicing, lag audit | **10 of 42 renders left out**: lags 25 to 70 ms (7_pop-groove7 renders 1, 22, 31, 33, 55, 58 at 25–70 ms; 9_soul-groove9 31 at 25; 100_pop 11, 55 at 35, 25; 10_soul-groove10 4 at −25) | listed | reported |
+| Auto-loop VSCO, rank 0 passes | **88.3 %** (68 of 77; step ≤ 1 98.7 %, jump ≤ 1 89.6 %; NCC median 0.9963; crossfade median 1432 frames) | ≥ 80 % | pass |
+| Auto-loop VSCO, a pass among the first 3 | **100 %** (77 of 77) | ≥ 90 % | pass |
+| Auto-loop NSynth `loop` role, all 1437 | rank 0 61.1 % (63.0 % of the 1394 with a candidate), first three 77.5 %; step ≤ 1 89.2 %, jump ≤ 1 64.8 % | reported | |
+| Zone per note, VSCO, slice F | **0.887** (TP 145, FP 22, FN 15) | ≥ 0.9 | **fail** |
+| Zone per note, VSCO, root of confident slices | **94.5 %** (137 of 145; confident 100 %) | ≥ 98 % | **fail** |
+| Zone per note, NSynth, slice F | **0.938** (TP 160, FP 21, FN 0) | ≥ 0.9 | pass |
+| Zone per note, NSynth, root's pitch class | **98.6 %** (142 of 144; confident 90.0 %) | ≥ 98 % | pass |
+
+The lag audit's ten renders: the tune half had three (pop-groove 7 and soul-groove 9 eval
+sessions); the holdout's are six renders of pop-groove 7's eval sessions (drummers 1, 5 and 8, at
+25–70 ms), one of soul-groove 9 and one of soul-groove 10 (25 ms each way) and two of `drummer7/session2/100`
+(25 and 35 ms): the eval-session grooves carry most of E-GMD's misalignment, and four of the ten sit
+just past the 20 ms rule. Holdout timing runs 4 ms earlier than tune (median −4.1 against −1.25).
+Zone per note on VSCO's holdout fails both rows; its rules were set on the tune half (0.950 and
+100 %), and the holdout was not re-run or re-tuned. The root misses are not diagnosed: a
+mis-split segment holding two notes, or the root job's own VSCO holdout misses on short
+segments, are the candidates (the next step is a dump of the holdout's segments).
+`listening/analysis-time/` holds the failing rank-0 loops and the committed excerpts' onsets.
+
 **Lag audit (onsets).** For each render, the lag in −100…+100 ms (5 ms steps) that maximises the
 matches at ±25 ms; a render whose best lag exceeds 20 ms is a label error, listed and left out. On
 the tune half this found exactly the three renders above.
@@ -704,6 +970,12 @@ Tolerances: root exact; cents ±0.5; loudness ±0.05 LU; centroid ±1 %; F ±0.0
 the same side of 1.
 The values were computed from the FLAC excerpts (decoded to 64-bit float).
 
+*(M2, time side)* `LoopSearchTests.cpp` pins rank 0 on the four VSCO excerpts to the prototype
+(given its stable part 2288…128656 and plain f0): s, e and X exact, NCC within 10⁻⁵, r within
+10⁻⁴; and the bassoon's eight ranks. The seam metrics live in `tests/support` and run in the
+`autoloop` gate, not in `AgateTests_analysis`. `OnsetTests.cpp` pins SuperFlux on the three E-GMD
+excerpts: μ = 2, 1200 frames, every detection on the prototype's frame, F within 0.02.
+
 ## Not verified
 
 - The pYIN paper (not read): whether its prior, its HMM and its voicing model match the constants
@@ -712,7 +984,14 @@ The values were computed from the FLAC excerpts (decoded to 64-bit float).
 - The meaning of `inst` `Detune` and `smpl` loop-end inclusivity against the chunk specifications.
 - Slice-start backtracking, crop, zone per note and normalise were not prototyped; their constants
   are design values for M2 to measure.
-- The holdout halves were counted, not analysed.
+- The holdout halves were counted, not analysed. *(M2)* The pitch side's rows ran on the holdout
+  once (*M2 results*); the time side reports its own.
+- *(M2)* The exclusion list has not been listened to; `listening/analysis/rootkey-holdout/`
+  holds the material and the question.
+- *(M2)* BS.1770 against an independent implementation: libebur128 agrees to 10⁻¹⁰ LU on 40
+  holdout files; the EBU's own 3341 files were not downloaded (their shapes were rebuilt).
+- *(M2)* AIFF `MARK`/`INST` go through JUCE's metadata keys, not tested against a real AIFF with a
+  loop (the WAV chunks are tested from bytes and from a JUCE-written file).
 
 ## Proposed changes to PLAN.md
 
@@ -736,3 +1015,8 @@ The values were computed from the FLAC excerpts (decoded to 64-bit float).
 6. *Formats*/*Browser*: the analysis cache is keyed by the formats fingerprint (head and tail, as
    `formats/NOTES.md` already proposes) plus an analysis version.
 7. *Analysis*, Normalise: Optimized keeps a velocity stack's balance (one gain per stack).
+8. *(M2)* *Analysis*, Root key gate: the exclusion list is chosen by a time-domain periodicity rule
+   until a listener decides per instrument (*Gates*, *Exclusion list*). On the holdout, the VSCO
+   row (organ, 16′ rank), the electronic exact-note floor and the outside-the-list row fail
+   (*M2 results*). M2's status should say so; the organ case needs a design answer (an organ
+   registration's root is the key, not its lowest rank), not a threshold.

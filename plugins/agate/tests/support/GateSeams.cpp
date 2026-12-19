@@ -336,8 +336,21 @@ namespace
             for (std::int64_t k = 0; k < passes; ++k)
                 bakedAudio.copyFrom (ch, (int) (l.e + k * length), *decoded, ch, (int) l.s, (int) length);
         }
+        // The same passes with the crossfade baked in (a pre-loop crossfade): what the own-crossfade rows play.
+        auto fadedAudio = bakedAudio;
+        for (int ch = 0; ch < decoded->getNumChannels(); ++ch)
+            for (std::int64_t k = -1; k < passes; ++k)
+                for (std::int64_t i = 0; i < l.x; ++i)
+                {
+                    const auto alpha = ((double) i + 0.5) / (double) l.x;
+                    const auto gain = [&] (double a) { return a / std::sqrt (1.0 - 2.0 * (1.0 - (double) l.corr) * a * (1.0 - a)); };
+                    const auto at = l.e + k * length - l.x + i;
+                    fadedAudio.setSample (ch, (int) at, (float) (gain (1.0 - alpha) * decoded->getSample (ch, (int) (l.e - l.x + i))
+                                                                 + gain (alpha) * decoded->getSample (ch, (int) (l.s - l.x + i))));
+                }
         MemoryFiles memory;
         const auto bakedPath = memory.add ("baked", bakedAudio, fileRate);
+        const auto fadedPath = memory.add ("faded", fadedAudio, fileRate);
         auto bakedSetup = setup;
         bakedSetup.readers = memory.source();
         EngineRig bakedRig (bakedSetup);
@@ -377,6 +390,23 @@ namespace
                                                     + analysis));
                     rows.push_back (kit::reported (gate, group, item + ": jump", res.worst.jump, "",
                                                    kit::format ("baked %.3f", own.worst.jump) + (res.jumpValid ? "" : "; fewer than 4 body frames")));
+                    continue;
+                }
+
+                if (c == LoopCase::own)
+                {
+                    // No rougher than the body, or than the same loop with its crossfade baked into the file at this ratio
+                    // (the loop's own seam, which the player cannot improve: player NOTES, Gate 5).
+                    const auto faded = measureLoop (bakedRig, fadedPath, l, tier, r, LoopCase::hard, &error, true);
+                    const auto stepBound = std::max (1.0, 1.01 * faded.worst.step), jumpBound = std::max (1.0, 1.01 * faded.worst.jump);
+                    rows.push_back (kit::gated (gate, group, item + ": step", res.worst.step, 1.0, -inf, stepBound, "",
+                                                kit::format ("faded passes %.4f; ", faded.worst.step) + analysis));
+                    if (res.jumpValid)
+                        rows.push_back (kit::gated (gate, group, item + ": jump", res.worst.jump, 1.0, -inf, jumpBound, "",
+                                                    kit::format ("faded passes %.4f", faded.worst.jump)));
+                    else
+                        rows.push_back (kit::reported (gate, group, item + ": jump", res.worst.jump, "",
+                                                       "fewer than 4 body frames between seams: the prototype divides by the seam itself"));
                     continue;
                 }
 

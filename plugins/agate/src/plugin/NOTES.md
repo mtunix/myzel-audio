@@ -102,8 +102,10 @@ to route the track's own audio into it. The processor overrides clap-juce-extens
 
 **What the engine gets (M1).** JUCE's buffer holds the enabled buses' channels in order: Main L/R,
 then each enabled aux's pair; input channels share the first channels, so Record's audio arrives in
-Main's two channels. The engine reads Record (M2) through `getBusBuffer (buffer, true, 0)` **before**
-it writes Main, and clears every output channel it does not write. Under CLAP every aux is always
+Main's two channels. The recorder reads Record (M2: `captureRecordInput`, through
+`getChannelIndexInProcessBlockBuffer (true, 0, ch)`) at the start of `processBlock`, **before** the
+engine writes Main; the engine clears every output channel it does not write
+(`../dsp/build/NOTES.md`, *Record*). Under CLAP every aux is always
 there; under VST3 a disabled aux has no channels.
 
 **A zone routed to a disabled aux plays through Main** (**design**): a kit whose host has not switched
@@ -112,7 +114,8 @@ sound without telling the user; the zone inspector marks the fallback instead (M
 
 **Record in the Standalone** (M2): with Record off the Standalone has no audio input; whether JUCE's
 Standalone then offers input devices, and whether it mutes the input by default, is not verified for
-9.0.5. M2 decides whether the Standalone enables Record at start; M0 leaves the bus off everywhere.
+9.0.5. M2 keeps the bus off there too (**provisional**, `../dsp/build/NOTES.md`, *Not done*): Quick's
+Record then fails with "the Record input is off" until the Standalone's settings switch it on.
 
 ## Parameters
 
@@ -384,7 +387,8 @@ enables an aux still hears every zone through Main.
 | Standalone | JUCE's `AudioProcessorPlayer` play head: time in samples, never playing, no tempo | never |
 
 (source, all rows.) For Flex's *Follow tempo* (M2): when the play head has no tempo (Standalone, an
-LV2 host that sends no `time:Position`), Flex plays at the instrument's own tempo, Speed 1×. For the
+LV2 host that sends no `time:Position`), a Flex zone plays at its own tempo (the tempo factor 1, so
+Speed and the matrix alone set its rate; `../dsp/flex/NOTES.md`, *As built in M2*). For the
 Render tier: read `isNonRealtime()` at note-on (*Parameters*). **Offline and streaming**
 (`../dsp/stream/NOTES.md`, *Underrun*): while non-real-time, a voice whose ring runs dry waits for
 its data instead of fading out, because the host is not waiting on the sound card; real-time
@@ -469,8 +473,8 @@ listed at the end of this section with the alternative each rejects.
   Draft, Standard, High, and Render whenever `isNonRealtime()`).
 - **Buses:** each enabled stereo output bus becomes one of the engine's `OutputBuses` through
   `getChannelIndexInProcessBlockBuffer`; a zone routed to a disabled bus plays through Main (the
-  engine's rule). Record's input channels are Main's in the shared buffer and are overwritten;
-  nothing reads Record until M2.
+  engine's rule). Record's input channels are Main's in the shared buffer; the recorder reads them
+  first (M2), then the engine overwrites them.
 - **Transport:** tempo, PPQ position, time signature and playing from the play head, when it has
   them, per block.
 - **Tail and latency:** latency 0 (no look-ahead anywhere in the engine). Tail: Amp Release plus the
@@ -498,7 +502,9 @@ listed at the end of this section with the alternative each rejects.
   (`loadInstrumentFile`: a preset, so its `globals` then set the parameters, one gesture each), and
   an edit (`setInstrumentData`: the whole `Instrument`; the session's document follows it). Saving
   (`saveInstrumentFile`) writes the parameters into `globals`, rebases the sample paths on the new
-  file and makes that file the document's path.
+  file and makes that file the document's path. *(M2 review, Settled 34, 35)* It refuses while a
+  load is pending, and otherwise writes the pending edit (`InstrumentHost::pendingEdit()`): a sample
+  the worker has not located yet is located by its absolute path, so its relative path is written.
 - **Threads:** a worker thread ("Agate instrument") reads documents and locates samples (formats'
   search, then each found file's header for frames, rate and channels); a 25 ms message-thread
   timer applies finished jobs, delivers the store's finished loads, rebuilds and publishes the
@@ -549,6 +555,28 @@ singleton (rejected: a static store, *Threads*); snapshots built on the message 
 on the worker, which would need the engine's build to be thread-safe against `prepare`); an edit
 reusing the located samples' headers (rejected: re-reading every header per edit); the tail
 formula above (rejected: the longest one-shot, which is unbounded for long files).
+
+## Built in M2: the builder and the record path
+
+- **`InstrumentBuilder`** (`getBuilder()`, made on first use, destroyed before the instrument host):
+  drops, Quick's modes and slicing, Record and Drag MIDI as operations on the instrument, each one
+  undo step on its `juce::UndoManager`; the analysis through one process-wide service
+  (`../dsp/build/NOTES.md`, *In the plugin*).
+- **Record path:** `prepareToPlay` gives the recorder the rate (a take in progress at another rate
+  ends); `processBlock` hands it the Record input before the engine runs; `isRecordInputOn()` says
+  whether the host feeds the bus (`../dsp/build/NOTES.md`, *Record*). Tested in `AgateTests
+  "[build][processor]"`.
+- **Host tempo:** `getHostTempo()`, the last block's, for Slice's tempo, Drag MIDI and Render Flex.
+- *(Integration, 2026-12-18)* **Every call the editor makes**, with its threads, cancel and undo:
+  `OPERATIONS.md` beside this file. The builder also runs the zone jobs (Find root key, Auto-loop,
+  Crop, Normalise), Crop to new file, Render Flex and Live Flex, and `deliverPending()` where no
+  message loop runs.
+- *(Integration)* **The latest data.** `getInstrumentData()` returns `InstrumentHost::latestInstrument()`:
+  the newest posted edit while its new samples are still being located, else the applied instrument.
+  Before, it returned the applied one, so an operation committed right after a drop built on the
+  instrument without the drop and would have undone it (found by the M2 demo).
+- *(Integration)* **Flex in the plugin:** `makeEngineParts()` builds the Flex factory, so Bungee is in
+  every format's binary (its MPL-2.0 text and NOTICE paragraph since M1).
 
 ## Gates (the hosting share)
 

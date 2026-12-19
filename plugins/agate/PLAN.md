@@ -19,15 +19,22 @@ Quick Sampler (the user's reference, 2026-12-02), Ableton's Sampler and Simpler,
 The DSP, names, look, presets and content are our own. Product names never appear in the product,
 presets or marketing; they appear here and in the NOTES as references.
 
-**Status (2026-12-03):** **M0 done, M1 done in part** (*Milestones*, the M0 and M1 status lines;
-Gates 5 and 12 open). The engine plays through the processor on the generic editor (MIDI, MPE and
-CLAP note expressions in, nine stereo outputs, 22 parameters frozen), with streaming, the player's
-four tiers, the voice DSP, the matrix, `.agate` save and load, and `AgateMeasure`. The user settled
-the shape, the name, Flex in v1 and a file browser (*Settled* 1–5); the manager and the milestone
-agents settled the rest (*Settled* 6–32). What is left in *Decisions* without a Settled number is a
-recommendation **to confirm**. The build is paused after M1 at the user's request; `HANDOFF.md`
-(local, beside this file) says where to resume: M2. Three research passes fed the first draft (*References*): Logic's Sampler in
-detail, the Linux and open-source landscape with the formats, and sampler engine engineering.
+**Status (2026-12-18):** **M0, M1 and M2 done** (*Milestones*; the full entries in `HISTORY.md`).
+The engine plays through the processor on the generic editor (MIDI, MPE and CLAP note expressions
+in, nine stereo outputs, 22 parameters frozen), with streaming, the player's four tiers and the
+seam buffer, the voice DSP, the matrix, Flex on Bungee with Render Flex, the analysis jobs, Quick's
+four modes, drops, Record and Drag MIDI as undoable operations, `.agate` save and load, and
+`AgateMeasure`. Open gates: Gate 5's four modulated seam rows (#4); Gate 8's four held rows
+(Rhythmic starts at +7 and +12 st, two `egmd-117` onset rows); Gate 9's holdout failures (VSCO
+organ roots, NSynth electronic exact note, the exclusion list, Normalise on NSynth, zone per note on
+VSCO); Gate 12 (#5), whose cycle figures are all void under the load rule. Nobody has listened to a
+render yet: the folders under `.cache/agate/listening/` list what to audition. The user settled the
+shape, the name, Flex in v1 and a file browser (*Settled* 1–5); the manager and the milestone
+agents settled the rest (*Settled* 6–48, `DECISIONS.md`). What is left in *Decisions* without a
+Settled number is a recommendation **to confirm**. Next: M3 (formats, state, the browser's back
+end); `HANDOFF.md` (local, beside this file) says where to resume. Three research passes fed the
+first draft (*References*): Logic's Sampler in detail, the Linux and open-source landscape with the
+formats, and sampler engine engineering.
 
 ## Why this sampler, on Linux, now
 
@@ -137,6 +144,14 @@ nothing converted, and a one-group instrument opens in Quick.
 
 **Full instrument:** any number of groups and zones, the key map, the zone list, every rule and the
 whole mod matrix. Drop a folder or a multisample format.
+
+**Built in M2** (`src/dsp/build/NOTES.md`, `src/plugin/OPERATIONS.md`), without an editor yet: the
+four modes as data on one group (Classic and One Shot share the zone; Slice and the plain zone stash
+each other in the Quick settings, saved with the document); slicing by transients, beats, equal
+divisions or by hand, re-slicing that keeps each slice's edits; Record from the audio input, now or
+on a threshold, into Classic; Drag MIDI's pattern; *More* is the identity on the data. Every action
+is an asynchronous operation with one undo step or none, and a document that loads wins over any
+operation begun before it (Settled 34).
 
 ## Engine
 
@@ -281,8 +296,18 @@ decoupled), or with **Follow tempo** plays at the host tempo; **Speed** multipli
   drum onsets within 5 ms at 0.75–1.5× (≥ 91.7 % of strong onsets on the committed E-GMD excerpts,
   worst 5.8 ms) and starts within 1 ms of a plain voice; transparency at Speed 1 (TLSD) 0.61 dB
   Rhythmic, 0.09 dB Tonal. No render has been auditioned yet.
+- **Built in M2** (`src/dsp/flex/NOTES.md`, *As built in M2*): the Flex voice in the engine with
+  the FIFO's 2× plane, a pool per config (the cap and 4 slots: 11.0 MB Rhythmic, 31.4 MB Tonal at
+  48 kHz stereo), Speed and Follow tempo through the matrix (no host tempo: the zone's own tempo,
+  Settled 44), the Flex cap, and the polyphony cap taking a Flex voice first only within a rank
+  (Settled 41). Gate 8 through the engine: transparency and synthetic onsets pass; held and shown
+  failing: Rhythmic starts at +7 and +12 st (1.42 and 1.18 ms against 1 ms) and `egmd-117` at 1.25×
+  (one strong onset 26.6 ms off) and 1.5× (one missed). Cost, void (load average 3.7): 0.90 %
+  Rhythmic, 1.08–1.11 % Tonal at r = 1.
 - **Offline option:** *Render Flex* writes the stretched audio as a new file next to the instrument
-  for zones that never change tempo, and the zone plays it as plain audio.
+  for zones that never change tempo, and the zone plays it as plain audio. As built, the file is the
+  stretched zone and the stretcher's tail; the zone records the first part's length
+  (`renderedLength`) and its loop and fades scale by it (Settled 40).
 - **Off is untouched:** a zone with Flex off never passes through the stretcher (the identity gate
   holds).
 
@@ -330,6 +355,20 @@ the tune half (`src/dsp/analysis/NOTES.md`): VSCO root 94 of 94 confident, NSynt
 electronic, synthetic), slicing F 0.925, auto-loop rank 0 passing on 85.2 % of VSCO's sustained
 notes (94.3 % among the first three). The analysis cache is keyed by the formats fingerprint plus
 an analysis version.
+
+**Built and measured in M2** (`src/dsp/analysis/NOTES.md`, *M2 results*): every job above in C++
+on a job service with a cache, run on drops and on existing zones. The holdout half, measured once
+(2026-12-18; `AgateMeasure` now logs each holdout run and refuses a second, Settled 47): **pass**
+slicing F 0.938, auto-loop VSCO rank 0 88.3 % and a pass among the first three 100 %, layer order
+41 of 41 pairs, crop 0.289 / 0.353 of the body, NSynth pitch class 99.1 / 99.7 / 99.6 %, zone per
+note on NSynth (F 0.938, pitch class 98.6 %); **fail** VSCO root 94.1 % of confident (all six
+OrganLoud notes an octave under their SFZ root: a design question, an organ's root is the key the
+organist expects), NSynth electronic exact note 85.6 % against 88 % (organ_electronic_007 −12 on 78
+notes), exact note outside the exclusion list 93.2 % against 98 % (the list is chosen by a
+periodicity rule until someone listens), Normalise on NSynth 1.22 LU against 0.1 (one gain step on
+a decaying note; fixed after the run, the figure stands), zone per note on VSCO (F 0.887, root
+94.5 %). File names: a number next to a tempo, take or copy word is never a root, and a lone number
+needs a numbered set or a confident analysis (Settled 37).
 
 ## Formats
 
@@ -516,6 +555,11 @@ At 48 kHz, one core, gated in cycles on the reference machine (i9-12900K) and re
   64 with ENV 2 and 3 routed to the cutoffs), and the engine spends about 24 cycles per voice
   besides. The budget stays: the next steps are the
   engine's per-voice overhead and the voice's tick (`src/dsp/engine/voice/NOTES.md`, *Cost*).
+  **M2** (#5, sound-identical, the voice battery bit-exact after each step; `src/dsp/engine/NOTES.md`,
+  *Measured in M2*): 106.8 → 97.9 at r 0.5, 111.2 → 99.0 at r 1.02, 196.9 → 185.2 at r 2, 281.7 →
+  268.2 at r 4, 64 voices 6.94 → 6.30 %, the engine with no voice 41.3 → 25.6. Every M2 figure was
+  taken at a load average of 3.5–6.7 and is void, so the budget is neither met nor failed yet: r
+  1.02 reads about 1 % over.
 - **The load rule:** every cycle figure is taken with the measuring thread pinned to a P-core of the
   reference and the 1-minute load average at or below 2; above, the run is void (Settled 23).
 - **A Flex voice:** ≤ 1 % at r = 1 and Speed 0.5–1, ≤ 1.2 % at Speed 2, scaling with r (≤ 4 % at
@@ -524,7 +568,10 @@ At 48 kHz, one core, gated in cycles on the reference machine (i9-12900K) and re
 - **Streaming:** zero underruns at a 32 k-frame head with 64 voices from an SSD; the loader's CPU
   and the worst time to empty reported. **Measured in M1:** 0 underruns, the loader 28–35 % of a
   core, worst time to empty 0.247 s (60 s, the page cache dropped); the verify run read 62–68 % with
-  a warm page cache, cause not investigated.
+  a warm page cache. **M2** (#7): the figure is CPU seconds and depends on the core type (28.5 % on
+  P-cores, 47.1 % on E-cores, the same instructions); the loader's half-band then went from 30 to
+  12 % of a core (`src/dsp/stream/NOTES.md`, *The loader's CPU figure*); 0 underruns at 64, 128
+  and 256 voices.
 - **The editor** ≤ 5 % (Halite's budget). No host thread pool reaches the plugin (the CLAP wrapper
   has no `thread-pool`): the budget stays one core.
 
@@ -552,8 +599,11 @@ has a *Gates* table); this list is the summary.
 5. **Loop seams:** periodic material at r = 0.5…7.9: forward X = 0 bit-exact, crossfaded ≤ −130 dB,
    alternate ≤ −115 dB; real loops (the committed VSCO sustained excerpts through the engine, with
    and without crossfade, under modulation of pitch, loop position and loop length) pass the
-   analysis seam metrics (step and jump ≤ 1); with X = 0 the step stays within 1.5× the same loop
-   baked into a file and played at the same ratio and tier (Settled 24).
+   analysis seam metrics (step and jump ≤ 1, with the loop's own crossfade ≤ max (1, 1.01× the same
+   loop baked), Settled 46); with X = 0 the step stays within 1.5× the same loop baked into a file
+   and played at the same ratio and tier (Settled 24). M2: the seam buffer plays every X = 0 row at
+   1.000× the baked step; 291 of 295 rows pass, the four modulated own-crossfade rows of #4 fail
+   (1.031–1.035).
 6. **Streaming:** a fault-injecting reader: 64 voices for 60 s with 0 underruns at nominal settings;
    a 3 s stall gives each affected voice one clean fade (crest ≤ −60 dB) and one count, the others
    none; a failing file fades and the instrument plays on; a chord of streaming voices at the cap
@@ -568,9 +618,12 @@ has a *Gates* table); this list is the summary.
    ≤ 0.2 dB); (b) onsets of synthetic material within 5 ms at 0.75–1.5×; (c) strong onsets of the
    committed E-GMD excerpts at 0.75–1.5×, **Rhythmic** ≥ 90 % within 5 ms and none beyond 10 ms,
    Tonal reported; (d) a Flex voice starts within 1 ms of a plain voice (Tonal +12 st within 2 ms);
-   (e) cost within budget, in cycles on the reference machine.
+   (e) cost within budget, in cycles on the reference machine. M2: a strong onset the stretcher
+   missed counts as beyond 10 ms (Settled 43); four rows fail and are held by name in ctest (8c
+   `egmd-117` at 1.25× and 1.5×, 8d Rhythmic at +7 and +12 st); 8e void.
 9. **Analysis:** root key, layer order, slicing and loop gates (*Analysis*) on the holdout half of
-   the labelled material.
+   the labelled material, measured once. M2: slicing, auto-loop, layers and crop pass; the root-key
+   rows named under *Analysis*, Normalise on NSynth and zone per note on VSCO fail.
 10. **Formats:** import → export → import round trips; `.agate` save → load → save byte-identical
     (1,000 generated documents); the importers against committed ConvertWithMoss expectations and
     FluidSynth renders; load reports complete; parsers fuzzed (truncated, bit-flipped and size-lied
@@ -581,7 +634,7 @@ has a *Gates* table); this list is the summary.
 12. **Perf:** cost per voice per tier at ratios 0.5, 1.02 (the 2× path), 2, 4 in cycles on the
     reference machine, through the engine, the copy path at r = 1 reported (*Performance budget*,
     its load rule); 64 voices at once; 64 streaming voices from disk with the loader's CPU and the
-    worst time to empty.
+    worst time to empty. M2: every figure void (load average above 2); open (#5).
 13. **Browser** (`src/formats/NOTES.md`, *Browser back end*): a folder of 10,000 files lists with no
     gap over 20 ms between the editor's frames and no audio-thread allocation; a preview starts
     within 50 ms of the click from an SSD (first non-zero output sample, page cache dropped); the
@@ -602,61 +655,11 @@ has a *Gates* table); this list is the summary.
 Each milestone ends with its gates measured and a status line here. As with Halite and Basalt, the
 build runs milestone by milestone by workflow (implement → independent reviews → fix → gate).
 
-- **M0 done 2026-12-02:** `plugins/agate` on the generic editor in every format, `INSTRUMENT` added to
-  `cmake/MyzelPlugin.cmake` (Settled 7), root CMake and CI matrices; MIDI in, a `Record` input
-  (off), `Main` and Out 2 … Out 9; the 22 frozen parameters; the session state with an empty
-  `Instrument` child. `AgateTests`: 24 test cases, 868 assertions, pass (identity silence over every
-  layout, rate and block size; state round trips; no allocation in `processBlock`); pluginval
-  strictness 10 passes on VST3 and LV2; the CLAP descriptor, extensions and ports read by a probe
-  host. NOTES for the player, streaming, the engine, Flex, analysis, formats and hosting, checked by
-  independent reviews whose findings were fixed in the NOTES or argued there (the instrument data
-  reconciled across engine and formats; Settled 6–22). Headline figures: the tiers' worst spur
-  −131.8 dB up to rx and High −127.3 dB above (48 kHz host), the player prototype bit-exact at
-  r = 1; Bungee Rhythmic ≥ 91.7 % of strong drum onsets within 5 ms at 0.75–1.5×, a Flex voice
-  0.85–0.93 % of a core; root key 94 / 94 confident on VSCO, slicing F 0.925, auto-loop rank 0
-  85.2 % on sustained notes (tune halves). The corpus: 18 committed excerpts from NSynth, E-GMD and
-  VSCO 2 CE with the full tier's fetcher. Every DSP figure is a Python or C++ prototype's, not
-  Agate's engine. Not done: the name check (*Open* 1), listening to any render,
-  RealtimeSanitizer (no Clang ≥ 20 here), a ConvertWithMoss run, clap-validator, Windows and macOS
-  CI (nothing pushed).
-- **M1 done in part 2026-12-03 (Gates 5 and 12 open):** the engine built in seven areas with their
-  own test targets (`interfaces`, `player`, `stream`, `voice`, `engine`, `formats`, `flex`) joined
-  through `Engine (EngineParts)`: zones and groups with every rule, round robin, crossfades,
-  release triggers, voices and stealing, choke, mono, legato and glide, pedals; the player's four
-  tiers with the rx crossfade and hysteresis; streaming from a shared ring pool with a polling
-  loader; two filters, drive, three envelopes, four LFOs, the 24-slot matrix, macros; MIDI, MPE
-  and CLAP note expressions, note IDs, chokes, `NOTE_END` and per-note macros; nine output buses;
-  `.agate` save and load, the session's `Instrument` child, offline renders that settle the
-  instrument first; Bungee and PFFFT as static targets with a smoke test (linked into the plugin in
-  M2), the NOTICE paragraph and the MPL-2.0 text; `AgateMeasure` (`tools/measure`: `identity`,
-  `aliasing`, `passband`, `clicks`, `seams`, `stream`, `determinism`, `golden`, `perf`, `selftest`,
-  `all`), its quick grids in the default tests. Two independent review rounds; their findings were
-  fixed with a test each (a CLAP note-off with wildcards ended nothing; a legato line fell silent at
-  a key switch; a chord replaced in one block left voices without a ring; an offline bounce right
-  after a load was silent; held-key counts drifted after a choke; round-robin counters survived a
-  chain's length change; key switches never got `NOTE_END`). Tests: 325 of 325 pass
-  (`ctest`); pluginval strictness 10 passes on VST3 and LV2. Full grids: **Gate 1 passes** (1 242
-  rows bit-exact, engine and processor); **Gate 2 passes** (r ≤ rx −131.7 dB every tier but Draft
-  −23.0; above rx Standard −54.0 / −45.6 / −75.3 dB at 44.1 / 48 / 96 kHz, High ≤ −127.3, Render
-  ≤ −135.8); **Gate 3 passes** (worst over the player's and the engine's suites: Draft −2.38 dB,
-  Standard −0.023…+0.027, High and Render within 1e-5 dB); **Gate 4 passes** (126 rows, worst
-  −66.9 dB, the 2 ms start ramp); **Gate 5 fails in part** (periodic material bit-exact and within
-  bounds; real loops with X = 0 at r = 0.5 step 2.5–3.8× their baked loop on three of four, the
-  case for the per-voice seam buffer, not built; the viola ensemble's own-crossfade jump 1.050 at
-  r = 2.71; under pitch, position and length modulation 4 of 92 rows at 1.031–1.035, on the full grid only: #4);
-  **Gate 6 passes** (64 voices × 60 s paced, 0 underruns; a 3 s stall one count per voice and a
-  −65.4 dB fade; a failing file fades, the rest plays on; a chord of 64 replaced at one sample, 0
-  underruns, 32 forced cuts); **Gate 7 passes** (164 rows identical across block sizes on all 18
-  channels; the four tier goldens recorded once and matched); **Gate 12 fails** (the Standard
-  budget voice 111–113 cycles per sample at r 0.5 and 1.02 against 97.9, 199 at r = 2 against
-  195.8, 285 at r = 4 within 342.6; 64 voices 6.9 % of a core against 6.4 %; confirmed at load 1.56 in the verify run (109.1 /
-  110.7 / 198.1 / 283.4 cycles, 6.96 %); 64 voices from disk 0 underruns, loader 28–35 %
-  of a core, worst time to empty 0.247 s). Figures: `src/dsp/engine/NOTES.md`, *Measured in M1b*;
-  `src/dsp/player/NOTES.md`, *Gates*; `src/dsp/stream/NOTES.md`, *Gate 6 through the engine*;
-  `src/dsp/engine/voice/NOTES.md`, *Cost*. Open: Gate 12 (the engine's per-voice overhead of about
-  24 cycles and the voice's tick), the seam buffer for Gate 5, cycle figures under load 2,
-  RealtimeSanitizer (no Clang ≥ 20 here), Flex Speed clicks (M2), listening to a render, Windows and
-  macOS CI (nothing pushed).
+Each step's full entry is in `HISTORY.md`.
+
+- **M2 done 2026-12-18 (Gates 5, 9 and 12 open in part; Gate 8 with four rows held).**
+- **M1 done in part 2026-12-03 (Gates 5 and 12 open).**
+- **M0 done 2026-12-02.**
 
 ## Plugin metadata (built in M0)
 

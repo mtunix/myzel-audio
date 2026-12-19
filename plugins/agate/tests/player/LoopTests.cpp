@@ -260,7 +260,8 @@ TEST_CASE ("Loops: a reversed zone loops as the forward zone of the reversed fil
         LoopMode mode;
         std::int64_t crossfade;
     };
-    for (const auto c : { Case { LoopMode::forward, 0 }, Case { LoopMode::forward, 700 }, Case { LoopMode::reverse, 700 }, Case { LoopMode::alternate, 0 } })
+    for (const auto c : { Case { LoopMode::forward, 0 }, Case { LoopMode::forward, 700 }, Case { LoopMode::reverse, 0 }, Case { LoopMode::reverse, 700 },
+                          Case { LoopMode::alternate, 0 } })
         for (const double r : { 1.0, 0.73, 2.3 })
         {
             player::PlayRegion a;
@@ -292,6 +293,104 @@ TEST_CASE ("Loops: a reversed zone loops as the forward zone of the reversed fil
                 CHECK (maxDifference (ya, yb) < 1.0e-6);
             CHECK (va.player.looping());
         }
+}
+
+TEST_CASE ("Loops: a seam without a crossfade plays as the loop baked into the file", "[loops][seambuffer]")
+{
+    // The seam buffer (NOTES.md, Loops): the looped voice reads the frames before the seam joined to those
+    // it lands on, plane O remade across the join as the loader makes it, so it renders what a file holding
+    // the loop's passes end to end renders, to the bit, at every ratio and tier.
+    constexpr std::int64_t ls = 20000, le = 23111, passes = 40;
+    const auto left = plainSignal (60000), right = plainSignal (60000, 0.3);
+    std::vector<std::vector<float>> baked (2);
+    for (size_t c = 0; c < 2; ++c)
+    {
+        const auto& x = c == 0 ? left : right;
+        baked[c].assign (x.begin(), x.begin() + le);
+        for (int k = 0; k < passes; ++k)
+            baked[c].insert (baked[c].end(), x.begin() + ls, x.begin() + le);
+    }
+    TestSample file ({ left, right }, 48000.0), bakedFile (baked, 48000.0);
+
+    for (const auto tier : allTiers)
+        for (const double r : { 0.5, 0.73, 0.97, 1.0, 1.5, 2.71, 4.3, 7.9 })
+        {
+            auto looped = wholeRegion (file);
+            looped.start = 15000;
+            looped.loop.mode = LoopMode::forward;
+            looped.loop.start = ls;
+            looped.loop.end = le;
+            auto plain = wholeRegion (bakedFile);
+            plain.start = 15000;
+
+            Voice a (kernelsFor (48000.0), file, looped, tier, r, 0, player::toPos (0.37));
+            Voice b (kernelsFor (48000.0), bakedFile, plain, tier, r, 0, player::toPos (0.37));
+            Drive d;
+            d.ratioAtTick = [r] (std::int64_t) { return r; };
+            const auto total = (std::int64_t) ((double) (le - 15000 + 12 * (le - ls)) / r);
+            const auto ya = run (a.player, total, d);
+            const auto yb = run (b.player, total, d);
+            INFO (tierName (tier) << ", r " << r);
+            CHECK (a.player.looping());
+            CHECK (juce::exactlyEqual (maxDifference (ya[0], yb[0]), 0.0));
+            CHECK (juce::exactlyEqual (maxDifference (ya[1], yb[1]), 0.0));
+        }
+}
+
+TEST_CASE ("Loops: a loop moved at every pass under a vibrato plays as its passes baked end to end", "[loops][seambuffer]")
+{
+    // Each pass's seam joins the loop it leaves to the one it lands on: the passes the voice took, written
+    // one after another into a file and played without a loop at the same ratios, render the same samples.
+    const auto x = plainSignal (80000);
+    TestSample file ({ x }, 48000.0);
+    auto region = wholeRegion (file);
+    region.loop.mode = LoopMode::forward;
+    region.loop.start = 20000;
+    region.loop.end = 26000;
+
+    const auto ratio = [] (std::int64_t tick) { return 0.6 * std::exp2 (std::sin (0.01 * (double) tick) / 12.0); };
+    constexpr std::int64_t total = 120000;
+
+    Voice v (kernelsFor (48000.0), file, region, Tier::standard, ratio (0));
+    std::vector<std::pair<std::int64_t, std::int64_t>> seams;      // (at, land) per pass, file frames
+    Pos last = v.player.position();
+    std::int64_t lastEnd = v.player.loopInForce().end;
+    Drive d;
+    d.block = 1;
+    d.ratioAtTick = ratio;
+    d.atSample = [&] (player::ZonePlayer& p, std::int64_t n)
+    {
+        if (p.position() < last)
+            seams.emplace_back (lastEnd, p.loopInForce().start);
+        last = p.position();
+        lastEnd = p.loopInForce().end;
+        if (n % 4096 == 0)
+        {
+            player::LoopSpec moved;
+            moved.mode = LoopMode::forward;
+            moved.start = 20000 + 37 * (n / 4096 % 9);
+            moved.end = 26000 - 53 * (n / 4096 % 7);
+            p.setLoop (moved);
+        }
+    };
+    const auto y = run (v.player, total, d)[0];
+    REQUIRE (seams.size() >= 8);
+
+    std::vector<float> baked (x.begin(), x.begin() + seams[0].first);
+    for (size_t k = 0; k < seams.size(); ++k)
+    {
+        const auto to = k + 1 < seams.size() ? seams[k + 1].first : (std::int64_t) x.size();
+        baked.insert (baked.end(), x.begin() + seams[k].second, x.begin() + to);
+    }
+    TestSample bakedFile ({ baked }, 48000.0);
+    Voice b (kernelsFor (48000.0), bakedFile, wholeRegion (bakedFile), Tier::standard, ratio (0));
+    Drive plain;
+    plain.ratioAtTick = ratio;
+    const auto yb = run (b.player, total, plain)[0];
+
+    // The last pass's seam lies past the render, so the baked file ends with the file after it.
+    INFO (seams.size() << " passes");
+    CHECK (juce::exactlyEqual (maxDifference (y, yb), 0.0));
 }
 
 //==============================================================================

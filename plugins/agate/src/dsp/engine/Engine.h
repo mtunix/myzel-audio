@@ -5,6 +5,7 @@
 #include "dsp/engine/Instrument.h"
 #include "dsp/engine/Telemetry.h"
 #include "dsp/engine/voice/Voice.h"
+#include "dsp/flex/Flex.h"
 #include "dsp/player/Player.h"
 #include "dsp/stream/Stream.h"
 
@@ -25,6 +26,7 @@ struct EngineParts
     std::unique_ptr<player::PlayerFactory> players;
     std::unique_ptr<voice::VoiceFactory> voices;
     std::unique_ptr<stream::StreamPort> stream;
+    std::unique_ptr<flex::Factory> flex;            // null: Flex zones play as plain ones
 };
 
 /** The real areas wired together; defined at integration in src/dsp/EngineParts.cpp (INTERFACES.md). */
@@ -57,7 +59,8 @@ struct VoiceEvent
         modeChange,
         underrun,
         forcedCut,          // a fading voice cut because the whole pool was busy
-        sampleEnd
+        sampleEnd,
+        flexLimit           // the Flex cap (../flex/NOTES.md, Budget and cap)
     };
 
     Kind kind = Kind::start;

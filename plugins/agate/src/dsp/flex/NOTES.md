@@ -10,7 +10,7 @@ on it, its budget and cap, Gate 8's method, and how the library enters the build
 player is `../player/NOTES.md`; voices, ticks and event timing are `../engine/NOTES.md`; the rings a
 voice reads from are `../stream/NOTES.md`. Product names appear only here and in `PLAN.md`.
 
-Status: M0 study (2026-12-02); in M1 (2026-12-03) only the Bungee library is built, with a smoke test (*Build*, *As built in M1*), and Flex itself is M2. **Bungee** is the recommended library
+Status: M0 study (2026-12-02); in M1 (2026-12-03) only the Bungee library is built, with a smoke test (*Build*, *As built in M1*); in M2 (2026-12-18) the Flex voice, the pool, Render Flex and Gate 8 are built (*As built in M2*; the figures in `MEASURED.md`). **Bungee** is the recommended library
 (*The choice*), with two grain sizes offered as the Flex type (*Flex types*). Each statement is
 marked:
 
@@ -534,12 +534,14 @@ the M0 integration; `../engine/NOTES.md`, *Zone*).
   block, or the instrument's tempo where the host gives none (`../../plugin/NOTES.md`). The
   position is integrated grain by grain (double), not locked to the host's beat position: a note
   starts at `start` whatever the bar position, as any sampler note.
-- **Reverse zone or reverse loop pass:** σ negative on the unrolled timeline; Bungee handles it
+- **Reverse zone or reverse loop pass** (as built in M2 the timeline reads them backwards and σ stays
+  positive: *As built in M2*): σ negative on the unrolled timeline; Bungee handles it
   (measured, *Features*).
 - **Keep speed** (Follow tempo off): s = Speed.
 
 ### Render Flex
 
+(As built in M2 the render is the zone's `[start, end)` straight, and the player loops the rendered file: *As built in M2*.)
 Render Flex runs the same stretcher offline, time only (p = 1), at the zone's fixed s, from
 `start` to `end` (loops unrolled to the zone's `end`, then the loop region rendered once so the new
 file loops), and writes the FIFO's output as the new sample at the file's rate. Live and rendered
@@ -553,12 +555,123 @@ which is why `PLAN.md` limits it to zones that never change tempo.
   instrument data on the background thread (`../engine/NOTES.md`, the data swap), never on the
   audio thread; an instrument without Flex allocates none. Per stereo slot (measured plus scratch
   and FIFO, inference for the sum): Rhythmic ≈ 0.78 MB, Tonal ≈ 1.55 MB; 16 slots ≈ 12.5 MB and
-  25 MB.
+  25 MB. *(M2, measured, `MEASURED.md`)* A pool holds the cap and 4 slots per config: 11.0 MB
+  Rhythmic and 31.4 MB Tonal at 48 kHz stereo (Settled 45).
 - **Audio thread:** no allocation in a note-on, a grain or a Speed change (measured: 0 calls).
   Bungee built with `BUNGEE_SELF_TEST=0` leaves the floating-point environment alone (source,
   `Assert.cpp`), so the processor's denormal handling stays as set.
 - **Off is untouched:** a zone with Flex off never takes a Flex slot or touches the stretcher
   (Gate 1 holds by construction).
+
+## As built in M2
+
+**Agate's design** as built (2026-12-18), with the decisions the build took (each also listed as
+provisional in the M2 report, with the alternative it rejected). The figures are `MEASURED.md`.
+
+**Files.** `Flex.h` (the contract: `Config`, `Voice`, `Pool`, `Factory`, `../engine/INTERFACES.md`),
+`Timeline.h/.cpp` (the unrolled zone), `FlexVoice.h/.cpp` (one slot), `Pool.cpp` (the pool and
+`makeFactory()`), `RenderFlex.h/.cpp`. The voice's side is `../stream/VoiceSource.h`; the cap and
+stealing are the engine's (`../engine/NOTES.md`, *Voices*). Bungee links into `AgateDsp`.
+
+**The FIFO is a stream.** A slot's output is a private `StreamRing` (both planes, the 1 024-frame
+mirrored guard) behind a stub `SampleData` (no regions, not whole-file, 2³¹ − 2P frames): the voice's
+player reads it as it reads a streamed file, unchanged, with a region from 0 and no loop or fades
+(the stretcher has the zone's), and its `keep` moves the FIFO's trailing edge. FIFO frame 0 is the
+zone's start; frames before it are zeros. Plane O is `halfBand::computeOdd` over staged plane E,
+48 frames behind it, so the FIFO's leading edge is plane O's. Size: the next power of two above
+2P + 3 hops + 1.25 · 4 · (16 + 1 152) + 256 + the stagger, sized for a 192 kHz host at the player's
+ratio cap of 4, so a pool does not depend on the host rate. Rejected: a Flex-only player path reading a plain array.
+That would mean a second interpolator per tier, against the tiers' Gate 2 and 3 figures.
+
+**Refill.** At the note-on and after each `beginTick` of the player, grains until both planes
+cover the player's read point + P + ⌈1.25 · ρ · (16 + fade)⌉ + 2 + the stagger lead, with ρ the larger of this tick's and the last tick's ratio
+(the player keeps P frames either side of its position). At most 64 grains a call; a grain also
+needs room in the ring. Bungee centres the chunk on the rounded position ± 4 hops (`Grain.cpp`), so the
+chunk is read before `specifyGrain`. A grain whose frames are not in the view yet is not computed, and the stretcher is left
+as it was (`Supply::needData`, the frames in `wanted()`). The stagger lead is as designed.
+
+**Pitch split.** The player's ratio is ρ = p · fileRate / hostRate up to 4; above it Bungee takes
+q = min (ρ / 4, 4) as its `pitch` (resample mode `autoOut`) and the player reads at ρ / q. The input
+then advances σ = s · fileRate / (ρ_player · hostRate) per FIFO frame, whatever q is.
+
+**The timeline.** Positions u ≥ 0 count frames in playing order and σ is always positive. A reverse
+zone and the backward passes of a reverse or alternate loop are read backwards by the timeline,
+in a mirrored q-space as the player mirrors them. Bungee then only ever runs forward. That is a deviation from
+*Speed, Follow tempo, reverse*: the crossfades and fades then apply per frame exactly as the
+player's formulas say. Rejected: negative σ, which would need Bungee's
+reverse reading to meet the crossfade at the loop's ends. The passes are the player's:
+- forward: the run-up to `le`, then `[ls, le)`, the last x frames blending toward `ls − x`;
+- reverse: the run-up to `le`, then backward passes from `le − 2`, then from `le − 1`, the last x frames blending toward `+L`;
+- alternate: down and up, each turning frame once, no crossfade.
+
+The laws are equal gain, equal power, and correlated (Fink's g(t) = t / √(1 − 2(1 − r) t (1 − t))), computed
+exactly. Fades are the player's raised cosine at the zone's ends, in q.
+
+**Release and loop changes.** Pieces of the timeline are kept (256 at most), each with the
+generator state it was made from. A release with play to end, or a new loop (the matrix's loop
+position and length), remakes the first kept piece whose landing no grain has read yet, from its
+own state with the change. The frames before its landing are the same, so what grains read stays as
+it was. A loop mode change takes effect at the end of the current pass, without a blend (it can
+click; it is an edit, not a performance control). A loop shorter than about a chunk / 256 frames is
+made again on each read rather than kept (the same frames, deterministically).
+
+**End.** The FIFO's end is the first output frame whose position reaches the timeline's end; the
+voice is finished one transform (8 hops) later, when the engine gives it the sample-end fade.
+`position()` for telemetry is the file frame at the newest grain the player has reached (a
+16-grain history).
+
+**Pool.** One pool per snapshot. For each distinct config (type, channels, file rate) among its Flex
+zones that are not rendered, it holds `flexPolyphony` + 4 slots: the 4 serve voices fading after a
+steal. The pool is built with the snapshot on the message thread and handed back for the next snapshot
+when the configs and slot count match (`Engine::buildSnapshot` keeps a weak pointer to the last). A
+slot returns to the pool at the voice's end; the owner snapshot keeps the pool alive. Memory goes
+into the snapshot's `memoryBytes`: Bungee's share is the heap glibc reports around its construction
+(on other C libraries, 0: only the scratch and FIFO count).
+
+**Speed.** Each tick: Speed knob × 2^clamp (Σ Flex speed, ±2) × (host tempo / zone tempo with
+Follow tempo and a host tempo), clamped to [1/32, 32]. Without a host tempo the zone plays at its
+own tempo (factor 1), and LFO sync runs at 120 BPM (Settled 44: the instrument has no tempo of its own). The zone's tempo is `flex.tempo` for the acid, grid and manual sources (the
+analysis writes the first two), and for `loopLength` it is `beats` · 60 / the loop's length in seconds (the
+zone's without a loop). The matrix compiles Flex speed from M2.
+
+**Render Flex.** The zone's `[start, end)` straight, at its fixed s and p = 1, through a slot as
+the live voice runs it (read in ticks at ratio 1), until the tail has rung out; written as 32-bit
+float WAV at the file's rate, `<instrument> Flex/<zone id>.wav` beside the instrument. Rendering runs on a worker
+(`renderFlexFile`); the document's `SampleRef` and `flex.renderedSampleId` are written by
+the build operation that calls it (*(integration)* `startRenderFlex`, `../build/NOTES.md`, *Zone analysis
+and the files a zone gets*; with Follow tempo it renders at the host tempo of the moment). The snapshot plays the rendered
+sample when the id resolves. That zone keeps its reverse, and its loop, crossfade and fades are scaled
+by the stretched zone's length over the original's. *(M2 review, Settled 40)* The file is the
+stretched zone and then the stretcher's tail, so the render records the first part's length
+(`renderFlex`'s `stretchedLength`, stored as `flex.renderedLength`); points scale by it, a loop with
+no end ends there, and the zone's end is the file's end (the tail plays as it does live) unless the
+zone fades out or is reversed, when it ends at the stretched length. Scaling by the file's whole
+length had put a loop at Speed 0.5 about 2 000 frames late. The stream's residency plan loads the
+rendered file beside the original (`../stream/NOTES.md`, *Resident regions*): before, it planned
+only a zone's own sample, so a rendered zone played live Flex, and the bit-exact test compared live
+with live. Live equals rendered to the bit at the root key, file rate = host rate, without fades or a
+loop, and the rendered file at half level plays at half level (tests). Rejected: *Render Flex*'s "loops unrolled to the zone's end,
+then the loop region rendered once" — the player loops the rendered file itself, and a loop
+rendered on its own would need its own seam.
+
+**Gate 8 as built.** `AgateMeasure flex` (8a–8d and Gate 4's Speed jump) and `flexperf` (8e,
+pinned, void above a load average of 2); ctest `[gates][flex]` and `[.perf]`. Four rows measure
+past their thresholds and are findings for `PLAN.md`, not reasons to loosen them (`MEASURED.md`):
+- 8d Rhythmic at +7 and +12 st (1.42 and 1.18 ms). The threshold came from one noise
+  realisation against the truth; the plain-voice difference the gate defines is 1.04 ms at +12 st even on
+  the study's bursts.
+- 8c `egmd-117` at 1.25×: one reference is matched 26.6 ms away. The study had not found that reference at all.
+- 8c `egmd-117` at 1.5×: 11 of 12 strong onsets found. *(M2 review, Settled 43)* The worst row
+  counts a reference with no match as beyond 10 ms, as 8b does; it used to report the worst of the
+  matched ones only, which passed this row.
+
+ctest sets these four aside by name (`checkRows`, a held row that passes warns that it can be
+dropped); `AgateMeasure` shows them failing. 8e's cycle figures were
+taken at a load average of 4.2 and are void.
+
+**Listening.** The renders for the first listening pass are in `.cache/agate/listening/flex/`, with
+a README. They are the E-GMD loop at 0.75, 1 and 1.5×, sustained strings at ±7 and ±12 st beside the plain voice, and Speed jumps
+(`AgateMeasure flex --dump DIR` renders every gate input and these).
 
 ## Budget and cap
 
@@ -699,7 +812,8 @@ and load rule added (*Gates*).
 - **Bungee's `resampleMode`** for the excess pitch past r = 4: its quality there was not measured.
 - **The E-GMD MIDI offsets** on the committed excerpts (medians 0.7, 0.7 and 8.8 ms against the
   detector): why `egmd-1`'s labels lead by 8.8 ms.
-- **The FIFO's real-time half-band**: its cost and the tiers' figures through a Flex voice (M2).
+- **The tiers' Gate 2 and 3 figures through a Flex voice:** plane O is the loader's half-band to the
+  bit (M2 test), so they carry over by construction; not measured through a Flex voice.
 - **Signalsmith's own split preroll** and smaller blocks beyond 60 ms: explored only as far as the
   chord figure.
 - **Speeds below 0.5 and above 2** beyond the quick look under *Features*.

@@ -25,6 +25,7 @@ myzel_add_plugin(Agate
     VST3_CATEGORIES Instrument Sampler
     CLAP_FEATURES instrument sampler stereo
     DSP_SOURCES ${AGATE_DSP_SOURCES}
+    DSP_LIBRARIES AgateBungee
     GENERIC_EDITOR)
 
 # The processor marks the Record input as not main for CLAP (src/plugin/NOTES.md, Buses), which needs

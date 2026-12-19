@@ -107,6 +107,7 @@ void Operation::commit (const std::function<engine::Instrument (engine::Instrume
         return;
     }
 
+    context.target.aboutToCommit();
     InstrumentEdit e;
     e.name = title;
     e.before = context.target.current();

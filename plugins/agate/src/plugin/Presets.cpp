@@ -2,6 +2,7 @@
 
 #include "plugin/InstrumentBuilder.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/UiState.h"
 
 #include "formats/AgateDocument.h"
 #include "formats/Fingerprint.h"
@@ -172,7 +173,7 @@ std::optional<myzel::plugin::PresetFileHeader> readHeader (const juce::File& fil
     return std::nullopt;
 }
 
-juce::Result readPreset (const juce::File& file, juce::ValueTree& snapshot)
+juce::Result readPreset (const juce::File& file, juce::ValueTree& snapshot, engine::InstrumentUi* openingUi)
 {
     snapshot = {};
     const auto name = "\"" + file.getFileName() + "\": ";
@@ -200,6 +201,9 @@ juce::Result readPreset (const juce::File& file, juce::ValueTree& snapshot)
 
     if (read.result.failed())
         return juce::Result::fail (name + read.result.getErrorMessage());
+
+    if (openingUi != nullptr)
+        *openingUi = ui::uistate::openingUi (read.instrument, file);
 
     juce::ValueTree t (presetType);
 
@@ -249,7 +253,17 @@ Presets::Presets (AgateProcessor& p)
     document.userFolderName = presets::userFolderName;
     document.factoryFolder = presets::factoryDirectory();
     document.readHeader = [] (const juce::File& file) { return presets::readHeader (file); };
-    document.read = [] (const juce::File& file, juce::ValueTree& snapshot) { return presets::readPreset (file, snapshot); };
+    document.read = [this] (const juce::File& file, juce::ValueTree& snapshot)
+    {
+        engine::InstrumentUi ui;
+        const auto result = presets::readPreset (file, snapshot, &ui);
+        if (result.wasOk())
+        {
+            const std::lock_guard<std::mutex> guard (openingLock);
+            openingUis[file.getFullPathName()] = std::move (ui);
+        }
+        return result;
+    };
     document.write = [&p] (const juce::File& file)
     {
         // An imported file is never overwritten with a document: Save as gives the instrument its own.
@@ -277,7 +291,7 @@ juce::AudioProcessorValueTreeState& Presets::getState() noexcept
 
 juce::UndoManager& Presets::getUndoManager() noexcept
 {
-    return processor.getBuilder().undoManager();
+    return processor.getUndoManager();
 }
 
 juce::ValueTree Presets::getUiState()
@@ -293,6 +307,20 @@ void Presets::presetDocumentChanging()
 void Presets::presetDocumentChanged()
 {
     processor.instrumentChildChanged();
+
+    std::optional<engine::InstrumentUi> opening;
+    {
+        const std::lock_guard<std::mutex> guard (openingLock);
+        const auto it = openingUis.find (processor.getInstrument()[formats::session::documentPathProperty].toString());
+        if (it != openingUis.end())
+            opening = std::move (it->second);
+        openingUis.clear();
+    }
+    if (opening.has_value())
+    {
+        auto tree = getUiState();
+        ui::uistate::readFrom (*opening, tree);
+    }
 }
 
 bool Presets::presetDocumentBusy()

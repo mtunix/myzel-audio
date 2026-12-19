@@ -10,6 +10,7 @@
 #include "plugin/PluginProcessor.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace agate
 {
@@ -20,13 +21,18 @@ namespace
     class InstrumentEditAction final : public juce::UndoableAction
     {
     public:
-        InstrumentEditAction (AgateProcessor& p, build::InstrumentEdit e, juce::File doc)
+        InstrumentEditAction (AgateProcessor& p, build::InstrumentEdit e, juce::File doc, bool appliedAlready = false)
             : processor (p), edit (std::move (e)), documentFile (std::move (doc)),
-              generation (p.getInstrumentHost().loadGeneration())
+              generation (p.getInstrumentHost().loadGeneration()), skipFirstPerform (appliedAlready)
         {
         }
 
-        bool perform() override { return apply (edit.after); }
+        bool perform() override
+        {
+            if (std::exchange (skipFirstPerform, false))
+                return true;
+            return apply (edit.after);
+        }
         bool undo() override { return apply (edit.before); }
 
         int getSizeInUnits() override { return 1 + (int) (edit.before.groups.size() + edit.after.groups.size()); }
@@ -46,6 +52,7 @@ namespace
         build::InstrumentEdit edit;
         juce::File documentFile;
         std::uint64_t generation = 0;
+        bool skipFirstPerform = false;
     };
 
     bool sameReference (const engine::SampleRef& a, const engine::SampleRef& b)
@@ -185,11 +192,35 @@ juce::File InstrumentBuilder::sampleFile (const juce::String& sampleId) const
     return {};
 }
 
+juce::UndoManager& InstrumentBuilder::undoManager() noexcept { return processor.getUndoManager(); }
+
 void InstrumentBuilder::commit (build::InstrumentEdit edit)
 {
     const auto name = edit.name;
+    auto& undo = undoManager();
     undo.beginNewTransaction (name);
     undo.perform (new InstrumentEditAction (processor, std::move (edit), documentFile()), name);
+}
+
+void InstrumentBuilder::aboutToCommit()
+{
+    if (beforeCommit != nullptr)
+        beforeCommit();
+}
+
+bool InstrumentBuilder::commitEdit (const juce::String& name, engine::Instrument before, engine::Instrument after, bool applied)
+{
+    if (processor.getInstrumentHost().isLoading() || before == after)
+        return false;
+
+    build::InstrumentEdit edit;
+    edit.name = name;
+    edit.before = std::move (before);
+    edit.after = std::move (after);
+
+    auto& undo = undoManager();
+    undo.beginNewTransaction (name);
+    return undo.perform (new InstrumentEditAction (processor, std::move (edit), documentFile(), applied), name);
 }
 
 std::uint64_t InstrumentBuilder::loadGeneration() const { return processor.getInstrumentHost().loadGeneration(); }
@@ -198,7 +229,7 @@ bool InstrumentBuilder::loading() const { return processor.getInstrumentHost().i
 
 void InstrumentBuilder::instrumentLoaded()
 {
-    undo.clearUndoHistory();
+    undoManager().clearUndoHistory();
 }
 
 std::shared_ptr<build::Operation> InstrumentBuilder::keep (std::shared_ptr<build::Operation> op)

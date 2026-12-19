@@ -356,6 +356,16 @@ TEST_CASE ("Zone analysis: root key, auto-loop's next candidate, crop and normal
         real.target.instrument = i;
         real.run (startZoneAnalysis (real.rig.context, { violin }, ZoneJob::autoLoop));
         CHECK (zoneOf (violin).loop == loop0);
+
+        // Play to end on release is the user's: a press keeps it.
+        i = real.target.instrument;
+        for (auto& z : i.groups.back().zones)
+            if (z.id == violin)
+                z.loop.playToEndOnRelease = true;
+        real.target.instrument = i;
+        real.run (startZoneAnalysis (real.rig.context, { violin }, ZoneJob::autoLoop));
+        CHECK (zoneOf (violin).loop.playToEndOnRelease);
+        CHECK_FALSE (zoneOf (violin).loop == loop0);
     }
 
     SECTION ("A group the user edits while the job runs is left as the user set it")

@@ -7,6 +7,8 @@
 #include "plugin/InstrumentHost.h"
 #include "plugin/Parameters.h"
 
+#include "common/plugin/ParameterUndo.h"
+
 #include <clap-juce-extensions/clap-juce-extensions.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -53,7 +55,7 @@ public:
     using AudioProcessor::processBlock;
 
     //==============================================================================
-    /** JUCE's generic editor until M4 (PLAN.md, Milestones). */
+    /** The workbench editor (src/ui/DESIGN.md). */
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
@@ -133,6 +135,27 @@ public:
     /** Drops, Quick, Record and Drag MIDI on this instrument (src/dsp/build/NOTES.md); made on first use. Message thread. */
     InstrumentBuilder& getBuilder();
 
+    /**
+        The one history of every user edit, in the order made (OPERATIONS.md, Undo): parameter gestures (recorded,
+        never automation) and instrument edits (the operations', the editor's). Cleared when a document loads
+        (Settled 34). Message thread.
+    */
+    juce::UndoManager& getUndoManager() noexcept { return history; }
+
+    /** Advanced › Preload: the head each sample keeps in memory, in frames; the user's setting for every instance (never the session). Message thread. */
+    std::int64_t preloadFrames() const noexcept { return preload; }
+    void setPreloadFrames (std::int64_t frames);
+
+    /** The on-screen keyboard (message thread): a note on or off for the next block, channel 1. False when the queue is
+        full for a note on; a note off is never refused (past a full queue it waits in a bitmap for the next block). */
+    bool playEditorNote (int key, float velocity, bool on);
+
+    /** Keys held now, from the events of the last block (MIDI, CLAP and the on-screen keyboard); bit k of word k / 64. Any thread. */
+    std::array<std::uint64_t, 2> heldKeys() const noexcept
+    {
+        return { heldKeyBits[0].load (std::memory_order_relaxed), heldKeyBits[1].load (std::memory_order_relaxed) };
+    }
+
     /** The browser's preview voice (src/formats/NOTES.md, Browser back end): made on first use, then prepared with the processor. Message thread. */
     BrowserPreview& getPreview();
 
@@ -203,6 +226,9 @@ private:
 
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
+    juce::UndoManager history;
+    std::int64_t preload = 32768;
+    myzel::plugin::ParameterUndoRecorder undoRecorder { *this, history };
     Vst3Extensions vst3Extensions;
 
     std::mutex engineLock;
@@ -234,6 +260,25 @@ private:
     std::array<std::atomic<float>, params::numMacros> macroOffset {};   // monophonic CLAP modulation, macro units
     std::atomic<std::uint32_t> dropped { 0 };
     int lastBlockSize = 0;
+
+    struct EditorNote
+    {
+        std::int16_t key = 0;
+        float velocity = 0.0f;      // 0: note off
+    };
+    static constexpr int editorNoteCapacity = 64;
+    juce::AbstractFifo editorNoteFifo { editorNoteCapacity };
+    std::array<EditorNote, editorNoteCapacity> editorNotes {};
+    std::array<std::atomic<std::uint64_t>, 2> editorOffs {};    // note offs the full queue could not take
+    std::array<std::uint8_t, 128> keyDownCount {};              // audio thread only
+    std::array<std::atomic<std::uint64_t>, 2> heldKeyBits {};
+
+    void setPreloadFrames (std::int64_t frames, bool store);
+
+    /** Audio thread: the on-screen keyboard's notes into this block's events, at its start. */
+    void drainEditorNotes() noexcept;
+    /** Audio thread: the held keys after this block's events. */
+    void trackHeldKeys (int numEvents) noexcept;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AgateProcessor)
 };

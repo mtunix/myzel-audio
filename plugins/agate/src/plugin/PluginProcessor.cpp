@@ -1,13 +1,18 @@
 #include "plugin/PluginProcessor.h"
 
+#include "plugin/Browser.h"
 #include "plugin/BrowserPreview.h"
 #include "plugin/InstrumentBuilder.h"
 #include "plugin/Presets.h"
+#include "ui/AgateEditor.h"
+#include "ui/UiState.h"
 
 #include "common/plugin/SessionState.h"
+#include "common/plugin/SettingsFile.h"
 #include "formats/SessionDocument.h"
 
 #include <algorithm>
+#include <bit>
 #include <limits>
 
 namespace agate
@@ -29,6 +34,8 @@ namespace
     }
 
     bool isOffOrStereo (const Set& set) { return set.isDisabled() || set == Set::stereo(); }
+
+    constexpr auto preloadKey = "preloadFrames";
 
     /** The quietest MIDI velocity: a CLAP note-on at velocity 0 still plays (and ends), never turns into a note-off. */
     constexpr float lowestVelocity = 1.0f / 127.0f;
@@ -66,6 +73,41 @@ AgateProcessor::AgateProcessor()
             macro->setModulationSink (this);
 
     host = std::make_unique<InstrumentHost> (*engine, engineLock, static_cast<InstrumentHost::Listener&> (*this));
+
+    if (const auto file = myzel::plugin::settingsFile::get ("Agate"); file.existsAsFile())
+    {
+        juce::PropertiesFile props (file, myzel::plugin::settingsFile::options());
+        const auto frames = props.getValue (preloadKey).getLargeIntValue();
+        if (frames > 0)
+            setPreloadFrames (frames, false);
+    }
+}
+
+void AgateProcessor::setPreloadFrames (std::int64_t frames)
+{
+    setPreloadFrames (frames, true);
+}
+
+void AgateProcessor::setPreloadFrames (std::int64_t frames, bool store)
+{
+    frames = std::clamp<std::int64_t> (frames, 8192, 262144);
+    if (frames == preload)
+        return;
+    preload = frames;
+
+    stream::StreamSettings settings;
+    settings.preloadFrames = frames;
+    host->setStreamSettings (settings);
+
+    if (! store)
+        return;
+
+    // Off the message thread, on the builder's file thread (one, so writes land in order); other instances and the
+    // browser write the same file, so it is changed as it is then.
+    getBuilder().context().io.addJob ([frames]
+    {
+        Browser::writeSettingsFile ([frames] (juce::PropertiesFile& props) { props.setValue (preloadKey, juce::String (frames)); });
+    });
 }
 
 AgateProcessor::~AgateProcessor()
@@ -337,7 +379,9 @@ void AgateProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     if (isNonRealtime())
         host->settle();
 
+    drainEditorNotes();
     const auto numEvents = mergeEvents (midi, numSamples);
+    trackHeldKeys (numEvents);
 
     engine::BlockContext context;
     context.parameters = readParameters();
@@ -350,6 +394,104 @@ void AgateProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     // After the engine, which replaces Main: the preview adds to it and never touches a voice of the pool.
     if (auto* p = preview.load (std::memory_order_acquire); p != nullptr && buses.enabled (0))
         p->process (buses.channels[0][0], buses.channels[0][1], numSamples, { events.data(), (size_t) numEvents }, context.transport, context.offline);
+}
+
+bool AgateProcessor::playEditorNote (int key, float velocity, bool on)
+{
+    if (key < 0 || key > 127)
+        return false;
+
+    const auto scope = editorNoteFifo.write (1);
+    if (scope.blockSize1 + scope.blockSize2 < 1)
+    {
+        if (on)
+            return false;
+        editorOffs[(size_t) (key >> 6)].fetch_or (std::uint64_t { 1 } << (key & 63), std::memory_order_release);
+        return true;
+    }
+
+    auto& slot = editorNotes[(size_t) (scope.blockSize1 > 0 ? scope.startIndex1 : scope.startIndex2)];
+    slot.key = (std::int16_t) key;
+    slot.velocity = on ? juce::jlimit (lowestVelocity, 1.0f, velocity) : 0.0f;
+    return true;
+}
+
+void AgateProcessor::drainEditorNotes() noexcept
+{
+    const auto scope = editorNoteFifo.read (editorNoteFifo.getNumReady());
+    const auto take = [this] (int start, int count)
+    {
+        for (int i = start; i < start + count; ++i)
+        {
+            const auto& n = editorNotes[(size_t) i];
+            engine::Event e;
+            e.time = 0;
+            e.type = n.velocity > 0.0f ? engine::EventType::noteOn : engine::EventType::noteOff;
+            e.channel = 0;
+            e.key = n.key;
+            e.value = n.velocity;
+            pushDirect (e);
+        }
+    };
+    take (scope.startIndex1, scope.blockSize1);
+    take (scope.startIndex2, scope.blockSize2);
+
+    // After the queue: an off that overflowed it came after every note the queue held.
+    for (size_t w = 0; w < editorOffs.size(); ++w)
+    {
+        auto bits = editorOffs[w].exchange (0, std::memory_order_acquire);
+        while (bits != 0)
+        {
+            const auto bit = std::countr_zero (bits);
+            bits &= bits - 1;
+            engine::Event e;
+            e.time = 0;
+            e.type = engine::EventType::noteOff;
+            e.channel = 0;
+            e.key = (decltype (e.key)) (w * 64 + (size_t) bit);
+            e.value = 0.0f;
+            pushDirect (e);
+        }
+    }
+}
+
+void AgateProcessor::trackHeldKeys (int numEvents) noexcept
+{
+    auto changed = false;
+    for (int i = 0; i < numEvents; ++i)
+    {
+        const auto& e = events[(size_t) i];
+        const auto allOff = (e.type == engine::EventType::noteChoke && e.key < 0)
+                            || (e.type == engine::EventType::controlChange && (e.number == 120 || e.number == 123));
+        if (allOff)
+        {
+            keyDownCount.fill (0);
+            changed = true;
+        }
+        else if (e.key >= 0 && e.key < 128)
+        {
+            auto& count = keyDownCount[(size_t) e.key];
+            if (e.type == engine::EventType::noteOn)
+                count = (std::uint8_t) std::min (255, count + 1);
+            else if (e.type == engine::EventType::noteOff && count > 0)
+                --count;
+            else if (e.type == engine::EventType::noteChoke)
+                count = 0;
+            else
+                continue;
+            changed = true;
+        }
+    }
+
+    if (! changed)
+        return;
+
+    std::array<std::uint64_t, 2> bits {};
+    for (int k = 0; k < 128; ++k)
+        if (keyDownCount[(size_t) k] > 0)
+            bits[(size_t) (k >> 6)] |= std::uint64_t (1) << (k & 63);
+    heldKeyBits[0].store (bits[0], std::memory_order_relaxed);
+    heldKeyBits[1].store (bits[1], std::memory_order_relaxed);
 }
 
 void AgateProcessor::captureRecordInput (const juce::AudioBuffer<float>& buffer, int numSamples) noexcept
@@ -535,6 +677,9 @@ juce::Result AgateProcessor::saveInstrumentFile (const juce::File& file)
     }
     formats::rebaseSamplePaths (copy, locations, file);
 
+    // The view, scope and selection the editor shows go into the file (src/ui/DESIGN.md, UI state keys).
+    ui::uistate::storeInto (copy.ui, apvts.state.getChildWithName (presets::uiState));
+
     const auto result = formats::writeDocumentFile (copy, file);
     if (result.wasOk())
         setInstrumentData (std::move (copy), file);
@@ -545,9 +690,6 @@ void AgateProcessor::instrumentApplied (InstrumentHost::Source source, const juc
 {
     if (result.failed())
         return;
-
-    if (source != InstrumentHost::Source::edit && builder != nullptr)
-        builder->instrumentLoaded();
 
     // A file is a preset: its globals set the parameters, one gesture each, and it becomes the session's document.
     if (source == InstrumentHost::Source::file)
@@ -565,6 +707,18 @@ void AgateProcessor::instrumentApplied (InstrumentHost::Source source, const juc
         documentRevision.store (changingDocument);
         storeInstrumentInState (played.instrument, played.documentFile);
         documentRevision.store (played.dataRevision);
+
+        // The file brings the view, scope and selection it was saved with; a session keeps its own.
+        auto uiTree = apvts.state.getOrCreateChildWithName (presets::uiState, nullptr);
+        ui::uistate::readFrom (ui::uistate::openingUi (played.instrument, played.documentFile), uiTree);
+    }
+
+    // After the globals' gestures, which the history records: a load leaves no step before it (Settled 34).
+    if (source != InstrumentHost::Source::edit)
+    {
+        history.clearUndoHistory();
+        if (builder != nullptr)
+            builder->instrumentLoaded();
     }
 
     voiceInfoChanged();
@@ -573,7 +727,7 @@ void AgateProcessor::instrumentApplied (InstrumentHost::Source source, const juc
 //==============================================================================
 juce::AudioProcessorEditor* AgateProcessor::createEditor()
 {
-    return new juce::GenericAudioProcessorEditor (*this);
+    return new ui::AgateEditor (*this);
 }
 
 void AgateProcessor::getStateInformation (juce::MemoryBlock& destData)

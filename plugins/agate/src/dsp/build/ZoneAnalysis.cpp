@@ -265,7 +265,12 @@ namespace
                         else if ((edited & analysis::FieldGroup::loopGroup) != 0)
                             ++locked;
                         else
+                        {
+                            // What the loop does on release is the user's, not the candidate's.
+                            const auto toEnd = zone->loop.playToEndOnRelease;
                             zone->loop = autoLoopOf (r.loop->candidates[nextLoopCandidate (*zone, *r.loop)]);
+                            zone->loop.playToEndOnRelease = toEnd;
+                        }
                         break;
 
                     case ZoneJob::crop:

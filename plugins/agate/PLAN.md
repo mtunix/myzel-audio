@@ -19,8 +19,11 @@ Quick Sampler (the user's reference, 2026-12-02), Ableton's Sampler and Simpler,
 The DSP, names, look, presets and content are our own. Product names never appear in the product,
 presets or marketing; they appear here and in the NOTES as references.
 
-**Status (2026-12-19):** **M0, M1, M2 and M3 done** (*Milestones*; the full entries in `HISTORY.md`).
-The engine plays through the processor on the generic editor (MIDI, MPE and CLAP note expressions
+**Status (2026-12-19):** **M0, M1, M2, M3 and M4 done** (*Milestones*; the full entries in `HISTORY.md`).
+Since M4 the instrument has its workbench editor (*UI: the workbench*, `src/ui/DESIGN.md`): Quick, Map, Wave
+and Mod in one display, Groups and the Browser beside it, the keyboard strip, the control bar with Edit at,
+the Advanced row, both themes, `AgateUiSnapshot` with its self-test, and six screenshots in `docs/screenshots/`.
+The engine plays through the processor (MIDI, MPE and CLAP note expressions
 in, nine stereo outputs, 22 parameters frozen), with streaming, the player's four tiers and the
 seam buffer, the voice DSP, the matrix, Flex on Bungee with Render Flex, the analysis jobs, Quick's
 four modes, drops, Record and Drag MIDI as undoable operations, `AgateMeasure`, and since M3 every
@@ -34,8 +37,10 @@ note on VSCO; Normalise counts its run after the fix, Settled 49); Gate 10's Con
 figures are void under the load rule. Nobody has listened to a render yet: the folders under
 `.cache/agate/listening/` list what to audition. The user settled the shape, the name, Flex in v1
 and a file browser (*Settled* 1–5); the manager and the milestone agents settled the rest
-(*Settled* 6–65, `DECISIONS.md`). What is left in *Decisions* without a Settled number is a
-recommendation **to confirm**. Next: M4 (the UI); `HANDOFF.md` (local, beside this file) says where
+(*Settled* 6–84, `DECISIONS.md`; 66–84 the editor's, provisional). Gate 13 (a), the browser's longest
+frame gap, fails at 22.5 to 23.5 ms against 20 on this machine on battery for M3's binary and M4's alike: it
+wants a run on AC power. What is left in *Decisions* without a Settled number is a
+recommendation **to confirm**. Next: M5 (ship); `HANDOFF.md` (local, beside this file) says where
 to resume. Three research passes fed the first draft (*References*): Logic's Sampler in detail, the
 Linux and open-source landscape with the formats, and sampler engine engineering.
 
@@ -491,7 +496,20 @@ session but not in instruments or A/B.
 
 Logic's one window, laid out as a workbench. **The display is the instrument.** **Direction A**
 (tabs inside one display) (Settled 6), drawn 2026-12-02 in `docs/mocks/` (below), in the lane palette
-(Settled 33; the mocks' lavender is not used).
+(Settled 33; the mocks' lavender is not used). **Built in M4** (2026-12-19) as the table says; the authority on
+what was built is `src/ui/DESIGN.md` (tokens, layout, every view, the editor model, the rules, UI state keys,
+rendering and its measured cost, the snapshot tool). Where it differs from the plan below:
+
+- **Edit at** is the control bar's scope (Instrument · Group · Zone) and the toolbar's breadcrumb, not a toolbar
+  menu; every control edits the instrument's parameter at Instrument scope and its offsets at Group and Zone.
+- **Groups are named by number chips** on the Map (Settled 74); a playing zone lights as a wash with an edge
+  (Settled 75); a missing sample is hatched and named, never coral (Settled 76).
+- **Mod's panel** (envelopes, LFOs) is instrument-wide; the offsets per group and zone stay the control bar's.
+- **One history** for parameters and instrument edits (Settled 73); *Add modulation* on every control's
+  right-click (Settled 66, 70).
+- **Not built in M4:** the Browser's preview waveform (the file's name shows instead), a relink control in the
+  editor (relink runs from opening the instrument where its samples are), the A/B tooltip that slots are not
+  embedded (Settled 57) and the save report's warning (Settled 56) as their own messages beyond the status line.
 
 | Area | Contents |
 |---|---|
@@ -698,6 +716,10 @@ build runs milestone by milestone by workflow (implement → independent reviews
 
 Each step's full entry is in `HISTORY.md`.
 
+- **M4 done 2026-12-19: the workbench editor, five views joined, Add modulation on every control, the
+  Browser's drag, one sound opens in Quick; the three reviews' findings fixed, each held by a self-test check;
+  editor at most 1.13 % of a core with 64 voices, idle paints nothing; six screenshots (Gate 13 (a) red on
+  battery for M3's binary too).**
 - **M3 done 2026-12-19 (Gate 10's ConvertWithMoss oracle not run; Gate 13's timed rows void under
   load).**
 - **M2 done 2026-12-18 (Gates 5, 9 and 12 open in part; Gate 8 with four rows held).**

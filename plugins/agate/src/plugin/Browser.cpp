@@ -103,10 +103,13 @@ void Browser::reloadSettings()
     processor.getPreview().setLevelDb (userSettings.levelDb);
 }
 
-void Browser::writeSettings (const std::function<void (juce::PropertiesFile&)>& change)
+void Browser::writeSettingsFile (const std::function<void (juce::PropertiesFile&)>& change)
 {
     // Another instance, or another host's process, may have written since this one read: change the file as it is now.
+    // The file lock excludes other processes only; the mutex, this process's other threads (Preload writes off the message thread).
+    static std::mutex threads;
     static juce::InterProcessLock lock ("MyzelAudioAgateBrowserSettings");
+    const std::lock_guard<std::mutex> inProcess (threads);
     const juce::InterProcessLock::ScopedLockType guard (lock);
     const auto file = myzel::plugin::settingsFile::get (pluginName);
     file.getParentDirectory().createDirectory();

@@ -38,6 +38,9 @@ public:
 
     virtual void commit (InstrumentEdit) = 0;
 
+    /** Just before an operation reads current() for its commit: an editor's open drag ends here, so its step comes first. */
+    virtual void aboutToCommit() {}
+
     /** Advances when a document replaces the instrument (a file, a preset, a session): an operation started before never commits. */
     virtual std::uint64_t loadGeneration() const { return 0; }
 

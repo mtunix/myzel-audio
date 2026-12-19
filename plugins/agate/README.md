@@ -5,20 +5,34 @@ Agate maps it across the keys, finds each file's pitch, stacks the velocity laye
 loops what sustains. The key map, the zone list and the waveform stay in view and editable in one
 window.
 
-**Status: in development (M2, analysis, Flex and Quick).** The plugin builds in every format as an
-instrument and plays instruments: the sample player, the streaming store, the voices, Flex
-time-stretch and the engine run in the processor, the session carries the `.agate` document, and
-CLAP note IDs, expressions, chokes and per-note macro modulation reach the voices. Drops (Chromatic,
-Optimized, Velocity stack, Slice, Zone per note) analyse the files for root, layers, loops and crop;
-Quick's four modes, Record and Drag MIDI build one-sound instruments. These are operations the editor
-will call from M4 ([src/plugin/OPERATIONS.md](src/plugin/OPERATIONS.md)); the editor is JUCE's
-generic one until then. The plan, the references and every gate: [PLAN.md](PLAN.md); how Agate meets
-each host format: [src/plugin/NOTES.md](src/plugin/NOTES.md).
+![Agate](docs/screenshots/map-01-default-dark.png)
+
+**Status: in development (M4 done, the editor; next M5, the release).** The plugin builds in every format as an instrument and
+plays instruments: the sample player, the streaming store, the voices, Flex time-stretch and the
+engine run in the processor, the session carries the `.agate` document, and CLAP note IDs,
+expressions, chokes and per-note macro modulation reach the voices. Drops (Chromatic, Optimized,
+Velocity stack, Slice, Zone per note) analyse the files for root, layers, loops and crop; Quick's
+four modes, Record and Drag MIDI build one-sound instruments. The editor shows all of it: Quick, the
+key map, the waveform and the modulation matrix, with the groups, the zones and the browser beside
+them and the instrument's controls below ([src/ui/DESIGN.md](src/ui/DESIGN.md)). The plan, the
+references and every gate: [PLAN.md](PLAN.md); how Agate meets each host format:
+[src/plugin/NOTES.md](src/plugin/NOTES.md).
 
 Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
 Licence: AGPLv3. Third plugin of the tools lane after [Halite](../halite) and [Basalt](../basalt);
 sibling of [Umber](../umber), [Cerulean](../cerulean), [Mulberry](../mulberry),
 [Viridian](../viridian) and [Inkcap](../inkcap).
+
+## The editor
+
+| | |
+|---|---|
+| ![The key map, light](docs/screenshots/map-01-default-light.png) | ![Quick, Slice](docs/screenshots/quick-01-slice-dark.png) |
+| The key map: three velocity layers and the release samples, each group named by its number | **Quick**: one sound sliced at its transients, the slices on the keys |
+| ![The waveform](docs/screenshots/wave-01-loop-dark.png) | ![The modulation matrix](docs/screenshots/mod-01-matrix-dark.png) |
+| **Wave**: a zone's loop, its seam and the Auto-loop candidates | **Mod**: the matrix and its envelope |
+| ![The browser](docs/screenshots/sidebar-05-browser-dark.png) | |
+| The **browser**: a folder's files with their root keys, three of them ready to drop | |
 
 ## Controls
 
@@ -118,6 +132,24 @@ the areas it builds on (`tests/CMakeLists.txt`), without the processor; it appea
 folder has a source file (reconfigure after adding the first one). Every test executable runs with
 `HOME` and `XDG_CACHE_HOME` in a temporary folder of its own on Linux (`tests/env/UserFolders.cpp`),
 so no run reads or writes your settings, relink memory or caches.
+
+`AgateUiSnapshot` renders the editor's scenes through the real processor, checks it (`--selftest`) and times it
+([src/ui/DESIGN.md](src/ui/DESIGN.md), *Snapshot tool and self-test*):
+
+```sh
+xvfb-run -a -s "-screen 0 4000x2600x24" build/plugins/agate/tools/AgateUiSnapshot_artefacts/Release/AgateUiSnapshot <scratch dir> --selftest
+xvfb-run -a -s "-screen 0 4000x2600x24" build/plugins/agate/tools/AgateUiSnapshot_artefacts/Release/AgateUiSnapshot <scratch dir> [--only <prefix>]
+AGATE_TIMING_ONLY=1 taskset -c 4 xvfb-run -a -s "-screen 0 4000x2600x24" build/plugins/agate/tools/AgateUiSnapshot_artefacts/Release/AgateUiSnapshot <scratch dir>
+AGATE_CHECKS_ONLY=review xvfb-run -a -s "-screen 0 4000x2600x24" build/plugins/agate/tools/AgateUiSnapshot_artefacts/Release/AgateUiSnapshot <scratch dir> --selftest
+python3 tools/release.py screenshots agate --build build        # re-renders docs/screenshots (from the repository root)
+```
+
+The timing is judged at a load average of 2 or less (it prints the load with each figure). `AGATE_CHECKS_ONLY=<owner>`
+runs one owner's self-test checks alone (`map`, `wave`, `mod`, `quick`, `sidebar`, `integration`, `review`), the
+edit loop; the full `--selftest` is the gate. The six screenshots in `docs/screenshots/` are the scenes
+`map-01-default-dark` and `-light`, `quick-01-slice-dark`, `wave-01-loop-dark`, `mod-01-matrix-dark` and
+`sidebar-05-browser-dark`, each saved as a named user instrument first so the header shows its name; render into a
+scratch folder and let `release.py` copy the ones that changed, never into the folder directly.
 
 ## Licence
 

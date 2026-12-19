@@ -72,14 +72,25 @@ public:
     /** The slice pattern as a MIDI file to drag out; none without a slice set. */
     juce::File dragMidi();
 
-    /** The operations' undo steps; cleared when a session or file document applies (OPERATIONS.md, Loads). */
-    juce::UndoManager& undoManager() noexcept { return undo; }
+    /** The processor's one history, where the operations' steps go (AgateProcessor::getUndoManager, OPERATIONS.md). */
+    juce::UndoManager& undoManager() noexcept;
+
+    /**
+        An edit the editor made itself (a knob on a zone, a drag on the map): one undo step from `before` to `after`.
+        `applied`: the editor already posted `after` (a drag shows itself as it goes), so the step is recorded without
+        posting it again. Refused (false, nothing recorded or posted) while a document loads, or when nothing changed.
+    */
+    bool commitEdit (const juce::String& name, engine::Instrument before, engine::Instrument after, bool applied);
 
     /** Message thread, from the processor: a document replaced the instrument, so no step before it can apply. */
     void instrumentLoaded();
 
     /** Runs what the operations and the analysis posted, where no message loop runs (tests, tools); how many ran. */
     int deliverPending();
+
+    /** Message thread: called as an operation is about to commit, before it reads the instrument (the editor ends an open
+        drag there, so the drag's step comes first in the history). */
+    std::function<void()> beforeCommit;
 
     /** The operations still running, newest last. */
     const std::vector<std::shared_ptr<build::Operation>>& running() const noexcept { return operations; }
@@ -91,6 +102,7 @@ private:
     juce::File documentFile() const override;
     juce::File sampleFile (const juce::String& sampleId) const override;
     void commit (build::InstrumentEdit) override;
+    void aboutToCommit() override;
     std::uint64_t loadGeneration() const override;
     bool loading() const override;
 
@@ -99,7 +111,6 @@ private:
     std::optional<double> hostTempo() const;
 
     AgateProcessor& processor;
-    juce::UndoManager undo;
     build::Mailbox mailbox { true };
     juce::ThreadPool io { juce::ThreadPoolOptions {}.withThreadName ("Agate build").withNumberOfThreads (1) };
     juce::Random random;

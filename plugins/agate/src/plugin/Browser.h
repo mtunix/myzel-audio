@@ -115,7 +115,13 @@ public:
 
 private:
     void timerCallback() override { service(); }
-    void writeSettings (const std::function<void (juce::PropertiesFile&)>&);
+    void writeSettings (const std::function<void (juce::PropertiesFile&)>& change) { writeSettingsFile (change); }
+
+public:
+    /** Any thread: Agate's settings file changed as it is now, under a lock shared by every thread and process. */
+    static void writeSettingsFile (const std::function<void (juce::PropertiesFile&)>&);
+
+private:
     void changePlaces (const std::function<void (formats::browser::Places&)>&);
     void noteUsed (const std::vector<juce::File>&);
     PreviewOptions optionsFor (const juce::File&) const;

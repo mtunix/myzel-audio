@@ -8,6 +8,8 @@
 #   src/dsp/analysis        root key, loudness, auto-loop, onsets: worker-thread jobs (NOTES.md)
 #   src/formats             .agate, .agatepack and the importers and exporters (NOTES.md)
 #   src/plugin              processor, parameters, buses, session state; the hosting notes (NOTES.md)
+#   src/ui                  the workbench editor; src/ui/views/<view> one folder per view (DESIGN.md)
+#   tools/ui_snapshot       AgateUiSnapshot: the editor's scenes, timings and self-test
 project(Agate VERSION 0.1.0 LANGUAGES C CXX)
 
 # The audio and the file formats both build into AgateDsp (no GUI), so the tests and tools reach them
@@ -16,17 +18,20 @@ file(GLOB_RECURSE AGATE_DSP_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/dsp/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/formats/*.cpp)
 
-# GENERIC_EDITOR until Agate has its workbench editor (PLAN.md, M4). Code Agte is provisional until
-# the name screen (PLAN.md, Open 1).
+# Code Agte is provisional until the name screen (PLAN.md, Open 1). KEYBOARD_FOCUS: the browser's search, typed
+# values and the keyboard strip take keys (src/ui/DESIGN.md, Accessibility and focus).
 myzel_add_plugin(Agate
     TYPE Sampler
     CODE Agte
     INSTRUMENT
+    KEYBOARD_FOCUS
     VST3_CATEGORIES Instrument Sampler
     CLAP_FEATURES instrument sampler stereo
     DSP_SOURCES ${AGATE_DSP_SOURCES}
-    DSP_LIBRARIES AgateBungee
-    GENERIC_EDITOR)
+    DSP_LIBRARIES AgateBungee)
+
+# The tools lane's workbench kit (common/ui/workbench): the editor's widgets, header and theme.
+target_link_libraries(AgateShared INTERFACE MyzelWorkbench)
 
 # The processor marks the Record input as not main for CLAP (src/plugin/NOTES.md, Buses), which needs
 # the extensions' interface in the processor, its tests and its tools as well as in the CLAP target.

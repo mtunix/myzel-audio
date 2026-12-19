@@ -2,11 +2,14 @@
 
 #include "common/plugin/AbCompare.h"
 #include "common/plugin/PresetManager.h"
+#include "dsp/engine/Instrument.h"
 
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 
 namespace agate
@@ -57,7 +60,7 @@ namespace presets
         `.agate` verbatim, any other format as its import (formats::importInstrument, the first of
         several instruments).
     */
-    juce::Result readPreset (const juce::File&, juce::ValueTree& snapshot);
+    juce::Result readPreset (const juce::File&, juce::ValueTree& snapshot, engine::InstrumentUi* openingUi = nullptr);
 }
 
 /**
@@ -78,7 +81,7 @@ public:
 
     juce::AudioProcessorValueTreeState& getState() noexcept override;
 
-    /** The builder's: one history for the instrument's edits, cleared when a document load applies (Settled 34). */
+    /** The processor's one history of every edit, cleared when a document load applies (Settled 34). */
     juce::UndoManager& getUndoManager() noexcept override;
     juce::ValueTree getUiState() override;
     void presetDocumentChanging() override;
@@ -98,6 +101,11 @@ private:
 
     AgateProcessor& processor;
     std::atomic<bool> stale { true };       // listener callbacks arrive on any thread a restore runs on
+
+    // A file read for a load brings its view, scope and selection, by its path, until its document lands; A/B and
+    // undo swap documents without one (src/ui/DESIGN.md, UI state keys).
+    std::mutex openingLock;
+    std::map<juce::String, engine::InstrumentUi> openingUis;
     std::uint64_t revision = 0;
     std::unique_ptr<myzel::plugin::PresetManager> presetManager;
     std::unique_ptr<myzel::plugin::AbCompare> abCompare;

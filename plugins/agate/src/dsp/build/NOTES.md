@@ -54,6 +54,10 @@ ends in **one** `InstrumentEdit` (the whole instrument before and after) or none
   load is pending. An operation keeps the generation it started under; its commit fails, changing
   nothing, while a load is pending or after one applied. In the plugin, undo and redo refuse over a
   load and the history is cleared when a file or session document applies.
+- **Before a commit** *(M4)*. `Operation::commit` calls `EditTarget::aboutToCommit()` before it reads the
+  current instrument: the plugin's builder forwards it (`InstrumentBuilder::beforeCommit`) to the editor, which
+  ends a drag in progress there, so the drag's step lands first and the operation builds on it
+  (`src/ui/DESIGN.md`, *The editor model*).
 - **Chained jobs** *(Settled 38)*. `startZoneAnalysis (…, after)` waits for a running operation
   (`Operation::afterFinish`) before it submits; `InstrumentBuilder::analyseZones` passes the newest
   running zone job whose zones overlap, so a second Auto-loop press takes the next candidate.
@@ -229,7 +233,7 @@ The root is the confident pitch's root and fine tune, else 60 with a note.
 | Job | Request | Writes (unless the user edited that group meanwhile) |
 |---|---|---|
 | Find root key | pitch, on the zone's region | root and fine tune from `chooseRoots` over the selection, in the user-set order of sources; a zone no source answers keeps its root (Settled 37) |
-| Auto-loop | pitch and loop, on the zone's region | the candidate after the one the zone loops on now (start and end equal), wrapping; the first when it loops on none |
+| Auto-loop | pitch and loop, on the zone's region | the candidate after the one the zone loops on now (start and end equal), wrapping; the first when it loops on none; *play to end on release* stays the user's (M4) |
 | Crop | crop, on the whole file (a zone cut too tight grows back); on a slice, or a zone sharing its sample with another, on the zone's own region (Settled 36) | start, end, fades; a loop outside the new range is removed with a note |
 | Normalise | loudness, on the zone's region | level, solved on the block powers; `keepStackBalance` gives one gain per key range in a group, set by its loudest zone |
 

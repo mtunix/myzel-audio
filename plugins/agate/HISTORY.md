@@ -158,3 +158,54 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
     `browser` pass; the preset kit's sibling goldens pass. Not done: a ConvertWithMoss run, Gate 13 at
     a load of 2 or less, Gate 11 relocation on Windows and macOS, the SFZ cost at a valid load, the
     embedded-state size in Ardour, Bitwig and Reaper, listening to any render.
+
+- **M4 done 2026-12-19: the workbench editor, five views joined, Add modulation on every control, the
+  Browser's drag, one sound opens in Quick; the three reviews' findings fixed, each held by a self-test check;
+  editor at most 1.13 % of a core with 64 voices, idle paints nothing; six screenshots (Gate 13 (a) red on
+  battery for M3's binary too):** the editor built in a foundation step (the shell, the editor model, the
+  control bar, the Advanced row, the keyboard strip, the snapshot tool), then five view streams (Map, Wave, Mod,
+  Quick, the sidebar with Groups and the Browser) and one integration step, then three independent reviews
+  (visual, code, behaviour) and a fix step. `src/ui/DESIGN.md` is the authority on all of it.
+  - **The kit** (`common/ui/workbench/`, Settled 8): the move was done before M4; the integration added one hook,
+    `HelpHost::addMenuItems` (a control's right-click menu ends with the editor's items). Halite 55 of 55,
+    Galena 43 of 43 and Calcite 35 of 35 snapshots pixel-identical to baselines recorded before it.
+  - **Integration** (Settled 66–73): *Add modulation* from every control, scoped to the focus group at Group
+    and Zone scope; the Browser's drag inside the editor onto the Map and Quick, the system's past the window;
+    one sound opens in Quick; the shared selection across the Map, the sidebar, the chip and Wave; opened files
+    apply their `ui` at the document swap; Auto-loop keeps Play to end on release; one history.
+  - **Review fixes** (Settled 74–84), each with a check in `tools/ui_snapshot/views/review/ReviewChecks.cpp`
+    unless named:
+    - visual: the Map's group numbers on thinned chips, every group named (3:1 or better in both themes); a lit
+      zone a stronger wash with an edge instead of a fill that flooded the Map; missing samples hatched with a
+      dashed edge on the Map and marked in the zone list and the Wave inspector, never coral (DESIGN.md's three
+      contradicting lines made one rule); the Map's empty state; the zone list never scrolled to a half row
+      under its header; octave names on narrow keys (960 wide with the Browser); Mod's curve fields whole at the
+      minimum size ("Fast 100 %"), "vel 64" off the curves; disabled Crop…, Auto-loop and Send that look
+      disabled (`DisabledCover`); Quick's LFO menus left-aligned; the README's shots of named instruments at
+      Instrument scope (rendered and looked at; no check).
+    - code: the operation-follow closure no longer outlives the editor (a weak token); an operation committing
+      during a drag ends the drag first (`EditTarget::aboutToCommit`), and `edit()` starts from the processor's
+      newest data; the editor's held keys and the Browser's preview let go when the editor closes; a zoom or
+      scroll no longer lays out and repaints the whole window (`relayout`); the Wave's peak memory bounded at
+      48 MB with failures retried after 10 s; Preload's settings write moved off the message thread.
+    - behaviour: a notch or arrow always moves the read-out (`visibleStep`, `AgateController::step`); whole
+      read-outs round; a bare typed number takes the shown unit; the strip's keys let go on focus loss, when
+      hidden and when the editor closes, and a note-off is never refused past a full queue; the strip louder
+      lower on the key, as DESIGN.md said; *Add modulation* on Wave's Tune, Level and Pan and the Mod panel's
+      envelope and LFO controls; help on focus for the Browser's Search field, Mod's matrix viewport no longer a
+      stop; a failed Quick drop gives the old sound back (a Quick check); the self-test now sweeps Up, Shift+Up
+      and the wheel over every shown value at three scopes, runs every drop target, resizes live across 640 and
+      checks the focus help of every stop beyond the kit's controls.
+  - **Cost** (`AgateUiSnapshot` timing, `AGATE_TIMING_ONLY=1`, pinned with `taskset -c 4`, at 200 %, the phrase
+    playing and 60 keys held, 63.6 voices on average): the integration's run at load average 0.49 to 0.57, Map
+    0.55 %, Wave 1.13 %, Mod 0.24 %, Quick 0.27 %, the Map with the Browser 0.52 % of a core; the fix step's run
+    at 0.83 to 1.07, Map 0.66 %, Wave 0.60 %, Mod 0.26 %, Quick 0.24 %, the Map with the Browser 0.60 %. Budget
+    5 %. Idle: no part paints in 600 frames on any tab, except one paint on Wave right after the audio stops in
+    the fix step's run; the idle frame clock 0.12 to 0.23 ms a frame, mostly the core waking.
+  - **Tests:** the self-test passes (0 failures); `ctest` 586 of 587, the LV2 bypass case skipped, Gate 13 (a)
+    failing at 22.5 to 23.5 ms against 20 (23.0 ms in the fix step, load 5.02, void) for M3's binary and M4's
+    alike on battery power (powersave, 800 MHz; M3 passed at 17 ms); pluginval strictness 10 with a scratch HOME
+    passed VST3 and LV2 at the integration. Build without warnings; test names ASCII.
+  - **Not done:** the Browser's preview waveform; a relink control in the editor; the A/B and save-report
+    messages of Settled 56 and 57 beyond the status line; dragging a Browser row onto the Map by hand (the
+    drag cannot be driven headless; the drop path is checked); Gate 13 (a) on AC power; listening to anything.

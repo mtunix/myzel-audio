@@ -235,3 +235,67 @@ rather than reading it whole; new entries are appended here.
     72-byte definition), and the parsers' bound counts every allocation, not the peak; the hostile
     shapes are stopped by the caps (51) instead. The other formats hold 4 ×. Rejected: 4 × for SFZ
     (fails on every real file, measured 29.5 × parse, 159 × import).
+66. **Add modulation from a control is scoped to the focus group at Group and Zone scope** (2026-12-19, M4
+    agent, integration): "… in <group>", since a slot cannot target one zone; a macro offers none (a macro is a
+    source). Rejected: always instrument-wide (the scope the user chose would be ignored).
+67. **One sound opens in Quick** (2026-12-19, M4 agent, integration): an empty instrument filled with one sound
+    (one group, one sample) shows Quick, never on undo or redo; a file that is not an `.agate` (SFZ, a sample)
+    holding one sound opens in Quick, an `.agate` in its saved view. Rejected: staying in the view the drop
+    happened in.
+68. **The Browser's drag is internal, then the system's past the window** (2026-12-19, M4 agent, integration):
+    the editor is a `DragAndDropContainer` whose description is the absolute paths, so the Map and Quick take
+    it as a desktop drop; past the window it becomes the system's file drag. Rejected: the system's drag only
+    (Linux hosts' windows do not hand it back to the plugin reliably).
+69. **The Browser's preview takes the status line's summary while it plays** (2026-12-19, M4 agent,
+    integration). Rejected: a line of its own (no room at the minimum size).
+70. **The kit's control menus end with the editor's items through `HelpHost::addMenuItems`** (2026-12-19, M4
+    agent, integration; common/DESIGN.md): after the kit's items, behind a separator; Halite, Galena and
+    Calcite pixel-identical. Rejected: Agate's own right-click handling over the kit's controls.
+71. **A file the editor opens applies its `ui` at the document swap** (2026-12-19, M4 agent, integration):
+    `Presets` keeps each read file's opening `ui` until the swap, as the host's file source does. Rejected:
+    applying it when the read finishes (before the document it belongs to).
+72. **Auto-loop keeps Play to end on release** (2026-12-19, M4 agent, integration): the zone job set loop
+    fields only. Rejected: resetting the zone's release behaviour with its loop.
+73. **One history for parameters and instrument edits, owned by the processor** (2026-12-19, M4 agent):
+    Ctrl/Cmd+Z takes back the last edit of either kind; UI state is never in it. Rejected: two histories merged
+    by time.
+74. **The Map names groups by chips, thinned** (2026-12-19, M4 agent, visual review): a group number on a chip
+    (the tint's fill, `onAccent`, ≥ 3:1) at a free corner, at most one of a group within 160 px of another, and
+    one on the largest visible part of a group otherwise unnamed. Rejected: a number on every zone (a field of
+    chips on a layered map); a legend (the eye travels).
+75. **A lit zone is a stronger wash with a 2 px edge, not a fill** (2026-12-19, M4 agent, visual review): 30 %
+    in Dark, 52 % in Light. Rejected: the solid fill, which flooded the Map whenever a wide zone played and hid
+    the layers above it.
+76. **A missing sample is marked, never in coral** (2026-12-19, M4 agent, visual review): hatched with a dashed
+    edge on the Map, a crossed box and "(missing)" in secondary in the zone list and the Wave inspector, "Missing
+    ·" first in the hover line. Rejected: the caution colour (Bypass's alone, the lane's rule).
+77. **An operation that commits during a drag ends the drag first** (2026-12-19, M4 agent, code review): the
+    builder's `aboutToCommit` hook lets the editor record the drag's step, the operation's lands on top, and the
+    drag's later moves are dropped until the release. Rejected: holding the commit until the release (a
+    worker's result waiting on the pointer); losing the drag's step (the old behaviour).
+78. **A notch or arrow always moves the read-out** (2026-12-19, M4 agent, behaviour review): instrument values
+    double their step until the text changes (`visibleStep`); parameters' steps grow the same way from where
+    they are (`AgateController::step`). Shift, a fifth, may stay under a parameter's read-out. Rejected: a kit
+    `Controller::stepFrom` hook (a kit change for the fine step); a larger fixed step (coarse where the range is
+    linear).
+79. **A bare typed number takes the unit the field shows** (2026-12-19, M4 agent, behaviour review): "250" in a
+    field showing ms is 250 ms. Rejected: seconds always (the field said ms).
+80. **The on-screen keyboard's note-offs are never refused** (2026-12-19, M4 agent, code and behaviour
+    reviews): past a full queue they wait in a 128-bit set the next block reads; the editor lets every key it
+    holds go when it closes, the strip on focus loss and when hidden. Rejected: a larger queue (still finite).
+81. **Disabled kit buttons get Agate's `DisabledCover`** (2026-12-19, M4 agent, visual review): a sibling over
+    a disabled filled or menu button, the panel with a `line` outline and the label in `faint`. Rejected: a kit
+    change (the lane's three other plugins to prove unchanged for one plugin's need); the 45 % alpha (read as
+    pale, not off).
+82. **A failed or cancelled Quick drop over a sound gives the old sound back** (2026-12-19, M4 agent, behaviour
+    review): the clearing step is undone when the drop does not finish `done` (it stays on the redo stack).
+    Rejected: clearing inside the drop's own step (the drop operation cannot replace the sound); keeping the
+    cleared group.
+83. **The Wave's peak memory is bounded** (2026-12-19, M4 agent, code review): 48 MB, least recently asked
+    out first, the newest kept even alone over the limit; a failed read is tried again after 10 s. Rejected:
+    unbounded (a session browsing many samples grew without end); forgetting failures at once (a missing file
+    asked every frame).
+84. **The README's screenshots show a named instrument at Instrument scope** (2026-12-19, M4 agent, visual
+    review): the snapshot tool saves the scene's instrument as a user instrument first (its own HOME). The
+    headline is the Map's layered piano (`map-01-default-dark`). Rejected: "Unsaved •" in a product shot;
+    editor-01's test instrument (less of the Map).

@@ -660,6 +660,17 @@ formula above (rejected: the longest one-shot, which is unbounded for long files
   are builder operations; the builder's analysis has the browser's disk cache behind it.
 - *(Integration)* **Flex in the plugin:** `makeEngineParts()` builds the Flex factory, so Bungee is in
   every format's binary (its MPL-2.0 text and NOTICE paragraph since M1).
+- *(M4)* **The on-screen keyboard's notes:** `playEditorNote (key, velocity, on)` queues a note for the
+  next block (an SPSC FIFO of 64, drained at the block's start). A note-on is refused (false) when the FIFO is
+  full; a note-off never is: past a full FIFO it sets a bit in a 128-bit set (two atomics) the block drains after
+  the FIFO, so no key is left sounding. The editor counts the keys it holds and lets them go when it closes
+  (`src/ui/DESIGN.md`, *The editor model*).
+- *(M4)* **Preload's write:** `setPreloadFrames` applies at once and writes the settings file on the builder's
+  I/O thread (`Browser::writeSettingsFile`: an in-process mutex, then the named inter-process lock, read-modify-write),
+  never on the message thread.
+- *(M4 integration)* **A file opened through the presets path** (the preset field, the Browser's Open, an
+  instrument-file drop) applies its `ui` at the document swap (`Presets` keeps each read file's
+  `uistate::openingUi` until then), as the host's file source does; a one-sound import opens in Quick.
 
 ## Gates (the hosting share)
 

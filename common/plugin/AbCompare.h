@@ -6,7 +6,8 @@ namespace myzel::plugin
 {
 
 /**
-    A/B compare: two parameter snapshots kept in the session's UI state.
+    A/B compare: two snapshots kept in the session's UI state, the parameters and, for document
+    presets, the document child with the preset's file and baseline.
 
     The active slot is always the live sound; switching stores the live sound into the active
     slot and recalls the other one (an undoable step). The first switch to an empty slot simply

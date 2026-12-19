@@ -865,11 +865,51 @@ in their self-tests.
   plugins, whose presets and sessions are unchanged by it.
 - `PresetManager`: factory and user presets, one undo transaction and host gestures per load,
   the mix lock. `AbCompare`: two snapshots in the UI state.
+- **Document presets** (`PresetFormat::document`, a `PresetDocument`; Agate's instruments, its
+  `src/plugin/NOTES.md`, *(i)*): a preset is a file holding the parameters and a document, a child
+  of the state tree (`childType`) that is part of the sound. Without it nothing below happens, and
+  every other plugin's presets, sessions and A/B are byte for byte what they were (Agate's
+  `AgateTests_presetkit` checks a parameter-only and a `stateProperties` format against a golden
+  text recorded with the kit before the extension).
+  - **Files:** factory presets from a read-only folder (`factoryFolder`), user ones in
+    `<app data>/Myzel Audio/<plugin>/<userFolderName>` and anywhere else; both folders listed
+    recursively, factory by path, user by name. A preset's name is its file's name; its category
+    and info line come from `readHeader`, which reads the file's head only. Compiled
+    `FactorySnapshot`s still work beside them.
+  - **Loading** reads the file on the manager's own thread (`read`: the snapshot, parameters as
+    properties and the document as a child) and applies it on the message thread; the newest
+    request wins, and a sound applied meanwhile (an A/B recall, a compiled preset) cancels it.
+    `isLoading()`, `getLastLoadResult()`; `deliverPendingLoads()` waits and applies where no message
+    loop runs. `loadFile()` opens any file of the kind.
+  - **Applying** swaps the document child inside the load's undo transaction, through one undoable
+    action that calls `PresetHost::presetDocumentChanging()` and `presetDocumentChanged()` on the
+    load, its undo and its redo; the host rebuilds its sound there without blocking on disk. An
+    A/B switch between two equal documents swaps nothing. A host whose rebuild is still running
+    answers `PresetHost::presetDocumentBusy()` (default false): an undo or a redo of a load then
+    refuses whole and JUCE clears the history, so a rebuild in flight never applies over an undone
+    document. A gate action opens the load's transaction (a redo refuses before any parameter
+    moves) and the swap closes it (an undo refuses before any parameter moves).
+  - **Modified** compares the parameters and `PresetHost::documentRevision()` (a number that is
+    the same for the same document, a hash of its text) with the baseline the load or save left in
+    the UI state (`PresetBaseline`), so it never compares documents and survives a session reload.
+    A sound with no baseline (a fresh instance, a recalled slot never saved) reads as modified; an
+    edit undone reads unmodified only when the text comes back byte for byte, so a document the host
+    rewrites in its own form on the first edit stays modified until saved. The hash runs on the
+    message thread when the document changed, once per change.
+  - **Saving:** `saveUserPreset` (the user folder), `saveCurrent` (over the current file; refused
+    for a factory file), `saveAs` (anywhere, the extension added). `write` is the host's own save of
+    the live sound, so the baseline is taken after it. Rename moves the file within its folder;
+    delete removes the file only.
+  - **A/B** slots keep the document child, the preset's file and its baseline beside the
+    parameters (`describeCurrent`, `recallCurrent`): a session with A/B holds up to three documents.
+  - **UI state keys:** `presetFile` (the current preset's file: its identity, since names repeat
+    across folders, and Save's target), the `PresetBaseline` child with `documentRevision`.
 - `ParameterUndoRecorder`: records user edits (gestures) only, never automation.
 - `sessionState`: write/read/restore the APVTS tree with a version; restore also fixes raw host
   values on switches that `replaceState()` would skip, and gives a stored value that is not
   finite (a damaged session) the parameter's default.
-- `UiState.h`: the shared UI state keys (scale, view, preset name, A/B, mix lock).
+- `UiState.h`: the shared UI state keys (scale, view, preset name, A/B, mix lock; a document
+  preset's file and baseline).
 - `SettingsFile`: the user's settings, never the session's: `userApplicationDataDirectory/Myzel
   Audio/<plugin>/<plugin>.settings`, opened afresh by every reader so open instances agree. The
   default view (`viewPreference`), Start Wet and the workbench's `UserSettings` keep their keys

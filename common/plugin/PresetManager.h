@@ -2,6 +2,10 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
 #include <vector>
 
 namespace myzel::plugin
@@ -27,6 +31,26 @@ public:
 
     /** The mix lock was switched. The UI state holds the setting; this tells the audio side. */
     virtual void mixLockChanged (bool /*isLocked*/) {}
+
+    /** PresetFormat::document only: the document child is about to be replaced (a preset, an A/B recall, or the undo or redo of either). */
+    virtual void presetDocumentChanging() {}
+
+    /** PresetFormat::document only: the document child was replaced; rebuild the sound from it, never blocking on disk. */
+    virtual void presetDocumentChanged() {}
+
+    /**
+        PresetFormat::document only: true while the sound is still being rebuilt from a document. The
+        undo and redo of a document swap refuse then (the history is cleared, as JUCE does for a step
+        that fails), so an undo never mixes the old document with the new preset's parameters.
+    */
+    virtual bool presetDocumentBusy() { return false; }
+
+    /**
+        PresetFormat::document only: changes whenever the document child changes and is the same for the
+        same document (a hash of its text, say), so isModified() never compares documents and a reloaded
+        session still knows its preset's document. Message thread.
+    */
+    virtual std::uint64_t documentRevision() { return 0; }
 };
 
 /** A factory preset as plain parameter values: parameter ID -> value in the parameter's own units. */
@@ -47,6 +71,35 @@ struct PresetStateProperty
     juce::Identifier lockId {};        // a bool in the UI state; while it is on, presets and A/B keep the property
 };
 
+/** What a document preset's file says about itself without being read whole: PresetDocument::readHeader. */
+struct PresetFileHeader
+{
+    juce::String category, info;
+};
+
+/**
+    Presets that are files holding a document (Agate's instruments, `.agate`): the sound is the
+    parameters plus a child of the state tree, which presets, A/B and undo carry whole. The file is
+    read on a thread of the manager's, never on the message thread (common/DESIGN.md, Presets, A/B,
+    session).
+*/
+struct PresetDocument
+{
+    juce::Identifier childType;        // the state-tree child that is part of the sound: never rename
+    juce::String fileExtension;        // with the dot
+    juce::String userFolderName { "Presets" };   // <app data>/Myzel Audio/<pluginName>/<this>
+    juce::File factoryFolder;          // read-only, listed beside the user folder; none when it does not exist
+
+    /** Any thread: the category and info line from the file's head; nullopt when the file is not a preset of this kind. */
+    std::function<std::optional<PresetFileHeader> (const juce::File&)> readHeader;
+
+    /** The manager's reader thread: the preset as a snapshot, its parameters as properties and the document as a childType child. */
+    std::function<juce::Result (const juce::File&, juce::ValueTree& snapshot)> read;
+
+    /** Message thread: writes the live sound to the file, as the host plays it (which may be newer than the state tree). */
+    std::function<juce::Result (const juce::File&)> write;
+};
+
 /** Everything a plugin's presets differ in. */
 struct PresetFormat
 {
@@ -57,6 +110,7 @@ struct PresetFormat
     juce::StringArray lockableIds;     // kept as they are while the mix lock is on
     std::vector<PresetStateProperty> stateProperties;   // non-parameter sound, if any
     std::vector<FactorySnapshot> factory;
+    std::optional<PresetDocument> document;             // presets that are files with a document child, if any
 };
 
 /**
@@ -73,6 +127,12 @@ struct PresetFormat
     on an insert never changes the balance. The modified dot ignores them too. A state property
     with a lockId is kept the same way while its own lock is on (Inkcap's seed Lock).
 
+    With PresetFormat::document, a preset is a file: factory ones from a read-only folder, user ones
+    anywhere (the user folder by default). Scanning reads headers only; loading reads the file on the
+    manager's thread and applies it on the message thread; the document child swaps inside the load's
+    undo transaction; isModified() compares the parameters and PresetHost::documentRevision() with
+    the baseline the load or save left in the UI state.
+
     Message thread only.
 */
 class PresetManager
@@ -83,10 +143,12 @@ public:
         juce::String name, category;
         bool isFactory = true;
         juce::File file;
-        juce::ValueTree values;
+        juce::ValueTree values;             // invalid for a document preset, which is read on load
+        juce::String info;                  // a document preset's info line
     };
 
     PresetManager (PresetHost& host, PresetFormat format);
+    ~PresetManager();
 
     const juce::StringArray& parameterIds() const noexcept { return format.parameterIds; }
     const juce::String& getPluginName() const noexcept { return format.pluginName; }
@@ -105,8 +167,27 @@ public:
     /** Applies a snapshot as one undo transaction and host gestures, then calls presetApplied(). */
     void apply (const juce::ValueTree& snapshot, const juce::String& undoName);
 
+    /** A document preset's load returns at once; the preset applies when its file is read (isLoading()). */
     void load (int index);
     void step (int delta);
+
+    bool hasDocument() const noexcept { return format.document.has_value(); }
+    juce::File getFactoryDirectory() const;
+
+    /** Document presets: opens any file of the kind as the current preset, read off the message thread; the newest request wins. */
+    void loadFile (const juce::File& file);
+
+    /** A document preset's file is being read or waits to apply. */
+    bool isLoading() const;
+
+    /** Why the last document load failed; ok once one applied. */
+    juce::Result getLastLoadResult() const { return lastLoadResult; }
+
+    /** Waits for the reader and applies what it read, where no message loop runs (tests, tools); true if a preset applied. */
+    bool deliverPendingLoads();
+
+    /** Document presets: the current preset's file; none for a factory snapshot or an unsaved sound. */
+    juce::File getCurrentFile() const;
 
     int getCurrentIndex() const;
     juce::String getCurrentName() const;
@@ -129,6 +210,16 @@ public:
 
     bool userPresetExists (const juce::String& name) const;
     juce::Result saveUserPreset (const juce::String& name);
+
+    /** Document presets: Save over the current preset's file; refused for a factory preset or an unsaved sound. */
+    juce::Result saveCurrent();
+
+    /** Document presets: Save as, anywhere; the file becomes the current preset. */
+    juce::Result saveAs (const juce::File& file);
+
+    /** A/B: what a slot keeps of the current preset beside its snapshot, and its recall. */
+    void describeCurrent (juce::ValueTree& slot) const;
+    void recallCurrent (const juce::ValueTree& slot);
     juce::Result renameUserPreset (int index, const juce::String& newName);
     juce::Result deleteUserPreset (int index);
 
@@ -136,14 +227,30 @@ public:
     std::function<void()> onChange;
 
 private:
+    class Reader;
+
     void notify();
     juce::File fileFor (const juce::String& name) const;
     juce::ValueTree readPresetFile (const juce::File& file) const;
     juce::ValueTree snapshotFromFactory (const FactorySnapshot& preset) const;
 
+    void scanDocuments();
+    bool documentDiffers (const juce::ValueTree& snapshot) const;
+    void replaceDocument (const juce::ValueTree& snapshot);
+    void setCurrentDocument (const juce::String& name, bool isUser, const juce::File& file);
+    void setBaseline (const juce::ValueTree& parameters);
+    bool isFactoryFile (const juce::File& file) const;
+    juce::Result writeDocument (const juce::File& file);
+    bool deliver();
+
     PresetHost& host;
     const PresetFormat format;
     std::vector<Entry> entries;
+    std::unique_ptr<Reader> reader;
+    std::uint64_t requestedGeneration = 0;      // the newest load asked for; older reads never apply
+    juce::File pendingFile;
+    bool delivering = false;
+    juce::Result lastLoadResult = juce::Result::ok();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PresetManager)
 };

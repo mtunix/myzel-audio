@@ -29,12 +29,13 @@ void AbCompare::storeInto (int slot)
     auto snapshot = presets.capture();
     snapshot.setProperty (uistate::presetName, presets.getCurrentName(), nullptr);
     snapshot.setProperty (uistate::presetUser, presets.isCurrentUserPreset(), nullptr);
+    presets.describeCurrent (snapshot);
 
     if (auto existing = ui.getChildWithName (id); existing.isValid())
         ui.removeChild (existing, nullptr);
 
     juce::ValueTree child (id);
-    child.copyPropertiesFrom (snapshot, nullptr);
+    child.copyPropertiesAndChildrenFrom (snapshot, nullptr);
     ui.appendChild (child, nullptr);
 }
 
@@ -53,8 +54,7 @@ void AbCompare::selectSlot (int slot)
     if (target.isValid() && target.getNumProperties() > 0)
     {
         presets.apply (target, slot == 0 ? "Recall A" : "Recall B");
-        presets.setCurrent (target.getProperty (uistate::presetName).toString(),
-                            (bool) target.getProperty (uistate::presetUser, false));
+        presets.recallCurrent (target);
     }
     else
     {

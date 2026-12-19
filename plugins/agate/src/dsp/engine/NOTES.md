@@ -1071,6 +1071,47 @@ coefficients for a modulated cutoff, one `tan` and one `exp2` per filter per tic
 matrix, the envelopes' `advance`, the LFOs). Further cuts that keep the bits are small; the
 `tan` and `exp2` by tables, or a cheaper LFO sine, would change the sound (`voice/NOTES.md`, *Cost*).
 
+### Measured in M5 (2026-12-19, gates step, issue #5)
+
+The two cuts are the player's (`../player/NOTES.md`, *M5 status*: both channels' sums at once,
+`toPos` without `llround`). **The gated run passes**: `AgateMeasure perf --cpu 4` at a load average
+of **1.49** (valid; `powersave` governor, core 4), 7 pass, 0 fail:
+
+| Row | Measured | Budget |
+|---|---|---|
+| Standard, r 0.5 | 96.64 | 97.9 |
+| Standard, r 1.02 | 97.04 | 97.9 |
+| Standard, r 2 | 187.37 | 195.8 |
+| Standard, r 4 | 271.79 | 342.6 |
+| 64 voices at r 0.5 | 6.227 % (6 097 cycles) | 6.4 % |
+| r 1 (copy path), reported | 79.60 | |
+
+The 64 voices streaming from disk: 0 underruns, loader 21.6 % of a core.
+
+Interleaved A/B, the M4 base against the final binary (`ab.py`, 8 rounds, load average 1.53–2.14),
+least / median of the rounds:
+
+| Row | Base | Final |
+|---|---|---|
+| r 0.5 | 98.77 / 99.16 | 96.81 / 97.08 |
+| r 1 (copy) | 79.13 / 79.87 | 79.84 / 80.12 |
+| r 1.02 | 99.70 / 100.35 | 97.46 / 97.54 |
+| r 2 | 183.67 / 185.54 | 186.60 / 187.73 |
+| r 4 | 268.57 / 270.18 | 271.21 / 271.87 |
+| 64 voices | 6.42 % / 6.43 % | 6.22 % / 6.23 % |
+| Engine with no voice | 25.70 / 26.20 | 25.40 / 26.05 |
+
+About 2 % off the 2× path and 3 % off 64 voices; r 2 and r 4 (the scaled read) come out 1–1.5 %
+higher, within what code layout moved between steps in M2, and inside their budgets by 4 % and
+21 %. An earlier A/B at a load of about 10 (void) had r 2 and r 4 lower by 1.5–2 %. r 1.02 keeps
+0.9 % of margin: a machine or compiler change can take it back.
+
+Sound-identical: the voice battery against the base build's reference file (`AGATE_VOICE_REFERENCE`,
+compare), and `AgateMeasure identity aliasing passband clicks seams flex determinism` on the full
+grids returned all 2 261 rows with the base's values (seams' 4 and flex's 4 known failures
+included), the goldens −338.987 dB as before, the 44 click dumps and Gate 8's 189 dumps
+byte-identical.
+
 ## Implementation
 
 Engine control as built in M1 part a (`Engine.cpp`, `SnapshotBuild.cpp`, `Selection.h`, `Mpe.h`,

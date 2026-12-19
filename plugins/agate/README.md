@@ -7,7 +7,15 @@ window.
 
 ![Agate](docs/screenshots/map-01-default-dark.png)
 
-**Status: in development (M4 done, the editor; next M5, the release).** The plugin builds in every format as an instrument and
+**[Download](https://github.com/mtunix/myzel-audio/releases/latest)** (from the first release on) · **[Manual](docs/MANUAL.md)** ·
+[How to install](../../README.md#installing) · [All Myzel Audio plugins](../../README.md)
+
+In beta until 1.0: instruments and saved sessions may change between releases. What is in this
+version and what is not yet verified: [release notes](docs/RELEASE_NOTES.md).
+
+**Status: 0.1.0 prepared, not yet released (M5, Ship: the manual, the release notes, the factory
+content pack, clap-validator and pluginval done, every timed gate measured at a load average of 2 or
+less; the listening pass, host runs, CI on Windows and macOS and the release itself open).** The plugin builds in every format as an instrument and
 plays instruments: the sample player, the streaming store, the voices, Flex time-stretch and the
 engine run in the processor, the session carries the `.agate` document, and CLAP note IDs,
 expressions, chokes and per-note macro modulation reach the voices. Drops (Chromatic, Optimized,
@@ -28,7 +36,7 @@ sibling of [Umber](../umber), [Cerulean](../cerulean), [Mulberry](../mulberry),
 | | |
 |---|---|
 | ![The key map, light](docs/screenshots/map-01-default-light.png) | ![Quick, Slice](docs/screenshots/quick-01-slice-dark.png) |
-| The key map: three velocity layers and the release samples, each group named by its number | **Quick**: one sound sliced at its transients, the slices on the keys |
+| The key map: four groups, each named by its number, the rules and zones of the one in focus | **Quick**: one sound sliced at its transients, the slices on the keys |
 | ![The waveform](docs/screenshots/wave-01-loop-dark.png) | ![The modulation matrix](docs/screenshots/mod-01-matrix-dark.png) |
 | **Wave**: a zone's loop, its seam and the Auto-loop candidates | **Mod**: the matrix and its envelope |
 | ![The browser](docs/screenshots/sidebar-05-browser-dark.png) | |
@@ -94,10 +102,12 @@ build/plugins/agate/tests/AgateTests_presetkit                  # the shared pre
 build/plugins/agate/tests/AgateTests "[gates]"                  # Gates 1-7 through the real engine and processor on CI's reduced grids
 build/plugins/agate/tests/AgateTests "[golden]"                 # Gate 7's goldens per tier (AGATE_UPDATE_GOLDEN=1 re-records: intended sound changes only)
 build/plugins/agate/tests/AgateTests "[measure]"                # AgateMeasure's measurements on known answers
-build/plugins/agate/tests/AgateTests "[manual]"                 # no manual until M5: the embedded one is empty and every lookup comes back empty
+build/plugins/agate/tests/AgateTests "[manual]"                 # the embedded manual: anchors, a section, a row, every map entry and help ID
 build/plugins/agate/tests/AgateTests "[.slow]"                  # the full grids (minutes)
 AGATE_PERF_CPU=4 build/plugins/agate/tests/AgateTests "[.perf]" # Gate 12, the measuring thread on one P-core of the reference machine
 xvfb-run -a tools/pluginval.sh agate build 10 vst3,lv2          # pluginval, strictness 10, VST3 and LV2
+xvfb-run -a tools/clap_validator.sh agate build                 # clap-validator 0.4.1, every test (built with cargo on first use)
+build/plugins/agate/tests/AgateTests "[editor][realtime]"       # 20 s of 64 streaming voices with the editor open: no allocation or lock on the audio thread
 ```
 
 `AgateMeasure` (built with `MYZEL_BUILD_TOOLS`, in `build/plugins/agate/tools/`) prints every
@@ -145,11 +155,22 @@ python3 tools/release.py screenshots agate --build build        # re-renders doc
 ```
 
 The timing is judged at a load average of 2 or less (it prints the load with each figure). `AGATE_CHECKS_ONLY=<owner>`
-runs one owner's self-test checks alone (`map`, `wave`, `mod`, `quick`, `sidebar`, `integration`, `review`), the
-edit loop; the full `--selftest` is the gate. The six screenshots in `docs/screenshots/` are the scenes
-`map-01-default-dark` and `-light`, `quick-01-slice-dark`, `wave-01-loop-dark`, `mod-01-matrix-dark` and
-`sidebar-05-browser-dark`, each saved as a named user instrument first so the header shows its name; render into a
-scratch folder and let `release.py` copy the ones that changed, never into the folder directly.
+runs one owner's self-test checks alone (`map`, `wave`, `mod`, `quick`, `sidebar`, `relink`, `manual`, `integration`,
+`review`), the edit loop; the full `--selftest` is the gate. The nine screenshots in `docs/screenshots/` are the
+scenes `map-01-default-dark` and `-light`, `quick-01-slice-dark`, `wave-01-loop-dark`, `mod-01-matrix-dark` and
+`sidebar-05-browser-dark` (each saved as a named user instrument first so the header shows its name), and the
+manual's `editor-04-advanced-light`, `map-06-drop-many-dark` and `manual-02-card-row-dark`; render into a scratch
+folder and let `release.py` copy the ones that changed, never into the folder directly.
+
+The factory content pack (`tools/content/README.md`: CC0 sources, the build, the checks, where it installs) is
+built by `AgateContent` through Agate's own analysis, writers and processor:
+
+```sh
+cmake --build build --target AgateContent
+python3 -I plugins/agate/tools/content/factory.py all --cache .cache/agate/content \
+        --tool build/plugins/agate/tools/AgateContent --prune     # about 20 min, downloads one instrument at a time
+build/plugins/agate/tests/AgateTests "[factory]"                  # the factory folder: the Browser's place, the pack read in place, unzipped presets
+```
 
 ## Licence
 

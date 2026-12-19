@@ -19,30 +19,61 @@ Quick Sampler (the user's reference, 2026-12-02), Ableton's Sampler and Simpler,
 The DSP, names, look, presets and content are our own. Product names never appear in the product,
 presets or marketing; they appear here and in the NOTES as references.
 
-**Status (2026-12-19):** **M0, M1, M2, M3 and M4 done** (*Milestones*; the full entries in `HISTORY.md`).
-Since M4 the instrument has its workbench editor (*UI: the workbench*, `src/ui/DESIGN.md`): Quick, Map, Wave
-and Mod in one display, Groups and the Browser beside it, the keyboard strip, the control bar with Edit at,
-the Advanced row, both themes, `AgateUiSnapshot` with its self-test, and six screenshots in `docs/screenshots/`.
-The engine plays through the processor (MIDI, MPE and CLAP note expressions
-in, nine stereo outputs, 22 parameters frozen), with streaming, the player's four tiers and the
-seam buffer, the voice DSP, the matrix, Flex on Bungee with Render Flex, the analysis jobs, Quick's
-four modes, drops, Record and Drag MIDI as undoable operations, `AgateMeasure`, and since M3 every
-format: `.agate` and `.agatepack`, SFZ, SF2/SF3, `.multisample` and Decent Sampler import, SFZ and
-`.multisample` export, relink, the session with embedded samples, instruments as presets with A/B,
-and the browser's back end with its preview voice. Open gates: Gate 5's four modulated seam rows
-(#4); Gate 8's four held rows (Rhythmic starts at +7 and +12 st, two `egmd-117` onset rows); Gate
-9's holdout failures (VSCO organ roots, NSynth electronic exact note, the exclusion list, zone per
-note on VSCO; Normalise counts its run after the fix, Settled 49); Gate 10's ConvertWithMoss oracle
-(not run here) and FluidSynth's four held rows; Gate 12 (#5) and Gate 13's timed rows, whose
-figures are void under the load rule. Nobody has listened to a render yet: the folders under
-`.cache/agate/listening/` list what to audition. The user settled the shape, the name, Flex in v1
-and a file browser (*Settled* 1–5); the manager and the milestone agents settled the rest
-(*Settled* 6–84, `DECISIONS.md`; 66–84 the editor's, provisional). Gate 13 (a), the browser's longest
-frame gap, fails at 22.5 to 23.5 ms against 20 on this machine on battery for M3's binary and M4's alike: it
-wants a run on AC power. What is left in *Decisions* without a Settled number is a
-recommendation **to confirm**. Next: M5 (ship); `HANDOFF.md` (local, beside this file) says where
-to resume. Three research passes fed the first draft (*References*): Logic's Sampler in detail, the
-Linux and open-source landscape with the formats, and sampler engine engineering.
+**Status (2026-12-19):** **M0 to M5 done; 0.1.0 is prepared, not released** (*Milestones*; the full
+entries in `HISTORY.md`; the hand-over to the user in `HANDOFF.md`, local). Agate is a sampler with its
+workbench editor (`src/ui/DESIGN.md`), a manual (`docs/MANUAL.md`, mapped to every control by
+`src/ui/ManualMap.tsv`, F1 grows a control's help into its section), 0.1.0 release notes
+(`docs/RELEASE_NOTES.md`) and a factory pack of 17 CC0 instruments built by `tools/content/` (a separate
+download, not published). The engine plays through the processor (MIDI, MPE and CLAP note expressions in,
+nine stereo outputs, 22 parameters frozen), with streaming, the player's four tiers and the seam buffer, the
+voice DSP, the matrix, Flex on Bungee, the analysis jobs, Quick's four modes, every format of M3 and the
+Browser; M5 added the relink dialog, the Browser's preview waveform, the save and A/B notes with an *Embed
+samples in the session* item (Settled 93, 94). Validated on Linux: ctest, the editor's self-test, pluginval
+at strictness 10 (VST3, LV2), clap-validator 0.4.1 (CLAP: no failure, one warning from the wrapper), the
+Standalone for 10 s, the Linux tarball installed and validated from the user folders, and the audio thread
+with the editor open: 0 allocations, 0 locks.
+
+**Open gates, with their figures** (every timed one at a load average of 2 or less, `powersave` governor,
+core 4; the machine is a desktop, Settled 101):
+- **Gate 5** (#4): the four modulated own-crossfade rows, 1.031–1.035 against 1.01× (not the player's: the
+  same loop baked under the same modulation measures 0.909–1.017, `src/dsp/player/NOTES.md`).
+- **Gate 8:** four rows held by name: 8d Rhythmic +7 / +12 st 1.42 / 1.18 ms against 1 ms; 8c `egmd-117`
+  26.55 ms against 10 ms at 1.25×, 11 of 12 onsets at 1.5×. **8e:** sixteen Rhythmic voices' note-on
+  3.84 ms against 1.5 ms (Settled 91); Tonal off its root 1.098 % at +1 st against 1.059, 2.06 % at r 2
+  against 2, 4.10 % at r 4 against 4, 2.21 % for a 96 kHz file against 2 (Settled 90); every Rhythmic
+  row and every root row passes.
+- **Gate 9** (holdout, measured once): VSCO root 94.1 % (the organ), NSynth electronic exact note 85.6 %
+  against 88 %, exact note outside the exclusion list 93.2 % against 98 %, zone per note on VSCO.
+- **Gate 10:** ConvertWithMoss never run (hand-written expectations instead); FluidSynth's four held rows.
+- **Gate 11:** relocation on Windows and macOS and the embedded size in real hosts not measured.
+- **Gate 6:** RealtimeSanitizer not run (no Clang ≥ 20 here); the allocation and lock counters pass.
+- **Gate 12, marginal** (#5 stays open): the M5 verify's four valid runs (load 1.04–1.50) pass r 0.5, r 2,
+  r 4 and 64 voices every time (96.2–96.9 / 185.8–188.1 / 270.3–272.6 cycles against 97.9 / 195.8 / 342.6,
+  6.20–6.25 % against 6.4 %); r 1.02 passes three (96.88, 97.06, 97.41) and fails one (99.47 against 97.9):
+  under 1 % of headroom there. **Passing since M5:** Gate 13 ((a) 17.19–17.23 ms against 20) and Gate 10's
+  SFZ cost (85,804 regions/s against 20,000 at load 1.21, the first valid figure).
+
+**What only a human can do** (the user's; nothing here was faked):
+- **Listen:** nobody has heard a render. The folders under `.cache/agate/listening/` each hold a README of
+  what to listen for: `content/` (the 17 factory demos: the piano choice, the organ's upper half and the
+  voice's octave, Clarinet's layers, the tuning outliers), and the earlier passes (`flex/`, `analysis/` and
+  `analysis-time/` with the NSynth exclusion list, `browser/`, `m2-demo/`).
+- **Hosts:** Ardour, Bitwig, Reaper, Carla and Zrythm with VST3, CLAP and LV2, the Standalone with a real
+  audio and MIDI device, a Browser row dragged onto the Map in a host.
+- **CI on Windows and macOS** by a push: M2 to M5 never built there (the POSIX calls found by reading are
+  guarded, Settled 102); auval on the editor; the paced rows on GitHub's runners.
+- **Legal** (root `LEGAL.md`, *Agate*): the name's registers (*Open* 1), the Bungee MPL-2.0 notice in binary
+  releases (*Open* 3), the Caveman Cosmonaut readme's older licence line beside its CC0 LICENSE.
+- **The first release** (`docs/RELEASING.md` §3): merge `main` (0.4.0) into the branch, run the six siblings'
+  `[presets]` and `[state]` suites after the shared preset change, `installer/plugins.tsv`, the CHANGELOG,
+  the root README, `site/`, the issue templates, the social preview, `DEVELOPMENT.md`; tag and publish; the
+  factory pack as a release asset (`.cache/agate/content/out/`).
+
+The user settled the shape, the name, Flex in v1 and a file browser (*Settled* 1–5); the manager and the
+milestone agents settled the rest (*Settled* 6–102, `DECISIONS.md`; 66–84 the editor's, 85–102 M5's,
+provisional). What is left in *Decisions* without a Settled number is a recommendation **to confirm**.
+Three research passes fed the first draft (*References*): Logic's Sampler in detail, the Linux and
+open-source landscape with the formats, and sampler engine engineering.
 
 ## Why this sampler, on Linux, now
 
@@ -397,8 +428,8 @@ needs a numbered set or a confident analysis (Settled 37).
   preset saves (clap-juce-extensions has no `state-context`), so the setting applies to every save
   and the manual says so.
 - **Missing samples:** a relink dialog that searches chosen folders by name and fingerprint, fixes
-  every zone at once and remembers the folder. The instrument loads with the missing zones silent
-  and marked, never refuses to load.
+  every zone at once and remembers the folder (built in M5, Settled 93; `src/ui/DESIGN.md`, *Relink*).
+  The instrument loads with the missing zones silent and marked, never refuses to load.
 - **LV2:** JUCE 9.0.5's LV2 wrapper passes no state features and has no Worker, so `state:mapPath` is
   out of reach; the fingerprint relink covers LV2 session moves and the manual says so (Settled 18).
   Ardour sessions losing sfizz's paths after a rename stays a case for the M5 host runs.
@@ -481,6 +512,15 @@ pack. The pack is a separate download (`.agatepack`), not part of the installer.
 Recommendation: CC0 material first (VCSL for orchestral and percussion; Osiris or Salamander for the
 piano, chosen by listening in M5).
 
+**Built in M5** (Settled 96, 97; `tools/content/README.md`): 17 instruments, CC0 only (VCSL, VSCO 2 CE for
+the strings, winds and brass VCSL lacks, Osiris Piano, Karoryfer's legato vocal tutorial and Caveman
+Cosmonaut, Virtuosity Drums), one stored `.agatepack` built reproducibly by `factory.py` and `AgateContent`
+through Agate's own analysis, writers and processor; `AgateContent check` opens each instrument from the
+pack and passes all 17 (the figures in `HISTORY.md`, M5). Open: the listening pass (`.cache/agate/
+listening/content/README.md`: the piano choice, the organ's upper half and the voice's octave, the tuning
+outliers, Clarinet's layers), publishing the pack, and whether the instruments menu should list a pack's
+instruments without unzipping (`PresetManager::scanDocuments`, shared code).
+
 ## Parameters
 
 **22, frozen at M0** (Settled 12; the table with ranges, defaults and mappings:
@@ -507,9 +547,10 @@ rendering and its measured cost, the snapshot tool). Where it differs from the p
 - **Mod's panel** (envelopes, LFOs) is instrument-wide; the offsets per group and zone stay the control bar's.
 - **One history** for parameters and instrument edits (Settled 73); *Add modulation* on every control's
   right-click (Settled 66, 70).
-- **Not built in M4:** the Browser's preview waveform (the file's name shows instead), a relink control in the
-  editor (relink runs from opening the instrument where its samples are), the A/B tooltip that slots are not
-  embedded (Settled 57) and the save report's warning (Settled 56) as their own messages beyond the status line.
+- **Built in M5** (what M4 left): the Browser's preview waveform, the relink dialog (Settled 93), the A/B note
+  and the save report's warning as kit dialogs with an *Embed samples in the session* item (Settled 94). Not
+  built: export, pack writing and Render Flex controls, a Load into RAM control (Settled 98), an embedded-size
+  warning (Settled 99).
 
 | Area | Contents |
 |---|---|
@@ -604,12 +645,20 @@ At 48 kHz, one core, gated in cycles on the reference machine (i9-12900K) and re
   taken at a load average of 3.5–6.7 and is void. **The first valid run** (2026-12-19, load 1.84,
   the M3 code): **fails by 0.6–1.7 %**: 98.5 cycles at r 0.5 and 99.6 at r 1.02 against 97.9, 64
   voices 6.41 % against 6.4 %; r 2 185.5 and r 4 270.5 pass; 64 voices from disk 0 underruns, the
-  loader 13.0 % of a core, worst time to empty 0.247 s.
+  loader 13.0 % of a core, worst time to empty 0.247 s. **M5 passes** (`powersave` governor, load
+  1.31–1.95, the player's `sum2` and an exact `toPos`, sound-identical): 96.7 / 97.1 / 187.1 / 271.8
+  cycles, 64 voices 6.20 %, 0 underruns from disk (the loader 44 % of a core at 0.95 GHz). The M5 verify's four
+  valid runs (load 1.04–1.50): r 0.5, 2, 4 and 64 voices pass every time; r 1.02 passes three (96.88, 97.06,
+  97.41) and fails one (99.47): **marginal**, under 1 % of headroom; #5 stays open.
 - **The load rule:** every cycle figure is taken with the measuring thread pinned to a P-core of the
   reference and the 1-minute load average at or below 2; above, the run is void (Settled 23).
 - **A Flex voice:** ≤ 1 % at r = 1 and Speed 0.5–1, ≤ 1.2 % at Speed 2, scaling with r (≤ 4 % at
   r = 4); 16 Flex voices' note-on ≤ 1.5 ms; measured locally under `[.perf]` with the load average
-  recorded (void above 2).
+  recorded (void above 2). **M5** (load 1.44–1.57): the root rows, now on the player's copy path without
+  the half-band (Settled 89), pass (Rhythmic 0.69 %, Tonal 0.92 %); off the root the budget scales as
+  max (1, r) % with the half-band (Settled 90): Rhythmic passes every row, Tonal fails at +1 st (1.098 %
+  against 1.059), r 2 (2.06 %), r 4 (4.10 %) and a 96 kHz file (2.21 % against 2); the note-on 3.84 ms
+  fails (Settled 91).
 - **Streaming:** zero underruns at a 32 k-frame head with 64 voices from an SSD; the loader's CPU
   and the worst time to empty reported. **Measured in M1:** 0 underruns, the loader 28–35 % of a
   core, worst time to empty 0.247 s (60 s, the page cache dropped); the verify run read 62–68 % with
@@ -665,7 +714,9 @@ has a *Gates* table); this list is the summary.
    Tonal reported; (d) a Flex voice starts within 1 ms of a plain voice (Tonal +12 st within 2 ms);
    (e) cost within budget, in cycles on the reference machine. M2: a strong onset the stretcher
    missed counts as beyond 10 ms (Settled 43); four rows fail and are held by name in ctest (8c
-   `egmd-117` at 1.25× and 1.5×, 8d Rhythmic at +7 and +12 st); 8e void.
+   `egmd-117` at 1.25× and 1.5×, 8d Rhythmic at +7 and +12 st); 8e void. M5: the four rows unchanged
+   (no fix found; the gates step's threshold proposals are in `HISTORY.md`, M5, not applied); 8e
+   measured at load ≤ 2 for the first time: 20 rows pass, 5 fail (*Performance budget*).
 9. **Analysis:** root key, layer order, slicing and loop gates (*Analysis*) on the holdout half of
    the labelled material, measured once. M2: slicing, auto-loop, layers and crop pass; the root-key
    rows named under *Analysis* and zone per note on VSCO fail; Normalise on NSynth failed its first
@@ -678,7 +729,8 @@ has a *Gates* table); this list is the summary.
     import (Settled 65) with caps on includes, expansion and regions (Settled 51); FluidSynth gates
     the feature bank (37 of 37 pitch, 119 of 123 level, the four misses held by name, Settled 60);
     ConvertWithMoss was not run, replaced by hand-written expectations (not run, not passed); the SFZ
-    cost row (≥ 20,000 regions/s) measured 82,812 at load 4.2, void.
+    cost row (≥ 20,000 regions/s) measured 82,812 at load 4.2, void; M5, valid (load 1.21, core 4):
+    85,804 regions/s imported, 784,610 parsed: passes.
 11. **State:** save, move the session folder, reload: samples found by relative path or fingerprint;
     renamed and moved files found, a replaced file marked, a deleted one silent; embedding
     round-trips every sample's XXH64. M0: the session state's round trip and restore rules pass.
@@ -691,13 +743,16 @@ has a *Gates* table); this list is the summary.
     its load rule); 64 voices at once; 64 streaming voices from disk with the loader's CPU and the
     worst time to empty. M2: every figure void (load average above 2). M3, the first valid run (load
     1.84): r 0.5 98.5 and r 1.02 99.6 cycles against 97.9, 64 voices 6.41 % against 6.4 %: open (#5).
+    M5: r 0.5, 2, 4 and 64 voices pass in four valid runs; r 1.02 passes three and fails one (99.47):
+    marginal, #5 open (*Performance budget*).
 13. **Browser** (`src/formats/NOTES.md`, *Browser back end*): a folder of 10,000 files lists with no
     gap over 20 ms between the editor's frames and no audio-thread allocation; a preview starts
     within 50 ms of the click from an SSD (first non-zero output sample, page cache dropped); the
     preview voice never takes or changes a playing voice. M3 (through the `Browser` facade, load
     average 4.40, so the timed rows are void and want a quiet run): longest gap 17.5 ms, preview
     worst 13.4 ms, 0 steals with Out 2 bit-identical and 42 previews heard on Main, no audio-thread
-    allocation.
+    allocation. M5 (order keys, a 1 ms drain, Settled 95; load 1.33): passes, (a) 17.23 ms, preview
+    12.6 / 33.7 ms (header unread / read) against 50.
 
 ## Milestones
 
@@ -708,7 +763,7 @@ has a *Gates* table); this list is the summary.
 | **M2: Analysis, Flex and Quick** | Root key, layers, auto-loop, crop, slicing, zone per note, normalise, file-name parsing; the NSynth exclusion list by ear; Flex per zone and slice with both types, Follow tempo, Speed and Render Flex, and the FIFO's 2× plane; Quick's four modes and the record path; gates 8–9 and the listening pass for Flex |
 | **M3: Formats and state** | SFZ, SF2/SF3, `.multisample`, `.dspreset` import; SFZ and `.multisample` export; `.agatepack`; relink; session embedding; the preset manager's file-backed kind in `common/plugin/`; the browser's back end (listing, header reads, analysis cache, preview voice); the committed format test set with ConvertWithMoss expectations, parser fuzzing; gates 10–11, 13 |
 | **M4: UI** | The kit move to `common/ui/workbench/` if not done (Settled 8); direction A (`docs/mocks/`, Settled 6) in the lane palette (Settled 33); Map, Wave, Mod, Quick, sidebar with Groups and Browser, keyboard, control bar, Advanced, status line; drag and drop; both themes; `src/ui/DESIGN.md`; snapshot tool and self-test; screenshots; editor perf |
-| **M5: Ship v1.0** | Manual, release notes, the content pack, Linux tarball, installer entry, clap-validator, CI on three platforms, host runs (Ardour, Bitwig, Reaper, Carla, Zrythm), listening pass, release (pushing and tagging left to the user) |
+| **M5: Ship v1.0** (the first release, 0.1.0 beta: Settled 85) | Manual, release notes, the content pack, Linux tarball, installer entry, clap-validator, CI on three platforms, host runs (Ardour, Bitwig, Reaper, Carla, Zrythm), listening pass, release (pushing and tagging left to the user) |
 | **M6: 1.1** | `.exs` import if *Open* 3 clears |
 
 Each milestone ends with its gates measured and a status line here. As with Halite and Basalt, the
@@ -716,6 +771,10 @@ build runs milestone by milestone by workflow (implement → independent reviews
 
 Each step's full entry is in `HISTORY.md`.
 
+- **M5 done 2026-12-19: 0.1.0 prepared, not released: the manual and release notes, the factory pack (17 CC0
+  instruments), the relink dialog and preview waveform, clap-validator and pluginval clean, Gates 12 and 13 pass
+  at load ≤ 2; open: listening, hosts, Windows and macOS CI, Gate 8e (the note-on, Tonal off its root), Gates
+  5, 8, 9's known rows, the first-release steps.**
 - **M4 done 2026-12-19: the workbench editor, five views joined, Add modulation on every control, the
   Browser's drag, one sound opens in Quick; the three reviews' findings fixed, each held by a self-test check;
   editor at most 1.13 % of a core with 64 voices, idle paints nothing; six screenshots (Gate 13 (a) red on

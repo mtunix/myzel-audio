@@ -299,3 +299,89 @@ rather than reading it whole; new entries are appended here.
     review): the snapshot tool saves the scene's instrument as a user instrument first (its own HOME). The
     headline is the Map's layered piano (`map-01-default-dark`). Rejected: "Unsaved •" in a product shot;
     editor-01's test instrument (less of the Map).
+85. **The first release is 0.1.0, a beta** (2026-12-19, M5 agent, fix step): "Ship v1.0" in the M5 row means
+    Agate's first release, at its folder's version 0.1.0, a beta like every sibling before 1.0 (root README);
+    1.0 comes when the frozen identifiers freeze. Pushing, tagging, publishing and the shared first-release edits
+    (`docs/RELEASING.md` §3) are the user's. Rejected: numbering the first release 1.0.0.
+86. **Parameter read-outs parse back to themselves** (2026-12-19, M5 agent, validation; clap-validator's
+    `param-conversions`): a non-zero time under 0.005 ms reads "0.01 ms"; Volume and Pan take two decimals where
+    one would land on the floor or the centre ("-59.99 dB", "L 0.04"). Tested on 20,001 points per parameter.
+    Rejected: two significant digits below 0.01 ms (meaningless below a sample, fragile at 0.005).
+87. **Typed text the CLAP wrapper hands over as Latin-1 is decoded again as UTF-8** (2026-12-19, M5 agent,
+    validation): clap-juce-extensions passes the host's UTF-8 as `const char*`, so "−∞ dB" arrived garbled;
+    `getValueForText` repairs text whose bytes form valid UTF-8. Rejected: ASCII read-outs in every format; a
+    patch to clap-juce-extensions in `cmake/patches` (shared by every plugin).
+88. **A reused Flex slot drops Bungee's first two output chunks after a reset** (2026-12-19, M5 agent, gates):
+    those chunks still blend the previous note's grains at valid positions, so a slot's later notes began with
+    up to 512 (Rhythmic) or 2048 (Tonal) frames of the note before. An intended sound change for a reused slot;
+    a fresh slot is unchanged and the goldens hold no Flex, so nothing was re-recorded; a test compares a used
+    slot with a fresh one to the bit. Rejected: a new stretcher per note (allocates on the audio thread);
+    judging chunks by position (the stale ones carry valid positions).
+89. **A Flex voice makes plane O only when the player reads it** (2026-12-19, M5 agent, gates; test from the
+    fix step): at ratio 1 on both ends of a tick and a whole position the player copies plane E, so the
+    half-band waits and is made from the player's trailing edge once a tick wants it. A voice bent off the
+    root mid-note renders to the bit as one that made plane O all along (`[planeo]`). Rejected: computing the
+    half-band always (0.11 % of a core per voice at the root in an interleaved A/B).
+90. **The Flex voice budget is gated where the half-band runs** (2026-12-19, M5 agent, fix step, review of
+    Settled 89): the budget was written "r = 1, the half-band included"; since 89 the root skips the
+    half-band, so the root rows are the copy path and the rows off it carry the budget, scaled with r as
+    *Budget and cap* says: ≤ max (1, r) % at Speed 1 for ±1, ±12, +24 st and for 44.1 and 96 kHz files at the
+    root. Rhythmic passes every row; Tonal fails four, by 2–10 % (1.098 % at +1 st against 1.059). Rejected:
+    redefining the budget as the copy path (the gate would pass on the one ratio that skips the work);
+    gating only +1 st.
+91. **Gate 8e's note-on bound stays 1.5 ms, failing** (2026-12-19, M5 agent, fix step): sixteen fresh Rhythmic
+    slots take 3.84 ms in their first block; the M0 figure (1.46 ms) came from reused engines. A bound fitted to
+    the measurement (4.5 ms, proposed by the gates step) would still exceed a 128-sample block (2.67 ms at
+    48 kHz), which is what the gate protects; the manual names the limit. The fix is a design that spreads a
+    chord's start-up grains over blocks. Rejected: 4.5 ms.
+92. **Flex cost is measured on held notes from 0.1 s** (2026-12-19, M5 agent, gates): the note-on row carries
+    the start-up grains; the from-the-note-on figure stays in each row's note. Rejected: gating the
+    from-the-note-on figure (it mixes the note-on into the per-voice budget).
+93. **Relink is Agate's own dialog in the kit dialog's look** (2026-12-19, M5 agent, ui-gaps): opened from the
+    status line's count, the Map's and zone list's menus and Wave; the search runs off the message thread,
+    closing stops it, a finished search is one undo step. Rejected: growing the kit's `Dialog` in `common/`
+    (three plugins to prove unchanged); chained kit dialogs (lose the progress).
+94. **Settled 56 and 57 are kit dialogs, and embedding gets a control** (2026-12-19, M5 agent, ui-gaps): a save
+    that left samples out names them with Relink…; the first A/B switch with embedding on says the other slot
+    is not embedded; *Embed samples in the session* is the instrument menu's last item, an undo step.
+    Rejected: the help card; the status line alone.
+95. **The Browser drains for at most 1 ms a frame, its batches sorted on the listing thread** (2026-12-19, M5
+    agent, ui-gaps): each entry carries an order key equal to `compareNatural` on plain names. Gate 13 (a)
+    17.10–17.27 ms against 20 in 12 runs at load ≤ 1.8. Rejected: a 4 ms budget (measured 20.15 ms); one
+    batch a frame (the merges grew with the list).
+96. **The factory pack is CC0 only, 17 instruments, built by `tools/content`** (2026-12-19, M5 agent, content;
+    rules in `tools/content/README.md`): VCSL, VSCO 2 CE, Osiris Piano, Karoryfer's legato vocal tutorial and
+    Caveman Cosmonaut, Virtuosity Drums, each pinned with its CC0 text checked; FLAC at source rate and depth;
+    a chord or demo at velocity 127 peaks at −3 dBFS; the pack a separate download, not in the installer.
+    Rejected: Salamander (CC BY 3.0 breaks CC0-only); VCSL alone (no orchestral strings, winds or brass);
+    importing the source SFZs through Agate's importer (no crop, loop choice, levels or root checks).
+97. **The content build carries what a source region says, or stops** (2026-12-19, M5 agent, fix step, content
+    review): `tune` becomes the zone's fine tune (Vocal Ah was 19–60 cents flat on 14 zones), `loop_mode=one_shot`
+    the zone's one-shot (Osiris's undamped top keys), an uncarried pitch opcode stops the build; overlapping key
+    ranges a source masks with `note_polyphony=1` are trimmed to the nearer root (Osiris key 41 sounded two
+    samples); looped instruments order their velocity layers by the held level (K-weighted 0.5–2 s), not the
+    attack. The check fails a fine tune or one-shot off the spec and any two zones of a group sounding together
+    without round robin. Rejected: a tuning gate against the pitch tracker (VCSL's harp, harpsichord and
+    vibraphone have outliers of 30–49 cents with no source tuning to carry: reported for the listening pass
+    instead); the group's note polyphony 1 for the piano (Agate's counts earlier notes on the key, not the
+    zones one note starts: both would still sound).
+98. **Load into RAM stays on, 1 GiB per instrument, without a control in 0.1.0** (2026-12-19, M5 agent, fix
+    step, manual review): the manual and release notes now say an instrument under the limit is held whole (the
+    factory piano 710 MB), and the Preload setting matters only when it streams. Rejected: building the control
+    in the fix step (a new settings item, its self-test and screenshots); turning it off by default (a change
+    to a measured default with no listening or host run behind it).
+99. **No embedded-size warning in 0.1.0** (2026-12-19, M5 agent, fix step, manual review): the manual promised a
+    warning above 512 MB that nothing calls; it now says there is none, and `embeddedSampleBytes()` stays for
+    it. Rejected: building it now (a threshold the self-test cannot reach without a 512 MB instrument).
+100. **A new session's Map shows C0 – B6** (2026-12-19, M5 agent, fix step): the fallback zoom (24–107) is the
+    zoom menu's entry, as the docs said; an opened instrument brings its own (All keys when it has none).
+    Rejected: 24–96 (C0 – C6, no menu entry); All keys for a new session (the Map's zones too thin to read).
+101. **The development machine is a desktop; the power rule reads the governor** (2026-12-19, M5 agent, fix
+    step): `chassis_type` 3 and only USB-C `ucsi-source` supplies (scope Device); their "Discharging" is a port,
+    not a battery. Earlier entries that say "on battery" (M4's Gate 13 (a) red "on battery", HISTORY) mean
+    the `powersave` governor at load. Timed figures report the load average and the governor. Rejected: keeping
+    the battery wording.
+102. **POSIX calls in tests and tools are guarded for Windows** (2026-12-19, M5 agent, fix step, ship review):
+    every `getloadavg` sits under `__unix__ || __APPLE__` like `common/testing/Gates.cpp`; the casts are
+    `std::ptrdiff_t`, the snapshot tool's `setenv` Linux-only. Found by reading; a Windows CI run is the test.
+    Rejected: a lint test for POSIX names (a list that never ends).

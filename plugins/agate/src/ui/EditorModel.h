@@ -82,6 +82,20 @@ public:
     const std::vector<formats::SampleLocation>& sampleLocations() const noexcept { return locations; }
     int missingSamples() const noexcept { return missing; }
 
+    /** The sample's status as last located; found when it is not in the table. */
+    formats::SampleStatus sampleStatus (const juce::String& sampleId) const noexcept;
+
+    /** Opens the relink dialog (the editor sets it): every place a missing sample shows offers it. */
+    std::function<void()> onRelink;
+    void requestRelink() const { if (onRelink != nullptr) onRelink(); }
+
+    /** A warning the user should not miss (a host's save that left samples out, Settled 56): the editor shows it in
+        its dialog; the status line says it too. */
+    std::function<void (const juce::String& title, const juce::String& message)> onWarning;
+
+    /** The words a menu item for relink takes where missing samples show ("Relink 3 missing samples..."); empty with none. */
+    juce::String relinkItemText() const;
+
     const engine::Group* findGroup (const juce::String& id) const noexcept { return data.findGroup (id); }
 
     /** The zone with this ID and its group, or nullptrs. */

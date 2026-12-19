@@ -55,8 +55,16 @@ private:
     void scrollToSelected();
     juce::String summaryCounts() const;
 
+    /** Scrolls in whole rows, so no row sits half under the column header. */
+    struct RowViewport final : juce::Viewport
+    {
+        void visibleAreaChanged (const juce::Rectangle<int>&) override;
+        int shownY = 0;
+    };
+
     mod::ModPanel panel;
-    juce::Viewport viewport;
+    RowViewport viewport;
+    juce::Rectangle<int> matrixArea;    // where the viewport may go: it takes whole rows of it when the rows scroll
     std::unique_ptr<Content> content;
     std::unique_ptr<AddButton> addButton;
     std::vector<std::unique_ptr<mod::SlotRow>> rows;

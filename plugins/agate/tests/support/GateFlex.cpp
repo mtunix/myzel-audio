@@ -870,19 +870,28 @@ namespace
             rig->load (instrument);
         }
 
-        /** Seconds of the engine per output second with `voices` notes at `key`, the least of `runs`. */
-        double load (int voices, int key, int runs, std::int64_t frames, int block)
+        /**
+            Seconds of the engine per output second with `voices` notes at `key`, the least of `runs`: the
+            held notes after `settle` frames (the note-on's grains have their own row), and `withNoteOn`
+            the same from the note-on, as M2 measured it.
+        */
+        double load (int voices, int key, int runs, std::int64_t frames, int block, double* withNoteOn = nullptr)
         {
-            double best = infinity;
+            double best = infinity, bestFromNoteOn = infinity;
+            const auto settle = (std::int64_t) (0.1 * hostRate) / block * block;
             for (int run = 0; run < runs; ++run)
             {
                 rig->engine().reset();
                 std::vector<engine::Event> notes;
                 for (int v = 0; v < voices; ++v)
                     notes.push_back (events::on (0, key, 1.0f, v % 16, -1));
-                const auto out = rig->render (notes, frames, { block, 0u, false, false });
-                best = std::min (best, secondsOf (out) / ((double) frames / hostRate));
+                const auto start = rig->render (notes, settle, { block, 0u, false, false });
+                const auto held = rig->render ({}, frames, { block, 0u, false, false });
+                best = std::min (best, secondsOf (held) / ((double) frames / hostRate));
+                bestFromNoteOn = std::min (bestFromNoteOn, (secondsOf (start) + secondsOf (held)) / ((double) (settle + frames) / hostRate));
             }
+            if (withNoteOn != nullptr)
+                *withNoteOn = bestFromNoteOn;
             return best;
         }
     };
@@ -993,20 +1002,24 @@ std::vector<Row> flexCost (const Options& o)
         for (const auto speed : { 0.5, 0.75, 1.0, 2.0 })
         {
             CostRig flexRig (stereo, hostRate, flexOf (type, speed), block);
-            for (const auto st : { 0, -12, 12, 24 })
+            for (const auto st : { 0, 1, -12, 12, 24 })
             {
                 if (st != 0 && ! juce::exactlyEqual (speed, 1.0))
                     continue;
-                const auto base = plain.load (voices, rootNote + st, runs, frames, block);
-                const auto all = flexRig.load (voices, rootNote + st, runs, frames, block);
+                double baseFromNoteOn = 0.0, allFromNoteOn = 0.0;
+                const auto base = plain.load (voices, rootNote + st, runs, frames, block, &baseFromNoteOn);
+                const auto all = flexRig.load (voices, rootNote + st, runs, frames, block, &allFromNoteOn);
                 const auto perVoice = 100.0 * (all - base) / voices;
                 const auto r = std::exp2 (st / 12.0);
                 const auto item = kit::format ("Speed %g, r %g", speed, r);
-                const auto note = kit::format ("%d Flex voices %.2f %%, %d plain %.2f %% of a core", voices, 100.0 * all, voices, 100.0 * base);
+                const auto note = kit::format ("held notes from 0.1 s; %d Flex voices %.2f %%, %d plain %.2f %% of a core; from the note-on %.4f %%", voices,
+                                               100.0 * all, voices, 100.0 * base, 100.0 * (allFromNoteOn - baseFromNoteOn) / voices);
+                // At the root the voice is on the player's copy path and skips the half-band; off it the half-band runs,
+                // and the budget scales with r (src/dsp/flex/NOTES.md, Budget and cap).
                 if (st == 0)
-                    rows.push_back (costRow (group, item, perVoice, speed > 1.0 ? 1.2 : 1.0, "% of a core", note));
+                    rows.push_back (costRow (group, item, perVoice, speed > 1.0 ? 1.2 : 1.0, "% of a core", "copy path; " + note));
                 else
-                    rows.push_back (kit::reported (costGate, group, item, perVoice, "% of a core", note));
+                    rows.push_back (costRow (group, item, perVoice, std::max (1.0, r), "% of a core", "half-band included; " + note));
             }
         }
 
@@ -1015,7 +1028,8 @@ std::vector<Row> flexCost (const Options& o)
             const auto audio = sineBuffer (220.0, fileRate, (std::int64_t) (12.0 * fileRate), 2, 0.4);
             CostRig p (audio, fileRate, std::nullopt, block), f (audio, fileRate, flexOf (type, 1.0), block);
             const auto perVoice = 100.0 * (f.load (voices, rootNote, runs, frames, block) - p.load (voices, rootNote, runs, frames, block)) / voices;
-            rows.push_back (kit::reported (costGate, group, kit::format ("%s file, root key, Speed 1", kit::rateName (fileRate).c_str()), perVoice, "% of a core"));
+            rows.push_back (costRow (group, kit::format ("%s file, root key, Speed 1", kit::rateName (fileRate).c_str()), perVoice,
+                                     std::max (1.0, fileRate / hostRate), "% of a core", kit::format ("r %g, half-band included", fileRate / hostRate)));
         }
     }
 

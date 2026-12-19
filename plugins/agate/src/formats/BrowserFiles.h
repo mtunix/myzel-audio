@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 // The browser's plain types (NOTES.md, Browser back end): what each file Agate opens is tagged as,
@@ -50,7 +51,15 @@ struct Entry
     FileKind kind = FileKind::other;
     std::int64_t size = 0;                  // bytes; 0 for folders
     std::int64_t modified = 0;              // ms since the epoch
+    std::u32string order;                   // orderKey (name), made by the listing's thread; empty: compared by name
 };
+
+/**
+    The name as a key whose plain comparison is the list's natural order: case ignored, a run of digits by its value
+    (2 before 10; leading zeros after, fewer first), whitespace runs as one and before any other character, other
+    marks before letters and digits. The listing makes it off the message thread, so a merge there compares keys.
+*/
+std::u32string orderKey (const juce::String& name);
 
 //==============================================================================
 /**

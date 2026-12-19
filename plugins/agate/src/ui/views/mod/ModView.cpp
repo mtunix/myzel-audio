@@ -185,12 +185,30 @@ void ModView::syncRows()
     }
 }
 
+void ModView::RowViewport::visibleAreaChanged (const juce::Rectangle<int>& area)
+{
+    // Snapped in the direction of travel, so a wheel's small steps still move a row.
+    constexpr auto h = mod::SlotRow::height;
+    const auto y = area.getY();
+    const auto rows = y >= shownY ? (y + h - 1) / h : y / h;
+    const auto most = getViewedComponent() != nullptr ? std::max (0, getViewedComponent()->getHeight() - getViewHeight()) : 0;
+    shownY = juce::jlimit (0, most, rows * h);
+    if (shownY != y)
+        setViewPosition (area.getX(), shownY);
+}
+
 void ModView::layoutContent()
 {
-    const auto rowsHeight = rows.empty() ? 34 : (int) rows.size() * mod::SlotRow::height;
-    const auto height = rowsHeight + addGap + addHeight + addGap;
+    constexpr auto h = mod::SlotRow::height;
+    const auto rowsHeight = rows.empty() ? 34 : (int) rows.size() * h;
+    auto height = rowsHeight + addGap + addHeight + addGap;
+    // Scrolling, the viewport shows whole rows and the add button's room is whole rows too, so every scroll stop
+    // (the last included) starts at a row's top.
+    const auto scrolls = height > matrixArea.getHeight();
+    viewport.setBounds (scrolls ? matrixArea.withHeight (matrixArea.getHeight() / h * h) : matrixArea);
+    if (scrolls)
+        height = rowsHeight + (addGap + addHeight + addGap + h - 1) / h * h;
     // The rows give the scroll bar its room when it shows, so it never covers the slot menus.
-    const auto scrolls = height > viewport.getHeight();
     const auto width = viewport.getWidth() - (scrolls ? scrollBarRoom : 0);
     columns = mod::Columns::forWidth (width);
     int y = 0;
@@ -331,7 +349,7 @@ void ModView::resized()
 {
     auto area = getLocalBounds().withTrimmedTop (padTop).reduced (padX, 0);
     headerArea = area.removeFromTop (headerHeight);
-    viewport.setBounds (area.withTrimmedBottom (4));
+    matrixArea = area.withTrimmedBottom (4);
     layoutContent();
     syncRows();
 }

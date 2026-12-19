@@ -117,3 +117,51 @@ scratch and the FIFO): 16 stereo 48 kHz slots take 8.8 MB Rhythmic and 25.1 MB T
   speed says (within 3 000 frames of 48 000, 1 000 of 12 000); no host tempo plays the zone's own.
 - The Flex cap (2) steals among the Flex voices. Four note-ons, two mod-wheel Speed changes, a steal
   and two releases allocate nothing on the audio thread.
+
+## Gate 8 in M5 (2026-12-19)
+
+What changed is `NOTES.md`, *As built in M5*. Machine: `powersave` governor, measuring
+thread on core 4, figures in % of a core at the 4.7 GHz reference (`flexperf` counts cycles).
+
+**8e, the gated run** (`AgateMeasure flexperf --cpu 4`, load average **1.61**, valid): 12 pass,
+1 fail. One voice over a plain one, held notes from 0.1 s (the figure from the note-on in brackets):
+
+| | 0.5× | 0.75× | 1× | 2× (≤ 1.2) | r 1.0595 (+1 st) | r 0.5 | r 2 | r 4 | 44.1 kHz file | 96 kHz file |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Rhythmic | 0.707 (0.723) | 0.706 (0.724) | 0.706 (0.725) | 0.707 | 0.877 | 0.415 | 1.630 | 3.252 | 0.770 | 1.812 |
+| Tonal | 0.915 (0.952) | 0.915 (0.959) | 0.910 (0.965) | 0.921 | 1.095 | 0.524 | 2.038 | 4.061 | 0.957 | 2.163 |
+
+Sixteen voices in one 128-sample block: note-on **3.83 ms** Rhythmic (gate 1.5 ms, **FAIL**) and
+10.74 ms Tonal (reported); the worst block after it 13.6 % and 16.9 % (gate 50 %); sixteen plain
+voices' note-on 0.046 ms. Memory unchanged: 8.82 MB and 25.11 MB (16 and 32 MB).
+
+The r = 1 rows ride the player's copy path, where plane O is not made; off it (+1 st) Tonal costs
+1.095 %, Rhythmic 0.877 %. The budget's "r = 1" is met as written; whether it means the copy path
+is for `PLAN.md` (proposed).
+
+**The steps, interleaved A/B** (`abflex.py`: the two binaries alternate, the order flips each round,
+`flexperf --quick --cpu 4`, least of N rounds; medians within 2 % of it):
+
+| Row | M4 base → Timeline runs (old method, 6 rounds, load 5.6–6.4, void) | → plane O when wanted (held notes, 6 rounds, load 1.59–2.64) |
+|---|---|---|
+| Rhythmic 1×, r 1 | 0.912 → 0.855 | 0.816 → 0.700 |
+| Tonal 1×, r 1 | 1.115 → 1.140 (the reuse fix: more grains in the window) | 0.998 → 0.889 |
+| Rhythmic r 2 / r 4 | 1.786 → 1.655 / 3.536 → 3.260 | 1.622 → 1.620 / 3.231 → 3.226 |
+| Tonal r 2 / r 4 | 2.150 → 2.096 / 4.273 → 4.067 | 2.023 → 2.028 / 4.032 → 4.046 |
+| Rhythmic note-on, ms | 2.43 → 3.87 (the reuse fix) | 3.85 → 3.80 |
+| Tonal note-on, ms | 4.64 → 10.98 (the reuse fix) | 10.56 → 10.59 |
+| Rhythmic worst block, % | 17.0 → 16.0 | 15.8 → 13.9 |
+
+The first column's binaries also differ by the reuse fix; the second's only by plane O (both measure
+held notes). Plane O when wanted saves about 0.11 % a voice at r = 1, more than the 0.06 % inferred
+for the half-band (its staging goes too).
+
+**Why the note-on stays above 1.5 ms.** Fresh slots compute 5–6 Rhythmic grains each at a note-on
+(4 at the least: `NOTES.md`, *As built in M5*); a Rhythmic grain costs 33–42 µs (wall clock, first
+eight grains: 32.7, 32.3, 33.4, 36.7, 41.7, 42.8, 41.8, 42.2 µs; Tonal 153–193 µs; under load).
+Sixteen voices: 93 grains ≈ 3.8 ms, at the least 64 ≈ 2.1–2.7 ms. The M0 study's 1.46 ms was a
+reused engine (`flexbench … --repeat 9` 0.47 ms, `--repeat 1` 2.1–2.4 ms, wall clock, load 4.8).
+
+**Fresh slots unchanged:** `AgateMeasure flex` (193 rows) the same values as the M4 base, its 189
+dumps (`--dump`) byte-identical; the held rows as before (8c `egmd-117` 1.25× 26.55 ms, 1.5× 11 of
+12; 8d Rhythmic +7 st 1.42 ms, +12 st 1.18 ms).

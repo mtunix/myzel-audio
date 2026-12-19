@@ -84,8 +84,9 @@ namespace
 
         ~RelinkOperation() override { job.stop(); }
 
-        void start (const juce::Array<juce::File>& folders)
+        void start (const juce::Array<juce::File>& folders, std::shared_ptr<formats::relink::Progress> searchProgress)
         {
+            progress = std::move (searchProgress);
             auto& host = processor.getInstrumentHost();
             if (host.isLoading() || host.pendingEdit().has_value())
             {
@@ -106,13 +107,13 @@ namespace
                     formats::relink::remember (o.learnt, folders);
                 auto shared = std::make_shared<formats::relink::Outcome> (std::move (o));
                 post ([shared] (RelinkOperation& self) { self.finishWith (*shared); });
-            });
+            }, progress);
         }
 
         const formats::relink::Outcome& outcome() const noexcept { return result; }
 
     private:
-        float workProgress() const override { return 0.0f; }
+        float workProgress() const override { return progress != nullptr ? progress->fraction() : 0.0f; }
         void stopWork() override { job.cancel(); }
 
         void finishWith (const formats::relink::Outcome& o)
@@ -144,6 +145,7 @@ namespace
 
         AgateProcessor& processor;
         formats::relink::Job job;
+        std::shared_ptr<formats::relink::Progress> progress;
         engine::Instrument searched;
         juce::File documentFile;
         std::vector<formats::SampleLocation> before;
@@ -375,12 +377,13 @@ void InstrumentBuilder::stopRecording()
 }
 
 std::shared_ptr<build::Operation> InstrumentBuilder::relink (const juce::Array<juce::File>& folders,
-                                                             std::function<void (const formats::relink::Outcome&)> onOutcome)
+                                                             std::function<void (const formats::relink::Outcome&)> onOutcome,
+                                                             std::shared_ptr<formats::relink::Progress> progress)
 {
     auto op = std::make_shared<RelinkOperation> (*ctx, processor);
     if (onOutcome != nullptr)
         op->onFinished = [onOutcome] (const build::Operation& o) { onOutcome (static_cast<const RelinkOperation&> (o).outcome()); };
-    op->start (folders);
+    op->start (folders, progress != nullptr ? std::move (progress) : std::make_shared<formats::relink::Progress>());
     return keep (op);
 }
 

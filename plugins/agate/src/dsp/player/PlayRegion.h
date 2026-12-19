@@ -15,7 +15,14 @@ using Pos = std::int64_t;
 inline constexpr int fracBits = 32;
 inline constexpr Pos posOne = Pos (1) << fracBits;
 
-inline Pos toPos (double frames) noexcept { return (Pos) std::llround (frames * 4294967296.0); }
+/** llround (frames · 2³²), half away from zero, without the library call: x − trunc (x) is exact (|x| < 2⁶³). */
+inline Pos toPos (double frames) noexcept
+{
+    const auto x = frames * 4294967296.0;
+    const auto whole = (std::int64_t) x;
+    const auto rest = x - (double) whole;
+    return (Pos) (whole + (rest >= 0.5 ? 1 : 0) - (rest <= -0.5 ? 1 : 0));
+}
 inline std::int64_t intOf (Pos p) noexcept { return p >> fracBits; }      // floor, also below 0
 inline Pos wholePos (std::int64_t frame) noexcept { return (Pos) frame << fracBits; }
 

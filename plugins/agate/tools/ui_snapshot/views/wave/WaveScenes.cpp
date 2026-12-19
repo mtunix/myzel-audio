@@ -100,8 +100,12 @@ namespace
 
     double loadAverage()
     {
+       #if defined (__unix__) || defined (__APPLE__)
         double load[3] {};
         return getloadavg (load, 3) > 0 ? load[0] : -1.0;
+       #else
+        return -1.0;
+       #endif
     }
 
     //==============================================================================

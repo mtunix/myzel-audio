@@ -154,6 +154,11 @@ juce::Rectangle<int> DropOverlay::pillArea() const
     const auto text = countOf (paths.size(), "file", "files");
     const auto w = textWidth (fonts->monoMedium (type::control), text) + 20.0f;
     auto r = juce::Rectangle<float> (pointer.x + 10.0f, pointer.y + 16.0f, w, 24.0f);
+    // Over a card the pill drops under the card's caption ("release to map") where it would hide it, onto the card's
+    // foot: the one place there that holds no text.
+    if (const auto over = targetAt (pointer))
+        if (const auto caption = cardOf (*over).reduced (14.0f).removeFromBottom (16.0f); r.intersects (caption))
+            r.setY (caption.getBottom() + 4.0f);
     r = r.constrainedWithin (getLocalBounds().toFloat().reduced (4.0f));
     return r.getSmallestIntegerContainer().expanded (1);
 }

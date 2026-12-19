@@ -6,6 +6,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <set>
 #include <cstring>
 
@@ -75,7 +76,7 @@ namespace
     {
         const auto size = in.getTotalLength();
         juce::MemoryBlock bytes;
-        in.readIntoMemoryBlock (bytes, (ssize_t) std::min<std::int64_t> (size, instrumentReadLimit));
+        in.readIntoMemoryBlock (bytes, (std::ptrdiff_t) std::min<std::int64_t> (size, instrumentReadLimit));
         if (size > instrumentReadLimit)
             info.partial = true;
         return juce::String::createStringFromData (bytes.getData(), (int) bytes.getSize());
@@ -258,7 +259,7 @@ namespace
             if (s == nullptr)
                 return {};
             juce::MemoryBlock bytes;
-            s->readIntoMemoryBlock (bytes, (ssize_t) e->uncompressedSize);
+            s->readIntoMemoryBlock (bytes, (std::ptrdiff_t) e->uncompressedSize);
             return juce::String::createStringFromData (bytes.getData(), (int) bytes.getSize());
         };
 
@@ -345,7 +346,7 @@ namespace
             seen.insert (id);
             chunks.write (chunk, 8);
             juce::MemoryBlock body;
-            if (in.readIntoMemoryBlock (body, (ssize_t) padded) != (size_t) padded)
+            if (in.readIntoMemoryBlock (body, (std::ptrdiff_t) padded) != (size_t) padded)
                 break;
             chunks.write (body.getData(), body.getSize());
         }

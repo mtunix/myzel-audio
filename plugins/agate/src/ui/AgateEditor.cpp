@@ -12,6 +12,26 @@ namespace agate::ui
 using myzel::workbench::Dialog;
 using myzel::workbench::HelpText;
 
+/** A click on the status line's count of missing samples opens relink; the pointer shows it can. */
+struct AgateEditor::StatusClicks final : juce::MouseListener
+{
+    explicit StatusClicks (AgateEditor& e) : editor (e) {}
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        const auto over = editor.relinkSummaryArea().contains (e.getEventRelativeTo (&editor.statusLine).getPosition());
+        editor.statusLine.setMouseCursor (over ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (e.mouseWasClicked())
+            editor.statusLineClicked (e.getEventRelativeTo (&editor.statusLine).getPosition());
+    }
+
+    AgateEditor& editor;
+};
+
 namespace
 {
     constexpr ViewKind viewKinds[] { ViewKind::quick, ViewKind::map, ViewKind::wave, ViewKind::mod };
@@ -43,6 +63,7 @@ AgateEditor::AgateEditor (AgateProcessor& p)
       statusLine (*controller),
       presetMenus (*this, header, *controller, dialog,
                    { "Name your instrument. It is stored as a file in your user instrument folder, with its samples' paths.", true }),
+      relink (*model),
       vblank (this, [this] (double t)
               {
                   if (vblankClock)
@@ -68,6 +89,35 @@ AgateEditor::AgateEditor (AgateProcessor& p)
     addChildComponent (keyboard);
     addChildComponent (advanced);
     addChildComponent (dialog);
+    addChildComponent (relink);
+    model->onRelink = [this]
+    {
+        dialog.close();
+        relink.setBounds (getLocalBounds());
+        relink.open();
+    };
+    statusClicks = std::make_unique<StatusClicks> (*this);
+    statusLine.addMouseListener (statusClicks.get(), false);
+    model->onWarning = [this] (const juce::String& title, const juce::String& message) { showWarning (title, message); };
+
+    // The instrument's menu ends with its session setting; the kit builds the rest (Settled 56, 57).
+    header.onPresetMenu = [this]
+    {
+        showMenu (header.getPresetName(), instrumentMenu(), [this] (int r)
+                  {
+                      if (r == embedItemId)
+                          toggleEmbedding();
+                      else
+                          presetMenus.performPresetItem (r);
+                  });
+    };
+    header.getAb().setIndex = [this] (int slot)
+    {
+        const auto embedding = model->instrument().embedSamplesInSession;
+        controller->getAb().selectSlot (slot);
+        if (embedding || processor.getInstrumentData().embedSamplesInSession)
+            noteAbNotEmbedded();
+    };
 
     // Keyboard order follows the window top to bottom: the view, its right column and the keyboard, then the rows below.
     header.setExplicitFocusOrder (1);
@@ -98,6 +148,9 @@ AgateEditor::AgateEditor (AgateProcessor& p)
 
 AgateEditor::~AgateEditor()
 {
+    statusLine.removeMouseListener (statusClicks.get());
+    model->onRelink = nullptr;
+    model->onWarning = nullptr;
     closing();
     model->endGesture();
     model->removeListener (this);
@@ -264,6 +317,7 @@ void AgateEditor::relayout (bool always)
     statusLine.setBounds (layout.status);
     dialog.setBounds (getLocalBounds());
     dialog.toFront (false);
+    relink.setBounds (getLocalBounds());
     ++fullLayouts;
     repaint();
 }
@@ -314,6 +368,80 @@ void AgateEditor::animateFrame (double timeSeconds)
     controlBar.update();
     advanced.update();
     statusLine.update();
+    relink.frame();
+}
+
+juce::PopupMenu AgateEditor::instrumentMenu()
+{
+    auto m = presetMenus.presetMenu();
+    m.addSeparator();
+    m.addItem (embedItemId, "Embed samples in the session", ! model->isLoading(), model->instrument().embedSamplesInSession);
+    return m;
+}
+
+void AgateEditor::showWarning (const juce::String& title, const juce::String& message)
+{
+    // Never over a dialog the user is in: the status line has said it already.
+    if (dialog.isOpen() || relink.isOpen())
+        return;
+    Dialog::Options o;
+    o.title = title;
+    o.message = message;
+    o.confirmLabel = "OK";
+    o.withCancel = false;
+    if (model->missingSamples() > 0)
+    {
+        o.linkLabel = "Relink...";
+        o.onLink = [this] { model->requestRelink(); };
+    }
+    dialog.open (o);
+}
+
+void AgateEditor::toggleEmbedding()
+{
+    const auto on = ! model->instrument().embedSamplesInSession;
+    if (! model->edit (on ? "Embed samples in the session" : "Keep samples out of the session",
+                       [on] (engine::Instrument& i) { i.embedSamplesInSession = on; }))
+        return;
+    controller->flash (on ? "Samples embedded" : "Samples referred to",
+                       on ? "Every save of the session holds the samples this instrument plays; the A/B slot you do not hear keeps its paths."
+                          : "The session refers to the samples' files; moved samples are found again by Relink.");
+}
+
+void AgateEditor::noteAbNotEmbedded()
+{
+    // Once per editor: the second switch needs no reminder (Settled 57).
+    if (abNoteShown || dialog.isOpen() || relink.isOpen())
+        return;
+    abNoteShown = true;
+    Dialog::Options o;
+    o.title = "A/B slots are not embedded";
+    o.message = "A saved session holds the samples of the instrument you hear when the host saves. The other slot keeps its "
+                "instrument as text, so when you switch to it its samples are found by their paths, or by Relink if they moved.";
+    o.confirmLabel = "OK";
+    o.withCancel = false;
+    dialog.open (o);
+}
+
+bool AgateEditor::statusLineClicked (juce::Point<int> at)
+{
+    if (! relinkSummaryArea().contains (at))
+        return false;
+    model->requestRelink();
+    return relink.isOpen();
+}
+
+juce::Rectangle<int> AgateEditor::relinkSummaryArea() const
+{
+    // The kit draws the summary right-aligned, 20 px in from the right, in at least 30 % of the line: that much is sure.
+    const auto summary = controller->modeSummary();
+    if (model->missingSamples() <= 0 || ! summary.contains ("missing"))
+        return {};
+    const auto line = statusLine.getLocalBounds().reduced (14, 0).withTrimmedRight (6);
+    const juce::SharedResourcePointer<myzel::workbench::Fonts> fonts;
+    const auto width = std::min ((int) std::ceil (myzel::workbench::textWidth (fonts->mono (myzel::workbench::type::label), summary)) + 2,
+                                 line.getWidth() * 3 / 10);
+    return line.withLeft (line.getRight() - width);
 }
 
 void AgateEditor::modelChanged (unsigned changes)
@@ -397,6 +525,7 @@ void AgateEditor::sessionRestored()
 {
     // The host restored a session while the editor is open: its UI state (view, scope, selection, sidebar) comes with it.
     dialog.close();
+    relink.close();
     model->sessionRestored();
     resized();
     animateFrame (lastFrameTime());
@@ -404,6 +533,11 @@ void AgateEditor::sessionRestored()
 
 bool AgateEditor::dismiss()
 {
+    if (relink.isOpen())
+    {
+        relink.close();
+        return true;
+    }
     if (! dialog.isOpen())
         return false;
     dialog.close();

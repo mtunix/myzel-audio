@@ -209,3 +209,63 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
   - **Not done:** the Browser's preview waveform; a relink control in the editor; the A/B and save-report
     messages of Settled 56 and 57 beyond the status line; dragging a Browser row onto the Map by hand (the
     drag cannot be driven headless; the drop path is checked); Gate 13 (a) on AC power; listening to anything.
+
+- **M5 done 2026-12-19: 0.1.0 prepared, not released: the manual and release notes, the factory pack (17 CC0
+  instruments), the relink dialog and preview waveform, clap-validator and pluginval clean, Gates 12 and 13 pass
+  at load ≤ 2; open: listening, hosts, Windows and macOS CI, Gate 8e (the note-on, Tonal off its root), Gates
+  5, 8, 9's known rows, the first-release steps.** Five streams (manual, content, validation, gates, the editor's
+  gaps), one integration step, three independent reviews (manual and docs, content, ship) and a fix step. The
+  version is 0.1.0, a beta (Settled 85); nothing was pushed, tagged or published, and nobody has listened.
+  - **Manual and release notes:** `docs/MANUAL.md` (the window, Quick, the Map, Wave, Groups, Mod, Flex, the
+    Browser, formats, the factory library, quality and CPU, limits, measured figures), `src/ui/ManualMap.tsv`
+    mapping every control to its section (`AgateTests "[manual]"`, 772 assertions), F1 on a control grows its
+    help card into the section; `docs/RELEASE_NOTES.md` marked prepared, not published. Three screenshots added
+    (`editor-04-advanced-light`, `manual-02-card-row-dark`, `map-06-drop-many-dark`).
+  - **Content** (Settled 96, 97; `tools/content/README.md`): `factory.py` writes the specs from the sources'
+    SFZ and file names, fetches each file pinned to a commit with its CC0 text checked
+    (`sources.lock.tsv`, 655 files), `AgateContent` builds each instrument through Agate's analysis, writers
+    and processor, packs and checks. After the fix step's rebuild: 17 instruments, 243.1 MB (budget 300), SHA-256
+    `a588b7856a72c28e99cd6072f75cd1fd03baffcb53ea4690635ec6cf7c8bac97`; the check opens each from the pack: 0
+    missing, 0 mismatched, every loop within the seam metrics, every chord at −2.96 to −3.04 dBFS (the two kits
+    levelled by their demo phrase instead: chords −3.65 and −9.54) and every demo peak at −2.96 dBFS or below,
+    load 434 ms and 710 MB resident at most (Osiris Piano), 17 pass at load 1.70–1.89. Layers levelled by their
+    held level for looped instruments (Clarinet 20, French Horn 9, Strings 7, Flute 5, Vibraphone 5, Trumpet 3,
+    Studio Kit 3). Tuning against the tracker, reported: Vocal Ah worst 12 cents (up to 50 before its tunes were
+    carried), Harpsichord 49, Vibraphone 41, Concert Harp 30, Osiris Piano 29, Glockenspiel 25, the rest 5 or
+    less. Demos for the listening pass in `.cache/agate/listening/content/`.
+  - **Validation** (Settled 86, 87): pluginval strictness 10 on VST3 and LV2 passes, from the build and from the
+    Linux tarball installed into the user folders; clap-validator 0.4.1 (`tools/clap_validator.sh`, new at the
+    root) 35 passed, 0 failed, 1 warning (the wrapper's), 8 skipped; the Standalone runs 10 s;
+    `RealtimeEditorTests.cpp` drives the audio thread with the editor open: 0 allocations, 0 locks. Fixed on the
+    way: read-outs that did not parse back to themselves, typed UTF-8 the CLAP wrapper hands over as Latin-1.
+  - **Gates** (Settled 88, 89, 92): a reused Flex slot played the start of its previous note (Bungee's first two
+    chunks after a reset); now dropped, fresh-slot renders byte-identical. Plane O made only when the player
+    reads it (the root's copy path skips the half-band, the same bits). `flexperf` measures held notes from
+    0.1 s. The player's `sum2` and an exact `toPos` (sound-identical) brought Gate 12 to pass: 96.7 / 97.1 /
+    187.1 / 271.8 cycles against 97.9 / 97.9 / 195.8 / 342.6, 64 voices 6.20 % against 6.4 %, 0 underruns
+    (load 1.31–1.95, `powersave`, core 4); the verify's four valid runs then failed r 1.02 once (99.47 against 97.9,
+    three passes at 96.88–97.41): marginal, #5 open. Gate 8's four held rows unchanged; the step's threshold proposals
+    (8d to 1.5 ms off the root, 8c's onset rule, Gate 5's modulated rows) not applied.
+  - **The editor's gaps** (Settled 93–95, 98–100): the relink dialog (folders searched by name and fingerprint,
+    the folder remembered), the Browser's preview waveform, the save report and the A/B note as kit dialogs with
+    *Embed samples in the session*; the Browser drains at most 1 ms a frame with its batches sorted on the
+    listing thread: Gate 13 (a) 17.23 ms against 20 (load 1.33), preview 12.6 / 33.7 ms against 50. A new
+    session's Map shows C0 – B6.
+  - **Integration:** ctest 600 of 600 (one skipped, the LV2 bypass), the UI self-test 0 failures, every untimed
+    gate row passing except the known ones (seams 4: Gate 5's modulated rows 1.031–1.035; flex 4: Gate 8's held
+    rows; rootkey 1: the NSynth exclusion list's exact note 94.3 % against 98 % on the tune corpus).
+  - **Reviews and the fix step:** Windows builds of the tests and the snapshot tool called `getloadavg` and other
+    POSIX functions unguarded (Settled 102); the Flex budget gated only at the root, where the half-band no
+    longer runs (Settled 90: off-root rows now gated at max (1, r) %); no test of a voice leaving the copy path
+    (`[planeo]`: 256 ticks without plane O, then plane O, equal to the bit to plane O forced on, both types);
+    the 4.5 ms note-on bound fitted to the measurement (Settled 91: kept at 1.5, failing); the content dropped
+    Vocal Ah's `tune` and let Osiris's E1 and F1 sound together on key 41 (Settled 97: carried, trimmed, and the
+    check refuses both; the old pack fails the new check on exactly those two); the manual promised a 512 MB
+    warning (Settled 99) and described streaming where Load into RAM holds the whole file (Settled 98); the
+    Resonance range, the Map's default zoom, the factory library's credits, the Gate 9 figure and the
+    clap-validator warning in the notes; "on battery" in six docs (Settled 101: a desktop whose USB-C supplies
+    read Discharging). After the fix: ctest 601 of 601 (the LV2 bypass skipped), the UI self-test 0 failures, no
+    compiler warning. Measured after the fix (load 1.44–1.57, core 4): `flexperf` 20 pass, 5 fail, 2 reported:
+    Rhythmic every row (root 0.69 %, +1 st 0.86, r 2 1.60, r 4 3.18, 96 kHz 1.81), Tonal root 0.92 %, +1 st
+    1.098 against 1.059, r 2 2.06, r 4 4.10, 96 kHz 2.21 against 2, sixteen Rhythmic note-ons 3.84 ms against
+    1.5; the worst block 14.1 % Rhythmic and 18.4 % Tonal against 50; memory 8.8 / 25.1 MB.

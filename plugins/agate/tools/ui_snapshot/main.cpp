@@ -277,7 +277,10 @@ void timeDisplay()
                      targets[i].paints > 0 ? targets[i].ms / targets[i].paints : 0.0);
 
     double load[3] {};
-    const auto loads = getloadavg (load, 3);
+    int loads = -1;
+   #if defined (__unix__) || defined (__APPLE__)
+    loads = getloadavg (load, 3);
+   #endif
     std::printf ("display at 200 %% (load average %.2f): frame clock %.3f ms + repaints %.3f ms per frame = %.2f %% of a core at 60 fps "
                  "(budget: under %.0f %%)\n",
                  loads > 0 ? load[0] : -1.0, clockMs / frames, paintMs / frames, (clockMs + paintMs) / frames * 6.0, uiBudgetPercent);
@@ -412,7 +415,9 @@ void timeViews()
         }
         const auto window = (double) editor.getWidth() * editor.getHeight();
         const auto editorMs = (frameMs + present.paintMs) / frames;
+   #if defined (__unix__) || defined (__APPLE__)
         getloadavg (load, 3);
+   #endif
         std::printf ("%s at 200 %%, %.1f voices (at least %d): frame clock %.3f ms + repaints %.3f ms a frame = %.2f %% of a core at 60 fps "
                      "(budget under %.0f %%); %d paints, %.2f %% of the window a frame; the message loop besides %.3f ms a frame; "
                      "load average %.2f%s\n",
@@ -421,8 +426,15 @@ void timeViews()
                      seen ? "" : " (void: the probe saw no full repaint)");
 
         // The audio stops: what the voices showed stays, so nothing may ask for a repaint.
+        // The window finishes what the last frames asked first: under load the X server's blit completion can take longer
+        // than one present's loop, and the playheads' last repaint, left pending, landed in the count below.
         rig.frames (30);
-        present();
+        for (int i = 0, quiet = 0; i < 200 && quiet < 10; ++i)
+        {
+            const auto before = probe.paints;
+            present();
+            quiet = probe.paints == before ? quiet + 1 : 0;
+        }
         present.reset();
         probe.reset();
         auto idleMs = 0.0;
@@ -457,7 +469,9 @@ void timeViews()
             ms += cpuMs() - t0;
             present();
         }
+   #if defined (__unix__) || defined (__APPLE__)
         getloadavg (load, 3);
+   #endif
         std::printf ("nothing playing, the audio running: frame clock %.4f ms + repaints %.4f ms a frame, %d paints in 600 frames; "
                      "load average %.2f\n", ms / 600.0, present.paintMs / 600.0, probe.paints, load[0]);
         rig.editor().removeChildComponent (&probe);
@@ -475,9 +489,11 @@ int main (int argc, char* argv[])
                           .getChildFile ("agate-ui-home-" + juce::String (juce::Time::currentTimeMillis()) + "-"
                                          + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
     home.createDirectory();
+   #if ! JUCE_WINDOWS // Windows' user folders do not follow the environment; the tool runs under xvfb on Linux.
     for (const auto* var : { "HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME" })
         setenv (var, home.getChildFile (var).getFullPathName().toRawUTF8(), 1);
     setenv ("HOME", home.getFullPathName().toRawUTF8(), 1);
+   #endif
 
     std::vector<char*> args;
     for (int i = 0; i < argc; ++i)

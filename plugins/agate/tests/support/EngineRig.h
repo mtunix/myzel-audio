@@ -52,6 +52,7 @@ struct RigSetup
     int workers = 2;
     stream::StreamSettings streaming;       // whole files in RAM by default
     std::shared_ptr<stream::ReaderSource> readers;  // null: files on disk
+    std::function<std::unique_ptr<flex::Factory>()> flexFactory;    // null: flex::makeFactory
 };
 
 /** How a render cuts its blocks. */

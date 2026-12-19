@@ -50,14 +50,18 @@ namespace
         stream::FrameRun run {};
         bool valid = false;
 
-        bool get (std::int64_t f, int channels, float* out) noexcept
+        /** Makes `run` hold f; false when f is not readable now. */
+        bool locate (std::int64_t f) noexcept
         {
             if (! valid || ! run.contains (f))
-            {
                 valid = view.find (f, run);
-                if (! valid)
-                    return false;
-            }
+            return valid;
+        }
+
+        bool get (std::int64_t f, int channels, float* out) noexcept
+        {
+            if (! locate (f))
+                return false;
 
             for (int c = 0; c < channels; ++c)
                 out[c] = *run.evenAt (c, f);
@@ -475,6 +479,34 @@ bool Timeline::read (const stream::SampleView& source, std::int64_t u, int n, co
             const auto j = j0 + i;
             const auto q = p.q0 + p.dir * j;
             const auto f = fileOf (q);
+
+            // Outside the blend and the fades a frame is the file's own: the run it lies in, copied at once.
+            if (j < blendFrom && ! (invFadeIn > 0.0 && q < fadeInEnd) && ! (invFadeOut > 0.0 && q >= fadeOutStart) && main.locate (f))
+            {
+                auto plain = std::min<std::int64_t> (m - i, blendFrom - j);
+                if (p.dir > 0 && invFadeOut > 0.0)
+                    plain = std::min (plain, fadeOutStart - q);
+                if (p.dir < 0 && invFadeIn > 0.0)
+                    plain = std::min (plain, q - fadeInEnd + 1);
+                plain = std::min (plain, fileDir > 0 ? main.run.end - f : f - main.run.first + 1);
+
+                const auto last = f + fileDir * (plain - 1);
+                result.lowest = std::min ({ result.lowest, f, last });
+                result.highest = std::max ({ result.highest, f, last });
+                for (int c = 0; c < channels; ++c)
+                {
+                    const auto* from = main.run.evenAt (c, f);
+                    auto* to = dst[(size_t) c] + k + i;
+                    if (fileDir > 0)
+                        std::copy (from, from + plain, to);
+                    else
+                        for (std::int64_t t = 0; t < plain; ++t)
+                            to[t] = from[-t];
+                }
+                i += (int) plain - 1;
+                continue;
+            }
+
             std::array<float, 2> v {};
             if (! main.get (f, channels, v.data()))
             {

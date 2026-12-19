@@ -348,17 +348,27 @@ std::shared_ptr<build::Operation> Browser::sendTo (std::vector<juce::File> files
 
 void Browser::service()
 {
-    auto batch = listing.takeBatch();
-    if (! batch.empty())
+    // Batches until the budget is spent, the rest next time: a slow machine lists more slowly, never in long frames.
+    const auto started = juce::Time::getMillisecondCounterHiRes();
+    auto merged = false;
+    for (;;)
     {
-        std::sort (batch.begin(), batch.end(), fb::Listing::listOrder);
+        auto batch = listing.takeBatch();
+        if (batch.empty())
+            break;
+
+        // Sorted by the listing's thread on keys it made: the merge compares keys and moves entries, nothing more.
         const auto mid = list.insert (list.end(), batch.begin(), batch.end());
         std::inplace_merge (list.begin(), mid, list.end(), fb::Listing::listOrder);
+        merged = true;
         if (listener != nullptr)
             listener->entriesAdded (batch);
+        if (juce::Time::getMillisecondCounterHiRes() - started >= serviceBudgetMs)
+            break;
+    }
+    if (merged)
         // The rows on screen may have changed under a merge; read theirs first.
         setVisibleRows (visibleFirst, visibleCount > 0 ? visibleCount : 64);
-    }
 
     for (auto& i : infoReader->takeResults())
     {

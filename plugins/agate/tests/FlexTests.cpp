@@ -9,6 +9,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
 #include <cmath>
 #include <numbers>
 
@@ -381,4 +382,128 @@ TEST_CASE ("Flex: the polyphony cap steals in the plain order, a Flex voice firs
 
     // Two held voices past 50 ms: the Flex voice goes first, though the plain one is older.
     CHECK (stolenKey ({ events::on (0, 50), events::on (4800, 80), events::on (12000, 52) }) == 80);
+}
+
+namespace
+{
+    /** Flex slots that count how the voice's source asks for plane O, and with `force` always ask for it. */
+    struct PlaneO
+    {
+        bool force = false;
+        std::atomic<int> without { 0 }, withAfterWithout { 0 };
+    };
+
+    class PlaneOVoice final : public flex::Voice
+    {
+    public:
+        PlaneOVoice (flex::Voice& v, PlaneO& p) : inner (&v), planes (&p) {}
+
+        stream::SampleView output() const noexcept override { return inner->output(); }
+        flex::Supply start (const flex::Start& s) noexcept override { lastWithout = false; return inner->start (s); }
+        flex::Supply refill (std::int64_t readFrame, double ratio, double speed, double pitch, int fadeSamples, bool planeO) noexcept override
+        {
+            if (! planeO)
+                ++planes->without;
+            else if (lastWithout)
+                ++planes->withAfterWithout;
+            lastWithout = ! planeO;
+            return inner->refill (readFrame, ratio, speed, pitch, fadeSamples, planeO || planes->force);
+        }
+        flex::Want wanted() const noexcept override { return inner->wanted(); }
+        void setLoop (const player::LoopSpec& l) noexcept override { inner->setLoop (l); }
+        void release() noexcept override { inner->release(); }
+        bool finished (std::int64_t readFrame) const noexcept override { return inner->finished (readFrame); }
+        player::Pos filePosition (player::Pos p) const noexcept override { return inner->filePosition (p); }
+        void stop() noexcept override { inner->stop(); }
+        int index() const noexcept override { return inner->index(); }
+
+        flex::Voice* inner;
+
+    private:
+        PlaneO* planes;
+        bool lastWithout = false;
+    };
+
+    class PlaneOPool final : public flex::Pool
+    {
+    public:
+        PlaneOPool (std::shared_ptr<flex::Pool> p, PlaneO& counts) : inner (std::move (p)), planes (&counts) { slots.reserve (64); }
+
+        flex::Voice* acquire (const flex::Config& c) noexcept override
+        {
+            auto* v = inner->acquire (c);
+            if (v == nullptr)
+                return nullptr;
+            for (auto& s : slots)
+                if (s.inner == v)
+                    return &s;
+            if (slots.size() == slots.capacity())
+                return nullptr;
+            return &slots.emplace_back (*v, *planes);
+        }
+
+        void release (flex::Voice* v) noexcept override { inner->release (static_cast<PlaneOVoice*> (v)->inner); }
+        int slotsPerConfig() const noexcept override { return inner->slotsPerConfig(); }
+        std::int64_t memoryBytes() const noexcept override { return inner->memoryBytes(); }
+
+        std::shared_ptr<flex::Pool> inner;
+
+    private:
+        std::vector<PlaneOVoice> slots;
+        PlaneO* planes = nullptr;
+    };
+
+    class PlaneOFactory final : public flex::Factory
+    {
+    public:
+        explicit PlaneOFactory (PlaneO& counts) : planes (counts) {}
+
+        std::shared_ptr<flex::Pool> makePool (std::span<const flex::Config> configs, int slots, std::shared_ptr<flex::Pool> previous) override
+        {
+            auto* last = dynamic_cast<PlaneOPool*> (previous.get());
+            auto pool = inner->makePool (configs, slots, last != nullptr ? last->inner : nullptr);
+            if (pool == nullptr)
+                return nullptr;
+            if (last != nullptr && last->inner == pool)
+                return previous;
+            return std::make_shared<PlaneOPool> (std::move (pool), planes);
+        }
+
+    private:
+        std::unique_ptr<flex::Factory> inner = flex::makeFactory();
+        PlaneO& planes;
+    };
+} // namespace
+
+TEST_CASE ("Flex: a voice leaving the copy path mid-note renders as one that made plane O all along", "[flex][integration][planeo]")
+{
+    MemoryFiles files;
+    const auto path = files.add ("m", material (60000, 2), rate);
+
+    for (const auto type : { engine::FlexType::rhythmic, engine::FlexType::tonal })
+    {
+        // At the root, a bend to +1 st (half the default 2 st range) after a few blocks, back to the root, a release.
+        const std::vector<engine::Event> script { events::on (0, rootKey), events::bend (4096, 0.5f), events::bend (12000, 0.0f),
+                                                  events::bend (20000, -0.25f), events::bend (26000, 0.0f), events::off (36000, rootKey) };
+        auto renderWith = [&] (PlaneO& planes)
+        {
+            RigSetup setup;
+            setup.readers = files.source();
+            setup.flexFactory = [&planes] { return std::make_unique<PlaneOFactory> (planes); };
+            EngineRig rig (setup);
+            REQUIRE (rig.load (instrumentOf (path, flexOn (type, 0.8f))));
+            return rig.render (script, 48000, { 128 });
+        };
+
+        PlaneO lazy, always;
+        always.force = true;
+        const auto a = renderWith (lazy);
+        const auto b = renderWith (always);
+
+        INFO ("type " << (int) type << "; ticks without plane O " << lazy.without.load() << ", plane O wanted again " << lazy.withAfterWithout.load());
+        REQUIRE (lazy.without.load() > 0);
+        REQUIRE (lazy.withAfterWithout.load() > 0);
+        REQUIRE (lastAudible (a) > 30000);
+        REQUIRE (same (a, b));
+    }
 }

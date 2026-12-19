@@ -21,7 +21,7 @@ inline const juce::Identifier sidebarMode    { "sidebarMode" };     // document:
 inline const juce::Identifier sidebarOpen    { "sidebarOpen" };     // document: bool, default true
 inline const juce::Identifier sidebarWidth   { "sidebarWidth" };    // session: int px, Groups' width, 240 … 480, default 280
 inline const juce::Identifier mapKeyLo       { "mapKeyLo" };        // document: int 0 … 127, default 24
-inline const juce::Identifier mapKeyHi       { "mapKeyHi" };        // document: int 0 … 127, default 96
+inline const juce::Identifier mapKeyHi       { "mapKeyHi" };        // document: int 0 … 127, default 107
 inline const juce::Identifier mapVelocityZoom { "mapVelocityZoom" }; // document: float 1 … 8, default 1
 inline const juce::Identifier waveZone       { "waveZone" };        // document: zone ID
 inline const juce::Identifier waveStart      { "waveStart" };       // document: int64 frames, the visible range
@@ -33,7 +33,7 @@ inline const juce::Identifier advancedOpen   { "advancedOpen" };    // session: 
 
 inline constexpr int defaultSidebarWidth = 280, browserSidebarWidth = 360;
 inline constexpr int minSidebarWidth = 240, maxSidebarWidth = 480;
-inline constexpr int defaultMapKeyLo = 24, defaultMapKeyHi = 96;
+inline constexpr int defaultMapKeyLo = 24, defaultMapKeyHi = 107;     // C0 – B6, the zoom menu's entry
 
 inline juce::String toString (engine::UiView v)
 {

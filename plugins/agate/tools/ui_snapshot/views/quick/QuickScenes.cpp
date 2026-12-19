@@ -82,7 +82,8 @@ namespace
 
         engine::Group g;
         g.id = "g20000001";
-        g.name = "Break";
+        // Empty, it is what a new instrument's factory makes (InstrumentModel: "Group 1"); the break names it once loaded.
+        g.name = shape == Shape::empty || shape == Shape::record ? "Group 1" : "Break";
         instrument.groups.push_back (g);
 
         if (shape == Shape::empty || shape == Shape::record)
@@ -609,7 +610,9 @@ namespace
         }
         frameMs /= 600.0;
         double loads[3] {};
+   #if defined (__unix__) || defined (__APPLE__)
         getloadavg (loads, 3);
+   #endif
         std::printf ("  Quick: frame %.4f ms; full repaint cold %.2f ms, warm %.2f ms at 1x; cold %.2f ms, warm %.2f ms at 2x; load average %.2f%s\n",
                      frameMs, cold1, warm1, cold2, warm2, loads[0], loads[0] > 2.0 ? " (void: above 2)" : "");
         check (frameMs < 0.5, "a frame of the Quick view costs under half a millisecond");

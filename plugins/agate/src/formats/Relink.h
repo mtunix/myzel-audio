@@ -87,8 +87,19 @@ struct Listing
     double seconds = 0.0;
 };
 
+/** How far a search has come, for a dialog's progress; written by the search's thread, read by any. */
+struct Progress
+{
+    std::atomic<int> listed { 0 };          // files listed so far
+    std::atomic<int> toCheck { 0 };         // samples the listing is searched for, once listed
+    std::atomic<int> checked { 0 };
+
+    /** 0 … 1: a tenth for the listing, the rest by samples checked. */
+    float fraction() const noexcept;
+};
+
 /** Every file under the folders, recursively: names and sizes, no file opened. */
-Listing list (const juce::Array<juce::File>& folders, const std::atomic<bool>* cancel = nullptr);
+Listing list (const juce::Array<juce::File>& folders, const std::atomic<bool>* cancel = nullptr, Progress* = nullptr);
 
 /** A file named like a missing sample but with another size or content: shown as *changed*, never taken silently (Relink 5). */
 struct Offer
@@ -117,7 +128,7 @@ struct Outcome
     offered, never taken.
 */
 Outcome search (const engine::Instrument&, const std::vector<SampleLocation>& current, const juce::Array<juce::File>& folders,
-                const Memory&, const std::atomic<bool>* cancel = nullptr);
+                const Memory&, const std::atomic<bool>* cancel = nullptr, Progress* = nullptr);
 
 /** The user accepted an offer: the sample is found there, its new fingerprint saved with the next save (Relink 5). */
 void acceptChanged (std::vector<SampleLocation>&, const Offer&);
@@ -131,7 +142,7 @@ public:
     ~Job();
 
     void start (engine::Instrument, std::vector<SampleLocation> current, juce::Array<juce::File> folders, Memory,
-                std::function<void (Outcome)> done);
+                std::function<void (Outcome)> done, std::shared_ptr<Progress> = {});
 
     /** Asks the search to stop; done() still runs, with `cancelled` set. */
     void cancel();

@@ -1,5 +1,7 @@
 #include "formats/BrowserListing.h"
 
+#include <algorithm>
+
 namespace agate::formats::browser
 {
 
@@ -120,6 +122,9 @@ void Listing::push (std::uint64_t g, std::vector<Entry>& entries)
     if (entries.empty())
         return;
 
+    // Sorted here, so the message thread only merges.
+    std::sort (entries.begin(), entries.end(), listOrder);
+
     const std::lock_guard<std::mutex> guard (lock);
     if (! stale (g))
         batches.push_back ({ g, std::move (entries) });
@@ -158,6 +163,7 @@ void Listing::run (const Job& job)
                 continue;
 
             e.file = file;
+            e.order = orderKey (e.name);
             e.size = d.isDirectory() ? 0 : d.getFileSize();
             e.modified = d.getModificationTime().toMilliseconds();
 
@@ -192,6 +198,12 @@ bool Listing::listOrder (const Entry& a, const Entry& b)
     const auto af = a.kind == FileKind::folder, bf = b.kind == FileKind::folder;
     if (af != bf)
         return af;
+    if (! a.order.empty() && ! b.order.empty())
+    {
+        if (const auto c = a.order.compare (b.order); c != 0)
+            return c < 0;
+        return a.name < b.name;
+    }
     const auto c = a.name.compareNatural (b.name, false);
     return c != 0 ? c < 0 : a.name < b.name;
 }

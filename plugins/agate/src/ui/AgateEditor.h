@@ -11,6 +11,7 @@
 #include "ui/DisplayToolbar.h"
 #include "ui/EditorModel.h"
 #include "ui/KeyboardStrip.h"
+#include "ui/RelinkDialog.h"
 #include "ui/View.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -69,6 +70,24 @@ public:
     myzel::workbench::StatusLine& getStatusLine() noexcept { return statusLine; }
     myzel::workbench::Dialog& getDialog() noexcept { return dialog; }
     myzel::workbench::PresetMenus& getPresetMenus() noexcept { return presetMenus; }
+    RelinkDialog& getRelink() noexcept { return relink; }
+
+    /** The status line's summary while it counts missing samples: a click there opens relink. Empty otherwise. */
+    juce::Rectangle<int> relinkSummaryArea() const;
+
+    /** A click on the status line at this point (its own coordinates): true when it opened relink. */
+    bool statusLineClicked (juce::Point<int>);
+
+    /** The instrument menu's item for *Embed samples in the session* (an instrument setting, one undo step). */
+    static constexpr int embedItemId = 0x454d;
+    void toggleEmbedding();
+    juce::PopupMenu instrumentMenu();
+
+    /** A warning the model raised (a save that left samples out), in the kit's dialog with Relink beside it. */
+    void showWarning (const juce::String& title, const juce::String& message);
+
+    /** The first A/B switch with embedding on says the slot not heard keeps its samples' paths (Settled 57). */
+    void noteAbNotEmbedded();
 
     /** The view of a kind (each exists for the editor's lifetime), and the one shown now. */
     View& getView (ViewKind k) noexcept { return *views[(size_t) k]; }
@@ -123,6 +142,10 @@ private:
     myzel::workbench::StatusLine statusLine;
     myzel::workbench::Dialog dialog;
     myzel::workbench::PresetMenus presetMenus;
+    RelinkDialog relink;
+
+    struct StatusClicks;
+    std::unique_ptr<StatusClicks> statusClicks;
 
     Layout layout;
     View* shown = nullptr;
@@ -131,6 +154,7 @@ private:
     int headerReadoutWidth = 0;
 
     bool vblankClock = true;
+    bool abNoteShown = false;
     juce::VBlankAttachment vblank;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AgateEditor)

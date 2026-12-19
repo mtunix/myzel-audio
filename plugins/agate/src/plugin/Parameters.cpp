@@ -1,8 +1,10 @@
 #include "plugin/Parameters.h"
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <optional>
+#include <string>
 
 namespace agate
 {
@@ -156,14 +158,16 @@ namespace
         return String (khz, roundedTo (khz, 2) < 10.0f ? 2 : 1) + " kHz";
     }
 
-    /** Never "0.0" for a value that is not exactly 0: Volume is bit-transparent only there. */
+    /** Never "0.0" for a value that is not exactly 0 (Volume is bit-transparent only there), nor "-60.0",
+        which parses back to silence. */
     String volumeText (float db)
     {
         if (db <= volumeMinDb)
             return "-" + infinity + " dB";
         if (exactlyEqual (db, 0.0f))
             return "0.0 dB";
-        const auto decimals = exactlyEqual (roundedTo (db, 1), 0.0f) ? 2 : 1;
+        const auto tenths = roundedTo (db, 1);
+        const auto decimals = exactlyEqual (tenths, 0.0f) || tenths <= volumeMinDb ? 2 : 1;
         return (db > 0.0f ? "+" : "") + String (db, decimals) + " dB";
     }
 
@@ -180,7 +184,8 @@ namespace
         if (exactlyEqual (v, 0.0f))
             return "C";
         const auto magnitude = std::abs (v);
-        const auto text = roundToInt (magnitude) == 0 ? String (magnitude, 1) : String (roundToInt (magnitude));
+        const auto text = roundToInt (magnitude) == 0 ? String (magnitude, exactlyEqual (roundedTo (magnitude, 1), 0.0f) ? 2 : 1)
+                                                       : String (roundToInt (magnitude));
         return (v < 0.0f ? "L " : "R ") + text;
     }
 
@@ -193,13 +198,14 @@ namespace
         return (st > 0.0f ? "+" : "") + String (st, decimals) + " st";
     }
 
-    /** 0 ms, then 1 decimal below 10 ms, whole milliseconds below 1 s, then seconds. */
+    /** 0 ms, then 2 decimals below 1 ms, 1 below 10 ms, whole milliseconds below 1 s, then seconds. A time
+        shorter than 0.005 ms reads as the finest step, 0.01 ms: "0.00 ms" would parse back to 0. */
     String timeText (float ms)
     {
         if (exactlyEqual (ms, 0.0f))
             return "0 ms";
-        if (roundedTo (ms, 2) < 1.0f)
-            return String (ms, 2) + " ms";
+        if (const auto hundredths = std::max (roundedTo (ms, 2), 0.01f); hundredths < 1.0f)
+            return String (hundredths, 2) + " ms";
         if (roundedTo (ms, 1) < 10.0f)
             return String (ms, 1) + " ms";
         if (roundToInt (ms) < 1000)
@@ -217,6 +223,25 @@ namespace
         return String (v, isEnd (roundedTo (v, 1)) ? 2 : 1) + " %";
     }
 
+    /** The CLAP wrapper passes typed text to getValueForText as a const char*, which juce::String reads one
+        byte per character: UTF-8 such as "\u2212" or "\u221e" arrives as Latin-1. Such text is decoded once more. */
+    String repairedUtf8 (const String& text)
+    {
+        std::string bytes;
+        auto wide = false;
+        for (auto p = text.getCharPointer(); ! p.isEmpty(); ++p)
+        {
+            const auto c = *p;
+            if (c > 0xff)
+                return text;
+            wide = wide || c > 0x7f;
+            bytes.push_back ((char) (unsigned char) c);
+        }
+        if (! wide || ! CharPointer_UTF8::isValidString (bytes.data(), (int) bytes.size()))
+            return text;
+        return String::fromUTF8 (bytes.data(), (int) bytes.size());
+    }
+
     /** Typed text that does not parse leaves the parameter where it is. */
     template <typename Parameter, typename... Extra>
     void addFloatOf (Layout& layout, const char* id, const String& name, NormalisableRange<float> range,
@@ -230,7 +255,7 @@ namespace
                 .withStringFromValueFunction ([toText] (float v, int) { return toText (v); })
                 .withValueFromStringFunction ([fromText, self] (const String& s)
                 {
-                    if (const auto v = fromText (s.trim().toLowerCase()))
+                    if (const auto v = fromText (repairedUtf8 (s).trim().toLowerCase()))
                         return *v;
                     return (*self)->get();
                 }));

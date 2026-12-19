@@ -266,7 +266,7 @@ std::vector<Row> browserListing (const Options& o)
     rows.push_back (gates::gated (gateName, "(a) listing", "entries listed", (double) modelSize, files, files, files, ""));
     rows.push_back (gates::atMost (gateName, "(a) listing", "largest batch", largest, formats::browser::Listing::maxBatch, "entries"));
     rows.push_back (gates::reported (gateName, "(a) listing", "time to list", listed != Clock::time_point {} ? msBetween (start, listed) : NAN, "ms",
-                                     gates::format ("%d batches, one per 16 ms drain", batches)));
+                                     gates::format ("%d batches, drained every 16 ms, as many as fit in 1 ms", batches)));
     rows.push_back (gates::reported (gateName, "(a) listing", "longest Browser::service (take, sort, merge, the listener's model, info)", worstDrain, "ms"));
     rows.push_back (gates::reported (gateName, "(a) listing", "info lines read (the rows on screen)", infos, ""));
     juce::ignoreUnused (o);

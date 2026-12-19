@@ -115,11 +115,14 @@ public:
         player->beginTick (playerRatio);
 
         // The player has moved the FIFO's trailing edge; the grains for this tick and a fade follow it.
+        // At ratio 1 on both ends of the tick and a whole position the player copies plane E alone.
         const auto covered = std::max (lastPlayerRatio, playerRatio);
+        const auto planeO = ! (player::toPos (lastPlayerRatio) == player::posOne && player::toPos (playerRatio) == player::posOne
+                               && (player->position() & (player::posOne - 1)) == 0);
         lastPlayerRatio = playerRatio;
         const auto readFrame = player::intOf (player->position());
-        const auto supply = settle (flex->refill (readFrame, covered, stretchSpeed (playerRatio), pitch, flexFade),
-                                    [&] { return flex->refill (readFrame, covered, stretchSpeed (playerRatio), pitch, flexFade); });
+        const auto supply = settle (flex->refill (readFrame, covered, stretchSpeed (playerRatio), pitch, flexFade, planeO),
+                                    [&] { return flex->refill (readFrame, covered, stretchSpeed (playerRatio), pitch, flexFade, planeO); });
         if (supply != flex::Supply::enough)
             flexSupply = supply;
 

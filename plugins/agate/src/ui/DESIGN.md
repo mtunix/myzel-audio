@@ -78,7 +78,8 @@ Computed from the window's real size (`AgateEditor::computeLayout`), top to bott
   width. The keyboard strip (44) sits under views that ask for it (`View::keyboardKeys`), starting at the view's
   `keyboardInset` (the Map's velocity axis, 40), so keys and the view's columns share their x.
 - **Default 1200 × 720**, **minimum 960 × 600** *(provisional; rejected: the mocks' 1200 × 720 as the minimum,
-  too large for a laptop's host window)*: the control bar's sections at full size and two macros fit 960 wide,
+  too large for a laptop's host window)*: 960 wide, the control bar keeps every section with the Amp envelope's
+  read-outs alone in two rows (no picture) and one macro (snapshots `map-05-minimum`, `relink-05-minimum-light`);
   the display keeps a 480 × 300 view. Maximum 3840 × 2400, no fixed aspect.
 - **Compact below 640 tall** *(provisional)*: header 40, toolbar 30, status 26, control bar 112 with 40 / 48 px
   discs, gaps 10.
@@ -96,18 +97,19 @@ Computed from the window's real size (`AgateEditor::computeLayout`), top to bott
 
 | Part | File | Contents |
 |---|---|---|
-| Header | kit `Header` | cube and name, the instrument field (the preset menu: Save as, Rename, Delete), A/B, undo, redo, the voices and memory read-out (`voices` help), ⚙ (Theme, Window size, Help…). No Bypass |
+| Header | kit `Header` | cube and name, the instrument field (the preset menu: Save as, Rename, Delete, then Agate's *Embed samples in the session*), A/B, undo, redo, the voices and memory read-out (`voices` help), ⚙ (Theme, Window size, Help…). No Bypass |
 | Display toolbar | `DisplayToolbar` | the view tabs (Quick · Map · Wave · Mod); the breadcrumb Instrument › group › zone, each step a button that sets Edit at; the view's zoom (`View::zoomText`, `zoomMenu`; hidden where the view has none); Snap (dimmed where the view does not use it); the sidebar toggle |
 | Quick | `views/quick/QuickView` | the one-sound page (PLAN.md, *Two depths*; *Quick* below) |
-| Map | `views/map/MapView` | the zones over keys and velocities, lit while they play; edge, move and copy drags, Stack and Spread; the file drops' five targets (*Map* below); zoom C0 – B6 by default (`mapKeyLo`, `mapKeyHi`, `mapVelocityZoom`); the keyboard strip under it with a 40 px axis inset |
+| Map | `views/map/MapView` | the zones over keys and velocities, lit while they play; edge, move and copy drags, Stack and Spread; the file drops' five targets (*Map* below); zoom C0 – B6 in a new session, an opened instrument's own zoom (All keys when it has none) (`mapKeyLo`, `mapKeyHi`, `mapVelocityZoom`); the keyboard strip under it with a 40 px axis inset |
 | Wave | `views/wave/WaveView` | the shown zone's waveform, markers, playheads, loop seam and Auto-loop candidates; its inspector in the right column (*Wave*) |
 | Mod | `views/mod/ModView` | the matrix as rows, *Add slot*; its own panel with the three envelopes and four LFOs (*Mod* below) |
 | Sidebar | `views/sidebar/SidebarView` | Groups (groups, rules, zones) and Browser (`sidebarMode`): *Sidebar* |
 | Keyboard strip | `KeyboardStrip` | whole octaves over the view's keys; keys held now (MIDI, CLAP, the strip itself) in the accent; key switches in the second accent, the latched one outlined; the instrument's playable range as a bar over the keys; octave names on the C keys (middle C is C3, as Logic and Cubase *(provisional; rejected: C4)*); white keys `trackActive`, black keys a step darker *(provisional: the mocks' look in the lane's tokens)* |
 | Control bar | `ControlBar` | Edit at (Instrument · Group · Zone) over the scope chip (swatch, name, one line on what the scope edits); Pitch (Tune or Fine, Glide); Filter (1 · 2, type and slope menu, Cutoff, Res, Drive); Amp envelope (picture, A D S R); Macros; More |
 | Advanced row | `AdvancedRow` | Level and Pan at the scope; Voices; Mode (Poly, Mono, Legato); Quality (Draft, Standard, High); Preload; Output; MPE |
-| Status line | kit `StatusLine` | the help of the control under the pointer or in focus; on the right the view's summary, else quality, underruns, missing samples |
-| Help card | through the shell | there is no manual yet (M5): no F1 card, ⚙ › Help's dialog only |
+| Status line | kit `StatusLine` | the help of the control under the pointer or in focus; on the right the view's summary, else quality, underruns, missing samples (a click on the summary while it counts missing samples opens Relink) |
+| Relink dialog | `RelinkDialog` | the missing samples' search (*Relink* below) |
+| Help card | through the shell | F1 grows the help into the kit's manual card on its section or row of `docs/MANUAL.md` (the map: `src/ui/ManualMap.tsv`, every help ID in it, `AgateTests "[manual]"`); ⚙ › Help… as in the kit |
 
 **Edit at.** The control bar and the Advanced row's Level and Pan edit the scope:
 
@@ -245,7 +247,8 @@ the keys by an octave around the pointer, Shift and the wheel scroll them.
   run at each layout; every group with area on screen has a chip, a self-test check) *(provisional; rejected: a
   number on every zone, which filled the Map with chips; a legend, which needs the eye to travel)*.
 - **A missing sample** (its location not found): the zone is hatched in secondary with a dashed edge, the hover
-  line starts "Missing ·" and the help says it is silent *(provisional; rejected: coral, Bypass's alone)*.
+  line starts "Missing ·" ("Changed ·" for a file found but changed) and the help says it is silent and that a
+  right-click relinks *(provisional; rejected: coral, Bypass's alone)*.
 - **Empty**: with no zone the plot says "Drop samples or a folder here, or send files from the Browser." in
   secondary. Narrow zones lie over wide ones (drawn in order of area),
   so a layer under a wide zone still shows and a click takes the smallest zone under the pointer. The hover names
@@ -273,8 +276,8 @@ the keys by an octave around the pointer, Shift and the wheel scroll them.
 - **The menu** (right-click): Stack the zones (the focus zone's keys, velocity 1 – 127 in equal layers, softest
   the lowest-lying), Spread the zones (distinct roots: each zone to the midpoints between its neighbours' roots
   over their joint keys; one root: a key each from the lowest, the root moving with it; velocity 1 – 127), Select
-  the group's zones, Fit the zones, All keys. Each edit is one `EditorModel::edit` *(provisional: these rules;
-  rejected: asking for a key count)*.
+  the group's zones, Fit the zones, All keys; with samples missing, *Relink n missing samples…* last (*Relink*).
+  Each edit is one `EditorModel::edit` *(provisional: these rules; rejected: asking for a key count)*.
 
 **Drops** (board 06). Files dragged from the file manager (`FileDragAndDropTarget`) or from the Browser's list (an
 internal drag whose description is the absolute paths: an array, or one per line) show the overlay: a veil over
@@ -282,14 +285,15 @@ the map, "Drop N files" and the files' common pattern (`felt_mf_*.flac`) with wh
 instrument), and the five targets as cards (Chromatic, Optimized, Velocity stack, Slice, Zone per note) with their
 icon, a line and what they will make ("12 keys", "1 key, 12 layers"). Slice and Zone per note take one file: for
 many files, or a folder, they are dimmed and refuse. The card under the pointer is hot (the accent's tint and edge,
-"release to map", its help in the status line); a pill with the count follows the pointer. Under the cards, the
+"release to map", its help in the status line); a pill with the count follows the pointer (dropped onto the card's foot where it would hide the hot card's
+caption). Under the cards, the
 analysis's order as read-only pills, *Root key from File header › File name › Analysis* and *Layers by File header ›
 File name › Loudness* (`analysis::Options`' defaults; `DropSettings` does not carry them yet), on two rows when
 narrow, and the note that the originals are never changed. Releasing over a card runs
 `InstrumentBuilder::drop` with that target and its default keys (Chromatic from C1, a stack on C3) *(provisional;
 rejected: the key under the pointer, hidden by the cards)*; elsewhere it drops nothing and says so in a flash
 *(provisional; rejected: Optimized by default)*. One instrument file alone shows "Open <name>" with no cards and
-opens on release, no undo step, as the M2 operation does. A running drop shows a strip at the map's top right (its
+opens on release, no undo step, as the M2 operation does. A running drop shows a strip at the map's top right (the group chips placed where it is not; its
 name, a bar in the accent, Cancel); when it ends the new group (or the filled empty one) is selected. A drop is one
 undo step; a cancelled one none. The overlay reads no file (no header, no duration): nothing on the message thread.
 
@@ -306,7 +310,8 @@ drag as one gesture, named for the history ("Move loop end"); the actions are th
 (`src/plugin/OPERATIONS.md`) through `EditorModel::follow` *(provisional; rejected: the inspector editing every
 selected zone, which the sidebar's rows already do)*.
 
-**Layout**, inside the display (16 px sides): the chips row (26 px), the waveform, the time axis (20 px); under them,
+**Layout**, inside the display (16 px sides): the chips row (26 px), the waveform, the time axis (20 px; its end labels kept 8 px
+from the view's edges, off the window's edge and the column's rule); under them,
 146 px high with 12 px either side, the loop seam close-up and the Auto-loop candidates (at most 420 px, half the
 width), 16 px apart. The panes go before the waveform drops under 150 px. The inspector is the view's own panel in
 the right column (`View::ownPanel`, 260 to 340 px; the editor places it).
@@ -368,7 +373,9 @@ then Auto-loop (the next candidate, "Next loop" while the zone sits on one, its 
 the audible part, `analyseZones` crop; to a new file, `cropToNewFile`), Normalise and Find root (`analyseZones` root
 key). The actions are off without the sample's audio (Auto-loop and Crop… then wear `DisabledCover`: the kit's
 filled and menu buttons have no disabled look); a missing or changed sample says so under the title with the
-missing mark, in text colour (never caution). Fields drag as one gesture and take typed values.
+missing mark, in text colour (never caution), with *Relink…* at the note's right; the plot's own note ("The sample
+is missing: Relink searches your folders for it.") has a *Relink…* button under it (`waveRelink`). Fields drag as
+one gesture and take typed values.
 
 **Help IDs** (`WaveHelp.cpp`, table `wave`): `waveDisplay`, `waveStart`, `waveEnd`, `waveFadeIn`, `waveFadeOut`,
 `waveLoopStart`, `waveLoopEnd`, `waveCrossfadeHandle`, `waveLoopChip`, `waveAnchor`, `waveSeam`, `waveCandidates`,
@@ -449,7 +456,8 @@ instrument-wide here; Edit at's group and zone offsets stay the control bar's *(
 bindings in the panel)*.
 
 **LFOs.** The picture: from the note-on, the delay, the fade, then at least two cycles and no less time than delay
-and fade took, dashed markers at the delay's and fade's ends; a synced rate is drawn at 120 BPM and says so
+and fade took, dashed markers at the delay's and fade's ends (their captions in an 18 px strip over the curve, the
+rate's in one under it, so neither sits on the curve); a synced rate is drawn at 120 BPM and says so
 *(provisional: the host's tempo is not in the telemetry)*; the random shapes draw a fixed sequence. Right-click
 offers *Add modulation to LFO n rate or depth*. Knobs: Rate (free 0.01–100 Hz on a log scale, or a note value from
 8 bars to 1/64 with dotted and triplet), Delay, Fade, Phase (dimmed when the start is random or the LFO global);
@@ -497,7 +505,8 @@ the focus group, `+ Place` adds the folder shown to the places (with no folder s
   secondary), root, keys,
   velocities (from 290 px wide); with several groups shown each row starts with its group's number in its ink.
   Click, Shift, Ctrl and the keys as above; Delete removes, Return or a double-click plays the zone's root for
-  0.6 s; right-click: Delete.
+  0.6 s; right-click: Delete, and with samples missing *Relink n missing samples…*. A changed sample's zone reads
+  "(changed)" in place of "(missing)".
 
 The sort (a click on a header; again reverses) is the list's view only, never the data's order, which decides the
 groups' numbers *(provisional; rejected: reordering the groups, a sort persisted as a UI state key)*.
@@ -518,7 +527,8 @@ four rows, two below 420 px), the path (the up button, the place's name and the 
 the folder shown in text; Backspace or Left goes up), the files (`RowList`, rows 22 px, mono 11: a dot in the
 signal colour for a file the instrument plays, the play glyph on the one previewing, name, type tag, root,
 length; only the rows on screen ask for their info lines, `setVisibleRows`), the preview strip (play or stop,
-the file, Level −60 … 0 dB, Auto-preview, Host tempo, Last key), the info line (length, rate, bits, channels,
+the file, Level −60 … 0 dB, Auto-preview, Host tempo, Last key; the file is its waveform, board 07, once the peak
+cache has its levels, else its name), the info line (length, rate, bits, channels,
 root with its source, tempo with its source; an instrument's name, presets, groups and zones; a second line only
 when the text needs it), and two buttons: *Add to <focus group>* and *Send n files to <target> ▾*.
 
@@ -541,6 +551,51 @@ when the text needs it), and two buttons: *Add to <focus group>* and *Send n fil
 
 Recent lists the recent instruments, then files, from the places file; it has no info lines until a file is
 selected *(provisional: the back end lists folders and searches, not a list of files)*.
+
+- **The preview strip's waveform** is the previewing file's, else the one audio file selected: Wave's peak cache
+  (`WavePeaks`, the same worker, memory and peak files) reads it off the message thread; until its levels land the
+  strip shows the name, and a frame repaints the strip once when they do. Min and max in `signal`, RMS in
+  `signalCore`, scaled to the file's peak, on a `lineSoft` centre line; cached (`ImageCache`, keyed on the file,
+  size, scale, theme and the levels) *(provisional; rejected: a playhead over it, which waits for the preview
+  voice's position in the telemetry; the name beside a narrower wave, too short for either at 360 px)*.
+- **The list's empty text** says why it is empty: no folder ("Add a folder with + Place, or search your
+  places."), the factory folder without its sounds, a folder gone, a folder still listing or with no audio file or
+  instrument, a search still running or matching nothing, an empty Recent.
+- **The lists scroll in whole rows** (`RowList`): the rows' area is a whole number of rows when they overflow (the
+  sliver left at the foot is the panel), the wheel and the thumb move by rows, so no row is ever cut at the
+  header or the foot. Mod's matrix does the same (`ModView::RowViewport`).
+
+### Relink
+
+PLAN.md, *Missing samples*; `src/formats/NOTES.md`, *Relink*. Wherever a missing sample shows, a way to relink: the
+status line's count (a click on it, the pointing hand over it), the Map's and the zone list's menus, Wave's plot
+and inspector. Each opens `RelinkDialog`, a component over the editor in the kit dialog's look (the veil, a card
+480 wide, the title, the message, then the folders and the buttons) *(provisional; rejected: the kit's `Dialog`,
+which has no rows, progress or second button, and growing it in common/ for one plugin; chained kit dialogs, which
+lose the search's progress)*.
+
+- **Choose**: the message counts the missing and changed samples and says how Agate looks (every folder inside,
+  by name and by content). The folders: those searched last (`relink::loadMemory`), the session's folder and the
+  Browser's places, none inside another, at most four; each with *Remove*; *Add folder…* opens a folder chooser.
+  The primary button is *Search* (*Choose folder…* with no folder).
+- **Searching**: `InstrumentBuilder::relink` with a shared `relink::Progress` (files listed, then checked of the
+  samples to check); the primary button becomes *Stop* with the progress drawn in it; the message says the
+  phase. Escape, Stop, Close or a click beside the card stops it: nothing changes, no undo step.
+- **Done**: what was found (and how many under another name), still missing, and the changed files: one row each
+  (the sample, "changed · <folder>", *Use*), taken only on *Use* as its own undo step ("Use changed sample"). The
+  search itself is one undo step ("Relink samples") for every zone. The folders are remembered for the next
+  search. The primary button is *Search again*. Paths show the home folder as "~".
+
+**Help IDs** (table `relink`): `relinkSearch`, `relinkAddFolder`, `relinkRemoveFolder`, `relinkUse`,
+`relinkClose`; Wave's `waveRelink`.
+
+**Settled 56 and 57 in the kit's dialog.** A host's save that left samples out (embedding on, a sample missing,
+changed or unreadable) opens the kit's dialog once per report, naming up to four samples, with *Relink…* while
+samples are missing; the status line says it too (`EditorModel::onWarning`). The instrument menu ends with *Embed
+samples in the session* (a tick; one undo step), the instrument's `embedSamplesInSession`, which had no control.
+The first A/B switch with embedding on opens the dialog once per editor: the slot not heard keeps its samples'
+paths. Neither opens over a dialog already open *(provisional; rejected: the help card, which shows only under the
+pointer; the status line alone, which a save from the host's menu never shows to anyone looking)*.
 
 ## The editor model
 
@@ -679,7 +734,7 @@ file source does.
 | `sidebarMode` | string | `groups` | document | groups, browser |
 | `sidebarOpen` | bool | true | document | the right column shown |
 | `sidebarWidth` | int px | 280 | session | Groups' width, 240 … 480 |
-| `mapKeyLo`, `mapKeyHi` | int | 24, 96 | document | the Map's keys |
+| `mapKeyLo`, `mapKeyHi` | int | 24, 107 (C0 – B6); an opened instrument brings its own (0, 127 when it has none) | document | the Map's keys |
 | `mapVelocityZoom` | float | 1 | document | 1 … 8 |
 | `waveZone` | string | empty | document | the zone the Wave view shows |
 | `waveStart`, `waveEnd` | int64 frames | 0, 0 | document | the visible range; 0 the whole zone |
@@ -732,9 +787,13 @@ Built with `KEYBOARD_FOCUS` on *(provisional; rejected: mouse-only until M5)*.
   keyed on size, scale, theme, the owner's content stamp, scroll, hover, cursor and focus, sort and row count);
   the owner bumps the stamp when its data changes (an edit, a selection, a playing dot, a batch of the listing,
   an info line read), so an idle frame draws no row (a self-test check). The rules are child rows that repaint
-  alone. The self-test's 10,000-file folder, 2026-12-19 (the M4 fix step), load average 0.55: listed whole in
-  661 ms over 265 frames, the worst frame 18.2 ms against the 20 ms rule (the message loop, with the back end
-  merging a batch, 14.5 ms; the editor's frame and the sidebar's paint 6.4 ms), 3.1 ms on average.
+  alone. The self-test's 10,000-file folder, M5 (2026-12-19; the listing's order keys, sorted batches and the
+  drain's 1 ms budget, `src/formats/NOTES.md`, *Browser back end*), 12 runs at load average 0.30 to 1.67,
+  governor powersave: listed whole in 36 to 65 ms over 69 to 78 frames, the worst frame 8.69 to 13.11 ms
+  against the 20 ms rule, 2.78 to 3.16 ms on average. The worst frame is the first or second after the folder
+  opens, the window's repaint of the new list (5.1 to 9.9 ms), not the drain. M4's run had listed it in 661 ms
+  over 265 frames with a worst frame of 18.2 ms (17 to 27 ms in later runs), the merges' name compares growing
+  with the list.
 - **Quick** caches its wave's picture (`ImageCache`, keyed on size, scale, theme, the reading and the visible
   span); markers, tags, washes and playheads draw over it each paint. The self-test's figures, 2026-12-19 (the
   M4 fix step), load average 0.55: the view's frame 0.0001 ms with slices playing; a full repaint of the view cold
@@ -772,7 +831,11 @@ Built with `KEYBOARD_FOCUS` on *(provisional; rejected: mouse-only until M5)*.
 
   The M4 fix step's run (load average 0.83 to 1.07, the same conditions): Map 0.66 %, Wave 0.60 % (0.066 ms +
   0.033 ms, 162 paints), Mod 0.26 %, Quick 0.24 %, the Map with the Browser 0.60 %; after the audio stopped Wave
-  painted once in 600 frames (not traced; the integration run had none), every other tab none.
+  painted once in 600 frames, every other tab none. Traced in M5: no part of Wave asked for it (none of its repaint
+  calls ran in the 600 frames); it was the playheads' last repaint from the 30 frames that let the voices end,
+  left pending when the X server's blit completion took longer than the one present after them, so the probe
+  counted it in the idle run (4 of 12 runs at load average 5 to 7). The timing now presents until ten presents in a
+  row paint nothing before it counts: 0 paints in 6 of 6 runs.
 
   The lane's budget is under 5 %. With the audio stopped after it, and with nothing playing and the audio running,
   no part painted in 600 frames on any tab (a probe over the whole window counts every paint); the idle frame
@@ -791,8 +854,11 @@ by editing a shared file: a static `SceneRegistration` returns its scenes, a sta
 self-test checks (`Registry.h`). The CMake globs the folder recursively. Scene names start with the view's name.
 A scene's `named` saves its instrument as a user instrument of that name before it renders (in the tool's own
 HOME), so the header shows a name and no unsaved dot: the README's shots (`map-01-default-dark` and `-light`,
-`quick-01-slice-dark`, `wave-01-loop-dark`, `mod-01-matrix-dark`, `sidebar-05-browser-dark`, copied to
-`docs/screenshots/` by `tools/release.py screenshots agate`).
+`quick-01-slice-dark`, `wave-01-loop-dark`, `mod-01-matrix-dark`, `sidebar-05-browser-dark`) and the manual's
+(those and `editor-04-advanced-light`, `map-06-drop-many-dark`, `manual-02-card-row-dark`), copied to
+`docs/screenshots/` by `tools/release.py screenshots agate`. The manual card's scenes (`manual-01` to `manual-03`,
+`views/manual/ManualScenes.cpp`) show a section card and a row card in both themes at the default and the minimum
+size, and a Wave inspector row.
 
 **Foundation scenes** (`editor-*`): the default in both themes (also at 2x), the minimum size, Zone scope, the
 Advanced row (both themes), compact (1000 × 620), wide (1920 × 760), XL (Light), each tab, the browser width, the
@@ -805,7 +871,8 @@ and closed, the keyboard strip at the display's foot from the view's inset, the 
 minimum to 3840 × 2400 with Advanced on and off, the parts tiling inside the window without overlap, the control
 bar's and the Advanced row's contents inside and apart, the compact breakpoint); help (no ID in two tables, every
 text one sentence, the scoped titles at three scopes, the status line's help and summary, the header's read-out);
-no manual card; undo (parameter and instrument edits interleaved in one history, a drag as one step, UI state not
+the kit's manual-card check (`checkManualCard`, from `views/manual/`: every kit control's help mapped and its card
+opening, F1 by pointer and by focus, placement at 960 × 600 and 1200 × 720, the card's contrast); undo (parameter and instrument edits interleaved in one history, a drag as one step, UI state not
 in it, an opened instrument leaving no step); scopes (each control's binding at each scope); the keyboard (a click
 playing C3 through the processor and letting it go, black keys in the upper part, no key-image render in idle
 frames, no strip under Quick); UI state (Save stamps the document's keys, a session restores
@@ -852,8 +919,22 @@ groups at once, a five-step drag on two groups' keys, zone root and velocity dra
 (Down, Shift+Up); every sidebar stop named; idle frames drawing no list rows; its colours over selected and
 hovered rows in both themes; the Browser (a Shift-click run, the Send button's count, the info line, Down, Add to
 as one step, Send to Velocity stack as one step, the last target kept); a folder of 10,000 files listing whole,
-with the worst frame of message loop, frame clock and sidebar paint under 20 ms (judged at load average 2 or
-less).
+with the worst frame of the window's pending repaint, message loop, frame clock and sidebar paint under 20 ms
+(judged at load average 2 or less; the three slowest frames printed in parts).
+
+**Relink scenes** (`relink-*`, `views/relink/RelinkScenes.cpp`, on the test instrument saved on a disk that is
+gone: the trumpets and the upright point at `/media/Old Disk/…`, with their fingerprints; `~/Library/Trumpets`
+holds the soft trumpet under another name and another file under the loud one's name): the dialog choosing
+(Dark), found with a changed file offered (Light, also at the minimum size), the status line's count, Wave on a
+missing zone with both Relink buttons, the Browser's preview waveform, the save warning (Settled 56) and the A/B
+note (Settled 57) in the kit's dialog, the instrument menu with *Embed samples in the session*. **Relink checks:**
+the count on the status line opens it and the line's help does not; Escape closes it; the menus' item names the
+count; Wave's plot and inspector buttons show and open it; a search finds the renamed file by content, offers the
+changed one and leaves two missing, as one undo step ("Relink samples"), and remembers the folder; *Use* takes
+the changed file as its own step; two undos take both back; Stop changes nothing; every button titled with help.
+The preview strip's waveform follows the one audio file selected and its levels are read off the message thread.
+Embedding is one undo step; a save that leaves samples out opens the kit's dialog with *Relink…*, once per report;
+the first A/B switch with embedding on opens the note, the second does not.
 
 **Mod scenes** (`mod-*`, `views/mod/ModScenes.cpp`, on board 05's nine slots: velocity, key, ENV 2 with Velocity
 as Via, LFO 1 to pitch with the mod wheel, a bypassed random, a curved aftertouch, a macro on the Trumpet group,
@@ -921,7 +1002,8 @@ The large virtual screen keeps the XL and 2x scenes on it.
 | `views/quick/QuickView`, `QuickWave`, `QuickPeaks`, `QuickParts`, `QuickHelp.cpp` | Quick: the view and its rows; the wave with its markers; the peak reader; its bindings, slider, meter, drag-out and check buttons; its help table |
 | `views/sidebar/SidebarView` | the right column: the mode, the add button, the width grip; owns Groups and (made on first show) the Browser |
 | `views/sidebar/GroupsPanel`, `GroupsEdits` | Groups: the lists, the rules and their menus; the edits as functions on an `Instrument` (add, duplicate, delete, rename, relative shifts, round robin chains, note names) |
-| `views/sidebar/BrowserPanel` | Browser: places, search, path, files, preview strip, info line, Add to, Send to |
+| `views/sidebar/BrowserPanel` | Browser: places, search, path, files, preview strip with its waveform, info line, Add to, Send to |
+| `RelinkDialog` | the relink dialog: folders, the search's progress and Stop, the outcome and the changed files' *Use*; the `relink` help table |
 | `views/sidebar/SidebarList` (`RowList`), `SidebarParts` | the virtual list both modes draw with (cached rows, header sort, cell drags, keys); rule rows, the preview button, labelled switches, glyphs and tags |
 | `views/sidebar/SidebarHelp.cpp` | the `sidebar` help table |
 | `views/wave/WaveView` | Wave: the shown zone, the visible range, its edits, the candidates' job, the operations, the layout |

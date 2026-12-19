@@ -9,6 +9,7 @@
 #include "ui/UiState.h"
 #include "ui/views/sidebar/SidebarView.h"
 
+#include <array>
 #include <chrono>
 
 #if JUCE_LINUX || JUCE_MAC
@@ -555,11 +556,15 @@ namespace
         using Clock = std::chrono::steady_clock;
         auto worst = 0.0, total = 0.0, worstLoop = 0.0, worstUi = 0.0;
         int frames = 0;
+        std::vector<std::array<double, 5>> slowest;     // the three slowest frames: total, loop, editor, index, window repaint
         const auto since = [] (Clock::time_point t) { return std::chrono::duration<double, std::milli> (Clock::now() - t).count(); };
         const auto frame = [&]
         {
-            // The message loop (the back end's merge of the listing's batches, its timers) and the editor's frame and paint.
+            // The window's pending repaint, the message loop (the back end's merge of the listing's batches, its timers), the editor's frame and the sidebar's paint.
             const auto start = Clock::now();
+            if (auto* peer = rig.editor().getPeer())
+                peer->performAnyPendingRepaintsNow();
+            const auto repaintMs = since (start);
             Rig::pump (1);
             const auto loopMs = since (start);
             const auto ui = Clock::now();
@@ -573,6 +578,10 @@ namespace
             worst = std::max (worst, ms);
             worstLoop = std::max (worstLoop, loopMs);
             worstUi = std::max (worstUi, uiMs);
+            slowest.push_back ({ ms, loopMs, uiMs, (double) frames, repaintMs });
+            std::sort (slowest.begin(), slowest.end(), [] (const auto& a, const auto& b) { return a[0] > b[0]; });
+            if (slowest.size() > 3)
+                slowest.pop_back();
             total += ms;
             ++frames;
         };
@@ -600,6 +609,8 @@ namespace
                      "mean %.2f ms (load average %.2f to %.2f%s)\n",
                      listed, listedMs, frames, worst, worstLoop, worstUi, total / std::max (1, frames), load0, load1,
                      std::max (load0, load1) > 2.0 ? ", timing void" : "");
+        for (const auto& f : slowest)
+            std::printf ("    frame %d: %.2f ms (message loop %.2f with the window's repaint %.2f, editor %.2f)\n", (int) f[3], f[0], f[1], f[4], f[2]);
         check (listed == count, "the 10,000-file folder lists whole (" + juce::String (listed) + ")");
         if (std::max (load0, load1) <= 2.0)
             check (worst < 20.0, "no frame over 20 ms while 10,000 files list (" + juce::String (worst, 2) + " ms)");

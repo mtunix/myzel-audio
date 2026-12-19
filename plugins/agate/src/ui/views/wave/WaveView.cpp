@@ -110,12 +110,18 @@ juce::String WaveView::audioStatus() const
     {
         for (const auto& l : model.sampleLocations())
             if (l.sampleId == z->sampleId && l.status == formats::SampleStatus::changed)
-                return "The sample's file has changed since it was saved: relink it to use it.";
-        return "The sample is missing: relink it, or open the instrument from where its samples are.";
+                return "The sample's file has changed since it was saved: Relink finds it, or takes the changed file.";
+        return "The sample is missing: Relink searches your folders for it.";
     }
     if (const auto why = peakCache->failure (*src); why.isNotEmpty())
         return why + ".";
     return juce::String::fromUTF8 ("Reading the sample\xe2\x80\xa6");
+}
+
+bool WaveView::sampleUnavailable() const
+{
+    const auto* z = zone();
+    return z != nullptr && z->sampleId.isNotEmpty() && ! source().has_value();
 }
 
 bool WaveView::snapOn() const

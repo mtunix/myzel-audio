@@ -619,7 +619,7 @@ void GroupsPanel::paintZoneRow (juce::Graphics& g, int row, juce::Rectangle<int>
         g.drawRect (box, 1.0f);
         g.drawLine (box.getX(), box.getBottom(), box.getRight(), box.getY(), 1.0f);
         name.removeFromLeft (2);
-        label << " (missing)";
+        label << (model.sampleStatus (zone->sampleId) == formats::SampleStatus::changed ? " (changed)" : " (missing)");
     }
     g.setColour (zone->missing ? t.secondary : t.text);
     g.drawText (fitted (label, mono, (float) name.getWidth()), name, juce::Justification::centredLeft, false);
@@ -880,6 +880,11 @@ juce::PopupMenu GroupsPanel::zoneMenu()
     const auto n = model.selectedZones().size();
     m.addItem (n > 1 ? "Delete " + juce::String ((int) n) + " zones" : juce::String ("Delete zone"), n > 0, false,
                action (this, [] (GroupsPanel& p) { p.deleteSelectedZones(); }));
+    if (const auto relink = model.relinkItemText(); relink.isNotEmpty())
+    {
+        m.addSeparator();
+        m.addItem (relink, true, false, action (this, [] (GroupsPanel& p) { p.model.requestRelink(); }));
+    }
     return m;
 }
 

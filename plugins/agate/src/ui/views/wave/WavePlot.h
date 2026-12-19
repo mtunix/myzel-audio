@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/workbench/DrawCache.h"
+#include "common/ui/workbench/Widgets.h"
 #include "ui/ImageCache.h"
 #include "ui/views/wave/WavePeaks.h"
 #include "ui/views/wave/WaveMarkers.h"
@@ -52,6 +53,7 @@ public:
     void focusLost (FocusChangeType) override;
 
     int waveformRenders() const noexcept { return waveCache.renderCount(); }
+    juce::Button& getRelink() noexcept { return relink; }
     int playheadRepaintsForTest() const noexcept { return headRepaints; }
 
 private:
@@ -90,6 +92,8 @@ private:
     std::int64_t keyFrame = 0;
     engine::Zone burstZone;
     juce::Range<std::int64_t> panFrom;
+    myzel::workbench::ToolButton relink { "Relink", myzel::workbench::Icon::none, "Relink..." };
+    void placeRelink();
 };
 
 } // namespace agate::ui

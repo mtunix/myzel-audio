@@ -185,14 +185,18 @@ inline void readTwoX (const TwoXTable& table, const stream::FrameRun& run, Pos p
     const auto ko0 = L::add (L::load (v + 8), L::mul (t, L::load (d + 8)));
     const auto ko1 = L::add (L::load (v + 12), L::mul (t, L::load (d + 12)));
 
-    for (int c = 0; c < (stereo ? 2 : 1); ++c)
+    auto channel = [&] (int c)
     {
         const auto* e = run.evenAt (c, i - 3);
         const auto* o = run.oddAt (c, i - (odd ? 3 : 4));
-        auto acc = L::add (L::mul (L::load (e), ke0), L::mul (L::load (o), ko0));
-        acc = L::add (acc, L::add (L::mul (L::load (e + 4), ke1), L::mul (L::load (o + 4), ko1)));
-        out[c] = L::sum (acc);
-    }
+        const auto acc = L::add (L::mul (L::load (e), ke0), L::mul (L::load (o), ko0));
+        return L::add (acc, L::add (L::mul (L::load (e + 4), ke1), L::mul (L::load (o + 4), ko1)));
+    };
+
+    if constexpr (stereo)
+        L::sum2 (channel (0), channel (1), out);
+    else
+        out[0] = L::sum (channel (0));
 }
 
 /** The ratio-scaled sinc on plane E, both wings four taps at a time (the prototype's ScaledFast). */
@@ -231,9 +235,16 @@ inline void readScaled (const ScaledKernel& kernel, const ScaledKernel::Setup& k
     for (std::int32_t n = 0; uRight + n * k.step < k.limit; n += 4, u = L::addI (u, step4))
         group (u, L::load (yl + n + 1), stereo ? L::load (yr + n + 1) : L::zero());
 
-    out[0] = L::sum (al) * k.gain;
     if constexpr (stereo)
-        out[1] = L::sum (ar) * k.gain;
+    {
+        L::sum2 (al, ar, out);
+        out[0] *= k.gain;
+        out[1] *= k.gain;
+    }
+    else
+    {
+        out[0] = L::sum (al) * k.gain;
+    }
 }
 
 } // namespace agate::player

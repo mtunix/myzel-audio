@@ -170,6 +170,28 @@ TEST_CASE ("Flex voice: the FIFO is the same whatever the refill pattern, plane 
         REQUIRE (juce::exactlyEqual (o[(size_t) f], every.o[0][(size_t) f]));
 }
 
+TEST_CASE ("Flex voice: a slot used before starts as a fresh one, both types", "[flex][voice]")
+{
+    // After a reset Bungee's first two output chunks still blend the grains of the slot's last note.
+    constexpr std::int64_t frames = 24000;
+    const Material m (frames, 48000.0, 2, chord);
+    const Material other (frames, 48000.0, 2, [] (std::int64_t f, int c) { return 0.5f * (float) std::sin (0.031 * (double) f + c); });
+
+    for (const auto type : { engine::FlexType::rhythmic, engine::FlexType::tonal })
+        for (const auto speed : { 1.0, 0.7 })
+        {
+            flex::FlexVoice fresh ({ type, 2, 48000.0 }, 2), used ({ type, 2, 48000.0 }, 2);
+            (void) run (used, startOf (other.data, frames, 1.3), frames / 2, 1);
+            used.stop();
+
+            const auto a = run (fresh, startOf (m.data, frames, speed), frames, 1);
+            const auto b = run (used, startOf (m.data, frames, speed), frames, 1);
+            INFO ("type " << (int) type << ", Speed " << speed);
+            CHECK (a.e == b.e);
+            CHECK (a.o == b.o);
+        }
+}
+
 TEST_CASE ("Flex voice: a note-on, grains and a Speed change allocate nothing", "[flex][voice][realtime]")
 {
     constexpr std::int64_t frames = 20000;

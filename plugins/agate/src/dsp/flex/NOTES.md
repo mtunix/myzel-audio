@@ -673,6 +673,59 @@ taken at a load average of 4.2 and are void.
 a README. They are the E-GMD loop at 0.75, 1 and 1.5×, sustained strings at ±7 and ±12 st beside the plain voice, and Speed jumps
 (`AgateMeasure flex --dump DIR` renders every gate input and these).
 
+## As built in M5
+
+M5's gates step (2026-12-19), Gate 8e and the held rows; the figures are `MEASURED.md`, *Gate 8 in M5*.
+
+**A used slot starts as a fresh one.** After `reset = true` on a stretcher that has run, Bungee's
+first two output chunks still blend the previous run's grains, and carry valid positions (a probe:
+768…1 024, then 1 024…−256). `FlexVoice` pushed every chunk with a position at or above 0, so a
+slot's second note began with up to 512 (Rhythmic) or 2 048 (Tonal) frames of the note before it.
+The first two chunks after a reset are now always dropped (`grainCount >= 2`); a fresh slot's are
+NaN and were dropped all the same, so every fresh-slot render is unchanged (Gate 8's 193 rows and
+its 189 dumps byte-identical, the goldens hold no Flex). The test: a slot that played other material
+at Speed 1.3 equals a fresh one to the bit, both types, Speeds 1 and 0.7. An intended sound change
+for a slot's second note on; nothing was re-recorded.
+
+The same flaw made the earlier cost figures low. A note-on of a used slot computed fewer grains,
+and the M0 bench reused its engines across repeats and took the median: its 1.46 ms note-on for
+sixteen Rhythmic voices reproduces only with reuse (`flexbench bg-fine in/drums.f32 --voices 16
+--block 128`, wall clock at a load average of about 4.8: `--repeat 9` 0.47 ms, `--repeat 1`, a
+fresh engine, 2.1–2.4 ms). Fresh, the honest figure is above the threshold (below).
+
+**What a note-on costs.** The first output frame needs four grains (the preroll a hop back, then 0,
+one hop and two: the chunk after grain n covers grains n − 2 to n − 1). `start` computes five
+(Rhythmic slots 0–2) or six (slots 3–15, the stagger lead) Rhythmic grains, and four (slots 0–8)
+or five (9–15) Tonal ones, the fade's cover included. A grain costs about 33–42 µs Rhythmic and
+153–193 µs Tonal (wall clock, first eight grains of a note, under load). Sixteen Rhythmic voices in
+one block are therefore at least 64 grains, about 2.1 ms, whatever the scheduling: the 1.5 ms
+threshold is out of Bungee's reach and was set from the reuse artefact. Considered and not built:
+deferring the stagger lead to later ticks (about 14 % of the block), and a start that computes only
+the four grains (the fade's cover forces a fifth within a 128-sample block).
+
+**Timeline::read copies runs.** Outside the blend and the fades, where one run of the source holds
+the frames, `read` copies the run (`std::copy`, or a reversed loop for reverse) instead of a call
+per frame; `Frames::locate` makes the run hold a frame. The same bits (Gate 8 and the dumps).
+
+**Plane O when the player wants it.** At the root key with file rate = host rate the player copies
+plane E (ratio 1 at both ends of the tick, a whole position: `../player/NOTES.md`, *The identity*),
+and plane O is never read. `refill` takes `planeO`: without it the grains still come but the
+half-band waits, and the FIFO's frontier (`ring->hi`) is plane E's less the half-band's margin. When
+a tick wants plane O again it is made from the player's trailing edge on (frames the player passed
+while copying are never read). `VoiceSource::beginTick` passes it from the player's own test
+(`toPos` of both ratios and the position's fraction); `start`, `RenderFlex` and the tests pass true.
+The same bits; it saves the half-band at r = 1 (about 0.06 % of a core a voice). Off the copy path
+nothing changes; `flexperf` gates the rows off the root with the half-band (*Budget and cap*). The
+fix step's test (`FlexTests.cpp`, `[planeo]`) bends a voice from the root to +1 st and back through
+the engine, its slots wrapped to count how the source asks for plane O: 256 ticks without it, then
+plane O wanted again, and the render equal to the bit to the same one with plane O forced on, both
+types.
+
+**`flexperf` measures held notes.** The one-voice rows render the notes for 0.1 s first and measure
+the held notes after (the note-on is the sixteen-voice row's figure); the old figure, from the
+note-on, is in each row's note. With the reuse fixed the note-on's grains, Tonal's above all, fall
+inside a 1 s window from the note-on and the figure mixed two costs the budget treats apart.
+
 ## Budget and cap
 
 **Agate's design**, from the measured cost:
@@ -681,12 +734,19 @@ a README. They are the E-GMD loop at 0.75, 1 and 1.5×, sustained strings at ±7
   own budget, the FIFO's half-band included (measured 0.85–0.93 % for both types, best of 18, plus
   about 0.06 % inferred for the half-band); **≤ 1.2 % at Speed 2** (the M0 review's rerun of the
   same binary measured 1.08 % at Speed 2, best of 3 at a load average of about 10, against 0.93 %
-  best of 18 on a quieter machine). The cost scales with r (≤ 4 % at the cap r = 4); other rates
-  and pitches are reported.
+  best of 18 on a quieter machine). The cost scales with r (≤ 4 % at the cap r = 4). **Since M5**
+  (`DECISIONS.md`, Settled 89, 90) the root is the player's copy path and skips the half-band, so the
+  root rows gate the copy path and the rows off it carry the budget as written, the half-band included:
+  ≤ max (1, r) % at Speed 1 at ±1, ±12 and +24 st and for 44.1 and 96 kHz files at their root. Measured
+  (load 1.44–1.57, core 4): Rhythmic passes every row; Tonal fails +1 st (1.098 % against 1.059), r 2
+  (2.06 %), r 4 (4.10 %) and the 96 kHz file (2.21 % against 2).
 - **Flex cap 16** (`flexPolyphony`, default 16, 1…64): 16 Flex voices ≤ 16 % at r = 1. Flex voices
   count against the polyphony and steal among themselves first (`PLAN.md`).
 - **Note-on:** sixteen Flex voices started in one block ≤ 1.5 ms (measured 1.46 ms Rhythmic;
-  Tonal 2.86 ms, reported).
+  Tonal 2.86 ms, reported). Both were reused engines; fresh slots measure 3.8 ms, at the least
+  about 2.1 ms (*As built in M5*). The bound stays and the row fails (Settled 91): what it protects is
+  a 128-sample block (2.67 ms at 48 kHz), which a bound fitted to the measurement would not; meeting it
+  needs a chord's start-up grains spread over blocks.
 - **Worst block** with sixteen staggered voices at block 128: ≤ 50 % of the block (inference from
   the stagger; measured in M2).
 - Memory: 16 Rhythmic slots ≤ 16 MB, 16 Tonal slots ≤ 32 MB (inference, measured in M2).

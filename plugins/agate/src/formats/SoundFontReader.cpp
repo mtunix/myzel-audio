@@ -3,6 +3,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <vector>
 
 namespace agate::formats
@@ -82,7 +83,7 @@ namespace
             for (const auto& side : sides)
             {
                 juce::MemoryBlock block;
-                if (! in.setPosition (side.dataStart) || in.readIntoMemoryBlock (block, (ssize_t) side.dataBytes) != (size_t) side.dataBytes)
+                if (! in.setPosition (side.dataStart) || in.readIntoMemoryBlock (block, (std::ptrdiff_t) side.dataBytes) != (size_t) side.dataBytes)
                     return nullptr;
 
                 r->blocks.push_back (std::move (block));

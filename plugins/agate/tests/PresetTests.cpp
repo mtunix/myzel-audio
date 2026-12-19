@@ -414,7 +414,9 @@ TEST_CASE ("Presets: a folder of a thousand instruments lists from their heads",
         pm.scanUserPresets();
         const auto ms = juce::Time::getMillisecondCounterHiRes() - start;
         double load[3] {};
+   #if defined (__unix__) || defined (__APPLE__)
         getloadavg (load, 3);
+   #endif
         WARN ("1,000 instruments of " << text.getNumBytesAsUTF8() << " bytes listed in " << ms << " ms, "
               << (cold ? "out of the page cache" : "cached") << " (load average " << load[0] << ")");
         CHECK (pm.getEntries().size() == 1000);

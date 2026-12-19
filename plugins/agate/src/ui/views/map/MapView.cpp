@@ -281,6 +281,10 @@ void MapView::placeLabels()
 
     const auto font = fonts->mono (type::axis);
     std::vector<juce::Rectangle<float>> placed;
+    // A running drop's strip sits over the map's top right: the numbers go where it does not.
+    labelsAvoidProgress = progress.isVisible();
+    if (labelsAvoidProgress)
+        placed.push_back (progress.getBounds().toFloat().expanded (2.0f));
     const auto clashes = [&placed] (juce::Rectangle<float> r)
     {
         return std::any_of (placed.begin(), placed.end(), [r] (const auto& p) { return p.intersects (r.expanded (1.0f)); });
@@ -433,6 +437,11 @@ void MapView::frame (double)
         updateLit (true);
 
     progress.update();
+    if (progress.isVisible() != labelsAvoidProgress)
+    {
+        placeLabels();
+        repaintAll();
+    }
     selectDropped();
 }
 
@@ -679,7 +688,8 @@ void MapView::paintSelection (juce::Graphics& g)
 
 juce::String MapView::zoneLine (const engine::Zone& z) const
 {
-    auto text = juce::String (z.missing ? "Missing" + dot() : juce::String()) + noteName (z.rootKey);
+    auto text = juce::String (z.missing ? (model.sampleStatus (z.sampleId) == formats::SampleStatus::changed ? "Changed" : "Missing") + dot()
+                                        : juce::String()) + noteName (z.rootKey);
     if (std::abs (z.fineTune) >= 0.05f)
     {
         const auto whole = std::abs (z.fineTune - std::round (z.fineTune)) < 0.05f;
@@ -977,7 +987,10 @@ HelpText MapView::zoneHelp (int i) const
     if (g == nullptr || z == nullptr)
         return helpFor ("mapMap");
     return { zoneName (model.instrument(), *z),
-             juce::String (z->missing ? "Its sample is missing, so it is silent. " : "") + g->name + " (group " + juce::String (boxes[(size_t) i].group + 1) + "): root " + noteName (z->rootKey) + ", keys "
+             juce::String (z->missing ? (model.sampleStatus (z->sampleId) == formats::SampleStatus::changed
+                                             ? "Its sample's file has changed, so it is silent; right-click to relink. "
+                                             : "Its sample is missing, so it is silent; right-click to relink. ")
+                                      : "") + g->name + " (group " + juce::String (boxes[(size_t) i].group + 1) + "): root " + noteName (z->rootKey) + ", keys "
                  + keysText (z->keyLo, z->keyHi) + ", velocities " + velocitiesText (z->velLo, z->velHi)
                  + "; drag an edge to change them, Alt-drag to copy.",
              "mapZone" };
@@ -1072,6 +1085,11 @@ void MapView::showContextMenu()
     menu.addSeparator();
     menu.addItem (10, "Fit the zones");
     menu.addItem (11, "All keys");
+    if (const auto relink = model.relinkItemText(); relink.isNotEmpty())
+    {
+        menu.addSeparator();
+        menu.addItem (20, relink);
+    }
 
     const auto chosen = [safe = juce::Component::SafePointer<MapView> (this)] (int id)
     {
@@ -1094,6 +1112,7 @@ void MapView::showContextMenu()
                 break;
             case 10: self.zoomChosen (2); break;
             case 11: self.zoomChosen (1); break;
+            case 20: self.model.requestRelink(); return;
             default: break;
         }
         self.rebuildBoxes();

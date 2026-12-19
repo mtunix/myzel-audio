@@ -143,23 +143,35 @@ std::int64_t FlexVoice::needFor (std::int64_t readFrame, double ratio, int fadeS
     return readFrame + padFrames + (std::int64_t) reach + 2 + leadFrames;
 }
 
-Supply FlexVoice::refill (std::int64_t readFrame, double ratio, double speed, double pitch, int fadeSamples) noexcept
+Supply FlexVoice::refill (std::int64_t readFrame, double ratio, double speed, double pitch, int fadeSamples, bool planeO) noexcept
 {
     nextSpeed = std::clamp (speed, 1.0 / 256.0, 256.0);
     nextPitch = std::clamp (pitch, 1.0, 4.0);
 
     const auto target = needFor (readFrame, ratio, fadeSamples);
-    for (int i = 0; oddEnd < target; ++i)
+    auto supply = Supply::enough;
+    for (int i = 0; covered() < target; ++i)
     {
         // The next grain's output and the half-band's lag must fit above what the player still reads.
         const auto lo = ring->lo.load (std::memory_order_acquire);
         if (i >= maxGrainsPerRefill || evenEnd + 4 * hop + 1 > lo + ringFrames)
-            return Supply::starved;
+        {
+            supply = Supply::starved;
+            break;
+        }
 
-        if (const auto s = grain(); s != Supply::enough)
-            return s;
+        if (supply = grain(); supply != Supply::enough)
+            break;
     }
-    return Supply::enough;
+
+    // Plane O the player passed while it copied is never read: it starts at the trailing edge.
+    if (planeO)
+    {
+        oddEnd = std::max (oddEnd, ring->lo.load (std::memory_order_acquire));
+        makeOdd();
+    }
+    ring->hi.store (covered(), std::memory_order_release);
+    return supply;
 }
 
 Supply FlexVoice::grain() noexcept
@@ -195,12 +207,13 @@ Supply FlexVoice::grain() noexcept
 
     Bungee::OutputChunk out {};
     stretcher->synthesiseGrain (out);
-    push (out.data, out.channelStride, out.frameCount, out.request[0]->position, out.request[1]->position);
+
+    // After a reset the first two chunks still blend the grains of the slot's last note, at their
+    // positions (NOTES.md, As built in M5); a fresh slot's are NaN and dropped all the same.
+    if (grainCount >= 2)
+        push (out.data, out.channelStride, out.frameCount, out.request[0]->position, out.request[1]->position);
     stretcher->next (request);
     ++grainCount;
-
-    makeOdd();
-    ring->hi.store (oddEnd, std::memory_order_release);
     return Supply::enough;
 }
 

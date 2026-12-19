@@ -5,6 +5,7 @@ namespace agate::ui
 
 static const HelpTable waveHelp { "wave", {
     { "waveDisplay", "Waveform", "The zone's audio: drag a marker, Ctrl or Cmd with the wheel zooms, the wheel scrolls, and Up, Down, Left and Right move a marker from the keys." },
+    { "waveRelink", "Relink", "Searches your folders for the zone's missing sample, by name and by content, and fixes every zone that uses it." },
     { "waveStart", "Start", "Drag to where the zone starts playing; with Snap on it lands on the nearest zero crossing, Shift moves it finely and Alt skips the snap." },
     { "waveEnd", "End", "Drag to where the zone stops playing; with Snap on it lands on the nearest zero crossing, Shift moves it finely and Alt skips the snap." },
     { "waveFadeIn", "Fade in", "Drag the handle to set how long the zone fades in from its start." },

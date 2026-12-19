@@ -33,6 +33,13 @@ struct ScalarLanes
     static F mul (F a, F b) noexcept { return { { a.v[0] * b.v[0], a.v[1] * b.v[1], a.v[2] * b.v[2], a.v[3] * b.v[3] } }; }
     static float sum (F a) noexcept { return (a.v[0] + a.v[1]) + (a.v[2] + a.v[3]); }
 
+    /** sum (a) into out[0] and sum (b) into out[1]. */
+    static void sum2 (F a, F b, float* out) noexcept
+    {
+        out[0] = sum (a);
+        out[1] = sum (b);
+    }
+
     static I splatI (std::int32_t x) noexcept { return { { x, x, x, x } }; }
     static I ramp (std::int32_t x) noexcept { return { { 0, x, 2 * x, 3 * x } }; }
     static I addI (I a, I b) noexcept { return { { a.v[0] + b.v[0], a.v[1] + b.v[1], a.v[2] + b.v[2], a.v[3] + b.v[3] } }; }
@@ -86,6 +93,14 @@ struct NativeLanes
         return (v[0] + v[1]) + (v[2] + v[3]);
     }
 
+    // Both sums in two pairwise steps of shuffles, the same additions as sum (addition commutes exactly).
+    static void sum2 (F a, F b, float* out) noexcept
+    {
+        const auto pairs = _mm_add_ps (_mm_shuffle_ps (a.v, b.v, _MM_SHUFFLE (2, 0, 2, 0)), _mm_shuffle_ps (a.v, b.v, _MM_SHUFFLE (3, 1, 3, 1)));
+        const auto sums = _mm_add_ps (_mm_shuffle_ps (pairs, pairs, _MM_SHUFFLE (2, 0, 2, 0)), _mm_shuffle_ps (pairs, pairs, _MM_SHUFFLE (3, 1, 3, 1)));
+        _mm_storel_pi ((__m64*) out, sums);
+    }
+
     static I splatI (std::int32_t x) noexcept { return { _mm_set1_epi32 (x) }; }
     static I ramp (std::int32_t x) noexcept { return { _mm_set_epi32 (3 * x, 2 * x, x, 0) }; }
     static I addI (I a, I b) noexcept { return { _mm_add_epi32 (a.v, b.v) }; }
@@ -131,6 +146,17 @@ struct NativeLanes
         float v[4];
         vst1q_f32 (v, a.v);
         return (v[0] + v[1]) + (v[2] + v[3]);
+    }
+
+    static void sum2 (F a, F b, float* out) noexcept
+    {
+       #if defined (__aarch64__) || defined (_M_ARM64)
+        const auto pairs = vpaddq_f32 (a.v, b.v);
+        vst1_f32 (out, vget_low_f32 (vpaddq_f32 (pairs, pairs)));
+       #else
+        out[0] = sum (a);
+        out[1] = sum (b);
+       #endif
     }
 
     static I splatI (std::int32_t x) noexcept { return { vdupq_n_s32 (x) }; }

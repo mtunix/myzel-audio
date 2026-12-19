@@ -3,7 +3,6 @@
 #include "Programme.h"
 #include "Registry.h"
 
-#include "common/manual/Manual.h"
 #include "common/testing/UiTestKit.h"
 #include "common/testing/WorkbenchSelfTest.h"
 #include "common/ui/workbench/UserSettings.h"
@@ -210,24 +209,6 @@ void checkHelp()
            "the header shows voices and memory where the kit has latency, and no Bypass");
     const auto readout = e.getController().voicesText (23, 64, (std::int64_t) 412 * 1024 * 1024);
     check (readout == juce::String::fromUTF8 ("23 / 64 \xc2\xb7 412 MB"), "the read-out reads " + readout);
-}
-
-//==============================================================================
-void checkNoManual()
-{
-    std::printf ("Manual (none until M5: no lookups, no links, F1 opens nothing)\n");
-    const auto& manual = myzel::manual::PluginManual::get();
-    check (! manual.available() && manual.links().empty() && ! manual.section ("quick-start").has_value(), "the plugin carries no manual");
-
-    Rig rig;
-    auto& e = rig.editor();
-    auto& cutoff = e.getControlBar().getCutoff();
-    check (! e.hasManual (cutoff.getHelp()) && ! e.getStatusLine().showsManualLink(), "no control's help links a manual section");
-    e.showHelp (&cutoff, cutoff.getHelp(), false);
-    e.keyPressed (juce::KeyPress (juce::KeyPress::F1Key));
-    rig.frames (2);
-    check (! e.getManualHelp().isOpen(), "F1 on a control grows no card");
-    e.hideHelp (&cutoff, false);
 }
 
 //==============================================================================
@@ -522,7 +503,6 @@ int runUiSelfTest (const myzel::testing::ScratchSession&)
 
     checkLayout();
     checkHelp();
-    checkNoManual();
     checkUndo();
     checkScopes();
     checkKeyboard();

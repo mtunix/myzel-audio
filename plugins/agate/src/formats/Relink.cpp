@@ -284,7 +284,15 @@ std::optional<PrefixRemap> learnRemap (const juce::String& oldAbsolutePath, cons
 }
 
 //==============================================================================
-Listing list (const juce::Array<juce::File>& folders, const std::atomic<bool>* cancel)
+float Progress::fraction() const noexcept
+{
+    const auto total = toCheck.load (std::memory_order_relaxed);
+    if (total <= 0)
+        return listed.load (std::memory_order_relaxed) > 0 ? 0.05f : 0.0f;
+    return 0.1f + 0.9f * juce::jlimit (0.0f, 1.0f, (float) checked.load (std::memory_order_relaxed) / (float) total);
+}
+
+Listing list (const juce::Array<juce::File>& folders, const std::atomic<bool>* cancel, Progress* progress)
 {
     Listing listing;
     const auto started = juce::Time::getMillisecondCounterHiRes();
@@ -309,6 +317,8 @@ Listing list (const juce::Array<juce::File>& folders, const std::atomic<bool>* c
                 continue;       // an overlapping folder
 
             listing.items.push_back ({ file, file.getFileName().toLowerCase(), entry.getFileSize() });
+            if (progress != nullptr)
+                progress->listed.store ((int) listing.items.size(), std::memory_order_relaxed);
         }
     }
 
@@ -317,7 +327,7 @@ Listing list (const juce::Array<juce::File>& folders, const std::atomic<bool>* c
 }
 
 Outcome search (const engine::Instrument& instrument, const std::vector<SampleLocation>& current, const juce::Array<juce::File>& folders,
-                const Memory& memory, const std::atomic<bool>* cancel)
+                const Memory& memory, const std::atomic<bool>* cancel, Progress* progress)
 {
     Outcome out;
     out.report.format = "relink";
@@ -395,7 +405,9 @@ Outcome search (const engine::Instrument& instrument, const std::vector<SampleLo
 
     if (! unresolved.empty() && ! folders.isEmpty())
     {
-        const auto listing = list (folders, cancel);
+        const auto listing = list (folders, cancel, progress);
+        if (progress != nullptr)
+            progress->toCheck.store ((int) unresolved.size(), std::memory_order_relaxed);
         out.listingSeconds = listing.seconds;
         out.cancelled = listing.cancelled;
 
@@ -414,6 +426,9 @@ Outcome search (const engine::Instrument& instrument, const std::vector<SampleLo
                 out.cancelled = true;
                 break;
             }
+
+            if (progress != nullptr)
+                progress->checked.fetch_add (1, std::memory_order_relaxed);
 
             const auto& s = instrument.samples[i];
             if (tryRemaps (s))
@@ -491,7 +506,7 @@ public:
 
     void run() override
     {
-        auto outcome = relink::search (instrument, current, folders, memory, &stopFlag);
+        auto outcome = relink::search (instrument, current, folders, memory, &stopFlag, progress.get());
         if (stopFlag.load())
             outcome.cancelled = true;
         if (done)
@@ -503,6 +518,7 @@ public:
     juce::Array<juce::File> folders;
     Memory memory;
     std::function<void (Outcome)> done;
+    std::shared_ptr<Progress> progress;
     std::atomic<bool> stopFlag { false };
 };
 
@@ -511,7 +527,7 @@ Job::Job() = default;
 Job::~Job() { stop(); }
 
 void Job::start (engine::Instrument instrument, std::vector<SampleLocation> current, juce::Array<juce::File> folders, Memory memory,
-                 std::function<void (Outcome)> done)
+                 std::function<void (Outcome)> done, std::shared_ptr<Progress> progress)
 {
     stop();
     runner = std::make_unique<Runner>();
@@ -520,6 +536,7 @@ void Job::start (engine::Instrument instrument, std::vector<SampleLocation> curr
     runner->folders = std::move (folders);
     runner->memory = std::move (memory);
     runner->done = std::move (done);
+    runner->progress = std::move (progress);
     runner->startThread (juce::Thread::Priority::background);
 }
 

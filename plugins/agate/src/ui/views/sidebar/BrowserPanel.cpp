@@ -276,7 +276,6 @@ BrowserPanel::BrowserPanel (EditorModel& m)
             return false;
         return true;
     };
-    files.setEmptyText ("Add a folder with + Place, or search your places.");
     addAndMakeVisible (files);
 
     play.setHelp (helpFor ("sidebarPreview"));
@@ -421,7 +420,7 @@ void BrowserPanel::showRecent()
     const auto& pl = browser.places();
     for (const auto* list : { &pl.recentInstruments, &pl.recentFiles })
         for (const auto& f : *list)
-            recentRows.push_back ({ f, f.getFileName(), fb::kindOfName (f.getFileName()), 0, 0 });
+            recentRows.push_back ({ f, f.getFileName(), fb::kindOfName (f.getFileName()), 0, 0, {} });
     select ({}, -1);
     anchor = -1;
     files.setScroll (0);
@@ -862,6 +861,64 @@ juce::String BrowserPanel::previewText() const
     return selected.size() == 1 ? juce::File (selected.front().path).getFileName() : juce::String();
 }
 
+juce::File BrowserPanel::previewWaveFile() const
+{
+    if (previewSounding && previewing != juce::File())
+        return fb::isAudio (fb::kindOfName (previewing.getFileName())) ? previewing : juce::File();
+    if (selected.size() == 1 && fb::isAudio (selected.front().kind))
+        return juce::File (selected.front().path);
+    return {};
+}
+
+stream::SampleSource BrowserPanel::previewSource() const
+{
+    stream::SampleSource s;
+    s.file = previewWaveFile();
+    if (s.file != juce::File())
+        if (const auto i = browser.info (s.file); i && i->fingerprint)
+            s.fingerprint = *i->fingerprint;
+    return s;
+}
+
+bool BrowserPanel::showsPreviewWave()
+{
+    const auto wave = previewSource();
+    return wave.file != juce::File() && peakCache->peaks (wave) != nullptr;
+}
+
+void BrowserPanel::paintPreviewWave (juce::Graphics& g, const WavePeakData& data)
+{
+    const auto& t = theme::current();
+    g.fillAll (t.panel);
+    const auto w = nameArea.getWidth();
+    const auto centre = (float) nameArea.getHeight() * 0.5f;
+    const auto amp = centre - 2.0f;
+    g.setColour (t.lineSoft);
+    g.fillRect (0.0f, centre - 0.5f, (float) w, 1.0f);
+    if (data.frames <= 0 || w <= 0)
+        return;
+
+    // Scaled to the file's own peak, as the Wave view draws: a quiet file still shows its shape.
+    const auto whole = data.column (0, data.frames);
+    const auto peak = std::max ({ std::abs (whole.lo), std::abs (whole.hi), 1.0e-4f });
+    const auto fpp = (double) data.frames / (double) w;
+    for (int x = 0; x < w; ++x)
+    {
+        const auto f0 = (std::int64_t) std::floor (x * fpp);
+        const auto f1 = std::max (f0 + 1, (std::int64_t) std::floor ((x + 1) * fpp));
+        const auto c = data.column (f0, std::min (f1, data.frames));
+        if (! c.any)
+            continue;
+        const auto top = centre - juce::jlimit (-1.0f, 1.0f, c.hi / peak) * amp;
+        const auto bottom = centre - juce::jlimit (-1.0f, 1.0f, c.lo / peak) * amp;
+        g.setColour (t.signal);
+        g.fillRect ((float) x, top, 1.0f, std::max (1.0f, bottom - top));
+        const auto r = std::min (c.rms / peak, 1.0f) * amp;
+        g.setColour (t.signalCore);
+        g.fillRect ((float) x, std::max (top, centre - r), 1.0f, std::max (0.0f, std::min (bottom, centre + r) - std::max (top, centre - r)));
+    }
+}
+
 juce::String BrowserPanel::summary() const
 {
     if (! previewSounding || previewing == juce::File())
@@ -870,8 +927,24 @@ juce::String BrowserPanel::summary() const
 }
 
 //==============================================================================
+juce::String BrowserPanel::emptyText() const
+{
+    if (source == Source::recent)
+        return "The files you preview, add or open show here.";
+    if (source == Source::search)
+        return finishedListing ? "Nothing in your places matches \"" + query + "\"." : juce::String ("Searching your places...");
+    if (shownFolder == juce::File())
+        return "Add a folder with + Place, or search your places.";
+    if (shownFolder == browser.places().factory)
+        return "The factory pack's sounds are not here yet. Add a folder of your own with + Place.";
+    if (! shownFolder.isDirectory())
+        return "This folder is not there any more.";
+    return finishedListing ? juce::String ("No audio files or instruments in this folder.") : juce::String ("Reading the folder...");
+}
+
 void BrowserPanel::refreshControls()
 {
+    files.setEmptyText (emptyText());
     autoPreview.setOn (browser.settings().autoPreview);
     hostTempo.setOn (browser.settings().followTempo);
     lastKey.setOn (browser.settings().pitch == PreviewOptions::Pitch::lastKey);
@@ -948,6 +1021,9 @@ void BrowserPanel::frame()
 
     if (! (browser.places() == shownPlaces))
         rebuildPlaces();
+
+    if (waveWaiting && peakCache->generation() != waveGeneration)
+        repaint (nameArea);
 
     const auto op = running.lock();
     send.setProgress (op != nullptr && ! op->finished() ? op->progress() : -1.0f);
@@ -1128,8 +1204,24 @@ void BrowserPanel::paint (juce::Graphics& g)
     g.setColour (t.text);
     g.drawText (fitted (tail, mono, (float) path.getWidth()), path, juce::Justification::centredLeft, false);
 
-    g.setColour (previewSounding ? t.text : t.secondary);
-    g.drawText (fitted (previewText(), mono, (float) nameArea.getWidth()), nameArea, juce::Justification::centredLeft, false);
+    // The strip's waveform once the peak cache has it; the file's name until then, and for instruments.
+    const auto wave = previewSource();
+    const auto data = wave.file != juce::File() ? peakCache->peaks (wave) : nullptr;
+    waveWaiting = wave.file != juce::File() && data == nullptr && peakCache->failure (wave).isEmpty();
+    waveGeneration = peakCache->generation();
+    if (data != nullptr && ! nameArea.isEmpty())
+    {
+        const auto scale = std::max (0.25f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        const auto key = wave.file.getFullPathName() + "|" + juce::String (nameArea.getWidth()) + "x" + juce::String (nameArea.getHeight())
+                       + "@" + juce::String (scale) + "|" + juce::String ((int) theme::currentName()) + "|"
+                       + juce::String::toHexString ((juce::pointer_sized_int) data.get());
+        waveCache.draw (g, key, nameArea, scale, [&] (juce::Graphics& wg) { paintPreviewWave (wg, *data); });
+    }
+    else
+    {
+        g.setColour (previewSounding ? t.text : t.secondary);
+        g.drawText (fitted (previewText(), mono, (float) nameArea.getWidth()), nameArea, juce::Justification::centredLeft, false);
+    }
 
     g.setColour (t.secondary);
     g.setFont (fonts->mono (type::label));

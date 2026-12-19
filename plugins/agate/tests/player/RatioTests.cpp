@@ -5,6 +5,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <random>
+
 using namespace agate;
 using namespace agate::testing;
 using Path = player::ZonePlayer::Path;
@@ -19,6 +21,30 @@ namespace
         std::array<float*, 2> out { left.data(), right.data() };
         p.render (out.data(), n);
     }
+}
+
+TEST_CASE ("Ratio: toPos rounds as llround does, halves away from zero", "[ratio]")
+{
+    // The ties and their neighbours, then ratios and positions over the whole range the player uses.
+    const double tie = 1.0 / 8589934592.0, below = std::nextafter (tie, 0.0), above = std::nextafter (tie, 1.0);
+    std::vector<double> values { 0.0, -0.0, tie, below, above, -tie, -below, -above, 1.0 + tie, 1.0 - tie, 3.0 * tie, -3.0 * tie,
+                                 1.0 / 16777216.0, 4096.0, 2147483647.5, -2147483647.5 };
+
+    std::mt19937_64 rng (11);
+    std::uniform_real_distribution<double> ratio (0.0, 4096.0), exponent (-24.0, 31.0);
+    std::uniform_int_distribution<std::int64_t> ticks (-(std::int64_t (1) << 40), std::int64_t (1) << 40);
+    for (int i = 0; i < 200000; ++i)
+    {
+        values.push_back (ratio (rng));
+        values.push_back (std::exp2 (exponent (rng)));
+        values.push_back ((double) ticks (rng) * tie);
+    }
+
+    int mismatches = 0;
+    for (const auto x : values)
+        mismatches += player::toPos (x) == (player::Pos) std::llround (x * 4294967296.0) ? 0 : 1;
+    INFO (mismatches << " of " << values.size() << " differ");
+    CHECK (mismatches == 0);
 }
 
 TEST_CASE ("Ratio: the ramp lands on the tick's ratio exactly", "[ratio]")

@@ -129,6 +129,7 @@ private:
     int pressRow = -1, pressColumn = -1;
     bool deferredClick = false, editing = false, draggedOut = false, thumbDrag = false, headerPress = false, sized = false;
     int thumbStart = 0, editSteps = 0;
+    float wheelPixels = 0.0f;
     juce::ModifierKeys pressMods;
 
     ImageCache cache;

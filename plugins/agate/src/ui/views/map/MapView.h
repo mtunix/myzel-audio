@@ -139,6 +139,7 @@ private:
     void updateGeometry();
     void rebuildBoxes();
     void placeLabels();
+    bool labelsAvoidProgress = false;
     void paintLabel (juce::Graphics&, const ZoneBox&) const;
     void updateLit (bool repaintChanges);
     void askRepaint (juce::Rectangle<float>);

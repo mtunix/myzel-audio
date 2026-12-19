@@ -107,7 +107,8 @@ void LfoGraph::render (juce::Graphics& g, const engine::LfoSettings& s)
     g.setColour (t.canvas);
     g.fillRoundedRectangle (bounds, 4.0f);
 
-    const auto plot = bounds.reduced (10.0f, 0.0f).withTrimmedTop (18.0f).withTrimmedBottom (10.0f);
+    // The markers' captions have the top strip, the rate's the bottom one: neither sits on the curve.
+    const auto plot = bounds.reduced (10.0f, 0.0f).withTrimmedTop (18.0f).withTrimmedBottom (18.0f);
     const auto y = [&plot] (float v) { return plot.getCentreY() - juce::jlimit (-1.0f, 1.0f, v) * plot.getHeight() * 0.5f; };
 
     g.setColour (t.grid);

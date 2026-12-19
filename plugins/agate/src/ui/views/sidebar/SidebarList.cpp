@@ -86,7 +86,9 @@ void RowList::scrollToRow (int row)
 
 void RowList::setScroll (int pixels)
 {
-    pixels = juce::jlimit (0, maxScroll(), pixels);
+    // Whole rows only: with body() a whole number of rows, no row is ever cut at the header or the foot.
+    const auto step = std::max (1, rowHeight);
+    pixels = juce::jlimit (0, maxScroll(), (pixels + step / 2) / step * step);
     if (pixels != scroll)
     {
         scroll = pixels;
@@ -118,6 +120,9 @@ juce::Rectangle<int> RowList::body() const
     auto b = getLocalBounds();
     if (showsHeader)
         b.removeFromTop (headerHeight);
+    // Rows that overflow show whole ones; the sliver left at the foot stays the panel's ground.
+    if (rowCount() * rowHeight > b.getHeight() && rowHeight > 0)
+        b.setHeight (b.getHeight() / rowHeight * rowHeight);
     return b;
 }
 
@@ -439,8 +444,16 @@ void RowList::mouseDoubleClick (const juce::MouseEvent& e)
 
 void RowList::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
 {
+    // Kept between events, so a trackpad's small steps add up to whole rows.
     const auto delta = (w.isReversed ? -w.deltaY : w.deltaY);
-    setScroll (scroll - juce::roundToInt (delta * (float) rowHeight * 12.0f));
+    wheelPixels += delta * (float) rowHeight * 12.0f;
+    const auto rows = (int) (wheelPixels / (float) std::max (1, rowHeight));
+    if (rows == 0)
+        return;
+    wheelPixels -= (float) (rows * rowHeight);
+    if ((rows > 0 && scroll == 0) || (rows < 0 && scroll == maxScroll()))
+        wheelPixels = 0.0f;
+    setScroll (scroll - rows * rowHeight);
 }
 
 void RowList::moveCursor (int row, bool extend)

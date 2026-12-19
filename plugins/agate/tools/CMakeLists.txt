@@ -27,3 +27,15 @@ if(AGATE_UI_SNAPSHOT_SOURCES)
     target_compile_definitions(AgateUiSnapshot PRIVATE
         AGATE_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests")
 endif()
+
+# The factory content pack (content/README.md): builds, packs and checks the instruments content/factory.py
+# specifies, through Agate's analysis, document and pack writers and processor. Built with the tools, run by hand.
+file(GLOB AGATE_CONTENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/content/*.cpp)
+if(AGATE_CONTENT_SOURCES)
+    add_executable(AgateContent ${AGATE_CONTENT_SOURCES}
+        ${PROJECT_SOURCE_DIR}/tests/support/Analysis.cpp ${PROJECT_SOURCE_DIR}/tests/support/MeasureKit.cpp)
+    target_include_directories(AgateContent PRIVATE ${PROJECT_SOURCE_DIR}/tests)
+    target_link_libraries(AgateContent PRIVATE AgateShared MyzelGates)
+    myzel_prebuilt_juce(AgateContent test)
+    target_compile_definitions(AgateContent PRIVATE AGATE_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests")
+endif()

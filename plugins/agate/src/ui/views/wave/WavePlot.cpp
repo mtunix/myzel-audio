@@ -40,6 +40,18 @@ WavePlot::WavePlot (WaveView& v) : view (v)
     setDescription (helpFor ("waveDisplay").text);
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
+
+    relink.setHelp (helpFor ("waveRelink"));
+    relink.onClick = [this] { view.getModel().requestRelink(); };
+    addChildComponent (relink);
+}
+
+void WavePlot::placeRelink()
+{
+    // Under the note that says the sample is missing, centred in the waveform's area.
+    const auto wa = waveArea();
+    const auto w = (int) std::ceil (relink.idealWidth());
+    relink.setBounds (juce::Rectangle<int> (w, 24).withCentre ({ wa.getCentreX(), wa.getCentreY() + 18 }));
 }
 
 WavePlot::~WavePlot()
@@ -240,6 +252,12 @@ void WavePlot::frame()
     }
     std::sort (heads.begin(), heads.end());
 
+    if (const auto unavailable = view.sampleUnavailable(); unavailable != relink.isVisible())
+    {
+        placeRelink();
+        relink.setVisible (unavailable);
+    }
+
     const auto sig = signature();
     if (sig != shown)
     {
@@ -263,6 +281,7 @@ void WavePlot::frame()
 void WavePlot::resized()
 {
     shown.clear();
+    placeRelink();
 }
 
 //==============================================================================
@@ -560,10 +579,12 @@ void WavePlot::drawAxis (juce::Graphics& g)
         const auto text = (s >= 60.0 ? wave::timeText ((std::int64_t) std::llround (s * rate), rate, decimals)
                                      : wave::fixed (s, decimals) + " s");
         auto r = juce::Rectangle<float> (80.0f, 14.0f).withCentre ({ x, (float) wa.getBottom() + 11.0f });
-        if (r.getX() < 2.0f)
-            r.setX (2.0f);
-        if (r.getRight() > (float) getWidth() - 2.0f)
-            r.setX ((float) getWidth() - 2.0f - r.getWidth());
+        // Half the side margin keeps the end labels off the window's edge and the column rule.
+        const auto edge = (float) sideMargin * 0.5f;
+        if (r.getX() < edge)
+            r.setX (edge);
+        if (r.getRight() > (float) getWidth() - edge)
+            r.setX ((float) getWidth() - edge - r.getWidth());
         g.drawText (text, r, x - r.getX() < 30.0f ? juce::Justification::centredLeft
                                  : r.getRight() - x < 30.0f ? juce::Justification::centredRight : juce::Justification::centred, false);
     }

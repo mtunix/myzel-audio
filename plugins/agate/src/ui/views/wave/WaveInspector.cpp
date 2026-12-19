@@ -130,6 +130,10 @@ WaveInspector::WaveInspector (WaveView& v) : view (v)
     setTitle ("Zone inspector");
     setFocusContainerType (FocusContainerType::focusContainer);
 
+    relink.setHelp (helpFor ("waveRelink"));
+    relink.onClick = [this] { view.getModel().requestRelink(); };
+    addChildComponent (relink);
+
     const auto keyRange = juce::NormalisableRange<float> (0.0f, 127.0f, 1.0f);
     const auto velRange = juce::NormalisableRange<float> (1.0f, 127.0f, 1.0f);
     const auto keyParse = [] (const juce::String& t) -> std::optional<float>
@@ -460,6 +464,8 @@ void WaveInspector::update()
             c->setVisible (has);
         resized();
     }
+    if (const auto wantRelink = has && view.sampleUnavailable(); wantRelink != relink.isVisible())
+        resized();
 
     for (size_t i = 0; i < fields.size(); ++i)
     {
@@ -594,6 +600,13 @@ void WaveInspector::resized()
     noteArea = hasNote ? area.removeFromTop (28) : juce::Rectangle<int>();
     if (hasNote)
         area.removeFromTop (gap);
+    relink.setVisible (hasNote && view.sampleUnavailable());
+    if (relink.isVisible())
+    {
+        const auto relinkWidth = (int) std::ceil (relink.idealWidth());
+        relink.setBounds (noteArea.removeFromRight (relinkWidth).withSizeKeepingCentre (relinkWidth, 24));
+        noteArea.removeFromRight (8);
+    }
 
     const auto row = [&] { auto r = area.removeFromTop (rowHeight); area.removeFromTop (gap); return r; };
     const auto pair = [&] (int a, int b, float labelA, float labelB)

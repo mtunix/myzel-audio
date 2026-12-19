@@ -23,7 +23,7 @@ class AgateProcessor;
 
 /**
     The browser's back end for the M4 sidebar (PLAN.md, Browser; ../formats/NOTES.md, Browser back
-    end): places kept in the user's settings, a folder's list or a search filled one batch per frame,
+    end): places kept in the user's settings, a folder's list or a search filled a few batches per frame,
     the info line read for the rows on screen, the preview, Load and Send to. Message thread; one per
     editor. Its 16 ms timer takes the listing's batches and the header reads' results and tells the
     listener; tests call service() themselves.
@@ -64,7 +64,7 @@ public:
     void setSettings (const Settings&);
 
     //==============================================================================
-    /** A folder's entries, folders first, in natural order; the list grows by one batch per frame. */
+    /** A folder's entries, folders first, in natural order; the list grows by what service() takes per frame. */
     void open (const juce::File& folder);
 
     /** The places searched by name, type and root key (formats::browser::parseQuery). */
@@ -104,8 +104,11 @@ public:
     /** Send to: the M2 drop targets, with the analysis a drop does (../plugin/OPERATIONS.md). */
     std::shared_ptr<build::Operation> sendTo (std::vector<juce::File>, build::DropTarget);
 
-    /** Takes one batch and the header reads, delivers the selected file's analysis. The timer calls it. */
+    /** Takes the listing's batches for at most serviceBudgetMs (one at least) and the header reads, delivers the
+        selected file's analysis. The timer calls it. */
     void service();
+    // A frame waits for a drain on the one message thread: 16.7 ms and the drain stay under Gate 13 (a)'s 20.
+    static constexpr double serviceBudgetMs = 1.0;
 
     /** Tests: the settings file is re-read. */
     void reloadSettings();

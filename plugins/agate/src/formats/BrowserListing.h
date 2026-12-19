@@ -44,7 +44,7 @@ public:
     /** Message thread: stops the walk; nothing more arrives for it. */
     void cancel();
 
-    /** Message thread: the next batch of the current walk (at most maxBatch), empty when none is waiting. */
+    /** Message thread: the next batch of the current walk (at most maxBatch, in listOrder), empty when none is waiting. */
     std::vector<Entry> takeBatch();
 
     /** The current walk has ended and every batch was taken. */
@@ -55,7 +55,8 @@ public:
 
     std::uint64_t generation() const noexcept { return current.load (std::memory_order_relaxed); }
 
-    /** Folders first, then names in natural order (2 before 10), case ignored: the order the list shows. */
+    /** Folders first, then names in natural order (2 before 10), case ignored: the order the list shows. Entries
+        the listing made compare their orderKey, the others their names (String::compareNatural). */
     static bool listOrder (const Entry&, const Entry&);
 
 private:

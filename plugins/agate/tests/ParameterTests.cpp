@@ -37,6 +37,15 @@ namespace
 
     juce::String utf8 (const char* text) { return juce::String (juce::CharPointer_UTF8 (text)); }
 
+    /** What clap-juce-extensions' paramsTextToValue hands getValueForText: the UTF-8 bytes, one per character. */
+    juce::String asClapWrapperReadsIt (const juce::String& text)
+    {
+        juce::String bytes;
+        for (const auto* c = text.toRawUTF8(); *c != 0; ++c)
+            bytes += juce::String::charToString ((juce::juce_wchar) (unsigned char) *c);
+        return bytes;
+    }
+
     enum class Mapping
     {
         linear,     // linear in its unit, 0.01 steps
@@ -303,11 +312,12 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
     CHECK (textAt (p, params::volume, 3.0f) == "+3.0 dB");
     CHECK (textAt (p, params::volume, 0.01f) == "+0.01 dB");
     CHECK (textAt (p, params::volume, -60.0f) == minusInfinity);
-    CHECK (textAt (p, params::volume, -59.99f) == "-60.0 dB");
+    CHECK (textAt (p, params::volume, -59.99f) == "-59.99 dB");
     CHECK (textAt (p, params::pan, 0.0f) == "C");
     CHECK (textAt (p, params::pan, -25.0f) == "L 25");
     CHECK (textAt (p, params::pan, 100.0f) == "R 100");
     CHECK (textAt (p, params::pan, 0.3f) == "R 0.3");
+    CHECK (textAt (p, params::pan, -0.04f) == "L 0.04");
     CHECK (textAt (p, params::tune, 0.0f) == "0.00 st");
     CHECK (textAt (p, params::tune, 1.5f) == "+1.50 st");
     CHECK (textAt (p, params::tune, -12.0f) == "-12.00 st");
@@ -323,6 +333,8 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
     CHECK (textAt (p, params::filter1Resonance, 30.0f) == "30 %");
     CHECK (textAt (p, params::ampAttack, 0.0f) == "0 ms");
     CHECK (textAt (p, params::ampAttack, 0.5f) == "0.50 ms");
+    CHECK (textAt (p, params::ampAttack, 0.001f) == "0.01 ms");
+    CHECK (textAt (p, params::glide, 0.001f) == "0.01 ms");
     CHECK (textAt (p, params::ampAttack, 2.0f) == "2.0 ms");
     CHECK (textAt (p, params::ampDecay, 500.0f) == "500 ms");
     CHECK (textAt (p, params::ampSustain, 100.0f) == "100 %");
@@ -334,6 +346,8 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
     CHECK (juce::exactlyEqual (valueForText (p, params::volume, minusInfinity), -60.0f));
     CHECK_THAT (valueForText (p, params::volume, "-12 dB"), WithinAbs (-12.0, 1.0e-4));
     CHECK_THAT (valueForText (p, params::volume, utf8 ("\xe2\x88\x92" "3")), WithinAbs (-3.0, 1.0e-4));   // U+2212
+    CHECK_THAT (valueForText (p, params::volume, asClapWrapperReadsIt (utf8 ("\xe2\x88\x92" "3"))), WithinAbs (-3.0, 1.0e-4));
+    CHECK (juce::exactlyEqual (valueForText (p, params::volume, asClapWrapperReadsIt (minusInfinity)), -60.0f));
     CHECK (juce::exactlyEqual (valueForText (p, params::pan, "C"), 0.0f));
     CHECK (juce::exactlyEqual (valueForText (p, params::pan, "centre"), 0.0f));
     CHECK_THAT (valueForText (p, params::pan, "L 40"), WithinAbs (-40.0, 1.0e-4));
@@ -360,4 +374,37 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
         CHECK_THAT (valueForText (p, params::pan, text), WithinAbs (-30.0, 1.0e-4));
     }
     CHECK_THAT (valueForText (p, params::pan, "L -5"), WithinAbs (-30.0, 1.0e-4));
+}
+
+TEST_CASE ("Parameters: every read-out parses back to itself", "[parameters]")
+{
+    // clap-validator's param-conversions: text, then the value that text gives, then its text again,
+    // on normalised values as the CLAP wrapper hands them over. Its own points (i / 99) and a fine grid.
+    const juce::ScopedJuceInitialiser_GUI juce;
+    AgateProcessor p;
+
+    std::vector<float> points;
+    for (int i = 0; i <= 99; ++i)
+        points.push_back ((float) i / 99.0f);
+    for (int i = 0; i <= 20000; ++i)
+        points.push_back ((float) i / 20000.0f);
+
+    for (auto* rp : p.getParameters())
+    {
+        auto mismatches = 0;
+        juce::String first;
+        for (const auto n : points)
+        {
+            const auto text = rp->getText (n, 1024);
+            const auto again = rp->getText (rp->getValueForText (text), 1024);
+            const auto throughClap = rp->getText (rp->getValueForText (asClapWrapperReadsIt (text)), 1024);
+            if (text != again || text != throughClap)
+            {
+                if (mismatches++ == 0)
+                    first = juce::String (n, 6) + ": '" + text + "' -> '" + again + "', through CLAP '" + throughClap + "'";
+            }
+        }
+        INFO (rp->getName (64) << ", first " << first);
+        CHECK (mismatches == 0);
+    }
 }

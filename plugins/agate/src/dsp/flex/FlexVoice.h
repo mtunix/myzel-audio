@@ -2,6 +2,7 @@
 
 #include "dsp/flex/Flex.h"
 #include "dsp/flex/Timeline.h"
+#include "dsp/stream/HalfBand.h"
 
 #include <bungee/Bungee.h>
 
@@ -31,7 +32,7 @@ public:
 
     stream::SampleView output() const noexcept override { return { &fifoData, ring.get() }; }
     Supply start (const Start&) noexcept override;
-    Supply refill (std::int64_t readFrame, double ratio, double speed, double pitch, int fadeSamples) noexcept override;
+    Supply refill (std::int64_t readFrame, double ratio, double speed, double pitch, int fadeSamples, bool planeO = true) noexcept override;
     Want wanted() const noexcept override { return want; }
     void setLoop (const player::LoopSpec&) noexcept override;
     void release() noexcept override;
@@ -48,6 +49,9 @@ public:
 
     /** The FIFO's frames, both planes valid: [ringLo, written). */
     std::int64_t written() const noexcept { return oddEnd; }
+
+    /** The FIFO's frames the player may read, plane E valid: [ringLo, covered); plane O as far as written(). */
+    std::int64_t covered() const noexcept { return evenEnd - stream::halfBand::margin; }
 
     /** Grains computed since start(): the tests' and the measurements' count. */
     std::int64_t grains() const noexcept { return grainCount; }

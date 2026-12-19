@@ -136,6 +136,21 @@ void EditorModel::readInstrument()
     pending |= instrumentChanged;
 }
 
+formats::SampleStatus EditorModel::sampleStatus (const juce::String& sampleId) const noexcept
+{
+    for (const auto& l : locations)
+        if (l.sampleId == sampleId)
+            return l.status;
+    return formats::SampleStatus::found;
+}
+
+juce::String EditorModel::relinkItemText() const
+{
+    if (missing <= 0)
+        return {};
+    return "Relink " + juce::String (missing) + (missing == 1 ? " missing sample..." : " missing samples...");
+}
+
 void EditorModel::readTelemetry()
 {
     const auto& t = proc.getTelemetry();
@@ -506,11 +521,37 @@ void EditorModel::checkSaveReport()
         return;
     saveReportSeen = signature;
 
+    juce::String title, message;
     if (report.result.failed())
-        ctrl.flash ("Session not saved whole", report.result.getErrorMessage());
+    {
+        title = "Session not saved whole";
+        message = report.result.getErrorMessage();
+    }
     else if (! report.items.empty())
-        ctrl.flash ("Samples left out of the session",
-                    juce::String ((int) report.items.size()) + " samples could not be embedded; the session refers to their files.");
+    {
+        // Named by the instrument's sample names where the report has an ID, by the file's name otherwise.
+        juce::StringArray names;
+        for (const auto& item : report.items)
+        {
+            const auto* ref = data.findSample (item.where);
+            names.addIfNotAlreadyThere (ref != nullptr ? ref->name : juce::File (item.where).getFileName());
+        }
+        const auto shown = std::min (names.size(), 4);
+        auto list = names.joinIntoString (", ", 0, shown);
+        if (names.size() > shown)
+            list << " and " << (names.size() - shown) << " more";
+        title = "Samples left out of the session";
+        message = juce::String (names.size()) + (names.size() == 1 ? " sample was" : " samples were")
+                + " missing, changed or unreadable when the host saved, so the session refers to "
+                + (names.size() == 1 ? "its file" : "their files") + " instead of holding " + (names.size() == 1 ? "it" : "them")
+                + ": " + list + ". Relink them and save the session again to embed them.";
+    }
+    else
+        return;
+
+    ctrl.flash (title, message);
+    if (onWarning != nullptr)
+        onWarning (title, message);
 }
 
 } // namespace agate::ui

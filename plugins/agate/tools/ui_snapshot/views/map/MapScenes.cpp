@@ -755,7 +755,9 @@ namespace
             }
         }
         double loads[3] {};
+   #if defined (__unix__) || defined (__APPLE__)
         getloadavg (loads, 3);
+   #endif
         std::printf ("  Map: frame %.4f ms, lit repaints %.4f ms per frame at 2x (%d in 600 frames); full repaint cold %.2f ms, warm %.2f ms "
                      "at 1x; cold %.2f ms, warm %.2f ms at 2x; load average %.2f%s\n",
                      frameMs / 600.0, paintMs / 600.0, repaints, cold1, warm1, cold2, warm2, loads[0], loads[0] > 2.0 ? " (void: above 2)" : "");

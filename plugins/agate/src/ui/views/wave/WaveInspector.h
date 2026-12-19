@@ -45,6 +45,7 @@ public:
     myzel::workbench::FilledButton& getAutoLoop() noexcept { return autoLoop; }
     myzel::workbench::MenuButton& getCrop() noexcept { return crop; }
     myzel::workbench::MenuButton& getOutput() noexcept { return output; }
+    myzel::workbench::ToolButton& getRelink() noexcept { return relink; }
 
     juce::PopupMenu outputMenu() const;
     void performOutputItem (int itemId);
@@ -77,7 +78,8 @@ private:
                                                    juce::String::fromUTF8 ("2\xc3\x97") } };
     myzel::workbench::FilledButton autoLoop { "Auto-loop" };
     myzel::workbench::ToolButton normalise { "Normalise", myzel::workbench::Icon::none, "Normalise" },
-                                 findRoot { "Find root key", myzel::workbench::Icon::none, "Find root" };
+                                 findRoot { "Find root key", myzel::workbench::Icon::none, "Find root" },
+                                 relink { "Relink", myzel::workbench::Icon::none, "Relink..." };
 
     std::unique_ptr<DisabledCover> autoLoopCover, cropCover;
 

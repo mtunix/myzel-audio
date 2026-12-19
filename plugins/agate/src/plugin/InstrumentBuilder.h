@@ -61,10 +61,12 @@ public:
         Relink (../formats/NOTES.md, Relink, steps 2 to 5): searches the folders for every missing or
         changed sample on a thread of its own, remembers the moves learnt and the folders, and fixes
         every sample found in one undo step. `onOutcome` (message thread, once) gets the search's
-        outcome however it ended: the *changed* offers for acceptRelinkOffer, the report.
+        outcome however it ended: the *changed* offers for acceptRelinkOffer, the report. `progress`, when given,
+        follows the search (files listed, samples checked); the operation's progress() is its fraction.
     */
     std::shared_ptr<build::Operation> relink (const juce::Array<juce::File>& folders,
-                                              std::function<void (const formats::relink::Outcome&)> onOutcome = {});
+                                              std::function<void (const formats::relink::Outcome&)> onOutcome = {},
+                                              std::shared_ptr<formats::relink::Progress> progress = {});
 
     /** The user takes a *changed* file for its sample (Relink 5): one undo step; the new fingerprint is saved with the next save. */
     std::shared_ptr<build::Operation> acceptRelinkOffer (const formats::relink::Offer&);

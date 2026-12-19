@@ -296,7 +296,6 @@ void ControlBar::makeBindings()
     };
 
     const auto cutoffText = [] (float v) { return signedText (v, 1, "st"); };
-    const auto unitText = [] (float v) { return signedText (v, 2, {}); };
     const auto percentText = [] (float v) { return signedText (v * 100.0f, 0, "%"); };
 
     auto* groupCutoff = offsetSpec ("offsetCutoff", "Set group cutoff offset", symmetric (120.0f, 0.1f), 1.0f / 240.0f,
@@ -304,9 +303,9 @@ void ControlBar::makeBindings()
     auto* zoneCutoff = offsetSpec ("offsetCutoff", "Set zone cutoff offset", symmetric (120.0f, 0.1f), 1.0f / 240.0f,
                                    zoneOffset ([f] (engine::Offsets& o) -> float& { return o.cutoff[f()]; }), cutoffText);
     auto* groupRes = offsetSpec ("offsetResonance", "Set group resonance offset", { -1.0f, 1.0f, 0.01f }, 0.01f,
-                                 groupOffset ([f] (engine::Offsets& o) -> float& { return o.resonance[f()]; }), unitText);
+                                 groupOffset ([f] (engine::Offsets& o) -> float& { return o.resonance[f()]; }), percentText);
     auto* zoneRes = offsetSpec ("offsetResonance", "Set zone resonance offset", { -1.0f, 1.0f, 0.01f }, 0.01f,
-                                zoneOffset ([f] (engine::Offsets& o) -> float& { return o.resonance[f()]; }), unitText);
+                                zoneOffset ([f] (engine::Offsets& o) -> float& { return o.resonance[f()]; }), percentText);
     auto* groupDrive = offsetSpec ("offsetDrive", "Set group drive offset", { -1.0f, 1.0f, 0.01f }, 0.01f,
                                    groupOffset ([] (engine::Offsets& o) -> float& { return o.drive; }), percentText);
     auto* zoneDrive = offsetSpec ("offsetDrive", "Set zone drive offset", { -1.0f, 1.0f, 0.01f }, 0.01f,

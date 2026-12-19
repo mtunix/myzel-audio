@@ -626,6 +626,9 @@ are M3's.
   under any name → XXH64 (`renamed`, info); a same-name file with another size or hash becomes an
   `Offer` (`changedFile`), never taken; `acceptChanged` takes it on the user's word. `relink::Job`
   runs a search on its own thread, cancellable; `done` runs on that thread and the caller posts it.
+  A shared `relink::Progress` (M5, for the editor's dialog) counts the files listed, then the
+  samples checked of those to check, in atomics the message thread reads (`fraction()`: 0.05
+  while listing, then 0.1 to 1); `InstrumentBuilder::relink` hands it to the operation's progress.
 - **Gate 11 relocation as built** (`AgateTests_formats "[gate11]"`, 24 samples in nested folders,
   Linux only): (a) 24/24 by relative path; (b) 24/24 by fingerprint, one remap learnt, and after
   `remember` the next load resolves without a search; (c) 24/24 renamed, by size and hash;
@@ -1391,11 +1394,26 @@ sizes via the GitHub API) or the archive's file list (**measured**).
 | Karoryfer Samples instruments (sfzinstruments, e.g. Gogodze Phu, Swagbass, Big Rusty Drums) | **CC0 1.0** (repository LICENSEs) | not required | yes | 14 MB – 1 GB each |
 
 **Recommendation:** build the factory pack from CC0 material first (VCSL for orchestral and
-percussion, it supersedes VSCO 2 CE and drops the readme's requests; Osiris or Salamander for the
-piano, chosen by listening in M5). Salamander is the better-known open piano and its CC BY 3.0
+percussion; Osiris or Salamander for the piano, chosen by listening in M5). VCSL does not supersede
+VSCO 2 CE after all: at the commit the pack pins (`c1ea7bc`) it has no bowed strings, orchestral
+winds or brass, so those come from VSCO 2 CE (M5, the content step). Salamander is the better-known open piano and its CC BY 3.0
 terms are easy to meet; if chosen, the attribution goes into `meta.licence`, the pack's
 `Licences/`, the manual and the release notes. Every file that enters the pack gets its licence
 recorded beside it, as the plan requires.
+
+**As built (M5, 2026-12-19):** `tools/content/README.md` holds the rules and the commands. CC0 only:
+VCSL, VSCO 2 CE, Osiris Piano (mic A, two layers; the piano choice waits for the listening pass), two
+Karoryfer libraries (the legato vocal tutorial, Caveman Cosmonaut) and Virtuosity Drums, each pinned to
+a commit with its CC0 text checked on download; 17 instruments, one stored `.agatepack` of 243.1 MB,
+FLAC at the source's rate and depth; every file with its size and hashes in
+`tools/content/sources.lock.tsv`. `AgateContent` (Agate's analysis, document and pack writers and
+processor) builds and checks it: no missing sample, every root against the source mapping, every loop
+within the seam metrics, every chord and demo peaking below −1 dBFS (**measured**, `out/check.tsv`).
+Credit goes into the pack's `Licences/ATTRIBUTION.md` although CC0 asks none. Since the fix step
+(Settled 97) a zone carries its source's `tune` and `one_shot`, keys two regions share go to the nearer
+root, and the check compares both and refuses two non-round-robin zones that sound together; the
+rebuilt pack (243.1 MB, SHA-256 `a588b785…8bac97`) passes all 17, the voice's worst zone 12 cents off
+the tracker (it was up to 50 without its tunes).
 
 ## Name screen (`PLAN.md`, *Open* 1)
 
@@ -1417,8 +1435,10 @@ the M0 integration; every figure is a target for M3 to measure).
 
 - **Listing** runs on a background thread: `juce::RangedDirectoryIterator`, names, sizes and
   extensions only, no file opened; entries go to the message thread in batches of at most 256
-  through a queue the message thread drains on a 16 ms timer, so the list grows by at most one
-  batch per frame and the message thread never walks a folder.
+  through a queue the message thread drains on a 16 ms timer, so the message thread never walks a
+  folder. A drain takes batches until 1 ms has gone (`Browser::serviceBudgetMs`, one batch at
+  least) and lays the list out once (M5: one batch a frame took a 10,000-file folder 265 frames
+  and the merges' total grew with the list).
 - **Header reads** (the info line: length, rate, bit depth, channels; root key and tempo from the
   header or the name; *Import*'s 1 MiB limit for instrument formats) run on a second background
   thread, visible rows first; analysis results come from the cache keyed by the fingerprint
@@ -1466,6 +1486,10 @@ Five pieces, the first three in the formats area (no plugin code; `AgateTests_fo
   the message thread takes once per drain. A new walk bumps a generation; batches of an older one
   are dropped. A search stops at 10,000 matches and says so (`truncated()`). The list is ordered
   folders first, then by natural name order; the drain merges each batch in (`Listing::listOrder`).
+  The listing thread gives each entry its order key (`orderKey`: case folded, a digit run as its
+  length then its digits, leading zeros after, whitespace runs as one; ordered as `compareNatural`
+  orders plain names, a `[browser]` test) and sorts each batch, so the message thread's merge
+  compares keys, not names (M5: the 10,000-file merge's compares were most of a drain).
 - `BrowserInfo.{h,cpp}`: the info line, on a second thread ("Agate browser info"), the rows on
   screen first (`prioritise` puts them at the queue's front), each file read once per size and
   modification time. Every read goes through a bounded stream that counts the bytes and records
@@ -1559,6 +1583,14 @@ bit-identical, no allocation. The first run's table:
 | (c) steals with 64 held voices and 21 previews started and stopped | 0 | 0 |
 | (c) Out 2 against a run without previews | bit-identical | bit-identical |
 | (c) allocations in `processBlock` across the previews | 0 | 0 |
+
+**M5 (2026-12-19, the order keys and the 1 ms drain budget; `AgateMeasure browser --quick`, 12 runs,
+each started at load average 1.8 or less (0.35 to 1.78), governor powersave; all
+passed):** (a) longest gap 17.10 to 17.27 ms against 20; time to list 113 to 337 ms; longest
+`Browser::service` 1.28 to 3.05 ms; largest batch 256; no allocation on the audio thread. A 4 ms
+budget tried first failed (a) at 20.15 ms (load average 2.42): a frame waits for the drain, so the
+gap is the frame period plus the drain. The M4 figure, 22.5 to 23.5 ms (then put down to battery power; the machine is a desktop), came from the
+merge's name compares growing with the list.
 
 The rig: a 48 kHz, 512-sample audio thread paced by the wall clock with allocations counted on it;
 the message thread's 60 Hz frames and 16 ms drains on one thread as JUCE runs timers; (b)
@@ -1745,7 +1777,7 @@ material under *Test material*, `tests/data/formats/sfz/`):
   786,739 regions/s and imports with its samples missing at 82,487 regions/s, best of 5 on one core;
   the 1-minute load average was 4.24, above 2, so the figures are void (`[cost]` checks ≥ 20,000
   only at a load of 2 or less and warns otherwise). After the M3 review's limits (2026-12-19):
-  761,007 and 82,812 regions/s at load 4.20, void as well; the default fuzz run gives the same
+  761,007 and 82,812 regions/s at load 4.20, void as well; the first valid run (M5 verify, 2026-12-19, load 1.21, core 4: `taskset -c 4 AgateTests_formats "[cost]"`) parses 784,610 and imports 85,804 regions/s, a pass; the default fuzz run gives the same
   worst ratios (parse 29.1 ×, import 158 ×, margins −11.6 kB and −30.2 kB against the bounds).
 - **What the allocation rows count:** `myzel::testing` counts `operator new` only. JUCE's
   `HeapBlock`, `MemoryBlock` and `String` storage allocate through `malloc`/`realloc`, which the

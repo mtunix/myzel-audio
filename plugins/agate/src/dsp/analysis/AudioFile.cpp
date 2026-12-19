@@ -3,6 +3,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 
 namespace agate::analysis
@@ -190,7 +191,7 @@ HeaderData readHeader (const juce::File& file, std::int64_t frames)
                 continue;
             }
             juce::MemoryBlock body;
-            in.readIntoMemoryBlock (body, (ssize_t) padded);
+            in.readIntoMemoryBlock (body, (std::ptrdiff_t) padded);
             chunks.write (body.getData(), body.getSize());
         }
         return readWavHeader (chunks.getData(), chunks.getDataSize(), frames);

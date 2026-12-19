@@ -62,6 +62,9 @@ public:
     /** What the waveform says in place of audio: "Reading …", the sample missing, a failure; empty once drawn. */
     juce::String audioStatus() const;
 
+    /** The zone's sample is missing or its file changed: the plot and the inspector offer Relink. */
+    bool sampleUnavailable() const;
+
     /** The frames on screen; the whole file until the user zooms. Kept in the UI state (`waveStart`, `waveEnd`). */
     juce::Range<std::int64_t> visibleRange() const noexcept { return visible; }
     void setVisibleRange (juce::Range<std::int64_t>);

@@ -10,6 +10,7 @@
 #include <array>
 #include <bitset>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <map>
 #include <set>
@@ -262,14 +263,14 @@ namespace
                 if (isId (chunk + 8, "INFO") && listSize <= maxInfoBytes)
                 {
                     juce::MemoryBlock block;
-                    if (in.readIntoMemoryBlock (block, (ssize_t) listSize) != (size_t) listSize)
+                    if (in.readIntoMemoryBlock (block, (std::ptrdiff_t) listSize) != (size_t) listSize)
                         return damaged ("unreadable INFO list");
                     readInfo (static_cast<const u8*> (block.getData()), block.getSize(), bank);
                 }
                 else if (isId (chunk + 8, "pdta"))
                 {
                     juce::MemoryBlock block;
-                    if (in.readIntoMemoryBlock (block, (ssize_t) listSize) != (size_t) listSize)
+                    if (in.readIntoMemoryBlock (block, (std::ptrdiff_t) listSize) != (size_t) listSize)
                         return damaged ("unreadable pdta list");
                     const auto result = readPdta (static_cast<const u8*> (block.getData()), block.getSize(), bank, need);
                     if (result.failed())
@@ -997,7 +998,7 @@ namespace
             std::int64_t frames = -1;
             juce::MemoryBlock block;
             if (stream != nullptr && stream->setPosition (bank.smplPos + s.start)
-                && stream->readIntoMemoryBlock (block, (ssize_t) (s.end - s.start)) == (size_t) (s.end - s.start))
+                && stream->readIntoMemoryBlock (block, (std::ptrdiff_t) (s.end - s.start)) == (size_t) (s.end - s.start))
             {
                 juce::OggVorbisAudioFormat ogg;
                 std::unique_ptr<juce::AudioFormatReader> reader (ogg.createReaderFor (new juce::MemoryInputStream (block, false), true));

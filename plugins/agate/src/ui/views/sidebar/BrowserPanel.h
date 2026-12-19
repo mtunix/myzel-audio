@@ -6,6 +6,7 @@
 #include "ui/EditorModel.h"
 #include "ui/views/sidebar/SidebarList.h"
 #include "ui/views/sidebar/SidebarParts.h"
+#include "ui/views/wave/WavePeaks.h"
 
 #include <set>
 
@@ -61,6 +62,11 @@ public:
     juce::String sendText() const;
     juce::String pathText() const;
     juce::String previewText() const;
+
+    /** The preview strip's file (the one previewing, else the one audio file selected) and whether its waveform shows
+        there now; the levels come from the Wave view's peak cache, read off the message thread. */
+    juce::File previewWaveFile() const;
+    bool showsPreviewWave();
     juce::String summary() const;                   // "Previewing x · −12 dB · outside the polyphony", or empty
 
     RowList& getFiles() noexcept { return files; }
@@ -106,6 +112,7 @@ private:
     };
     void select (std::vector<Selected>, int focusRow);
     void refreshControls();
+    juce::String emptyText() const;
     void loadInstrument (const juce::File&);
     std::vector<juce::File> sendable() const;
     std::vector<juce::File> audioSelected() const;
@@ -159,6 +166,14 @@ private:
     int shownTheme = -1;
 
     juce::Rectangle<int> placesCaption, pathArea, nameArea, infoArea, strip;
+
+    juce::SharedResourcePointer<WavePeaks> peakCache;
+    ImageCache waveCache;
+    std::uint64_t waveGeneration = 0;      // the peak cache's generation when the strip last asked
+    bool waveWaiting = false;               // the strip asked for levels that were not ready
+
+    stream::SampleSource previewSource() const;
+    void paintPreviewWave (juce::Graphics&, const WavePeakData&);
 };
 
 } // namespace agate::ui

@@ -73,8 +73,10 @@ public:
     /**
         Grains until the FIFO holds what the player needs past `readFrame` for a tick and a fade of
         `fadeSamples` at `ratio`, beyond its stagger lead. The speed and pitch apply from the next grain.
+        Without `planeO` the tick reads plane E alone (the player's copy path): plane O waits until a
+        tick wants it, and is then made from the player's trailing edge on (NOTES.md, As built in M5).
     */
-    virtual Supply refill (std::int64_t readFrame, double ratio, double speed, double pitch, int fadeSamples) noexcept = 0;
+    virtual Supply refill (std::int64_t readFrame, double ratio, double speed, double pitch, int fadeSamples, bool planeO = true) noexcept = 0;
 
     virtual Want wanted() const noexcept = 0;
 

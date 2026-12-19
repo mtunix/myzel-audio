@@ -720,6 +720,31 @@ passes (40 pass). Unchanged: Gate 1 identity (`AgateMeasure identity`, 1242 rows
 Gates 2 and 3 (`[.slow]` full grids pass), Gate 7 (`determinism`, 164 rows) and the goldens
 (error −339 dB against the recorded files, so nothing was re-recorded).
 
+## M5 status
+
+Gate 12 (#5), 2026-12-19, the sound unchanged. Two cuts, both in the 2× and scaled reads:
+
+- **Both channels' sums at once.** `Lanes::sum2` adds the two accumulators' lanes with shuffles in
+  the same pairs and order as `sum` (`(v0 + v1) + (v2 + v3)`), so each channel's bits are `sum`'s;
+  `readTwoX` and `readScaled` call it for stereo. The scalar sum's store and reload were about 17 %
+  of the 2× path's instructions (callgrind). NEON uses `vpaddq_f32` on aarch64, else the scalar pair.
+- **`toPos` without `llround`.** `x − trunc (x)` is exact for |x| < 2⁶³, so the rounding (half away
+  from zero) is two comparisons; a test checks it against `llround` on ties, their neighbours and
+  600 000 random values (`[ratio]`).
+
+Bit-exact: the voice battery against the base build's reference file, `AgateMeasure` identity,
+aliasing, passband, clicks, seams, flex and determinism with the same values as the base (the goldens
+−339 dB, identical) and the 44 click dumps byte-identical. The cycles are `../engine/NOTES.md`,
+*Measured in M5*.
+
+Gate 5's four modulated rows stay as *M2 status* left them: no player fix. One more figure: the own
+crossfade baked into the file and played under the same modulation (the vibrato moves it; the loop
+targets have no loop there to move) measures 0.909 on the trumpet at r 0.5 against the player's
+1.0348, and 1.0173 / 1.0159 on the viola at r 4.3 against 1.0311 / 1.0329. Settled 46's bound
+max (1, 1.01× that) releases none of the four (1, 1.0275, 1.0261); tried and not kept. The trumpet's
+rows measure seams the moved loop lands on, which the analysis did not choose; the viola's, a
+vibrato body's 95th percentile against two seams. Neither is the player's (`PLAN.md`, proposed).
+
 ## Proposed changes to PLAN.md
 
 Applied in the M0 integration (2026-12-02); items 7 and 8 are made in `../stream/NOTES.md` and

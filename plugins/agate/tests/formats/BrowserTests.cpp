@@ -372,6 +372,37 @@ TEST_CASE ("A folder lists in batches of at most 256, without hidden files or ot
     }
 }
 
+TEST_CASE ("The listing sorts on keys in natural order, as compareNatural does for plain names", "[browser]")
+{
+    const auto entry = [] (const juce::String& name, bool keyed)
+    {
+        Entry e;
+        e.name = name;
+        e.kind = kindOfName (name);
+        if (keyed)
+            e.order = orderKey (name);
+        return e;
+    };
+
+    const juce::StringArray names { "tone 10.wav", "Tone 2.wav", "tone 1.wav", "felt_00123_C3.wav", "felt_00009_C3.wav", "Piano.sfz",
+                                    "a-b.wav", "ab.wav", "a b.wav", "Kick 808.wav", "kick 9.wav", "x2y10.wav", "x2y9.wav" };
+    std::vector<Entry> byKey, byName;
+    for (const auto& name : names)
+    {
+        byKey.push_back (entry (name, true));
+        byName.push_back (entry (name, false));
+    }
+    std::sort (byKey.begin(), byKey.end(), Listing::listOrder);
+    std::sort (byName.begin(), byName.end(), Listing::listOrder);
+    for (size_t i = 0; i < byKey.size(); ++i)
+        CHECK (byKey[i].name == byName[i].name);
+
+    CHECK (orderKey ("tone 2.wav") < orderKey ("tone 10.wav"));
+    CHECK (orderKey ("TONE 2.wav") == orderKey ("tone 2.wav"));
+    CHECK (orderKey ("take 7.wav") < orderKey ("take 007.wav"));     // the same value: fewer leading zeros first
+    CHECK (orderKey ("  lead.wav") == orderKey ("lead.wav"));        // leading whitespace ignored
+}
+
 TEST_CASE ("An audio file's info comes from its header, then its name, then the cached analysis", "[browser]")
 {
     Scratch s;

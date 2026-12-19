@@ -1,0 +1,216 @@
+# Control ID	anchor	row	see also (anchors, space-separated); docs/MANUALS.md
+preset	instruments-as-presets		header
+presetPrev	instruments-as-presets		header
+presetNext	instruments-as-presets		header
+ab	instruments-as-presets		header
+undo	header		mouse-and-keyboard
+redo	header		mouse-and-keyboard
+voices	header		quality-and-cpu controls
+settings	settings-themes-and-window-size		mouse-and-keyboard
+viewTabs	display-toolbar		quick the-map the-wave-view the-mod-view
+crumbInstrument	edit-at		display-toolbar
+crumbGroup	edit-at		display-toolbar groups-and-zones
+crumbZone	edit-at		display-toolbar zones
+zoom	display-toolbar		the-map the-wave-view
+snap	display-toolbar		the-map markers
+sidebar	display-toolbar		the-sidebar
+keyboard	keyboard-strip		key-switches
+editAt	edit-at		controls control-bar
+scopeChip	controls	In focus	edit-at
+tune	controls	Tune	host-parameters
+glide	controls	Glide	host-parameters
+zoneRoot	controls	Root key	the-inspector
+zoneFine	controls	Fine	edit-at
+filterSelect	controls	Filter	control-bar
+filterType	controls	Filter type	signal-flow
+filter1Cutoff	controls	Cutoff	edit-at host-parameters
+filter1Resonance	controls	Resonance	host-parameters
+filter2Cutoff	controls	Cutoff	edit-at host-parameters
+filter2Resonance	controls	Resonance	host-parameters
+drive	controls	Drive	quality-and-cpu
+offsetCutoff	controls	Cutoff	edit-at
+offsetResonance	controls	Resonance	edit-at
+offsetDrive	controls	Drive	edit-at
+ampEnvelope	controls	Amp envelope	envelopes
+ampAttack	controls	Attack	envelopes host-parameters
+ampDecay	controls	Decay	envelopes host-parameters
+ampSustain	controls	Sustain	envelopes host-parameters
+ampRelease	controls	Release	envelopes host-parameters
+offsetAttack	controls	Attack	edit-at
+offsetDecay	controls	Decay	edit-at
+offsetSustain	controls	Sustain	edit-at
+offsetRelease	controls	Release	edit-at
+macro1	controls	Macros	the-matrix
+macro2	controls	Macros	the-matrix
+macro3	controls	Macros	the-matrix
+macro4	controls	Macros	the-matrix
+macro5	controls	Macros	the-matrix
+macro6	controls	Macros	the-matrix
+macro7	controls	Macros	the-matrix
+macro8	controls	Macros	the-matrix
+more	advanced-row		controls
+volume	controls	Volume	host-parameters
+pan	controls	Pan	host-parameters
+groupLevel	controls	Level	edit-at
+groupPan	controls	Pan	edit-at
+zoneLevel	controls	Level	edit-at
+zonePan	controls	Pan	edit-at
+polyphony	controls	Voices	groups-and-zones
+polyMode	controls	Mode	host-parameters
+quality	controls	Quality	quality-and-cpu
+preload	controls	Preload	quality-and-cpu
+output	controls	Output	outputs
+mpe	controls	MPE	mpe-and-clap-expression
+relinkSearch	missing-samples-and-relink
+relinkAddFolder	missing-samples-and-relink
+relinkRemoveFolder	missing-samples-and-relink
+relinkUse	missing-samples-and-relink
+relinkClose	missing-samples-and-relink
+modSlotBypass	the-matrix	Slot on
+modSource	the-matrix	Source	sources
+modTarget	the-matrix	Target	targets
+modAmount	the-matrix	Amount	targets
+modVia	the-matrix	Via	sources
+modViaAmount	the-matrix	Amount at Via minimum
+modSlotMenu	the-matrix	Slot menu	sources
+modAddSlot	the-matrix	Add slot
+modSlotList	the-matrix		sources targets
+modPanelTabs	the-mod-view		envelopes lfos
+modEnvGraph	envelopes		the-matrix
+modEnvDelay	envelopes	Delay
+modEnvAttack	envelopes	Attack
+modEnvHold	envelopes	Hold
+modEnvDecay	envelopes	Decay
+modEnvSustain	envelopes	Sustain
+modEnvRelease	envelopes	Release
+modEnvVelocity	envelopes	Velocity
+modEnvAttackCurve	envelopes	Attack curve
+modEnvDecayCurve	envelopes	Decay curve
+modEnvReleaseCurve	envelopes	Release curve
+modVelocityCurve	envelopes	Velocity curve
+modLfoGraph	lfos		the-matrix
+modLfoRate	lfos	Rate
+modLfoDelay	lfos	Delay
+modLfoFade	lfos	Fade
+modLfoPhase	lfos	Phase
+modLfoShape	lfos	Shape
+modLfoSync	lfos	Rate mode
+modLfoMode	lfos	Runs
+modLfoStart	lfos	Start
+quickMode	quick		classic one-shot slice record
+quickWave	quick		slice
+quickSliceBy	slice	Slice by
+quickSensitivity	slice	Sensitivity
+quickBeat	slice	Every
+quickDivisions	slice	Slices
+quickStartKey	slice	Start key
+quickKeys	slice	Keys
+quickPlayback	slice	Playback
+quickSliceFadeIn	slice	Fade in
+quickSliceFadeOut	slice	Fade out
+quickRoot	classic	Root
+quickFine	classic	Fine
+quickLoop	classic	Loop
+quickCrossfade	classic	Crossfade	loop-seam-and-auto-loop
+quickFadeIn	one-shot	Fade in
+quickFadeOut	one-shot	Fade out
+quickDirection	one-shot	Direction
+quickRecord	record	Record
+quickRecordStart	record	Start
+quickThreshold	record	Threshold
+quickMaxLength	record	Longest take
+quickInput	record	Input
+quickFlex	flex	Flex
+quickFollowTempo	flex	Follow tempo
+quickSpeed	flex	Speed
+quickDragMidi	drag-midi-and-open-as-instrument		slice
+quickOpenInstrument	drag-midi-and-open-as-instrument		the-map
+quickLfoShape	the-lfos-in-quick	Shape	lfos
+quickLfoRate	the-lfos-in-quick	Rate	lfos
+quickLfoTarget	the-lfos-in-quick	Target	the-matrix
+quickLfoAmount	the-lfos-in-quick	Amount	targets
+waveDisplay	the-wave-view		markers
+waveStart	markers	Start
+waveEnd	markers	End
+waveFadeIn	markers	Fade in
+waveFadeOut	markers	Fade out
+waveLoopStart	markers	Loop start	loop-seam-and-auto-loop
+waveLoopEnd	markers	Loop end	loop-seam-and-auto-loop
+waveCrossfadeHandle	markers	Loop crossfade	loop-seam-and-auto-loop
+waveLoopChip	markers	Loop
+waveAnchor	markers	Anchor	flex
+waveSeam	loop-seam-and-auto-loop		markers
+waveCandidates	loop-seam-and-auto-loop		analysis
+waveRoot	the-inspector	Root
+waveTune	the-inspector	Tune
+waveKeyLo	the-inspector	Keys
+waveKeyHi	the-inspector	Keys
+waveVelLo	the-inspector	Velocity
+waveVelHi	the-inspector	Velocity
+waveLevel	the-inspector	Level
+wavePan	the-inspector	Pan
+waveOutput	the-inspector	Output	outputs
+waveOneShot	the-inspector	One shot
+waveLoopMode	the-inspector	Loop
+waveCrossfade	the-inspector	Crossfade	loop-seam-and-auto-loop
+waveCrossfadeShape	the-inspector	Crossfade shape	loop-seam-and-auto-loop
+wavePlayToEnd	the-inspector	Play to end on release
+waveSnap	the-inspector	Snap to zero crossings	markers
+waveFlex	flex	Flex
+waveFlexType	flex	Flex type
+waveFollowTempo	flex	Follow tempo
+waveSpeed	flex	Speed
+waveAutoLoop	the-inspector	Auto-loop	analysis loop-seam-and-auto-loop
+waveCrop	the-inspector	Crop	analysis
+waveNormalise	the-inspector	Normalise	analysis
+waveFindRoot	the-inspector	Find root	analysis
+sidebarMode	the-sidebar		groups-and-zones the-browser
+sidebarResize	the-sidebar
+sidebarAddGroup	groups-and-zones
+sidebarGroups	groups-and-zones		group-rules
+sidebarGroupNumber	groups-and-zones	Number
+sidebarGroupName	groups-and-zones	Name
+sidebarGroupKeys	groups-and-zones	Keys
+sidebarGroupVelocity	groups-and-zones	Velocities
+sidebarGroupMute	groups-and-zones	Mute
+sidebarGroupSolo	groups-and-zones	Solo
+sidebarGroupTitle	group-rules
+sidebarAddRule	group-rules
+sidebarRuleTrigger	group-rules	Trigger
+sidebarRuleKeySwitch	group-rules	Key switch	key-switches
+sidebarRuleCc	group-rules	Controller range
+sidebarRuleRoundRobin	group-rules	Round robin	round-robin
+sidebarRuleChoke	group-rules	Choke	choke
+sidebarRuleVoices	group-rules	Voice limit
+sidebarRuleOutput	group-rules	Output	outputs
+sidebarRuleCrossfade	group-rules	Crossfade
+sidebarZones	zones
+sidebarZoneName	zones	Name
+sidebarZoneRoot	zones	Root
+sidebarZoneKeys	zones	Keys
+sidebarZoneVelocity	zones	Velocities
+sidebarAddPlace	the-browser	Add place
+sidebarSearch	the-browser	Search
+sidebarPlaces	the-browser	Places
+sidebarUp	the-browser	Up
+sidebarFiles	the-browser	Files
+sidebarFileType	the-browser	Type
+sidebarFileRoot	the-browser	Root	analysis
+sidebarFileLength	the-browser	Length
+sidebarPreview	preview	Preview
+sidebarPreviewLevel	preview	Level
+sidebarAutoPreview	preview	Auto-preview
+sidebarHostTempo	preview	Host tempo	flex
+sidebarLastKey	preview	Last key
+sidebarInfo	the-browser	Info line
+sidebarAddToGroup	the-browser	Add to
+sidebarSendTo	the-browser	Send to	dropping-files
+mapMap	the-map		dropping-files
+mapZone	the-map		groups-and-zones
+mapDropChromatic	dropping-files	Chromatic
+mapDropOptimized	dropping-files	Optimized	analysis
+mapDropVelocityStack	dropping-files	Velocity stack	analysis
+mapDropSlice	dropping-files	Slice	slice
+mapDropZonePerNote	dropping-files	Zone per note	analysis
+mapDropCancel	dropping-files
+waveRelink	missing-samples-and-relink		the-inspector

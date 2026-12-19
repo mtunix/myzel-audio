@@ -120,6 +120,47 @@ FileKind kindOfName (const juce::String& fileName) noexcept
     return FileKind::other;
 }
 
+std::u32string orderKey (const juce::String& name)
+{
+    // Whitespace below every mark, marks below letters and digits, which compare as their upper case and value.
+    constexpr char32_t space = 1, mark = 2, word = 0x200000;
+    std::u32string key;
+    key.reserve ((size_t) name.length() + 8);
+
+    auto p = name.getCharPointer().findEndOfWhitespace();
+    while (! p.isEmpty())
+    {
+        if (p.isWhitespace())
+        {
+            key.push_back (space);
+            p = p.findEndOfWhitespace();
+        }
+        else if (p.isDigit())
+        {
+            int zeros = 0;
+            while (*p == '0')
+            {
+                ++zeros;
+                ++p;
+            }
+            std::u32string digits;
+            while (p.isDigit())
+                digits.push_back (word + (char32_t) p.getAndAdvance());
+            key.push_back (word + U'0');
+            key.push_back (word + (char32_t) digits.size());
+            key += digits;
+            key.push_back (word + (char32_t) zeros);
+        }
+        else
+        {
+            const auto c = p.getAndAdvance();
+            key.push_back (juce::CharacterFunctions::isLetterOrDigit (c) ? word + (char32_t) juce::CharacterFunctions::toUpperCase (c)
+                                                                         : mark + (char32_t) c);
+        }
+    }
+    return key;
+}
+
 juce::String tagOf (FileKind kind)
 {
     switch (kind)

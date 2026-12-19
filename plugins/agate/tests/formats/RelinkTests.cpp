@@ -357,7 +357,9 @@ TEST_CASE ("Gate 11 relink cost: listing 10,000 files", "[formats][relink][gate1
     CHECK (! listing.cancelled);
 
     double load[3] {};
+   #if defined (__unix__) || defined (__APPLE__)
     juce::ignoreUnused (getloadavg (load, 3));
+   #endif
     UNSCOPED_INFO ("listing 10,000 files: " << listing.seconds << " s, load average " << load[0]);
     std::cout << "relink listing 10000 files: " << listing.seconds << " s (load average " << load[0] << ")\n";
     CHECK (listing.seconds <= 2.0);

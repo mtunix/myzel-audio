@@ -146,7 +146,9 @@ choice name: four checks failed, measured). Version hint 1 for all.
   are exact as defaults, as typed text and (Pan, Tune) at half the travel (tested).
   `params::volumeGain` returns exactly 1 at 0 dB and 0 at the bottom, so the engine can skip the
   multiply and stay bit-exact. Read-outs never show the identity value for a value that is not it
-  (`+0.01 dB`, `R 0.3`).
+  (`+0.01 dB`, `R 0.3`), and every read-out parses back to itself (clap-validator's
+  `param-conversions`, *Validated in M5*): `-59.99 dB` above the floor, `L 0.04` near centre, and a
+  time under 0.005 ms reads as the finest step, `0.01 ms`.
 - **Skewed times** use JUCE's skew (`setSkewForCentre`): value = max · x^(1/skew), skew =
   ln 0.5 / ln(centre / max), so 0 is reachable exactly and short times get most of the travel.
   The rejected alternative, Basalt's pure log ranges, cannot reach 0, which Attack and Glide need.
@@ -478,8 +480,13 @@ in `Presets.{h,cpp}` beside this file. Where it differs from the points above, t
    computed on the message thread when the flag is set (about 1 ms per MB of document text,
    **not measured** separately; a 20,000-zone document is 1.3 MB).
 4. **Factory folder:** `presets::factoryDirectory()`, `<app data>/Myzel Audio/Agate/Factory` unless
-   `setFactoryDirectoryOverride` points elsewhere (tests; the content pack's install place, M5), read
-   when the presets are made. Factory files cannot be saved over (Save as).
+   `setFactoryDirectoryOverride` points elsewhere (tests), read when the presets are made. Factory files
+   cannot be saved over (Save as). `<app data>` is `~/.config` on Linux (`$XDG_CONFIG_HOME` when set),
+   `%APPDATA%` on Windows, `~/Library` on macOS. The content pack goes there as it is: the Browser's
+   Factory place lists it and opens its instruments in place, but the instrument menu lists `.agate`
+   files only (`PresetManager::scanDocuments`), so they show there once the pack is unzipped beside it
+   (M5; `AgateTests "[factory]"` tests both). Per user only: a system-wide folder would need a second
+   search root here and in the Browser.
 5. `presets::readHeader` reads 4 KiB, then 64 KiB if `meta` has not ended, and pulls `category`,
    `author` and `description`'s first line through the formats' JSON reader; the name is the file's.
    A head that is not `"format": "agate"` is not listed; a meta past 64 KiB lists without one.
@@ -715,6 +722,92 @@ The integration, 2026-12-03, `build-dev` (Linux, GCC, Release, LTO off):
 - The demo render (*Built in M1*): peak −7.7 dBFS, exact silence after the releases, no underrun.
 - Not measured here: the CLAP build in a CLAP host (the tests call the processor's CLAP entry points
   directly; the wrapper's dispatch is read from source), Windows and macOS (CI).
+
+## Validated in M5
+
+2026-12-19, `build-validate` (Linux, GCC 13, Release, LTO off), the M5 tree with the parallel agents'
+changes of the day; the machine a desktop under the `powersave` governor (its USB-C ports read
+"Discharging"; it has no battery), load average 4–7. Nothing here is a cycle figure.
+
+**clap-validator 0.4.1** (free-audio, tag `0.4.1`, commit `152b982`, built from source with
+`cargo install --locked`; `tools/clap_validator.sh` does the same on first use). Every test, each in
+its own process (`--jobs 2`), and once more `--in-process`: **44 run, 35 passed, 0 failed, 1 warning,
+8 skipped**, from the build folder and from the installed `~/.clap/Agate.clap` alike.
+
+- **`param-conversions` failed on the first run** (measured), twice over:
+  1. Read-outs that did not parse back to themselves: `0.00 ms` (Attack, Decay, Release, Glide under
+     0.005 ms) parsed to 0 and read `0 ms` (Glide `Off`); `-60.0 dB` for −59.99 parsed to silence;
+     `L 0.0` for a pan of −0.04 parsed to centre. Fixed in `Parameters.cpp` (**design**): the time
+     read-out shows a non-zero time under the finest step as that step, `0.01 ms`, off by at most
+     0.01 ms (half a sample at 48 kHz); Volume and Pan take a second decimal where one decimal would
+     land on the floor or the centre (both move in 0.01 steps, so two decimals are exact). Rejected:
+     two significant digits below 0.01 ms (`0.0042 ms`), exact but a number below one sample that
+     means nothing to read, and a rule whose decimals at the 0.005 boundary depend on float rounding.
+  2. **The CLAP wrapper garbles non-ASCII typed text** (source, measured): clap-juce-extensions'
+     `paramsTextToValue` hands the host's UTF-8 to `getValueForText` as a `const char*`, which
+     `juce::String` reads one byte per character, so `-∞ dB` (and a typed `−3` with U+2212) arrived
+     as Latin-1 and parsed as nothing: the parameter jumped to its current value instead (Volume's
+     floor came back as 0 dB). Agate's value-from-text now decodes such text once more as UTF-8
+     (`repairedUtf8`: every character ≤ U+00FF, one above U+007F, and the bytes valid UTF-8) before
+     parsing (**design**). Rejected: ASCII read-outs (`-inf dB`) in every format for one wrapper's
+     quirk, and a patch to the wrapper (shared by every plugin, `cmake/patches/`). Basalt's and
+     Calcite's parameters use the same characters and the same wrapper: not checked here.
+  `tests/ParameterTests.cpp` "every read-out parses back to itself" runs the validator's check on its
+  own points (i / 99) and on 20,001 more, through the wrapper's byte path too; without the repair it
+  fails on Volume's `-∞ dB` (checked).
+- **`state-invalid-random` warns** that 3 × 1 MB of random bytes loaded "successfully": the wrapper's
+  `stateLoad` returns true whenever it read a non-empty stream, because JUCE's `setStateInformation`
+  returns nothing (source: "JUCE has no way to report an unstream error"). CLAP's `ext/state.h` asks
+  `load` to return true only when the state was restored; Agate cannot say so through the wrapper.
+  What Agate does with such bytes is Gate 11's: a damaged state leaves the instrument as it was
+  (`[state]`), and the validator saw no crash.
+- **Skipped** (8): the preset-discovery factory (3; the wrapper has none), 64-bit audio (2; JUCE's
+  float processor), `audio-ports-activation`, `audio-ports-config`, `configurable-audio-ports` (3; the
+  wrapper implements none, *How each format shows the buses*).
+- **An assertion-logging build** (Release with `JUCE_LOG_ASSERTIONS=1`) under the validator logs only
+  the wrapper's own assertions: its `FIXME("Handle bypass and deactivated states")` in `process`, the
+  parameter-event cookie checks (the validator's `param-set-no-cookies` sends null cookies, which
+  CLAP allows and the wrapper then looks up by ID), and `juce::String`'s non-ASCII check in the
+  wrapper's text path (item 2). None from Agate's code.
+
+**pluginval 1.0.4, strictness 10**, VST3 and LV2, in a scratch `HOME`: SUCCESS both, 28 s, from the
+build folder, from the installed `~/.vst3` and `~/.lv2`, and for the assertion-logging build with no
+assertion logged.
+
+**Package** (`tools/package.sh agate build-validate`): `Agate-0.1.0-linux-x86_64.tar.gz`, 43 MB (LTO
+off), with the four formats, `LICENSE`, `NOTICE` (Bungee's paragraph), `LICENSES.txt` (Bungee, Eigen
+and PFFFT, the MPL-2.0 text), `README.md` and `docs/MANUAL.md`. Its `install.sh` into a scratch `HOME`
+puts `~/.vst3/Agate.vst3`, `~/.lv2/Agate.lv2`, `~/.clap/Agate.clap` and `~/.local/bin/Agate`, the
+folders the root README names for a user install; pluginval and clap-validator pass from there;
+`install.sh --remove` leaves only the empty folders and the settings file the plugin wrote (user data,
+kept as every sibling's).
+
+**The Standalone** (installed, and the assertion-logging build), started under `xvfb-run` with a
+scratch `HOME` and `XDG_RUNTIME_DIR` (no audio server, so no device), the empty instrument it opens
+with: alive after 10 s, nothing on stdout or stderr, no assertion; it quits on SIGTERM (status 143,
+JUCE's default handler).
+
+**Real-time with the editor open** (`tests/RealtimeEditorTests.cpp`, `[editor][realtime][paced]`):
+64 zones, one 4 s stereo 24-bit file each, streaming (`loadIntoRam` off, the 32k-frame head), all 64
+keys every 3 s with overlapping releases, CC 1 and the processor's blocks of 256 on a thread of their
+own paced at 48 kHz for 20 s, while the calling thread plays the message thread: the editor's frame
+clock (`animateFrame`), a full paint (`createComponentSnapshot`) per frame, a view change every 2 s
+through Map, Wave, Mod and Quick, Volume and Filter 1 automated, the host's `service()`. Measured:
+3,750 blocks, 0 late, 923–1,017 editor frames, 64 voices at once, 0 underruns, **0 allocations, 0
+mutex locks and 0 try-locks on the audio thread**. Locks are counted by interposing glibc's
+`pthread_mutex_lock` and `pthread_mutex_trylock` in `AgateTests` (they count only on a thread that
+asks; elsewhere the check reads 0), and a self-check sees a `std::mutex` and a `juce::CriticalSection`.
+The message loop is not pumped (`JUCE_MODAL_LOOPS_PERMITTED=0` in the tests), so the editor's
+`Timer`s and posted messages do not run there; the snapshot tool's self-test runs those under xvfb.
+**RealtimeSanitizer** (Gate 6) needs Clang ≥ 20: not installed on this machine, not run.
+
+**CI, read and not pushed** (`.github/workflows/ci.yml`): CI last built Agate at M1 (green on Linux,
+Windows and macOS until 2026-12-19); everything from M2 on has never run there. Found by reading:
+unqualified `ssize_t` casts (JUCE defines `juce::ssize_t` on Windows only, outside the global
+namespace) in `SoundFont.cpp`, `SoundFontReader.cpp`, `analysis/AudioFile.cpp` and `BrowserInfo.cpp`, now
+`std::ptrdiff_t`; the snapshot tool's `setenv` (POSIX only) is left out on Windows, where the user
+folders do not follow the environment. The UI self-test step's 3000 × 2000 screen is enough: the self-test passes there (its
+3840 × 2400 check lays out the editor, it does not need the window on screen).
 
 ## Proposed changes to `PLAN.md`
 

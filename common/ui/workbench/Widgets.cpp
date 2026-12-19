@@ -28,6 +28,28 @@ void reportHelp (juce::Component& source, const HelpText& help, bool shown, bool
     }
 }
 
+namespace
+{
+    /** Appends the editor's own items for the control (HelpHost::addMenuItems) after a separator; false where it has none. */
+    bool addHostItems (juce::PopupMenu& menu, juce::Component& source, const HelpText& help)
+    {
+        auto* host = source.findParentComponentOfClass<HelpHost>();
+        if (host == nullptr)
+            return false;
+
+        juce::PopupMenu own;
+        host->addMenuItems (own, source, help);
+        if (own.getNumItems() == 0)
+            return false;
+
+        if (menu.getNumItems() > 0)
+            menu.addSeparator();
+        for (juce::PopupMenu::MenuItemIterator it (own); it.next();)
+            menu.addItem (it.getItem());
+        return true;
+    }
+}
+
 bool addManualItem (juce::PopupMenu& menu, juce::Component& source, const HelpText& help)
 {
     auto* host = source.findParentComponentOfClass<HelpHost>();
@@ -402,6 +424,7 @@ void ValueControl::showMenu()
         for (juce::PopupMenu::MenuItemIterator it (manual); it.next();)
             menu.addItem (it.getItem());
     }
+    addHostItems (menu, *this, help);
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                         [safe = juce::Component::SafePointer<ValueControl> (this)] (int result)
@@ -690,7 +713,8 @@ void HelpedButton::mouseUp (const juce::MouseEvent& e)
 void HelpedButton::showHelpMenu()
 {
     juce::PopupMenu menu;
-    if (addManualItem (menu, *this, help))
+    const auto manual = addManualItem (menu, *this, help);
+    if (addHostItems (menu, *this, help) || manual)
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
 }
 

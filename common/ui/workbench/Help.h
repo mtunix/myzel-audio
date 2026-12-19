@@ -34,6 +34,10 @@ public:
     /** Grows the help of this control into its manual section (common/DESIGN.md, Workbench, Manual card). */
     virtual void openManual (const juce::Component* /*source*/, const HelpText&, bool /*fromKeyboard*/) {}
 
+    /** The editor's own items for a control's right-click menu, after the kit's (Agate's Add modulation); each item
+        acts through its own action. None by default. */
+    virtual void addMenuItems (juce::PopupMenu&, juce::Component& /*source*/, const HelpText&) {}
+
     /** The pointer left a part that kept the help of a control it had left (a status line): let it go now. */
     virtual void releaseHelp() {}
 };

@@ -402,7 +402,10 @@ leaves while every part that reports help still exists). The shell keeps:
 - **the help** (`HelpHost`): every control's hover and focus reach the shell's `showHelp` / `hideHelp`, which
   follow them for the manual card and hand them on to the editor's `helpShown` / `helpHidden` (Halite's status
   line, Galena's help card, Switch's line); `hasManual (help)` and `openManual (source, help, fromKeyboard)` are
-  what a status line or a menu item calls; *The manual card* below;
+  what a status line or a menu item calls; *The manual card* below; `addMenuItems (menu, source, help)` gives the
+  editor's own items for a control's right-click menu, after a separator below the kit's (knobs and fields, every
+  `HelpedButton`; each item acts through its own action). None by default, so no other editor's menus change.
+  Agate's *Add modulation* is the one user;
 - **the keys**: F1 (the card), Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y run `history()`'s `undo()` and `redo()` (the
   controller's, never its undo manager directly; none leaves the keys to the host), Escape closes the card, else
   runs `dismiss()`;

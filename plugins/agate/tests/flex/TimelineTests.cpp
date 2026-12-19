@@ -57,7 +57,7 @@ namespace
             flex::Timeline::ReadResult r;
             REQUIRE (t.read (v, u + k, m, { out.data() + k, right.data() + k }, 2, r));
             for (int i = 0; i < m; ++i)
-                REQUIRE (right[(size_t) (k + i)] == -out[(size_t) (k + i)]);
+                REQUIRE (juce::exactlyEqual (right[(size_t) (k + i)], -out[(size_t) (k + i)]));
         }
         return out;
     }
@@ -84,7 +84,7 @@ TEST_CASE ("Flex timeline: a zone without a loop plays its frames once, then sil
         const auto u = k - 50;
         const auto expected = u < 0 || u >= 480 ? 0.0f : (float) (120 + u + 1);
         INFO ("u " << u);
-        REQUIRE (out[(size_t) k] == expected);
+        REQUIRE (juce::exactlyEqual (out[(size_t) k], expected));
     }
     REQUIRE (t.end() == 480);
 }
@@ -99,7 +99,7 @@ TEST_CASE ("Flex timeline: a reverse zone counts from its end", "[flex][timeline
 
     const auto out = readAll (t, ramp.view(), 0, 520);
     for (int u = 0; u < 520; ++u)
-        REQUIRE (out[(size_t) u] == (u < 500 ? (float) (599 - u + 1) : 0.0f));
+        REQUIRE (juce::exactlyEqual (out[(size_t) u], (u < 500 ? (float) (599 - u + 1) : 0.0f)));
 }
 
 TEST_CASE ("Flex timeline: a forward loop repeats with its crossfade, the release plays out", "[flex][timeline]")
@@ -141,7 +141,7 @@ TEST_CASE ("Flex timeline: a forward loop repeats with its crossfade, the releas
         const auto q = 200 + k;
         INFO ("k " << k);
         REQUIRE (out.size() == 1000);
-        REQUIRE (tail[(size_t) k] == (q < 800 ? (float) (q + 1) : 0.0f));
+        REQUIRE (juce::exactlyEqual (tail[(size_t) k], (q < 800 ? (float) (q + 1) : 0.0f)));
     }
     REQUIRE (t.end() == 1600);
 }
@@ -161,7 +161,7 @@ TEST_CASE ("Flex timeline: an alternate loop turns at both ends, each turning fr
     const std::vector<int> q { 8, 9, 10, 11, 12, 13, 12, 11, 10, 11, 12, 13, 12, 11, 10, 11 };
     const auto out = readAll (t, ramp.view(), 0, (int) q.size(), 3);
     for (size_t i = 0; i < q.size(); ++i)
-        REQUIRE (out[i] == (float) (q[i] + 1));
+        REQUIRE (juce::exactlyEqual (out[i], (float) (q[i] + 1)));
 }
 
 TEST_CASE ("Flex timeline: a reverse loop plays its passes backwards from the turn", "[flex][timeline]")
@@ -179,7 +179,7 @@ TEST_CASE ("Flex timeline: a reverse loop plays its passes backwards from the tu
     const std::vector<int> q { 8, 9, 10, 11, 12, 13, 12, 11, 10, 13, 12, 11, 10, 13 };
     const auto out = readAll (t, ramp.view(), 0, (int) q.size(), 5);
     for (size_t i = 0; i < q.size(); ++i)
-        REQUIRE (out[i] == (float) (q[i] + 1));
+        REQUIRE (juce::exactlyEqual (out[i], (float) (q[i] + 1)));
 }
 
 TEST_CASE ("Flex timeline: fades follow the player's raised cosine", "[flex][timeline]")

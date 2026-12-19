@@ -11,6 +11,7 @@
 #include "formats/PackZip.h"
 #include "formats/SoundFont.h"
 #include "formats/SoundFontReader.h"
+#include "support/ScratchFolder.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -643,8 +644,8 @@ TEST_CASE ("SFZ export: written text is plain, parses without errors and holds t
 
 TEST_CASE ("SFZ writeSfz collects samples beside the file and reads back", "[sfz][export]")
 {
-    const auto dir = juce::File::createTempFile ("sfz-export");
-    REQUIRE (dir.createDirectory());
+    const agate::testing::ScratchFolder scratch ("agate-sfz-export");
+    const auto& dir = scratch.getFolder();
     const auto src = dataDir.getChildFile ("feature/feature.sfz");
     SfzImportOptions options;
     options.fingerprints = false;
@@ -674,13 +675,12 @@ TEST_CASE ("SFZ writeSfz collects samples beside the file and reads back", "[sfz
     REQUIRE (back.result.wasOk());
     CHECK (back.report.find ("missingSample") == nullptr);
     CHECK (compare (project (inst), project (back.instrument)).empty());
-    dir.deleteRecursively();
 }
 
 TEST_CASE ("SFZ export: samples inside a SoundFont or a zip are written as WAVs, never the container", "[sfz][export][gates]")
 {
-    const auto dir = juce::File::createTempFile ("sfz-container");
-    REQUIRE (dir.createDirectory());
+    const agate::testing::ScratchFolder scratch ("agate-sfz-container");
+    const auto& dir = scratch.getFolder();
     zip::setCacheRoot (dir.getChildFile ("cache"));
     const auto formatsDir = juce::File (AGATE_TEST_DATA_DIR).getChildFile ("data/formats");
 
@@ -760,7 +760,6 @@ TEST_CASE ("SFZ export: samples inside a SoundFont or a zip are written as WAVs,
     }
 
     zip::setCacheRoot ({});
-    dir.deleteRecursively();
 }
 
 TEST_CASE ("SFZ export: a name with SFZ syntax in it is written so it reads back as one label", "[sfz][export]")

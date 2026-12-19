@@ -10,6 +10,7 @@
 #include "dsp/analysis/Loudness.h"
 #include "dsp/analysis/Onsets.h"
 #include "dsp/analysis/Pitch.h"
+#include "support/ScratchFolder.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -139,14 +140,14 @@ TEST_CASE ("A job reads, analyses and delivers on the client's thread", "[analys
     REQUIRE (got.has_value());
     CHECK (got->status == JobResult::Status::done);
     CHECK (got->id == id);
-    CHECK (got->rate == 44100.0);
+    CHECK (juce::exactlyEqual (got->rate, 44100.0));
     CHECK (got->pitch->rootKey == 46);
     CHECK (got->pitch->confident);
     CHECK (got->pitch->stableEnd > got->pitch->stableStart);
     CHECK (std::isfinite (got->loudness->integrated));
     CHECK (got->crop.has_value());
     CHECK_FALSE (client.pending (id));
-    CHECK (client.progress (id) == 1.0f);
+    CHECK (juce::exactlyEqual (client.progress (id), 1.0f));
 }
 
 TEST_CASE ("A missing file or a kind without a stage fails with a reason", "[analysis][jobs]")
@@ -205,7 +206,7 @@ TEST_CASE ("A client closed during a job is never called back", "[analysis][jobs
     const auto until = Clock::now() + std::chrono::seconds (30);
     while (service->progress (id) < 1.0f && Clock::now() < until)
         std::this_thread::sleep_for (std::chrono::milliseconds (5));
-    CHECK (service->progress (id) == 1.0f);
+    CHECK (juce::exactlyEqual (service->progress (id), 1.0f));
     CHECK_FALSE (called);
 
     // And a service destroyed with work queued finishes every job as cancelled.
@@ -276,8 +277,8 @@ TEST_CASE ("The cache serves the option-independent kinds by fingerprint and reg
     REQUIRE (deliverUntil (client, delivered, 3));
     CHECK (runs.load() == 2);
     CHECK (cache->size() == 4);
-    CHECK (got[1].pitch->f0 == got[0].pitch->f0);
-    CHECK (got[1].loudness->integrated == got[0].loudness->integrated);
+    CHECK (juce::exactlyEqual (got[1].pitch->f0, got[0].pitch->f0));
+    CHECK (juce::exactlyEqual (got[1].loudness->integrated, got[0].loudness->integrated));
     CHECK (got[1].frames == got[0].frames);
 
     CacheKey k { { 12345, 0x1234abcdULL }, 0, -1, JobKind::pitch };
@@ -307,7 +308,7 @@ TEST_CASE ("Edit counters lock the groups the user changed", "[analysis][jobs]")
     CHECK (z.rootKey == 50);
     applyRoot (z, choice, 0);
     CHECK (z.rootKey == 62);
-    CHECK (z.fineTune == 3.0f);
+    CHECK (juce::exactlyEqual (z.fineTune, 3.0f));
 
     z.loop.mode = agate::engine::LoopMode::forward;
     z.loop.start = 10;
@@ -370,7 +371,7 @@ TEST_CASE ("WAV header chunks: smpl, inst and acid", "[analysis][header]")
         const auto bytes = w.riff();
         const auto h = readWavHeader (bytes.getData(), bytes.getSize(), 1000);
         CHECK (h.unityNote == 48);
-        CHECK (h.fineTune == -7.0f);
+        CHECK (juce::exactlyEqual (h.fineTune, -7.0f));
         CHECK (h.keys == agate::engine::IntRange { 40, 52 });
         CHECK (h.velocity == agate::engine::IntRange { 1, 64 });
         CHECK (h.tempo == Catch::Approx (96.5));
@@ -438,8 +439,8 @@ TEST_CASE ("Crop finds the ends, snaps to zero crossings and fades 1 ms", "[anal
 TEST_CASE ("Crop to new file writes beside the source and never changes it", "[analysis][crop]")
 {
     constexpr double fs = 44100.0;
-    const auto dir = juce::File::createTempFile ("agate-crop");
-    dir.createDirectory();
+    const agate::testing::ScratchFolder scratch ("agate-crop");
+    const auto& dir = scratch.getFolder();
     const auto source = dir.getChildFile ("tone.wav");
     writeWav (source, paddedTone (fs, 0.2, 0.5, 0.2), fs);
     juce::MemoryBlock before;
@@ -467,7 +468,7 @@ TEST_CASE ("Crop to new file writes beside the source and never changes it", "[a
     REQUIRE (cropped.has_value());
     CHECK (info.bits == 24);
     CHECK (cropped->frames() == crop.end - crop.start);
-    CHECK (cropped->mono.front() == 0.0f);
+    CHECK (juce::exactlyEqual (cropped->mono.front(), 0.0f));
     const auto h = readHeader (request.destination, cropped->frames());
     CHECK (h.unityNote == 57);
     REQUIRE (h.loop.has_value());
@@ -477,7 +478,6 @@ TEST_CASE ("Crop to new file writes beside the source and never changes it", "[a
     auto same = request;
     same.destination = source;
     CHECK (writeCroppedFile (same).isNotEmpty());
-    dir.deleteRecursively();
 }
 
 TEST_CASE ("Stage cost on the committed excerpts", "[.perf][analysis]")

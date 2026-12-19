@@ -3,6 +3,7 @@
 #include "common/testing/Allocations.h"
 #include "dsp/build/Quick.h"
 #include "dsp/build/Record.h"
+#include "support/ScratchFolder.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -25,14 +26,6 @@ namespace
         for (int b = 0; b < blocks; ++b)
             r.process (channels, 2, block);
     }
-
-    juce::File scratch (const juce::String& name)
-    {
-        auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("agate-build-tests").getChildFile (name);
-        dir.deleteRecursively();
-        dir.createDirectory();
-        return dir;
-    }
 } // namespace
 
 TEST_CASE ("The recorder records at once, stops on request and hands the take over once", "[build][record]")
@@ -54,9 +47,9 @@ TEST_CASE ("The recorder records at once, stops on request and hands the take ov
     const auto take = r.takeFinished();
     REQUIRE (take.has_value());
     CHECK (take->left.size() == (size_t) (10 * block));
-    CHECK (take->left[5] == 0.25f);
-    CHECK (take->right[5] == -0.25f);
-    CHECK (take->rate == rate);
+    CHECK (juce::exactlyEqual (take->left[5], 0.25f));
+    CHECK (juce::exactlyEqual (take->right[5], -0.25f));
+    CHECK (juce::exactlyEqual (take->rate, rate));
     CHECK (r.state() == RecordBuffer::State::idle);
     CHECK_FALSE (r.takeFinished().has_value());
 }
@@ -81,8 +74,8 @@ TEST_CASE ("The recorder waits for the threshold and keeps 10 ms before it", "[b
     r.stop();
     const auto take = r.takeFinished();
     REQUIRE (take.has_value());
-    CHECK (take->left[479] == 0.05f);
-    CHECK (take->left[480] == 0.5f);
+    CHECK (juce::exactlyEqual (take->left[479], 0.05f));
+    CHECK (juce::exactlyEqual (take->left[480], 0.5f));
 }
 
 TEST_CASE ("The recorder stops itself when full", "[build][record]")
@@ -111,11 +104,11 @@ TEST_CASE ("A rate change ends a take at its old rate and disarms a waiting one"
     CHECK (r.end() == RecordBuffer::End::rateChanged);
     const auto take = r.takeFinished();
     REQUIRE (take.has_value());
-    CHECK (take->rate == rate);
+    CHECK (juce::exactlyEqual (take->rate, rate));
     CHECK (take->left.size() == (size_t) (4 * block));
 
     REQUIRE (r.arm (2.0f, true, -20.0f));
-    CHECK (r.rate() == 44100.0);
+    CHECK (juce::exactlyEqual (r.rate(), 44100.0));
     r.prepare (rate);
     CHECK (r.end() == RecordBuffer::End::rateChanged);
     CHECK_FALSE (r.takeFinished().has_value());
@@ -151,7 +144,8 @@ TEST_CASE ("The recorder's audio side never allocates", "[build][record][realtim
 
 TEST_CASE ("A take is written as a float WAV and loads into Classic", "[build][record]")
 {
-    const auto dir = scratch ("take");
+    const agate::testing::ScratchFolder scratch ("agate-record");
+    const auto& dir = scratch.getFolder();
     RecordBuffer::Take take;
     take.rate = rate;
     take.left.assign (4800, 0.0f);
@@ -166,7 +160,7 @@ TEST_CASE ("A take is written as a float WAV and loads into Classic", "[build][r
     const auto probe = probeFile (file);
     REQUIRE (probe.ok);
     CHECK (probe.info.frames == 4800);
-    CHECK (probe.info.rate == rate);
+    CHECK (juce::exactlyEqual (probe.info.rate, rate));
     CHECK (probe.info.bits == 32);
 
     juce::AudioFormatManager formats;
@@ -175,7 +169,7 @@ TEST_CASE ("A take is written as a float WAV and loads into Classic", "[build][r
     REQUIRE (reader != nullptr);
     juce::AudioBuffer<float> back (2, 4800);
     reader->read (&back, 0, 4800, 0, true, true);
-    CHECK (back.getSample (0, 1000) == take.left[1000]);
+    CHECK (juce::exactlyEqual (back.getSample (0, 1000), take.left[1000]));
 
     juce::Random random (1);
     analysis::PitchResult pitch;
@@ -206,8 +200,8 @@ TEST_CASE ("A take is written as a float WAV and loads into Classic", "[build][r
 
 TEST_CASE ("Record follows the take, writes it, finds its root and commits once", "[build][record]")
 {
-    testing::ValueTarget target;
-    testing::FakeAnalysis analysis;
+    build::testing::ValueTarget target;
+    build::testing::FakeAnalysis analysis;
     analysis.answer = [] (const analysis::JobRequest& request)
     {
         analysis::JobResult r;
@@ -219,8 +213,9 @@ TEST_CASE ("Record follows the take, writes it, finds its root and commits once"
         r.pitch = p;
         return r;
     };
-    testing::Rig rig (analysis, target);
-    rig.context.recordFolder = scratch ("operation");
+    const agate::testing::ScratchFolder scratch ("agate-record");
+    build::testing::Rig rig (analysis, target);
+    rig.context.recordFolder = scratch.getFolder();
 
     RecordBuffer recorder;
     recorder.prepare (rate);
@@ -236,7 +231,7 @@ TEST_CASE ("Record follows the take, writes it, finds its root and commits once"
     op->stopRecording();
     CHECK (op->stage() == RecordOperation::Stage::writing);
 
-    REQUIRE (testing::pump (rig.mailbox, [&] { return analysis.deliver(); }, *op));
+    REQUIRE (build::testing::pump (rig.mailbox, [&] { return analysis.deliver(); }, *op));
     CHECK (op->status() == Operation::Status::done);
     REQUIRE (target.edits.size() == 1);
     const auto& zone = target.instrument.groups.front().zones.front();

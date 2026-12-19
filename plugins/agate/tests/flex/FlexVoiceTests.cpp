@@ -167,7 +167,7 @@ TEST_CASE ("Flex voice: the FIFO is the same whatever the refill pattern, plane 
     std::copy (every.e[0].begin(), every.e[0].end(), e.begin() + pad);
     stream::halfBand::computeOdd (e.data() + pad, o.data(), (int) frames - pad);
     for (std::int64_t f = 0; f < frames - 2 * pad; ++f)
-        REQUIRE (o[(size_t) f] == every.o[0][(size_t) f]);
+        REQUIRE (juce::exactlyEqual (o[(size_t) f], every.o[0][(size_t) f]));
 }
 
 TEST_CASE ("Flex voice: a note-on, grains and a Speed change allocate nothing", "[flex][voice][realtime]")

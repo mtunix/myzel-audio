@@ -7,6 +7,7 @@
 #include "formats/Fingerprint.h"
 #include "formats/SampleFiles.h"
 #include "formats/SessionDocument.h"
+#include "support/ScratchFolder.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,15 +16,6 @@ using namespace agate::formats;
 
 namespace
 {
-    juce::File scratchFolder (const char* name)
-    {
-        auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                          .getChildFile ("agate-formats-tests")
-                          .getChildFile (juce::String (name) + "-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
-        folder.createDirectory();
-        return folder;
-    }
-
     void writeBytes (const juce::File& file, int size, int salt)
     {
         juce::MemoryBlock block ((size_t) size);
@@ -74,7 +66,8 @@ TEST_CASE ("Session: the child round-trips the document and its path", "[formats
     auto instrument = engine::newInstrument (random);
     instrument.meta.name = "Session";
 
-    const auto folder = scratchFolder ("session");
+    const agate::testing::ScratchFolder scratch ("agate-formats-session");
+    const auto& folder = scratch.getFolder();
     const auto file = folder.getChildFile ("Session.agate");
     const auto stored = session::store (instrument, file);
     CHECK (stored.document == writeDocument (instrument));
@@ -97,12 +90,12 @@ TEST_CASE ("Session: the child round-trips the document and its path", "[formats
 
     // A relative or empty path gives no base for samples.
     CHECK (session::restore (stored.document, "Session.agate").documentFile == juce::File());
-    folder.deleteRecursively();
 }
 
 TEST_CASE ("Samples: relative path first, then absolute, each only on a fingerprint match", "[formats][samples]")
 {
-    const auto folder = scratchFolder ("samples");
+    const agate::testing::ScratchFolder scratch ("agate-formats-samples");
+    const auto& folder = scratch.getFolder();
     const auto doc = folder.getChildFile ("Kit/Kit.agate");
     const auto kick = folder.getChildFile ("Kit/Samples/kick.wav");
     const auto snareMoved = folder.getChildFile ("Elsewhere/snare.wav");
@@ -169,12 +162,12 @@ TEST_CASE ("Samples: relative path first, then absolute, each only on a fingerpr
     const auto unsaved = locateSamples (instrument, {});
     CHECK (unsaved[0].status == SampleStatus::found);
     CHECK (unsaved[3].status == SampleStatus::missing);
-    folder.deleteRecursively();
 }
 
 TEST_CASE ("Samples: a document with missing samples loads, plays silent and re-saves unchanged", "[formats][samples]")
 {
-    const auto folder = scratchFolder ("missing");
+    const agate::testing::ScratchFolder scratch ("agate-formats-missing");
+    const auto& folder = scratch.getFolder();
     const auto doc = folder.getChildFile ("Lost.agate");
 
     auto instrument = withSamples ({ sampleRef ("s1", "gone.wav", "/gone/gone.wav", engine::Fingerprint { 10, 0x1234 }) });
@@ -188,5 +181,4 @@ TEST_CASE ("Samples: a document with missing samples loads, plays silent and re-
 
     CHECK (read.instrument.groups[0].zones[0].missing);
     CHECK (writeDocument (read.instrument) == doc.loadFileAsString());
-    folder.deleteRecursively();
 }

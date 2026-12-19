@@ -494,7 +494,7 @@ namespace
         for (int x = 0; x < 128; ++x)
             p.emplace_back ((float) x, std::clamp (values[(size_t) x], -1.0f, 1.0f));
         auto c = compress (p);
-        if (c.size() == 2 && c[0].second == 0.0f && c[1].second == 1.0f)
+        if (c.size() == 2 && juce::exactlyEqual (c[0].second, 0.0f) && juce::exactlyEqual (c[1].second, 1.0f))
             return {};      // the identity: no points
         return c;
     }
@@ -502,7 +502,7 @@ namespace
     VelocityCurve velocityCurveOf (double track, const std::map<int, float>& points)
     {
         VelocityCurve curve;
-        if (points.empty() && track == 1.0)
+        if (points.empty() && juce::exactlyEqual (track, 1.0))
             return curve;   // square: (v/127)², SFZ's default (amp_veltrack page)
 
         auto all = points;
@@ -1118,7 +1118,7 @@ namespace
             const auto cents = v.tuneCents + 100.0 * v.transpose;
             auto semis = (int) std::round (cents / 100.0);
             z.fineTune = (float) (cents - 100.0 * semis);
-            if (semis != 0 && v.keytrack == 100.0 && root - semis >= 0 && root - semis <= 127)
+            if (semis != 0 && juce::exactlyEqual (v.keytrack, 100.0) && root - semis >= 0 && root - semis <= 127)
             {
                 root -= semis;
                 semis = 0;
@@ -1135,7 +1135,7 @@ namespace
 
             // Level and pan.
             auto level = v.volumeDb;
-            if (v.ampKeytrack != 0.0)
+            if (! juce::exactlyEqual (v.ampKeytrack, 0.0))
             {
                 z.keyScaleDbPerOct = (float) (12.0 * v.ampKeytrack);
                 // Agate scales about the root, SFZ about amp_keycenter (default 60).
@@ -1148,16 +1148,16 @@ namespace
                         approximated (def, "volume", "a level above +24 dB is clamped");
 
             auto pan = v.pan;
-            if (v.width && *v.width != 100.0)
+            if (v.width && ! juce::exactlyEqual (*v.width, 100.0))
             {
-                if (*v.width == 0.0)
+                if (juce::exactlyEqual (*v.width, 0.0))
                     approximated (v.width.def, "width", "a stereo sample is not summed to mono; its balance follows pan");
                 else
                     unsupported (v.width.def, "width", "a partial stereo width is not mapped; the sample plays at full width");
             }
-            if (v.position && *v.position != 0.0)
+            if (v.position && ! juce::exactlyEqual (*v.position, 0.0))
             {
-                if (v.width && *v.width == 0.0)
+                if (v.width && juce::exactlyEqual (*v.width, 0.0))
                 {
                     pan += *v.position / 100.0;
                     approximated (v.position.def, "position", "the position of a mono-summed sample becomes pan");
@@ -1448,7 +1448,7 @@ namespace
                     if (const auto& o = v.eg[(size_t) e][(size_t) s])
                         env.stage[(size_t) s] = s == stSustain ? (float) std::clamp (*o / 100.0, 0.0, 1.0) : (float) std::clamp (*o, 0.0, 20.0);
 
-                if (env.stage[stStart] != 0.0f)
+                if (! juce::exactlyEqual (env.stage[stStart], 0.0f))
                     unsupported (v.eg[(size_t) e][stStart].def, juce::String (e == 0 ? "ampeg" : e == 1 ? "fileg" : "pitcheg") + "_start",
                                  "an envelope start level is not mapped; it starts at 0");
 
@@ -1465,7 +1465,7 @@ namespace
                 for (int s = 0; s < numStages; ++s)
                 {
                     const auto& vel = v.egVel2[(size_t) e][(size_t) s];
-                    if (! vel || *vel == 0.0)
+                    if (! vel || juce::exactlyEqual (*vel, 0.0))
                         continue;
                     if (e != 0 || s == stStart)
                     {
@@ -1498,12 +1498,12 @@ namespace
             {
                 const auto depth = v.egDepth[(size_t) e] ? *v.egDepth[(size_t) e] : 0.0;
                 const auto velDepth = v.egVel2Depth[(size_t) e] ? *v.egVel2Depth[(size_t) e] : 0.0;
-                if (depth == 0.0 && velDepth == 0.0)
+                if (juce::exactlyEqual (depth, 0.0) && juce::exactlyEqual (velDepth, 0.0))
                     continue;
                 SlotRequest slot;
                 slot.source = e == 1 ? ModSource::env2 : ModSource::env3;
                 slot.target = e == 1 ? ModTarget::filter1Cutoff : ModTarget::pitch;
-                if (velDepth != 0.0)
+                if (! juce::exactlyEqual (velDepth, 0.0))
                 {
                     slot.via = ModSource::velocity;
                     slot.amountAtViaMin = (float) (depth / 100.0);
@@ -1544,7 +1544,7 @@ namespace
                     m.part.slots.push_back (slot);
                     first = false;
                 }
-                if (first && depth != 0.0)
+                if (first && ! juce::exactlyEqual (depth, 0.0))
                 {
                     SlotRequest slot;
                     slot.source = (ModSource) ((int) ModSource::lfo1 + l);
@@ -1554,7 +1554,7 @@ namespace
                 }
                 for (const auto& [cc, extra] : v.lfoFreqCc[(size_t) l])
                 {
-                    if (! extra || *extra == 0.0)
+                    if (! extra || juce::exactlyEqual (*extra, 0.0))
                         continue;
                     const auto base = std::max (0.01, (double) lfo.freq);
                     SlotRequest slot;
@@ -1628,7 +1628,7 @@ namespace
                         flt.on = false;
                     }
                 }
-                if (const auto& vt = v.filVeltrack[(size_t) fi]; vt && *vt != 0.0)
+                if (const auto& vt = v.filVeltrack[(size_t) fi]; vt && ! juce::exactlyEqual (*vt, 0.0))
                 {
                     SlotRequest slot;
                     slot.source = ModSource::velocity;
@@ -1644,7 +1644,7 @@ namespace
                 m.bendDown = (int) std::clamp (std::round (std::abs (v.bendDown ? *v.bendDown : -200.0) / 100.0), 0.0, 96.0);
                 m.bendDef = v.bendUp ? v.bendUp.def : v.bendDown.def;
                 for (const auto* o : { &v.bendUp, &v.bendDown })
-                    if (*o && std::fmod (std::abs (**o), 100.0) != 0.0)
+                    if (*o && ! juce::exactlyEqual (std::fmod (std::abs (**o), 100.0), 0.0))
                         approximated (o->def, "bend_up", "bend ranges are whole semitones");
             }
 
@@ -1688,7 +1688,7 @@ namespace
                     s.target = ModTarget::level;
                     s.invert = true;
                     s.amount = -a / 100.0f;
-                    if (a != 100.0f)
+                    if (! juce::exactlyEqual (a, 100.0f))
                         approximated (def, what, "an amplitude amount other than 100 % scales from full level, not from silence");
                     break;
                 case ccVolume:      s.target = ModTarget::volume; s.amount = a; break;
@@ -2002,7 +2002,7 @@ DocumentRead importSfzText (std::string_view text, const juce::File& sfzFile, co
                     auto& env = inst.voice.env[(size_t) e];
                     (c == 0 ? env.attackCurve : c == 1 ? env.decayCurve : env.releaseCurve) = b->second;
                     for (const auto& m : mapped)
-                        if (m.env[(size_t) e].curve[(size_t) c] != b->second && m.env[(size_t) e].curveDef[(size_t) c] >= 0)
+                        if (! juce::exactlyEqual (m.env[(size_t) e].curve[(size_t) c], b->second) && m.env[(size_t) e].curveDef[(size_t) c] >= 0)
                             report.definition (Severity::approximated, "perInstrument", "envelope curve", m.env[(size_t) e].curveDef[(size_t) c],
                                                "envelope curves are per instrument; the most common is used");
                 }
@@ -2096,7 +2096,7 @@ DocumentRead importSfzText (std::string_view text, const juce::File& sfzFile, co
                 if (k != chosen && flt.typeDef >= 0)
                     report.definition (Severity::approximated, "perInstrument", f == 0 ? "fil_type" : "fil2_type", flt.typeDef,
                                        "filter types are per instrument; the most common is used");
-                if (flt.keyTrack != fs.keyTrack && flt.keyTrackDef >= 0)
+                if (! juce::exactlyEqual (flt.keyTrack, fs.keyTrack) && flt.keyTrackDef >= 0)
                     report.definition (Severity::approximated, "perInstrument", f == 0 ? "fil_keytrack" : "fil2_keytrack", flt.keyTrackDef,
                                        "filter key tracking is per instrument; the most common is used");
                 if (flt.keyCenter != fs.keyCenter && flt.keyCenterDef >= 0)
@@ -2113,7 +2113,7 @@ DocumentRead importSfzText (std::string_view text, const juce::File& sfzFile, co
             for (const auto& m : mapped)
             {
                 const auto& lfo = m.lfo[(size_t) l];
-                if (lfo.def < 0 && lfo.delay == 0.0f && lfo.fade == 0.0f)
+                if (lfo.def < 0 && juce::exactlyEqual (lfo.delay, 0.0f) && juce::exactlyEqual (lfo.fade, 0.0f))
                     continue;
                 any = true;
                 mode.add (floatKey (lfo.freq) + "," + floatKey (lfo.delay) + "," + floatKey (lfo.fade), lfo);
@@ -2129,7 +2129,7 @@ DocumentRead importSfzText (std::string_view text, const juce::File& sfzFile, co
             for (const auto& m : mapped)
             {
                 const auto& lfo = m.lfo[(size_t) l];
-                if (lfo.def >= 0 && (lfo.freq != chosen.freq || lfo.delay != chosen.delay || lfo.fade != chosen.fade))
+                if (lfo.def >= 0 && (! juce::exactlyEqual (lfo.freq, chosen.freq) || ! juce::exactlyEqual (lfo.delay, chosen.delay) || ! juce::exactlyEqual (lfo.fade, chosen.fade)))
                     report.definition (Severity::approximated, "perInstrument", l == 0 ? "fillfo_freq" : l == 1 ? "pitchlfo_freq" : "amplfo_freq", lfo.def,
                                        "LFOs are per instrument; the most common settings are used");
             }

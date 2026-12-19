@@ -123,7 +123,7 @@ TEST_CASE ("The root comes from the first valid source in the user's order", "[a
     auto c = chooseRoots ({ f }, o)[0];
     CHECK (c.source == RootSource::header);
     CHECK (c.rootKey == 50);
-    CHECK (c.fineTune == 12.0f);
+    CHECK (juce::exactlyEqual (c.fineTune, 12.0f));
     CHECK_FALSE (c.disagree);
     CHECK (c.nameKey == 60);
     CHECK (c.analysisKey == 49);
@@ -132,14 +132,14 @@ TEST_CASE ("The root comes from the first valid source in the user's order", "[a
     c = chooseRoots ({ f }, o)[0];
     CHECK (c.source == RootSource::name);
     CHECK (c.rootKey == 60);
-    CHECK (c.fineTune == 0.0f);
+    CHECK (juce::exactlyEqual (c.fineTune, 0.0f));
     CHECK (c.disagree);
 
     o.rootOrder = { RootSource::analysis, RootSource::name, RootSource::header };
     c = chooseRoots ({ f }, o)[0];
     CHECK (c.source == RootSource::analysis);
     CHECK (c.rootKey == 49);
-    CHECK (c.fineTune == -2.5f);
+    CHECK (juce::exactlyEqual (c.fineTune, -2.5f));
 
     // Nothing valid: root 60, and an unconfident analysis is marked.
     DropFile bare;

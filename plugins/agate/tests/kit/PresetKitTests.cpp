@@ -7,6 +7,7 @@
 #include "common/plugin/PresetManager.h"
 #include "common/plugin/SessionState.h"
 #include "common/plugin/UiState.h"
+#include "support/ScratchFolder.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -246,7 +247,8 @@ namespace
     /** A stand-in document format: a first line "category|info", then the snapshot as XML. */
     struct DocKit
     {
-        juce::File root = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("agate-kit-doc", {}, false);
+        const agate::testing::ScratchFolder scratch { "agate-kit-doc" };
+        juce::File root = scratch.getFolder();
         juce::File factory = root.getChildFile ("Factory"), user = root.getChildFile ("User");
         std::atomic<int> reads { 0 }, readsOnMessageThread { 0 };
 
@@ -260,7 +262,6 @@ namespace
         ~DocKit()
         {
             PresetManager::setUserPresetDirectoryOverride ({});
-            root.deleteRecursively();
         }
 
         static void writeFile (const juce::File& f, const juce::String& category, float gain, const juce::String& text)
@@ -526,12 +527,12 @@ TEST_CASE ("Preset kit: document presets are files, read off the message thread,
 TEST_CASE ("Preset kit: a format without a document writes what it always wrote", "[presets][state][kit]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
-    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("agate-kit", {}, false);
-    folder.createDirectory();
-
-    const auto text = "# parameters only\n" + scenario (false, folder.getChildFile ("plain"))
-                      + "# with a state property\n" + scenario (true, folder.getChildFile ("seed"));
-    folder.deleteRecursively();
+    const auto text = []
+    {
+        const agate::testing::ScratchFolder scratch ("agate-kit");
+        return "# parameters only\n" + scenario (false, scratch.getChildFile ("plain"))
+               + "# with a state property\n" + scenario (true, scratch.getChildFile ("seed"));
+    }();
 
     const auto golden = juce::File (AGATE_TEST_DATA_DIR).getChildFile ("golden/presets-kit.txt");
 

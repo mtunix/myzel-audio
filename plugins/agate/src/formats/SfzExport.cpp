@@ -25,7 +25,7 @@ namespace
     // Six significant digits: a float's sum or product reads 0.3, not 0.30000001.
     std::string num (double x)
     {
-        if (x == 0.0 || ! std::isfinite (x))
+        if (juce::exactlyEqual (x, 0.0) || ! std::isfinite (x))
             return "0";
         const auto scale = std::pow (10.0, 5.0 - std::floor (std::log10 (std::abs (x))));
         return json::formatDouble (std::round (x * scale) / scale);
@@ -238,18 +238,18 @@ namespace
         void reportInstrument()
         {
             const auto& v = inst.voice;
-            if (v.drive != 0.0f)
+            if (! juce::exactlyEqual (v.drive, 0.0f))
                 lost.lost ("drive", "voice", "SFZ has no drive stage");
             if (v.routing != FilterRouting::serial)
                 lost.lost ("filter routing", "voice", "parallel filters are written as serial ones");
-            if (v.blend != 1.0f)
+            if (! juce::exactlyEqual (v.blend, 1.0f))
                 lost.lost ("filter blend", "voice", "SFZ has no filter blend");
             for (int f = 0; f < numFilters; ++f)
                 if (v.filters[(size_t) f].mode == FilterMode::ladder)
                     lost.approximated ("ladder", "voice", "the ladder filter is written as lpf_4p");
-            if (v.env[0].velocity != 1.0f)
+            if (! juce::exactlyEqual (v.env[0].velocity, 1.0f))
                 lost.lost ("env1 velocity", "voice", "amplitude velocity sensitivity other than 100 % is not written");
-            if (v.env[1].velocity != 0.0f || v.env[2].velocity != 0.0f)
+            if (! juce::exactlyEqual (v.env[1].velocity, 0.0f) || ! juce::exactlyEqual (v.env[2].velocity, 0.0f))
                 lost.lost ("env velocity", "voice", "ENV 2 and 3 velocity sensitivity is not written");
             if (v.lfo[3] != LfoSettings())
                 lost.lost ("lfo4", "voice", "SFZ v1 has three LFOs");
@@ -262,7 +262,8 @@ namespace
 
             const Globals defaults;
             const auto& g = inst.globals;
-            if (g.volume != defaults.volume || g.pan != defaults.pan || g.tune != defaults.tune || g.glide != defaults.glide
+            if (! juce::exactlyEqual (g.volume, defaults.volume) || ! juce::exactlyEqual (g.pan, defaults.pan)
+                || ! juce::exactlyEqual (g.tune, defaults.tune) || ! juce::exactlyEqual (g.glide, defaults.glide)
                 || g.polyMode != defaults.polyMode)
                 lost.lost ("globals", "globals", "the instrument's Volume, Pan, Tune, Glide and Poly Mode are host parameters SFZ does not hold");
             if (inst.quick.has_value())
@@ -308,7 +309,7 @@ namespace
                 constexpr float defaults[] { 0.0f, 1.0f, 1.0f };
                 constexpr const char* names[] { "attack", "decay", "release" };
                 for (int c = 0; c < 3; ++c)
-                    if (curves3[c] != defaults[c])
+                    if (! juce::exactlyEqual (curves3[c], defaults[c]))
                     {
                         put (o, p + "_" + names[c] + "_shape", num (-curves3[c] * 10.0f));
                         lost.approximated ("envelope curve", "voice", "envelope curves are written as ARIA shapes, a different law");
@@ -325,7 +326,7 @@ namespace
                 put (o, f == 0 ? "fil_type" : "fil2_type", type);
                 put (o, "cutoff" + p, num (std::clamp (inst.globals.filterCutoff[(size_t) f], 20.0f, 20000.0f)));
                 put (o, "resonance" + p, num (std::clamp (inst.globals.filterResonance[(size_t) f] / 100.0f, 0.0f, 1.0f) * sfzResonanceDbAtFull));
-                if (fs.keyTrack != 0.0f)
+                if (! juce::exactlyEqual (fs.keyTrack, 0.0f))
                     put (o, f == 0 ? "fil_keytrack" : "fil2_keytrack", num (fs.keyTrack * 100.0f));
                 if (fs.keyCenter != 60)
                     put (o, f == 0 ? "fil_keycenter" : "fil2_keycenter", num (fs.keyCenter));
@@ -342,7 +343,7 @@ namespace
                 for (const auto& [x, y] : points)
                 {
                     const auto n = (int) std::round (x);
-                    if ((float) n != x)
+                    if (! juce::exactlyEqual ((float) n, x))
                         lost.approximated ("velocity curve", "voice", "velocity breakpoints are written at whole velocities");
                     put (o, "amp_velcurve_" + std::to_string (std::clamp (n, 0, 127)), num (y));
                 }
@@ -376,11 +377,11 @@ namespace
                     continue;
                 const std::string p = lfoNames[l];
                 put (o, p + "_freq", num (lfo.rateHz));
-                if (lfo.delay != 0.0f)
+                if (! juce::exactlyEqual (lfo.delay, 0.0f))
                     put (o, p + "_delay", num (lfo.delay));
-                if (lfo.fade != 0.0f)
+                if (! juce::exactlyEqual (lfo.fade, 0.0f))
                     put (o, p + "_fade", num (lfo.fade));
-                if (lfo.shape != LfoShape::triangle || lfo.sync || ! lfo.poly || lfo.phase != 0.0f || lfo.randomPhase)
+                if (lfo.shape != LfoShape::triangle || lfo.sync || ! lfo.poly || ! juce::exactlyEqual (lfo.phase, 0.0f) || lfo.randomPhase)
                     lost.approximated ("lfo shape", "voice", "SFZ v1 LFOs are free-running triangles per voice");
             }
         }
@@ -399,7 +400,7 @@ namespace
             for (const auto& [x, y] : points)
             {
                 const auto n = std::clamp ((int) std::round (x), 0, 127);
-                if ((float) n != x)
+                if (! juce::exactlyEqual ((float) n, x))
                     lost.approximated ("curve", "matrix", "curve points are written at whole CC values");
                 values.emplace_back ((float) n, y);
             }
@@ -484,7 +485,7 @@ namespace
                     lost.lost ("bypassed slot", where, "bypassed slots are not written");
                 return;
             }
-            if (s.amount == 0.0f && s.amountAtViaMin == 0.0f)
+            if (juce::exactlyEqual (s.amount, 0.0f) && juce::exactlyEqual (s.amountAtViaMin, 0.0f))
                 return;
             if (s.source.invert && ! (s.target == ModTarget::level))
                 return lostSlot();
@@ -513,7 +514,40 @@ namespace
                     case ModTarget::filter1Resonance: name = "resonance_oncc"; value = num (s.amount * sfzResonanceDbAtFull); break;
                     case ModTarget::filter2Resonance: name = "resonance2_oncc"; value = num (s.amount * sfzResonanceDbAtFull); break;
                     case ModTarget::env1Sustain:      name = "ampeg_sustain_oncc"; value = num (s.amount * 100.0f); break;
-                    default:
+                    case ModTarget::none:
+                    case ModTarget::sampleSelect:
+                    case ModTarget::sampleStart:
+                    case ModTarget::loopPosition:
+                    case ModTarget::loopLength:
+                    case ModTarget::drive:
+                    case ModTarget::blend:
+                    case ModTarget::lfo1Rate:
+                    case ModTarget::lfo2Rate:
+                    case ModTarget::lfo3Rate:
+                    case ModTarget::lfo4Rate:
+                    case ModTarget::lfo1Depth:
+                    case ModTarget::lfo2Depth:
+                    case ModTarget::lfo3Depth:
+                    case ModTarget::lfo4Depth:
+                    case ModTarget::env1Delay:
+                    case ModTarget::env1Attack:
+                    case ModTarget::env1Hold:
+                    case ModTarget::env1Decay:
+                    case ModTarget::env1Release:
+                    case ModTarget::env2Delay:
+                    case ModTarget::env2Attack:
+                    case ModTarget::env2Hold:
+                    case ModTarget::env2Decay:
+                    case ModTarget::env2Release:
+                    case ModTarget::env3Delay:
+                    case ModTarget::env3Attack:
+                    case ModTarget::env3Hold:
+                    case ModTarget::env3Decay:
+                    case ModTarget::env3Release:
+                    case ModTarget::env2Sustain:
+                    case ModTarget::env3Sustain:
+                    case ModTarget::glide:
+                    case ModTarget::flexSpeed:
                     {
                         for (int t = 0; t < 5; ++t)
                             if (s.target == envTimeTarget (0, t))
@@ -576,7 +610,7 @@ namespace
                 MatrixSlot::Source via;
                 via.source = s.via.source;
                 via.number = s.via.number;
-                if (s.amountAtViaMin != 0.0f)
+                if (! juce::exactlyEqual (s.amountAtViaMin, 0.0f))
                     put (o, std::string (names[l]) + "_depth", num (s.amountAtViaMin * scale));
                 put (o, std::string (names[l]) + "_depthcc" + std::to_string (ccOf (via)), num ((s.amount - s.amountAtViaMin) * scale));
                 return;
@@ -630,7 +664,7 @@ namespace
             {
                 const auto semis = std::round (s.amount);
                 put (o, "transpose", num ((int) semis));
-                if (semis != s.amount)
+                if (! juce::exactlyEqual (semis, s.amount))
                     put (o, "group_tune", num ((s.amount - semis) * 100.0f));
                 return;
             }
@@ -706,7 +740,7 @@ namespace
                 case Trigger::legato:  put (o, "trigger", "legato"); break;
                 case Trigger::attack:  break;
             }
-            if (r.releaseDecay != 0.0f)
+            if (! juce::exactlyEqual (r.releaseDecay, 0.0f))
                 put (o, "rt_decay", num (r.releaseDecay));
             if (r.releaseVelocity != ReleaseVelocity::noteOn)
                 lost.lost ("release velocity", where, "release regions play at the note-on velocity in SFZ");
@@ -892,18 +926,18 @@ namespace
                 put (o, "xfout_hikey", num (z.keyHi + 1));
             }
 
-            if (z.fineTune != 0.0f)
+            if (! juce::exactlyEqual (z.fineTune, 0.0f))
                 put (o, "tune", num (z.fineTune));
-            if (z.pitchTracking != 1.0f)
+            if (! juce::exactlyEqual (z.pitchTracking, 1.0f))
                 put (o, "pitch_keytrack", num (z.pitchTracking * 100.0f));
 
             const auto level = std::max (silenceDb, z.levelDb) + g.levelDb;
-            if (level != 0.0f)
+            if (! juce::exactlyEqual (level, 0.0f))
                 put (o, "volume", num (z.levelDb <= silenceDb || g.levelDb <= silenceDb ? -144.0f : level));
             const auto pan = std::clamp (z.pan + g.pan, -1.0f, 1.0f);
-            if (pan != 0.0f)
+            if (! juce::exactlyEqual (pan, 0.0f))
                 put (o, "pan", num (pan * 100.0f));
-            if (z.keyScaleDbPerOct != 0.0f)
+            if (! juce::exactlyEqual (z.keyScaleDbPerOct, 0.0f))
             {
                 put (o, "amp_keytrack", num (z.keyScaleDbPerOct / 12.0f));
                 put (o, "amp_keycenter", num (z.rootKey));
@@ -963,7 +997,7 @@ namespace
                 put (o, "seq_length", num (g.rules.roundRobin->length));
                 put (o, "seq_position", num (g.rules.roundRobin->position));
             }
-            if (z.randomLo != 0.0f || z.randomHi != 1.0f)
+            if (! juce::exactlyEqual (z.randomLo, 0.0f) || ! juce::exactlyEqual (z.randomHi, 1.0f))
             {
                 put (o, "lorand", num (z.randomLo));
                 put (o, "hirand", num (z.randomHi));
@@ -984,12 +1018,12 @@ namespace
                 {
                     const auto base = std::clamp (baseTime (inst, e, t), 0.0f, timeMax[t]);
                     const auto value = std::clamp (baseTime (inst, e, t) + g.offsets.envTime[(size_t) e][(size_t) t] + z.offsets.envTime[(size_t) e][(size_t) t], 0.0f, timeMax[t]);
-                    if (value != base)
+                    if (! juce::exactlyEqual (value, base))
                         put (o, std::string (egNames[e]) + "_" + timeNames[t], num (value));
                 }
                 const auto base = std::clamp (baseSustain (inst, e), 0.0f, 1.0f);
                 const auto value = std::clamp (baseSustain (inst, e) + g.offsets.envSustain[(size_t) e] + z.offsets.envSustain[(size_t) e], 0.0f, 1.0f);
-                if (value != base)
+                if (! juce::exactlyEqual (value, base))
                     put (o, std::string (egNames[e]) + "_sustain", num (value * 100.0f));
             }
             for (int f = 0; f < numFilters; ++f)
@@ -1000,9 +1034,9 @@ namespace
                 const auto res = g.offsets.resonance[(size_t) f] + z.offsets.resonance[(size_t) f];
                 const std::string p = f == 0 ? "" : "2";
                 const auto baseHz = std::clamp (inst.globals.filterCutoff[(size_t) f], 20.0f, 20000.0f);
-                if (cut != 0.0f)
+                if (! juce::exactlyEqual (cut, 0.0f))
                     put (o, "cutoff" + p, num (std::clamp (baseHz * std::exp2 (cut / 12.0f), 20.0f, 20000.0f)));
-                if (res != 0.0f)
+                if (! juce::exactlyEqual (res, 0.0f))
                     put (o, "resonance" + p, num (std::clamp (inst.globals.filterResonance[(size_t) f] / 100.0f + res, 0.0f, 1.0f) * sfzResonanceDbAtFull));
             }
             if (! juce::exactlyEqual (g.offsets.drive + z.offsets.drive, 0.0f))
@@ -1101,14 +1135,18 @@ namespace
 
         juce::TemporaryFile temp (target);
         {
-            auto out = std::make_unique<juce::FileOutputStream> (temp.getFile());
-            if (! out->openedOk())
+            auto file = std::make_unique<juce::FileOutputStream> (temp.getFile());
+            if (! file->openedOk())
                 return juce::Result::fail ("Cannot write " + target.getFullPathName());
+            std::unique_ptr<juce::OutputStream> out (file.release());
+            const auto options = juce::AudioFormatWriterOptions {}
+                                     .withSampleRate (rate)
+                                     .withNumChannels (channels)
+                                     .withBitsPerSample (bits);
             juce::WavAudioFormat wav;
-            std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (out.get(), rate, (unsigned int) channels, bits, {}, 0));
+            const auto writer = wav.createWriterFor (out, options);
             if (writer == nullptr)
                 return fail();
-            out.release();
 
             constexpr int block = 65536;
             juce::AudioBuffer<float> buffer (channels, block);

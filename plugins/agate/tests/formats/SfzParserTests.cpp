@@ -60,6 +60,30 @@ TEST_CASE ("SFZ values end at the next opcode, header, directive or comment", "[
     CHECK (valueOf (p, 4, "sample") == "e.wav");
 }
 
+// The committed corpus is stored with LF endings; libraries in the wild are often CRLF.
+TEST_CASE ("SFZ reads CRLF line endings as it reads LF ones", "[sfz][parser]")
+{
+    const std::string lf = "<group> lovel=1 // soft\n"
+                           "#define $KEY 60\n"
+                           "<region> sample=My Piano C4.wav key=$KEY\n"
+                           "<region>sample=b.wav /* block */\n";
+    std::string crlf;
+    for (const auto c : lf)
+        crlf += c == '\n' ? std::string ("\r\n") : std::string (1, c);
+
+    const auto a = sfz::parse (lf, top, memory ({}));
+    const auto b = sfz::parse (crlf, top, memory ({}));
+    REQUIRE (a.regions.size() == 2);
+    REQUIRE (b.regions.size() == a.regions.size());
+    CHECK (b.items.size() == a.items.size());
+    for (size_t r = 0; r < a.regions.size(); ++r)
+        for (const auto* name : { "sample", "key", "lovel" })
+            CHECK (valueOf (b, r, name) == valueOf (a, r, name));
+    CHECK (valueOf (b, 0, "sample") == "My Piano C4.wav");
+    CHECK (valueOf (b, 0, "key") == "60");
+    CHECK (valueOf (b, 1, "lovel") == "1");
+}
+
 TEST_CASE ("SFZ inheritance runs global, master, group, region; a new header clears the ones below", "[sfz][parser]")
 {
     const auto p = sfz::parse ("<global> volume=-3 pan=10\n"
@@ -131,8 +155,8 @@ TEST_CASE ("SFZ default_path, note names and <curve>", "[sfz][parser]")
     CHECK (p.regions[0].defaultPath == "Samples/Piano/");
     CHECK (p.regions[0].keyOffset == -12);
     REQUIRE (p.curves.count (7) == 1);
-    CHECK (p.curves.at (7)[63] == 1.0f);
-    CHECK (p.curves.at (7)[127] == 0.5f);
+    CHECK (juce::exactlyEqual (p.curves.at (7)[63], 1.0f));
+    CHECK (juce::exactlyEqual (p.curves.at (7)[127], 0.5f));
     CHECK (std::abs (p.curves.at (7)[95] - 0.75f) < 0.01f);
 
     CHECK (sfz::parseKey ("c4") == 60);

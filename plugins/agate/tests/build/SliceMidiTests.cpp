@@ -2,6 +2,7 @@
 
 #include "dsp/build/Quick.h"
 #include "dsp/build/SliceMidi.h"
+#include "support/ScratchFolder.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -58,14 +59,14 @@ TEST_CASE ("Drag MIDI places each slice at its time at the host tempo", "[build]
     juce::MidiMessageSequence tempo;
     file.findAllTempoEvents (tempo);
     REQUIRE (tempo.getNumEvents() == 1);
-    CHECK (tempo.getEventPointer (0)->message.getTempoSecondsPerQuarterNote() == 0.5);
+    CHECK (juce::exactlyEqual (tempo.getEventPointer (0)->message.getTempoSecondsPerQuarterNote(), 0.5));
 
     const auto* track = file.getTrack (0);
     double lastOff = 0.0;
     for (int e = 0; e < track->getNumEvents(); ++e)
         if (const auto& m = track->getEventPointer (e)->message; m.isNoteOff())
             lastOff = std::max (lastOff, m.getTimeStamp());
-    CHECK (lastOff == 7680.0);
+    CHECK (juce::exactlyEqual (lastOff, 7680.0));
 }
 
 TEST_CASE ("Drag MIDI places slices that follow the tempo by their beats", "[build][midi]")
@@ -78,13 +79,13 @@ TEST_CASE ("Drag MIDI places slices that follow the tempo by their beats", "[bui
 
     // One second at 96 BPM is 1.6 beats, wherever the host is.
     REQUIRE (notes.size() == 4);
-    CHECK (notes[1].first == 1536.0);
+    CHECK (juce::exactlyEqual (notes[1].first, 1536.0));
 }
 
 TEST_CASE ("Drag MIDI writes a file named after the sound, and nothing without slices", "[build][midi]")
 {
-    auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("agate-build-tests").getChildFile ("midi");
-    dir.deleteRecursively();
+    const agate::testing::ScratchFolder scratch ("agate-slice-midi");
+    const auto dir = scratch.getChildFile ("midi");
 
     const auto file = writeSliceMidi (fourSlices (std::nullopt), 120.0, dir);
     REQUIRE (file.existsAsFile());

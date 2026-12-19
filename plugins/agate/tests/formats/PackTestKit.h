@@ -7,6 +7,7 @@
 #include "dsp/engine/InstrumentModel.h"
 #include "formats/AgateDocument.h"
 #include "formats/Fingerprint.h"
+#include "support/ScratchFolder.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -35,20 +36,10 @@ inline juce::File formatsData (const juce::String& relative)
 /** A scratch folder, deleted with its contents at the end of the test. */
 struct Scratch
 {
+    explicit Scratch (const char* name) : folder ("agate-pack-" + juce::String (name)), dir (folder.getFolder()) {}
+
+    ScratchFolder folder;
     juce::File dir;
-
-    explicit Scratch (const char* name)
-    {
-        dir = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                  .getChildFile ("agate-pack-tests")
-                  .getChildFile (juce::String (name) + "-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
-        REQUIRE (dir.createDirectory());
-    }
-
-    ~Scratch() { dir.deleteRecursively(); }
-
-    Scratch (const Scratch&) = delete;
-    Scratch& operator= (const Scratch&) = delete;
 };
 
 /** A deterministic tone with a seed-dependent shape, `frames` long. */

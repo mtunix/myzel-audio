@@ -3,6 +3,7 @@
 // and every fault mode.
 
 #include "StreamHarness.h"
+#include "support/ScratchFolder.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -190,9 +191,8 @@ TEST_CASE ("Loader: every format seeks to the frame", "[loader]")
     else
         format = std::make_unique<juce::OggVorbisAudioFormat>();
 
-    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("agate-stream-seek-" + juce::String (juce::Random::getSystemRandom().nextInt64()));
-    folder.createDirectory();
-    const auto path = folder.getChildFile ("seek." + name);
+    const agate::testing::ScratchFolder scratch ("agate-stream-seek");
+    const auto path = scratch.getChildFile ("seek." + name);
     const auto bytes = encodeAudio (*format, testSignal (2, 300000, 61u), 48000.0, c.bits, false, 5);
     REQUIRE (path.replaceWithData (bytes.getData(), bytes.getSize()));
     const auto ref = decodeAll (bytes);
@@ -215,7 +215,6 @@ TEST_CASE ("Loader: every format seeks to the frame", "[loader]")
             if (! juce::exactlyEqual (l[(size_t) k], ref.getSample (0, (int) start + k)) || ! juce::exactlyEqual (r[(size_t) k], ref.getSample (1, (int) start + k)))
                 ++bad;
     }
-    folder.deleteRecursively();
     CHECK (bad == 0);
 }
 

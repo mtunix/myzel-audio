@@ -33,14 +33,6 @@ namespace
         return nullptr;
     }
 
-    const engine::Group* groupNamed (const engine::Instrument& instrument, const juce::String& name)
-    {
-        for (const auto& g : instrument.groups)
-            if (g.name == name)
-                return &g;
-        return nullptr;
-    }
-
     int countOf (const LoadReport& report, const juce::String& code, const juce::String& what)
     {
         const auto* item = report.find (code, what);
@@ -174,13 +166,13 @@ TEST_CASE ("Multisample: Toy Xylophone maps as its XML says, read in place", "[f
         CHECK (z->keyLo == row.lo);
         CHECK (z->keyHi == row.hi);
         CHECK (z->rootKey == row.root);
-        CHECK (z->pitchTracking == row.track);
+        CHECK (juce::exactlyEqual (z->pitchTracking, row.track));
         CHECK (z->velLo == 1);
         CHECK (z->velHi == 127);
         CHECK (z->start == 0);
         CHECK (z->end == row.stop);
-        CHECK (z->levelDb == 0.0f);
-        CHECK (z->fineTune == 0.0f);
+        CHECK (juce::exactlyEqual (z->levelDb, 0.0f));
+        CHECK (juce::exactlyEqual (z->fineTune, 0.0f));
         CHECK (z->loop.mode == engine::LoopMode::off);
         CHECK (z->rrLength == 0);
 
@@ -256,9 +248,9 @@ TEST_CASE ("Multisample: the feature file maps every attribute as written by han
     REQUIRE (a3 != nullptr);
     CHECK (a3->start == 100);
     CHECK (a3->end == 11000);
-    CHECK (a3->levelDb == -3.5f);
+    CHECK (juce::exactlyEqual (a3->levelDb, -3.5f));
     CHECK (a3->rootKey == 57);
-    CHECK (a3->pitchTracking == 0.5f);
+    CHECK (juce::exactlyEqual (a3->pitchTracking, 0.5f));
     CHECK_THAT (a3->fineTune, WithinAbs (37.0, 1e-4));
     CHECK (a3->keyLo == 48);
     CHECK (a3->keyHi == 59);
@@ -283,7 +275,7 @@ TEST_CASE ("Multisample: the feature file maps every attribute as written by han
 
     const auto* c4 = zoneNamed (i, "Sustain", "C4");
     REQUIRE (c4 != nullptr);
-    CHECK (c4->levelDb == 1.25f);
+    CHECK (juce::exactlyEqual (c4->levelDb, 1.25f));
     CHECK (c4->reverse);
     CHECK (c4->rootKey == 57);      // tune 2.5 at a key track of 1: the root moves by 3, −50 cents stay
     CHECK_THAT (c4->fineTune, WithinAbs (-50.0, 1e-4));
@@ -658,7 +650,7 @@ TEST_CASE ("Multisample: a deflated archive imports, its entries extracted once 
         {
             juce::MemoryBlock bytes;
             REQUIRE (zip::readEntry (*in, e, bytes, 1 << 24).wasOk());
-            builder.addEntry (new juce::MemoryInputStream (bytes, true), 9, e.name, juce::Time());
+            builder.addEntry (std::make_unique<juce::MemoryInputStream> (bytes, true), 9, e.name, juce::Time());
         }
         juce::FileOutputStream out (deflated);
         REQUIRE (builder.writeToStream (out, nullptr));
@@ -803,7 +795,7 @@ TEST_CASE ("Gate 10 .multisample robustness: truncated, bit-flipped and size-lie
         {
             juce::MemoryBlock bytes;
             REQUIRE (zip::readEntry (in, e, bytes, 1 << 24).wasOk());
-            builder.addEntry (new juce::MemoryInputStream (bytes, true), 9, e.name, juce::Time());
+            builder.addEntry (std::make_unique<juce::MemoryInputStream> (bytes, true), 9, e.name, juce::Time());
         }
         juce::MemoryOutputStream out;
         REQUIRE (builder.writeToStream (out, nullptr));

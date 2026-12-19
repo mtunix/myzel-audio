@@ -215,7 +215,7 @@ TEST_CASE ("Drop, Slice: one slice per key at the transients, Follow tempo ready
     REQUIRE (zones[view->slices[0]].flex.has_value());
     CHECK_FALSE (zones[view->slices[0]].flex->enabled);
     CHECK (zones[view->slices[0]].flex->mode == engine::FlexMode::followTempo);
-    CHECK (zones[view->slices[0]].flex->tempo == 120.0);       // 6 s is three bars at 120
+    CHECK (juce::exactlyEqual (zones[view->slices[0]].flex->tempo, 120.0));       // 6 s is three bars at 120
     UNSCOPED_INFO ("slices " << view->slices.size());
 }
 
@@ -258,7 +258,7 @@ TEST_CASE ("Drop: cancel stops the jobs and commits nothing", "[build][drop]")
     auto op = startDrop (real.rig.context, real.files ({ "vsco-LLVln_ArcoVib_G4_f", "vsco-UR1_C3_f_RR2" }), s);
     op->cancel();
     CHECK (op->status() == Operation::Status::cancelled);
-    CHECK (op->progress() == 1.0f);
+    CHECK (juce::exactlyEqual (op->progress(), 1.0f));
     real.rig.io.removeAllJobs (false, 10000);
     real.rig.mailbox.deliver();
     real.port.deliver();
@@ -280,7 +280,7 @@ TEST_CASE ("Quick: Slice from Classic slices the sound, and re-slicing by equal 
     REQUIRE (view->mode == engine::QuickMode::slice);
     REQUIRE (view->slices.size() >= 4);
     // The name has no "bpm" token: 6 s is three bars at 120.
-    CHECK (real.target.instrument.groups.front().zones[view->slices.front()].flex->tempo == 120.0);
+    CHECK (juce::exactlyEqual (real.target.instrument.groups.front().zones[view->slices.front()].flex->tempo, 120.0));
 
     engine::QuickSettings::Slice equal;
     equal.method = engine::SliceMethod::equal;
@@ -539,7 +539,7 @@ TEST_CASE ("Processor: the Record input reaches the recorder before the engine w
     p.getRecorder().stop();
     const auto take = p.getRecorder().takeFinished();
     REQUIRE (take.has_value());
-    CHECK (take->left[100] == expected);
+    CHECK (juce::exactlyEqual (take->left[100], expected));
 
     // A new rate ends a take.
     REQUIRE (p.getRecorder().arm (1.0f, false, -40.0f));

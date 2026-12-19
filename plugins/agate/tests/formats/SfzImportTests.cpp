@@ -104,11 +104,11 @@ TEST_CASE ("SFZ feature file: instrument-level values", "[sfz][import]")
     // amp_velcurve_64=0.3 under amp_veltrack 100: (1, 0.3/64), (64, 0.3), (127, 1).
     const auto& vc = inst.voice.velocityCurve;
     REQUIRE (vc.points.size() == 3);
-    CHECK (vc.points[0].first == 1.0f);
+    CHECK (juce::exactlyEqual (vc.points[0].first, 1.0f));
     CHECK (vc.points[0].second == Approx (0.3f / 64.0f));
-    CHECK (vc.points[1].first == 64.0f);
+    CHECK (juce::exactlyEqual (vc.points[1].first, 64.0f));
     CHECK (vc.points[1].second == Approx (0.3f));
-    CHECK (vc.points[2].first == 127.0f);
+    CHECK (juce::exactlyEqual (vc.points[2].first, 127.0f));
     CHECK (vc.points[2].second == Approx (1.0f));
 
     // set_ccN: the CCs left as CCs keep theirs for the processor; the macros take their own.
@@ -149,7 +149,7 @@ TEST_CASE ("SFZ feature file: zones, keys, pitch, levels and positions", "[sfz][
         CHECK (s->path == "samples/tone_plain.wav");
         REQUIRE (s->info.has_value());
         CHECK (s->info->frames == 12000);
-        CHECK (s->info->rate == 48000.0);
+        CHECK (juce::exactlyEqual (s->info->rate, 48000.0));
     }
     {
         // pitch_keycenter=sample and the file's loop (smpl: unity 69, loop 1000 … 2999 inclusive).
@@ -179,11 +179,11 @@ TEST_CASE ("SFZ feature file: zones, keys, pitch, levels and positions", "[sfz][
     {
         // pitch_keytrack=0 transpose=-12: a constant slot on the group.
         const auto [g, z] = zoneAt (inst, 65);
-        CHECK (z->pitchTracking == 0.0f);
+        CHECK (juce::exactlyEqual (z->pitchTracking, 0.0f));
         CHECK (z->rootKey == 65);
         const auto* slot = slotFor (inst, *g, ModTarget::pitch, ModSource::constant);
         REQUIRE (slot != nullptr);
-        CHECK (slot->amount == -12.0f);
+        CHECK (juce::exactlyEqual (slot->amount, -12.0f));
     }
     {
         const auto [g, z] = zoneAt (inst, 68);
@@ -213,8 +213,8 @@ TEST_CASE ("SFZ feature file: zones, keys, pitch, levels and positions", "[sfz][
         }
         const auto random = zonesAt (inst, 75);
         REQUIRE (random.size() == 2);
-        CHECK (random[0].zone->randomHi == 0.5f);
-        CHECK (random[1].zone->randomLo == 0.5f);
+        CHECK (juce::exactlyEqual (random[0].zone->randomHi, 0.5f));
+        CHECK (juce::exactlyEqual (random[1].zone->randomLo, 0.5f));
     }
     {
         const auto [g, z] = zoneAt (inst, 93);
@@ -226,7 +226,7 @@ TEST_CASE ("SFZ feature file: zones, keys, pitch, levels and positions", "[sfz][
         CHECK (z->offsets.cutoff[0] == Approx (-24.0f));
         CHECK (z->offsets.resonance[0] == Approx (0.1f).margin (1.0e-4));
         const auto [g2, unfiltered] = zoneAt (inst, 98);
-        CHECK (unfiltered->offsets.cutoff[0] == 120.0f);
+        CHECK (juce::exactlyEqual (unfiltered->offsets.cutoff[0], 120.0f));
     }
     {
         CHECK (zoneAt (inst, 103).zone->pan == Approx (-0.5f));
@@ -280,21 +280,21 @@ TEST_CASE ("SFZ feature file: group rules, choke and voices", "[sfz][import]")
         CHECK (r.channel->lo == 2);
         CHECK (r.channel->hi == 3);
         REQUIRE (r.bend.has_value());
-        CHECK (r.bend->lo == -1.0f);
-        CHECK (r.bend->hi == 0.0f);
+        CHECK (juce::exactlyEqual (r.bend->lo, -1.0f));
+        CHECK (juce::exactlyEqual (r.bend->hi, 0.0f));
         REQUIRE (r.tempo.has_value());
-        CHECK (r.tempo->lo == 60.0f);
-        CHECK (r.tempo->hi == 140.0f);
+        CHECK (juce::exactlyEqual (r.tempo->lo, 60.0f));
+        CHECK (juce::exactlyEqual (r.tempo->hi, 140.0f));
     }
     {
         const auto& release = zoneAt (inst, 81).group->rules;
         CHECK (release.trigger == Trigger::release);
         CHECK_FALSE (release.releaseIgnoresSustain);
-        CHECK (release.releaseDecay == 6.0f);
+        CHECK (juce::exactlyEqual (release.releaseDecay, 6.0f));
         const auto& key = zoneAt (inst, 82).group->rules;
         CHECK (key.trigger == Trigger::release);
         CHECK (key.releaseIgnoresSustain);
-        CHECK (key.releaseDecay == 4.0f);
+        CHECK (juce::exactlyEqual (key.releaseDecay, 4.0f));
         CHECK (zoneAt (inst, 83).group->rules.trigger == Trigger::first);
         CHECK (zoneAt (inst, 84).group->rules.trigger == Trigger::legato);
     }
@@ -408,14 +408,14 @@ TEST_CASE ("SFZ feature file: envelopes, LFOs and modulation", "[sfz][import]")
         REQUIRE (amp != nullptr);
         CHECK (amp->source.number == mic);
         CHECK (amp->source.invert);
-        CHECK (amp->amount == -1.0f);
+        CHECK (juce::exactlyEqual (amp->amount, -1.0f));
         const auto* cut = slotFor (inst, *g, ModTarget::filter1Cutoff, ModSource::macro);
         REQUIRE (cut != nullptr);
         CHECK (cut->source.number == macroOf (inst, "Brightness"));
         CHECK (cut->amount == Approx (12.0f));
         const auto* vol = slotFor (inst, *g, ModTarget::volume, ModSource::macro);
         REQUIRE (vol != nullptr);
-        CHECK (vol->amount == -6.0f);
+        CHECK (juce::exactlyEqual (vol->amount, -6.0f));
         CHECK (macroOf (inst, "CC 22") == vol->source.number);
 
         // pitch_oncc24=200 with curve 7 (0 at 0, 1 at 64 and above), tune_cc25=100 as an alias.
@@ -427,8 +427,8 @@ TEST_CASE ("SFZ feature file: envelopes, LFOs and modulation", "[sfz][import]")
                 if (s->amount == Approx (2.0f))
                 {
                     REQUIRE (s->source.points.size() == 3);
-                    CHECK (s->source.points[1].first == 64.0f);
-                    CHECK (s->source.points[1].second == 1.0f);
+                    CHECK (juce::exactlyEqual (s->source.points[1].first, 64.0f));
+                    CHECK (juce::exactlyEqual (s->source.points[1].second, 1.0f));
                 }
                 else
                 {

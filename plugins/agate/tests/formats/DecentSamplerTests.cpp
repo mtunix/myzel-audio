@@ -5,6 +5,7 @@
 
 #include "formats/DecentSampler.h"
 #include "formats/PackZip.h"
+#include "support/ScratchFolder.h"
 
 #include "common/testing/Allocations.h"
 
@@ -309,9 +310,8 @@ TEST_CASE ("Decent Sampler libraries list and read their samples in place", "[ds
     CHECK (stored.container.entry == "Agate Feature Library/Samples/stored440.wav");
 
     // Both play through the zip layer: the stored one in place, the deflated one extracted once.
-    const auto scratch = juce::File::createTempFile ("agate-ds-cache");
-    scratch.createDirectory();
-    zip::setCacheRoot (scratch);
+    const agate::testing::ScratchFolder scratch ("agate-ds-cache");
+    zip::setCacheRoot (scratch.getFolder());
     for (const auto* entry : { "Agate Feature Library/Samples/tone220.wav", "Agate Feature Library/Samples/stored440.wav" })
     {
         INFO (entry);
@@ -323,7 +323,6 @@ TEST_CASE ("Decent Sampler libraries list and read their samples in place", "[ds
         CHECK (reader->lengthInSamples == 5513);
     }
     zip::setCacheRoot ({});
-    scratch.deleteRecursively();
 
     for (const auto* hostile : { "hostile-dotdot.dslibrary", "hostile-absolute.dslibrary" })
     {

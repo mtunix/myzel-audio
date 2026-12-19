@@ -167,7 +167,7 @@ TEST_CASE ("Normalise reaches the target within 0.1 LU, and a stack keeps its ba
     CHECK (perZone == std::vector<float> { 8.0f, 18.0f, 0.0f });
     const auto stack = normaliseLevels ({ -20.0, -30.0 }, -12.0, true);
     CHECK (stack == std::vector<float> { 8.0f, 8.0f });
-    CHECK (normaliseGainDb (-200.0, -12.0) == 24.0f);
+    CHECK (juce::exactlyEqual (normaliseGainDb (-200.0, -12.0), 24.0f));
 }
 
 TEST_CASE ("Normalise solves on the block powers when the gain moves blocks across the gate", "[normalise][loudness]")

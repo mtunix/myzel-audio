@@ -173,7 +173,7 @@ TEST_CASE ("Slice settings re-key and gate the slices, and refuse what does not 
     CHECK (zones[view->slices[1]].keyLo == 62);
     CHECK (zones[view->slices[1]].oneShot);
     CHECK (zones[view->slices[1]].fadeIn == 0);
-    CHECK (zones[view->slices[1]].levelDb == -6.0f);
+    CHECK (juce::exactlyEqual (zones[view->slices[1]].levelDb, -6.0f));
     CHECK (sliceMarkers (rekeyed) == sliceMarkers (sliced));
 
     s.startKey = 126;
@@ -195,7 +195,7 @@ TEST_CASE ("Classic and One Shot settings write the sound's zone", "[build][quic
     const auto classic = setClassic (i, 50, 12.0f, loop, random);
     const auto& c = classic.groups.front().zones.front();
     CHECK (c.rootKey == 50);
-    CHECK (c.fineTune == 12.0f);
+    CHECK (juce::exactlyEqual (c.fineTune, 12.0f));
     CHECK (c.loop.mode == engine::LoopMode::alternate);
     CHECK_FALSE (c.oneShot);
 
@@ -224,7 +224,7 @@ TEST_CASE ("A sample is added once per file and fingerprint, and dropped when un
     auto i = engine::newInstrument (random);
     const auto probe = probeFile (testing::corpusFile ("vsco-UR1_C3_f_RR2"));
     REQUIRE (probe.ok);
-    CHECK (probe.info.rate == 44100.0);
+    CHECK (juce::exactlyEqual (probe.info.rate, 44100.0));
     CHECK (probe.info.format == "flac");
 
     const auto a = addSample (i, probe, {}, random);
@@ -247,7 +247,7 @@ TEST_CASE ("Operations finish once, with one edit or none", "[build][operation]"
     int finished = 0;
     auto done = finishedOperation (rig.context, "Edit", [] (engine::Instrument i) { i.groups.front().name = "Renamed"; return i; });
     CHECK (done->status() == Operation::Status::done);
-    CHECK (done->progress() == 1.0f);
+    CHECK (juce::exactlyEqual (done->progress(), 1.0f));
     REQUIRE (target.edits.size() == 1);
     CHECK (target.edits.front().name == "Edit");
     CHECK (target.edits.front().after.groups.front().name == "Renamed");
@@ -325,7 +325,7 @@ TEST_CASE ("Slicing from Classic re-slices the stashed slices, keeping their edi
     const auto view = quickView (again);
     REQUIRE (view->slices.size() == 4);
     const auto& z = again.groups.front().zones[view->slices[1]];
-    CHECK (z.levelDb == -9.0f);
+    CHECK (juce::exactlyEqual (z.levelDb, -9.0f));
     CHECK (z.id == secondId);
 
     // The Classic zone is stashed in turn, so Classic comes back too.

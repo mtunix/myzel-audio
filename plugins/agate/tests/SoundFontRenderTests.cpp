@@ -6,6 +6,7 @@
 // Runs where FluidSynth is installed (AGATE_FLUIDSYNTH, else /usr/bin/fluidsynth); skips elsewhere.
 
 #include "support/EngineRig.h"
+#include "support/ScratchFolder.h"
 
 #include "formats/SoundFont.h"
 #include "formats/SoundFontReader.h"
@@ -246,8 +247,8 @@ namespace
     /** Renders every note both ways; the first note is the bank's calibration (a mono zone in the centre). */
     std::vector<Row> compare (const juce::File& bank, const std::vector<Note>& notes, double& calibration, Tally& tally, std::optional<double> fixed = {})
     {
-        const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("agate-fluidsynth-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
-        dir.createDirectory();
+        const agate::testing::ScratchFolder scratch ("agate-fluidsynth");
+        const auto& dir = scratch.getFolder();
         const auto fluid = renderFluidSynth (bank, writeMidi (notes, dir.getChildFile ("notes.mid")), dir.getChildFile ("fluid.wav"));
         REQUIRE (fluid.has_value());
 
@@ -303,7 +304,6 @@ namespace
                 }
             rows.push_back (row);
         }
-        dir.deleteRecursively();
         return rows;
     }
 

@@ -5,6 +5,7 @@
 
 #include "dsp/engine/InstrumentModel.h"
 #include "formats/AgateDocument.h"
+#include "support/ScratchFolder.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -393,10 +394,8 @@ TEST_CASE ("Document: the latched key switch is written when set; an older docum
 
 TEST_CASE ("Document: files are written whole or not at all, and read back", "[formats][document]")
 {
-    auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                      .getChildFile ("agate-formats-tests")
-                      .getChildFile ("document-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
-    REQUIRE (folder.createDirectory());
+    const agate::testing::ScratchFolder scratch ("agate-formats-document");
+    const auto& folder = scratch.getFolder();
 
     juce::Random random (1);
     auto instrument = engine::newInstrument (random);
@@ -418,5 +417,4 @@ TEST_CASE ("Document: files are written whole or not at all, and read back", "[f
     CHECK (folder.getNumberOfChildFiles (juce::File::findFiles) == 1);
 
     CHECK (readDocumentFile (folder.getChildFile ("none.agate")).result.failed());
-    folder.deleteRecursively();
 }

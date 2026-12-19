@@ -100,7 +100,7 @@ namespace
         long long fixed = 0;
         double worstRatio = 0.0;            // allocated bytes over input bytes, inputs of 4 kB and more
         size_t worstInput = 0;
-        juce::String worstFile;
+        juce::String worstFile {};
         long long worstExcess = 0;          // allocated bytes above 4 × the input, any input
         long long worstOverBound = std::numeric_limits<long long>::min();     // above k × input + fixed, any input
 

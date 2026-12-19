@@ -72,7 +72,7 @@ TEST_CASE ("Slicing: the tempo from the header, the name, the length, else the h
 
     const auto named = fileTempo ({}, "/x/Break_92.5 BPM_dry.wav", 4.0, 110.0);
     CHECK (named.source == FileTempo::Source::name);
-    CHECK (named.bpm == 92.5);
+    CHECK (juce::exactlyEqual (named.bpm, 92.5));
     CHECK (fileTempo ({}, "kit 1234bpm.wav", 2.0, 110.0).source == FileTempo::Source::length);
     CHECK (fileTempo ({}, "kit 45bpm.wav", 2.0, 110.0).source == FileTempo::Source::length);
 
@@ -80,9 +80,9 @@ TEST_CASE ("Slicing: the tempo from the header, the name, the length, else the h
     // 1.05 % and 0.35 % off… 142's 2.9895 bars is within 1 % of 3); 142 is the closest to 120.
     const auto bars = fileTempo ({}, "groove.wav", 2.0 * 240.0 / 95.0, 110.0);
     CHECK (bars.source == FileTempo::Source::length);
-    CHECK (bars.bpm == 142.0);
+    CHECK (juce::exactlyEqual (bars.bpm, 142.0));
     // Four bars at 120: exactly 120.
-    CHECK (fileTempo ({}, "groove.wav", 8.0, 110.0).bpm == 120.0);
+    CHECK (juce::exactlyEqual (fileTempo ({}, "groove.wav", 8.0, 110.0).bpm, 120.0));
 
     CHECK (fileTempo ({}, "pad.wav", 0.0, 110.0).source == FileTempo::Source::host);
 }

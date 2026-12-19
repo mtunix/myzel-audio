@@ -2,6 +2,7 @@
 // vectors, and the head-and-tail rule over files of every size class.
 
 #include "formats/Fingerprint.h"
+#include "support/ScratchFolder.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -165,15 +166,6 @@ namespace
     { 4159, 0x0000000000000000ull, 0xb291c2e614cf5684ull }, { 4159, 0x000000009e3779b1ull, 0x3a9bf57dff788781ull },
     { 4160, 0x0000000000000000ull, 0xeee6a4e2ac952a5eull }, { 4160, 0x000000009e3779b1ull, 0xa4cb59e19d6a35f9ull },
     };
-
-    juce::File scratchFolder (const char* name)
-    {
-        auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                          .getChildFile ("agate-formats-tests")
-                          .getChildFile (juce::String (name) + "-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
-        folder.createDirectory();
-        return folder;
-    }
 } // namespace
 
 TEST_CASE ("Fingerprint: XXH64 matches xxHash's published test vectors", "[formats][fingerprint]")
@@ -229,7 +221,8 @@ TEST_CASE ("Fingerprint: hex is 16 lowercase digits and parses back", "[formats]
 
 TEST_CASE ("Fingerprint: size plus XXH64 over the first and the last 64 KiB, never overlapping", "[formats][fingerprint]")
 {
-    const auto folder = scratchFolder ("fingerprint");
+    const agate::testing::ScratchFolder scratch ("agate-formats-fingerprint");
+    const auto& folder = scratch.getFolder();
     const auto bytes = sanityBuffer (3 * 65536 + 123);
 
     for (const size_t size : { (size_t) 0, (size_t) 1, (size_t) 1000, (size_t) 65535, (size_t) 65536, (size_t) 65537,
@@ -262,7 +255,6 @@ TEST_CASE ("Fingerprint: size plus XXH64 over the first and the last 64 KiB, nev
 
     CHECK_FALSE (fingerprintOf (folder.getChildFile ("missing")).has_value());
     CHECK_FALSE (fingerprintOf (folder).has_value());
-    folder.deleteRecursively();
 }
 
 // The whole table, given as lines "length seed hash" (decimal) in AGATE_XXH64_VECTORS.

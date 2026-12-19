@@ -30,6 +30,7 @@ agate_discover_paced_tests(AgateTests)
 # The shared preset kit (common/plugin) alone, without an Agate source: its parameter-only output
 # against the golden text recorded before the file-backed kind, and that kind on a stand-in codec.
 add_executable(AgateTests_presetkit ${CMAKE_CURRENT_SOURCE_DIR}/kit/PresetKitTests.cpp ${AGATE_TEST_ENV})
+target_include_directories(AgateTests_presetkit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(AgateTests_presetkit PRIVATE AgateJuceConfig MyzelPlugin Catch2::Catch2WithMain)
 myzel_prebuilt_juce(AgateTests_presetkit test)
 target_compile_definitions(AgateTests_presetkit PRIVATE

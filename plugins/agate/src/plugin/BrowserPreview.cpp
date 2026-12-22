@@ -188,8 +188,10 @@ std::uint64_t BrowserPreview::previewFile (const juce::File& file, const Preview
 
     if (r.info.has_value())
     {
+        // Not waitingSerial: a load that is ready at once has started, and cleared it, by the time request returns.
+        const auto serial = r.serial;
         request (std::move (r));
-        return waitingSerial;
+        return serial;
     }
 
     worker.addJob ([this, r, token = alive]() mutable

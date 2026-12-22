@@ -666,7 +666,9 @@ past their thresholds and are findings for `PLAN.md`, not reasons to loosen them
   matched ones only, which passed this row.
 
 ctest sets these four aside by name (`checkRows`, a held row that passes warns that it can be
-dropped); `AgateMeasure` shows them failing. 8e's cycle figures were
+dropped); `AgateMeasure` shows them failing. On Windows (MSVC) two more are held there only (Settled 103): 8c
+`egmd-117` at 0.75× (11 of 12 found) and Gate 4's Speed-jump crest (0.036 dB over the steady state's
+worst, both about −88.3 dB). 8e's cycle figures were
 taken at a load average of 4.2 and are void.
 
 **Listening.** The renders for the first listening pass are in `.cache/agate/listening/flex/`, with

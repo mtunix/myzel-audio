@@ -60,8 +60,8 @@ core 4; the machine is a desktop, Settled 101):
   `analysis-time/` with the NSynth exclusion list, `browser/`, `m2-demo/`).
 - **Hosts:** Ardour, Bitwig, Reaper, Carla and Zrythm with VST3, CLAP and LV2, the Standalone with a real
   audio and MIDI device, a Browser row dragged onto the Map in a host.
-- **CI on Windows and macOS** by a push: M2 to M5 never built there (the POSIX calls found by reading are
-  guarded, Settled 102); auval on the editor; the paced rows on GitHub's runners.
+- **CI on Windows and macOS**: Windows built and ran on 2026-12-22 (five tests red, fixed or held in
+  Settled 103); macOS not yet run (the runners' capacity); auval on the editor; the paced rows on GitHub's runners.
 - **Legal** (root `LEGAL.md`, *Agate*): the name's registers (*Open* 1), the Bungee MPL-2.0 notice in binary
   releases (*Open* 3), the Caveman Cosmonaut readme's older licence line beside its CC0 LICENSE.
 - **The first release** (`docs/RELEASING.md` §3): merge `main` (0.4.0) into the branch, run the six siblings'

@@ -385,3 +385,13 @@ rather than reading it whole; new entries are appended here.
     every `getloadavg` sits under `__unix__ || __APPLE__` like `common/testing/Gates.cpp`; the casts are
     `std::ptrdiff_t`, the snapshot tool's `setenv` Linux-only. Found by reading; a Windows CI run is the test.
     Rejected: a lint test for POSIX names (a list that never ends).
+103. **The first Windows CI run: allocation bounds scale with the library, two Flex rows held there, an unknown
+    load voids the SFZ cost** (2026-12-22, CI run 51052059001): the allocation rows count every `operator new`,
+    and MSVC's containers grow by 1.5 × where libstdc++ and libc++ double, so the same code counts up to 1.5 × the
+    bytes; the preset header read (200 bytes over 4 × the input) and the SFZ fuzz import (168 bytes over 256 ×
+    + 64 KiB) failed by that. Their bounds scale by 1.5 under MSVC's library (`tests/support/AllocationBound.h`).
+    Gate 8's 8c `egmd-117` at 0.75 × (11 of 12 onsets found) and Gate 4's Speed-jump crest (0.036 dB over the
+    steady state's worst, both about −88.3 dB) are held by name on MSVC only, findings like the four held
+    everywhere; Linux gates them. Windows has no load average, so the SFZ cost (16,225 regions/s on the shared
+    runner) is void there, as a load above 2 is. Rejected: one bound for every library (either loose on
+    Linux or red on Windows); holding the rows on every system (Linux passes them).

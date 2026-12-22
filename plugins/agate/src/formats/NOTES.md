@@ -1769,14 +1769,16 @@ material under *Test material*, `tests/data/formats/sfz/`):
   a region of 30 bytes becomes a zone of several hundred plus validation's own scratch (25 % of the
   import's allocations in a DHAT profile, `engine::validate`). What the test gates instead
   (provisional, `[fuzz]`): parse ≤ 40 × input + 16 KiB and import ≤ 256 × input + 64 KiB for every
-  fuzz copy (worst margins 11.5 kB and 29 kB), plus the caps above for the blow-ups a linear bound
+  fuzz copy (worst margins 11.5 kB and 29 kB; both × 1.5 under MSVC's library, whose containers grow
+  by 1.5 ×, Settled 103), plus the caps above for the blow-ups a linear bound
   cannot see. Two allocation sinks found by DHAT were fixed on the way: the velocity curve copied
   its point map at each of 127 velocities per region (950 kB of the feature file's 2 MB) and is
   now built once per distinct curve; `<curve>` breakpoints are built once per index.
 - **Cost (provisional; void):** the Virtuosity subset (01 and 02, 10,578 regions parsed) parses at
   786,739 regions/s and imports with its samples missing at 82,487 regions/s, best of 5 on one core;
   the 1-minute load average was 4.24, above 2, so the figures are void (`[cost]` checks ≥ 20,000
-  only at a load of 2 or less and warns otherwise). After the M3 review's limits (2026-12-19):
+  only at a load of 2 or less and warns otherwise; Windows has no load average, so it is void there,
+  Settled 103). After the M3 review's limits (2026-12-19):
   761,007 and 82,812 regions/s at load 4.20, void as well; the first valid run (M5 verify, 2026-12-19, load 1.21, core 4: `taskset -c 4 AgateTests_formats "[cost]"`) parses 784,610 and imports 85,804 regions/s, a pass; the default fuzz run gives the same
   worst ratios (parse 29.1 ×, import 158 ×, margins −11.6 kB and −30.2 kB against the bounds).
 - **What the allocation rows count:** `myzel::testing` counts `operator new` only. JUCE's

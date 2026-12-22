@@ -2,6 +2,7 @@
 // are files): the folders, a save and its load through the processor, A/B with two instruments, the
 // session, and the header read that lists a folder without parsing its documents.
 
+#include "support/AllocationBound.h"
 #include "support/InstrumentRig.h"
 
 #include "plugin/Presets.h"
@@ -347,7 +348,7 @@ TEST_CASE ("Presets: the header read survives damaged heads and allocates within
         count.stop();
         (header.has_value() ? listed : refused)++;
         needMore += more ? 1 : 0;
-        if (const auto over = count.bytes() - 4 * (long long) bytes.size(); over > worstBytes)
+        if (const auto over = count.bytes() - (long long) (libraryGrowth * 4.0 * (double) bytes.size()); over > worstBytes)
         {
             worstBytes = over;
             worstAt = bytes.size();

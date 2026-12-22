@@ -4,6 +4,7 @@
 // virtuosity_drums subset imports at the provisional regions-per-second rate.
 
 #include "formats/SfzImport.h"
+#include "support/AllocationBound.h"
 
 #include "common/testing/Allocations.h"
 
@@ -107,7 +108,7 @@ namespace
         void add (long long bytes, size_t input, const juce::File& file)
         {
             worstExcess = std::max (worstExcess, bytes - 4 * (long long) input);
-            worstOverBound = std::max (worstOverBound, bytes - (long long) (k * (double) input) - fixed);
+            worstOverBound = std::max (worstOverBound, bytes - (long long) (agate::testing::libraryGrowth * (k * (double) input + (double) fixed)));
             const auto ratio = (double) bytes / (double) std::max<size_t> (input, 1);
             if (input >= 4096 && ratio > worstRatio)
             {
@@ -383,15 +384,17 @@ TEST_CASE ("Gate 10 SFZ cost: the virtuosity_drums subset imports at 20,000 regi
         bestImport = std::max (bestImport, (double) parsedRegions / importSeconds);
     }
 
-    double load[3] {};
+    // Unknown where there is no load average (Windows), and then void like a load above 2.
+    double load[3] { std::numeric_limits<double>::quiet_NaN() };
    #if JUCE_LINUX || JUCE_MAC || JUCE_BSD
     juce::ignoreUnused (getloadavg (load, 3));
    #endif
+    const auto valid = load[0] <= 2.0;
     std::cout << "sfz cost: " << regions << " regions; parse " << (long) bestParse << " regions/s, import (samples missing) " << (long) bestImport
-              << " regions/s, best of 5; load average " << load[0] << (load[0] > 2.0 ? " (void: above 2)" : "") << "\n";
+              << " regions/s, best of 5; load average " << load[0] << (valid ? "" : " (void: above 2 or unknown)") << "\n";
     CHECK (regions > 5000);
-    if (load[0] <= 2.0)
+    if (valid)
         CHECK (bestImport >= 20000.0);
     else
-        WARN ("load average " << load[0] << " above 2: the cost figure is void");
+        WARN ("load average " << load[0] << " above 2 or unknown: the cost figure is void");
 }

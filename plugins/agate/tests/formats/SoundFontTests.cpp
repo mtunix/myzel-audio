@@ -319,7 +319,7 @@ TEST_CASE ("SoundFont load report lists every unsupported item once with its cou
         { "ignoredGenerator", "unused1", 4 }, { "ignoredGenerator", "chorusEffectsSend", 4 }, { "ignoredGenerator", "reverbEffectsSend", 4 },
         { "unsupportedGenerator", "velocity", 1 }, { "romSample", nullptr, 1 }, { "keynum", "keynum", 1 },
         { "keyScaledEnvelope", "keynumToVolEnvHold", 1 },
-        { "unsupportedModulator", "pitch wheel sensitivity \u2192 pan", 1 }, { "unsupportedModulator", "velocity \u2192 decayVolEnv", 1 },
+        { "unsupportedModulator", "pitch wheel sensitivity \xe2\x86\x92 pan", 1 }, { "unsupportedModulator", "velocity \xe2\x86\x92 decayVolEnv", 1 },
     };
     for (const auto& e : expected)
     {

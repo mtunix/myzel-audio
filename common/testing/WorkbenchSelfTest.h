@@ -673,8 +673,14 @@ void checkStatusLink (Processor& p, const StatusLinkSpec<Editor>& spec)
     auto* under = editor->getComponentAt (padding);
     const auto bare = under != nullptr && detail::kitHelp (*under) == nullptr;
 
+    // The first move after the window opens can reach a loaded machine late (CI), so wait for it rather than a fixed time.
     moveTo (area.getCentre());
     frames (2);
+    for (auto waited = 0; spec.link (*editor).isEmpty() && waited < 2000; waited += 20)
+    {
+        pump (20);
+        frames (1);
+    }
     const auto onControl = ! spec.link (*editor).isEmpty();
 
     moveTo (padding);

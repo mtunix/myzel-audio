@@ -247,7 +247,8 @@ TEST_CASE ("M2 demo: a Quick Slice follows 120 BPM through Flex", "[integration]
     }
     REQUIRE (noteOns.size() == slices.size());
 
-    const auto* sample = p.getInstrumentData().findSample (slices.front().sampleId);
+    const auto current = p.getInstrumentData();
+    const auto* sample = current.findSample (slices.front().sampleId);
     REQUIRE (sample != nullptr);
     const auto rate = sample->info->rate;
     const auto lastStart = (double) slices.back().start / rate - (double) slices.front().start / rate;

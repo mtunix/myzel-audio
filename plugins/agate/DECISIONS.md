@@ -400,3 +400,9 @@ rather than reading it whole; new entries are appended here.
     `.multisample` and Decent Sampler readers did not compile there. One strict reader (the whole text, a finite
     decimal, any C locale) replaces their two copies. Rejected: `strtod` alone (it takes hex, `inf` and trailing
     text).
+105. **The first macOS test run: the pitch loops check for a cancel every 8 frames, the cancel latency is a paced
+    test** (2026-12-23, CI run 51277086234): three of 595 tests failed. Two read a `SampleRef` of an instrument
+    already gone (`DemoM2Tests`, `BuildTests`; test bugs). The third, a cancel within 50 ms, took 290.6 ms: a
+    background-priority worker on the shared runner with a check every 64 frames. The check is one atomic load,
+    so it runs every 8; the bound is wall-clock time and joins the `[paced]` tests, while what a cancelled job
+    delivers is still gated everywhere. Rejected: a longer bound (it would hide a slow cancel on Linux).

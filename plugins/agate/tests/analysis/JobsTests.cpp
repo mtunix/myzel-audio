@@ -166,7 +166,10 @@ TEST_CASE ("A missing file or a kind without a stage fails with a reason", "[ana
     }
 }
 
-TEST_CASE ("A cancel lands within 50 ms and writes nothing", "[analysis][jobs]")
+namespace
+{
+/** Cancels a long pitch job in the tracker's loops; checks that it delivers nothing and returns the latency in ms. */
+double cancelRunningPitchJob()
 {
     juce::TemporaryFile temp (".wav");
     myzel::testing::PortableRandom rng (11);
@@ -189,7 +192,15 @@ TEST_CASE ("A cancel lands within 50 ms and writes nothing", "[analysis][jobs]")
     REQUIRE (deliverUntil (client, delivered, 1));
     CHECK (got->status == JobResult::Status::cancelled);
     CHECK_FALSE (got->pitch.has_value());
-    const auto latency = std::chrono::duration<double, std::milli> (arrived - cancelledAt).count();
+    return std::chrono::duration<double, std::milli> (arrived - cancelledAt).count();
+}
+} // namespace
+
+TEST_CASE ("A cancelled job writes nothing", "[analysis][jobs]") { cancelRunningPitchJob(); }
+
+TEST_CASE ("A cancel lands within 50 ms", "[analysis][jobs][paced]")
+{
+    const auto latency = cancelRunningPitchJob();
     INFO ("cancel latency " << latency << " ms");
     CHECK (latency < 50.0);
 }

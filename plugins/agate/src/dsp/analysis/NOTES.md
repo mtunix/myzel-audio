@@ -701,8 +701,8 @@ public:
 - **Reading:** the job decodes through the same readers as the loader into its own float buffer
   (mono mix plus what loudness and crop need); files longer than 30 minutes are refused with a
   reason (a 30-minute stereo file at 48 kHz is 0.7 GB of float; **inference**).
-- **Cancel:** an atomic flag, checked between stages and every 64 frames inside the pitch, onset and
-  loop loops, so a cancel lands within about 50 ms (a target for M2 to measure). A cancelled job
+- **Cancel:** an atomic flag, checked between stages, every 8 frames inside the pitch loops, every 64
+  inside the onset loop and inside the loop search, so a cancel lands within about 50 ms (a target for M2 to measure). A cancelled job
   posts `cancelled` and writes nothing. Closing an instrument cancels its jobs; removing a zone
   cancels the jobs that would write it.
 - **Progress:** an atomic float per job, the stages weighted by their measured share of cost (M2).
@@ -740,7 +740,9 @@ public:
   0.080 and 0.48 of pitch's weight).
 - **Cancel:** measured: cancel to the cancelled callback under 50 ms while a long pitch job runs
   (the test's bound); a cancelled job delivers `cancelled` with no results at all, even when a
-  stage had finished. A queued job is cancelled at once.
+  stage had finished. A queued job is cancelled at once. The latency test is `[paced]`: on the macOS
+  runner a background-priority worker took 290.6 ms with a check every 64 pitch frames
+  (2026-12-23, Settled 105).
 - **Delivery:** each instance holds a `Client`. A worker hands the result to the client's shared
   state and posts `callAsync`, which calls `Client::deliver` on the message thread; the client
   detaches from that state when destroyed, so a result that arrives after the instance closed is

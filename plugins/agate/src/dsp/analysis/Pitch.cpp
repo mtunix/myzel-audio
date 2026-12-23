@@ -21,7 +21,7 @@ namespace
     constexpr int maxJumpBins = 25;
     constexpr double switchProbability = 0.01;
     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
-    constexpr int cancelStride = 64;
+    constexpr int cancelStride = 8;
 
     struct Frames
     {

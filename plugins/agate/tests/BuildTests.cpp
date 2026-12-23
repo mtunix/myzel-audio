@@ -494,8 +494,9 @@ TEST_CASE ("Render Flex: the zone stretched into a file beside the instrument, a
     // Follow tempo at 120 BPM over the zone's 100: Speed 1.2.
     const auto* sample = real.target.instrument.findSample (zone.sampleId);
     REQUIRE (sample != nullptr);
-    CHECK (renderSpeed (zone, sample->info->rate, sample->info->frames, 120.0) == Catch::Approx (1.2));
-    CHECK (renderSpeed (zone, sample->info->rate, sample->info->frames, std::nullopt) == Catch::Approx (1.0));
+    const auto info = *sample->info;     // the render replaces the instrument, and the sample with it
+    CHECK (renderSpeed (zone, info.rate, info.frames, 120.0) == Catch::Approx (1.2));
+    CHECK (renderSpeed (zone, info.rate, info.frames, std::nullopt) == Catch::Approx (1.0));
 
     const auto op = real.run (startRenderFlex (real.rig.context, id, 120.0));
     REQUIRE (op->status() == Operation::Status::done);
@@ -509,7 +510,7 @@ TEST_CASE ("Render Flex: the zone stretched into a file beside the instrument, a
     REQUIRE (renderedSample != nullptr);
     CHECK (real.target.instrument.samples.size() == original + 1);
     // 1.2 times as fast: about 1 / 1.2 of the frames, plus the stretcher's tail.
-    const auto ratio = (double) renderedSample->info->frames / (double) sample->info->frames;
+    const auto ratio = (double) renderedSample->info->frames / (double) info.frames;
     CHECK (ratio > 1.0 / 1.2);
     CHECK (ratio < 1.0 / 1.2 + 0.05);
 

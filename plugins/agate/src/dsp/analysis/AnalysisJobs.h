@@ -167,7 +167,7 @@ struct JobResult
     std::optional<CropResult> crop;
 };
 
-/** Set by cancel(); stages poll it between stages and every 64 frames inside their loops. */
+/** Set by cancel(); stages poll it between stages and inside their loops (every 8 frames for pitch, 64 for onsets). */
 struct CancelToken
 {
     const std::atomic<bool>* flag = nullptr;

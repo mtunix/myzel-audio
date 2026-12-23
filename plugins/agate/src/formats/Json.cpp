@@ -1002,6 +1002,46 @@ std::string formatDouble (double x) { return formatReal (x, 17); }
 NumberRead parseFloat (std::string_view token, float& value) { return parseReal (token, value, toFloat); }
 NumberRead parseDouble (std::string_view token, double& value) { return parseReal (token, value, toDouble); }
 
+std::optional<double> parseDecimal (std::string_view text)
+{
+    size_t at = 0;
+    const auto sign = [&]
+    {
+        if (at < text.size() && (text[at] == '+' || text[at] == '-'))
+            ++at;
+    };
+    const auto digits = [&]
+    {
+        const auto first = at;
+        while (at < text.size() && isDigit (text[at]))
+            ++at;
+        return at - first;
+    };
+
+    sign();
+    auto mantissa = digits();
+    if (at < text.size() && text[at] == '.')
+    {
+        ++at;
+        mantissa += digits();
+    }
+    if (mantissa == 0)
+        return std::nullopt;
+
+    if (at < text.size() && (text[at] == 'e' || text[at] == 'E'))
+    {
+        ++at;
+        sign();
+        if (digits() == 0)
+            return std::nullopt;
+    }
+
+    double value = 0.0;
+    if (at != text.size() || parseDouble (text, value) != NumberRead::exact)
+        return std::nullopt;
+    return value;
+}
+
 NumberRead parseInt (std::string_view token, std::int64_t& value)
 {
     if (token.find_first_of (".eE") == std::string_view::npos)

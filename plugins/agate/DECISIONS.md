@@ -395,3 +395,8 @@ rather than reading it whole; new entries are appended here.
     everywhere; Linux gates them. Windows has no load average, so the SFZ cost (16,225 regions/s on the shared
     runner) is void there, as a load above 2 is. Rejected: one bound for every library (either loose on
     Linux or red on Windows); holding the rows on every system (Linux passes them).
+104. **The importers' numbers go through `json::parseDecimal`, not `std::from_chars`** (2026-12-23, CI run
+    51063112390, the first macOS build): Apple's libc++ has no floating-point `from_chars` (Xcode 16.4), so the
+    `.multisample` and Decent Sampler readers did not compile there. One strict reader (the whole text, a finite
+    decimal, any C locale) replaces their two copies. Rejected: `strtod` alone (it takes hex, `inf` and trailing
+    text).

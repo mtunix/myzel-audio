@@ -82,6 +82,9 @@ These hold in every format Agate writes, and importers convert into them (**Agat
   document never stores one.
 - **Frozen strings:** every key and enumeration value in this file is frozen at M1 like a
   parameter ID (CLAUDE.md, *Frozen identifiers*). A new meaning gets a new key.
+- **Decimal numbers in XML** (`.multisample`, Decent Sampler) are read by `json::parseDecimal`: the
+  whole trimmed text or nothing, in any C locale (Settled 104: Apple's libc++ has no floating-point
+  `std::from_chars`).
 
 ## `.agate`: the instrument document, schema v1
 

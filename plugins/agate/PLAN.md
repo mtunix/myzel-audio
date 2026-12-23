@@ -61,7 +61,8 @@ core 4; the machine is a desktop, Settled 101):
 - **Hosts:** Ardour, Bitwig, Reaper, Carla and Zrythm with VST3, CLAP and LV2, the Standalone with a real
   audio and MIDI device, a Browser row dragged onto the Map in a host.
 - **CI on Windows and macOS**: Windows built and ran on 2026-12-22 (five tests red, fixed or held in
-  Settled 103); macOS not yet run (the runners' capacity); auval on the editor; the paced rows on GitHub's runners.
+  Settled 103); macOS first built on 2026-12-23 (stopped at `std::from_chars`,
+  Settled 104), its tests not yet run; auval on the editor; the paced rows on GitHub's runners.
 - **Legal** (root `LEGAL.md`, *Agate*): the name's registers (*Open* 1), the Bungee MPL-2.0 notice in binary
   releases (*Open* 3), the Caveman Cosmonaut readme's older licence line beside its CC0 LICENSE.
 - **The first release** (`docs/RELEASING.md` §3): merge `main` (0.4.0) into the branch, run the six siblings'
@@ -70,7 +71,7 @@ core 4; the machine is a desktop, Settled 101):
   factory pack as a release asset (`.cache/agate/content/out/`).
 
 The user settled the shape, the name, Flex in v1 and a file browser (*Settled* 1–5); the manager and the
-milestone agents settled the rest (*Settled* 6–102, `DECISIONS.md`; 66–84 the editor's, 85–102 M5's,
+milestone agents settled the rest (*Settled* 6–104, `DECISIONS.md`; 66–84 the editor's, 85–102 M5's,
 provisional). What is left in *Decisions* without a Settled number is a recommendation **to confirm**.
 Three research passes fed the first draft (*References*): Logic's Sampler in detail, the Linux and
 open-source landscape with the formats, and sampler engine engineering.

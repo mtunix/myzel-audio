@@ -7,7 +7,6 @@
 #include "formats/PackZip.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -26,20 +25,7 @@ namespace
     /** A number as the XSD's xs:double or xs:int spells it; nullopt for anything else (JUCE's own parse reads garbage as 0). */
     std::optional<double> parseNumber (const juce::String& text)
     {
-        const auto s = text.trim().toStdString();
-        if (s.empty())
-            return std::nullopt;
-
-        const char* begin = s.data();
-        const char* end = s.data() + s.size();
-        if (*begin == '+')
-            ++begin;
-
-        double value = 0.0;
-        const auto [p, ec] = std::from_chars (begin, end, value);
-        if (ec != std::errc() || p != end || ! std::isfinite (value))
-            return std::nullopt;
-        return value;
+        return json::parseDecimal (text.trim().toStdString());
     }
 
     std::optional<bool> parseBool (const juce::String& text)

@@ -146,6 +146,26 @@ TEST_CASE ("JSON: numbers ignore a decimal-comma C locale", "[formats][json]")
     CHECK (text == "0.75");
 }
 
+TEST_CASE ("JSON: a decimal text parses whole or not at all", "[formats][json]")
+{
+    const std::pair<const char*, double> good[] { { "0", 0.0 }, { "60", 60.0 }, { "+1.5", 1.5 }, { "-2.25", -2.25 }, { ".5", 0.5 }, { "5.", 5.0 },
+                                                  { "007", 7.0 }, { "1e3", 1000.0 }, { "-2.5E-1", -0.25 }, { "1e+2", 100.0 } };
+    for (const auto& [text, expected] : good)
+    {
+        INFO (text);
+        const auto value = json::parseDecimal (text);
+        REQUIRE (value.has_value());
+        CHECK (juce::exactlyEqual (*value, expected));
+    }
+
+    for (const auto* bad : { "", ".", "+", "-", "+-1", "1e", "1e+", "e5", "1,5", "1.5dB", " 1", "1 ", "1.2.3", "0x10", "inf", "nan", "1e999" })
+    {
+        INFO (bad);
+        CHECK_FALSE (json::parseDecimal (bad).has_value());
+    }
+    CHECK_FALSE (json::parseDecimal (std::string_view ("1\0", 2)).has_value());
+}
+
 TEST_CASE ("JSON: integers parse exactly, round fractions and saturate", "[formats][json]")
 {
     std::int64_t v = 0;

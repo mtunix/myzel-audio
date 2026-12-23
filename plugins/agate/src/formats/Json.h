@@ -146,6 +146,12 @@ enum class NumberRead { exact, rounded, overflow };
 NumberRead parseFloat (std::string_view token, float&);
 NumberRead parseDouble (std::string_view token, double&);
 
+/**
+    A whole text as a finite decimal number: an optional sign, digits with an optional point, an optional exponent;
+    nullopt for anything else. Not std::from_chars: Apple's libc++ has none for floating point.
+*/
+std::optional<double> parseDecimal (std::string_view text);
+
 /** An integer token; a fraction or an exponent is rounded to the nearest integer (rounded), beyond int64 saturates (overflow). */
 NumberRead parseInt (std::string_view token, std::int64_t&);
 

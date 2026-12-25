@@ -3,6 +3,7 @@
 #include "dsp/chain/SaturatorChain.h"
 #include "common/plugin/ParameterUndo.h"
 #include "common/plugin/PresetManager.h"
+#include "common/plugin/SessionSnapshot.h"
 #include "plugin/Parameters.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -95,6 +96,7 @@ private:
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::bypass, params::delta } };
+    myzel::plugin::SessionSnapshot snapshot { apvts };      // what getStateInformation reads
     dsp::SaturatorChain chain;
     MeterValues meters;
     std::unique_ptr<myzel::plugin::PresetManager> presets;

@@ -7,6 +7,8 @@
 
 #include <juce_dsp/juce_dsp.h>
 
+#include <utility>
+
 namespace umber::dsp
 {
 
@@ -25,6 +27,10 @@ namespace
     constexpr double highCutQ = 0.7071;
     constexpr double emphasisMaxDb = 6.0;      // per side at the Emphasis extremes (12 dB tilt)
     constexpr double emphasisPivotHz = 1000.0;
+
+    // A hot circuit sheds its stored charge with about 22 ms (Valve's grid leak), 0.4 dB per ms. Were Auto to
+    // rise faster, it would lift that remainder above the signal when Drive drops (PLAN.md, *Auto while Drive changes*).
+    constexpr float maxAutoRiseDbPerSecond = 400.0f;
 
     constexpr int stereoLR = static_cast<int> (StereoMode::stereo);
     constexpr int stereoMid = static_cast<int> (StereoMode::mid);
@@ -68,29 +74,25 @@ public:
                 c.models[(size_t) m]->prepare (osRate);
             }
 
-            c.dc.prepare (osRate);
+            c.output.dc.prepare (osRate);
+            c.fadingOutput.dc.prepare (osRate);
             c.dry.assign ((size_t) maxOsBlock, 0.0f);
             c.scratch.assign ((size_t) maxOsBlock, 0.0f);
         }
 
         const auto maxSubBlocks = (size_t) (maxOsBlock / subBlock + 2);
-        driveRamp.assign ((size_t) maxOsBlock, 1.0f);
-        autoRamp.assign ((size_t) maxOsBlock, 1.0f);
-        sideDriveRamp.assign ((size_t) maxOsBlock, 1.0f);
-        sideAutoRamp.assign ((size_t) maxOsBlock, 1.0f);
+        mainPath.prepare (osRate, maxOsBlock);
+        sidePath.prepare (osRate, maxOsBlock);
         mixRamp.assign ((size_t) maxOsBlock, 1.0f);
         fadeRamp.assign ((size_t) maxOsBlock, 1.0f);
         deltaRamp.assign ((size_t) maxOsBlock, 0.0f);
         modeRamp.assign ((size_t) maxOsBlock, 1.0f);
 
-        for (auto* v : { &lcHz, &lcQ, &lcAmt, &hcHz, &hcAmt, &tone, &emph, &bias })
+        for (auto* v : { &lcHz, &lcQ, &lcAmt, &hcHz, &hcAmt, &tone, &emph, &bias, &autoOn })
             v->assign (maxSubBlocks, 0.0);
 
         const auto t = SaturatorChain::transitionSeconds;
-        driveGain.reset (osRate, 0.03);
-        autoGain.reset (osRate, 0.05);
-        sideDriveGain.reset (osRate, 0.03);
-        sideAutoGain.reset (osRate, 0.05);
+        smAutoOn.reset (osRate, 0.05);
         mix.reset (osRate, 0.03);
         smLcHz.reset (osRate, 0.05);
         smHcHz.reset (osRate, 0.05);
@@ -125,10 +127,9 @@ public:
         modelFadeRemaining = 0;
 
         const auto t = targetsFor (s);
-        driveGain.setCurrentAndTargetValue (t.drive);
-        autoGain.setCurrentAndTargetValue (t.autoGain);
-        sideDriveGain.setCurrentAndTargetValue (t.sideDrive);
-        sideAutoGain.setCurrentAndTargetValue (t.sideAutoGain);
+        mainPath.setDrive (t.driveDb);
+        sidePath.setDrive (t.sideDriveDb);
+        smAutoOn.setCurrentAndTargetValue (t.autoOn);
         mix.setCurrentAndTargetValue (t.mix);
         smLcHz.setCurrentAndTargetValue (t.lcHz);
         smHcHz.setCurrentAndTargetValue (t.hcHz);
@@ -139,6 +140,8 @@ public:
         smEmph.setCurrentAndTargetValue (t.emphasis);
         smBias.setCurrentAndTargetValue (t.bias);
         smDelta.setCurrentAndTargetValue (t.delta);
+        snapPath (mainPath);
+        snapPath (sidePath);
 
         stereoMode = pendingStereoMode = channels.size() == 2 ? static_cast<int> (s.stereoMode) : stereoLR;
         modeGain = 1.0f;
@@ -192,9 +195,7 @@ public:
             // Mid mode runs only channel 0 (M) through the circuit, Side only channel 1 (S),
             // M/S both, the side with its own drive and Auto gain.
             const bool wetEnabled = ! msActive || stereoMode == stereoMidSide || (stereoMode == stereoMid ? ch == 0 : ch == 1);
-            const bool sidePath = msActive && stereoMode == stereoMidSide && ch == 1;
-            const auto& chDrive = sidePath ? sideDriveRamp : driveRamp;
-            const auto& chAuto = sidePath ? sideAutoRamp : autoRamp;
+            const auto& path = msActive && stereoMode == stereoMidSide && ch == 1 ? sidePath : mainPath;
 
             if (! wetEnabled)
             {
@@ -218,14 +219,15 @@ public:
                 {
                     const auto hfGain = std::pow (10.0, emph[(size_t) sb] * emphasisMaxDb / 20.0);
                     c.preEmphasis.setCoefficients (emphasisPivotHz, hfGain, osRate);
-                    c.deEmphasis.setCoefficients (emphasisPivotHz, 1.0 / hfGain, osRate);
+                    c.output.deEmphasis.setCoefficients (emphasisPivotHz, 1.0 / hfGain, osRate);
+                    c.fadingOutput.deEmphasis.setCoefficients (emphasisPivotHz, 1.0 / hfGain, osRate);
                 }
 
                 for (int i = start; i < end; ++i)
                 {
                     const double in = x[i];
                     const double hp = c.lowCut.processHighpass (in);
-                    double v = (in + amount * (hp - in)) * chDrive[(size_t) i];
+                    double v = (in + amount * (hp - in)) * path.driveRamp[(size_t) i];
 
                     if (emphasisActive)
                         v = c.preEmphasis.process (v);
@@ -258,14 +260,12 @@ public:
             if (fading)
             {
                 std::copy (x, x + N, c.scratch.begin());
+                path.fading.trim (c.scratch.data(), N);
                 runCircuit (*c.models[(size_t) previousModel], c.scratch.data());
             }
 
+            path.active.trim (x, N);
             runCircuit (*c.models[(size_t) activeModel], x);
-
-            if (fading)
-                for (int i = 0; i < N; ++i)
-                    x[i] = c.scratch[(size_t) i] + fadeRamp[(size_t) i] * (x[i] - c.scratch[(size_t) i]);
 
             // De-emphasis, DC block, High Cut, Tone, Auto gain, Mix / Delta
             for (int sb = 0, start = 0; start < N; ++sb, start += subBlock)
@@ -277,15 +277,17 @@ public:
 
                 for (int i = start; i < end; ++i)
                 {
-                    double y = x[i];
+                    double y = c.output.process (x[i], emphasisActive);
 
-                    if (emphasisActive)
-                        y = c.deEmphasis.process (y);
+                    if (fading)
+                    {
+                        const auto old = c.fadingOutput.process (c.scratch[(size_t) i], emphasisActive);
+                        y = old + fadeRamp[(size_t) i] * (y - old);
+                    }
 
-                    y = c.dc.process (y);
                     const double lp = c.highCut.processLowpass (y);
                     y += amount * (lp - y);
-                    y = c.tilt.process (y) * chAuto[(size_t) i];
+                    y = c.tilt.process (y) * path.autoRamp[(size_t) i];
 
                     const double d = c.dry[(size_t) i];
                     const double wet = (double) mixRamp[(size_t) i] * (y - d);
@@ -312,8 +314,7 @@ public:
         if (pendingStereoMode != stereoMode && modeGain <= 0.0f)
         {
             stereoMode = pendingStereoMode;
-            sideDriveGain.setCurrentAndTargetValue (sideDriveGain.getTargetValue());
-            sideAutoGain.setCurrentAndTargetValue (sideAutoGain.getTargetValue());
+            snapPath (sidePath);
 
             for (int ch = 0; ch < numCh; ++ch)
             {
@@ -333,7 +334,7 @@ public:
 private:
     struct Targets
     {
-        float drive, autoGain, sideDrive, sideAutoGain, mix, lcHz, hcHz, lcQ, lcAmt, hcAmt, tone, emphasis, bias, delta;
+        float driveDb, sideDriveDb, autoOn, mix, lcHz, hcHz, lcQ, lcAmt, hcAmt, tone, emphasis, bias, delta;
     };
 
     Targets targetsFor (const ChainSettings& s) const noexcept
@@ -346,10 +347,9 @@ private:
         const bool hcOff = params::isHighCutOff (s.highCutHz);
 
         Targets t {};
-        t.drive    = gainFromDb (driveDb);
-        t.autoGain = s.autoGain ? gainFromDb (AutoGain::compensationDb (s.model, driveDb, biasAmount, emphasisAmount)) : 1.0f;
-        t.sideDrive = gainFromDb (sideDriveDb);
-        t.sideAutoGain = s.autoGain ? gainFromDb (AutoGain::compensationDb (s.model, sideDriveDb, biasAmount, emphasisAmount)) : 1.0f;
+        t.driveDb  = driveDb;
+        t.sideDriveDb = sideDriveDb;
+        t.autoOn   = s.autoGain ? 1.0f : 0.0f;
         t.mix      = juce::jlimit (0.0f, 1.0f, s.mix);
         // When a filter is switched off it fades out at its last frequency, so turning it
         // off/on never sweeps the cutoff audibly.
@@ -371,10 +371,9 @@ private:
     void updateTargets (const ChainSettings& s) noexcept
     {
         const auto t = targetsFor (s);
-        driveGain.setTargetValue (t.drive);
-        autoGain.setTargetValue (t.autoGain);
-        sideDriveGain.setTargetValue (t.sideDrive);
-        sideAutoGain.setTargetValue (t.sideAutoGain);
+        mainPath.setDrive (t.driveDb);
+        sidePath.setDrive (t.sideDriveDb);
+        smAutoOn.setTargetValue (t.autoOn);
         mix.setTargetValue (t.mix);
         smLcHz.setTargetValue (t.lcHz);
         smHcHz.setTargetValue (t.hcHz);
@@ -399,9 +398,16 @@ private:
         previousModel = activeModel;
         activeModel = targetIndex;
         modelFadeRemaining = modelFadeLength;
+        mainPath.startFade();
+        sidePath.startFade();
 
         for (int ch = 0; ch < numCh; ++ch)
-            channels[(size_t) ch].models[(size_t) activeModel]->reset();
+        {
+            auto& c = channels[(size_t) ch];
+            c.models[(size_t) activeModel]->reset();
+            std::swap (c.output, c.fadingOutput);
+            c.output.reset();
+        }
     }
 
     static void encodeMidSide (float* l, float* r, int n) noexcept
@@ -432,9 +438,8 @@ private:
         c.lowCut.reset();
         c.highCut.reset();
         c.tilt.reset();
-        c.dc.reset();
+        c.output.reset();
         c.preEmphasis.reset();
-        c.deEmphasis.reset();
     }
 
     /** Wet-path gain for stereo-mode changes: fades out, (switch), fades in. True while moving. */
@@ -458,19 +463,7 @@ private:
     void computeRamps (int N) noexcept
     {
         for (int i = 0; i < N; ++i)
-        {
-            driveRamp[(size_t) i] = driveGain.getNextValue();
-            autoRamp[(size_t) i]  = autoGain.getNextValue();
-            mixRamp[(size_t) i]   = mix.getNextValue();
-        }
-
-        // Only M/S reads the side ramps; the smoothers are snapped when the domain switches.
-        if (stereoMode == stereoMidSide)
-            for (int i = 0; i < N; ++i)
-            {
-                sideDriveRamp[(size_t) i] = sideDriveGain.getNextValue();
-                sideAutoRamp[(size_t) i]  = sideAutoGain.getNextValue();
-            }
+            mixRamp[(size_t) i] = mix.getNextValue();
 
         deltaActive = smDelta.isSmoothing() || smDelta.getTargetValue() > 0.0f;
 
@@ -487,7 +480,8 @@ private:
             for (auto& c : channels)
             {
                 c.preEmphasis.reset();
-                c.deEmphasis.reset();
+                c.output.deEmphasis.reset();
+                c.fadingOutput.deEmphasis.reset();
             }
 
         biasSubBlocksPending = smBias.isSmoothing();
@@ -507,6 +501,183 @@ private:
             tone[(size_t) sb]  = smTone.skip (len);
             emph[(size_t) sb]  = smEmph.skip (len);
             bias[(size_t) sb]  = smBias.skip (len);
+            autoOn[(size_t) sb] = smAutoOn.skip (len);
+        }
+
+        computePath (mainPath, N);
+
+        // Only M/S reads the side path; it is snapped when the domain switches.
+        if (stereoMode == stereoMidSide)
+            computePath (sidePath, N);
+    }
+
+    using GainSmoother = juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative>;
+
+    /** What Auto's gain depends on, at one moment of the ramps. */
+    struct AutoInputs
+    {
+        int model;
+        float driveDb, bias, emphasis, amount;
+
+        bool operator== (const AutoInputs&) const = default;
+
+        float gain() const noexcept
+        {
+            return gainFromDb (amount * AutoGain::compensationDb (static_cast<Model> (model), driveDb, bias, emphasis));
+        }
+    };
+
+    /** One circuit's own drive and Auto gain, which it keeps through a crossfade. */
+    struct CircuitGains
+    {
+        GainSmoother drive;
+        float driveDb = 0.0f;                   // where drive is heading
+        std::vector<float> trimRamp;            // its drive over the path's
+        bool trimmed = false;
+        AutoInputs inputs {};
+        float gain = 1.0f, targetGain = 1.0f;   // they differ only while the rise is limited
+
+        void setDrive (float db) noexcept
+        {
+            driveDb = db;
+            drive.setTargetValue (gainFromDb (db));
+        }
+
+        void snapDrive (float db) noexcept
+        {
+            driveDb = db;
+            drive.setCurrentAndTargetValue (gainFromDb (db));
+        }
+
+        float currentDriveDb() const noexcept
+        {
+            return drive.isSmoothing() ? 20.0f * std::log10 (drive.getCurrentValue()) : driveDb;
+        }
+
+        void trim (float* x, int n) const noexcept
+        {
+            if (trimmed)
+                for (int i = 0; i < n; ++i)
+                    x[i] *= trimRamp[(size_t) i];
+        }
+
+        void snapAuto (const AutoInputs& now) noexcept
+        {
+            inputs = now;
+            gain = targetGain = now.gain();
+        }
+
+        void followAuto (const AutoInputs& now, float seconds) noexcept
+        {
+            if (now != inputs)
+            {
+                inputs = now;
+                targetGain = now.gain();
+            }
+
+            if (targetGain > gain)
+                gain = std::min (targetGain, gain * gainFromDb (maxAutoRiseDbPerSecond * seconds));
+            else
+                gain = targetGain;
+        }
+    };
+
+    /** Drive and Auto of one signal path; M/S's side has its own. In a crossfade the outgoing circuit stays at its
+        drive and the incoming one starts at the new drive: the ramp from the old one would charge it while still
+        hot, and Auto would lift that charge as it drains. */
+    struct Path
+    {
+        GainSmoother drive;                     // before the pre-emphasis, so its filter sees no jump
+        CircuitGains active, fading;
+        bool incoming = false;                  // active has just been switched in; its Auto gain is not set yet
+        std::vector<float> driveRamp, autoRamp;
+        float autoGain = 1.0f;
+
+        void prepare (double rate, int maxSamples)
+        {
+            for (auto* d : { &drive, &active.drive, &fading.drive })
+                d->reset (rate, 0.03);
+            for (auto* r : { &driveRamp, &autoRamp, &active.trimRamp, &fading.trimRamp })
+                r->assign ((size_t) maxSamples, 1.0f);
+        }
+
+        void setDrive (float db) noexcept
+        {
+            active.setDrive (db);
+            drive.setTargetValue (gainFromDb (db));
+        }
+
+        void startFade() noexcept
+        {
+            std::swap (active, fading);
+            active.snapDrive (fading.driveDb);
+            fading.snapDrive (fading.currentDriveDb());
+            incoming = true;
+        }
+    };
+
+    void snapPath (Path& path) noexcept
+    {
+        path.active.snapDrive (path.active.driveDb);
+        path.drive.setCurrentAndTargetValue (gainFromDb (path.active.driveDb));
+        path.incoming = false;
+        path.active.snapAuto ({ activeModel, path.active.driveDb, smBias.getCurrentValue(),
+                                smEmph.getCurrentValue(), smAutoOn.getCurrentValue() });
+        path.autoGain = path.active.gain;
+    }
+
+    /** Auto follows each circuit's drive through its table at every moment of the ramp: with a ramp of its
+        own it arrives after the drive it compensates, and the difference is a burst (#92). */
+    void computePath (Path& path, int N) noexcept
+    {
+        const bool modelFading = modelFadeRemaining > 0;
+        path.active.trimmed = path.fading.trimmed = false;
+
+        for (int sb = 0, start = 0; start < N; ++sb, start += subBlock)
+        {
+            const int end = std::min (N, start + subBlock);
+
+            for (int i = start; i < end; ++i)
+                path.driveRamp[(size_t) i] = path.drive.getNextValue();
+
+            for (auto* c : { &path.active, modelFading ? &path.fading : nullptr })
+                for (int i = start; c != nullptr && i < end; ++i)
+                {
+                    const auto own = c->drive.getNextValue(), shared = path.driveRamp[(size_t) i];
+                    const bool same = myzel::dsp::isExactly (own, shared);
+                    c->trimRamp[(size_t) i] = same ? 1.0f : own / shared;
+                    c->trimmed = c->trimmed || ! same;
+                }
+
+            AutoInputs now { activeModel, path.active.currentDriveDb(), (float) bias[(size_t) sb],
+                             (float) emph[(size_t) sb], (float) autoOn[(size_t) sb] };
+            const auto seconds = (float) ((end - start) / osRate);
+
+            if (std::exchange (path.incoming, false))
+                path.active.snapAuto (now);
+            else
+                path.active.followAuto (now, seconds);
+
+            const auto from = path.autoGain;
+            path.autoGain = path.active.gain;
+
+            if (modelFading)
+            {
+                now.model = previousModel;
+                now.driveDb = path.fading.currentDriveDb();
+                path.fading.followAuto (now, seconds);
+
+                // The circuits crossfade linearly in amplitude, so it is the inverse of the gain that does.
+                const auto inverse = 1.0f / path.fading.gain;
+                const auto fade = fadeRamp[(size_t) end - 1];
+                if (fade < 1.0f)
+                    path.autoGain = 1.0f / (inverse + fade * (1.0f / path.active.gain - inverse));
+            }
+
+            const auto step = (path.autoGain - from) / (float) (end - start);
+            for (int i = start; i < end - 1; ++i)
+                path.autoRamp[(size_t) i] = from + step * (float) (i + 1 - start);
+            path.autoRamp[(size_t) end - 1] = path.autoGain;
         }
     }
 
@@ -531,13 +702,31 @@ private:
         padWrite = w;
     }
 
+    /** What follows a circuit and remembers its level; through a crossfade each circuit has its own. */
+    struct CircuitOutput
+    {
+        EmphasisShelf deEmphasis;
+        DcBlocker dc;
+
+        void reset() noexcept
+        {
+            deEmphasis.reset();
+            dc.reset();
+        }
+
+        double process (double x, bool emphasisActive) noexcept
+        {
+            return dc.process (emphasisActive ? deEmphasis.process (x) : x);
+        }
+    };
+
     struct Channel
     {
         std::array<std::unique_ptr<CircuitModel>, numModels> models;
         TptSvf lowCut, highCut;
         TiltEq tilt;
-        EmphasisShelf preEmphasis, deEmphasis;
-        DcBlocker dc;
+        EmphasisShelf preEmphasis;
+        CircuitOutput output, fadingOutput;
         std::vector<float> dry, scratch, padBuffer;
     };
 
@@ -551,11 +740,12 @@ private:
     int activeModel = 0, previousModel = 0;
     int modelFadeRemaining = 0, modelFadeLength = 1;
 
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> driveGain, autoGain, sideDriveGain, sideAutoGain, smLcHz, smHcHz;
-    juce::SmoothedValue<float> mix, smLcQ, smLcAmt, smHcAmt, smTone, smEmph, smBias, smDelta;
+    GainSmoother smLcHz, smHcHz;
+    juce::SmoothedValue<float> mix, smLcQ, smLcAmt, smHcAmt, smTone, smEmph, smBias, smAutoOn, smDelta;
 
-    std::vector<float> driveRamp, autoRamp, sideDriveRamp, sideAutoRamp, mixRamp, fadeRamp, deltaRamp, modeRamp;
-    std::vector<double> lcHz, lcQ, lcAmt, hcHz, hcAmt, tone, emph, bias;
+    std::vector<float> mixRamp, fadeRamp, deltaRamp, modeRamp;
+    std::vector<double> lcHz, lcQ, lcAmt, hcHz, hcAmt, tone, emph, bias, autoOn;
+    Path mainPath, sidePath;
 
     bool deltaActive = false, smEmphActive = false, biasSubBlocksPending = false;
 

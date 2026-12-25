@@ -19,6 +19,9 @@ are our own.
 | UI | **Fully procedural vector rendering.** No bitmaps, crisp at any scale |
 | M/S stereo (#14, 2026-12-03) | A fourth Stereo choice, **M/S**, appended (index 3) so stored sessions and presets keep L/R, Mid and Side. Mid through one circuit at Drive, Side through another at Drive + **Side Drive** (`sideDrive`, −12 … +12 dB, version hint 3). Slam, Bias, Emphasis and the rest act on both. Auto compensates each path for its own drive: the tables run to the side path's top, Drive 10 + Slam + 12 dB = +68 dB, those columns measured through the side path; below −6 dB the first segment extends. UI (mock-up B2, chosen by the maintainer): in M/S the panel's centre shows MID (Drive) and SIDE (Side Drive, the offset in dB) as two equal Ø112 knobs under a DRIVE heading, crossfading 180 ms from the single Drive knob; the studio head splits into MID and SIDE; outside M/S both views are as before #14 and Side Drive is hidden. Caveats, accepted: host automation stores Stereo normalised and JUCE snaps it to the 4 choices, so a Stereo lane recorded before M/S plays one position later (Mid, 0.5, as Side; Side, 1.0, as M/S; L/R unchanged) and needs re-recording (MANUAL says so); sessions and presets store the index and are unaffected. An older build reading a v3 preset or session clamps Stereo 3 to Side and drops Side Drive. A session without `sideDrive` (or any parameter added since it was saved) loads it at its default, as presets do |
 | Class A Newton cap (#22, 2026-12-08) | 32 iterations for Class A alone; the shared `DkSolver` default stays 16. At 16, rare hot samples stopped short with errors up to −23 dB peak on squares at +56 dB and −5 dB on noise at +68 dB. At 32 none stops, the render is bit-identical to an uncapped one, and the CPU cost is unchanged (0.998–1.006×). Class A's golden was re-recorded (−176 dB change). Figures in classa/NOTES.md, *Newton cap* |
+| Auto follows the drive (#92, 2026-12-25, *to confirm by ear*) | Auto's gain is read from its table at the smoothed Drive, Bias and Emphasis, every 32 oversampled samples, for Mid and Side alike. It had a 50 ms ramp of its own beside Drive's 30 ms, so Drive arrived first and burst by 8 to 17 dB. Auto **rises by at most 0.4 dB per ms**: a hot circuit sheds its charge with about 22 ms (Valve's grid leak), and a faster Auto lifts that charge. The price is a deeper dip on big drops. Rejected: equal ramps (still +1.5 to +5.6 dB); following without the rise limit (Drive 9 to 1 on Valve then bursts more than before, 10 to 12 dB instead of 8) |
+| Each circuit keeps its own drive through a model switch (#92, 2026-12-25, *to confirm by ear*) | The outgoing circuit stays at its drive and Auto gain, the incoming one starts at the new ones, and each has its own de-emphasis and DC blocker. They shared one drive ramp, so a rested circuit was first charged by the old drive, up to 45 dB hotter. **Not done:** the same handover to a rested copy when the circuit stays the same (*Auto while Drive changes*) |
+| Sessions are saved from a published copy (#84, 2026-12-25, *to confirm*) | `getStateInformation` reads `common/plugin/SessionSnapshot`, never the live tree, which the message thread may be writing. The saved bytes are the same (`tests/SessionTests.cpp`) |
 
 ## Controls
 
@@ -52,7 +55,8 @@ in ─► ↑OS ─► M/S encode ─► Low Cut (+Weight) ─► Drive/Slam ─
 ```
 
 - Oversampling: polyphase IIR (minimum phase, low latency) by default, linear-phase FIR optional.
-- Model switch: ~20 ms crossfade between the old and new circuit (both run during the fade).
+- Model switch: ~20 ms crossfade between the old and new circuit (both run during the fade), each at its own drive
+  and Auto gain and through its own de-emphasis and DC blocker.
 - Dry/wet mix happens *inside* the oversampled domain: dry and wet share the identical resampling
   filters, so blending never comb-filters.
 - One pre-allocated engine per oversampling factor; quality changes and offline render crossfade
@@ -72,7 +76,8 @@ in ─► ↑OS ─► M/S encode ─► Low Cut (+Weight) ─► Drive/Slam ─
 - What "L/R in the M/S domain" means for the user: centred material sounds as in L/R at Side
   Drive 0; panned and wide material is driven less hard (hard left reaches each circuit at half
   level, about 6 dB colder).
-- All parameters smoothed. Latency is reported to the host.
+- All parameters smoothed. Latency is reported to the host. Auto has no ramp of its own except when it is switched
+  (50 ms): it follows the others' ramps through its table, rising by at most 0.4 dB per ms.
 
 ## The five models (circuit-level)
 
@@ -163,10 +168,53 @@ model. Regenerating the whole file reproduces every column up to +56 dB to the d
 Mid and Side lookups are bit-identical to the 32-point table (`[autogain]`, and a sweep of
 1.4 × 10⁸ lookups against the previous build).
 
+### Auto while Drive changes (2026-12-25, #92)
+
+`UmberTests "[drivechange]"`; the whole table and every preset pair: `UmberTests "[.report92]"`. 48 kHz, 4x, a 220 Hz
+tone and white noise at −18 dBFS RMS. Each 9 ms window after the change is compared with the louder of the two
+settings held on the same input. Before → after, in dB over it, the worse of tone and noise:
+
+| Change, Auto on | Reel | Desk | Class A | Valve | Fuzz |
+|---|---|---|---|---|---|
+| Drive 1 to 9 | 8.3 → 0.1 | 9.0 → 0.7 | 11.8 → 2.7 | 11.5 → 0.4 | 9.0 → 0.0 |
+| Drive 9 to 1 | 0.6 → 0.1 | 1.3 → 0.2 | 4.3 → 4.3 | 8.5 → 3.5 | 0.6 → 0.6 |
+| Drive 3 to 3 + Slam | 3.9 → 0.0 | 4.2 → 0.5 | 7.0 → 2.6 | 7.0 → 0.4 | 4.1 → 0.0 |
+| Drive 3 + Slam to 3 | 0.0 → 0.0 | 0.1 → 0.5 | 0.8 → 0.8 | 0.3 → 0.7 | 0.2 → 0.3 |
+| Drive 9 to 9 + Slam | 1.0 → 0.2 | 0.0 → 0.0 | 3.2 → 3.9 | 1.1 → 0.2 | 0.5 → 0.1 |
+| Drive 9 + Slam to 9 | 0.2 → 0.0 | 0.0 → 0.0 | 0.4 → 0.4 | 0.2 → 0.2 | 1.0 → 1.4 |
+| Drive 1 to 9 + Slam | 12.1 → 0.9 | 11.2 → 0.5 | 16.8 → 5.4 | 15.5 → 0.2 | 10.6 → 0.0 |
+| Drive 9 + Slam to 1 | 6.1 → 2.7 | 3.1 → 0.1 | 13.5 → 6.7 | 20.9 → 17.7 | 7.2 → 7.2 |
+
+- **Limit: 3 dB, or 1 dB over what the circuit does by itself if that is more.** 3 dB for 30 ms raises 100 ms of sound
+  by about 1 dB, the smallest step one hears. By itself, with Auto off, Class A starts up to 8 dB louder than it
+  settles when driven harder. When Drive falls, the circuit sheds the charge of the old drive; the test reads that with
+  the input muted until Drive has arrived, and with Auto off from then on. A change of circuit gets only the 3 dB.
+  With Drive arrived, the falling case therefore checks only that Auto is not above its final gain;
+  the 0.4 dB per ms has a test of its own.
+- **Factory presets** (1406 pairs, tone / noise): over 3 dB 212 / 172 → 12 / 17. Those left above 5.5 dB go from a Slam
+  preset on Valve to a gentle one on Valve. Five pairs pass the limit above by up to 1.1 dB (up to 1.2 dB more than
+  before), all into AM Transmitter or Snare Crack; probably their Low Cut, which ramps in over 20 to 50 ms, not traced.
+  The test holds the gentlest and the hottest preset of every circuit against each other.
+- **What is left is the circuit draining.** Burnt Toast to Warm Blanket (Valve, Drive 9 + Slam to 3) bursts by 12.1 dB
+  (tone) and 13.7 dB (noise), 12.2 and 13.8 before. Slam charges the grid capacitor and cuts the triode off; as it
+  drains, the plate swings back. With Auto off and *silence* after the change the circuit alone gives the same pulse:
+  1.10 peak at 61 ms, all of it below 60 Hz (Drive 9 + Slam to 3, no filters). Auto then lifts it, because Warm Blanket
+  needs far more gain than Burnt Toast. High-passed at 60 Hz, that plain change is 0.3 dB over. So neither a crossfade
+  (there is none) nor the tone filters cause it. Class A cuts out for up to 0.2 s after a big drop, as before. A cure
+  would be a second, rested instance of each circuit to fade to on a big drop: about twice the circuits' memory and
+  preparation, in place of a real circuit's recovery.
+- **Ordinary moves get steadier.** Drive 3 to 5 and back in 150 ms each, tone: the level moves by at most 0.09 dB in
+  5 ms (0.28 before) and stays between the levels of the settings it passes. Drive 1 to 9 in 2 s: 0.04 dB (0.08 before).
+- **Big drops dip deeper**, and Auto arrives after about 65 ms instead of 50 (tone): Drive 9 to 1 on Valve by 9.0 dB
+  (5.6 before), Desk 5.7 (4.8), Reel 6.5 (5.8), Fuzz 4.0 (2.6); Drive 9 + Slam to 1 on Valve by 11.5 dB (2.7).
+- **Steady output is unchanged:** 250 random settings (every circuit, stereo mode and quality) render bit-identically
+  to the previous build.
+
 ## Quality gates
 
 - Aliasing: −1 dBFS sweep to 20 kHz at 44.1 kHz with maximum drive. Alias floor below −90 dB in Standard mode.
 - No clicks or zipper noise under fast automation of any parameter, including model switches.
+- No burst when Drive, Slam or the preset changes with Auto on (*Auto while Drive changes*).
 - Sample rates 44.1–192 kHz, block sizes 1–4096 and variable, mono and stereo.
 - State round-trip, bit-identical offline renders, pluginval passes at strictness 10.
 - Golden-file regression tests per model, so DSP refactors can't change the sound silently.

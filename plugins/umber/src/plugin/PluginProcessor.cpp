@@ -106,7 +106,7 @@ juce::AudioProcessorEditor* UmberProcessor::createEditor()
 
 void UmberProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    myzel::plugin::sessionState::write (apvts, stateVersion, destData);
+    myzel::plugin::sessionState::write (snapshot, stateVersion, destData);
 }
 
 void UmberProcessor::setStateInformation (const void* data, int sizeInBytes)

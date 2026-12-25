@@ -98,8 +98,10 @@ there, because it has no effect.
   choose (calibrated per circuit; typically within ±0.7 dB on full-range material). In M/S it
   compensates the centre and the sides separately, each for its own drive, so Side Drive does
   not change the loudness either (within ±0.7 dB as well, measured up to Drive 10 + Slam with
-  Side Drive +12 and Bias and Emphasis at their extremes). Turn it off if you want the level to
-  rise as you drive.
+  Side Drive +12 and Bias and Emphasis at their extremes). It follows Drive as it moves. Coming down
+  from a very hot setting on the same circuit, you may hear that circuit recover, as a real one does:
+  Valve gives a short, low thump and Class A drops out for a moment. Turn Auto off if you want the
+  level to rise as you drive.
 - **Delta**: plays only what the circuit adds (processed minus dry). Use it to set Drive and
   Bias by ear, or to hear how the circuits differ. It is a listening switch: it is not saved in
   presets and is not undoable.

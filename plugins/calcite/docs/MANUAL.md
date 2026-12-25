@@ -91,7 +91,7 @@ From the top:
   reference as it is, before the match, with its Tap's name and a lamp, lit while it arrives.
 - **Slots:** each REF panel holds one Tap. A Tap Switch hasn't seen before goes into the first empty
   slot by itself. The **⌄** at a panel's top right chooses which Tap it plays, or **No Tap** to empty it
-  (it then stays empty). Two Taps of one name read "Reference" and "Reference (2)"; a Tap in another
+  (that Tap then stays out until you choose it again, also after you reopen the session). Two Taps of one name read "Reference" and "Reference (2)"; a Tap in another
   program on the same computer (a separate plugin host process) says so, and one in another slot says
   which ("(in Ref 2)"): choosing it moves it here. A Tap that has gone keeps its slot (*Tap gone*) until
   you choose another, so a session that is still loading finds its references where they were.
@@ -170,7 +170,8 @@ The status line speaks for the slot you listen to, or last listened to.
   reference only, between −24 and +6 dB. It moves smoothly (most of the way in about 2 seconds), so it never pumps. Your mix
   is never touched.
 - **The first reading** waits until both sides have played a moment: until then the figure shows a
-  dash and the reference plays without a match.
+  dash and the reference plays without a match. The same goes for a slot you give another Tap: it starts
+  at its own level, and its match follows once it has been measured.
 - **Trim** comes after the match: use it to hear the reference a little louder or quieter on purpose.
 
 A limiter on your master usually makes the mix louder than an unmastered comparison would be; the
@@ -199,7 +200,8 @@ choose **Any track**. Switch then plays everything 20 ms late (or one of the hos
 that is longer) and tells the host so; the host's delay compensation keeps your project in time, and
 the reference has 20 ms to arrive. Placement then reads *Any track +20 ms*. The price is that delay while you play or monitor through that track, so leave
 it on **Master bus** (the default, no delay) when Switch is on the master. The choice is saved with
-the session; changing it dips the sound for a moment.
+the session; changing it dips the sound for a moment. When a loop wraps or you jump to another place, the
+last 20 ms from before it play out first, for your mix and the reference alike, so the two stay in step.
 
 ## Latency
 
@@ -262,6 +264,11 @@ songs, that is not heard as a jump.
 - **The reference plays early** by your chain's latency (*Latency*).
 - **A very short loop** (shorter than the time the host processes the reference track ahead of the
   master, about 0.2 s in REAPER) plays silence on Reference.
+- **A loop of about 5.5 s** (at 48 kHz; 6 s at 44.1 kHz, 2.7 s at 96 kHz), or a multiple of that, up to
+  about a quarter of a second longer, can lose a moment of the reference each time it wraps. Make the loop a
+  little longer or shorter.
+- **Sessions saved with 0.2.0 or earlier** don't say which slots you emptied by hand: a Tap that has no
+  slot in them takes the first empty one when you open them. Empty it once more and save.
 - **Tap silences its track**, bypassed too. Remove it to hear the track the ordinary way.
 - **Listen is not saved** with the session, on purpose: a session always opens on your mix. A plugin
   validator that compares the parameters after a reload reports Listen as changed.

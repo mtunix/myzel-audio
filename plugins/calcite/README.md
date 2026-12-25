@@ -76,7 +76,7 @@ How it's built, building and testing. Setup for the whole repository: [DEVELOPME
 
 ### Status
 
-Version 0.2.0 ([release notes](docs/RELEASE_NOTES.md)). Verified on Linux: every test suite (62 cases, one of them Tap and Switch on two threads),
+Version 0.2.0 ([release notes](docs/RELEASE_NOTES.md)). Verified on Linux: every test suite (79 cases, three of them on two threads),
 the editors' self-test, pluginval at strictness 10 on the VST3 and the LV2 of both plugins,
 clap-validator 0.4.1 on both CLAPs (no fault in Calcite; the release notes' *Known issues*), the
 release tarball and its `install.sh`, and REAPER 7.85 (aligned bit for bit through anticipative
@@ -108,6 +108,7 @@ build/plugins/calcite/tests/CalciteTests "[switch]"               # Switch: para
 build/plugins/calcite/tests/CalciteTests "[silence]"              # Tap's output exactly 0, every path, bypassed or rendering
 build/plugins/calcite/tests/CalciteTests "[identity]"             # Switch on Mix: the input bit for bit, Match on or off
 build/plugins/calcite/tests/CalciteTests "[state]"                # session round trips, Listen not stored, damaged and foreign state
+build/plugins/calcite/tests/CalciteTests "[saving]"               # a save on one thread while another edits, and its bytes at rest
 build/plugins/calcite/tests/CalciteTests "[pairing]"              # the Tap list, auto choice, re-pairing, two Switches, 16 slots
 build/plugins/calcite/tests/CalciteTests "[fidelity]"             # on Reference, Match off, Trim 0: Tap's input bit for bit
 build/plugins/calcite/tests/CalciteTests "[handover]"             # render-ahead, seeks, loops, skipped blocks; stopped: stream order

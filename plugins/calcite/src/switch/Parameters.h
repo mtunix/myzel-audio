@@ -28,6 +28,9 @@ namespace params
                                                                 "referenceId9", "referenceId10", "referenceId11", "referenceId12",
                                                                 "referenceId13", "referenceId14", "referenceId15", "referenceId16" };
     inline const juce::Identifier legacyReferenceId { "referenceId" };  // the one Tap before the slots: Ref 1's
+    /** Link IDs of the Taps this Switch has met that hold no slot, space-separated; absent while there are none.
+        They do not fill a slot by themselves (issue #89). */
+    inline const juce::Identifier unplacedTaps { "unplacedTaps" };
     inline const juce::Identifier anyTrack { "anyTrack" };   // Placement: Any track (PLAN.md, Placement)
 
     /** Version hints, see juce::ParameterID: 1 for the first set, 2 for the slots' parameters. */

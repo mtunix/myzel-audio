@@ -16,6 +16,8 @@ struct TapInfo
     std::uint64_t linkId = 0;
     std::string name;
     bool sameProcess = false;
+    int slot = 0;            // its place in the segment, the same while it lives, whatever its link ID
+    bool hasPlayed = false;  // it has sent a block
 };
 
 /** Every live Tap with a link ID, in slot order. Message thread. */

@@ -244,3 +244,33 @@ building it; each with the alternative left.
     compact (name, state, links) in the room under it. Panels and slots link *Calcite Switch*, a Trim its
     *Controls* row, Placement *Switch on another track*. Alternatives: covering the panel below its top edge (the
     card with its section, over a click target); no F1 on Switch below a size.
+
+Decided on 2026-12-25 while fixing issues #84 and #86 to #89, under decide-and-report; each **to confirm**, with
+the alternative left.
+
+54. **A new Tap in a slot starts without a match** (issue #86; to confirm): the old Tap's match goes with its
+    fade-out, the new one plays at its own level and its match glides in from 0 dB once it is measured (400 ms
+    of signal). The figure is a dash until then, also for an emptied slot and for a Tap that is gone and comes
+    back. "Silence on either side holds the gain" (PLAN.md, *Loudness match*) is for a pause of the same Tap
+    only. Alternative: silence until the new Tap is measured (no level jump, but 0.4 s without sound).
+55. **A NaN or infinite sample counts as silence in the loudness meter** (issue #87; to confirm); what is heard
+    is left as it is. Alternative: drop the whole 400 ms block that holds one (exact, but a stream with one bad
+    sample a block would never be measured).
+56. **On Any track the reference follows the mix's own delay line** (issue #88; to confirm): Switch keeps the
+    play position of each of the last `delay` samples and reads the reference for those, not for the position
+    minus the delay. So after a loop's wrap, a seek or a stop, both play the last 20 ms from before the jump,
+    then go on after it. From the plugin a seek looks the same as a wrap, and this is right for both.
+    Alternatives: the host's loop points (not every host gives them, and a seek stays wrong); fading the
+    reference out and in at a jump (20 ms of the loop lost at each pass).
+57. **The Taps Switch has met that hold no slot are saved** (issue #89; to confirm): `unplacedTaps`, their link
+    IDs, absent while there are none, so such a session keeps its bytes. They never fill a slot by themselves; any other live Tap
+    fills an empty one, after a restore too. A session from 0.2.0 or before cannot say that a slot
+    was emptied by hand: a live Tap that holds no slot there fills it once. Extends 45.
+    Alternative: a mark on the emptied slot, which would also keep new Taps out of it.
+58. **A Tap that changes its link ID before it has played gives up the slot it took** (with issue #89; to
+    confirm): a Tap has a random ID from its constructor until its session is restored, and Switch's timer may
+    run in between. Seen in a test that forces the order, not in a host. Alternative: wait some time before a new
+    Tap is placed (slower for everybody, and still a guess).
+59. **The session is saved from a published copy** (`SessionSnapshot`, issue #84; to confirm), as Galena
+    (its Settled 81) and Basalt do. The bytes at rest are the same as before. Alternative: a lock around every
+    write of the state tree (the APVTS's own is private).

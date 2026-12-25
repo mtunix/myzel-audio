@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/plugin/SessionSnapshot.h"
 #include "dsp/link/TapEndpoint.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -77,6 +78,7 @@ private:
     void storeSendLevels (const juce::AudioBuffer<float>&, int channels) noexcept;
 
     juce::AudioProcessorValueTreeState apvts;
+    myzel::plugin::SessionSnapshot snapshot { apvts };
     link::TapEndpoint endpoint;
     std::atomic<float> peakHeld[2] {}, lastMeanSquare[2] {};
 

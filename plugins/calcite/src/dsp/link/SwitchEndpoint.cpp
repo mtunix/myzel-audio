@@ -96,12 +96,13 @@ std::vector<TapInfo> listTaps()
 {
     std::vector<TapInfo> taps;
     if (auto* seg = segment())
-        for (const auto& s : seg->slots)
+        for (int k = 0; k < numSlots; ++k)
         {
+            const auto& s = seg->slots[k];
             const auto claim = s.claim.load (std::memory_order_acquire);
             const auto id = s.linkId.load (std::memory_order_acquire);
             if (stateOf (claim) == SlotState::active && id != 0 && ownerIsAlive (ownerOf (claim), s.ownerStart.load (std::memory_order_relaxed)))
-                taps.push_back ({ id, loadName (s), ownerOf (claim) == currentProcessId() });
+                taps.push_back ({ id, loadName (s), ownerOf (claim) == currentProcessId(), k, s.lastWriteNs.load (std::memory_order_relaxed) != 0 });
         }
     return taps;
 }

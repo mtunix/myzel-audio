@@ -139,6 +139,162 @@ TEST_CASE ("Pairing: a reopened session pairs again by link ID, whichever plugin
     }
 }
 
+TEST_CASE ("Pairing: a session saved without a Tap takes the live one, whichever plugin loads first", "[pairing][state][restore]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const auto empty = [] { SwitchProcessor sw; return stateOf (sw); }();
+
+    for (const auto switchFirst : { true, false })
+    {
+        INFO ((switchFirst ? "Switch" : "Tap") << " first");
+        std::unique_ptr<TapProcessor> tap;
+        if (! switchFirst)
+            tap = std::make_unique<TapProcessor>();
+        SwitchProcessor sw;
+        restore (sw, empty);
+        if (switchFirst)
+            tap = std::make_unique<TapProcessor>();
+        sw.refreshLink();
+        CHECK (sw.getReferenceId (0) == tap->getLinkId());
+    }
+
+    // Also a Switch that has run for a while, its Tap placed already (a preset loaded over it).
+    TapProcessor tap;
+    SwitchProcessor sw;
+    REQUIRE (sw.getReferenceId (0) == tap.getLinkId());
+    restore (sw, empty);
+    CHECK (sw.getReferenceId (0) == tap.getLinkId());
+    CHECK (sw.getReferenceId (1).isEmpty());
+}
+
+TEST_CASE ("Pairing: a slot emptied by hand stays empty after a reload, whichever plugin loads first", "[pairing][state][restore]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    juce::MemoryBlock keptState, removedState, switchState;
+    juce::String kept, removed;
+    {
+        TapProcessor a, b;
+        SwitchProcessor sw;
+        REQUIRE (sw.getReferenceId (1) == b.getLinkId());
+        sw.setReferenceId (1, {});
+        sw.refreshLink();
+        kept = a.getLinkId();
+        removed = b.getLinkId();
+        keptState = stateOf (a);
+        removedState = stateOf (b);
+        switchState = stateOf (sw);
+    }
+
+    for (const auto switchFirst : { true, false })
+    {
+        INFO ((switchFirst ? "Switch" : "Tap") << " first");
+        std::unique_ptr<SwitchProcessor> sw;
+        const auto open = [&]
+        {
+            sw = std::make_unique<SwitchProcessor>();
+            restore (*sw, switchState);
+        };
+        if (switchFirst)
+            open();
+        TapProcessor a, b;
+        restore (a, keptState);
+        restore (b, removedState);
+        if (! switchFirst)
+            open();
+
+        sw->refreshLink();
+        CHECK (sw->getReferenceId (0) == kept);
+        CHECK (sw->getReferenceId (1).isEmpty());
+        CHECK ((stateOf (*sw) == switchState));
+
+        // A Tap it has not met still fills the slot, and the menu still brings the removed one back.
+        TapProcessor fresh;
+        sw->refreshLink();
+        CHECK (sw->getReferenceId (1) == fresh.getLinkId());
+        sw->setReferenceId (1, removed);
+        sw->refreshLink();
+        CHECK (sw->getReferenceId (1) == removed);
+        CHECK (sw->getReferenceId (2).isEmpty());
+    }
+}
+
+TEST_CASE ("Pairing: Switch saves 0.2.0's bytes until a Tap is taken out of its slot, and again once it is back", "[pairing][state][restore]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    TapProcessor a, b;
+    SwitchProcessor sw;
+    const auto before = stateOf (sw);
+    auto properties = treeOf (before);
+    CHECK (properties.getNumProperties() == SwitchProcessor::numReferences + 2);   // the slots, Placement, the version
+
+    sw.setReferenceId (1, {});
+    sw.refreshLink();
+    const auto removed = stateOf (sw);
+    CHECK ((removed != before));
+    SwitchProcessor c;
+    restore (c, removed);
+    CHECK ((stateOf (c) == removed));
+    sw.setReferenceId (1, b.getLinkId());
+    sw.refreshLink();
+    CHECK ((stateOf (sw) == before));
+}
+
+TEST_CASE ("Pairing: a Tap listed before its session gave it its own link ID leaves no dead slot", "[pairing][state][restore]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    juce::MemoryBlock tapState, switchState;
+    juce::String id;
+    {
+        TapProcessor tap;
+        SwitchProcessor sw;
+        id = tap.getLinkId();
+        tapState = stateOf (tap);
+        switchState = stateOf (sw);
+    }
+
+    for (int reopened = 0; reopened < 3; ++reopened)
+    {
+        SwitchProcessor sw;
+        restore (sw, switchState);
+        TapProcessor tap;
+        sw.refreshLink();   // Switch's timer, between the Tap's constructor and its restore
+        restore (tap, tapState);
+        tap.prepareToPlay (48000.0, 512);
+        sw.refreshLink();
+        CHECK (sw.getReferenceId (0) == id);
+        for (int k = 1; k < SwitchProcessor::numReferences; ++k)
+            CHECK (sw.getReferenceId (k).isEmpty());
+        CHECK ((stateOf (sw) == switchState));
+        switchState = stateOf (sw);
+    }
+
+    // The Tap of a session this Switch never saw follows its link ID into the one slot.
+    SwitchProcessor sw;
+    TapProcessor tap;
+    sw.refreshLink();
+    restore (tap, tapState);
+    sw.refreshLink();
+    CHECK (sw.getReferenceId (0) == id);
+    CHECK (sw.getReferenceId (1).isEmpty());
+
+    // One that has played is no newcomer: gone, it keeps its slot.
+    auto played = std::make_unique<TapProcessor>();
+    sw.refreshLink();
+    const auto playedId = played->getLinkId();
+    REQUIRE (sw.getReferenceId (1) == playedId);
+    TestPlayHead head;
+    played->setPlayHead (&head);
+    played->prepareToPlay (48000.0, 512);
+    auto block = sourceBlock (2, 0, 512);
+    processAt (*played, head, block, 0);
+    sw.refreshLink();
+    played.reset();
+    TapProcessor next;
+    sw.refreshLink();
+    CHECK (sw.getReferenceId (1) == playedId);
+    CHECK (sw.getReferenceId (2) == next.getLinkId());
+}
+
 TEST_CASE ("Pairing: the Tap's lamp says Waiting until a Switch reads it", "[pairing]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;

@@ -2,9 +2,17 @@
 
 #include "support/Rig.h"
 
+#include "common/testing/Signals.h"
+
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cmath>
+#include <functional>
 #include <map>
+#include <numbers>
+#include <optional>
+#include <vector>
 
 using namespace calcite;
 using namespace calcite::testing;
@@ -184,4 +192,153 @@ TEST_CASE ("Placement: Any track on the master, after its Tap, plays the same re
     }
     CHECK (mismatches == 0);
     CHECK (pair.sw.getStatus() == SwitchProcessor::Status::linked);
+}
+
+namespace
+{
+    /** Blocks as a host with a loop sends them: cut at the loop's end, the rest of the cycle from its start. */
+    struct Part
+    {
+        std::optional<std::int64_t> position;   // none while stopped
+        int length;
+    };
+
+    struct Loop
+    {
+        std::int64_t start, end;
+    };
+
+    std::vector<Part> partsOf (std::int64_t& position, int cycle, const Loop& loop)
+    {
+        std::vector<Part> parts;
+        while (cycle > 0)
+        {
+            const auto n = (int) std::min<std::int64_t> (cycle, loop.end - position);
+            parts.push_back ({ position, n });
+            position += n;
+            cycle -= n;
+            if (position == loop.end)
+                position = loop.start;
+        }
+        return parts;
+    }
+
+    /** Runs cycles of parts through a pair on Any track, Switch before or after its Tap within the cycle, and
+        keeps the reference expected at Switch's output: what the Tap heard `delay` samples earlier. */
+    struct DelayedPair
+    {
+        DelayedPair (int cycleLength, bool switchRunsFirst)
+            : pair (Set::stereo(), Set::stereo(), 48000.0, cycleLength), switchFirst (switchRunsFirst)
+        {
+            pair.sw.setAnyTrack (true);
+            pair.listenUnmatched();
+        }
+
+        void cycle (const std::vector<Part>& parts)
+        {
+            const auto runTap = [&]
+            {
+                for (const auto& part : parts)
+                {
+                    auto in = part.position ? source (*part.position, part.length) : juce::AudioBuffer<float> (2, part.length);
+                    if (! part.position)
+                        in.clear();
+                    processAt (pair.tap, pair.tapHead, in, part.position);
+                }
+            };
+            if (! switchFirst)
+                runTap();
+            for (const auto& part : parts)
+            {
+                for (int i = 0; i < part.length; ++i)
+                    positions.push_back (part.position ? std::optional<std::int64_t> (*part.position + i) : std::nullopt);
+                auto block = noise (2, part.length, (unsigned) positions.size());
+                processAt (pair.sw, pair.switchHead, block, part.position);
+                for (int i = 0; i < part.length; ++i)
+                    out.push_back (block.getSample (0, i));
+            }
+            if (switchFirst)
+                runTap();
+        }
+
+        /** Samples from `from` on that are not what the Tap heard one delay earlier (silence while stopped). */
+        long mismatches (size_t from) const
+        {
+            const auto d = (size_t) pair.sw.anyTrackDelay();
+            long wrong = 0;
+            for (auto i = std::max (from, d); i < out.size(); ++i)
+                wrong += juce::exactlyEqual (out[i], positions[i - d] ? source (*positions[i - d], 1).getSample (0, 0) : 0.0f) ? 0 : 1;
+            return wrong;
+        }
+
+        std::function<juce::AudioBuffer<float> (std::int64_t, int)> source = [] (std::int64_t p, int n) { return sourceBlock (2, p, n); };
+        Pair pair;
+        bool switchFirst;
+        std::vector<std::optional<std::int64_t>> positions;
+        std::vector<float> out;
+    };
+}
+
+TEST_CASE ("Placement: on Any track the reference stays in step with the mix through loops, seeks and a stop", "[placement][handover][loop]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    constexpr size_t settled = 4800;   // past the crossfade from the mix
+
+    for (const auto switchFirst : { true, false })
+        for (const auto cycle : { 64, 256, 480, 777, 960 })
+        {
+            INFO ((switchFirst ? "Switch" : "Tap") << " first, " << cycle << " samples a cycle");
+
+            // Playback starts at the loop's start; 48 000 samples are a whole number of 480s, not of the others.
+            for (const auto length : { 48000, 1500, 700 })
+            {
+                INFO ("a loop of " << length << " samples");
+                DelayedPair host (cycle, switchFirst);
+                const Loop loop { 96000, 96000 + length };
+                for (std::int64_t pos = loop.start; host.out.size() < 150000;)
+                    host.cycle (partsOf (pos, cycle, loop));
+                CHECK (host.mismatches (settled) == 0);
+            }
+
+            // Seeks forward and back, mid-song: the last 20 ms before the jump, as the mix's delay line plays them.
+            DelayedPair host (cycle, switchFirst);
+            for (const auto start : { 1'000'000, 5'000'000, 1'002'000, 400 })
+            {
+                std::int64_t pos = start;
+                for (int k = 0; k < 20000 / cycle; ++k)
+                    host.cycle (partsOf (pos, cycle, { 0, 1'000'000'000 }));
+            }
+            // A stop: what was still in the delay plays out, then what the Tap's track sends (nothing here).
+            for (int k = 0; k < 9600 / cycle; ++k)
+                host.cycle ({ { std::nullopt, cycle } });
+            CHECK (host.mismatches (settled) == 0);
+            CHECK (host.pair.sw.getStatus() == SwitchProcessor::Status::linked);
+        }
+}
+
+TEST_CASE ("Clicks: on Any track a seamlessly looping sine stays under -60 dB, whether blocks divide the loop or not", "[placement][clicks][gates][loop]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+
+    for (const auto switchFirst : { true, false })
+        for (const auto cycle : { 256, 480, 512, 777 })
+        {
+            // 100 Hz is 480 samples a period: 100 of them fill the loop.
+            DelayedPair host (cycle, switchFirst);
+            host.source = [] (std::int64_t position, int samples)
+            {
+                juce::AudioBuffer<float> b (2, samples);
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int i = 0; i < samples; ++i)
+                        b.setSample (ch, i, 0.4f * (float) std::sin (2.0 * std::numbers::pi * 100.0 * (double) ((position + i) % 480) / 48000.0));
+                return b;
+            };
+            const Loop loop { 96000, 144000 };
+            for (std::int64_t pos = loop.start; host.out.size() < 160000;)
+                host.cycle (partsOf (pos, cycle, loop));
+
+            const auto crest = myzel::testing::gates::clickCrestDb (host.out, 24000, 150000);
+            INFO ((switchFirst ? "Switch" : "Tap") << " first, " << cycle << " samples a cycle: " << crest << " dB");
+            CHECK (crest < -60.0);
+        }
 }

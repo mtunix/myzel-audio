@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
+#include <vector>
 
 namespace calcite
 {
@@ -24,6 +26,22 @@ namespace
                     state.appendChild (juce::ValueTree ("PARAM", { { "id", ranged->getParameterID() },
                                                                    { "value", ranged->convertFrom0to1 (ranged->getDefaultValue()) } }),
                                        nullptr);
+    }
+
+    /** Keeps the valid link IDs, each once, that no slot holds. */
+    void repairUnplacedTaps (juce::ValueTree& state)
+    {
+        const auto saved = state.getProperty (params::unplacedTaps).toString();
+        juce::StringArray kept;
+        for (const auto& id : juce::StringArray::fromTokens (saved, " ", ""))
+            if (link::isValidId (id) && std::none_of (std::begin (params::referenceIds), std::end (params::referenceIds),
+                                                      [&] (const auto& slot) { return state.getProperty (slot).toString() == id; }))
+                kept.addIfNotAlreadyThere (id);
+
+        if (kept.isEmpty())
+            state.removeProperty (params::unplacedTaps, nullptr);
+        else if (const auto repaired = kept.joinIntoString (" "); repaired != saved)
+            state.setProperty (params::unplacedTaps, repaired, nullptr);
     }
 
     bool isMonoOrStereo (const juce::AudioChannelSet& set)
@@ -84,24 +102,78 @@ void SwitchProcessor::applyPlacement()
         setLatencySamples (delay);
 }
 
+juce::StringArray SwitchProcessor::getUnplacedTaps() const
+{
+    return juce::StringArray::fromTokens (apvts.state.getProperty (params::unplacedTaps).toString(), " ", "");
+}
+
+void SwitchProcessor::setUnplaced (const juce::String& linkId, bool unplaced)
+{
+    auto ids = getUnplacedTaps();
+    if (ids.contains (linkId) == unplaced)
+        return;
+
+    if (unplaced)
+        ids.add (linkId);
+    else
+        ids.removeString (linkId);
+
+    // Absent while empty, so a session without one keeps the bytes it always had.
+    if (ids.isEmpty())
+        apvts.state.removeProperty (params::unplacedTaps, nullptr);
+    else
+        apvts.state.setProperty (params::unplacedTaps, ids.joinIntoString (" "), nullptr);
+}
+
+void SwitchProcessor::forgetTemporaryIds (const std::vector<link::TapInfo>& taps)
+{
+    // A Tap has a random link ID from its constructor until its session is restored. Where the timer ran in
+    // between, that ID took a slot it would hold for good: it goes once the same Tap has another ID.
+    std::erase_if (newcomers, [&] (const Newcomer& n)
+    {
+        const auto live = std::find_if (taps.begin(), taps.end(), [&] (const auto& t) { return t.linkId == n.linkId; });
+        if (live != taps.end())
+            return live->hasPlayed;
+
+        if (std::any_of (taps.begin(), taps.end(), [&] (const auto& t) { return t.slot == n.slot; }))
+        {
+            const juce::String id (link::formatLinkId (n.linkId));
+            for (int k = 0; k < numReferences; ++k)
+                if (getReferenceId (k) == id)
+                    apvts.state.setProperty (params::referenceIds[k], juce::String(), nullptr);
+            setUnplaced (id, false);
+        }
+        return true;
+    });
+}
+
 void SwitchProcessor::refreshLink()
 {
     const auto taps = link::listTaps();
+    forgetTemporaryIds (taps);
     std::array<std::uint64_t, numReferences> held {};
     for (int k = 0; k < numReferences; ++k)
         held[(size_t) k] = link::parseLinkId (getReferenceId (k).toStdString()).value_or (0);
 
     // A slot keeps a Tap that is gone (a session reloading, its Taps not built yet): only an empty one fills,
-    // and only with a Tap seen for the first time, so a slot emptied by hand stays empty.
+    // and only with a Tap met for the first time, so a slot emptied by hand stays empty, in this session and saved.
+    const auto unplaced = getUnplacedTaps();
     for (const auto& tap : taps)
     {
-        if (! seenTaps.insert (tap.linkId).second || std::find (held.begin(), held.end(), tap.linkId) != held.end())
+        const juce::String id (link::formatLinkId (tap.linkId));
+        if (unplaced.contains (id) || std::find (held.begin(), held.end(), tap.linkId) != held.end())
             continue;
+        if (std::none_of (newcomers.begin(), newcomers.end(), [&] (const auto& n) { return n.linkId == tap.linkId; }))
+            newcomers.push_back ({ tap.linkId, tap.slot });
+
         const auto empty = std::find (held.begin(), held.end(), std::uint64_t { 0 });
         if (empty == held.end())
-            break;
+        {
+            setUnplaced (id, true);
+            continue;
+        }
         *empty = tap.linkId;
-        setReferenceId ((int) (empty - held.begin()), link::formatLinkId (tap.linkId));
+        setReferenceId ((int) (empty - held.begin()), id);
     }
 
     for (int k = 0; k < numReferences; ++k)
@@ -194,16 +266,23 @@ juce::String SwitchProcessor::getReferenceId (int reference) const
 void SwitchProcessor::setReferenceId (int reference, const juce::String& linkId)
 {
     const auto id = link::isValidId (linkId) ? linkId : juce::String();
+
+    // Noted before it leaves its slot: a save in between has it in both places, which loads as before the change.
+    if (const auto previous = getReferenceId (reference); previous.isNotEmpty() && previous != id)
+        setUnplaced (previous, true);
+
     if (id.isNotEmpty())
         for (int k = 0; k < numReferences; ++k)
             if (k != reference && getReferenceId (k) == id)
                 apvts.state.setProperty (params::referenceIds[k], juce::String(), nullptr);
     apvts.state.setProperty (params::referenceIds[reference], id, nullptr);
+    setUnplaced (id, false);
 }
 
+// A host may save on any thread: from the published copy, never the live tree (dsp/NOTES.md, Saving on any thread).
 void SwitchProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    myzel::plugin::sessionState::write (apvts, stateVersion, destData);
+    myzel::plugin::sessionState::write (snapshot, stateVersion, destData);
 }
 
 void SwitchProcessor::setStateInformation (const void* data, int sizeInBytes)
@@ -236,6 +315,7 @@ void SwitchProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (! link::isValidId (state.getProperty (id).toString()))
             state.setProperty (id, juce::String(), nullptr);
     state.setProperty (params::anyTrack, state.getProperty (params::anyTrack).toString() == "1", nullptr);
+    repairUnplacedTaps (state);
 
     myzel::plugin::sessionState::restore (apvts, state);
     applyPlacement();

@@ -159,3 +159,23 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
   checks; scenes `17-switch-manual-*` and `18-switch-manual-panel-dark`. Not yet: a host run of F1. Review fixes,
   the same day: the panels are never covered (their card compact beside them); the help lingers 0.8 s so the link
   is reachable by hand, except in Placement's slot away from the link; the card closes when its slot goes.
+- **Five bugs fixed (#84, #86, #87, #88, #89), 2026-12-25: *Settled* 54–59, to confirm; not tried in a host.**
+  Each has a test that failed on the code before it.
+  - **#86, a new Tap at the old one's match:** `readSlot` drops the match with the meter; `matchDb` is NaN until
+    measured, which the editor shows as a dash. A slot changed from a quiet to a loud Tap had played 5.8 dB over
+    the loud one's own level. Changing a heard slot's Tap with Match on, 12 dB apart, reads −95.2 and −97.1 dB on
+    the click gate, the first match reading after it −85.6 and −102.4 dB.
+  - **#87, one bad sample froze the reading:** the meter takes NaN and infinity as silence. One bad sample, or
+    400 of them, stay within 0.1 LU of a clean run (before: 10 LU off for good). 360 readings of clean noise at
+    three rates, mono and stereo, are the same to the last bit as before.
+  - **#88, the reference dropped out at a loop's wrap on Any track:** Switch reads the positions its mix's delay
+    line holds. Bit for bit in step through loops of 48 000, 1 500 and 700 samples, four seeks and a stop, for
+    cycles of 64 to 960 samples, Switch before or after its Tap. A looping 100 Hz sine: −109.8 dB on the click
+    gate, −34.5 dB before. A hash of 8 000 blocks on Master bus, live and offline, and offline on Any track,
+    is the same as before.
+  - **#89, slots after a restore:** the Taps met that hold no slot are state, not memory (`unplacedTaps`). A
+    0.2.0 session loads and saves back byte for byte. A Tap listed under a temporary link ID leaves no dead slot.
+  - **#84, a save on another thread:** both plugins save from `SessionSnapshot`. The test, one thread saving and
+    one editing for 1.5 s, crashed on the old code in 10 of 10 runs for Switch and in all 10 for Tap; it passes since.
+  - **Found on the way, not fixed:** a loop slightly longer than the ring (2¹⁸ samples, 5.5 s at 48 kHz) drops
+    samples at each wrap (`src/dsp/NOTES.md`, *Loops as long as the ring*).

@@ -218,6 +218,141 @@ TEST_CASE ("Slots: every slot's match is ready when it is chosen", "[slots][matc
     CHECK_THAT (r.references[1].matchDb.load(), WithinAbs (ready, 0.05));
 }
 
+TEST_CASE ("Slots: a new Tap in a heard slot plays without a match until it is measured, and the figure is a dash till then", "[slots][match][newtap]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+
+    struct Case { const char* name; float before, after; };
+    for (const auto& c : { Case { "quiet to loud", 0.1f, 0.8f }, Case { "loud to quiet", 0.8f, 0.1f } })
+    {
+        INFO (c.name);
+        Rig rig;
+        setParam (rig.sw.getState(), params::match, 1.0f);
+        const float gains[slots] { c.before, c.after, 0.2f };
+        const auto source = [&] (int k, std::int64_t pos) { return scaledNoise ((unsigned) (pos * 3 + k), gains[k]); };
+        const auto& figure = rig.sw.getReadouts().references[0].matchDb;
+
+        std::int64_t pos = 0;
+        std::vector<float> levels;
+        const auto play = [&] (double seconds)
+        {
+            for (const auto end = pos + (std::int64_t) (seconds * rate); pos < end; pos += block)
+            {
+                auto mix = scaledNoise ((unsigned) pos + 99u, 0.2f);
+                rig.run (pos, mix, source);
+                levels.push_back (juce::Decibels::gainToDecibels (mix.getRMSLevel (0, 0, block)));
+            }
+        };
+
+        CHECK (std::isnan (figure.load()));
+        rig.listen (1);
+        play (8.0);
+        CHECK_THAT (figure.load(), WithinAbs (std::clamp (20.0f * std::log10 (0.2f / c.before), -24.0f, 6.0f), 0.2));
+
+        rig.sw.setReferenceId (0, rig.taps[1].getLinkId());
+        rig.sw.refreshLink();
+        play (0.05);
+        CHECK (std::isnan (figure.load()));
+
+        // Past the source fade and before the first reading (400 ms): the new Tap at its own level.
+        levels.clear();
+        play (0.2);
+        CHECK (std::isnan (figure.load()));
+        const auto own = juce::Decibels::gainToDecibels (c.after / std::sqrt (3.0f));
+        for (const auto level : levels)
+            REQUIRE_THAT (level, WithinAbs (own, 1.5));
+
+        // Then the match glides in from 0 dB, never past its target.
+        levels.clear();
+        const auto target = std::clamp (20.0f * std::log10 (0.2f / c.after), -24.0f, 6.0f);
+        play (4.0);
+        CHECK_THAT (figure.load(), WithinAbs (target, 0.2));
+        for (const auto level : levels)
+            REQUIRE ((level > own + std::min (0.0f, target) - 1.5f && level < own + std::max (0.0f, target) + 1.5f));
+
+        // A pause of the same Tap keeps its match (the first second lets the blocks across the edge in).
+        const auto pause = [&] (double seconds)
+        {
+            for (const auto end = pos + (std::int64_t) (seconds * rate); pos < end; pos += block)
+            {
+                juce::AudioBuffer<float> mix (2, block);
+                mix.clear();
+                rig.run (pos, mix, [] (int, std::int64_t) { juce::AudioBuffer<float> b (2, block); b.clear(); return b; });
+            }
+        };
+        pause (1.0);
+        CHECK_THAT (figure.load(), WithinAbs (target, 0.5));
+        pause (3.0);
+        CHECK_THAT (figure.load(), WithinAbs (target, 0.5));
+
+        // Emptied, the slot has none.
+        rig.sw.setReferenceId (0, {});
+        rig.sw.refreshLink();
+        play (0.1);
+        CHECK (std::isnan (figure.load()));
+    }
+}
+
+TEST_CASE ("Slots: a new Tap or an emptied slot that is not heard drops the old match at once", "[slots][match][newtap]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    Rig rig;
+    auto play = [&, pos = std::int64_t { 0 }] (double seconds) mutable
+    {
+        for (const auto end = pos + (std::int64_t) (seconds * rate); pos < end; pos += block)
+        {
+            auto mix = scaledNoise ((unsigned) pos + 99u, 0.2f);
+            rig.run (pos, mix, [&] (int k, std::int64_t p) { return scaledNoise ((unsigned) (p * 3 + k), k == 0 ? 0.1f : 0.8f); });
+        }
+    };
+    const auto& readouts = rig.sw.getReadouts();
+    play (3.0);
+    REQUIRE (std::isfinite (readouts.references[0].matchDb.load()));
+
+    rig.sw.setReferenceId (0, rig.taps[1].getLinkId());   // … which empties slot 1
+    rig.sw.refreshLink();
+    play (0.05);
+    CHECK (std::isnan (readouts.references[0].matchDb.load()));
+    CHECK (std::isnan (readouts.references[1].matchDb.load()));
+    CHECK (std::isfinite (readouts.references[2].matchDb.load()));
+
+    play (3.0);
+    CHECK_THAT (readouts.references[0].matchDb.load(), WithinAbs (20.0 * std::log10 (0.2 / 0.8), 0.2));
+    CHECK (std::isnan (readouts.references[1].matchDb.load()));
+}
+
+TEST_CASE ("Clicks: a heard slot's Tap changed with Match on, 12 dB apart, without a step above -60 dB", "[slots][clicks][gates][newtap]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    Rig rig;
+    setParam (rig.sw.getState(), params::match, 1.0f);
+    rig.listen (1);
+
+    std::vector<float> out;
+    for (std::int64_t pos = 0; pos < (std::int64_t) (12.0 * rate); pos += block)
+    {
+        // At 4 s to the loud Tap, at 8 s back to the quiet one.
+        if (pos / block == (std::int64_t) (4.0 * rate) / block || pos / block == (std::int64_t) (8.0 * rate) / block)
+        {
+            rig.sw.setReferenceId (0, rig.taps[pos < (std::int64_t) (6.0 * rate) ? 1 : 0].getLinkId());
+            rig.sw.refreshLink();
+        }
+        auto mix = sine (60.0, 0.3f, pos);
+        rig.run (pos, mix, [] (int k, std::int64_t p) { return sine (k == 0 ? 85.0 : 110.0, k == 0 ? 0.15f : 0.6f, p); });
+        for (int i = 0; i < block; ++i)
+            out.push_back (mix.getSample (0, i));
+    }
+
+    for (const auto at : { 4.0, 8.0 })
+    {
+        const auto swap = clickCrestDb (out, (int) ((at - 0.05) * rate), (int) ((at + 0.3) * rate));
+        const auto reading = clickCrestDb (out, (int) ((at + 0.3) * rate), (int) ((at + 2.0) * rate));
+        INFO ("at " << at << " s: the swap " << swap << " dB, the first reading " << reading << " dB");
+        CHECK (swap < -60.0);
+        CHECK (reading < -60.0);
+    }
+}
+
 TEST_CASE ("Slots: each Trim acts on its own slot", "[slots][trim]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;

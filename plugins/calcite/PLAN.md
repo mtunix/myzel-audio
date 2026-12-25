@@ -85,7 +85,7 @@ reason to build it.
 |---|---|
 | **Listen** (the panels) | **Mix** (default) or **Reference**, the slot `reference` names. A host parameter, so a controller button or a key mapped in the host toggles Mix and that slot. Not stored in the state: a session always opens on Mix |
 | **Reference** | **Ref 1** (default) … **Ref 16**: the slot Listen plays. A click on a slot's panel sets it and Listen. Stored (*Settled* 43) |
-| **Slots** | Each holds one Tap: a Tap Switch has not seen before fills the first empty slot; a slot's menu (its panel's caret) chooses another Tap or none. Three are always shown; a Tap in a later slot shows it and widens the window (*Settled* 42, 45, 50) |
+| **Slots** | Each holds one Tap: a Tap Switch has not met before fills the first empty slot (*Settled* 57); a slot's menu (its panel's caret) chooses another Tap or none. Three are always shown; a Tap in a later slot shows it and widens the window (*Settled* 42, 45, 50) |
 | **Match** | Off (default) or on: loudness match of every slot to the mix (*Loudness match*; *Settled* 41) |
 | **Trim 1 … 16** | −12 … +12 dB, default 0, on that slot's reference after the match (*Settled* 44) |
 | **Bypass** | The host's; Switch then passes the mix |
@@ -107,7 +107,8 @@ reason to build it.
 
 Frozen at 1.0: Switch `listen` (bool), `reference` (choice, Ref 1 … 16), `match` (bool), `trim1` …
 `trim16` (dB), `bypass`; Tap: none (the name and link ID are state). Each slot's Tap is state
-(`referenceId1` … `referenceId16`), not a parameter, and so is Placement (`anyTrack`, Agreed 21).
+(`referenceId1` … `referenceId16`), not a parameter, and so are Placement (`anyTrack`, Agreed 21) and the
+Taps that hold no slot any more (`unplacedTaps`, *Settled* 57).
 Renamed before 1.0 (*Settled* 44): 0.3.0's `trim` and `referenceId` load as Ref 1's.
 
 ## The handover
@@ -208,7 +209,7 @@ dedicated-process bridging. They join the M1 DAW runs.
   whole song would never adapt when you move to another section.
 - **The gain** goes on the reference only, each slot its own: match = mix LUFS − reference LUFS, limited to −24 …
   +6 dB, smoothed over 2 s so it never pumps. Silence on either side (stopped transport, a gap)
-  holds the last gain.
+  holds the last gain; a new Tap in a slot starts without one (*Settled* 54).
 - **Read-outs:** both loudness figures and the gain applied ("Ref −4.3 dB").
 - K-weighting at every session rate (the filter coefficients per rate, not Umber's 48 kHz
   constants); verified against EBU Tech 3341's test signals.
@@ -234,7 +235,8 @@ came 0.12 ms too early and nothing played.
 - **Any track** (Placement, a drop-down at the right end of Switch's status line, Agreed 22): Switch reports a latency of **20 ms, or the host's largest block if
   that is longer**, delays the mix by it and reads the reference that far back. The host's delay
   compensation keeps the project aligned; Tap then only has to run within that time of Switch, beside
-  it or after it. The reference stays sample-aligned with the delayed mix.
+  it or after it. The reference stays sample-aligned with the delayed mix, also across a loop's wrap, a
+  seek and a stop: both first play the last 20 ms from before it (*Settled* 56).
 - A change dips the output for 10 ms, swaps the delay in silence and comes back (the click gate).
 - Saved in the session, per Switch: the latency belongs to where that Switch sits.
 
@@ -275,7 +277,7 @@ filled slot, the mix's meter, a crossfade, ≤ 0.2 % with three slots filled; ea
 | **Reference fidelity** | Listen = Reference, Match off, Trim 0, test host with Tap and Switch in one cycle: Switch's output bit-identical to Tap's input, in every slot |
 | **Tap silence** | Tap's output exactly 0, every block, every state |
 | **Handover** | Mismatched block sizes per side (1 … 4096, random), Tap rendering ahead by up to 1 s, seeks and loops, Tap skipped for some cycles, Switch skipped for some cycles: the reference stays sample-aligned with the playhead position, missing samples give silence, nothing stale is played; stopped, stream order with the same bounds |
-| **Clicks** | Listen toggles, a slot's Tap changed, a switch between any two slots and one mid-fade, Match on/off, Trim, Bypass, Placement: no step above −60 dB relative to the programme (Basalt's click method) |
+| **Clicks** | Listen toggles, a slot's Tap changed, a switch between any two slots and one mid-fade, Match on/off, Trim, Bypass, Placement, a loop's wrap on Any track: no step above −60 dB relative to the programme (Basalt's click method) |
 | **Placement** | Switch run before its Tap: Master bus plays nothing and says Tap late; Any track plays the reference bit for bit, its delay back, and the mix delayed by exactly that; latency 0 or the delay, kept in the session |
 | **Loudness** | EBU Tech 3341 cases within ±0.1 LU at 44.1, 48, 96 kHz; matched levels within ±0.5 LU after 30 s on the committed excerpts |
 | **Render safety** | Non-realtime: Switch outputs the mix with Listen = Reference |
@@ -316,6 +318,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **Match off by default (#64), 2026-12-14**
 - **Reference slots (#63), 2026-12-15**
 - **F1 grows Switch's help into its manual section, Tap's ⚙ › Manual ↗ (#74), 2026-12-16: built, awaiting the maintainer's look at the cards.**
+- **Five bugs fixed (#84, #86, #87, #88, #89), 2026-12-25: *Settled* 54–59, to confirm; not tried in a host.**
 
 ## Plugin metadata
 

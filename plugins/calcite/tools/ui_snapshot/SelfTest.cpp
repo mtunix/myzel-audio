@@ -441,6 +441,10 @@ void checkReference()
     check (sw.getReferenceId (0) == second.getLinkId(), "choosing the second for Ref 1 stores its link ID");
     check (menuItemTicked (editor.referenceMenu (0), 2) == 1, "and ticks it");
     check (sw.getReferenceId (1).isEmpty(), "it leaves Ref 2, which stays empty");
+    bench.play (0.05);
+    frames (editor, 1);
+    const juce::String dash (juce::CharPointer_UTF8 ("\xe2\x80\x94"));
+    check (editor.matchText (0) == dash && editor.matchText (1) == dash, "a new Tap and an emptied slot show a dash for the match, not the old Tap's");
 
     second.setTapName ("Album master");
     editor.refreshTaps();

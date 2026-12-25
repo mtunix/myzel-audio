@@ -204,6 +204,31 @@ TEST_CASE ("Switch: a session from before the slots gives its Tap and its Trim t
     CHECK_FALSE (treeOf (stateOf (restored)).hasProperty (params::legacyReferenceId));
 }
 
+TEST_CASE ("Switch: a session 0.2.0 saved loads as it was and saves the same text", "[switch][state][restore]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const juce::String text (R"(<CalciteSwitchState referenceId1="0123456789abcdef" referenceId2="" referenceId3="fedcba9876543210" referenceId4="" referenceId5="" referenceId6="" referenceId7="" referenceId8="" referenceId9="" referenceId10="" referenceId11="" referenceId12="" referenceId13="" referenceId14="" referenceId15="" referenceId16="" anyTrack="1" stateVersion="1"><PARAM id="bypass" value="0.0"/><PARAM id="listen" value="0.0"/><PARAM id="match" value="1.0"/><PARAM id="reference" value="2.0"/><PARAM id="trim1" value="-3.399999618530273"/><PARAM id="trim10" value="0.0"/><PARAM id="trim11" value="0.0"/><PARAM id="trim12" value="0.0"/><PARAM id="trim13" value="0.0"/><PARAM id="trim14" value="0.0"/><PARAM id="trim15" value="0.0"/><PARAM id="trim16" value="0.0"/><PARAM id="trim2" value="0.0"/><PARAM id="trim3" value="0.0"/><PARAM id="trim4" value="0.0"/><PARAM id="trim5" value="0.0"/><PARAM id="trim6" value="0.0"/><PARAM id="trim7" value="0.0"/><PARAM id="trim8" value="0.0"/><PARAM id="trim9" value="0.0"/></CalciteSwitchState>)");
+    juce::MemoryBlock saved;
+    juce::AudioProcessor::copyXmlToBinary (*juce::parseXML (text), saved);
+
+    SwitchProcessor p;
+    restore (p, saved);
+    CHECK (p.getReferenceId (0) == "0123456789abcdef");
+    CHECK (p.getReferenceId (1).isEmpty());
+    CHECK (p.getReferenceId (2) == "fedcba9876543210");
+    CHECK (p.isAnyTrack());
+    CHECK (p.getSelectedReference() == 2);
+    CHECK (juce::exactlyEqual (plainValue (p.getState(), params::match), 1.0f));
+    CHECK_THAT (plainValue (p.getState(), params::trims[0]), WithinAbs (-3.4, 1.0e-5));
+    CHECK ((stateOf (p) == saved));
+
+    // The Taps this Switch took out of its slots: only valid IDs no slot holds, each once.
+    auto tree = treeOf (saved);
+    tree.setProperty (params::unplacedTaps, "00000000000000aa junk 0123456789abcdef 00000000000000aa 00000000000000bb", nullptr);
+    restore (p, save (tree));
+    CHECK (treeOf (stateOf (p)).getProperty (params::unplacedTaps).toString() == "00000000000000aa 00000000000000bb");
+}
+
 TEST_CASE ("Switch: a session always opens on Mix", "[switch][state]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;

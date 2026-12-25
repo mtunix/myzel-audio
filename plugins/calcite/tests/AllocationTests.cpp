@@ -118,7 +118,7 @@ TEST_CASE ("Allocation: a linked Tap and Switch allocate nothing while playing, 
         counter.stop();
         counted += counter.count();
 
-        pos += n;
+        pos = block % 7 == 6 ? pos - 100 * (block % 60) : pos + n;   // jumps, which Any track reads around in several runs
         tapBlock = noise (2, 4096, (unsigned) block);
         otherBlock = noise (2, 4096, (unsigned) block + 1000u);
         mixBlock = noise (2, 4096, (unsigned) block + 2000u);

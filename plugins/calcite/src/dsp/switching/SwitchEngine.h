@@ -32,7 +32,7 @@ struct Settings
 struct ReferenceReadouts
 {
     std::atomic<float> lufs { std::numeric_limits<float>::quiet_NaN() };
-    std::atomic<float> matchDb { 0.0f };        // the match as tracked, applied or not (Match off still shows it)
+    std::atomic<float> matchDb { std::numeric_limits<float>::quiet_NaN() }; // the match as tracked, applied or not; NaN until measured
     std::atomic<bool> linked { false };
     std::atomic<bool> rateMismatch { false };
     std::atomic<std::int64_t> lastFoundNs { 0 };  // steady clock of the last block that found reference samples
@@ -97,8 +97,9 @@ private:
     };
 
     void processChunk (float* const* channels, int numChannels, int numSamples, const Settings& settings) noexcept;
-    void readSlot (Slot&, ReferenceReadouts&, int numChannels, int n, std::optional<std::int64_t> position, bool inaudible) noexcept;
+    void readSlot (Slot&, ReferenceReadouts&, int numChannels, int n, bool inaudible) noexcept;
     void updateMatch (Slot&, std::optional<double> mix, int numSamples, bool snap) noexcept;
+    void delayPositions (std::optional<std::int64_t> position, int numSamples) noexcept;
     void delayMix (float* const* channels, int numChannels, int numSamples) noexcept;
     void applyDelayFade (float* const* channels, int numChannels, int numSamples, float target) noexcept;
 
@@ -116,9 +117,20 @@ private:
     int behindThreshold = 0;          // … before the status says Tap late (dsp/NOTES.md, Tap late)
 
     std::vector<float> delayLine[2];  // the mix's last samples, always written, so a new delay has its history
-    int delayWrite = 0;
+    std::vector<std::int64_t> positionLine;   // each of those samples' play position, `stopped` without one
+    int delayWrite = 0;                       // both lines'
     int delay = -1;                   // in use; -1 before the first block, which takes its delay at once
     float delayGain = 1.0f;           // dips to 0 and back when the delay changes, linear; the gain follows it on a raised cosine
+
+    /** Samples of this block whose reference is read in one go: from a position on, or in stream order. */
+    struct ReadRun
+    {
+        std::optional<std::int64_t> position;
+        int length = 0;
+    };
+    static constexpr auto stopped = std::numeric_limits<std::int64_t>::min();
+    std::vector<ReadRun> runs;
+    int numRuns = 0;
 
     Readouts published;
 };

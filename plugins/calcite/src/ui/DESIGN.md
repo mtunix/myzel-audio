@@ -124,7 +124,8 @@ Margins 12 px either side. A taller window gives its space to the meter's bars a
 - **Match:** the title and the kit's `Switch` under Mix; under each slot its figure, the difference the
   match applies (mix − reference, −24 … +6 dB, smoothed, dsp/NOTES.md). Match on: the figures in `text`;
   off: still shown, in `secondary` (Agreed 19: the difference is always visible). No figure, an em dash,
-  until both sides have been measured once.
+  until the mix and this Tap have been measured once: also for a new Tap in the slot and for an empty slot
+  (`matchDb` is NaN; *Settled* 54).
 - **Trim:** one per slot, the kit's `ValueField` without a label of its own (TRIM is under Mix); 0.1 dB a
   step.
 - **Status line** (`LinkStatusLine`): the help of the control under the pointer or in focus, or a message

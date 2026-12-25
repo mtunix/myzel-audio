@@ -1,12 +1,13 @@
 #pragma once
 
+#include "common/plugin/SessionSnapshot.h"
 #include "dsp/link/SwitchEndpoint.h"
 #include "dsp/switching/SwitchEngine.h"
 #include "switch/Parameters.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include <set>
+#include <vector>
 
 namespace calcite
 {
@@ -73,7 +74,7 @@ public:
     /** The live Taps, as the slots' menus list them. Message thread. */
     std::vector<link::TapInfo> getTaps() const { return link::listTaps(); }
 
-    /** A Tap this Switch has not seen before fills the first empty slot (in the segment's order); after
+    /** A Tap this Switch has not met before fills the first empty slot (in the segment's order); after
         that only a choice moves it. Hands each slot's Tap, if live, to the audio thread. A timer runs it
         four times a second; tests call it directly. */
     void refreshLink();
@@ -105,15 +106,26 @@ private:
     void timerCallback() override { refreshLink(); }
     switching::Settings readSettings() noexcept;
     void applyPlacement();
+    void forgetTemporaryIds (const std::vector<link::TapInfo>& taps);
+    juce::StringArray getUnplacedTaps() const;
+    void setUnplaced (const juce::String& linkId, bool unplaced);
 
     juce::AudioProcessorValueTreeState apvts;
+    myzel::plugin::SessionSnapshot snapshot { apvts };
     ParameterRefs params;
     switching::SwitchEngine engine;
 
     double sampleRate = 48000.0;
     int anyTrackSamples = anyTrackDelayFor (48000.0, 512);
     std::atomic<int> delaySamples { 0 };
-    std::set<std::uint64_t> seenTaps;   // message thread
+
+    /** Taps met that have not played yet: the link ID of one still loading may be a temporary one. Message thread. */
+    struct Newcomer
+    {
+        std::uint64_t linkId = 0;
+        int slot = 0;
+    };
+    std::vector<Newcomer> newcomers;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SwitchProcessor)
 };

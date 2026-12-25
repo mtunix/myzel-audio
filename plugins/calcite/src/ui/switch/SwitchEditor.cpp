@@ -258,10 +258,9 @@ void SwitchEditor::animateFrame (double timeSeconds)
         const auto note = name.isNotEmpty() ? name : (chosen ? juce::String ("Tap gone") : juce::String ("No Tap"));
         referencePanels[(size_t) k]->show ({ heard == k + 1, lufsText (refLufs), note, true, status == SwitchProcessor::Status::linked });
 
-        // No figure until both sides were measured once; after that the last one holds.
+        // No figure until this Tap and the mix were measured once; after that the last one holds.
         const auto matchDb = ref.matchDb.load (std::memory_order_relaxed);
-        const auto measured = (std::isfinite (mixLufs) && std::isfinite (refLufs)) || std::abs (matchDb) > 1.0e-6f;
-        const auto text = measured ? dbText (matchDb) : emDash();
+        const auto text = std::isfinite (matchDb) ? dbText (matchDb) : emDash();
         if (text != shownMatch[(size_t) k])
         {
             shownMatch[(size_t) k] = text;

@@ -142,9 +142,10 @@ juce::String TapProcessor::getLinkId() const
     return apvts.state.getProperty (tapState::linkId).toString();
 }
 
+// A host may save on any thread: from the published copy, never the live tree (dsp/NOTES.md, Saving on any thread).
 void TapProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    myzel::plugin::sessionState::write (apvts, stateVersion, destData);
+    myzel::plugin::sessionState::write (snapshot, stateVersion, destData);
 }
 
 void TapProcessor::setStateInformation (const void* data, int sizeInBytes)

@@ -76,7 +76,9 @@ bool LoudnessMeter::process (const float* const* channels, int numChannels, int 
         for (int ch = 0; ch < numChannels; ++ch)
         {
             auto& s = states[(size_t) ch];
-            const auto y = run (highPass, s[1], run (shelf, s[0], (double) channels[ch][i]));
+            // A NaN or infinity would stay in the filters for good: it counts as silence.
+            const auto x = std::isfinite (channels[ch][i]) ? (double) channels[ch][i] : 0.0;
+            const auto y = run (highPass, s[1], run (shelf, s[0], x));
             hopSum += y * y;
         }
 

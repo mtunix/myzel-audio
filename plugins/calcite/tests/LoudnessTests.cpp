@@ -8,7 +8,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 
 using namespace calcite;
@@ -87,6 +89,50 @@ TEST_CASE ("Loudness: the window covers the last 30 s of signal, and a pause kee
     CHECK_THAT (*measureTones (48000.0, { { -20.0, 31.0 }, { -30.0, 31.0 } }, 30.0), WithinAbs (-30.0, 0.1));
     CHECK_THAT (*measureTones (48000.0, { { -20.0, 31.0 }, { -200.0, 60.0 } }, 30.0), WithinAbs (-20.0, 0.1));
     CHECK_FALSE (measureTones (48000.0, { { -80.0, 10.0 } }, 30.0).has_value());
+}
+
+TEST_CASE ("Loudness: a NaN or infinite sample costs its own stretch only, and the reading follows the signal after it", "[loudness][badsample]")
+{
+    // 40 s of noise, 10 dB down from 5 s on, the bad samples at 3 s.
+    const auto measure = [] (float bad, int count)
+    {
+        loudness::LoudnessMeter meter;
+        meter.prepare (48000.0, 30.0);
+        myzel::testing::PortableRandom rng (9u);
+        std::vector<float> left (480), right (480);
+        std::vector<double> readings;
+        for (int block = 0; block < 4000; ++block)
+        {
+            const auto gain = block < 500 ? 0.3f : 0.3f * std::pow (10.0f, -0.5f);
+            for (size_t i = 0; i < 480; ++i)
+            {
+                left[i] = gain * rng.uniformFloat (-1.0f, 1.0f);
+                right[i] = gain * rng.uniformFloat (-1.0f, 1.0f);
+            }
+            if (block == 300)
+                std::fill_n (left.begin() + 7, count, bad);
+            const float* channels[] { left.data(), right.data() };
+            meter.process (channels, 2, 480);
+            readings.push_back (meter.integrated().value_or (-200.0));
+        }
+        return readings;
+    };
+
+    const auto clean = measure (0.0f, 0);
+    REQUIRE_THAT (clean[499] - clean.back(), WithinAbs (10.0, 0.1));
+
+    const auto inf = std::numeric_limits<float>::infinity();
+    for (const auto bad : { std::numeric_limits<float>::quiet_NaN(), inf, -inf })
+        for (const auto count : { 1, 400 })
+        {
+            INFO (count << " samples of " << bad);
+            const auto readings = measure (bad, count);
+            auto worst = 0.0;
+            for (size_t i = 0; i < readings.size(); ++i)
+                worst = std::isfinite (readings[i]) ? std::max (worst, std::abs (readings[i] - clean[i])) : 1.0e9;
+            INFO ("furthest from the clean run " << worst << " LU, at the end " << readings.back() - clean.back() << " LU");
+            CHECK (worst <= 0.1);
+        }
 }
 
 namespace
@@ -174,6 +220,46 @@ TEST_CASE ("Loudness: after 30 s the reference plays within 0.5 LU of the mix, a
         processAt (pair.sw, pair.switchHead, mix, pos);
     }
     CHECK_THAT (pair.sw.getReadouts().references[0].matchDb.load(), WithinAbs (6.0, 1.0e-4));
+}
+
+TEST_CASE ("Loudness: a bad sample in the mix or in a reference leaves the match where a clean run has it", "[loudness][match][badsample]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    enum class Bad { none, mix, reference };
+    struct Result { float mix, reference, match; };
+
+    // The mix drops by 10 dB after the bad sample, so a frozen reading of either side shows.
+    const auto play = [] (Bad where, float value)
+    {
+        Pair pair (Set::stereo(), Set::stereo(), 48000.0, 512);
+        myzel::testing::PortableRandom rng (4u);
+        float a = 0, b = 0;
+        for (int block = 0; block < 3600; ++block)
+        {
+            const auto gain = block < 300 ? 1.0f : 0.316f;
+            juce::AudioBuffer<float> ref (2, 512), mix (2, 512);
+            fillNoise (ref, rng, 0.2f * (block < 300 ? 1.0f : 2.0f), false, a);
+            fillNoise (mix, rng, 0.3f * gain, false, b);
+            if (block == 200 && where != Bad::none)
+                (where == Bad::mix ? mix : ref).setSample (1, 100, value);
+            const auto pos = (std::int64_t) block * 512;
+            processAt (pair.tap, pair.tapHead, ref, pos);
+            processAt (pair.sw, pair.switchHead, mix, pos);
+        }
+        const auto& r = pair.sw.getReadouts();
+        return Result { r.mixLufs.load(), r.references[0].lufs.load(), r.references[0].matchDb.load() };
+    };
+
+    const auto clean = play (Bad::none, 0.0f);
+    for (const auto where : { Bad::mix, Bad::reference })
+        for (const auto value : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() })
+        {
+            INFO (value << " in the " << (where == Bad::mix ? "mix" : "reference"));
+            const auto r = play (where, value);
+            CHECK_THAT (r.mix, WithinAbs (clean.mix, 0.1));
+            CHECK_THAT (r.reference, WithinAbs (clean.reference, 0.1));
+            CHECK_THAT (r.match, WithinAbs (clean.match, 0.1));
+        }
 }
 
 namespace

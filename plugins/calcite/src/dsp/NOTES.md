@@ -106,8 +106,8 @@ tag all count. So a Tap its host gives no play position, beside a Switch that ha
 stopped), also reads as Tap late, where Any track would not help; rare enough to leave. A block with such a miss, from a Tap that wrote
 within 250 ms (`lastWriteNs`; one silent longer is muted or gone: No signal), sets
 `ReadResult::tapBehind`. The engine counts the samples of consecutive blocks that set it and publishes
-`lastBehindNs` once they reach 0.25 s (or twice the Any track delay, if longer): Any track's first
-reads, before the play position, never reach it. The status shows Tap late for a second after the
+`lastBehindNs` once they reach 0.25 s (or twice the Any track delay, if longer), so a
+host's one-off reordering never reaches it. The status shows Tap late for a second after the
 last one, ahead of Linked.
 
 ### Stopped: stream order
@@ -133,6 +133,9 @@ input on the Tap's track audible.
   the window keeps the last 300 such blocks (30 s of signal, Agreed 12). A pause therefore holds the
   reading instead of draining it. The reading is the relative-gated (−10 LU) mean of the window,
   recomputed per hop on the audio thread (≤ 300 entries, two passes).
+- **Bad samples:** NaN and infinity go into the filters as silence. Let in, one stays in a filter's state for
+  good, and every block after it is NaN, which no gate stops (issue #87). So one costs its own sample of
+  the measurement; a stream of nothing else is a pause. What is heard is not touched.
 - **Conformance:** EBU Tech 3341 cases 1–5 within ±0.1 LU at 44.1, 48 and 96 kHz (window long
   enough for the whole case). Cases 6–8 need 5.1 or the EBU's programme files: not run.
 
@@ -151,9 +154,12 @@ the heard one is `Settings::reference` while Listen is on.
    taken as it is, so a switch lands on a settled match (*Settled* 46); while heard, a one-pole per block
    with a 0.5 s time constant (98 % in 2 s), from 0 dB for the first one (a reference heard through a
    silent intro of the mix glides to its match: −67.7 dB on the click measure). Either side without a
-   reading holds the gain. A new Tap resets its slot's meter. The match is tracked whether Match is on or
-   not, and `ReferenceReadouts::matchDb` publishes it either way: the editor shows the difference while
-   Match is off (PLAN.md, Agreed 19).
+   reading holds the gain: that is for a pause, of the mix or of the same Tap. A new Tap is another song: it
+   resets its slot's meter **and** its match, so it plays at its own level until it is measured (issue #86,
+   *Settled* 54); so does a Tap that went and came back. The match changes over in silence, the old Tap
+   faded out. It is tracked whether Match is on or not, and `ReferenceReadouts::matchDb` publishes it either
+   way: the editor shows the difference while Match is off (PLAN.md, Agreed 19). It is NaN, a dash in the editor, while there is none:
+   nothing measured yet, a new Tap, an empty slot.
 4. **Gain, per slot:** its Trim (raised-cosine ramp, 20 ms; snapped while not heard) × its match (Match
    on/off weighted over 20 ms on a raised cosine, one weight for all; the drift a straight line across each
    block) × its source fade.
@@ -168,7 +174,8 @@ the heard one is `Settings::reference` while Listen is on.
    into a render). Bypass fades to the mix like Listen.
 7. **Placement** (PLAN.md, *Placement*): before all of this the input goes through a delay line, fed
    every block whatever the delay, and comes out `Settings::delay` samples late (0 on Master bus: the
-   input is left untouched); the reference is read for `position − delay`. A new delay takes over in
+   input is left untouched); the reference is read for the positions those samples had (*Jumps on Any
+   track*). A new delay takes over in
    silence: the whole output dips over 10 ms on a raised cosine, the delay changes at 0, the output
    comes back. Bypass and render keep the delay, so the latency the host compensates is always true.
 
@@ -176,9 +183,59 @@ The clicks, measured (`ClickTests`, Basalt's 3rd-difference crest against the pr
 48 kHz, low sines so the signal's own crest is −122 dB): Listen −101 … −109 dB, a slot's Tap changed
 −95.4 dB, Match −107 dB, Trim −103 … −106 dB, Bypass −103 … −104 dB, Placement −96.0 … −101 dB (on
 Mix and on Reference); between slots −103.3 … −109.7 dB, one change mid-fade −102.7 dB (`SlotTests`);
-gate −60 dB. A linear ramp
+gate −60 dB. With Match on, a heard slot's Tap changed for one 12 dB louder −95.2 dB and back −97.1 dB,
+the first match reading after it −85.6 and −102.4 dB (`SlotTests`); a sine looping on Any track −109.8 dB
+(`PlacementTests`). A linear ramp
 would read about −53 dB (its corners); the first version, whose gain ramp restarted every block
 with the match drift, read −60.6 dB on Trim.
+
+### Jumps on Any track
+
+Beside the mix's delay line runs one of play positions (`positionLine`, written every block): for each of the
+last `delay` samples the position the host gave it, or that it had none (stopped). What comes out of it is
+what the mix's line plays at that moment, cut into runs of contiguous positions (`ReadRun`), one read each;
+usually one a block, two where a jump falls inside. So nothing has to be known about the loop: the end of
+the loop is simply the last position before the jump.
+
+- **A wrap, a seek, a stop** look alike from here and are handled alike: the last 20 ms before the jump
+  play out, then what follows it, for the mix and the reference (*Settled* 56). After a stop the last
+  20 ms of the timeline, then stream order.
+- **Playback starts** with what the Tap sent while stopped, in stream order (silence, on a track that is
+  silent there), where `position − delay` read 20 ms from before the start.
+- **Master bus** (delay 0) reads the block's own position in one read, as before.
+
+`position − delay`, the first version, was silent for 20 ms after every wrap (issue #88).
+
+### Loops as long as the ring
+
+Not solved: a loop slightly longer than the ring (2¹⁸ samples, or a multiple; 5.5 s at 48 kHz) loses samples at each
+wrap. Its start has the same place in the ring as its last samples, and a Tap that runs ahead writes the
+start before Switch has read the end. It happens where the loop is longer than the ring by less than about the Tap's
+lead plus, on Any track, the 20 ms. Measured with a loop of 2¹⁸ + 1 024 samples and a Tap 10 240 ahead: 1 536
+samples silent at each wrap on Master bus, 1 056 on Any track; Any track with no lead, 768; with a loop of
+2¹⁸ + 131 072, none. On Master bus it was so before too. A ring twice as long only moves the lengths; two rings or a
+slot index that is not the position modulo its length would need a new layout.
+
+## Which Taps fill a slot
+
+`SwitchProcessor::refreshLink` (four times a second, and after a restore or a choice): a live Tap that holds no
+slot and is not in `unplacedTaps` takes the first empty slot. `unplacedTaps` is state (*Settled* 57): a Tap
+goes in when it leaves its slot by hand, or when it turns up while all sixteen are taken, and out when it gets a slot.
+
+**A temporary link ID** (*Settled* 58): a Tap makes a random one in its constructor, and its session replaces it.
+Where the timer runs in between, the random one takes a slot. Switch therefore remembers each Tap it has just
+met, with its place in the segment, until it has sent a block (`lastWriteNs`, 0 after a claim). If its ID is
+gone by then and a Tap is live at the same place, that is the same Tap under its real ID: the slot is
+emptied and the ID forgotten. A Tap that is gone before it ever played, its place taken by another within
+a tick (250 ms), counts as the same, which is harmless.
+
+## Saving on any thread
+
+A host may call `getStateInformation` on any thread, while the message thread writes the state tree (a slot's
+Tap, Placement, a name). Both plugins save from `SessionSnapshot` (common/DESIGN.md), a copy published after
+each change; Switch takes the parameters from their atomics, and writes one only where it differs from the copy's,
+as the APVTS does, so the bytes are the ones the live tree gives at rest. The race is a string freed while it is
+copied: a test has to write new strings, not copies of one it holds.
 
 ## From the review (M1)
 

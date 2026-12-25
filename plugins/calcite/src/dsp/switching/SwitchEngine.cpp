@@ -43,7 +43,9 @@ void SwitchEngine::prepare (double sampleRate, int maximumBlockSize, int, int ma
     }
     for (auto& line : delayLine)
         line.assign ((size_t) std::max (0, maximumDelay) + 1, 0.0f);
-    // Any track starts by reading the delay's worth before the play position, which no Tap wrote.
+    positionLine.assign (delayLine[0].size(), stopped);
+    runs.assign ((size_t) maxBlock, {});
+    // A host that runs a long block out of order once has no late Tap yet.
     behindThreshold = std::max ((int) std::lround (behindSeconds * sampleRate), 2 * std::max (0, maximumDelay));
     mixMeter.prepare (sampleRate, matchWindowSeconds);
     crossfadeStep = static_cast<float> (1.0 / (crossfadeSeconds * sampleRate));
@@ -71,9 +73,34 @@ void SwitchEngine::reset()
     matchWeight = 1.0f;
     for (auto& line : delayLine)
         std::fill (line.begin(), line.end(), 0.0f);
+    std::fill (positionLine.begin(), positionLine.end(), stopped);
     delayWrite = 0;
     delay = -1;
     delayGain = 1.0f;
+}
+
+void SwitchEngine::delayPositions (std::optional<std::int64_t> position, int n) noexcept
+{
+    const auto length = (int) positionLine.size();
+    numRuns = 0;
+    if (delay == 0)
+        runs[(size_t) numRuns++] = { position, n };
+
+    for (int i = 0, w = delayWrite; i < n; ++i)
+    {
+        positionLine[(size_t) w] = position ? *position + i : stopped;
+        if (delay > 0)
+        {
+            const auto p = positionLine[(size_t) (w >= delay ? w - delay : w - delay + length)];
+            auto* last = numRuns > 0 ? &runs[(size_t) numRuns - 1] : nullptr;
+            if (last != nullptr && p == (last->position ? *last->position + last->length : stopped))
+                ++last->length;
+            else
+                runs[(size_t) numRuns++] = { p == stopped ? std::nullopt : std::optional<std::int64_t> (p), 1 };
+        }
+        if (++w == length)
+            w = 0;
+    }
 }
 
 void SwitchEngine::delayMix (float* const* channels, int numChannels, int n) noexcept
@@ -142,7 +169,7 @@ void SwitchEngine::updateMatch (Slot& slot, std::optional<double> mix, int numSa
 {
     const auto ref = slot.meter.integrated();
 
-    // Silence on either side holds the last gain (PLAN.md, Loudness match).
+    // Silence on either side holds the last gain (PLAN.md, Loudness match); a new Tap has none to hold (readSlot).
     if (! mix || ! ref)
         return;
 
@@ -161,7 +188,7 @@ void SwitchEngine::updateMatch (Slot& slot, std::optional<double> mix, int numSa
     *slot.matchDb += (float) (k * (target - *slot.matchDb));
 }
 
-void SwitchEngine::readSlot (Slot& slot, ReferenceReadouts& out, int numChannels, int n, std::optional<std::int64_t> position, bool inaudible) noexcept
+void SwitchEngine::readSlot (Slot& slot, ReferenceReadouts& out, int numChannels, int n, bool inaudible) noexcept
 {
     // A new Tap: at once while the slot is not heard, else after the old one faded out.
     const auto chosen = slot.endpoint.chosenLinkId();
@@ -169,6 +196,8 @@ void SwitchEngine::readSlot (Slot& slot, ReferenceReadouts& out, int numChannels
     {
         slot.playing = chosen;
         slot.meter.reset();
+        slot.matchDb.reset();   // the old Tap's; its fade is over, so the gain may jump
+        slot.blockStartMatchDb = 0.0f;
     }
     const auto sourceTarget = chosen == slot.playing ? 1.0f : 0.0f;
     if (inaudible)
@@ -192,7 +221,19 @@ void SwitchEngine::readSlot (Slot& slot, ReferenceReadouts& out, int numChannels
         return;
     }
 
-    const auto result = slot.endpoint.read (slot.playing, ref[0], ref[1], n, position, rate);
+    // More than one run only where the play position jumped a delay ago (dsp/NOTES.md, Placement).
+    link::ReadResult result;
+    result.linked = true;
+    for (int r = 0, done = 0; r < numRuns; ++r)
+    {
+        const auto& run = runs[(size_t) r];
+        const auto part = slot.endpoint.read (slot.playing, ref[0] + done, ref[1] + done, run.length, run.position, rate);
+        result.found += part.found;
+        result.linked = result.linked && part.linked;
+        result.rateMismatch = result.rateMismatch || part.rateMismatch;
+        result.tapBehind = result.tapBehind || part.tapBehind;
+        done += run.length;
+    }
 
     if (numChannels == 1)
         for (int i = 0; i < n; ++i)
@@ -241,8 +282,8 @@ void SwitchEngine::processChunk (float* const* channels, int numChannels, int n,
     if (delay < 0 || (wantedDelay != delay && juce::exactlyEqual (delayGain, 0.0f)))
         delay = wantedDelay;
     const auto delayGainTarget = wantedDelay == delay ? 1.0f : 0.0f;
+    delayPositions (settings.position, n);
     delayMix (channels, numChannels, n);
-    const auto readPosition = settings.position ? std::optional<std::int64_t> (*settings.position - delay) : std::nullopt;
 
     mixMeter.process (channels, numChannels, n);
     const auto mix = mixMeter.integrated();
@@ -257,10 +298,10 @@ void SwitchEngine::processChunk (float* const* channels, int numChannels, int n,
         auto& out = published.references[(size_t) k];
         const auto quiet = inaudible[(size_t) k];
 
-        readSlot (slot, out, numChannels, n, readPosition, quiet);
+        readSlot (slot, out, numChannels, n, quiet);
         updateMatch (slot, mix, n, quiet);
         endMatchDb[(size_t) k] = slot.matchDb.value_or (0.0f);
-        out.matchDb.store (endMatchDb[(size_t) k], std::memory_order_relaxed);
+        out.matchDb.store (slot.matchDb.value_or (std::numeric_limits<float>::quiet_NaN()), std::memory_order_relaxed);
 
         const auto newTrim = dbToGain (settings.trimDb[(size_t) k]);
         if (quiet)

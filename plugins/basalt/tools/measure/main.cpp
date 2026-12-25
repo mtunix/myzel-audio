@@ -70,7 +70,7 @@ Options
   --set KEY=VALUE    a control for corpus and perf, by parameter ID (latency for the session setting), repeatable;
                      vcaDetector also limits VCA's gates to that detector (by default they run both)
   --tier NAME        corpuslearn, presets: excerpts (default), tune, held-out or all of the full tier (tools/corpus/README.md)
-  --out DIR          listen: where to write the kit (about 540 MB)
+  --out DIR          listen: where to write the kit (about 610 MB)
   --corpus DIR       the committed excerpts (default plugins/basalt/tests/corpus)
   --tsv FILE         every row as TSV (- for stdout)
   --dump DIR         ballistics steps and clicks also write their raw renders to DIR: NAME.f32 (float32 per sample: main

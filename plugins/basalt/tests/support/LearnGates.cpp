@@ -697,6 +697,55 @@ std::vector<Row> listeningKit (const Options& o)
                         write (format ("character-%s-drive%02.0f%s.wav", label, drive, matched ? "-matched" : ""), s, matched, "nothing compressed");
                     }
 
+            // Warm's bias falls slowly, so what is soft right after something loud comes out quieter (Settled 96).
+            {
+                auto loudSoft = *e;
+                const auto section = (int) std::lround (1.5 * e->rate), ramp = (int) std::lround (0.005 * e->rate);
+                const auto softness = std::pow (10.0, -30.0 / 20.0);
+                std::vector<float> loud (e->audio[0].size());       // 1 in the loud stretches, 0 in the soft ones
+                for (size_t i = 0; i < loud.size(); ++i)
+                {
+                    const auto in = (int) i % section;
+                    const auto step = std::min (1.0f, (float) in / (float) ramp);
+                    loud[i] = (int) i / section % 2 == 0 ? (i < (size_t) section ? 1.0f : step) : 1.0f - step;
+                }
+                for (auto& c : loudSoft.audio)
+                    for (size_t i = 0; i < c.size(); ++i)
+                        c[i] *= (float) (softness + (1.0 - softness) * loud[i]);
+                writeWav (folder.getChildFile ("tails-source.wav"), loudSoft.audio, e->rate);
+
+                for (const auto drive : { 12.0, 24.0 })
+                {
+                    dsp::ChainSettings s;
+                    s.inverseRatio = 1.0;
+                    s.character = CharacterMode::warm;
+                    s.driveDb = drive;
+                    const auto warm = rendered (loudSoft, s);
+                    auto even = warm;       // the soft stretches as they come out with nothing loud before them: as they went in
+                    for (size_t c = 0; c < even.size(); ++c)
+                        for (size_t i = 0; i < std::min (even[c].size(), loud.size()); ++i)
+                            even[c][i] = loudSoft.audio[c][i] + loud[i] * (even[c][i] - loudSoft.audio[c][i]);
+
+                    auto worst = 0.0;       // over the first 100 ms of a soft stretch, past the ramp
+                    for (size_t from = (size_t) section; from + (size_t) section <= loud.size(); from += 2 * (size_t) section)
+                    {
+                        auto before = 0.0, through = 0.0;     // the source's part of what comes out, not the bias settling under it
+                        for (size_t c = 0; c < warm.size(); ++c)
+                            for (auto i = from + 2 * (size_t) ramp; i < from + (size_t) std::lround (0.1 * e->rate); ++i)
+                            {
+                                before += (double) loudSoft.audio[c][i] * loudSoft.audio[c][i];
+                                through += (double) warm[c][i] * loudSoft.audio[c][i];
+                            }
+                        if (before > 1.0e-9)
+                            worst = std::min (worst, 20.0 * std::log10 (std::max (through / before, 1.0e-6)));
+                    }
+                    const auto file = format ("tails-warm-drive%02.0f", drive);
+                    writeWav (folder.getChildFile (juce::String (file + ".wav")), warm, e->rate);
+                    writeWav (folder.getChildFile (juce::String (file + "-even.wav")), even, e->rate);
+                    rows.push_back (reported ("listen", name, file + ".wav", worst, 0.0, "dB", "not a loudness: the soft stretches' gain over their first 100 ms, at worst"));
+                }
+            }
+
             for (const auto& p : presets)
             {
                 const auto uses = usesOf (p.category, p.name);
@@ -716,6 +765,8 @@ std::vector<Row> listeningKit (const Options& o)
            << "  back to the source's loudness, so what you hear is the movement.\n"
            << "- `character-*`: Character alone, nothing compressed. As it comes out, and `-matched` to the source's loudness:\n"
            << "  the first answers whether Drive changes the level too much, the second what the colour is.\n"
+           << "- `tails-*`: does Warm hold soft notes down after loud ones? The excerpt in stretches of 1.5 s, in turn as it is\n"
+           << "  and 30 dB softer (`tails-source.wav`), through Warm; `-even` is the same with the soft stretches at their own level.\n"
            << "- `preset-*`: the presets meant for this material, as they come out.\n\n"
            << "32-bit float WAV at the excerpt's rate, the latency removed; peaks may pass 0 dBFS. **Change** is the loudness\n"
            << "against the source before any matching.\n\n"

@@ -445,7 +445,7 @@ first three (Settled 88). **Main view: Timeline plus transfer curve**
   self-test checks the palette's contrast; Basalt lists only pairings of its own.
 - **Free resizing, reflow, window sizes, themes, settings:** Halite's rules (`../halite/src/ui/DESIGN.md`,
   *Layout* … *Settings*), now the kit's.
-- **No mock was approved:** the user delegated the choice (2026-11-17); the layout is Settled 88, to confirm.
+- **No mock was approved:** the user delegated the choice (2026-11-17); the layout is Settled 88, confirmed on 2026-12-25.
 
 ## Presets
 
@@ -678,8 +678,8 @@ starts it (Settled 11).
   **CPU:** 21 of 85 rows over the budget on this slower machine (*Performance budget*), the limits as they were.
   **Five more independent reviews** (DSP, Learn and state, editor, tests, docs) after that; what they found is fixed with
   a test each or argued (Settled 91–97).
-  **Left to the user:** the name (*Open* 1), the listening pass (`BasaltMeasure listen`), a run in a DAW, the first CI
-  run on Windows and macOS (nothing pushed), the "(to confirm)" entries (Settled 84–97 and earlier), the held click rows below, and the release itself
+  **Left to the user:** the name (*Open* 1), the listening pass (`BasaltMeasure listen`), a run in a DAW, the
+  "(to confirm)" entries (84–97 answered on 2026-12-25: the presets and Warm's soft tails wait for the listening pass; the earlier ones are open), the held click rows below, and the release itself
   (`docs/RELEASING.md`): the suite's version and `CHANGELOG.md` (`tools/release.py prepare`), the social
   preview, and the root `README.md`, which was kept off limits for this build. `tools/release.py check` names
   these until they are done. Text for the README's *The plugins*:

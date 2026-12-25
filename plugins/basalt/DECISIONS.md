@@ -350,30 +350,30 @@ M3 to M5 (2026-12-25, under the delegation of the build handoff; the user has no
 84. **Character as built** (`src/dsp/character/NOTES.md`, *Implementation (M3)*): two wet paths, one running;
     a change of placement or of on and off fills the other for 20 ms, then crossfades over 30 ms. Warm's
     envelope is a 10 ms mean square with a 200 ms release and its bias has a soft corner (c = 0.008); Drive is
-    smoothed by two 10 ms poles; ADAA's near-coincident samples use exact expansions *(M3, to confirm)*.
+    smoothed by two 10 ms poles; ADAA's near-coincident samples use exact expansions *(M3; confirmed 2026-12-25)*.
     Rejected: the single two-speed pole (it reads above the RMS), the straight √ (the slope at rest moved, and
     the transparency gate failed), one smoothing pole (its corner clicks).
 85. **Learn runs the plug-in's own model on a key rebuilt from the capture**, 16 samples a millisecond that keep
-    the frame's peak and mean square, prepared at 16 kHz (`src/dsp/learn/NOTES.md`) *(M3, to confirm)*.
+    the frame's peak and mean square, prepared at 16 kHz (`src/dsp/learn/NOTES.md`) *(M3; confirmed 2026-12-25)*.
     Rejected: an envelope entry point in the model interface (a second path to keep in step for every model),
     8 s of raw key (a slower solve, more memory).
 86. **Auto Gain's reference stays −18 dB**: −0.24 LU median on the corpus's tune half, +0.13 LU held out
-    (`src/dsp/learn/NOTES.md`, *Auto Gain's reference*) *(M3, to confirm)*. Its spread is wide (10–90 %: −3.0 to
+    (`src/dsp/learn/NOTES.md`, *Auto Gain's reference*) *(M3; confirmed 2026-12-25)*. Its spread is wide (10–90 %: −3.0 to
     +5.6 LU), which the manual says. Rejected: −17 and −16 dB (further from 0).
 87. **32 factory presets, set by measurement** on the corpus's recordings of each kind of source, not by ear; each
     asks for a Learn after loading, and stores Target. `SessionSnapshot` (Galena's, its Settled 81) moved to
-    `common/plugin/` for the same host-thread save *(M4, to confirm)*. Rejected: a second copy of it here.
+    `common/plugin/` for the same host-thread save *(M4; the presets to confirm by ear, in 90's pass)*. Rejected: a second copy of it here.
 88. **The editor stands on one dB ruler:** levels, timeline, curve and meters share 0 to −60 dBFS at one height, so
-    Threshold is one line through the first three (`src/ui/DESIGN.md`) *(M4, to confirm: the user delegated the mock's choice, so no mock
-    was shown)*. Rejected: Halite's separate meter scale, an inset curve, a horizontal histogram.
+    Threshold is one line through the first three (`src/ui/DESIGN.md`) *(M4; confirmed 2026-12-25 on the screenshots)*. Rejected: Halite's separate meter scale, an inset curve, a horizontal histogram.
 89. **A padlock beside Mix** keeps Mix through presets and A/B (the preset kit's mix lock, which had no control
-    in the workbench) *(M4, to confirm)*. Rejected: the preset menu alone (the lock's state would not show).
+    in the workbench) *(M4; confirmed 2026-12-25)*. Rejected: the preset menu alone (the lock's state would not show).
 90. **The ear decides later, and has a kit:** `BasaltMeasure listen --out DIR` renders the committed excerpts
     through every model at 3 and 6 dB (loudness-matched), Character at each Drive (raw and matched) and the
     presets. Left to that pass: Character's compensation at the reference level, the Drive link's slope, the
-    presets, how fast automated Thresholds follow *(M3, to confirm)*.
+    presets, how fast automated Thresholds follow, Warm's soft tails (96).
+    The pass comes before 0.1.0 *(M3; confirmed 2026-12-25)*.
 91. **Upward's Drive row in the click gate runs its sines 20 dB lower**, so Character gets the level it gets behind the
-    compressors; the limit stays −60 dB *(M5, to confirm)*. At the usual level Upward's 10 dB of lift saturates the sine
+    compressors; the limit stays −60 dB *(M5; confirmed 2026-12-25)*. At the usual level Upward's 10 dB of lift saturates the sine
     at Drive 24, and its own edges read −34 dB with nothing moving. A second gated row keeps that level and reads what
     the jump adds over either Drive held still (`clickExcessDb`, shared with the other plugins), limit −60 dB:
     −62.4 dB, and −28 to −38 dB with Drive smoothed over 0.3 ms, so it does hear a click. Rejected: holding the row
@@ -384,16 +384,16 @@ After the reviews of 2026-12-25 (five independent ones: DSP, Learn and state, ed
 
 92. **A switch of model carries the net level over with Auto Gain on:** each engine keeps its own make-up through the
     fade and the incoming one starts at the applied reduction plus the make-ups' difference
-    (`src/dsp/dynamics/NOTES.md`) *(to confirm)*. Rejected: the incoming make-up at once for both (a dip or a jump by
+    (`src/dsp/dynamics/NOTES.md`) *(confirmed 2026-12-25)*. Rejected: the incoming make-up at once for both (a dip or a jump by
     the difference). With Auto Gain off nothing changed, to the bit.
-93. **Pressing Learn again stops it** *(to confirm)*. It restarted, so there was no way out but to wait or edit.
+93. **Pressing Learn again stops it** *(confirmed 2026-12-25)*. It restarted, so there was no way out but to wait or edit.
     A change of the Key EQ starts the capture over, like the stereo mode and the key source.
-94. **FET's Ratio handle moves as a knob does**, not under the pointer *(to confirm)*: its threshold rises with Ratio, so
+94. **FET's Ratio handle moves as a knob does**, not under the pointer *(confirmed 2026-12-25)*: its threshold rises with Ratio, so
     one output level belongs to several Ratios and a 3 px drag could jump from 4:1 to 20:1. The other models keep the
     handle under the pointer.
 95. **Levels colours what is acted on** by over 0.1 dB, and the knee's handles stand around the curve's own bend
-    (`DynamicsModel::bendDb`), since VCA and FET move their threshold with Ratio *(to confirm)*.
+    (`DynamicsModel::bendDb`), since VCA and FET move their threshold with Ratio *(confirmed 2026-12-25)*.
 96. **Warm's quieting of soft tails after loud parts stays** and is in the manual *(to confirm by ear)*: it is what a bias
     that follows the level does. What changed is when silence stops the computing (`src/dsp/character/NOTES.md`, *Rest*).
-97. **An unknown text for a choice parameter changes nothing**, and names are read in any case *(to confirm)*. Rejected:
+97. **An unknown text for a choice parameter changes nothing**, and names are read in any case *(confirmed 2026-12-25)*. Rejected:
     the first choice, which a mistyped "optoo" silently was.

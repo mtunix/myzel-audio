@@ -195,29 +195,10 @@ jobs:
       - name: Paced tests (advisory)
         continue-on-error: true
         run: ctest --test-dir build -C Release --output-on-failure -L paced --repeat until-pass:3
-      # auval finds components only in a scanned folder; restarting the registrar makes it rescan. An
-      # instrument (myzel_add_plugin's INSTRUMENT) registers as aumu, an effect as aufx. A folder with
-      # two plugins (Calcite) has a CODE for each.
       - name: auval
         env:
           PLUGIN: ${{ matrix.plugin }}
-        run: |
-          codes="$(sed -n 's/^[[:space:]]*CODE \([A-Za-z0-9]\{4\}\).*/\1/p' "plugins/$PLUGIN/CMakeLists.txt")"
-          manufacturer="$(sed -n 's/^set(MYZEL_MANUFACTURER_CODE \([A-Za-z0-9]\{4\}\)).*/\1/p' CMakeLists.txt)"
-          if [ -z "$codes" ] || [ -z "$manufacturer" ]; then
-            echo "::error::No four-character CODE in plugins/$PLUGIN/CMakeLists.txt or MYZEL_MANUFACTURER_CODE in CMakeLists.txt"
-            exit 1
-          fi
-          type=aufx
-          if grep -Eq '^[[:space:]]*INSTRUMENT[[:space:]]*$' "plugins/$PLUGIN/CMakeLists.txt"; then
-            type=aumu
-          fi
-          mkdir -p ~/Library/Audio/Plug-Ins/Components
-          cp -R build/plugins/"$PLUGIN"/*_artefacts/Release/AU/*.component ~/Library/Audio/Plug-Ins/Components/
-          killall -9 AudioComponentRegistrar || true
-          for code in $codes; do
-            auval -v "$type" "$code" "$manufacturer"
-          done
+        run: tools/auval.sh "$PLUGIN" build/plugins/"$PLUGIN"/*_artefacts/Release/AU
       - name: Upload plugins
         uses: actions/upload-artifact@v4
         with:

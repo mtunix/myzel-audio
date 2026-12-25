@@ -25,16 +25,19 @@ tools/release.py prepare
 
 It lists every plugin with the commits since the last `release-*` tag that touch what it ships: the
 plugin minus its docs, tests and tools, but with its `docs/MANUAL.md` and `src/ui/ManualMap.tsv`, which every
-build embeds for the help card (`docs/MANUALS.md`), and the shared code it links (`common/ui/workbench` for the
+build embeds for the help card (`docs/MANUALS.md`), the shared code it links (`common/ui/workbench` for the
 workbench plugins, the rest of `common/ui`, `common/dsp`, `common/manual` and `common/plugin` for all, `common/standalone`
-for those with one). Then it stops and asks for a decision on each changed plugin, given as
+for those with one), and for every plugin the shared CMake files (the root `CMakeLists.txt`, `cmake/`,
+`common/CMakeLists.txt`): a compiler flag or a JUCE patch changes every binary. Then it stops and asks for a decision on each changed plugin, given as
 `--bump <id>=patch|minor|major|none`:
 
 - **patch** for fixes that keep sessions sounding the same (a redrawn icon is a patch), **minor** for
   new features, **major** when an older session may not come back the same; minor at most while `0.x`
   (the tool turns major into minor).
 - **none** when the commits change nothing a user hears or sees (a refactor that renders and sounds the
-  same); the plugin keeps its version and the changelog says it is unchanged.
+  same, a CMake change that only adds a plugin or touches the tests); the plugin keeps its version and the
+  changelog says it is unchanged. The installers call an installed copy of the same version up to date, so a
+  fix that must reach users needs a bump.
 - A plugin new in `installer/plugins.tsv` ships at the version its folder has (usually 0.1.0).
 
 `installer/VERSION` becomes the largest bump among them, a new plugin counting as minor (`--suite` to
@@ -89,7 +92,7 @@ Replace every `TODO(release)` (`check` fails while one is left):
 |---|---|
 | `installer/plugins.tsv` | its line: `id`, name, blurb (the installers and the draft release read it); this makes it released |
 | `CHANGELOG.md` | a *new* bullet in the section (`prepare` adds the intro link) |
-| `README.md` (root) | *The plugins*: a bullet with its manual; out of *In the works* and *In development*; the banner's alt text; any "every plugin has …" sentence it breaks (Calcite has no presets, no Standalone) |
+| `README.md` (root) | *The plugins*: a bullet with its manual; out of *In development*; the banner's alt text; any "every plugin has …" sentence it breaks (Calcite has no presets, no Standalone) |
 | `site/index.html` | its lane's roster entry tagged `Available` and linked to `#<id>`; a card in the showcase (screenshot, two sentences, a light/dark switch for workbench plugins, the manual link; `class="small"` on a small window's screenshot); the download fine print if its formats differ |
 | `tools/site.sh` | the screenshots the card uses (`plugin shot name`), committed as in *1. Prepare*, *The screenshots*; a 2× render reads best |
 | `site/audio/demos.json` | a listening demo, where one makes sense (`tools/demos/README.md`); a utility like Calcite has none |
@@ -111,7 +114,7 @@ plugin already, released or not.
 - pluginval on each changed plugin, with a scratch `HOME` so installed copies in `~/.lv2` do not shadow
   the build: `HOME=<scratch> xvfb-run -a tools/pluginval.sh <id> build-dev`.
 - The website: open `build-site/index.html` at desktop and phone width.
-- Optional, on Linux: the local installer and its tests (`DEVELOPMENT.md`, *Installers*).
+- Optional, on Linux: the local installer and its tests (`DEVELOPMENT.md`, *Building*).
 
 Then commit on `dev`, when asked: `Prepare the <suite> release`, body a label list
 (`Versions, CHANGELOG and release notes, screenshots, website`).

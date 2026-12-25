@@ -1,7 +1,7 @@
 name: macOS install report
 description: How the macOS installer went on your Mac, good or bad.
 title: "macOS install report: "
-labels: [installer, macos]
+labels: [needs-triage]
 body:
   - type: markdown
     attributes:

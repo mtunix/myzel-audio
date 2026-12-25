@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
-"""Tests of tools/release.py check's manual links (docs/MANUALS.md), and of what counts as a change a plugin
-ships. Run by ctest from the root CMakeLists.txt; by hand: python3 tools/release_test.py."""
+"""Tests of tools/release.py (check's manual links, docs/MANUALS.md, and what counts as a change a plugin ships)
+and of two scripts CI runs, tools/changed_plugins.sh and tools/auval.sh. Run by ctest from the root CMakeLists.txt;
+by hand: python3 tools/release_test.py."""
 
+import argparse
+import contextlib
+import importlib.util
+import io
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -132,32 +139,164 @@ class ManualLinks(unittest.TestCase):
         self.assertTrue(r.errors[2].startswith("plugins/nomap/src/ui/ManualMap.tsv is missing"))
 
 
+class Repo:
+    """A throwaway git repository to commit fixture files into."""
+
+    def __init__(self, tmp):
+        self.root = Path(tmp)
+        self.git("init", "-q")
+        for key, value in (("user.name", "Fixture"), ("user.email", "fixture@example.invalid"),
+                           ("commit.gpgsign", "false")):
+            self.git("config", key, value)
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True, text=True).stdout.strip()
+
+    def write(self, path, text):
+        f = self.root / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, encoding="utf-8")
+
+    def commit(self, subject, files=()):
+        for path in files:
+            self.write(path, subject + "\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", subject)
+        return self.git("rev-parse", "HEAD")
+
+
 class Changes(unittest.TestCase):
     def test_the_manual_and_its_map_count_other_docs_do_not(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-
-            def commit(path, subject):
-                f = root / path
-                f.parent.mkdir(parents=True, exist_ok=True)
-                f.write_text(subject + "\n", encoding="utf-8")
-                for args in (["add", path], ["commit", "-q", "-m", subject]):
-                    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
-
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            for key, value in (("user.name", "Fixture"), ("user.email", "fixture@example.invalid"),
-                               ("commit.gpgsign", "false")):
-                subprocess.run(["git", "config", key, value], cwd=root, check=True)
-            commit("README.md", "Start")
-            subprocess.run(["git", "tag", "release-0.0.1"], cwd=root, check=True)
-            commit("plugins/galena/docs/MANUAL.md", "Galena: Manual")
-            commit("plugins/galena/src/ui/ManualMap.tsv", "Galena: Map")
-            commit("plugins/galena/PLAN.md", "Galena: Plan")
-            commit("plugins/galena/docs/RELEASE_NOTES.md", "Galena: Notes")
-            commit("plugins/halite/docs/MANUAL.md", "Halite: Manual")
-            commit("plugins/galena/src/dsp/Clip.cpp", "Galena: Clip")
-            subjects = release.changes("release-0.0.1", release.Plugin("galena", "Galena", ""), root)
+            repo = Repo(tmp)
+            repo.commit("Start", ["README.md"])
+            repo.git("tag", "release-0.0.1")
+            repo.commit("Galena: Manual", ["plugins/galena/docs/MANUAL.md"])
+            repo.commit("Galena: Map", ["plugins/galena/src/ui/ManualMap.tsv"])
+            repo.commit("Galena: Plan", ["plugins/galena/PLAN.md"])
+            repo.commit("Galena: Notes", ["plugins/galena/docs/RELEASE_NOTES.md"])
+            repo.commit("Halite: Manual", ["plugins/halite/docs/MANUAL.md"])
+            repo.commit("Galena: Clip", ["plugins/galena/src/dsp/Clip.cpp"])
+            subjects = release.changes("release-0.0.1", release.Plugin("galena", "Galena", ""), repo.root)
         self.assertEqual(subjects, ["Galena: Clip", "Galena: Map", "Galena: Manual"])
+
+    def test_a_shared_cmake_change_asks_about_every_plugin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            repo.write("installer/VERSION", "0.0.1\n")
+            repo.write("installer/plugins.tsv", "one\tOne\tFirst\ntwo\tTwo\tSecond\n")
+            for pid, name in (("one", "One"), ("two", "Two")):
+                repo.write(f"plugins/{pid}/CMakeLists.txt", f"project({name} VERSION 0.1.0)\n")
+            (repo.root / "tools").mkdir()
+            shutil.copy(release.__file__, repo.root / "tools/release.py")
+            repo.commit("Start", ["CMakeLists.txt", "cmake/patches/fix.patch"])
+            repo.git("tag", "release-0.0.1")
+            repo.commit("Compiler flags", ["CMakeLists.txt"])
+            repo.commit("JUCE patch", ["cmake/patches/fix.patch"])
+            repo.commit("Site", ["site/index.html"])
+
+            # The fixture's own copy, whose ROOT is the fixture.
+            spec = importlib.util.spec_from_file_location("fixture_release", repo.root / "tools/release.py")
+            tool = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(tool)
+
+            def prepare(*bump):
+                out = io.StringIO()
+                with self.assertRaises(SystemExit) as stop, contextlib.redirect_stdout(out):
+                    tool.prepare(argparse.Namespace(bump=list(bump), suite=None, no_render=True, build=""))
+                return stop.exception.code, out.getvalue()
+
+            code, text = prepare()
+            self.assertEqual(code, 2, text)
+            for name in ("One", "Two"):
+                self.assertIn(f"  {name}: changed, still 0.1.0: decide\n      JUCE patch\n      Compiler flags\n", text)
+            self.assertNotIn("Site", text)
+
+            code, text = prepare("one=none")
+            self.assertEqual(code, 2, text)
+            self.assertIn("  One: unchanged, 0.1.0\n", text)
+            self.assertIn("  Two: changed, still 0.1.0: decide\n", text)
+            self.assertIn("nothing to release", prepare("one=none", "two=none")[0])
+            self.assertEqual(repo.git("status", "--porcelain", "--untracked-files=no"), "")
+
+            r = tool.Report()
+            tool.check_history(r, tool.plugins(), tool.suite_version())
+        self.assertEqual(r.errors, [])
+        self.assertEqual(len(r.warnings), 2, r.warnings)
+        for name, warning in zip(("One", "Two"), r.warnings):
+            self.assertTrue(warning.startswith(f"{name}: 2 commits since release-0.0.1"), warning)
+
+
+# CI picks the plugins on Linux; the script needs bash 4, which macOS does not have.
+@unittest.skipUnless(sys.platform == "linux", "tools/changed_plugins.sh runs on Linux only")
+class ChangedPlugins(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Repo(tmp.name)
+        self.repo.write("CMakeLists.txt", "set(MYZEL_ALL_PLUGINS one two three)\n")
+        for path in ("common/dsp/Tube.h", "cmake/Helper.cmake", "plugins/one/src/Shape.h", "plugins/two/src/Two.cpp",
+                     "docs/GUIDE.md"):
+            self.repo.write(path, "".join(f"{path} {n}\n" for n in range(20)))
+        (self.repo.root / "tools").mkdir()
+        shutil.copy(release.ROOT / "tools/changed_plugins.sh", self.repo.root / "tools")
+        self.base = self.repo.commit("Start")
+
+    def picks(self):
+        return subprocess.run(["bash", str(self.repo.root / "tools/changed_plugins.sh"), self.base], check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def move(self, old, new):
+        (self.repo.root / new).parent.mkdir(parents=True, exist_ok=True)
+        self.repo.git("mv", old, new)
+        self.repo.commit("Move")
+        self.assertIn("R100", self.repo.git("diff", "-M", "--name-status", self.base, "HEAD"))
+
+    def test_a_move_out_of_shared_code_picks_every_plugin(self):
+        for old in ("common/dsp/Tube.h", "cmake/Helper.cmake"):
+            with self.subTest(old=old):
+                self.move(old, "docs/" + Path(old).name)
+                self.assertEqual(self.picks(), '["one","two","three"]')
+                self.repo.git("reset", "-q", "--hard", self.base)
+
+    def test_a_move_between_plugins_picks_both(self):
+        self.move("plugins/one/src/Shape.h", "plugins/two/src/Shape.h")
+        self.assertEqual(self.picks(), '["one","two"]')
+
+    def test_ordinary_commits(self):
+        self.repo.commit("Docs", ["docs/GUIDE.md"])
+        self.assertEqual(self.picks(), "[]")
+        self.repo.commit("Two", ["plugins/two/src/Two.cpp"])
+        self.assertEqual(self.picks(), '["two"]')
+        self.repo.commit("Shared", ["common/dsp/Tube.h"])
+        self.assertEqual(self.picks(), '["one","two","three"]')
+
+
+@unittest.skipIf(os.name == "nt", "tools/auval.sh runs on macOS")
+class Auval(unittest.TestCase):
+    def test_each_plugin_is_validated_by_its_type_and_codes(self):
+        # Fakes of the macOS tools in a scratch home: only the script's own choices are checked.
+        cases = {"agate": ["aumu Agte"], "umber": ["aufx Umbr"], "calcite": ["aufx ClTp", "aufx ClSw"]}
+        for plugin, expected in cases.items():
+            with self.subTest(plugin=plugin), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for tool in ("auval", "killall"):
+                    fake = root / "bin" / tool
+                    fake.parent.mkdir(exist_ok=True)
+                    fake.write_text(f'#!/bin/sh\necho "{tool} $*" >> "$HOME/log"\n', encoding="utf-8")
+                    fake.chmod(0o755)
+                folders = []
+                for code in expected:
+                    folders.append(root / "built" / code.split()[1] / "AU")
+                    (folders[-1] / f"{code.split()[1]}.component" / "Contents").mkdir(parents=True)
+                env = {**os.environ, "HOME": tmp, "PATH": f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}"}
+                result = subprocess.run(["bash", str(release.ROOT / "tools/auval.sh"), plugin, *map(str, folders)],
+                                        env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((root / "log").read_text(encoding="utf-8").splitlines(),
+                                 ["killall -9 AudioComponentRegistrar", *[f"auval -v {c} Myzl" for c in expected]])
+                installed = sorted(p.name for p in (root / "Library/Audio/Plug-Ins/Components").iterdir())
+                self.assertEqual(installed, sorted(f"{c.split()[1]}.component" for c in expected))
 
 
 if __name__ == "__main__":

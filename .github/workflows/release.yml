@@ -168,7 +168,13 @@ jobs:
         run: cmake --build build --config Release --parallel
 
       - name: Tests
-        run: ctest --test-dir build -C Release --output-on-failure -j 4
+        run: ctest --test-dir build -C Release --output-on-failure -j 4 -LE paced
+
+      # Tests labelled paced keep wall-clock time, which the macOS VM's stalled threads break (ci.yml); here they
+      # report without gating. Linux and Windows gate on them.
+      - name: Paced tests (advisory)
+        continue-on-error: true
+        run: ctest --test-dir build -C Release --output-on-failure -L paced --repeat until-pass:3
 
       - name: Stage
         run: bash tools/stage.sh "$PLUGIN" build stage
@@ -203,22 +209,8 @@ jobs:
             "$PLUGINVAL" --strictness-level 10 --validate-in-process --timeout-ms 600000 --validate "$vst3"
           done
 
-      # auval finds components only in a scanned folder; restarting the registrar makes it rescan. A folder
-      # with several plugins has a CODE for each.
       - name: auval
-        run: |
-          codes="$(sed -n 's/^[[:space:]]*CODE \([A-Za-z0-9]\{4\}\).*/\1/p' "plugins/$PLUGIN/CMakeLists.txt")"
-          manufacturer="$(sed -n 's/^set(MYZEL_MANUFACTURER_CODE \([A-Za-z0-9]\{4\}\)).*/\1/p' CMakeLists.txt)"
-          if [ -z "$codes" ] || [ -z "$manufacturer" ]; then
-            echo "::error::No four-character CODE in plugins/$PLUGIN/CMakeLists.txt or MYZEL_MANUFACTURER_CODE in CMakeLists.txt"
-            exit 1
-          fi
-          mkdir -p ~/Library/Audio/Plug-Ins/Components
-          cp -R stage/"$PLUGIN"/AU/*.component ~/Library/Audio/Plug-Ins/Components/
-          killall -9 AudioComponentRegistrar || true
-          for code in $codes; do
-            auval -v aufx "$code" "$manufacturer"
-          done
+        run: bash tools/auval.sh "$PLUGIN" "stage/$PLUGIN/AU"
 
       # upload-artifact drops exec bits and symlinks, so the stage travels as a tarball. No AppleDouble files.
       - name: Pack the stage
@@ -663,8 +655,8 @@ jobs:
             echo
             echo "Trouble on a Mac? A [macOS install report]($repo_url/issues/new?template=macos-install-report.yml) helps."
             echo
-            echo "Verify a download: \`sha256sum -c SHA256SUMS --ignore-missing\`, or"
-            echo "\`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."
+            echo "Verify a download by its checksum, \`sha256sum -c SHA256SUMS --ignore-missing\`, or by its build"
+            echo "attestation, \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\` (GitHub CLI 2.49 or newer)."
           } > "$RUNNER_TEMP/notes.md"
           # A re-run replaces its own draft; a published release is never touched.
           if draft="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)"; then

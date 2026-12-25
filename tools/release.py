@@ -115,10 +115,11 @@ class Plugin:
         return "NO_STANDALONE" not in read(self.cmake)
 
     def source_paths(self):
-        """What a user can hear or see: the plugin minus docs, tests and tools, and the shared code it links."""
+        """What a user can hear or see: the plugin minus docs, tests and tools, the shared code it links, and the
+        shared CMake files, whose compiler flags and dependency versions reach every plugin's binary."""
         paths = [f"plugins/{self.id}", f":(exclude)plugins/{self.id}/docs", f":(exclude)plugins/{self.id}/tests",
                  f":(exclude)plugins/{self.id}/tools", "common/dsp", "common/manual", "common/plugin", "common/ui",
-                 ":(exclude,glob)**/*.md"]
+                 "common/CMakeLists.txt", "CMakeLists.txt", "cmake", ":(exclude,glob)**/*.md"]
         if not self.workbench:
             paths.append(":(exclude)common/ui/workbench")
         if self.standalone:
@@ -732,7 +733,7 @@ def prepare(args):
         for s in subjects:
             print(f"      {s}")
     if undecided:
-        print("\nDecide each changed plugin's bump (docs/RELEASING.md, 2. Versions): patch for fixes that keep"
+        print("\nDecide each changed plugin's bump (docs/RELEASING.md, 1. Prepare): patch for fixes that keep"
                " sessions the same, minor for features, major when an older session may not come back the same.")
         print("  tools/release.py prepare " + " ".join(f"--bump {p.id}=<level>" for p, _ in undecided)
                + "\n  (none: the commits change nothing a user hears or sees; it stays as it is)")

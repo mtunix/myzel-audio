@@ -40,6 +40,7 @@ public:
     LampButton& getModelKey (Model m) noexcept { return *modelKeys[(size_t) m]; }
     LampButton& getAltKey() noexcept { return altKey; }
     LampButton& getEqInKey() noexcept { return eqInKey; }
+    LampButton& getAutoGainKey() noexcept { return autoGainKey; }
     LampButton& getShapeKey (Slot s) noexcept { return s == Slot::low ? lowShapeKey : highShapeKey; }
     AdvancedTab& getAdvancedTab() noexcept { return advancedTab; }
     CurveDisplay& getCurveDisplay() noexcept { return curve; }
@@ -62,7 +63,7 @@ private:
     void buildControls();
     void buildArtwork();
     void updateMeanings (bool animate);
-    std::array<LampButton*, 4> keys() noexcept { return { &altKey, &eqInKey, &lowShapeKey, &highShapeKey }; }
+    std::array<LampButton*, 5> keys() noexcept { return { &altKey, &eqInKey, &autoGainKey, &lowShapeKey, &highShapeKey }; }
 
     PanelController& controller;
 
@@ -76,6 +77,7 @@ private:
     std::unique_ptr<juce::ParameterAttachment> modelAttachment;
     LampButton altKey { "ALT", LampButton::Shape::square, LampButton::Role::toggle };
     LampButton eqInKey { "EQ IN", LampButton::Shape::square, LampButton::Role::toggle };
+    LampButton autoGainKey { "AUTO GAIN", LampButton::Shape::compact, LampButton::Role::toggle };
     LampButton lowShapeKey { "BELL", LampButton::Shape::compact, LampButton::Role::toggle };
     LampButton highShapeKey { "BELL", LampButton::Shape::compact, LampButton::Role::toggle };
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> buttonAttachments;

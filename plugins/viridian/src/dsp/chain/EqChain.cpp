@@ -148,7 +148,7 @@ void EqChain::prepare (double newSampleRate, int maximumBlockSize, int numChanne
     for (auto* buffers : { &driven, &wetA, &wetB })
         for (auto& b : *buffers)
             b.assign ((size_t) maxBlock, 0.0);
-    drives.assign ((size_t) maxBlock, 1.0);
+    takeBack.assign ((size_t) maxBlock, 1.0);
     lagged.assign ((size_t) maxBlock, 1.0);
     for (auto& b : oversampled)
         b.assign ((size_t) (2 * maxBlock), 0.0);
@@ -160,6 +160,7 @@ void EqChain::prepare (double newSampleRate, int maximumBlockSize, int numChanne
     fadeLength = std::max (1, (int) std::lround (transitionSeconds * sampleRate));
     warmLength = std::max (1, (int) std::lround (warmUpSeconds * sampleRate));
     drive.prepare (sampleRate, driveSeconds);
+    kept.prepare (sampleRate, driveSeconds);
     output.prepare (sampleRate, outputSeconds);
     bypass.reset (sampleRate, bypassSeconds);
 
@@ -174,6 +175,7 @@ void EqChain::rebuild (const ChainSettings& current)
     active.model->setSettings (settingsFor (static_cast<Model> (activeModel), current));
     active.model->build();
     drive.jump (std::pow (10.0, std::clamp ((double) current.driveDb, -12.0, 24.0) / 20.0));
+    kept.jump (current.autoGain ? 1.0 : drive.target);
     output.jump (std::pow (10.0, std::clamp ((double) current.outputDb, -24.0, 24.0) / 20.0));
     bypass.setCurrentAndTargetValue (current.bypass ? 1.0 : 0.0);
     reset();
@@ -187,11 +189,12 @@ void EqChain::reset() noexcept
     fadingModel = -1;
     incomingModel = -1;
     drive.jump (drive.target);
+    kept.jump (kept.target);
     output.jump (output.target);
     bypass.setCurrentAndTargetValue (bypass.getTargetValue());
     for (auto& r : runners)
     {
-        restart (r, drive.value);
+        restart (r, drive.value / kept.value);
         r.model->reset();
     }
     for (auto& d : dryDelay)
@@ -251,15 +254,15 @@ void EqChain::runModel (Runner& r, const ModelSettings& settings, const double* 
     }
 }
 
-void EqChain::compensate (Runner& r, int numChannels, int numSamples, double* const* io, const double* driveGains) noexcept
+void EqChain::compensate (Runner& r, int numChannels, int numSamples, double* const* io, const double* toTakeBack) noexcept
 {
-    // The inverse of the stages' small-signal gain and of the Drive that went in the model's own
-    // delay earlier (a gliding Drive would otherwise wobble the level), then the pad to the
-    // chain's latency.
+    // The inverse of the stages' small-signal gain and, with Auto Gain, of the Drive that went in the
+    // model's own delay earlier (a gliding Drive would otherwise wobble the level), then the pad to
+    // the chain's latency.
     const auto inverse = 1.0 / r.model->smallSignalGain();
     const auto lag = (int) r.driveDelay.size() - 1;
     for (int i = 0; i < numSamples; ++i)
-        lagged[(size_t) i] = inverse / delayed (r.driveDelay, r.driveWrite, lag, driveGains[i]);
+        lagged[(size_t) i] = inverse / delayed (r.driveDelay, r.driveWrite, lag, toTakeBack[i]);
     int write = r.delayWrite;
     for (int c = 0; c < numChannels; ++c)
     {
@@ -303,7 +306,7 @@ double EqChain::GainGlide::next (double targetGain) noexcept
     return value;
 }
 
-void EqChain::restart (Runner& r, double driveGain) noexcept
+void EqChain::restart (Runner& r, double toTakeBack) noexcept
 {
     for (auto& pair : r.oversamplers)
         for (auto& o : pair)
@@ -313,7 +316,7 @@ void EqChain::restart (Runner& r, double driveGain) noexcept
     for (auto& d : r.delay)
         std::fill (d.begin(), d.end(), 0.0);
     r.delayWrite = 0;
-    std::fill (r.driveDelay.begin(), r.driveDelay.end(), driveGain);
+    std::fill (r.driveDelay.begin(), r.driveDelay.end(), toTakeBack);
     r.driveWrite = 0;
 }
 
@@ -341,7 +344,7 @@ void EqChain::processChunk (float* const* channels, int numChannels, int n, cons
     for (int i = 0; i < n; ++i)
     {
         const auto d = drive.next (driveGain);
-        drives[(size_t) i] = d;
+        takeBack[(size_t) i] = d / kept.next (s.autoGain ? 1.0 : driveGain);
         for (int c = 0; c < numChannels; ++c)
         {
             // One NaN or infinity would stay in every filter until the host resets the plugin.
@@ -355,7 +358,7 @@ void EqChain::processChunk (float* const* channels, int numChannels, int n, cons
     // A change's steps (its ready checks, the end of its warm-up and of its fade) split the block.
     for (int at = 0; at < n;)
     {
-        followModelKnob (modelIndex, s, drives[(size_t) at]);
+        followModelKnob (modelIndex, s, takeBack[(size_t) at]);
         int length = n - at;
         if (incomingModel >= 0)
             length = std::min (length, incomingReady ? warmRemaining : readyCheckRemaining);
@@ -381,7 +384,7 @@ void EqChain::processChunk (float* const* channels, int numChannels, int n, cons
     }
 }
 
-void EqChain::followModelKnob (int modelIndex, const ChainSettings& s, double driveGain) noexcept
+void EqChain::followModelKnob (int modelIndex, const ChainSettings& s, double toTakeBack) noexcept
 {
     // A running crossfade finishes first: dropping a half-faded model would click.
     if (fadeRemaining > 0 || modelIndex == incomingModel)
@@ -395,7 +398,7 @@ void EqChain::followModelKnob (int modelIndex, const ChainSettings& s, double dr
     auto& r = runners[(size_t) incomingModel];
     r.model->setSettings (settingsFor (static_cast<Model> (incomingModel), s));
     r.model->beginBuild();
-    restart (r, driveGain);
+    restart (r, toTakeBack);
     incomingReady = r.model->ready();
     readyCheckRemaining = readyCheckSamples;
     warmRemaining = warmLength;
@@ -403,14 +406,14 @@ void EqChain::followModelKnob (int modelIndex, const ChainSettings& s, double dr
 
 void EqChain::runModels (int numChannels, int from, int length, const ChainSettings& s) noexcept
 {
-    // Each running model: its stages, the inverse of Drive and of its stages' gain, its pad.
+    // Each running model: its stages, the inverse of its stages' gain and of the Drive to take back, its pad.
     auto runAndCompensate = [&] (int index, std::array<std::vector<double>, maxChannels>& wet)
     {
         auto& r = runners[(size_t) index];
         const std::array<const double*, maxChannels> in { driven[0].data() + from, driven[1].data() + from };
         const std::array<double*, maxChannels> out { wet[0].data() + from, wet[1].data() + from };
         runModel (r, settingsFor (static_cast<Model> (index), s), in.data(), numChannels, length, out.data());
-        compensate (r, numChannels, length, out.data(), drives.data() + from);
+        compensate (r, numChannels, length, out.data(), takeBack.data() + from);
     };
 
     runAndCompensate (activeModel, wetA);

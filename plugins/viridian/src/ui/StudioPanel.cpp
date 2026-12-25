@@ -175,6 +175,9 @@ void StudioPanel::buildControls()
 
     auto& drive = addSlider (params::drive, "DRIVE", outputRow (0), tips::drive().withContext ("The line below shows the level that meets the circuit; 0 dBFS is +18 dBu."));
     drive.setCaption ([this] { return shownCaption; });
+    addToggle (autoGainKey, params::autoGain, autoGainSwitch());
+    autoGainKey.setTitle ("Auto Gain");
+    setTip (autoGainKey, tips::autoGain());
     addSlider (params::output, "OUTPUT", outputRow (1), tips::output()).setBipolar (true);
     addSlider (params::tolerance, "TOLERANCE", outputRow (2), tips::tolerance());
     addSlider (params::noise, "NOISE", outputRow (3), tips::noise());
@@ -305,6 +308,7 @@ void StudioPanel::paint (juce::Graphics& g)
     g.drawText (a.active ? a.legend : "ALT", switchRow (0), juce::Justification::centredLeft, false);
     g.setColour (sp.textDim);
     g.drawText ("EQ IN", switchRow (1), juce::Justification::centredLeft, false);
+    g.drawText ("AUTO GAIN", autoGainRow(), juce::Justification::centredLeft, false);
     g.drawText ("EQ WORKS ON", switchRow (2).translated (0.0f, -6.0f), juce::Justification::centredLeft, false);
 }
 

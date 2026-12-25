@@ -47,8 +47,8 @@ All in `Theme.h` / `Theme.cpp`; the studio view's layout in `StudioTheme.h`.
     │ │                                                            │ │ [ CONSOLE          ] │
 246 │ └────────────────────────────────────────────────────────────┘ │ [ MASTERING        ] │
 266 │ HIGH-PASS │ LOW [BELL] │ LOW-MID │ HIGH-MID │ HIGH [BELL] │ LOW-PASS │                  │
-326 │  freq ◯   │  freq ◯    │ freq ◯  │  freq ◯  │  freq ◯     │  freq ◯  │   DRIVE Ø104     │
-436 │           │  gain ◯    │ gain ◯  │  gain ◯  │  gain ◯     │          │   centre y 368   │
+326 │  freq ◯   │  freq ◯    │ freq ◯  │  freq ◯  │  freq ◯     │  freq ◯  │  DRIVE Ø104 y 352│
+436 │           │  gain ◯    │ gain ◯  │  gain ◯  │  gain ◯     │          │ [AUTO GAIN] y 473│
 491 │ [EQ IN]   │            │         │          │             │  [ALT]   │                  │
 546 │           │  Q ◯       │ Q ◯     │  Q ◯     │  Q ◯        │          │ STEREO ◯ OUTPUT ◯│
 622 │ ─────────────────────── ▭ ADVANCED ▾ ─────────────────────────────────────────────────  │
@@ -60,6 +60,7 @@ All in `Theme.h` / `Theme.cpp`; the studio view's layout in `StudioTheme.h`.
   y 326, 436, 546, 110 apart: a scale's top mark clears the legend of the row above it.
 - The shape key sits beside LOW and HIGH, the pair centred on its column. EQ IN and Alt stand
   under the two filters, half way between the Gain and the Q row.
+- **AUTO GAIN** is a compact key under Drive's legend, clear of the scales of Stereo and Output.
 - The five model keys are together as tall as the curve window, on whole pixels.
 - **ADVANCED** opens a 120-high deck under the panel: Tolerance and Noise (CIRCUIT), the analyser's mode
   and its speed. Opening it makes the window taller; the state is saved with the session.
@@ -135,7 +136,8 @@ dragging down turns them up.
 - **CURVE:** the window with nodes; the analyser's mode and speed as chips.
 - **Six cards**, one per slot, the same three rows as the panel's.
 - **LEVEL:** input and output meters, Drive with the level in the circuit under it ("about +3 dBu in the circuit":
-  the held block RMS as a sine's peak, 0 dBFS = +18 dBu, plus Drive), Output, Tolerance, Noise.
+  the held block RMS as a sine's peak, 0 dBFS = +18 dBu, plus Drive), its AUTO GAIN
+  switch, Output, Tolerance, Noise.
 
 ## Texts, tips and the manual
 

@@ -79,23 +79,25 @@ namespace studio
         return { c.getRight() - 8.0f - 48.0f, c.getY() + 7.0f, 48.0f, 18.0f };
     }
 
-    // Right: the meters over Drive, Output, Tolerance and Noise.
+    // Right: the meters over Drive with its Auto Gain switch, Output, Tolerance and Noise.
     inline constexpr int outputRows = 4;
-    inline constexpr float outputRowPitch = 56.0f;
+    inline constexpr float outputRowPitch = 56.0f, driveCaptionHeight = 14.0f, autoGainPitch = 28.0f;
     inline R meters()
     {
         const auto c = outputCard();
         // Two bars, centred in a card as wide as the siblings' three need.
         constexpr auto inset = 30.0f;
         return { c.getX() + cardPad + inset, c.getY() + cardTitleHeight + 4.0f, c.getWidth() - 2.0f * cardPad - inset,
-                 c.getHeight() - cardTitleHeight - 4.0f - 16.0f - (float) outputRows * outputRowPitch - 14.0f };
+                 c.getHeight() - cardTitleHeight - 4.0f - 16.0f - (float) outputRows * outputRowPitch - driveCaptionHeight - autoGainPitch };
     }
     inline R outputRow (int row)
     {
         const auto c = outputCard();
         // Drive's row is taller: its caption prints the level in the circuit.
-        return { c.getX() + cardPad, meters().getBottom() + 16.0f + (float) row * outputRowPitch + (row > 0 ? 14.0f : 0.0f), c.getWidth() - 2.0f * cardPad, rowHeight + (row == 0 ? 10.0f : 0.0f) };
+        return { c.getX() + cardPad, meters().getBottom() + 16.0f + (float) row * outputRowPitch + (row > 0 ? driveCaptionHeight + autoGainPitch : 0.0f), c.getWidth() - 2.0f * cardPad, rowHeight + (row == 0 ? 10.0f : 0.0f) };
     }
+    inline R autoGainRow()    { return outputRow (0).translated (0.0f, outputRowPitch + driveCaptionHeight - 8.0f).withHeight (22.0f); }
+    inline R autoGainSwitch() { return autoGainRow().withTrimmedLeft (autoGainRow().getWidth() - 58.0f); }
 }
 
 } // namespace viridian::ui

@@ -35,6 +35,7 @@ public:
     ModelRow& getModelRow (Model m) noexcept { return *modelRows[(size_t) m]; }
     StudioToggle& getAltKey() noexcept { return altKey; }
     StudioToggle& getEqInKey() noexcept { return eqInKey; }
+    StudioToggle& getAutoGainKey() noexcept { return autoGainKey; }
     StudioToggle& getShapeKey (Slot s) noexcept { return s == Slot::low ? lowShapeKey : highShapeKey; }
     StudioToggle& getStereoKey (StereoMode m) noexcept { return *stereoKeys[(size_t) m]; }
     StudioToggle& getAnalyserModeKey (PanelController::AnalyserMode m) noexcept { return *modeKeys[(size_t) m]; }
@@ -59,6 +60,7 @@ private:
 
     StudioToggle altKey { "", StudioToggle::Style::toggleSwitch };
     StudioToggle eqInKey { "", StudioToggle::Style::toggleSwitch };
+    StudioToggle autoGainKey { "", StudioToggle::Style::toggleSwitch };
     StudioToggle lowShapeKey { "BELL", StudioToggle::Style::chip };
     StudioToggle highShapeKey { "BELL", StudioToggle::Style::chip };
     std::vector<std::unique_ptr<juce::ButtonParameterAttachment>> buttonAttachments;

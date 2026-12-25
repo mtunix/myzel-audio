@@ -130,6 +130,7 @@ const std::vector<Scene> scenes {
       } },
     { "10-bypass", [] (ViridianProcessor& p) { preset ("Bass Growl") (p); setParam (p, params::bypass, 1.0f); } },
     { "11-eq-out", [] (ViridianProcessor& p) { preset ("Bass Growl") (p); setParam (p, params::eqIn, 0.0f); } },
+    { "11b-auto-gain-off", [] (ViridianProcessor& p) { preset ("Bass Growl") (p); setParam (p, params::autoGain, 0.0f); } },
     { "12-scale-75", preset ("Vocal Presence"), 0.5f, 0.75f },
     { "13-scale-200", preset ("Vocal Presence"), 0.5f, 2.0f },
     { "14-wide-range", [] (ViridianProcessor& p)
@@ -204,6 +205,7 @@ std::vector<myzel::ui::Tip> tipSheet()
                            tips::panelDrag (tips::drive()),
                            tips::catchesAt (tips::output(), tips::catchesAt0dB),
                            tips::stereo(),
+                           tips::autoGain().withState (State::on),
                            tips::eqIn().withState (State::on),
                            tips::tolerance(),
                            tips::noise(),

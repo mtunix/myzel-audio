@@ -26,7 +26,7 @@ Viridian models the circuit, as Umber does:
 - the **inductors saturate**: the coils of the inductor model's mids and high-pass give way a little when
   pushed (a few tenths of a dB at the amps' limit); its softer, fatter lows are the transformers' doing;
 - every model has its **amplifier stages and transformers**, so Drive changes the colour, not the
-  level;
+  level (or both, with Auto Gain off);
 - the curve display is the model's **exact** transfer function, not an approximation.
 
 ## Decisions
@@ -61,7 +61,8 @@ Every model fills the same slots. Legends, detents and ranges follow the model (
 | **LPF** | Freq | Low-pass, the model's bottom position … Off |
 | **Model** | 5 illuminated keys | ~20 ms crossfade between the two networks (both run during the fade) |
 | **Alt** (key) | One model-specific switch | Console: early ↔ later curves of the same console EQ (02 ↔ 242); Inductor: Hi-Q mid; Proportional: the fixed band-pass filters in; Passive, Mastering: dimmed |
-| **Drive** | −12 … +24 dB into the model's input stage | Output gets the exact inverse of the model's small-signal gain, so Drive changes colour, not level |
+| **Drive** | −12 … +24 dB into the model's input stage | Output gets the exact inverse of the model's small-signal gain |
+| **Auto Gain** (key) | On (default), off | On: Drive is taken back off after the model, so it changes colour, not level. Off: the level follows Drive (Settled 23) |
 | **EQ In** (key) | | Bypasses the EQ network, keeps the amps and transformers (the hardware's EQ IN switch) |
 | **Output** | ±24 dB | |
 | **Stereo** | Stereo, Mid, Side | Mid or Side: only that half goes through the EQ network (M/S around the network, amps stay L/R) |
@@ -85,7 +86,7 @@ The set, in host order (`src/plugin/Parameters.h`, version hint 1; `tests/Parame
 holds it): `model` (5, default Inductor); `hpfFreq`, `lowFreq`, `lowGain`, `lowQ`, `lowShape`,
 `lmFreq`, `lmGain`, `lmQ`, `hmFreq`, `hmGain`, `hmQ`, `highFreq`, `highGain`, `highQ`,
 `highShape`, `lpfFreq` (0 … 1; shapes are switches, off = shelf); `alt`; `drive` (−12 … +24 dB);
-`eqIn` (default on); `output` (±24 dB); `stereo` (Stereo, Mid, Side); `tolerance` and `noise`
+`autoGain` (default on); `eqIn` (default on); `output` (±24 dB); `stereo` (Stereo, Mid, Side); `tolerance` and `noise`
 (0 … 100 %, default 0); `bypass` (the host's bypass parameter, not in presets). No Mix. State tag
 `ViridianState`, preset tag `ViridianPreset`. Later sections take their own prefix (`dyn…`) and
 version hint 2.
@@ -127,7 +128,7 @@ Decided in M0 (the scaffold):
 in ─► Drive ─► ↑2× ─► input stage (transformer / amp, nonlinear) ─► ↓2×
    ─► M/S encode (Stereo) ─► EQ network (linear sections at host rate; nonlinear inductors at 2×)
    ─► M/S decode ─► ↑2× ─► make-up / line amp ─► output transformer ─► ↓2×
-   ─► inverse small-signal gain ─► DC block ─► Output ─► Bypass ─► out
+   ─► inverse small-signal gain (with Auto Gain, inverse Drive) ─► DC block ─► Output ─► Bypass ─► out
 ```
 
 - **Linear networks.** Each model's EQ network is analysed once, symbolically (`tools/netlist`,
@@ -399,7 +400,8 @@ same functions on its own grids (Deviations 13):
 - **Display = audio:** the drawn curve equals the measured response within 0.05 dB.
 - **Nonlinear inductor:** at −40 dBFS equals the linear section within 0.01 dB; THD and the band's
   shift vs level reported, against an ngspice transient with a saturating core.
-- **Drive compensation:** small-signal level within ±0.1 dB over the whole Drive range.
+- **Drive compensation:** small-signal level within ±0.1 dB over the whole Drive range; without Auto Gain
+  within ±0.1 dB of Drive.
 - **THD vs level** at 50 Hz, 1 kHz, 10 kHz per model; Mastering below −100 dB at Drive 0.
 - **Aliasing:** a tone at −1 dBFS, 44.1 kHz: below −80 dBc at every Drive (Settled 16) and every
   EQ setting (*Provisional* 4): 1, 3, 7, 11 and 15 kHz over Init, every band at work, each band
@@ -478,6 +480,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **M4 status (2026-12-25): panel, curve window with analyser, Advanced deck, studio view, 40 presets.**
 - **M5 preparation (2026-12-25): manual and release notes written, pluginval and clap-validator pass; listening, hosts and the release are open.**
 - **Review round (2026-12-25): five independent reviews of M2 ... M5, their findings worked in; every gate met but the CPU, which is not measured.**
+- **Auto Gain (2026-12-25): a key under Drive, on by default; off, the level follows Drive.**
 
 ## Deviations from this plan
 

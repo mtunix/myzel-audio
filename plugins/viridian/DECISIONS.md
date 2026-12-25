@@ -257,6 +257,12 @@ decided; these are what the code does instead.
     The separate ceiling for Drive into the rails (Console 10 %) is the orchestrator's,
     provisional: the alias-free clip solver measures 8.6 to 8.8 % at Drive +24.
 
+23. **Auto Gain is a key** (user, 2026-12-25, after the first listening: a Drive that never gets louder
+    reads as broken). `autoGain`, on by default as in Umber, so presets and earlier sessions sound as before. Off, the
+    chain keeps Drive in the level (`EqChain::kept`): the circuit is driven alike either way, the outputs
+    differ by exactly Drive. The key glides as Drive does. Rejected: renaming Drive to Colour, which leaves
+    no way to push the level.
+
 ## Provisional (to confirm)
 
 1. **Settings that change between `prepareToPlay` and the first block, or across a host's

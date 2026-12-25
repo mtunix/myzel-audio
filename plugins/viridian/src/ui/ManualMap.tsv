@@ -18,6 +18,7 @@ highQ	the-four-bands
 highShape	the-four-bands
 alt	alt		the-models
 drive	drive		the-models
+autoGain	drive		output
 output	output
 eqIn	eq-in
 stereo	stereo

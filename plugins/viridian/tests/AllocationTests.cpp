@@ -30,7 +30,7 @@ TEST_CASE ("Allocation: the chain allocates nothing while every parameter is aut
         {
             for (int k = 0; k < 3; ++k)
             {
-                const auto which = (int) (unit (rng) * 23.0f);
+                const auto which = (int) (unit (rng) * 24.0f);
                 if (which < numControls)
                     s.positions[(size_t) which] = unit (rng) < 0.3f ? (unit (rng) < 0.5f ? 0.0f : 1.0f) : unit (rng);
                 else if (which == numControls)
@@ -45,6 +45,8 @@ TEST_CASE ("Allocation: the chain allocates nothing while every parameter is aut
                     s.tolerance = unit (rng) < 0.5f ? 0.0f : unit (rng);
                 else if (which == numControls + 5)
                     s.noise = unit (rng);
+                else if (which == numControls + 6)
+                    s.autoGain = unit (rng) < 0.5f;
                 else
                     s.driveDb = -12.0f + 36.0f * unit (rng), s.outputDb = -24.0f + 48.0f * unit (rng);
             }

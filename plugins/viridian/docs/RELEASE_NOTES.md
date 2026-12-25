@@ -18,7 +18,8 @@ the knobs pull on each other and the colour all come from the circuit you pick. 
   change with it, and what a model does not have dims.
 - **A curve window that shows the real thing:** the response the circuit runs, each band behind it, and
   a live analyser (post, or pre and post).
-- **Drive** pushes the signal into the amps, coils and transformers and keeps the level where it was.
+- **Drive** pushes the signal into the amps, coils and transformers and keeps the level where it was. Turn **Auto Gain** off and it gets
+  louder as well, as on the hardware.
 - **EQ In** takes out the curve and leaves the circuit in; **Stereo** puts the curve on both sides, the
   middle or the sides alone.
 - **Two views:** a hardware-style panel, and a studio view with exact values, meters and nodes you

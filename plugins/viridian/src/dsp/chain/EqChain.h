@@ -70,6 +70,7 @@ struct ChainSettings
     bool alt = false;
     SlotPositions positions = defaultPositions();
     float driveDb = 0.0f;
+    bool autoGain = true;           // off: the level follows Drive
     bool eqIn = true;
     float outputDb = 0.0f;
     StereoMode stereo = StereoMode::stereo;
@@ -82,7 +83,8 @@ struct ChainSettings
     The Viridian signal path (PLAN.md, Signal flow):
 
         in -> Drive -> [model: its stages, each oversampled run inside one 2x pair, a band-limit
-           in front of the first pair and behind each] -> inverse small-signal gain -> model
+           in front of the first pair and behind each] -> inverse small-signal gain (and, with
+           Auto Gain, inverse Drive) -> model
            crossfade -> DC block -> Output -> Bypass -> out
 
     Every model exists from prepare() and owns its stages (EqModel); the chain runs them in order,
@@ -147,16 +149,16 @@ private:
         int pad = 0;
         std::array<std::vector<double>, maxChannels> delay;
         int delayWrite = 0;
-        std::vector<double> driveDelay;     // Drive as it went in, `latency` samples ago
+        std::vector<double> driveDelay;     // the part of Drive to take back, as it went in `latency` samples ago
         int driveWrite = 0;
     };
 
     void runModel (Runner&, const ModelSettings&, const double* const* in, int numChannels, int numSamples,
                    double* const* out) noexcept;
-    void compensate (Runner&, int numChannels, int numSamples, double* const* io, const double* drives) noexcept;
-    void restart (Runner&, double driveGain) noexcept;
+    void compensate (Runner&, int numChannels, int numSamples, double* const* io, const double* toTakeBack) noexcept;
+    void restart (Runner&, double toTakeBack) noexcept;
     void processChunk (float* const* channels, int numChannels, int numSamples, const ChainSettings&) noexcept;
-    void followModelKnob (int modelIndex, const ChainSettings&, double driveGain) noexcept;
+    void followModelKnob (int modelIndex, const ChainSettings&, double toTakeBack) noexcept;
     void runModels (int numChannels, int from, int length, const ChainSettings&) noexcept;
     ModelSettings settingsFor (Model, const ChainSettings&) const noexcept;
 
@@ -182,11 +184,12 @@ private:
         bool moving = false;
     };
 
-    GainGlide drive, output;
+    // `kept` is the part of Drive left in the level: none with Auto Gain, all of it without.
+    GainGlide drive, kept, output;
     juce::SmoothedValue<double> bypass { 0.0 };
 
     std::array<std::vector<double>, maxChannels> driven, wetA, wetB, oversampled;
-    std::vector<double> drives, lagged;
+    std::vector<double> takeBack, lagged;
     std::array<std::vector<double>, maxChannels> dryDelay;
     int dryWrite = 0;
     std::array<myzel::dsp::DcBlocker, maxChannels> dc;

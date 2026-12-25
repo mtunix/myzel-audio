@@ -579,7 +579,7 @@ reset with the model.
 above 0 dBFS at unity, so the summing amp clips at -12.7 dBFS with a band at full boost, and
 Drive (up to +24 dB) reaches the input amp's rails. Both amps are `OpAmpClip` with gain 1, rails
 +-16 V, 6 V/us slew and loop gains 2200 and 550 (*Amplifier*). The chain divides by Drive times
-the stages' small-signal gain (exactly 1 here): Drive changes the colour, not the level.
+the stages' small-signal gain (exactly 1 here) and, with Auto Gain, of Drive: it changes the colour, not the level.
 
 ## Measured
 

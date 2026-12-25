@@ -91,6 +91,7 @@ dsp::ChainSettings ViridianProcessor::readSettings() const noexcept
     for (size_t i = 0; i < (size_t) numControls; ++i)
         s.positions[i] = params.controls[i]->load();
     s.driveDb = params.drive->load();
+    s.autoGain = flag (params.autoGain);
     s.eqIn = flag (params.eqIn);
     s.outputDb = params.output->load();
     s.stereo = static_cast<StereoMode> (juce::jlimit (0, numStereoModes - 1, choice (params.stereo)));

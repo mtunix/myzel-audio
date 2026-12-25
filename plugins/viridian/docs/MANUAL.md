@@ -14,7 +14,8 @@ To install it, use the Myzel Audio installer for your system: [Installing](../..
 2. Pick a **Model** (top right), then shape the sound with the band knobs. The curve window shows
    exactly what you get. For **Passive**, load the preset **Init Passive** first: its dials are flat
    at 0, not in the middle, so on it the other models' flat setting boosts and cuts.
-3. Turn up **Drive** for colour. The level stays the same; the circuit works harder.
+3. Turn up **Drive** for colour. With **Auto Gain** lit the level stays the same and only the circuit works
+   harder; press it out and Drive gets louder too.
 4. Use **Bypass** (top right) to compare, or **EQ IN** to take out only the curve.
 
 ## The models
@@ -113,9 +114,15 @@ Passive and Mastering have no Alt; the key dims.
 
 ### Drive
 
-−12 … +24 dB. Turns the signal up into the circuit and back down by the same amount after it, so you
-hear more of the amps, coils and transformers and not more level. At 0 dB, a peak at 0 dBFS meets
-the circuit at +18 dBu, the level of a real desk.
+−12 … +24 dB. Turns the signal up into the circuit, so you hear more of the amps, coils and
+transformers. At 0 dB, a peak at 0 dBFS meets the circuit at +18 dBu, the level of a real desk.
+
+**Auto Gain**, the key under Drive, decides what happens to the level:
+
+- **On** (the default): what Drive adds is taken back off after the circuit. You hear the colour change, not
+  the loudness, so you can judge it fairly. On a clean model a small turn may seem to do nothing.
+- **Off**: Drive gets louder as you turn it up, decibel for decibel, until the circuit starts to give way. That
+  is how the hardware behaves. +24 dB is a lot: bring **Output** down to match.
 
 - **Passive** warms up early and evenly, valve and transformer together.
 - **Inductor** thickens the lows first, where its iron saturates; pushed hard, its class-A amps join in.
@@ -170,7 +177,7 @@ wider and less perfect. At 0 both channels match exactly.
 ### Noise
 
 0–100 %, 0 by default. The circuit's own hiss and hum. At 0, silence in gives silence out. As in the real
-unit, more **Drive** means less noise under the music: it is added behind the gain that Drive turns back down.
+unit, more **Drive** means less noise under the music: it is added after Drive.
 
 ### Analyser
 
@@ -245,5 +252,5 @@ host that keeps F1 for itself, use the right-click entry.
 - **Vocal in front:** Inductor, high-pass at 80 Hz, 3.2 kHz up a few dB, the high shelf up a little.
 - **Find a problem:** Console or Mastering, a narrow band turned up, sweep until it hurts, then cut there.
 - **Air without harshness:** Mastering, High at 20 kHz as a wide shelf, +2 dB.
-- **Colour only:** EQ IN off, Drive up. The amps and transformers work on the whole sound.
+- **Colour only:** EQ IN off, Auto Gain on, Drive up. The amps and transformers work on the whole sound.
 - **Wider mix:** Stereo on Side, a gentle high shelf up. The centre stays as it is.

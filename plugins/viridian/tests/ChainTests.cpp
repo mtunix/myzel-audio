@@ -517,6 +517,78 @@ TEST_CASE ("Chain: Drive changes the colour, not the level (small signal)", "[ch
         }
 }
 
+TEST_CASE ("Chain: without Auto Gain the level follows Drive on every model (small signal)", "[chain][drive]")
+{
+    const double fs = 44100.0;
+    const auto x = sine ((size_t) (0.5 * fs), 1000.0, fs, 0.0001f);      // -80 dBFS
+    auto level = [&] (const dsp::ChainSettings& s)
+    {
+        return rmsDb (render (s, x, x, { 512 }, fs).first, (size_t) (0.25 * fs), x.size());
+    };
+    for (const auto& m : modelInfos())
+    {
+        dsp::ChainSettings s;
+        s.model = m.model;
+        s.positions = flatPositions (m.model);
+        const auto reference = level (s);
+        s.autoGain = false;
+        for (const auto drive : { -12.0f, 0.0f, 12.0f, 24.0f })
+        {
+            s.driveDb = drive;
+            const auto gain = level (s) - reference;
+            INFO (m.name << ", Drive " << drive << " dB: " << gain << " dB");
+            CHECK (std::abs (gain - drive) <= 0.1);
+        }
+    }
+}
+
+TEST_CASE ("Chain: Auto Gain moves the level only, by exactly Drive", "[chain][drive]")
+{
+    // Loud enough to clip: the circuit is driven alike either way.
+    auto s = consoleSettings();
+    s.driveDb = 12.0f;
+    const auto l = noise (24000, 1u), r = noise (24000, 2u);
+    const auto on = render (s, l, r, { 256 });
+    s.autoGain = false;
+    const auto off = render (s, l, r, { 256 });
+    const auto gain = std::pow (10.0, 12.0 / 20.0);
+    double worst = 0.0;
+    for (size_t i = 0; i < l.size(); ++i)
+        worst = std::max (worst, std::abs ((double) off.first[i] - gain * (double) on.first[i]));
+    CHECK (worst < 1.0e-5);
+}
+
+TEST_CASE ("Chain: Auto Gain switched at Drive +24 dB glides without a click, whatever the block size", "[chain][drive]")
+{
+    const double fs = 48000.0;
+    const auto x = sine ((size_t) fs, 330.0, fs, 0.01f);
+    auto play = [&] (bool from, int block)
+    {
+        dsp::EqChain chain;
+        auto s = consoleSettings();
+        s.driveDb = 24.0f;
+        s.autoGain = from;
+        chain.prepare (fs, 512, 2, s);
+        auto l = x, r = x;
+        constexpr size_t change = 25600;
+        for (size_t pos = 0; pos < l.size(); pos += (size_t) block)
+        {
+            s.autoGain = pos >= change ? ! from : from;
+            float* ptrs[] { l.data() + pos, r.data() + pos };
+            chain.process (ptrs, 2, (int) std::min<size_t> ((size_t) block, l.size() - pos), s);
+        }
+        return l;
+    };
+    for (const auto from : { true, false })
+    {
+        const auto out = play (from, 256);
+        const auto crest = viridian::gates::clickCrestDb (out, (std::int64_t) (0.1 * fs));
+        INFO ((from ? "off: " : "on: ") << crest << " dB");
+        CHECK (crest <= -60.0);
+        CHECK (same (out, play (from, 64)));
+    }
+}
+
 TEST_CASE ("Chain: a model change crossfades over 20 ms without a click", "[chain]")
 {
     const double fs = 48000.0;
@@ -597,6 +669,7 @@ TEST_CASE ("Chain: switch changes (shape, filter in or out, card, EQ In, Stereo)
         [] (dsp::ChainSettings& s) { s.positions[(size_t) Control::lpfFreq] = 1.0f; },
         [] (dsp::ChainSettings& s) { s.alt = ! s.alt; },
         [] (dsp::ChainSettings& s) { s.eqIn = false; },
+        [] (dsp::ChainSettings& s) { s.autoGain = false; },
         [] (dsp::ChainSettings& s) { s.stereo = StereoMode::side; },
     };
     int index = 0;

@@ -32,7 +32,7 @@ TEST_CASE ("Parameters: the ID set is frozen", "[parameters]")
         "model",
         "hpfFreq", "lowFreq", "lowGain", "lowQ", "lowShape", "lmFreq", "lmGain", "lmQ",
         "hmFreq", "hmGain", "hmQ", "highFreq", "highGain", "highQ", "highShape", "lpfFreq",
-        "alt", "drive", "eqIn", "output", "stereo", "tolerance", "noise", "bypass"
+        "alt", "drive", "autoGain", "eqIn", "output", "stereo", "tolerance", "noise", "bypass"
     };
 
     juce::StringArray actual;
@@ -60,11 +60,11 @@ TEST_CASE ("Parameters: presets store the sound, not Bypass", "[parameters]")
 {
     const auto& ids = params::soundParameterIds();
     CHECK_FALSE (ids.contains (params::bypass));
-    CHECK (ids.size() == 24);
+    CHECK (ids.size() == 25);
 
     for (const auto* id : params::controlIds)
         CHECK (ids.contains (id));
-    for (const auto* id : { params::model, params::alt, params::drive, params::eqIn, params::output,
+    for (const auto* id : { params::model, params::alt, params::drive, params::autoGain, params::eqIn, params::output,
                             params::stereo, params::tolerance, params::noise })
         CHECK (ids.contains (id));
 }
@@ -79,6 +79,7 @@ TEST_CASE ("Parameters: defaults are the Inductor, flat, matched and silent", "[
     CHECK_FALSE (s.alt);
     CHECK (s.positions == defaultPositions());
     CHECK (juce::exactlyEqual (s.driveDb, 0.0f));
+    CHECK (s.autoGain);
     CHECK (s.eqIn);
     CHECK (juce::exactlyEqual (s.outputDb, 0.0f));
     CHECK (s.stereo == StereoMode::stereo);

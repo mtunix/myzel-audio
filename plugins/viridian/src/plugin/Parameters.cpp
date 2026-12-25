@@ -164,7 +164,7 @@ const juce::StringArray& soundParameterIds()
         juce::StringArray s { model };
         for (const auto* id : controlIds)
             s.add (id);
-        s.addArray (juce::StringArray { alt, drive, eqIn, output, stereo, tolerance, noise });
+        s.addArray (juce::StringArray { alt, drive, autoGain, eqIn, output, stereo, tolerance, noise });
         return s;
     }();
     return ids;
@@ -245,6 +245,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         pid (drive), "Drive", NormalisableRange<float> { driveMinDb, driveMaxDb, 0.01f }, 0.0f,
         FloatAttrs().withLabel ("dB").withStringFromValueFunction (dbText)));
 
+    layout.add (std::make_unique<AudioParameterBool> (pid (autoGain), "Auto Gain", true));
     layout.add (std::make_unique<AudioParameterBool> (pid (eqIn), "EQ In", true));
 
     layout.add (std::make_unique<AudioParameterFloat> (
@@ -289,6 +290,7 @@ ParameterRefs::ParameterRefs (juce::AudioProcessorValueTreeState& apvts)
     : model     (raw (apvts, params::model)),
       alt       (raw (apvts, params::alt)),
       drive     (raw (apvts, params::drive)),
+      autoGain  (raw (apvts, params::autoGain)),
       eqIn      (raw (apvts, params::eqIn)),
       output    (raw (apvts, params::output)),
       stereo    (raw (apvts, params::stereo)),

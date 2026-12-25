@@ -32,6 +32,7 @@ namespace params
     inline constexpr auto lpfFreq   = "lpfFreq";
     inline constexpr auto alt       = "alt";
     inline constexpr auto drive     = "drive";
+    inline constexpr auto autoGain  = "autoGain";
     inline constexpr auto eqIn      = "eqIn";
     inline constexpr auto output    = "output";
     inline constexpr auto stereo    = "stereo";
@@ -83,6 +84,7 @@ struct ParameterRefs
     std::array<std::atomic<float>*, numControls> controls {};
     std::atomic<float>* alt {};
     std::atomic<float>* drive {};
+    std::atomic<float>* autoGain {};
     std::atomic<float>* eqIn {};
     std::atomic<float>* output {};
     std::atomic<float>* stereo {};

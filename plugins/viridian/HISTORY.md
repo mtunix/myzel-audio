@@ -620,3 +620,11 @@ reported, not gated: Settled 13; *Open* 15 in M1c's close-out). Open after M1: t
   - Left as they are: numerals at 75 % are the kit's own scaling, as in the sibling plugins; the coils' colour is small
     below full scale (inductor `NOTES.md`); a rare sample differs by a rounding step between block sizes (the cascades choose
     their arithmetic once a call; the test allows 1e-6).
+- **Auto Gain (2026-12-25): a key under Drive, on by default; off, the level follows Drive.**
+  From the user's first listening: a Drive that never gets louder reads as broken (Settled 23). A second glide holds
+  the part of Drive the chain keeps. Goldens unchanged, not re-recorded: on is what it was, to the bit.
+  - Off, a tone at -80 dBFS follows Drive within 0.1 dB on every model at -12, 0, +12 and +24 dB; driven into the amps,
+    on and off differ by exactly Drive. Switching it at Drive +24 dB glides at -75.6 dB (gate -60), alike at every block size.
+  - A session without the parameter opens with it on. Drive moved up 16 px on the panel for the key.
+  - *Checks:* ctest 283 of 285, the other two for the tool versions (*Open* 21); pluginval at strictness 10 passes on VST3
+    and LV2, clap-validator 32 passed, 0 failed; the editor's self-test.

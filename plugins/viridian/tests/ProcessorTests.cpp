@@ -259,7 +259,7 @@ TEST_CASE ("Processor: restoring a state undoes raw host values on switches", "[
     setParam (p, params::lowShape, 1.0f);
     const auto saved = stateOf (p);
 
-    for (const auto* id : { params::lowShape, params::highShape, params::alt, params::eqIn })
+    for (const auto* id : { params::lowShape, params::highShape, params::alt, params::autoGain, params::eqIn })
     {
         auto* param = p.getState().getParameter (id);
         const auto value = param->getValue();
@@ -288,6 +288,17 @@ TEST_CASE ("Processor: sessions from other versions load", "[processor][state]")
         juce::AudioProcessor::copyXmlToBinary (*t.createXml(), m);
         return m;
     };
+
+    SECTION ("a session from before Auto Gain opens with it on")
+    {
+        auto older = tree.createCopy();
+        older.removeChild (older.getChildWithProperty ("id", params::autoGain), nullptr);
+
+        ViridianProcessor p;
+        setParam (p, params::autoGain, 0.0f);
+        restore (p, save (older));
+        CHECK (p.readSettings().autoGain);
+    }
 
     SECTION ("a newer session's parameters are ignored")
     {

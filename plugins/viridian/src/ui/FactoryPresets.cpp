@@ -153,6 +153,7 @@ myzel::plugin::PresetFormat presetFormat()
             s.values.set (params::controlId (static_cast<Control> (i)), positions[(size_t) i]);
         s.values.set (params::alt, p.alt ? 1.0f : 0.0f);
         s.values.set (params::drive, p.drive);
+        s.values.set (params::autoGain, 1.0f);
         s.values.set (params::eqIn, 1.0f);
         s.values.set (params::output, p.output);
         s.values.set (params::stereo, static_cast<int> (p.stereo));

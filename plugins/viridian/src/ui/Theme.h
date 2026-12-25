@@ -108,7 +108,9 @@ namespace layout
     }
 
     inline constexpr float driveDiameter = 104.0f;
-    inline P driveCentre()  { return { rightCentreX, 368.0f }; }
+    inline P driveCentre()  { return { rightCentreX, 352.0f }; }
+    /** Under Drive's legend, clear of the scales of Stereo and Output. */
+    inline R autoGainKey()  { return R (98.0f, 22.0f).withCentre ({ rightCentreX, 473.0f }); }
     inline P stereoCentre() { return { rightCentreX - 58.0f, qRowY }; }
     inline P outputCentre() { return { rightCentreX + 58.0f, qRowY }; }
 

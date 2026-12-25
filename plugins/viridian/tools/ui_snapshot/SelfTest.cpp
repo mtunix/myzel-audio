@@ -85,6 +85,18 @@ int runUiSelfTest (const ScratchSession& scratch)
         processor.getState().getParameter (params::drive)->removeListener (&rec);
     }
 
+    std::printf ("Auto Gain\n");
+    {
+        auto& key = panel.getAutoGainKey();
+        check (key.getToggleState(), "Auto Gain is lit by default");
+        key.triggerClick();
+        frames (*editor, 2);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+        check (valueOf (processor, params::autoGain) < 0.5f && ! key.getToggleState(), "a click lets Drive get louder");
+        undo.undo();
+        check (valueOf (processor, params::autoGain) > 0.5f && key.getToggleState(), "and undo brings it back");
+    }
+
     std::printf ("Models relabel the panel\n");
     {
         std::vector<float> before;
@@ -234,7 +246,7 @@ int runUiSelfTest (const ScratchSession& scratch)
 
         auto all = true;
         for (const auto& id : params::soundParameterIds())
-            all = all && (studio.findSlider (id) != nullptr || id == params::model || id == params::alt || id == params::eqIn
+            all = all && (studio.findSlider (id) != nullptr || id == params::model || id == params::alt || id == params::eqIn || id == params::autoGain
                           || id == params::stereo || id == params::lowShape || id == params::highShape);
         check (all, "every sound parameter has a control");
 

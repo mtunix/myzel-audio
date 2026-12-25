@@ -21,9 +21,12 @@ namespace viridian::ui::tips
 
     inline Tip titled (const char* title, const char* text) { return Tip (text).withTitle (title); }
 
-    inline Tip drive()          { return titled ("Drive", "Turns the signal up into the circuit and back down by the same amount after it: "
-                                                          "more colour from the amps, coils and transformers, not more level.")
+    inline Tip drive()          { return titled ("Drive", "How hard the signal hits the circuit: more colour from the amps, coils and transformers. "
+                                                          "With Auto Gain on the level stays; off, it gets louder too.")
                                          .withContext ("At 0 dB, 0 dBFS meets the circuit at +18 dBu.").withManual ("drive"); }
+    inline Tip autoGain()       { return titled ("Auto Gain", "Takes Drive's level back off after the circuit, so you judge the colour, not the loudness.")
+                                         .withState (Tip::State::button)
+                                         .withContext ("Turn it off to let Drive get louder; Output trims.").withManual ("autoGain"); }
     inline Tip output()         { return titled ("Output", "Output level.").withManual ("output"); }
     inline Tip stereo()         { return titled ("Stereo", "Which part of the sound the EQ curve works on. The circuit's amps stay on left and right.")
                                          .withChoice ("Stereo", "Both sides alike.")

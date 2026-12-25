@@ -132,6 +132,8 @@ void MainPanel::buildControls()
         }
         addKnob (params::drive, layout::driveCentre(), s, tips::panelDrag (tips::drive()));
     }
+    bindToggle (autoGainKey, params::autoGain, layout::autoGainKey());
+    setTip (autoGainKey, tips::autoGain());
     {
         KnobStyle s;
         s.title = "STEREO";

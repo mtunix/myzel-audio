@@ -55,14 +55,14 @@ only while an amp's input exceeds 0.315 of its swing (-4.75 dBFS at Drive 0), an
 band-limits around its 2x stages, so a tone at -1 dBFS folds back below -85 dBc at 44.1 kHz at
 every Drive and every EQ setting the gate measures (1, 3, 7, 11 and 15 kHz; each band boosted and
 cut, the filters at their ends, random settings, every band at work, Init; read against the tone at
-the stage that clips it; console `NOTES.md`, *Measured*). Latency: 30 samples at every rate.
+the stage that clips it; console `NOTES.md`, *Measured*). Latency: 33 samples at every rate.
 
 ## Controls
 
 The same slots on every model: **HPF** · **Low** (Freq, Gain, Q, Shape) · **Low-Mid** ·
 **High-Mid** · **High** (Freq, Gain, Q, Shape) · **LPF** · **Model** · **Alt** (one switch per
-model) · **Drive** (−12 … +24 dB into the input stage, level-compensated) · **EQ In** · **Output**
-(±24 dB) · **Stereo** (Stereo, Mid, Side) · **Tolerance** and **Noise** (both off by default).
+model) · **Drive** (−12 … +24 dB into the input stage) · **Auto Gain** (on by default: Drive changes the
+colour, not the level) · **EQ In** · **Output** (±24 dB) · **Stereo** (Stereo, Mid, Side) · **Tolerance** and **Noise** (both off by default).
 Switching model never moves a knob: each model reads the same knob positions with its own
 legends, detents and ranges, and dims what it lacks.
 

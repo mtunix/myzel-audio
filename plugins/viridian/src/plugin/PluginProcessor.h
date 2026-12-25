@@ -2,6 +2,7 @@
 
 #include "common/plugin/ParameterUndo.h"
 #include "common/plugin/PresetManager.h"
+#include "common/plugin/SessionSnapshot.h"
 #include "dsp/chain/EqChain.h"
 #include "plugin/AnalyserFeed.h"
 #include "plugin/Parameters.h"
@@ -97,6 +98,7 @@ private:
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::bypass } };
+    myzel::plugin::SessionSnapshot snapshot { apvts };      // what getStateInformation reads
     dsp::EqChain chain;
     MeterValues meters;
     AnalyserFeed analyser;

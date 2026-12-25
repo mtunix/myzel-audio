@@ -138,7 +138,7 @@ juce::AudioProcessorEditor* ViridianProcessor::createEditor()
 
 void ViridianProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    myzel::plugin::sessionState::write (apvts, stateVersion, destData);
+    myzel::plugin::sessionState::write (snapshot, stateVersion, destData);
 }
 
 void ViridianProcessor::setStateInformation (const void* data, int sizeInBytes)

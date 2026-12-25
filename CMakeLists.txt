@@ -153,6 +153,12 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     add_compile_options(-ffp-contract=off)
 endif()
 
+# GCC 13 at -O3 clears doubles through an MMX register and leaves the x87 stack marked in use, so the
+# host's next long double or fmod can come out NaN. SSE2 covers everything MMX did.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-mno-mmx>)
+endif()
+
 # The Linux release runs on distros older than its compiler: it carries its own C++ runtime, with the
 # symbols hidden so a host that loads its own libstdc++ cannot bind to ours (installer/PLAN.md).
 if(MYZEL_STATIC_RUNTIME)

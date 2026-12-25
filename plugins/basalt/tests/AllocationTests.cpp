@@ -6,9 +6,57 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdint>
 
 using namespace basalt;
 using namespace basalt::testing;
+
+#if defined(__x86_64__)
+namespace
+{
+    /** Empties the x87 stack, so what is on it later was left there since. */
+    void clearX87() noexcept { __asm__ volatile ("fninit"); }
+
+    bool x87IsEmpty() noexcept
+    {
+        struct
+        {
+            std::uint16_t words[14];
+        } state;
+        __asm__ volatile ("fnstenv %0\n\tfldenv %0" : "+m" (state));
+        return state.words[4] == 0xffff;    // the tag word: two bits a register, both set in an empty one
+    }
+}
+
+// The compiler may use MMX registers, which are the x87 ones; unless they are released, the host's
+// next long double is NaN (root CMakeLists.txt, -mno-mmx).
+TEST_CASE ("Realtime: processBlock leaves the x87 registers free", "[processor][realtime][character]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+
+    for (const auto latency : { LatencyMode::normal, LatencyMode::live })
+        for (int mode = 0; mode < numCharacterModes; ++mode)
+        {
+            BasaltProcessor p;
+            p.setLatencyMode (latency);
+            p.prepareToPlay (48000.0, 512);
+            auto* character = p.getState().getParameter ("character");
+            character->setValueNotifyingHost (character->convertTo0to1 ((float) mode));
+
+            auto dirty = 0;
+            juce::MidiBuffer midi;
+            for (int block = 0; block < 40; ++block)
+            {
+                auto buffer = noise (p.getTotalNumInputChannels(), 512, (unsigned) block);
+                clearX87();
+                p.processBlock (buffer, midi);
+                dirty += x87IsEmpty() ? 0 : 1;
+            }
+            INFO ((latency == LatencyMode::live ? "Live" : "Normal") << ", Character " << mode);
+            CHECK (dirty == 0);
+        }
+}
+#endif
 
 TEST_CASE ("Allocation: processBlock allocates nothing while every parameter is automated", "[processor][realtime]")
 {

@@ -202,7 +202,9 @@ in ─► Drive stage (fitted circuit per machine, 8× residual, make-up; 39 sam
   offline renders are bit-identical. Transport positions are double precision and rebased
   periodically, so hours-long sessions don't lose precision.
 - **Denormals:** FTZ/DAZ plus flushing in loop states, as the siblings.
-- `getTailLengthSeconds()` follows Time and Feedback (infinite above 100 % and during Hold).
+- `getTailLengthSeconds()` follows Time, synced at the last tempo played, and Feedback (infinite above
+  100 % and during Hold).
+- **Bad input:** a NaN or infinite input sample reads as 0 (Deviations 51).
 
 ### Drive stage (decided 2026-12-07, issue #25; built 2026-12-07, `src/dsp/drive/NOTES.md`)
 

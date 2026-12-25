@@ -74,8 +74,10 @@ private:
         float timeMs = 0.0f;
         float compressorEnv = 0.0f;
         std::array<float, numBuses> expanderEnv {};
-        std::vector<float> compressorHistory;    // the compressor's gain per sub-block
+        std::vector<float> compressorHistory;    // the compressor's gain every historyStep samples
         int historyWrite = 0;
+        int historyPhase = 0;                    // samples since the last one stored
+        float expandLimit = 1.0f;
         float compressorGain = 1.0f;
         double excessClock = -1.0, excess = 1.0;
         myzel::dsp::SmoothRandom drift;
@@ -84,7 +86,11 @@ private:
         bool bleedSign = false;
     };
 
+    /** The history's grid counts samples from reset(), so blocks of any size look back equally far. */
+    static constexpr int historyStep = LoopContext::maxSubBlock;
+
     void setChip (int stages) noexcept;
+    void stepHistory (Line& line) const noexcept;
 
     uint32_t randomSeed;
     double fs = 48000.0;

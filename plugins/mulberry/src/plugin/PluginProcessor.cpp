@@ -192,7 +192,8 @@ double MulberryProcessor::getTailLengthSeconds() const
     if (flag (params.hold) || fb >= 0.999f)
         return std::numeric_limits<double>::infinity();
 
-    const auto bpm = (double) params.bpm->load();
+    const auto bpm = meters.hostHasTempo.load (std::memory_order_relaxed) ? meters.bpm.load (std::memory_order_relaxed)
+                                                                          : (double) params.bpm->load();
     const auto longest = std::max (resolveTime (0, bpm).ms, resolveTime (1, bpm).ms) * 0.001 * 3.0;
     // Repeats until -60 dB, plus the last echo's way out.
     const auto repeats = fb > 0.001f ? std::ceil (-3.0 / std::log10 ((double) fb)) : 1.0;
@@ -398,7 +399,7 @@ juce::AudioProcessorEditor* MulberryProcessor::createEditor()
 
 void MulberryProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    myzel::plugin::sessionState::write (apvts, stateVersion, destData);
+    myzel::plugin::sessionState::write (snapshot, stateVersion, destData);
 }
 
 void MulberryProcessor::setStateInformation (const void* data, int sizeInBytes)

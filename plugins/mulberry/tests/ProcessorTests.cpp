@@ -254,3 +254,45 @@ TEST_CASE ("Processor: tail follows Time and Feedback, infinite above 100 % and 
     setParam (p, params::hold, 1.0f);
     CHECK (std::isinf (p.getTailLengthSeconds()));
 }
+
+TEST_CASE ("Processor: a synced tail follows the host's last tempo", "[processor][tail]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    struct SlowHost final : juce::AudioPlayHead
+    {
+        juce::Optional<PositionInfo> getPosition() const override
+        {
+            PositionInfo info;
+            info.setBpm (30.0);
+            return info;
+        }
+    } host;
+
+    MulberryProcessor p;
+    setParam (p, params::feedback, 50.0f);
+    setParam (p, params::time, 2000.0f);
+    setParam (p, params::timeRight, 2000.0f);
+    setParam (p, params::sync, 0.0f);
+    const auto free = p.getTailLengthSeconds();
+
+    // A quarter note: 2 s at the host's 30 BPM, 0.5 s at the BPM parameter's 120.
+    setParam (p, params::note, (float) notes::index1_4);
+    setParam (p, params::noteRight, (float) notes::index1_4);
+    setParam (p, params::sync, 1.0f);
+    CHECK (p.getTailLengthSeconds() < free);
+
+    p.setPlayHead (&host);
+    p.setPlayConfigDetails (2, 2, 48000.0, 256);
+    p.prepareToPlay (48000.0, 256);
+    juce::AudioBuffer<float> buffer (2, 256);
+    buffer.clear();
+    juce::MidiBuffer midi;
+    p.processBlock (buffer, midi);
+    INFO (free << " s at a free 2 s, " << p.getTailLengthSeconds() << " s at 1/4 and 30 BPM");
+    CHECK (std::abs (p.getTailLengthSeconds() - free) < 1.0e-3);   // Time is stored rounded, on a log scale
+
+    // No host tempo: the BPM parameter again.
+    p.setPlayHead (nullptr);
+    p.processBlock (buffer, midi);
+    CHECK (p.getTailLengthSeconds() < free);
+}

@@ -300,6 +300,18 @@ settled; where they and this list disagree, this list is what the code does.
       `clean/NOTES.md` has it), Pattern's addition gated in both.
     - **Aliasing joins the machines' tests** on their own circuit; Reel's miss at Drive 5
       (Deviations 31) is a held row there, and fails in the tool while it is open.
+51. **A bad sample never outlives itself** (issue #91, 2026-12-25; **to confirm**). NaN and infinity at the input read
+    as 0 before anything sees them, as in Umber; finite input stays bit-identical, so Umber's clamp to +60 dBFS is
+    left out (every machine recovers from one sample of 3.4e38: the Drive stage holds it). The chain's guard now
+    sees a NaN too and resets the machine. It looks at the output only: a NaN inside a tape machine's or Delta's
+    loop reads as silence there, but with the input cleaned nothing known puts one in.
+52. **Bucket's look-back counts samples, not calls** (issue #94, 2026-12-25; **to confirm**): the compressor's gain is
+    stored on a grid of 32 samples from the machine's reset, whatever the block (`machines/bucket/NOTES.md`).
+    Alternative: one value per sample, which would change the sound at every block size.
+53. **The reported tail takes the host's last tempo when synced** (issue #95, 2026-12-25; **to confirm**), the BPM
+    parameter only before the first block or without a host tempo.
+54. **The session a host saves is `SessionSnapshot`'s copy**, never the live tree, as a host may ask on any thread
+    (issue #84, 2026-12-25; `common/DESIGN.md`, *Presets, A/B, session*).
 
 ## Settled (2026-11-11)
 

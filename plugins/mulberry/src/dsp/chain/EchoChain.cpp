@@ -470,7 +470,9 @@ void EchoChain::processSubBlock (float* left, float* right, int n, const ChainSe
 
     for (int k = 0; k < n; ++k)
     {
-        const auto x = left[k], y = right[k];
+        // One NaN or infinity from the host would stay in the duck detector and the loops for good.
+        const auto x = left[k] = std::isfinite (left[k]) ? left[k] : 0.0f;
+        const auto y = right[k] = std::isfinite (right[k]) ? right[k] : 0.0f;
         blockMeters.inputPeak = std::max (blockMeters.inputPeak, std::max (std::abs (x), std::abs (y)));
         inputSquares += (double) x * x + (double) y * y;
 
@@ -573,17 +575,19 @@ void EchoChain::processSubBlock (float* left, float* right, int n, const ChainSe
         runSlot (slot, isActive, n);
 
         float peak = 0.0f;
+        double sum = 0.0;   // finite as long as every sample is; std::max drops a NaN
         for (int k = 0; k < n; ++k)
         {
             const auto l = slot.outL[(size_t) k], r = slot.outR[(size_t) k];
             peak = std::max (peak, std::max (std::abs (l), std::abs (r)));
+            sum += (double) l + r;
             wetL[(size_t) k] += l * slot.gain;
             wetR[(size_t) k] += r * slot.gain;
             slot.gain = std::clamp (slot.gain + slot.gainStep, 0.0f, 1.0f);
         }
 
         // A misbehaving machine must never take the host down.
-        if (! std::isfinite (peak))
+        if (! std::isfinite (sum))
         {
             slot.machine->reset();
             slot.loop.reset();

@@ -197,3 +197,38 @@ TEST_CASE ("Bucket: the compander breathes (the loss between its halves mistrack
     INFO ("pass at 1 kHz: " << plain << " dB plain, " << companded << " dB through the compander");
     CHECK (std::abs (companded - 2.0 * plain) < 1.0e-9);
 }
+
+TEST_CASE ("Bucket: the echoes fade alike at every block size, whatever the Compander", "[bucket][blocksize]")
+{
+    const auto n = (size_t) (4.0 * fs);
+    const auto in = toneBurst (330.0, fs, 0.5, 0.25, n);
+
+    for (const auto compander : { 0.5f, 1.0f })
+    {
+        auto s = gates::machineAt (Machine::bucket, 400.0f, 0.8f);
+        s.paramB = compander;
+        const auto rendered = [&] (int block)
+        {
+            dsp::EchoChain chain;
+            chain.prepare (fs, 512);
+            return render (chain, s, in, n, block);
+        };
+
+        const auto reference = rendered (512);
+        for (const auto block : { 1, 16, 37, 441 })
+        {
+            const auto out = rendered (block);
+            for (const auto& [from, to] : { std::pair { 1.0, 2.0 }, { 2.0, 4.0 } })
+            {
+                const auto a = (size_t) (from * fs), b = (size_t) (to * fs);
+                const auto difference = toDb (rms (out.left, a, b)) - toDb (rms (reference.left, a, b));
+                INFO ("Compander " << compander << ", block " << block << ", " << from << " to " << to << " s: " << difference << " dB against 512");
+                CHECK (std::abs (difference) < 0.01);
+            }
+        }
+
+        // A multiple of the chain's 32-sample sub-block changes nothing at all.
+        CHECK (rendered (32).left == reference.left);
+        CHECK (rendered (96).left == reference.left);
+    }
+}

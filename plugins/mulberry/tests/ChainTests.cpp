@@ -2,6 +2,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cstring>
+#include <limits>
+
 using namespace mulberry;
 using namespace mulberry::analysis;
 
@@ -257,4 +261,70 @@ TEST_CASE ("Chain: renders are deterministic", "[chain]")
     a.reset();
     const auto z = render (a, s, in, n);
     CHECK (x.left == z.left);
+}
+
+TEST_CASE ("Chain: a NaN or infinite input sample reads as 0, on every machine", "[chain][input]")
+{
+    constexpr auto inf = std::numeric_limits<float>::infinity();
+    const auto n = (size_t) (1.2 * fs);
+
+    for (int m = 0; m < numMachines; ++m)
+    {
+        auto s = gates::machineAt (static_cast<Machine> (m), 150.0f, 0.5f);
+        s.wetOnly = false;
+        s.duck = true;
+        s.drive = 3.0f;
+
+        const auto renderWith = [&] (float badSample)
+        {
+            auto in = toneBurst (330.0, fs, 0.6, 0.25, n);
+            in.left[9000] = in.right[9007] = badSample;
+            dsp::EchoChain chain;
+            chain.prepare (fs, 256);
+            return render (chain, s, in, n);
+        };
+
+        INFO (info (static_cast<Machine> (m)).name);
+        const auto expected = renderWith (0.0f);
+        for (const auto bad : { std::numeric_limits<float>::quiet_NaN(), inf, -inf })
+        {
+            const auto out = renderWith (bad);
+            CHECK (std::memcmp (out.left.data(), expected.left.data(), n * sizeof (float)) == 0);
+            CHECK (std::memcmp (out.right.data(), expected.right.data(), n * sizeof (float)) == 0);
+        }
+    }
+}
+
+TEST_CASE ("Chain: a machine whose output turns NaN is reset and echoes again", "[chain][input]")
+{
+    // One block with a NaN cut-off stands in for a machine gone wrong; these four pass a NaN in the loop on.
+    const auto n = (size_t) (2.0 * fs);
+    const auto in = toneBurst (330.0, fs, 1.9, 0.25, n);
+
+    for (const auto machine : { Machine::clean, Machine::rack, Machine::bucket, Machine::oilCan })
+    {
+        const auto s = gates::machineAt (machine, 150.0f, 0.5f);
+        const auto renderWith = [&] (float lowCutHz)
+        {
+            dsp::EchoChain chain;
+            chain.prepare (fs, 256);
+            return render (chain, [&] (size_t pos)
+            {
+                auto t = s;
+                if (pos == 256 * 100)
+                    t.lowCutHz = lowCutHz;
+                return t;
+            }, in, n);
+        };
+
+        const auto out = renderWith (std::numeric_limits<float>::quiet_NaN());
+        INFO (info (machine).name);
+        CHECK (std::all_of (out.left.begin(), out.left.end(), [] (float v) { return std::isfinite (v); }));
+        CHECK (std::all_of (out.right.begin(), out.right.end(), [] (float v) { return std::isfinite (v); }));
+
+        const auto from = (size_t) (1.4 * fs), to = (size_t) (1.9 * fs);
+        const auto level = toDb (rms (out.left, from, to)) - toDb (rms (renderWith (s.lowCutHz).left, from, to));
+        INFO ("level afterwards: " << level << " dB against a render without it");
+        CHECK (std::abs (level) < 1.0);
+    }
 }

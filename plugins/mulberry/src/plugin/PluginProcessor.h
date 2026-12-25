@@ -3,6 +3,7 @@
 #include "dsp/chain/EchoChain.h"
 #include "common/plugin/ParameterUndo.h"
 #include "common/plugin/PresetManager.h"
+#include "common/plugin/SessionSnapshot.h"
 #include "common/plugin/StartWet.h"
 #include "dsp/NoteValues.h"
 #include "plugin/Parameters.h"
@@ -72,7 +73,7 @@ public:
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
 
-    /** Follows Time and Feedback; infinite above 100 % and while held. */
+    /** Follows Time, synced at the last tempo played, and Feedback; infinite above 100 % and while held. Any thread. */
     double getTailLengthSeconds() const override;
 
     /**
@@ -193,6 +194,7 @@ private:
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::bypass, params::hold, params::bpm, params::holdMode, params::clear } };
+    myzel::plugin::SessionSnapshot snapshot { apvts };      // what getStateInformation reads
     dsp::EchoChain chain;
     std::vector<float> monoScratch;     // the second chain channel for a mono output
     MeterValues meters;

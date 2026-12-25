@@ -47,7 +47,7 @@ void BucketMachine::prepare (double sampleRate, SlotMemory&)
     {
         auto& line = lines[l];
         line.buckets.assign ((size_t) maxBuckets, 0.0f);
-        line.compressorHistory.assign ((size_t) std::ceil (9.0 * fs / LoopContext::maxSubBlock) + 2, 1.0f);
+        line.compressorHistory.assign ((size_t) std::ceil (9.0 * fs / historyStep) + 2, 1.0f);
         line.domain.prepare (fs, ModalFilter<modes>::butterworth (filterHz (4096)), ModalFilter<modes>::butterworth (filterHz (4096)));
         line.drift.setSeed (randomSeed * 3203u + 7u * (uint32_t) (l + 1));
         line.noise.setSeed (randomSeed * 9533u + 11u * (uint32_t) (l + 1));
@@ -68,6 +68,8 @@ void BucketMachine::reset() noexcept
         line.expanderEnv = {};
         std::fill (line.compressorHistory.begin(), line.compressorHistory.end(), 1.0f);
         line.historyWrite = 0;
+        line.historyPhase = 0;
+        line.expandLimit = 1.0f;
         line.compressorGain = 1.0f;
         line.excessClock = -1.0;
         line.excess = 1.0;
@@ -79,6 +81,24 @@ void BucketMachine::reset() noexcept
     }
     dualMix = 0.0;
     snapNext = true;
+}
+
+void BucketMachine::stepHistory (Line& line) const noexcept
+{
+    // The compressor's gain one Time ago: the expander never exceeds its inverse.
+    if (line.historyPhase == 0)
+    {
+        const auto size = (int) line.compressorHistory.size();
+        const auto back = std::clamp ((int) std::lround ((double) line.timeMs * 0.001 * fs / historyStep), 1, size - 1);
+        auto at = line.historyWrite - back;
+        if (at < 0)
+            at += size;
+        line.expandLimit = 1.0f / std::max (line.compressorHistory[(size_t) at], 1.0e-3f);
+        line.compressorHistory[(size_t) line.historyWrite] = line.compressorGain;
+        line.historyWrite = (line.historyWrite + 1) % size;
+    }
+
+    line.historyPhase = (line.historyPhase + 1) % historyStep;
 }
 
 void BucketMachine::process (LoopContext& loop, const std::array<ReadList, 2>& reads,
@@ -172,21 +192,6 @@ void BucketMachine::process (LoopContext& loop, const std::array<ReadList, 2>& r
         }
     }
 
-    // The compressor's gain one Time ago (per line): the expander never exceeds its inverse.
-    std::array<float, 2> expandLimit {};
-    for (size_t l = 0; l < 2; ++l)
-    {
-        auto& line = lines[l];
-        const auto size = (int) line.compressorHistory.size();
-        const auto back = std::clamp ((int) std::lround ((double) line.timeMs * 0.001 * fs / LoopContext::maxSubBlock), 1, size - 1);
-        auto at = line.historyWrite - back;
-        if (at < 0)
-            at += size;
-        expandLimit[l] = 1.0f / std::max (line.compressorHistory[(size_t) at], 1.0e-3f);
-        line.compressorHistory[(size_t) line.historyWrite] = line.compressorGain;
-        line.historyWrite = (line.historyWrite + 1) % size;
-    }
-
     const auto noiseLevel = noiseGain (s.noise) * dbToGain (noiseDb);
     const auto bleed = noiseGain (s.noise) * dbToGain (noiseDb + 8.0f);
 
@@ -198,6 +203,7 @@ void BucketMachine::process (LoopContext& loop, const std::array<ReadList, 2>& r
         {
             auto& line = lines[l];
             const auto& list = reads[l];
+            stepHistory (line);
 
             // The clock glides and wobbles per sample, so the sampling instants never step.
             if (k == 0 || std::abs (clockRatio[l] - 1.0) > 1.0e-12 || std::abs (modStep[l]) > 0.0)
@@ -255,7 +261,7 @@ void BucketMachine::process (LoopContext& loop, const std::array<ReadList, 2>& r
                     auto& env = line.expanderEnv[b];
                     env += (a - env) * (a > env ? envAttack : envRelease);
                     expand = std::min (std::clamp (std::pow (std::max (env, 1.0e-5f) / compressorRef, expandExponent), 1.0f / 64.0f, 4.0f),
-                                       expandLimit[l]);
+                                       line.expandLimit);
                 }
                 sum[b] += y * expand;
             }

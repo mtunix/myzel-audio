@@ -57,7 +57,10 @@ rec ─► compressor (2:1 × Compander) ─► input filter (4-pole Butterworth
   expander per output bus. The chain's loss between them makes the expander mistrack: at full
   setting the per-pass loss in dB doubles (the test checks it to 1e-9). The expander never
   undoes more than the compressor did one Time earlier: a full compander in the loop otherwise
-  pumped itself into oscillation below 100 %.
+  pumped itself into oscillation below 100 %. That gain is stored and looked up on a grid of 32
+  samples counted from reset(), so the look-back is one Time at any block size (issue #94): blocks
+  of 1, 16, 37 and 441 are within 0.001 dB of 512 at 400 ms and 1.5 s, Compander 50 and 100 %
+  (test limit 0.01 dB). Stored once per call, 16-sample blocks were 4.1 dB quieter after 2–4 s.
 - **Noise** (Advanced): −78 dBFS at 50 %.
 
 ## Validation

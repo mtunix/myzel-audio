@@ -22,6 +22,7 @@ public:
     static constexpr int maxDegree = 3;
     static constexpr double targetError = 2.0e-5;
 
+    /** Every network needs the same map at a rate: it is fitted once per process and rate, then copied. */
     void prepare (double sampleRate);
 
     double sampleRate() const noexcept { return fs; }
@@ -65,6 +66,7 @@ public:
     static std::complex<double> zFromT (std::complex<double> t) noexcept;
 
 private:
+    void compute (double sampleRate);
     double fit (int degree, std::array<double, maxDegree>& a, std::array<double, maxDegree + 1>& b) const;
 
     static constexpr int seriesTerms = 48;

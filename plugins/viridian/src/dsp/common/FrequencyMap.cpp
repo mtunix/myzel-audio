@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <mutex>
 #include <numbers>
 #include <vector>
 
@@ -152,6 +153,25 @@ double FrequencyMap::fit (int degree, std::array<double, maxDegree>& a, std::arr
 }
 
 void FrequencyMap::prepare (double sampleRate)
+{
+    static std::mutex mutex;
+    static std::vector<FrequencyMap> fitted;
+    constexpr std::size_t maxFitted = 16;       // a host sweeping odd rates must not grow it for ever
+
+    const std::scoped_lock lock (mutex);
+    const auto known = std::find_if (fitted.begin(), fitted.end(), [=] (const FrequencyMap& m) { return myzel::dsp::isExactly (m.fs, sampleRate); });
+    if (known != fitted.end())
+    {
+        *this = *known;
+        return;
+    }
+    compute (sampleRate);
+    if (fitted.size() >= maxFitted)
+        fitted.erase (fitted.begin());
+    fitted.push_back (*this);
+}
+
+void FrequencyMap::compute (double sampleRate)
 {
     assert (sampleRate > 0.0);
     fs = sampleRate;

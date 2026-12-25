@@ -1,0 +1,13 @@
+Passive, the dip: a pot across the line, its wiper into a series L-C leg to ground
+* Topology and values: ../NOTES.md, "Dip section (MEQ-5)"; PassiveTopology.h's dipSection().
+*   dip 0 ... 1 (wiper at the line)
+.param dip=0 l_dip=108m c_dip=234.54n
+Vin src 0 dc 0 ac 1
+Rs src in 300
+R1 in line 510
+Rp1 line w {2.5k*(1 - dip) + 2}
+Rp2 w 0 {2.5k*dip + 2}
+Rq w a 300
+L1 a b {l_dip}
+C1 b 0 {c_dip}
+.end

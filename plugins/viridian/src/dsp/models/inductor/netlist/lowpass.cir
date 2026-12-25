@@ -1,0 +1,16 @@
+Inductor, the low-pass: 18 dB/oct Butterworth around two buffers (our own circuit)
+* ../NOTES.md, "Circuit"; written out in InductorTopology.h (LowPassTopology).
+*   f_lp   the corner: 6, 8, 10, 14, 18 kHz
+.param f_lp=18000
+.param r=10k c={1/(6.283185307179586*f_lp*r)}
+Vin in 0 dc 0 ac 1
+R1 in a {r}
+C1 a 0 {c}
+E1 b 0 a 0 1
+* Sallen-Key of Q 1: the capacitors 4 to 1
+R2 b d {r}
+R3 d f {r}
+C2 d out {2*c}
+C3 f 0 {c/2}
+E2 out 0 f 0 1
+.end

@@ -1,0 +1,39 @@
+Inductor, the shelves: 12 kHz high shelf and switched low shelf around one inverting amplifier
+* Topology and values: ../NOTES.md, "Shelves". Boost and cut are the two halves of the same
+* network, so both pots centred give exactly -1. The amplifier is ideal here (NOTES.md, "Netlists").
+*   lf_gain, hf_gain   the wipers, 0 full cut ... 1 full boost
+*   lf_cap             the low frequency switch: 35, 60, 110, 220 Hz
+*@ name InductorShelves
+*@ generate ../generated/InductorShelves.h vectors ../../../../../tests/models/inductor/generated/InductorShelvesVectors.h
+*@ input vin
+*@ output out
+*@ pot lf_gain 0.5
+*@ pot hf_gain 0.5
+*@ step lf_cap 200n 100n 47n 15n
+.param lf_gain=0.5 hf_gain=0.5
+.param lf_cap=100n
+.subckt opamp inp inn out
+*@ nullor e1
+E1 out 0 inp inn 1e9
+.ends
+Vin in 0 dc 0 ac 1
+* Low shelf: 6k8 to each end of RV2, the switched capacitors from the ends to node g
+R1 in a 6.8k
+Rva a w {50k*(1 - lf_gain)}
+Rvb w b {50k*lf_gain}
+R2 b out 6.8k
+C1 a g {lf_cap}
+C2 b g {lf_cap}
+C6 w g 10n
+R6 g 0 12k
+R3 w e 12k
+* High shelf: 620 ohm + 22 nF to each end of RV1, its wiper to the virtual earth
+R4 in h1 620
+C4 h1 h2 22n
+Rta h2 t {10k*(1 - hf_gain)}
+Rtb t h3 {10k*hf_gain}
+C5 h3 h4 22n
+R5 h4 out 620
+C3 t e 15n
+XU1 0 e out opamp
+.end

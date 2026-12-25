@@ -1,0 +1,25 @@
+Proportional, one band: a series L-C leg behind the gain ladder, on the feedback node or on the input node
+* Our own circuit (NOTES.md, "Circuit"), not a copy of a hardware schematic. The same parts give
+* boost and cut: boost hangs the leg on the inverting input (H = 1 + R / (Z + rt)), cut on the
+* non-inverting one (H = (Z + rt) / (Z + rt + R)). The shelf keys short the coil or the capacitor.
+*   f0      the frequency switch, Hz       k      10^(|dB|/20) - 1, the gain ladder: rt = r / k
+*   boost   1 boost, 0 cut                 shape  0 peak, 1 low shelf, 2 high shelf
+* The coil's own resistance is part of rt (at 12 dB rt is 335 ohm).
+.param f0=1000 k=2.98107 boost=1 shape=0
+.param r=1k x=1k w0={6.283185307179586*f0}
+.param big=1e12 tiny=1e-6
+.subckt opamp inp inn out
+E1 out 0 inp inn 1e9
+.ends
+Vin in 0 dc 0 ac 1
+Rin in p {r}
+Rfb out n {r}
+XU1 p n out opamp
+Rsn n top {boost > 0.5 ? tiny : big}
+Rsp p top {boost > 0.5 ? big : tiny}
+Rt top a {r/k}
+L1 a b {x/w0}
+RsL a b {shape > 1.5 ? tiny : big}
+C1 b 0 {1/(x*w0)}
+RsC b 0 {(shape > 0.5) && (shape < 1.5) ? tiny : big}
+.end

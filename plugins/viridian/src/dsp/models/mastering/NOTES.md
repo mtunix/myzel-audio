@@ -9,9 +9,9 @@ boost and cut: the reference for transparency. Behaviour reference: the **GML Mo
 parametric equaliser (George Massenburg Labs); the **Sontec MES-432** is the same class but was not
 sourced. Hardware names appear only here and in `PLAN.md`.
 
-Status: M0 literature notes. Nothing below is implemented or measured yet. **No schematic was
-obtained**; the 8200's is not public. **unsourced: plan value** marks numbers with no primary
-source.
+Status: built in M2 (*Circuit*, *Amplifier*, *Measured*); the sources and step tables are M0's.
+**No schematic was obtained**; the 8200's is not public, so the circuit is ours. **unsourced: plan
+value** marks numbers with no primary source.
 
 ## Sources
 
@@ -36,8 +36,8 @@ All controls continuous (8200 manual):
 | 5 (High) | 400 Hz–26 kHz | 0.4–4.0, or shelf (counter-clockwise detent) | ±15 dB |
 
 - The manual defines Q as the centre frequency of the alteration over its bandwidth. Which
-  bandwidth (−3 dB of the deviation, or of the half-gain points) is not stated: a decision for
-  M2, recorded here when made.
+  bandwidth is not stated. Ours: between the points at half the gain in dB (DECISIONS.md,
+  *Provisional* 12).
 - Gain: continuous from −15 to +15 dB, with an accurate 0 dB position and no detent. The
   manual's gain-step and Q-step plots show symmetric boost and cut families.
 - The frequency legends are approximate and vary slightly between units (manual).
@@ -55,13 +55,27 @@ and noise rises in proportion to gain, frequency and Q.
 The band topology is **unsourced**. Massenburg's 1972 paper describes an all-active RC design
 (per its listing); the forum remark ties the 8200 and the MES-432 to one topology but names none.
 
-### Netlist plan (M2)
+### As built (`MasteringTopology.h`)
 
-Our own circuit, documented here as ours: four continuous parametric sections (the slot mapping
-below picks four of the 8200's five bands) around ideal op-amps whose analog H(s) is a symmetric boost/cut bell (cut the exact
-inverse of boost) with independent frequency, gain and Q, and a shelf mode on the outer bands.
-The circuit is chosen so that the 0.05 dB prototype gate (`PLAN.md`) is met by construction:
-`tools/netlist` and ngspice must agree on it like any other model.
+Our own circuit: six buffered second-order sections in series, high-pass, Low, Low-Mid, High-Mid,
+High, low-pass; no netlist file, the polynomials are written out. With A = 10^(dB / 40),
+w the band's frequency and Q the knob's:
+
+- **Bell:** H = (s² + A w/Q s + w²) / (s² + w/(A Q) s + w²). Gain A² at w; between the half-gain
+  (dB) points the bandwidth is w / Q at every gain. Cut swaps numerator and denominator, so it is
+  boost undone to the last bit of the arithmetic.
+- **Filters:** second-order Butterworth.
+- 26 kHz (High-Mid, High) stays at every rate: the frequency map realises roots above Nyquist, and
+  what is left of the band below it is the circuit's (DECISIONS.md, *Provisional* 13).
+
+### Shelves
+
+H = (A w² + r k s + s²) / (w²/A + k/r s + s²) for the low shelf, r = √A, k = w / (Q · 0.559); the high
+shelf mirrored. The gain is A² on the shelf's side and exactly half of it (dB) at w. The factor
+0.559 (√½ over the middle of the Q travel, 1.265) puts the steepest slope without a bump at the
+knob's middle: below it the shelf gets gentler, above it it overshoots at both ends of its slope,
+more than 1 dB at Q 4 and +15 dB. The 8200's shelf is a detent of the Q knob and has no Q of its
+own; giving it one is ours.
 
 ## Amplifier
 
@@ -79,9 +93,21 @@ The circuit is chosen so that the 0.05 dB prototype gate (`PLAN.md`) is met by c
 EQ-out figure only. `PLAN.md`'s gate (THD below −100 dB at Drive 0) is ours and is measured at the
 plug-in's nominal level, which M2 maps to dBu.
 
-Mapping to Umber: Desk's line-amp loop solution for a discrete op-amp, with high open-loop gain,
-a soft class-AB output and rails at the ±18 V regulated supply (unsourced beyond the clip level);
-no transformer stages.
+As built: two `OpAmpStage`s (`common/dsp/OpAmpClip.h`, the Console's), in and out, clipping at
++26.8 dBu with 30 V/µs; loop gain 5000 (ours: puts THD at 0 dBFS near the published 0.0015 %); no
+transformers. Hiss at Noise 100 %: the EQ-in figure, −80 dBu; no hum (sourced nowhere).
+
+## Measured
+
+2026-12-25, through the chain (`ViridianTests "[models]"`, `VIRIDIAN_MODEL=mastering … "[.models]"`):
+
+| What | Result | Gate |
+|---|---|---|
+| Curve heard against the circuit, 44.1 … 192 kHz | 0.003 dB at worst | 0.05 |
+| THD at 0 dBFS (+18 dBu), Drive 0: 50 Hz, 1 kHz, 10 kHz | −102.5, −102.5, −106.7 dB | −100 |
+| THD at −20 dBFS, 1 kHz | −143.3 dB | |
+| Aliasing at worst over Drive (15 kHz, +24 dB, flat, 44.1 kHz) | −105.3 dBc | −80 |
+| Level over Drive −12 … +24 dB | 0.000 dB | 0.1 |
 
 ## Published digital models
 

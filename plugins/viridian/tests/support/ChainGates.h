@@ -592,11 +592,8 @@ inline double worstAliasDbc (const dsp::ChainSettings& base, float driveDb = 24.
     }
     auto power = [&] (double hz) { return std::norm (dft (x, hz, fs)); };
     auto tone = reference == AliasReference::input ? std::norm (dft (input, toneHz, fs)) : power (toneHz);
-    if (reference == AliasReference::clippingStage && s.model == Model::console)
-    {
-        const auto& model = dynamic_cast<const dsp::ConsoleModel&> (chain.model (Model::console));
-        tone /= std::min (1.0, std::norm (model.networkResponse (toneHz)));
-    }
+    if (reference == AliasReference::clippingStage)
+        tone /= std::min (1.0, std::norm (chain.model (s.model).networkResponse (toneHz)));
 
     // Each harmonic k f0 folded into 0 ... fs/2; the folds repeat once k f0 passes a multiple of fs
     // by every residue, which 4096 harmonics cover for any tone a test uses.

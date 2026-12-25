@@ -5,11 +5,17 @@ and console modules to a clean mastering parametric. Each model is built from it
 its own amplifier stages and transformers where the original has them, so the curves, the way the
 knobs interact and the colour all come out of that circuit. All five share one panel layout.
 
-**Status: in development.** The full signal chain runs, and **Console** is built end to end: both
-of its cards' networks generated from their netlists, its control laws and its op-amp stages,
-measured through the chain against ngspice. The other four models are placeholders that pass the
-signal through flat until they are built; the plugin runs on the generic editor until the panel
-exists.
+![Viridian](docs/screenshots/02-inductor.png)
+
+The studio view: the same controls on one flat screen, with exact values, meters and nodes on the curve.
+
+![Viridian studio view](docs/screenshots/20-studio.png)
+
+**[Manual](docs/MANUAL.md)** · [All Myzel Audio plugins](../../README.md)
+
+**Status: in development, not released.** All five models, the interface and 40 presets are built.
+Open before a release: the CPU cost on a quiet machine, a listening pass and tests in hosts
+(`PLAN.md`, *Open*).
 
 Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
 Licence: AGPLv3. Sibling of [Umber](../umber), [Cerulean](../cerulean) and
@@ -25,12 +31,13 @@ Licence: AGPLv3. Sibling of [Umber](../umber), [Cerulean](../cerulean) and
 | 4 | **Console** | Transformerless console channel EQ, two curve families on Alt | Four continuous bands, high- and low-pass |
 | 5 | **Mastering** | Clean discrete parametric, the transparency reference | Four fully parametric bands, shelf or bell at the ends, high- and low-pass |
 
-Each model's network is solved from its schematic and each runs its own amplifier stages, so the
-curves, the interaction between controls and the colour come out of the circuit, never out of a
+Each model is a circuit: the drawn one where a schematic was found (Passive, Inductor, Console), our
+own built to the published behaviour where none was (Proportional, Mastering). Each runs its own amplifier
+stages, so the curves, the interaction between controls and the colour come out of the circuit, never out of a
 drawn curve. Each model's `NOTES.md` under `src/dsp/models/` records its sources, step tables and
 what its gates must reproduce.
 
-**From schematic to filter.** `tools/netlist` reads a model's ngspice netlist, with its pots and
+**From schematic to filter.** The large networks are generated, the small ones written out by hand. `tools/netlist` reads a model's ngspice netlist, with its pots and
 switches named, and solves it exactly (symbolic nodal analysis): H(s) as a function of the pot
 positions, split into the blocks the circuit buffers apart, written out as a C++ header and
 checked against ngspice. At run time each block's poles and zeros go through a frequency map
@@ -83,7 +90,10 @@ build/plugins/viridian/tests/ViridianTests "[aliasing]"          # aliasing at e
 build/plugins/viridian/tests/ViridianTests "[gates][.report]"    # aliasing against Drive at Init, THD against level, the long automation runs
 build/plugins/viridian/tests/ViridianTests "[.perf]"             # CPU against the budget (medians): up to the rails at Drive 0 against the budget, into them (Drive +24 dB, louder input, boosts) against the ceiling, during a model change; the longest callback around every change and while every knob moves
 build/plugins/viridian/tests/ViridianTests "[realtime]"          # no allocation while every parameter is automated
-build/plugins/viridian/tests/ViridianTests "[manual]"            # no manual until M5: the embedded one is empty and every lookup comes back empty
+build/plugins/viridian/tests/ViridianTests "[models]"            # Mastering, Proportional, Inductor, Passive through the chain: curves, Drive, aliasing, THD, clicks
+VIRIDIAN_MODEL=passive build/plugins/viridian/tests/ViridianTests "[.models]"   # one model's figures: curves per rate, THD, aliasing, sweeps, CPU
+build/plugins/viridian/tests/ViridianTests "[ui]"                # the curve window's responses, the analyser, the factory presets
+build/plugins/viridian/tests/ViridianTests "[manual]"            # every control's place in the manual
 build/plugins/viridian/tests/ViridianTests_network               # frequency map, matched sections, networks
 build/plugins/viridian/tests/ViridianTests_network "[.report]"   # error by octave and phase, per rate
 build/plugins/viridian/tests/ViridianTests_network "[.perf]"     # CPU of the sections
@@ -91,7 +101,9 @@ build/plugins/viridian/tests/ViridianTests_console               # Console: curv
 build/plugins/viridian/tests/ViridianTests_console "[amp]"       # Console: the op-amp clip against the exact loop and itself
 build/plugins/viridian/tests/ViridianTests_console "[.report]"   # Console: error and phase per rate
 build/plugins/viridian/tests/ViridianTests_console "[.perf]"     # Console: CPU of the card networks
-build/plugins/viridian/tools/ViridianMeasure all --jobs 4        # every gate but the timings, full grids (exit 1 on a failed gate)
+build/plugins/viridian/tests/ViridianTests_passive               # one model's networks and amps (also _inductor, _proportional, _mastering)
+xvfb-run -a -s "-screen 0 3000x2000x24" build/plugins/viridian/tools/ViridianUiSnapshot_artefacts/Release/ViridianUiSnapshot <dir> --selftest   # the editor; without --selftest it renders every scene
+build/plugins/viridian/tools/ViridianMeasure all --jobs 4        # the Console: every gate but the timings, full grids (exit 1 on a failed gate)
 build/plugins/viridian/tools/ViridianMeasure all --quick         # the reduced grids: 18 curves, aliasing at 7 kHz, automation at 44.1 kHz
 build/plugins/viridian/tools/ViridianMeasure aliasing --jobs 8   # the aliasing grid alone: 14 170 renders, the tone scan, input near Nyquist
 build/plugins/viridian/tools/ViridianMeasure cpu callback        # the CPU budget and the callback timings, alone on a quiet machine (--help: every gate)

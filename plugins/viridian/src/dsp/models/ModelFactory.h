@@ -7,7 +7,7 @@
 namespace viridian::dsp
 {
 
-/** The model behind each Model value; models not built yet are a PlaceholderModel. */
+/** The model behind each Model value. */
 std::unique_ptr<EqModel> createModel (Model);
 
 } // namespace viridian::dsp

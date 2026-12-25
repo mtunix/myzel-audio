@@ -282,7 +282,9 @@ New in Viridian (`src/dsp/common/`), each unit tested:
   realised as a TPT SVF mix; exact digital response for the curve display.
 - `Network`: a model's generated H(s) (from `tools/netlist`) → second-order sections, per control
   update.
-- `NonlinearInductor`: a WDF inductor with a saturating core, at 2×.
+- `SaturatingCoil`: an inductor's saturating core as the excess over its linear network, at the
+  host's rate (*Deviations* 14).
+- `SwitchedNetworkStage`, `OpAmpStage`, `IronStage`: the stages the models are put together from.
 - `Oversampler2x`: from Mulberry (moved to `common/dsp/`).
 
 Moved to `common/dsp/` from Umber when Viridian first needs them, with Umber's goldens
@@ -303,7 +305,7 @@ the op-amp clip.
   (`ValveModel::standardComponents()`, `ClassAModel::standardComponents()`,
   `DeskCircuit::standard()`). Viridian passes its own values, with no fork of the solvers.
 - The SI-unit transformer/inductor core is `MagneticCore.h`, apart from the tape core
-  (`JilesAtherton.h`, normalised units, its own solver): the base for `NonlinearInductor` (M3).
+  (`JilesAtherton.h`, normalised units, its own solver): the base for `SaturatingCoil` (M3).
 - Header-only, as the rest of `common/dsp/` (`ClassACircuit.cpp` and `LineAmp.cpp` folded into
   their headers), so `MyzelDsp` stays source-free and Cerulean's build is unchanged.
 - Umber's pentode (`KorenPentode.h`, Fuzz only) stays in Umber; none of the moved blocks uses
@@ -435,21 +437,7 @@ The shared kit (`common/ui/`, `common/DESIGN.md`) as-is. New for Viridian:
   pure functions in `CurveModel.h`, as Cerulean's `TailModel.h`.
 - Relabelling legends and per-model detent scales (Cerulean's `KnobScale`).
 
-Indicative layout (base 1088 × 580; the grid is decided in M4 and recorded in `src/ui/DESIGN.md`):
-
-```
- 0 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-   │ VIRIDIAN v0.1 ‹ [CATEGORY › Preset name • SAVE ▾] › BYPASS │ A B A→B │ ↶ ↷ │ PANEL|STUDIO ⚙ │
-50 ├──────────────────────────────────────────────────────────────┬───────────────────────────┤
-   │ ┌ curve + analyser ────────────────────────────────────────┐ │   DRIVE        OUTPUT     │
-   │ └──────────────────────────────────────────────────────────┘ │  [EQ IN]  [ALT]  STEREO ◐ │
-   │  HPF     LOW        LOW-MID    HIGH-MID    HIGH       LPF    │ ────────── MODEL ──────── │
-   │   ◯      FREQ ◯     FREQ ◯     FREQ ◯      FREQ ◯      ◯     │ [PASSIVE]  [INDUCTOR]     │
-   │          GAIN ◯     GAIN ◯     GAIN ◯      GAIN ◯            │ [PROPORT.] [CONSOLE]      │
-   │          Q ◯ [SHP]  Q ◯        Q ◯         Q ◯ [SHP]         │ [MASTERING]               │
-   │ ───────────────────────── ▭ ADVANCED ▾ ─────────────────────────────────────────────────  │
-580└──────────────────────────────────────────────────────────────┴───────────────────────────┘
-```
+Built in M4; the layout, tokens and rules are in `src/ui/DESIGN.md` (base 1088 × 640).
 
 **Studio view:** the model list with taglines, a large curve with draggable band nodes (snapping
 to the model's detents), cards per band, meters IN / OUT and a drive-colour read-out.
@@ -485,6 +473,10 @@ Where each step stands, one line each; the full entries, with every measured num
 - **M1c close-out (2026-11-13): the antialiasing finished**
 - **M1c, review round 1 (2026-11-14).**
 - **M1c, review round 2 (2026-11-14).**
+- **M2 status (2026-12-25): Mastering and Proportional built, every gate met but the CPU, not measured on a quiet machine.**
+- **M3 status (2026-12-25): Inductor and Passive built, every gate met but the CPU and the coil's ngspice transient (*Open* 18, 19).**
+- **M4 status (2026-12-25): panel, curve window with analyser, Advanced deck, studio view, 40 presets.**
+- **M5 preparation (2026-12-25): manual and release notes written, pluginval and clap-validator pass; listening, hosts and the release are open.**
 
 ## Deviations from this plan
 
@@ -499,7 +491,7 @@ plugins/viridian/
   CMakeLists.txt       project() + myzel_add_plugin(Viridian …)
   src/plugin/          Processor, parameters, state
   src/dsp/             EqParams, slot mapping, ModelInfo (names, detents, ranges)
-  src/dsp/common/      MatchedSection, Network, NonlinearInductor
+  src/dsp/common/      MatchedSection, Network, SaturatingCoil, the models' stages
   src/dsp/chain/       EqChain: drive, amps, M/S, network, compensation, crossfade
   src/dsp/models/      passive/, inductor/, proportional/, console/, mastering/ (each with NOTES.md
                        and its netlist)
@@ -522,7 +514,7 @@ until the user confirms them. New provisional decisions are appended there.
 
 ## Open
 
-Open after M1: 16 and 17. The resolved items keep their numbers (other sections refer to them).
+Open: 16 to 21. The resolved items keep their numbers (other sections refer to them).
 
 1. ~~The phase gate (M1)~~: resolved by Settled 13 (M1 close-out): phase is reported per rate,
    not gated; `compare.py` prints it, console `NOTES.md` (*Measured*) records it: the bands' own
@@ -643,3 +635,18 @@ Open after M1: 16 and 17. The resolved items keep their numbers (other sections 
     several days with no measured bound on its gain. The gates stay red; the budget and the ceiling
     are Settled 22's, so raising them is the user's and the orchestrator's call (about 4.5 % and
     11.5 % would hold what is built with a margin of 0.4 and 0.25 points).
+18. **The new models' CPU (M2, M3).** Not measured on a quiet machine: on 2026-12-25 other work kept
+    the load at 14 ... 29, where the Console read about three times its known figures. Scaled by that,
+    Passive is near 4 % and Inductor near 3 % with noise (budget 5 %), and Inductor with a sine just
+    under the rails probably over it, for *Open* 17's reason. These are estimates, not results. Next
+    step: `VIRIDIAN_MODEL=<m> ViridianTests "[.models][cpu]"` at a load below 2, then each
+    model's ceiling into the rails (`ModelInfo.cpuDriveCeilingPercent` is 0 until then).
+19. **The saturating coil against ngspice (M3).** The gate at -40 dBFS is met; the transient with a
+    saturating core that PLAN asks for as a reference was not run.
+20. **What needs ears and hosts (M2 ... M5).** No listening pass was done and no host was tried
+    (the validators pass, HISTORY.md). The voicing choices to hear are *Provisional* 12 ... 17.
+21. **`validate.py` and `compare.py` with newer tools (2026-12-25).** Two ctests fail with ngspice 45.2 and sympy
+    1.14, neither for the plugin's sake: ngspice replaces the 0 ohm at a pot's end with 1e-12 ohm, and `GyratorBell` reads
+    2.7 dB off there (7.5e-6 dB with 1e-6 ohm instead), the Console 1.59 dB (0.0031 dB, every rate, all 650 settings, with
+    1e-6 ohm added in a scratch copy of its netlists); sympy prints `0` for `0.0` in `Hpf18.h`. Next step: a floor
+    of 1e-6 ohm where the tools write the pots for ngspice and a number format of the code generator's own.

@@ -95,8 +95,6 @@ TEST_CASE ("Golden: every built model on each card matches its recorded output",
                 continue;
             dsp::EqChain chain;
             chain.prepare (sampleRate, 480, 2, goldenSettings (model.model, alt));
-            if (chain.model (model.model).isPlaceholder())
-                continue;
             INFO (model.key << (alt ? " (Alt)" : ""));
 
             const auto out = gates::render (chain, goldenSettings (model.model, alt), stimulus(), 480);

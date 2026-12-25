@@ -10,8 +10,8 @@ reference: the **Neve 1073** channel amplifier (EQ, filters, amplifiers, transfo
 **Neve 1084** for the low-pass filter, the switchable high shelf and the High-Q mid. Hardware
 names appear only here and in `PLAN.md`.
 
-Status: M0 literature notes. Nothing below is implemented or measured yet. **unsourced: plan
-value** marks numbers with no primary source.
+Status: built in M3 (*Netlists*, *Coils*, *Amplifier and transformers*, *Measured*); the sources,
+step tables and drawings are M0's. **unsourced: plan value** marks numbers with no primary source.
 
 ## Sources
 
@@ -70,7 +70,8 @@ BA284 (gain, with the sensitivity switch EK20033) → BA283AV pre-amp section wi
 and the B211 presence band around it → B182 high-pass (passive, into R70 5k1) → BA283 output stage
 → output transformer T3 (LO1166, 1k5 + 10 nF across the secondary) → phase switch → output. The
 pin-level wiring of the EQ boards into the amplifiers (R37 1k2, R39 39 kΩ, R45 12 kΩ, R71 39 kΩ,
-R72 39 kΩ, R58 2k7 …) is traced from EH10023 in M3.
+R72 39 kΩ, R58 2k7 …) is on EH10023; it is not modelled (the amplifiers around the networks are
+ideal, *Netlists*).
 
 ### High-pass (B182 version C, the 1073's)
 
@@ -128,20 +129,39 @@ The 1n2 position does not fit a 1073 legend frequency; it may serve another modu
 board. The 4.8 kHz pairing and every inductance stay **unsourced** until EK20105 or a coil
 datasheet is found; the netlist starts from this table.
 
-### Netlist plan (M3)
+### Netlists
 
-- HPF: three-element T-section per position, T1295 tap with DCR (unsourced), loaded by 5k1.
-- Shelves and presence: the two networks with an amplifier model around them. For the linear
-  `tools/netlist` analysis the amplifier is an ideal op-amp first; the BA283's finite open-loop
-  gain enters only if ngspice with the discrete stage shows a difference above the 0.1 dB gate.
-- Inductors: ideal L + DCR + a parallel self-capacitance. Berners: "in the midband peaking
-  filters, the responses are drawn towards unity gain at high frequencies by parasitic
-  capacitances in the inductor", and "parasitic effects in the low-cut filter from the inductor
-  slightly reduce its resonances". Values **unsourced**; without them the curves are "what might be
-  calculated from the schematic alone", which Berners says differ measurably.
-- Nonlinear: the saturating cores belong to T1280/T1530 (presence) and T1295 (HPF), solved as
-  `NonlinearInductor` WDFs at 2× (`PLAN.md`). Their small-signal inductance must equal the linear
-  network's (gate).
+`netlist/{shelves,presence,highpass,lowpass}.cir`; `generated/InductorShelves.h` comes from the
+first (tools/netlist), the others are small enough to be written out in `InductorTopology.h` and are
+checked against ngspice (1e-3 dB, `ViridianTests_inductor`). The amplifiers are ideal in all four.
+
+- **Shelves** as drawn, both pots in one network around one inverting amplifier; the wipers centred
+  give exactly −1. The panel's dB run through laws solved from the network: the low shelf's gain at
+  DC, the high shelf's at 12 kHz.
+- **Presence** as drawn. The pot's two halves mirror the leg, so a cut is the boost upside down.
+- **High-pass** as drawn, T1295 with its winding resistance, into 5k1. What drives it is not drawn:
+  300 Ω, ours.
+- **Low-pass:** the 1084's circuit is unsourced; an 18 dB/oct Butterworth stands in (an RC and a
+  second-order section of Q 1), ours.
+- **Hi-Q:** the 1084's circuit is unsourced; ours is a tap of twice the inductance and half the
+  capacitor behind the same resistors, which doubles the Q and keeps the frequency.
+- The coils' self-capacitance is left out: no value was found. The curves are therefore "what
+  might be calculated from the schematic alone" (Berners).
+- The network and its coils run at the host's rate: at 2x, the coils' excess folded back
+  through the chain's pair at −31.7 dBc; at the host's rate the model stays below −89 dBc.
+
+### Coils
+
+The presence coils and the high-pass coil saturate (Settled 10). `SaturatingCoil` is the
+Jiles–Atherton core of `common/dsp/MagneticCore.h` against a resistive port; `SeriesCoilLeg` and
+`ShuntCoil` return only what the real core adds over the ideal coil (the *excess* flux), which the
+linear network behind them plays. The excess vanishes with the square of the level, so at low level
+the network is the drawn one whatever the coil's own discretisation bends. The saturation flux is
+0.03 V s · √L (the turns grow with the root of the inductance) and the core material a ferrite's;
+both ours. Winding resistances are ours too, from the coils' size.
+
+The sum of what the coils do to a tone's level, as the test reads it from −1.5 to +1 octaves round
+each resonance: at −40 dBFS 0.0060 dB at worst (0.36 kHz, Hi-Q; gate 0.01), at 0 dBFS 0.06 … 0.35 dB.
 
 ## Amplifier and transformers
 
@@ -152,6 +172,14 @@ datasheet is found; the netlist starts from this table.
 | BA283AV pre-amp section: TR4, TR5, TR6 (BC184C) | EX/10,283 | Class A |
 | BA283 output stage: TR1, TR2 (BC184C), TR3 (2N3055 on the drawing; BDY61 in the parts list), C6/C7 80 µF to T3 | EX/10,283 | Class A: Umber's stage is the same school (degenerated common-emitter into a class-A emitter follower, cap-coupled to the output transformer); BA283's has a third transistor |
 | Output transformer T3 (LO1166), 1k5 + 10 nF across the secondary | EH10023, EX/10,283 | Desk's JA transformer stage; core values unsourced |
+
+As built: `IronStage` (0.35 V s, 180 H) → `OpAmpStage` → the network → `OpAmpStage` → `IronStage`
+(0.45 V s, 18 H). The class-A amplifiers are op-amp stages (`OpAmpClip`) with a low loop gain (600),
+10 V/µs and uneven rails: +26 dBu on the pull-up half, 0.93 of it on the pull-down, which an
+emitter follower into a load gives first. Umber's Class A circuit would solve the transistors
+themselves; it was not tried here, for the CPU budget's sake (its cost beside this one is not
+measured), and because the published amplifiers "are highly linear" (Berners). Core values, loop gain, slew and the unevenness are ours
+(DECISIONS.md, *Provisional* 16). Noise at 100 %: hiss −83 dBu, hum −92 and −98 dBu (50 and 150 Hz), ours.
 
 Module specs (AMS Neve user guide): output > +26 dBu into 600 Ω, output impedance 75 Ω at 1 kHz;
 distortion not more than 0.07 % from 50 Hz to 10 kHz at +20 dBu into 600 Ω (80 kHz bandwidth);
@@ -191,11 +219,48 @@ No academic paper modelling the 1073 or 1084 EQ was found.
 6. **Amplifier.** THD vs level against the 0.07 % at +20 dBu spec, LF of the transformers
    saturating first.
 
+## Measured
+
+2026-12-25. The networks (`ViridianTests_inductor`; the shelves and the high-pass recomputed apart
+from the code):
+
+| Low shelf at +16 dB | 35 Hz | 60 Hz | 110 Hz | 220 Hz |
+|---|---|---|---|---|
+| Resonance over the shelf | 2.5 dB | 2.0 dB | 1.2 dB | 0 |
+| "Divot" above it | −1.2 dB at 590 Hz | −1.4 dB at 790 Hz | −1.4 dB at 1.1 kHz | −0.9 dB at 2.2 kHz |
+
+| High-pass | 50 Hz | 80 Hz | 160 Hz | 300 Hz |
+|---|---|---|---|---|
+| −3 dB at | 38.6 Hz | 64.9 Hz | 136.9 Hz | 271.1 Hz |
+| Bump above the corner | 0.56 dB | 0 | 0.88 dB | 2.05 dB |
+| Slope from half to a quarter of the legend | 15.3 dB/oct | 17.3 | 17.9 | 18.0 |
+
+| Presence Q (half-gain points) at +18 dB | 0.36 kHz | 0.7 | 1.6 | 3.2 | 4.8 | 7.2 |
+|---|---|---|---|---|---|---|
+| Normal | 0.53 | 0.57 | 0.54 | 0.48 | 0.78 | 1.08 |
+| Hi-Q | 1.05 | 1.15 | 1.08 | 0.96 | 1.55 | 2.17 |
+
+The shelves' divots and per-position resonance and the rising Q of the upper presence positions are
+Berners' findings, out of the drawing alone. The high-pass's winding resistance flattens the 50 Hz
+position's slope; the 300 Hz position's 2 dB bump is the drawn parts' (√(LC) at 400 Hz into 5k1),
+more than "without excessive resonance" suggests: a source under 300 Ω raises it, the missing
+self-capacitance would lower it. The drawing stands (Settled 20). The high shelf reads its legend at
+12 kHz and goes on rising: 18.4 dB there with the wiper at its end, 20.6 dB at 20 kHz.
+
+Through the chain (`ViridianTests "[models]"`, `VIRIDIAN_MODEL=inductor … "[.models]"`):
+
+| What | Result | Gate |
+|---|---|---|
+| Curve heard against the circuit, Hi-Q too, 44.1 … 192 kHz | within 0.011 dB | 0.1 |
+| THD at 0 dBFS (+18 dBu), Drive 0: 50 Hz, 1 kHz, 10 kHz | −63.4, −83.0, −87.0 dB | 0.07 % (−63.1 dB) at +20 dBu |
+| THD at 50 Hz, −20 dBFS | −78.2 dB (the iron) | |
+| Aliasing at worst over Drive (15 kHz, +24 dB, flat, 44.1 kHz) | −89.1 dBc | −80 |
+| Level over Drive −12 … +24 dB | 0.000 dB | 0.1 |
+
 ## Differences from `PLAN.md`'s slot mapping and model text
 
 The slot-mapping rows below are applied in M0: `PLAN.md`'s table and `src/dsp/ModelInfo.cpp` carry
-the sourced values. The nonlinear-inductor row is for M3; `PLAN.md`'s model text still says
-"low and mid band".
+the sourced values. The nonlinear-inductor row is built as sourced (Settled 10).
 
 | Item | PLAN | Sourced | Action |
 |---|---|---|---|
@@ -211,7 +276,7 @@ the sourced values. The nonlinear-inductor row is for M3; `PLAN.md`'s model text
 - The 1084 schematic: High-Q mid, low-pass filter, switched high shelf.
 - Presence switch EK20105 (capacitor-to-tap assignment) and the coils' inductances (retailer taps
   used as a starting point).
-- Inductor DCR, self-capacitance and core material for T1280, T1530, T1295.
+- Inductor DCR and core material for T1280, T1530, T1295 (ours) and their self-capacitance (left out).
 - Transformer data for T2 (31267) and T3 (LO1166).
 - The BA284 board drawing.
 

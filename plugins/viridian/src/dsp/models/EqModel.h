@@ -3,6 +3,7 @@
 #include "dsp/EqParams.h"
 #include "dsp/chain/Stage.h"
 
+#include <complex>
 #include <span>
 
 namespace viridian::dsp
@@ -59,8 +60,15 @@ public:
         return g;
     }
 
-    /** True for a model that is not built yet: it passes the signal through unchanged. */
-    virtual bool isPlaceholder() const noexcept { return false; }
+    /** The EQ network as it runs now, channel 0: realised, and the circuit's own H (j 2 pi f). 1 with EQ In off. */
+    virtual std::complex<double> networkResponse (double) const noexcept { return 1.0; }
+    virtual std::complex<double> networkAnalogResponse (double) const noexcept { return 1.0; }
+
+    /** What the transformers add at low level, over their gain at 1 kHz. */
+    virtual std::complex<double> ironResponse (double) const noexcept { return 1.0; }
+
+    /** True while a switch change is built, warmed up or crossfaded. */
+    virtual bool isSwitching() const noexcept { return false; }
 };
 
 } // namespace viridian::dsp

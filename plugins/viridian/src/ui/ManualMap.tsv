@@ -1,0 +1,35 @@
+# Control ID	anchor	row	see also (anchors, space-separated); docs/MANUALS.md
+model	the-models		the-four-bands alt
+hpfFreq	high-pass-and-low-pass
+lpfFreq	high-pass-and-low-pass
+lowFreq	the-four-bands		passives-own-knobs
+lowGain	the-four-bands		passives-own-knobs
+lowQ	the-four-bands		passives-own-knobs
+lowShape	the-four-bands
+lmFreq	the-four-bands		passives-own-knobs
+lmGain	the-four-bands		passives-own-knobs
+lmQ	the-four-bands
+hmFreq	the-four-bands		passives-own-knobs
+hmGain	the-four-bands		passives-own-knobs
+hmQ	the-four-bands		passives-own-knobs
+highFreq	the-four-bands		passives-own-knobs
+highGain	the-four-bands		passives-own-knobs
+highQ	the-four-bands
+highShape	the-four-bands
+alt	alt		the-models
+drive	drive		the-models
+output	output
+eqIn	eq-in
+stereo	stereo
+curve	the-curve-window		studio-view analyser
+advanced	advanced
+tolerance	tolerance
+noise	noise
+analyser	analyser		the-curve-window
+meters	studio-view
+bypass	header
+settings	header
+preset	header		presets
+ab	header		presets
+save	header		presets
+view	header		studio-view

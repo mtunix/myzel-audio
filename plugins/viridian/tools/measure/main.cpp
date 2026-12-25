@@ -229,12 +229,7 @@ int main (int argc, char** argv)
     };
     tool.header = [&]
     {
-        std::string placeholders;
-        dsp::EqChain chain;
-        for (const auto& m : modelInfos())
-            if (chain.model (m.model).isPlaceholder())
-                placeholders += std::string (placeholders.empty() ? "; not built yet (a placeholder that passes the signal flat): " : ", ") + m.name;
-        return kit::format ("%s, %d jobs, load average %.2f%s", o.quick ? "quick grids" : "full grids", o.jobs, kit::loadAverage(), placeholders.c_str());
+        return kit::format ("%s, %d jobs, load average %.2f", o.quick ? "quick grids" : "full grids", o.jobs, kit::loadAverage());
     };
     return kit::runMeasureTool (tool, argc, argv);
 }

@@ -1,6 +1,10 @@
 #include "plugin/PluginProcessor.h"
 
 #include "common/plugin/SessionState.h"
+#include "ui/FactoryPresets.h"
+#include "ui/ViridianEditor.h"
+
+#include <cmath>
 
 namespace viridian
 {
@@ -9,6 +13,25 @@ namespace
 {
     int choice (const std::atomic<float>* p) { return juce::roundToInt (p->load()); }
     bool flag (const std::atomic<float>* p) { return p->load() >= 0.5f; }
+
+    struct Level
+    {
+        float rms = 0.0f, peak = 0.0f;
+    };
+
+    Level levelOf (const juce::AudioBuffer<float>& buffer, int numChannels, int numSamples) noexcept
+    {
+        Level l;
+        auto sum = 0.0f;
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            const auto rms = buffer.getRMSLevel (ch, 0, numSamples);
+            sum += rms * rms;
+            l.peak = juce::jmax (l.peak, buffer.getMagnitude (ch, 0, numSamples));
+        }
+        l.rms = std::sqrt (sum / (float) juce::jmax (1, numChannels));
+        return l;
+    }
 
     /**
         A session saved before a parameter existed (the later dynamics section) gives it its
@@ -30,8 +53,14 @@ ViridianProcessor::ViridianProcessor()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, params::stateTag, params::createLayout()),
-      params (apvts)
+      params (apvts),
+      presets (std::make_unique<myzel::plugin::PresetManager> (*this, ui::presetFormat()))
 {
+}
+
+ViridianProcessor::~ViridianProcessor()
+{
+    cancelPendingUpdate();
 }
 
 void ViridianProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
@@ -80,12 +109,28 @@ void ViridianProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         buffer.clear (ch, 0, numSamples);
 
     const auto numChannels = std::min (buffer.getNumChannels(), getTotalNumOutputChannels());
+    const auto watched = analyser.isWatched();
+    const auto in = levelOf (buffer, numChannels, numSamples);
+    if (watched)
+        analyser.write (AnalyserFeed::pre, buffer.getArrayOfReadPointers(), numChannels, numSamples);
+
     chain.process (buffer.getArrayOfWritePointers(), numChannels, numSamples, readSettings());
+
+    const auto out = levelOf (buffer, numChannels, numSamples);
+    if (watched)
+    {
+        analyser.write (AnalyserFeed::post, buffer.getArrayOfReadPointers(), numChannels, numSamples);
+        analyser.advance (numSamples);
+    }
+    meters.inputRms.store (in.rms, std::memory_order_relaxed);
+    meters.outputRms.store (out.rms, std::memory_order_relaxed);
+    MeterValues::storeMax (meters.inputPeak, in.peak);
+    MeterValues::storeMax (meters.outputPeak, out.peak);
 }
 
 juce::AudioProcessorEditor* ViridianProcessor::createEditor()
 {
-    return new juce::GenericAudioProcessorEditor (*this);
+    return new ViridianEditor (*this);
 }
 
 void ViridianProcessor::getStateInformation (juce::MemoryBlock& destData)
@@ -103,6 +148,18 @@ void ViridianProcessor::setStateInformation (const void* data, int sizeInBytes)
     // Future: migrate older state versions here, based on state[sessionState::versionId].
     addMissingDefaults (state, *this);
     myzel::plugin::sessionState::restore (apvts, state);
+
+    // A restored session starts with a fresh history; hosts may call this off the message thread,
+    // and UndoManager is message-thread only.
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        undoManager.clearUndoHistory();
+    else
+        triggerAsyncUpdate();
+}
+
+void ViridianProcessor::handleAsyncUpdate()
+{
+    undoManager.clearUndoHistory();
 }
 
 } // namespace viridian

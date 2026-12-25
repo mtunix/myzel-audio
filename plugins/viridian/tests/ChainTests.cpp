@@ -13,6 +13,9 @@
 #include <cstring>
 #include <numbers>
 #include <random>
+#include <set>
+#include <typeindex>
+#include <typeinfo>
 #include <vector>
 
 using namespace viridian;
@@ -208,13 +211,16 @@ TEST_CASE ("Chain: the band-limit behind each 2x pair", "[chain]")
     CHECK (std::abs (near0 - dsp::ChainBandLimit::delaySamples) < 1.0e-6);
 }
 
-TEST_CASE ("Chain: models not built yet are placeholders that pass the signal flat", "[chain]")
+TEST_CASE ("Chain: every model is its own circuit", "[chain]")
 {
+    std::set<std::type_index> types;
+    dsp::EqChain chain;
     for (int m = 0; m < numModels; ++m)
     {
-        dsp::EqChain chain;
-        CHECK (chain.model (static_cast<Model> (m)).isPlaceholder() == (m != (int) Model::console));
+        const auto& model = chain.model (static_cast<Model> (m));
+        types.insert (typeid (model));
     }
+    CHECK (types.size() == (size_t) numModels);
 }
 
 TEST_CASE ("Chain: the output does not depend on the host's block sizes", "[chain]")
@@ -537,7 +543,7 @@ TEST_CASE ("Chain: a model crossfade holds the level of correlated models (Settl
     // Both models carry the same signal, so the fade is amplitude-complementary: a tone's level
     // stays between the two models' levels through the fade (equal power would swell by 3 dB).
     // Every model's path runs through the same 2x pairs, so the two stay in phase to the top of
-    // the band (a placeholder padded by a plain delay combed 17 dB at 15 kHz, 44.1 kHz).
+    // the band (a path padded by a plain delay combed 17 dB at 15 kHz, 44.1 kHz).
     for (const auto fs : { 44100.0, 48000.0 })
         for (const auto hz : { 1000.0, 10000.0, 15000.0, 18000.0 })
             for (const bool alt : { false, true })
@@ -656,11 +662,10 @@ TEST_CASE ("Flat is flat: every model at flat settings, EQ In on, within 0.1 dB 
                 return h;
             };
             const auto a = measure (flat);
-            // The console's own network at these settings: the chain's flat must be the circuit's.
-            std::vector<double> circuit (freqs.size(), 0.0);
-            if (const auto* console = dynamic_cast<dsp::ConsoleModel*> (&chain.model (flat.model)))
-                for (size_t k = 0; k < freqs.size(); ++k)
-                    circuit[k] = 20.0 * std::log10 (std::abs (console->networkAnalogResponse (freqs[k])));
+            // The model's own network at these settings: the chain's flat must be the circuit's.
+            std::vector<double> circuit;
+            for (const auto f : freqs)
+                circuit.push_back (20.0 * std::log10 (std::abs (chain.model (flat.model).networkAnalogResponse (f))));
             const auto b = measure (amps);
 
             double departure = 0.0, fromCircuit = 0.0;
@@ -672,9 +677,10 @@ TEST_CASE ("Flat is flat: every model at flat settings, EQ In on, within 0.1 dB 
             }
             INFO ("model " << m << (alt ? " Alt" : "") << ": " << departure << " dB from the amps-only response, "
                            << fromCircuit << " dB from the network's own response");
-            // Settled 12: a drawn circuit that lifts by itself (Console, NOTES.md "Flat") is gated
-            // against its own flat; flat circuits keep the 0.1 dB.
-            if (flat.model != Model::console)
+            // Settled 12: a drawn circuit that lifts by itself (Console and Passive, NOTES.md) is gated
+            // against its own flat, as is Proportional with its filters in; flat circuits keep the 0.1 dB.
+            const auto ownFlat = flat.model == Model::console || flat.model == Model::passive || (flat.model == Model::proportional && alt);
+            if (! ownFlat)
                 CHECK (departure <= 0.1);
             CHECK (fromCircuit <= 0.01);
         }

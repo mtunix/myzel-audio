@@ -563,3 +563,32 @@ reported, not gated: Settled 13; *Open* 15 in M1c's close-out). Open after M1: t
   test fail the CPU cases of *Open* 17 and pass every other gate (CPU and callback figures on a
   quiet machine: runs under other sessions' load read up to twice what the same cases measure
   alone). pluginval at strictness 10 passes.
+- **M2 status (2026-12-25): Mastering and Proportional built, every gate met but the CPU, not measured on a quiet machine.**
+  Mastering is six buffered second-order sections between two op-amp stages; Proportional four L-C legs behind gain
+  ladders, a switched band-pass, two op-amp stages and an output transformer (*Provisional* 12 ... 14). Drawn
+  against circuit 0.003 and 0.011 dB, THD at 0 dBFS and 1 kHz -102.5 and -94.3 dB, aliasing at worst -105.3 and
+  -84.9 dBc, Drive's level 0.000 dB; the figures are in each model's `NOTES.md`. The Console moved onto the shared
+  `SwitchedNetworkStage` and still passes its committed goldens; its output is no longer the same to the bit.
+- **M3 status (2026-12-25): Inductor and Passive built, every gate met but the CPU and the coil's ngspice transient
+  (*Open* 18, 19).** Inductor: the drawing's shelves, presence and high-pass, saturating coils (0.0060 dB at -40 dBFS,
+  gate 0.01), two transformers. Passive: the drawing's network with the dip, a push-pull valve amplifier solved as a
+  static curve, two transformers. Networks within 1e-3 dB (Inductor) and 1e-4 dB (Passive) of ngspice; aliasing at
+  worst -89.1 and -92.8 dBc. Decisions: *Deviations* 14 ... 16, *Provisional* 15 ... 17.
+  - Three of Inductor's test expectations were wrong against the drawing (recomputed apart from the code) and were
+    corrected; the coil's limit is unchanged. The "Flat is flat" chain test applied Settled 12 to the Console alone; it now
+    holds every model to its own circuit's flat within 0.01 dB, and to 0.1 dB of the amps where the circuit is flat.
+  - Inductor's coils read the presence pot at the start of every piece they were handed, so a host block that does not
+    divide the 32-sample grid heard a moving gain up to 32 samples early. They read it on the grid now; the block-size test
+    moves that gain (it had moved one Inductor lacks) and the silence test asks for exact zeros.
+  - Goldens recorded for the four models (six files); the Console's are as committed.
+- **M4 status (2026-12-25): panel, curve window with analyser, Advanced deck, studio view, 40 presets.** `src/ui/DESIGN.md`.
+  - The curve window crashed the editor on the Console: its model was never prepared. It is prepared as the chain does now.
+  - The first curve of a model took 0.1 ... 0.9 s, the frequency map's fit; one fit per rate and process now
+    (*Deviations* 17): 2 ... 11 ms, 37 ms for the first (busy machine).
+  - Factory presets put the switches they do not name on a mark (the pointer stood between two); the sound is the same.
+  - The self-test passes; it covers the analyser with a tone since the snapshot tool had left the sample rate at 0.
+- **M5 preparation (2026-12-25): manual and release notes written, pluginval and clap-validator pass; listening, hosts and the release are open.**
+  `docs/MANUAL.md`, `ManualMap.tsv`, `docs/RELEASE_NOTES.md`, two screenshots. *Open* 18 ... 20 say what is left.
+  pluginval 1.0.4 at strictness 10 passes on VST3 and LV2; clap-validator 0.4.1: 32 passed, 0 failed, 11 skipped, one
+  warning (the JUCE wrapper accepts random bytes as a state). Viridian's ctest: 272 of 274, the other two for the
+  tool versions (*Open* 21). `[.perf]` and `ViridianMeasure` were not run (a loaded machine).

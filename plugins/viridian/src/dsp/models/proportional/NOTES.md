@@ -10,10 +10,10 @@ the **API 550A** (three bands, band-pass filter) and the **API 550B** (four band
 sets used here); the **API 560** graphic is a family member, not modelled. Hardware names appear
 only here and in `PLAN.md`.
 
-Status: M0 literature notes. Nothing below is implemented or measured yet. **No schematic of the
-550A or 550B was obtained**; the circuit section is therefore built from the manufacturer's own
-descriptions and is the weakest of the five models. **unsourced: plan value** marks numbers with
-no primary source.
+Status: built in M2 (*Circuit*, *Amplifier and transformers*, *Measured*); the sources and step
+tables are M0's. **No schematic of the 550A or 550B was obtained**: the circuit is our own, built to
+the manufacturer's published behaviour, and is the weakest sourced of the five models. **unsourced:
+plan value** marks numbers with no primary source.
 
 ## Sources
 
@@ -70,22 +70,35 @@ What the manufacturer states:
   2 kHz (0.1× to 10× the centre); more boost keeps the span and narrows the curve. A constant-Q
   design (the 550A-1) spans roughly 0.25× to 4× at 2 dB.
 
-Reading of the above (ours, to verify against a schematic before M2): a reciprocal feedback
+Reading of the above (ours): a reciprocal feedback
 equaliser, the band network switched between the op-amp's input side (boost) and feedback side
 (cut), with stepped resistor ladders as the gain switch. In such a circuit the curve's bandwidth
 follows from how far the ladder moves the network's connection point, so Q rises with gain
 without any extra control: proportional Q is the circuit's response, never a drawn rule. Whether
 each band's resonance is an LC tank, a twin-T RC network or a gyrator is **not sourced**.
 
-### Netlist plan (M2)
+### As built (`netlist/band.cir`, `ProportionalTopology.h`)
 
-Blocked on a schematic. Two ways forward, for the user to choose (see the report):
+Our own circuit, not a copy of the hardware (DECISIONS.md, *Provisional* 14): four op-amp sections
+in series, one leg each. The leg is a series L and C whose reactance at the switch's frequency is R,
+behind the gain ladder's resistor rt = R / k, k = 10^(|dB| / 20) − 1. On the feedback node it
+boosts, H = 1 + R / (Z + rt); on the input node it cuts by exactly 1 / H.
 
-1. Obtain the 550A/550B schematic (a published DIY clone's documentation, the TB550A, or
-   API service documentation) and netlist it, as the other models.
-2. Design our own reciprocal stepped-ladder network that meets the manufacturer's published
-   behaviour (the step tables, ±2/4/6/9/12 dB, proportional Q, 12 dB/oct sections, exact
-   reciprocity) and document it here as our circuit, not as a copy of the hardware.
+- **Proportional Q** is the ladder's doing: the higher the boost, the smaller the resistor in series
+  with the leg and the narrower the band. Between the half-gain points (recomputed apart from the
+  code, 2026-12-25):
+
+  | Step | 2 dB | 4 dB | 6 dB | 9 dB | 12 dB |
+  |---|---|---|---|---|---|
+  | Bandwidth, octaves | 4.37 | 2.69 | 1.90 | 1.29 | 0.95 |
+  | Q | 0.23 | 0.46 | 0.71 | 1.09 | 1.50 |
+
+- **Shelves** (the PEAK keys out): the coil (high) or the capacitor (low) shorted, a first-order
+  shelf that reaches the step's gain.
+- **Band-pass** (FILTERS): 50 Hz and 15 kHz, second-order Butterworth each; the slope is ours.
+- **Between detents** the glide passes the leg's gain and frequency as part values; below the 2 dB
+  step the resistor stands still and the leg's share fades, so 0 dB is exactly flat.
+- **Tolerance** trims each leg's frequency and gain within half the spread, as fixed parts do.
 
 ## Amplifier and transformers
 
@@ -100,11 +113,9 @@ Blocked on a schematic. Two ways forward, for the user to choose (see the report
 | Output transformer | 2503 (in the 5500) | API; core data unsourced |
 | Op-amp slew rate, open-loop gain | | unsourced: plan value ("high slew") |
 
-Mapping to Umber's circuits: Desk's line amp (a discrete op-amp model with a soft class-AB output
-into asymmetric rails, a slew limit and a tabulated loop solution) for the 2520 with its rails set
-to ±16 V and a harder knee (`PLAN.md`: "hard-ish rail clip at ±16 V"); Desk's JA transformer stage
-for the output transformer, voiced lighter (`PLAN.md`). Both voicings are unsourced beyond the
-clip level and THD figures above.
+As built: an input and an output `OpAmpStage` (`common/dsp/OpAmpClip.h`) clipping at +30 dBu, loop
+gain 1000 and 13 V/µs (both ours), then one `IronStage` (Desk's hysteretic core: 0.2 V s, 6 H, light
+for a console's output transformer; ours). Hiss −84 dBu at Noise 100 % (ours).
 
 ## Published digital models
 
@@ -123,6 +134,19 @@ manuals were seen only as search-result text and are cited for the original 550A
 4. **Shelf/peak** on the low and high bands.
 5. **Band-pass** (Alt): 50 Hz to 15 kHz, switched in independently of the bands.
 6. **Headroom.** THD vs level against 0.05 % at +4 dBm and 0.07 % at +18 dBm; clip at +30 dBu.
+
+## Measured
+
+2026-12-25, through the chain (`ViridianTests "[models]"`, `VIRIDIAN_MODEL=proportional … "[.models]"`):
+
+| What | Result | Gate |
+|---|---|---|
+| Curve heard against the circuit, both Alt positions, 44.1 … 192 kHz | within 0.011 dB | 0.1 |
+| Boost plus cut, every band, step and frequency | 0 within 1e-6 dB | |
+| THD at 0 dBFS (+18 dBu), Drive 0: 50 Hz, 1 kHz, 10 kHz | −66.1, −94.3, −99.3 dB | 0.07 % (−63.1 dB) at +18 dBm |
+| Aliasing at worst over Drive (15 kHz, +12 dB, flat, 44.1 kHz) | −84.9 dBc | −80 |
+| Control sweeps and jumps at worst (Low gain, a jump) | −68.0 dB | −60 |
+| Level over Drive −12 … +24 dB | 0.000 dB | 0.1 |
 
 ## Differences from `PLAN.md`'s slot mapping and model text
 

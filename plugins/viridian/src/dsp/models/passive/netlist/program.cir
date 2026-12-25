@@ -1,0 +1,28 @@
+Passive, the program equaliser: low boost and atten, high boost with bandwidth, high atten, one LCR network
+* Topology and values: ../NOTES.md, "Circuit"; the plugin's polynomials are PassiveTopology.h's.
+* The pots are fractions of their resistance in circuit, every frequency switch is its part's value.
+*   lo_boost 0 ... 1   lo_atten 0 ... 1   hi_boost 0 ... 1 (wiper at the input)
+*   bandwidth 0 sharp ... 1 broad         hi_atten 0 ... 1
+.param lo_boost=0 lo_atten=0 hi_boost=0 bandwidth=0.5 hi_atten=0
+.param c_boost=470n c_atten=22n c_high=10n l_high=40m c_cut=94n
+Vin src 0 dc 0 ac 1
+Rs src in 300
+Rh1 in w {10k*(1 - hi_boost) + 2}
+Rh2 w a {10k*hi_boost + 2}
+C1 w h1 {c_high}
+L1 h1 h2 {l_high}
+Rbw h2 out {2.5k*bandwidth + 100}
+Rla a c {100k*lo_atten + 2}
+C2 a c {c_atten}
+Rc c out 1k
+Rm a out 1Meg
+Rx1 a x {1k*(1 - hi_atten) + 2}
+Rx2 x f {1k*hi_atten + 2}
+C3 x y {c_cut}
+Ry y f 75
+Rl out f 10k
+Rlb f 0 {10k*lo_boost + 2}
+C4 f 0 {c_boost}
+* The interstage transformer steps up 1:2 into 43k.
+Rload out 0 10.75k
+.end

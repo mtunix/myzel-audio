@@ -1,0 +1,19 @@
+Inductor, the presence band: one series LC around an inverting amplifier, boost and cut on one pot
+* Topology and values: ../NOTES.md, "Presence" and "Coils"; written out in InductorTopology.h
+* (PresenceTopology), checked against this file in tests/models/inductor.
+*   mid_gain      the wiper, 0 full cut (at the output) ... 1 full boost (at the input)
+*   l_mid, r_mid  the coil's tap and its winding; c_mid the capacitor beside it (1.6 kHz here)
+.param mid_gain=0.5
+.param l_mid=0.45 r_mid=35 c_mid=22n
+Vin in 0 dc 0 ac 1
+R1 in x 6.8k
+R2 x out 6.8k
+R3 x e 8.2k
+R4 e t 2.7k
+Rw t l1 {r_mid}
+L1 l1 c1 {l_mid}
+C1 c1 w {c_mid}
+Rva w in {10k*(1 - mid_gain) + 1u}
+Rvb w out {10k*mid_gain + 1u}
+E1 out 0 0 e 1e9
+.end

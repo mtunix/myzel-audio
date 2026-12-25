@@ -1,0 +1,13 @@
+Inductor, the high-pass: C - L - C into the 5k1 load
+* Topology and values: ../NOTES.md, "High-pass" and "Coils"; written out in InductorTopology.h
+* (HighPassTopology), checked against this file in tests/models/inductor.
+*   l_hp, r_hp   the coil's tap and its winding; c_hp both capacitors (50 Hz here)
+.param l_hp=10 r_hp=1000 c_hp=1u
+Vin in 0 dc 0 ac 1
+Rs in a 300
+C1 a b {c_hp}
+Rw b l1 {r_hp}
+L1 l1 0 {l_hp}
+C2 b out {c_hp}
+R70 out 0 5.1k
+.end

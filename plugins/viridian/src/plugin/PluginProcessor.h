@@ -1,18 +1,42 @@
 #pragma once
 
+#include "common/plugin/ParameterUndo.h"
+#include "common/plugin/PresetManager.h"
 #include "dsp/chain/EqChain.h"
+#include "plugin/AnalyserFeed.h"
 #include "plugin/Parameters.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <atomic>
+#include <memory>
+
 namespace viridian
 {
 
-class ViridianProcessor final : public juce::AudioProcessor
+/**
+    Levels published by the audio thread for the UI (lock-free): RMS per processed block, peaks as
+    "max since last read", which the UI resets with exchange (0.0f).
+*/
+struct MeterValues
+{
+    std::atomic<float> inputRms { 0.0f }, inputPeak { 0.0f };
+    std::atomic<float> outputRms { 0.0f }, outputPeak { 0.0f };
+
+    static void storeMax (std::atomic<float>& target, float value) noexcept
+    {
+        auto current = target.load (std::memory_order_relaxed);
+        while (value > current && ! target.compare_exchange_weak (current, value, std::memory_order_relaxed)) {}
+    }
+};
+
+class ViridianProcessor final : public juce::AudioProcessor,
+                                public myzel::plugin::PresetHost,
+                                private juce::AsyncUpdater
 {
 public:
     ViridianProcessor();
-    ~ViridianProcessor() override = default;
+    ~ViridianProcessor() override;
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int maximumBlockSize) override;
@@ -47,10 +71,18 @@ public:
 
     juce::AudioProcessorParameter* getBypassParameter() const override { return params.bypass; }
 
-    juce::AudioProcessorValueTreeState& getState() noexcept { return apvts; }
+    juce::AudioProcessorValueTreeState& getState() noexcept override { return apvts; }
+    MeterValues& getMeters() noexcept { return meters; }
+    AnalyserFeed& getAnalyserFeed() noexcept { return analyser; }
+
+    /** Factory and user presets (message thread only). */
+    myzel::plugin::PresetManager& getPresets() noexcept { return *presets; }
+
+    /** Undo history of user edits only (see ParameterUndoRecorder). Message thread only. */
+    juce::UndoManager& getUndoManager() noexcept override { return undoManager; }
 
     /** Non-parameter UI state (see ui/UiState.h), saved with the session. */
-    juce::ValueTree getUiState() { return apvts.state.getOrCreateChildWithName ("UI", nullptr); }
+    juce::ValueTree getUiState() override { return apvts.state.getOrCreateChildWithName ("UI", nullptr); }
 
     /** The current chain settings as the audio thread reads them (tests, tools). */
     dsp::ChainSettings readSettings() const noexcept;
@@ -59,9 +91,16 @@ public:
     static constexpr int stateVersion = 1;
 
 private:
+    void handleAsyncUpdate() override;
+
+    juce::UndoManager undoManager;
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
+    myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::bypass } };
     dsp::EqChain chain;
+    MeterValues meters;
+    AnalyserFeed analyser;
+    std::unique_ptr<myzel::plugin::PresetManager> presets;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ViridianProcessor)
 };

@@ -148,7 +148,7 @@ TEST_CASE ("Processor: Output gain is applied, Bypass returns the input delayed 
         in2 += sine.getSample (0, i - latency) * sine.getSample (0, i - latency);
         out2 += out.getSample (0, i) * out.getSample (0, i);
     }
-    // The default model is a placeholder: flat but for the chain's three band-limits' ripple.
+    // The default model is exactly flat at 1 kHz but for the chain's three band-limits' ripple.
     const auto bandLimits = 3.0 * 20.0 * std::log10 (std::abs (viridian::dsp::ChainBandLimit::response (1000.0 / rate)));
     CHECK_THAT (10.0 * std::log10 (out2 / in2), WithinAbs (-6.0 + bandLimits, 1.0e-3));
 

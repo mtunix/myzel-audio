@@ -1,5 +1,14 @@
 # Developer tools. Each tool is only built when its sources exist.
 
+# UI snapshot: renders the editor to PNG files (headless-friendly, use with xvfb-run).
+file(GLOB VIRIDIAN_UI_SNAPSHOT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/ui_snapshot/*.cpp)
+if(VIRIDIAN_UI_SNAPSHOT_SOURCES)
+    juce_add_console_app(ViridianUiSnapshot PRODUCT_NAME "ViridianUiSnapshot")
+    target_sources(ViridianUiSnapshot PRIVATE ${VIRIDIAN_UI_SNAPSHOT_SOURCES})
+    target_link_libraries(ViridianUiSnapshot PRIVATE ViridianShared)
+    myzel_prebuilt_juce(ViridianUiSnapshot console_modal)
+endif()
+
 # Measurement: renders every built model through the real chain and checks the quality gates;
 # compare.py checks its curves against ngspice. The DSP only (no plugin, no UI).
 file(GLOB VIRIDIAN_MEASURE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/measure/*.cpp)

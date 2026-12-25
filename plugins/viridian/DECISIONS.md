@@ -52,13 +52,9 @@ decided; these are what the code does instead.
    per state without finishing. There each side is generated alone (the high-pass's open-circuit
    output and output impedance, the EQ input's impedance, the bands) and `PortComposition` joins
    them exactly at control rate (console `NOTES.md`, *Implementation*).
-6. **Models not built yet are placeholders (M1).** Passive, Inductor, Proportional and Mastering
-   are `PlaceholderModel`s until their milestone: no amps and no network, the signal passes through
-   flat (Drive cancels, the chain's DC block and latency pad stay). They do not imitate the models;
-   `isPlaceholder()` says so. Their path has the plan's two oversampled runs around the network,
-   empty, so it runs through the chain's two 2x pairs as every built model's does: padded by a
-   plain delay instead, a placeholder faded against the Console combed 17 dB at 15 kHz (44.1 kHz)
-   through the IIR pairs' phase. The default model (Inductor) is therefore a placeholder until M3.
+6. ~~**Models not built yet are placeholders (M1).**~~ Closed with M3 (2026-12-25): all five models
+   are built, `PlaceholderModel` and `isPlaceholder()` are gone. What it taught stands: every model's
+   path runs through the chain's two 2x pairs, or a model crossfade combs at the top of the band.
 7. **Crossfades along a raised cosine (M1).** The model crossfade is amplitude-complementary
    (Settled 17) along a raised cosine, and switch changes inside a model fade linearly in
    amplitude along one, over 10 ms: a fade with no slope at either end enters and leaves without
@@ -157,6 +153,24 @@ decided; these are what the code does instead.
       is `aliasing`, `--curves FILE` an option of `curves` (compare.py calls it so).
     - The `[.report]` tests that printed the long runs are gone: `ViridianMeasure automation` and
       `thd` print them.
+14. **The coils' nonlinearity runs at the host's rate, as an excess over the linear network (M3,
+    2026-12-25).** The plan had `NonlinearInductor`, a WDF inductor at 2x. `SaturatingCoil` adds only
+    what the real core does beyond the ideal coil, so the matched linear network keeps the curve
+    to 20 kHz. At 2x its products folded back through the chain's pair at -31.7 dBc; at the host's
+    rate the model stays below -89 dBc. Not done: the plan's ngspice transient with a saturating core
+    (PLAN.md, *Open* 19).
+15. **`TriodeStage` and `ClassACircuit` stay Umber's (M3, 2026-12-25).** Passive's valves are a static
+    curve solved from the drawing with its feedback closed, Inductor's class-A amplifiers an
+    `OpAmpStage` with uneven rails (*Provisional* 16, 17). Viridian uses `MagneticCore`,
+    `TransformerStage` and `OpAmpClip` of the shared blocks.
+16. **Small networks are written out by hand (M2, M3).** Only the Console's cards and Inductor's
+    shelves come out of `tools/netlist`. Mastering, Proportional, Passive and the rest of Inductor
+    have their polynomials in `<Model>Topology.h`; Passive's and Inductor's are tested against ngspice's
+    figures of their netlists, Proportional's against a hand solution of `band.cir` (which equals ngspice
+    within 3e-6 dB, 84 settings, 2026-12-25). `compare.py` renders the Console only.
+17. **One frequency map per sample rate and process (M4, 2026-12-25).** `FrequencyMap::prepare` keeps
+    the fits it has made, behind a lock, off the audio thread; the numbers are the same to the bit. The
+    editor's models fitted their own before and stalled it for up to 0.9 s.
 
 ## Settled
 
@@ -428,3 +442,30 @@ decided; these are what the code does instead.
    or above unity at the tone there), the compressed tone stays the reference, and every band at
    work reads against its tone before its cuts. Reversing to (b) means a stronger antialiasing in
    the amps, or a grid without cuts; it is `AliasReference::output` in `aliasDbc()`.
+12. **What Q means on Mastering (M2, 2026-12-25).** The reference gives a Q range and no
+    definition. Ours: centre over the bandwidth between the points at half the gain in dB, the
+    same at every gain. A shelf's Q is scaled by 0.559, so the knob's middle is the steepest
+    shelf without a bump. Alternatives: the -3 dB bandwidth (narrow at low gains).
+13. **Mastering's 26 kHz stays at every sample rate (M2, 2026-12-25).** At 44.1 kHz the centre lies
+    above Nyquist; the band's lower flank is realised as the circuit has it and the curve ends
+    at Nyquist. Alternative: stop the knob at 20 kHz.
+14. **Proportional is our own circuit (M2, 2026-12-25).** No schematic was found, so nothing is a copy: a
+    series L-C leg behind the gain ladder, built to the published steps, ranges and reciprocity. First-order
+    shelves and the band-pass's 12 dB/oct are ours.
+15. **Inductor where the drawing is silent (M3, 2026-12-25).** Hi-Q is twice the coil and half the
+    capacitor; the low-pass an 18 dB/oct Butterworth; the high-pass driven from 300 ohm; the cores'
+    fluxes and materials ours; the coils' self-capacitance left out.
+16. **Inductor's class-A amplifiers are op-amp stages with uneven rails (M3, 2026-12-25)**, +26 dBu up
+    and 0.93 of it down, for the CPU budget's sake. Alternative: Umber's Class A circuit twice, whose
+    cost here was not measured.
+17. **Passive's valve amplifier is a static curve (M3, 2026-12-25)**, solved from the drawing's push-pull
+    stages with the feedback closed. It has no memory: the bias shift after a loud passage is left out. The
+    dip sits in the same make-up amplifier, unloaded by the program network. Flat is the circuit's own:
+    up to +0.54 dB at the High-Mid frequency, +1.2 dB with Bandwidth at Sharp.
+18. **The interface's measures (M4, 2026-12-25).** 1088 x 640, 60 taller than PLAN's sketch: three rows
+    of printed scales under a curve window need it. Amber accent, vermilion caution. The panel's curve
+    window is for looking, the nodes are the studio's. The studio lists the models in its own `ModelRow`
+    (name over tagline). Alt reads HI-Q, FILTERS, TIGHT.
+19. **The analyser (M4, 2026-12-25)** is tilted by 4.5 dB/oct about 1 kHz, post by default, its settings
+    saved with the session and in no preset. Drive's read-out in the studio is in dBu in the circuit
+    (0 dBFS = +18 dBu).

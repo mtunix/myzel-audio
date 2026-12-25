@@ -526,7 +526,7 @@ inline std::vector<Row> callbackRows()
         };
         for (const auto& [name, s] : { std::pair { "early card", consoleWorking (false) }, std::pair { "early card, Tolerance 50 %", with (consoleWorking (false), 0.5f, Model::console) },
                                        std::pair { "later card", consoleWorking (true) }, std::pair { "later card, Tolerance 50 %", with (consoleWorking (true), 0.5f, Model::console) },
-                                       std::pair { "Inductor (a placeholder)", with (consoleWorking (true), 0.0f, Model::inductor) } })
+                                       std::pair { "Inductor", with (consoleWorking (true), 0.0f, Model::inductor) } })
         {
             const auto [prepared, reset] = firstCallbackMs (s, fs, block);
             rows.push_back (row (std::string ("first callback after prepare, ") + name, prepared));

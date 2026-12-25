@@ -10,9 +10,9 @@ the low shelf boost/attenuate, the resonant high boost and the high shelf attenu
 **Pultec MEQ-5** midrange equaliser for the dip (Low-Mid slot). Hardware names appear only here and
 in `PLAN.md`.
 
-Status: M0 literature notes. Nothing below is implemented or measured yet. Every value is marked
-with where it comes from; **unsourced: plan value** means no primary source was found and the
-number is `PLAN.md`'s.
+Status: built in M3 (*As built*, *Dip section*, *Amplifier and transformers*, *Measured*); the
+sources, step tables and drawings are M0's. Every value is marked with where it comes from;
+**unsourced: plan value** means no primary source was found and the number is `PLAN.md`'s.
 
 ## Sources
 
@@ -64,8 +64,8 @@ a second-order series resonance. No HPF or LPF (the HPF and LPF slots dim, as `P
 ### Network: EQP-1A type, as drawn by Gyraf
 
 The equaliser sits between the input transformer's terminated secondary and the interstage
-transformer. Read from `pultech.gif` at its resolution (node-level connectivity to be re-traced
-and confirmed in ngspice against the manual's curves in M3):
+transformer. Read from `pultech.gif` at its resolution; the netlist built from it reaches the manual's ranges
+and shapes (*Measured*):
 
 ```
  IN (600:600 secondary, 570 Ω termination)
@@ -99,9 +99,9 @@ Per-position parts on the Gyraf drawing:
 The drawing lists a second column of 175 / 100 / 50 / 22 mH beside the inductances; it reads as the
 winding's tap values but is not labelled. Two entries disagree with the hardware: the 6 kHz
 position (the EQP-1A panel and spec sheet say 8 kHz) and the 16 kHz values, whose bare LC
-resonance is 20 kHz. The source and load impedances pull the peak, so the netlist decides; if the
-16 kHz peak still lands high in ngspice, the 16 kHz parts are **unsourced** and need a better
-source before M3 closes.
+resonance is 20 kHz. The source and load impedances pull the peak, so the netlist decides: with those
+parts the 16 kHz peak lands high, so its inductance and the 8 kHz position's are **unsourced** and
+ours (*As built*).
 
 High atten: C_hc 47 nF, 47 nF, 150 nF for 20, 10, 5 kHz. Whether the switch selects them singly or
 in parallel is not readable at the drawing's resolution: resolve it in ngspice against the manual's
@@ -123,18 +123,25 @@ Several values are only partly legible in the copy read. Barrera (2023) built hi
 circuit from this drawing plus Gyraf's and then adjusted values to a measured reissue; Viridian
 does not copy his adjusted values (`PLAN.md`: no curve fitting to measurements).
 
-### Netlist plan (M3)
+### As built (`netlist/program.cir`, `PassiveTopology.h`)
 
-- Nodes: IN, A, C, E/F, OUT, the high-boost branch (wiper, C_hb–L_hb junction, L_hb–bandwidth
-  junction), the high-atten branch, and the dip section (below) between the passive EQP network
-  and the interstage transformer.
-- Pots as two resistors around a wiper node, with the manual's tapers (audio taper for the low
-  pots, linear for the high pots, CCW log for the dip).
-- Source: the input transformer referred to its secondary (600 Ω source, 570–620 Ω termination).
-  Load: the interstage primary with its DCR. Transformer magnetising inductances and leakage are
-  in the amp stages (below), not in the linear network.
-- Inductors as ideal L plus DCR (DCR unsourced: plan value until a source or a measurement is
-  found).
+One interacting network of degree 5 between a 300 Ω source (600 Ω matched, seen from the
+terminated secondary) and the interstage transformer's load (43 kΩ through 1:2, 10.75 kΩ). The
+pots are the manual's: 10 kΩ and 100 kΩ audio taper for the lows (15 % of the track at half turn), linear
+10 kΩ, 2.5 kΩ and 1 kΩ for the highs, 2 Ω left at every pot's end.
+
+- **H(s)** is written as Kirchhoff's sum over the network's spanning trees: every term is
+  positive, so nothing cancels however far apart the pots' halves are. (tools/netlist's symbolic
+  elimination of this network did not finish.) Against ngspice: 1e-4 dB over the test's grid.
+- **High atten:** the switch puts its capacitors in parallel: 47 nF for 20 kHz, 94 nF for 10,
+  197 nF for 5. That reading spaces the three curves an octave apart, as the manual's are.
+- **High boost:** Gyraf's parts, but for two positions that miss their legend: 8 kHz takes 10 nF
+  with 40 mH (his drawing has a 6 kHz position there) and 16 kHz 3.3 nF with 30 mH (his 19 mH
+  resonates at 20 kHz). Both inductances are ours, computed from the legend. The coil's winding: 100 Ω, ours.
+- **Make-up:** the network and the dip lose 27 dB at DC when flat; the amplifier gives it back.
+- **Flat is the circuit's** (Settled 12): the bandwidth leg bridges the high boost pot even at 0, so
+  the flat setting lifts the band at the High-Mid frequency by 0.54 dB with Bandwidth in the middle
+  and 1.2 dB with it at Sharp. The manual says so.
 
 ### Dip section (MEQ-5)
 
@@ -143,15 +150,17 @@ ground; its wiper feeds an optional 270 Ω "Q" resistor, a tapped inductor (taps
 277, 420 mH) and a capacitor bank (1.5 µF + 15 nF, 1 µF, 680 nF, 330 nF, 220 nF, 170 nF, 68 nF,
 30 nF, 16 nF, 10 nF) to ground: a series-resonant notch whose depth the pot sets.
 The pairing of tap and capacitor per position is not readable at the drawing's resolution. One
-pair checks exactly (computed here): 420 mH with 1.515 µF resonates at 200 Hz. The rest are
-resolved in M3 by matching each position's LC resonance to its legend frequency.
+pair checks exactly (computed here): 420 mH with 1.515 µF resonates at 200 Hz. For
+the rest the inductor is a tap from the drawing and the capacitor the one that resonates with it at
+the legend's frequency (`dipFarads`), ours; the leg's resistance is 300 Ω (the drawn 270 Ω and the
+winding).
 
 The MEQ-5's own low and high peak sections (2.5 kΩ / 10 kΩ pots, 120–520 mH and 477/625 mH
 inductors on the drawing) are not modelled in v1 (`PLAN.md`, M6).
 
-Where the dip goes in the chain is a decision for M3: in the hardware the MEQ-5 is a separate box
-with its own amplifier. Viridian puts the dip network in series with the EQP network inside one
-make-up amp, so its insertion loss adds to the make-up gain the amp needs.
+In the hardware the MEQ-5 is a separate box with its own amplifier. Viridian puts the dip network in series with the EQP network inside one
+make-up amp, driven from its own 300 Ω, so the two do not load each other
+and its insertion loss adds to the make-up gain (DECISIONS.md, *Provisional* 17).
 
 ## Amplifier and transformers
 
@@ -185,10 +194,19 @@ Mapping to Umber's circuits:
 | 12AU7 parameters | none in Umber | Koren publishes a 12AU7 set; take it from his paper (not checked in M0) |
 | Input, interstage and output transformers | Desk's Jiles–Atherton transformer stage | carries over; core and winding values are **unsourced** (the drawing names the parts, Triad HS-56, HS-29, Peerless S-217-D, but gives no inductances) |
 
-Push-pull cancels even harmonics, so the colour is odd-order from the output stage and the iron,
-plus whatever imbalance Tolerance introduces. The feedback loop through the output transformer
-makes its LF saturation part of the loop: keep the loop inside one DK system, not as separate
-stages.
+As built (`ValveCurve`, `ValveAmpStage`): both push-pull stages are solved from the drawing's
+values with Koren's 12AX7 and 12AU7 (μ 21.5, x 1.3, kG1 1180, kP 84, kVB 300) and grid conduction, the
+feedback loop is closed around them, and the result is one static curve, solved once per process.
+The valves of each pair differ by 3 and 4 % (ours), so a little second harmonic is left of what the
+push-pull cancels. The signal passes as a pure delay and only the curve's distance from it is
+computed: read off directly up to 8 V, above that at 8x under a triangle of one sample there
+(first-order antiderivative antialiasing twice). Left out: the memory of the cathode and coupling
+capacitors (the bias shift after a loud passage), and the transformer inside the loop: its core
+follows the amplifier as an `IronStage` whose source resistance is the plates' divided by the
+feedback (150 Ω, 0.35 V s, 12 H). The input transformer is another (nickel, 0.35 V s, 80 H). All
+core values are ours. Solving the eight valve ports and the core every sample was not tried,
+for the CPU budget's sake (DECISIONS.md, *Provisional* 17). Noise at 100 %: hiss −82 dBu (the spec sheet's), hum
+−88 and −96 dBu (50 and 150 Hz, ours).
 
 ## Published digital models
 
@@ -223,12 +241,40 @@ the manual's curves, to check the netlist before any gate:
    the ≈ 16 dB insertion loss restored by the amplifier, then removed again by Viridian's
    inverse small-signal gain.
 6. **Distortion.** THD vs level reported against the 0.15 % at +10 dBm spec (the dBm ↔ dBFS
-   mapping is a chain decision for M3).
+   mapping: 0 dBFS = +18 dBu).
+
+## Measured
+
+2026-12-25. The network's ranges, recomputed from the netlist apart from the code (each against
+the same setting with that knob at 0, the High Boost against the flat setting's DC):
+
+| Control at 10 | Here | Spec sheet |
+|---|---|---|
+| Low Boost, at DC | 13.7 … 14.0 dB | 13.5 dB |
+| Low Atten, at DC | −22.2 … −22.6 dB | −17.5 dB |
+| High Boost, Bandwidth Sharp / Broad | 21.6 / 14.9 dB, the peak within 7 % of every legend | 18 dB (sharp) |
+| High Atten at 20 kHz: 5, 10, 20 kHz | −19.8, −17.5, −13.5 dB | −16 dB |
+| Dip, every position | −9.6 dB | 10 dB (secondary) |
+
+The drawn values give more range than the sheet at three ends; the drawing stands (Settled 20). Boost and Atten
+both at 5 on 60 Hz lift the bottom by 2.5 dB and dip 2.7 dB at 660 Hz: the "trick", out of the
+network alone.
+
+Through the chain (`ViridianTests "[models]"`, `VIRIDIAN_MODEL=passive … "[.models]"`):
+
+| What | Result | Gate |
+|---|---|---|
+| Curve heard against the circuit, 44.1 … 192 kHz | within 0.011 dB | 0.1 |
+| Flat against the circuit's own flat, 48 kHz | 0.00001 dB | 0.01 |
+| THD at 0 dBFS (+18 dBu), Drive 0: 50 Hz, 1 kHz, 10 kHz | −58.1, −74.4, −73.8 dB | 0.15 % (−56.5 dB) at +10 dBm |
+| THD at 1 kHz, −20 dBFS | −94.1 dB | |
+| Aliasing at worst over Drive (7 kHz, +24 dB, every band at work, 44.1 kHz) | −92.8 dBc | −80 |
+| Level over Drive −12 … +24 dB | 0.000 dB | 0.1 |
 
 ## Differences from `PLAN.md`'s slot mapping
 
 The slot-mapping rows below are applied in M0: `PLAN.md`'s table and `src/dsp/ModelInfo.cpp` carry
-the sourced values. The amplifier row is for M3.
+the sourced values.
 
 | Slot | PLAN | Sourced | Action for the scaffold |
 |---|---|---|---|
@@ -239,17 +285,17 @@ the sourced values. The amplifier row is for M3.
 | High-Mid | 3–16 kHz, Boost 0–10, Bandwidth | 7 positions 3, 4, 5, 8, 10, 12, 16 kHz; 0 to 18 dB; Bandwidth sharp … broad | use the 7 positions |
 | High: Freq | 5/10/20 kHz | same | none |
 | High: Gain | Atten 0–10 | panel 0–10 = 0 to 16 dB | none |
-| Amp stages | two-stage valve make-up amp from Umber's Valve | push-pull 12AX7 → push-pull 12AU7 with global feedback from an output-transformer tertiary | new netlist on Umber's solver and triode model; not Umber's Valve circuit as-is |
+| Amp stages | two-stage valve make-up amp from Umber's Valve | push-pull 12AX7 → push-pull 12AU7 with global feedback from an output-transformer tertiary | solved as a static curve with the drawing's feedback closed (*Amplifier and transformers*) |
 
 ## Unsourced
 
 - The EQP-1A network's own drawing (Gyraf's reverse-engineering stands in for it).
-- Inductor DCR and self-capacitance for L_hb and the dip inductor.
+- Inductor DCR (ours) and self-capacitance (left out) for L_hb and the dip inductor; the 8 and 16 kHz inductances.
 - Transformer magnetising inductance, leakage, winding capacitance and core material for the
   HS-56, HS-29 and S-217-D.
-- The dip's tap/capacitor pairing per position (resolved by resonance in M3) and the dip depth's
+- The dip's tap/capacitor pairing per position (resolved by resonance) and the dip depth's
   primary source.
-- The high-atten capacitor switching (resolved against the manual's curves in M3).
+- The high-atten capacitor switching (read as parallel, by the manual's curves).
 
 ## References
 
@@ -262,6 +308,6 @@ the sourced values. The amplifier row is for M3.
 - A. Barrera Herrero, *Pultec EQP-1A Modeling with Wave Digital Filters*, MSc thesis, Universitat
   Pompeu Fabra, 2023. Zenodo record 8382764.
 - N. Koren, *Improved vacuum tube models for SPICE simulations*, Glass Audio 8(5), 1996 (via
-  Umber's Valve NOTES; the 12AU7 set is still to be read).
+  Umber's Valve NOTES), the 12AX7 and 12AU7 parameter sets.
 - Umber `src/dsp/models/valve/NOTES.md` and `desk/NOTES.md`: the triode solver and the
   transformer core reused here.

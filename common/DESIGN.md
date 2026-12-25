@@ -41,7 +41,7 @@ ALSA MIDI client names and the Standalone's settings file (`MyzelStandalone`, JU
 needs the plugin's name for a path or a tag spells the short name out (`PresetFormat::pluginName`,
 `getName()`) and never reads `JucePlugin_Name`. `GENERIC_EDITOR` builds a
 plugin on JUCE's generic editor without `MyzelUi`, for a scaffold that has no `ui/Theme.cpp` yet
-(Viridian until M4). `KEYBOARD_FOCUS` lets the editor take keys from the host (JUCE's
+(no plugin at present). `KEYBOARD_FOCUS` lets the editor take keys from the host (JUCE's
 `EDITOR_WANTS_KEYBOARD_FOCUS`; without it the macOS wrappers refuse them): Calcite's, for a text field
 and a key bound in the editor; every other plugin leaves it off.
 
@@ -69,11 +69,11 @@ sibling's sound (its golden files stay bit-identical).
 | `Oversampler2x` | per-sample 2x polyphase IIR half-band pair (minimum phase, never gains), 4x/8x cascades, linear-phase half-band FIR and its folded form for whole blocks (`FoldedHalfBand`) | Mulberry (Loop, Reel, Clean); Viridian (the chain's 2x pair, `OpAmpClip`'s FIRs); Inkcap (Crush); Basalt (Character) |
 | `NodalCircuit` | nodal DK solver for a netlist with any nonlinear device (`tubes::`): MNA to discrete state space, Newton on the device ports, adjustable bias supply, compile-time sparsity | Umber (Valve, Fuzz) |
 | `TubeMath`, `KorenTriode` | tube currents from shared Hermite tables; Koren's triode with a smooth grid diode (`tubes::`) | Umber (Valve, Fuzz) |
-| `TriodeStage` | a common-cathode triode gain stage on `NodalCircuit`, component values from the caller (`tubes::`; validated in Umber's `models/valve/NOTES.md`) | Umber (Valve); Viridian (planned); Inkcap (Crush's Valve) |
+| `TriodeStage` | a common-cathode triode gain stage on `NodalCircuit`, component values from the caller (`tubes::`; validated in Umber's `models/valve/NOTES.md`) | Umber (Valve); Inkcap (Crush's Valve) |
 | `DkSolver` | nodal DK solver with built-in Ebers–Moll junction and saturating-core ports, state hand-over between rates, Newton cap per instance (default 16; Umber's Class A sets 32) | Umber (Class A) |
-| `ClassACircuit` | single-ended class-A transistor stage into a saturating output transformer, switching-event sub-steps, component values from the caller (validated in Umber's `models/classa/NOTES.md`) | Umber (Class A); Viridian (planned) |
-| `MagneticCore` | the Jiles–Atherton core of transformers and inductors, SI units, Langevin table (not the tape core above: different units and solver) | Umber (Desk); Viridian (planned) |
-| `TransformerStage` | an audio transformer as a WDF with the nonlinear core at its root (validated in Umber's `models/desk/NOTES.md`) | Umber (Desk); Viridian (planned) |
+| `ClassACircuit` | single-ended class-A transistor stage into a saturating output transformer, switching-event sub-steps, component values from the caller (validated in Umber's `models/classa/NOTES.md`) | Umber (Class A) |
+| `MagneticCore` | the Jiles–Atherton core of transformers and inductors, SI units, Langevin table (not the tape core above: different units and solver) | Umber (Desk); Viridian (`SaturatingCoil`: Inductor) |
+| `TransformerStage` | an audio transformer as a WDF with the nonlinear core at its root (validated in Umber's `models/desk/NOTES.md`) | Umber (Desk); Viridian (`IronStage`: Passive, Inductor, Proportional) |
 | `LineAmp` | op-amp line stage: soft rail clip in the loop (exact, tabulated), slew limit, input offset | Umber (Desk) |
 | `OpAmpClip` | an IC op-amp stage: LineAmp's loop at the chip's loop gain (exact, tabulated in units of the swing); at 4x the caller's rate, on a linear-phase path that runs only near the rails (the output the same to the bit), the input as an interpolating cubic spline, the rails' clip and the slew limit solved exactly on each segment and integrated under a cubic B-spline, the loop's knee under a triangle, the loop's smooth residue under a triangle near the rails (antiderivative antialiasing); `OpAmpClipLanes<2>` runs two channels in one loop, each the same to the bit as alone | Viridian (Console) |
 | `Loudness` | ITU-R BS.1770-4 K-weighted mean-square loudness at 48 kHz, offline only (calibration tools and tests) | Umber (Auto gain tables), Mulberry (Drive make-up tables) |
@@ -690,7 +690,7 @@ for it, the map's format and what is checked: [`docs/MANUALS.md`](../docs/MANUAL
   (`CeruleanManual`, one `CalciteManual` for Tap and Switch): `docs/MANUAL.md` and `src/ui/ManualMap.tsv`
   through `juce_add_binary_data` (namespace `<Project>ManualData`, apart from the kit's fonts and the plugin's
   own binary data), and a source generated from `cmake/ManualEmbedded.cpp.in` that defines `embedded()`: the
-  folder's name, the two texts, the ref and the repository. A folder without a manual (Viridian) gets the same library with empty texts; one with a manual and no map stops the configure,
+  folder's name, the two texts, the ref and the repository. A folder without a manual gets the same library with empty texts; one with a manual and no map stops the configure,
   and adding either file configures again (both are globbed). Every `<Name>Shared` links it and
   `MyzelManual`, so the plugin, its tests and its tools have it. The plugin's shared code is an archive and
   nothing in it calls the manual before an editor shows it, so each format's binary (VST3, CLAP, LV2,

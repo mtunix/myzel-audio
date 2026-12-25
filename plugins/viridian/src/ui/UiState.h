@@ -10,6 +10,7 @@ namespace viridian::ui::uistate
 // sound: no parameter, no preset, no undo (as Umber's meter mode).
 using namespace myzel::plugin::uistate;
 
+inline const juce::Identifier advancedOpen  { "advancedOpen" };  // bool, the Advanced deck is open
 inline const juce::Identifier analyserMode  { "analyserMode" };   // int, 0 = off, 1 = post, 2 = pre + post; absent = post
 inline const juce::Identifier analyserSpeed { "analyserSpeed" };  // int, 0 = slow, 1 = medium, 2 = fast; absent = medium
 

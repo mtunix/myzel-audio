@@ -2,7 +2,7 @@
 
 Basalt's editor on the tools lane's workbench kit (`common/ui/workbench/`, common/DESIGN.md, *Workbench*). The
 parts and the main view are PLAN.md's (*UI: the workbench*, Settled 8); the arrangement below is Settled 88 (M4,
-to confirm: the user delegated the choice, and no mock canvas was approved).
+confirmed on 2026-12-25).
 
 ## Identity
 
@@ -117,7 +117,8 @@ wheel or key steps. Basalt's own:
 
 - **On the display** (`DisplayDrag`) nothing happens for the first 3 px; then a drag is one gesture on one
   parameter. Shift moves a fifth as far, from where the value is when it
-  goes down or up. The first pointer down owns the drag; a second finger does nothing (Key EQ too). A double-click on a line or a handle resets it. The line grabs within
+  goes down or up; in the Key EQ from where the handle stands, so past its range's end it moves as soon as the pointer
+  turns back. The first pointer down owns the drag (`PressOwner`); a second finger does nothing, its double tap neither (Key EQ too). A double-click on a line or a handle resets it. The line grabs within
   5 px, a handle within 9 (Key EQ 10).
 - **Curve handles:** Threshold and Floor sideways, Ratio up and down at the curve's far end, the knee's two ends
   sideways and symmetrically about `DynamicsModel::bendDb`, where the curve bends (not Threshold in VCA and FET). Ratio is solved on the model's own curve (`ratioFor`), so the handle stays under the
@@ -172,12 +173,13 @@ parameter a knob or field offers too. Every focusable control has a title and it
 `tools/ui_snapshot` (`BasaltUiSnapshot`) renders scenes through the real processor fed a synthetic programme
 (`Programme.h`): the default at 100, 150 and 200 %, the minimum size, Upward, Key EQ, Bypass, Learned and the
 Advanced row, each in both themes; every model, Learn listening, no levels, mono, a quiet input, large, wide and
-low, two menus, the manual card, keyboard focus. Then the timing.
+low, two menus, the manual card, keyboard focus. Then the timing. Learn's solve, spread over ticks by wall time in the
+editor, finishes within one frame here, so a scene comes out the same on every run.
 
 `--selftest` checks contrast; the layout at nine sizes; that every field shows its longest value; focus order,
 titles and help; the threshold line at one height in histogram, timeline and curve; the dot against the curve for
 every model; Key EQ's response against the filters themselves; a scrolled timeline against a full redraw;
-partial repaints against full ones; meters and holds; every control's gesture and undo step; Shift in mid-drag and a second finger; the padlock; Auto Gain's figure; Learn
+partial repaints against full ones; meters and holds; every control's gesture and undo step; Shift in mid-drag and past the range's end, a second finger, its double tap, a press whose release got lost; the padlock; Auto Gain's figure; Learn
 from press to undo, cancelled and waiting; themes, a restored session, the manual card; no repaints when idle; the editor opened and
 closed between blocks.
 

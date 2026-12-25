@@ -3,6 +3,7 @@
 #include "Capture.h"
 #include "Programme.h"
 
+#include "common/testing/EditorSelfTest.h"
 #include "common/testing/UiTestKit.h"
 #include "common/testing/WorkbenchSelfTest.h"
 #include "common/ui/workbench/UserSettings.h"
@@ -49,30 +50,6 @@ juce::MouseEvent mouseAt (juce::Component& c, juce::Point<float> start, juce::Po
 {
     const auto now = juce::Time::getCurrentTime();
     return { juce::Desktop::getInstance().getMainMouseSource(), pos, mods, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, start, now, clicks, dragged };
-}
-
-/** A second pointer, as a touch screen has: JUCE makes one when a window first sees its finger. */
-juce::MouseInputSource secondPointer()
-{
-    juce::Component window;
-    window.setSize (20, 20);
-    window.addToDesktop (0);
-    window.setVisible (true);
-    const auto touch = juce::MouseInputSource::InputSourceType::touch;
-    const auto now = juce::Time::currentTimeMillis();
-    window.getPeer()->handleMouseEvent (touch, { 5.0f, 5.0f }, juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, now, {}, 1);
-    window.getPeer()->handleMouseEvent (touch, { 5.0f, 5.0f }, {}, 0.0f, 0.0f, now + 1, {}, 1);
-    const auto main = juce::Desktop::getInstance().getMainMouseSource();
-    for (const auto& source : juce::Desktop::getInstance().getMouseSources())
-        if (source != main)
-            return source;
-    return main;
-}
-
-juce::MouseEvent touchAt (const juce::MouseInputSource& source, juce::Component& c, juce::Point<float> start, juce::Point<float> pos, bool dragged)
-{
-    const auto now = juce::Time::getCurrentTime();
-    return { source, pos, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, start, now, 1, dragged };
 }
 
 void dragFromTo (juce::Component& c, juce::Point<float> from, juce::Point<float> to, juce::ModifierKeys mods = {})
@@ -627,14 +604,27 @@ void checkCurve (BasaltProcessor& p, BasaltEditor& editor)
         curve.mouseDown (mouseAt (curve, from, from, {}, false));
         curve.mouseDrag (mouseAt (curve, from, from.translated (-20.0f, 0.0f), {}, true));
         const auto held = valueOf (p, params::threshold);
-        curve.mouseDown (touchAt (finger, curve, other, other, false));
-        curve.mouseDrag (touchAt (finger, curve, other, other.translated (0.0f, 30.0f), true));
-        curve.mouseUp (touchAt (finger, curve, other, other.translated (0.0f, 30.0f), true));
+        curve.mouseDown (pointerAt (finger, curve, other, other, false));
+        curve.mouseDrag (pointerAt (finger, curve, other, other.translated (0.0f, 30.0f), true));
+        curve.mouseUp (pointerAt (finger, curve, other, other.translated (0.0f, 30.0f), true));
         check (near (valueOf (p, params::threshold), held, 0.001f) && near (valueOf (p, params::ratio), 4.0f, 0.001f) && t.recorder.ends == 0 && r2.recorder.begins == 0,
                "a second finger on the curve moves nothing");
         curve.mouseDrag (mouseAt (curve, from, from.translated (-40.0f, 0.0f), {}, true));
         curve.mouseUp (mouseAt (curve, from, from.translated (-40.0f, 0.0f), {}, true));
         check (valueOf (p, params::threshold) < held && t.one(), "and the first goes on, one gesture");
+    }
+
+    resetParams (p);
+    frames (editor, 1);
+    {
+        auto& threshold = editor.getController().parameter (params::threshold);
+        auto& timeline = editor.getTimeline();
+        auto& levels = editor.getLevels();
+        paintOnce (timeline);
+        paintOnce (levels);
+        checkOnePointer (curve, threshold, curve.positionOf (H::threshold), { -4.0f, 0.0f }, "Curve's handle");
+        checkOnePointer (timeline, threshold, { 300.0f, timeline.threshold().y() }, { 0.0f, 4.0f }, "Timeline's line");
+        checkOnePointer (levels, threshold, { 70.0f, (float) editor.getToolbar().getHeight() + levels.ruler().yOf (-18.0f) }, { 0.0f, 4.0f }, "Levels' line");
     }
 
     // Every engine's curve is the one the audio settles on.
@@ -700,9 +690,9 @@ void checkKeyEq (BasaltProcessor& p, BasaltEditor& editor)
         eq.mouseDown (mouseAt (eq, from, from, shift, false));
         eq.mouseDrag (mouseAt (eq, from, from.translated (0.0f, 50.0f), shift, true));
         check (near (eq.positionOf (H::bell).y, from.y + 10.0f, 0.6f), str ("with Shift a handle moves a fifth as far", juce::String (eq.positionOf (H::bell).y - from.y, 1) + " of 50 px"));
-        eq.mouseDown (touchAt (finger, eq, hpf, hpf, false));
-        eq.mouseDrag (touchAt (finger, eq, hpf, hpf.translated (60.0f, 0.0f), true));
-        eq.mouseUp (touchAt (finger, eq, hpf, hpf.translated (60.0f, 0.0f), true));
+        eq.mouseDown (pointerAt (finger, eq, hpf, hpf, false));
+        eq.mouseDrag (pointerAt (finger, eq, hpf, hpf.translated (60.0f, 0.0f), true));
+        eq.mouseUp (pointerAt (finger, eq, hpf, hpf.translated (60.0f, 0.0f), true));
         check (h.recorder.begins == 0 && f.recorder.ends == 0 && g.recorder.ends == 0 && c.listen() == Listen::key, "a second finger on the key EQ moves nothing");
         eq.mouseDrag (mouseAt (eq, from, from, shift, true));
         eq.mouseUp (mouseAt (eq, from, from, shift, true));
@@ -719,6 +709,40 @@ void checkKeyEq (BasaltProcessor& p, BasaltEditor& editor)
     check (near (valueOf (p, params::keyHpf), 200.0f, 5.0f), str ("the high-pass drags", juce::String (valueOf (p, params::keyHpf), 1) + " Hz"));
     eq.mouseDoubleClick (mouseAt (eq, eq.positionOf (H::highPass), eq.positionOf (H::highPass), {}, false, 2));
     check (params::isKeyHpfOff (valueOf (p, params::keyHpf)), "a double-click turns it off");
+
+    // Shift pressed, or let go, with the pointer past the range's end: the handle moves as soon as the pointer turns back.
+    for (const auto handle : { H::highPass, H::lowPass, H::bell })
+    {
+        resetParams (p);
+        const juce::String name (handle == H::highPass ? "the high-pass: " : (handle == H::lowPass ? "the low-pass: " : "the bell: "));
+        const juce::ModifierKeys shift (juce::ModifierKeys::shiftModifier);
+        const auto from = eq.positionOf (handle);
+        // The high-pass ends at 2 kHz going up, the low-pass going down; the bell at 16 kHz and 18 dB.
+        const juce::Point<float> out (handle == H::lowPass ? -1.0f : 1.0f, handle == H::bell ? -1.0f : 0.0f);
+        const auto past = from + out * 2000.0f;
+        const auto to = [&] (float back, juce::ModifierKeys mods)
+        {
+            eq.mouseDrag (mouseAt (eq, from, past - out * back, mods, true));
+            return eq.positionOf (handle);
+        };
+        const auto movedBy = [&] (juce::Point<float> a, juce::Point<float> b, float px)
+        { return near (b.x, a.x - out.x * px, 0.6f) && near (b.y, a.y - out.y * px, 0.6f); };
+        eq.mouseDown (mouseAt (eq, from, from, {}, false));
+        const auto end = to (0.0f, {}), pressed = to (0.0f, shift), fine = to (40.0f, shift);
+        check (movedBy (end, pressed, 0.0f) && movedBy (end, fine, 8.0f),
+               str ((name + "Shift pressed past the range's end, it moves as the pointer turns back").toRawUTF8(), (end - fine).toString() + " px for 40"));
+        to (40.0f, {});
+        to (-1000.0f, {});
+        to (-1000.0f, shift);
+        const auto let = to (-1000.0f, {}), back = to (-980.0f, {});
+        check (movedBy (end, let, 0.0f) && movedBy (end, back, 20.0f), str ((name + "and let go there").toRawUTF8(), (end - back).toString() + " px for 20"));
+        eq.mouseUp (mouseAt (eq, from, past, {}, true));
+    }
+    resetParams (p);
+    setParam (p, params::keyHpf, 200.0f);
+    checkOnePointer (eq, c.parameter (params::keyHpf), eq.positionOf (H::highPass), { 4.0f, 0.0f }, "Key EQ's handle");
+    check (c.listen() == Listen::output, "and Listen is back at the output");
+    resetParams (p);
 
     // Closed in the middle of a drag, nothing stays open.
     {
@@ -1051,6 +1075,18 @@ void checkLearn (BasaltProcessor& p, BasaltEditor& editor, Programme& programme)
     }
     check (levels.showsCapture() && levels.caption() == "learned", "the learned levels stay, marked");
     check (c.currentHelp().title == "Learn" && c.currentHelp().text.contains ("Threshold set to"), str ("the status line says what it did", c.currentHelp().text));
+    {
+        paintOnce (levels);
+        const auto finger = secondPointer();
+        const juce::Point<float> line (70.0f, (float) editor.getToolbar().getHeight() + levels.ruler().yOf (valueOf (p, params::threshold)));
+        const auto away = line.translated (0.0f, 40.0f);
+        levels.mouseDown (mouseAt (levels, line, line, {}, false));
+        check (levels.showsCapture(), "pressing the line keeps the learned levels");
+        levels.mouseDown (pointerAt (finger, levels, away, away, false));
+        levels.mouseUp (pointerAt (finger, levels, away, away, false));
+        check (levels.showsCapture(), "a second finger beside the held line does not dismiss them");
+        levels.mouseUp (mouseAt (levels, line, line, {}, false));
+    }
     undo.undo();
     frames (editor, 1);
     check (near (valueOf (p, params::threshold), -18.0f, 0.01f) && ! undo.canUndo() && ! levels.showsCapture(), "one undo step takes it back, and the levels run again");

@@ -133,7 +133,7 @@ private:
 
     Handle hovered = Handle::none, dragged = Handle::none;
     bool editing = false, wheeling = false, helpShown = false;
-    std::optional<juce::MouseInputSource> source;       // the pointer that holds the handle
+    myzel::ui::PressOwner press;
     bool fine = false;
     juce::Point<float> placeFrom, pointerFrom;          // where Shift last changed: the handle then, and the pointer
     std::optional<int> listenBefore;

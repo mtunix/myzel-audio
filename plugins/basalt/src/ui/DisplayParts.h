@@ -1,11 +1,10 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/workbench/DrawCache.h"
 #include "common/ui/workbench/Widgets.h"
 #include "ui/BasaltController.h"
 #include "ui/DisplayScales.h"
-
-#include <optional>
 
 namespace basalt::ui
 {
@@ -13,7 +12,7 @@ namespace basalt::ui
 /**
     One parameter dragged on a display: nothing happens for the first 3 px (a click is no edit),
     then it is one gesture and one undo step; Shift moves a fifth as far, and pressing it or letting
-    go moves nothing. One pointer at a time: a second finger is ignored until the first lets go.
+    go moves nothing. One pointer at a time (PressOwner).
     A part that closes mid-drag ends the gesture.
 */
 class DisplayDrag
@@ -24,7 +23,8 @@ public:
 
     /** False while another pointer holds a handle. */
     bool press (const juce::MouseEvent&, const char* parameterId);
-    bool isFrom (const juce::MouseEvent& e) const { return source == e.source; }
+    bool blocks (const juce::MouseEvent& e) const { return owner.blocks (e); }
+    bool isFrom (const juce::MouseEvent& e) const { return owner.owns (e); }
     bool isPressed() const noexcept { return id != nullptr; }
     bool isEditing() const noexcept { return editing; }
     const char* parameter() const noexcept { return id; }
@@ -39,7 +39,7 @@ private:
     const char* id = nullptr;
     bool editing = false, fine = false;
     float valueFrom = 0.0f, wantedFrom = 0.0f;      // where Shift last changed: the value then, and what the pointer asked for
-    std::optional<juce::MouseInputSource> source;
+    myzel::ui::PressOwner owner;
 };
 
 /** Whether two settings give a model the same curve and ballistics. */

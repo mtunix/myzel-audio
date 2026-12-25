@@ -84,7 +84,11 @@ void runScene (const Scene& scene, const juce::File& dir)
         for (int i = 0; i < juce::roundToInt (seconds * 60.0); ++i)
         {
             programme.play (processor, 1.0 / 60.0);
-            processor.getLearn().service();
+            // A solve gets a slice of wall time per call; finished within its frame, Threshold moves at the same sample on any machine.
+            auto& learn = processor.getLearn();
+            do
+                learn.service();
+            while (learn.state() == basalt::LearnState::solving);
             editor->animateFrame (time += 1.0 / 60.0);
         }
     };

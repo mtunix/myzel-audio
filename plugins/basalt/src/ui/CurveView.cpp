@@ -431,7 +431,7 @@ void CurveView::mouseUp (const juce::MouseEvent& e)
 
 void CurveView::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (const auto h = handleAt (e.position); h != Handle::none && ! e.mods.isPopupMenu())
+    if (const auto h = handleAt (e.position); h != Handle::none && ! e.mods.isPopupMenu() && ! edit.blocks (e))
         controller.resetToDefault (parameterOf (h));
 }
 

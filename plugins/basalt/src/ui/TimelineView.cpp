@@ -269,7 +269,7 @@ void TimelineView::mouseUp (const juce::MouseEvent& e)
 
 void TimelineView::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (! e.mods.isPopupMenu() && line.grabs (e.position))
+    if (! e.mods.isPopupMenu() && ! edit.blocks (e) && line.grabs (e.position))
         controller.resetToDefault (params::threshold);
 }
 

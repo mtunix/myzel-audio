@@ -190,7 +190,7 @@ void LevelPanel::mouseExit (const juce::MouseEvent&)
 
 void LevelPanel::mouseDown (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu())
+    if (e.mods.isPopupMenu() || edit.blocks (e))
         return;
     if (const auto p = inPlot (e.position); line.grabs (p))
     {
@@ -216,7 +216,7 @@ void LevelPanel::mouseUp (const juce::MouseEvent& e)
 
 void LevelPanel::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (! e.mods.isPopupMenu() && line.grabs (inPlot (e.position)))
+    if (! e.mods.isPopupMenu() && ! edit.blocks (e) && line.grabs (inPlot (e.position)))
         controller.resetToDefault (params::threshold);
 }
 

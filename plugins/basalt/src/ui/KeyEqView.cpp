@@ -414,12 +414,14 @@ void KeyEqView::mouseExit (const juce::MouseEvent&)
 
 void KeyEqView::mouseDown (const juce::MouseEvent& e)
 {
-    if (dragged != Handle::none)
-        return;     // a second finger waits until the first lets go
+    if (press.blocks (e))
+        return;
+    releaseHandle();
     endWheel();
     controller.endBursts();
     dragged = e.mods.isPopupMenu() ? Handle::none : handleAt (e.position);
-    source = e.source;
+    if (dragged != Handle::none)
+        press.take (e);
     fine = e.mods.isShiftDown();
     placeFrom = positionOf (dragged);
     pointerFrom = e.position;
@@ -427,7 +429,7 @@ void KeyEqView::mouseDown (const juce::MouseEvent& e)
 
 void KeyEqView::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragged == Handle::none || source != e.source)
+    if (dragged == Handle::none || ! press.owns (e))
         return;
 
     const auto* id = dragged == Handle::highPass ? params::keyHpf : (dragged == Handle::lowPass ? params::keyLpf : params::keyBellFreq);
@@ -448,15 +450,15 @@ void KeyEqView::mouseDrag (const juce::MouseEvent& e)
         }
     }
 
-    // Shift moves a fifth as far; pressing it or letting go moves nothing.
-    const auto place = [&] { return placeFrom + (e.position - pointerFrom) * (fine ? interaction::fineFactor : 1.0f); };
+    // Shift moves a fifth as far; pressing it or letting go moves nothing, and the drag goes on from where the handle stands.
     if (e.mods.isShiftDown() != fine)
     {
-        placeFrom = place();
-        pointerFrom = e.position;
         fine = ! fine;
+        placeFrom = positionOf (dragged);
+        pointerFrom = e.position;
+        return;
     }
-    const auto p = place();
+    const auto p = placeFrom + (e.position - pointerFrom) * (fine ? interaction::fineFactor : 1.0f);
     const auto set = [this] (const char* which, float value)
     {
         auto& param = controller.parameter (which);
@@ -478,14 +480,14 @@ void KeyEqView::releaseHandle()
     }
     editing = false;
     dragged = Handle::none;
-    source.reset();
+    press.release();
     if (listenBefore)
         controller.setPlain (params::listen, (float) *std::exchange (listenBefore, std::nullopt));
 }
 
 void KeyEqView::mouseUp (const juce::MouseEvent& e)
 {
-    if (source != e.source)
+    if (press.blocks (e))
         return;
     releaseHandle();
     hovered = handleAt (e.position);
@@ -494,7 +496,7 @@ void KeyEqView::mouseUp (const juce::MouseEvent& e)
 
 void KeyEqView::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu())
+    if (e.mods.isPopupMenu() || press.blocks (e))
         return;
     switch (handleAt (e.position))
     {

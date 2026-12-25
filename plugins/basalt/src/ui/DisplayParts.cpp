@@ -7,11 +7,12 @@ namespace basalt::ui
 
 bool DisplayDrag::press (const juce::MouseEvent& e, const char* parameterId)
 {
-    if (isPressed())
+    if (blocks (e))
         return false;
+    end();
     controller.endBursts();
     id = parameterId;
-    source = e.source;
+    owner.take (e);
     return true;
 }
 
@@ -48,7 +49,7 @@ void DisplayDrag::end()
         controller.endEdit (id);
     editing = false;
     id = nullptr;
-    source.reset();
+    owner.release();
 }
 
 bool sameSettings (const dynamics::ModelParams& a, const dynamics::ModelParams& b)

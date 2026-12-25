@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install tests 1-6 for the Linux .run (installer/PLAN.md, Install tests in CI), per-user and system-wide,
-# then a plugin folder that builds several plugins, and receipts written by earlier installers.
+# then a plugin folder that builds several plugins, receipts written by earlier installers, and plugins deleted
+# by hand.
 # Runs unprivileged: a temp HOME and MYZEL_SYSTEM_ROOT stand in for the user's home and /.
 # Usage: installer/linux/test.sh <run-file> <stage-dir>
 #   PLUGINVAL=<pluginval binary> also validates the installed VST3s (PLUGINVAL_STRICTNESS, default 10);
@@ -572,6 +573,70 @@ test_multi()
     pass "a receipt without bundles= (earlier installers) updates and removes"
 }
 
+# Bundles deleted by hand, not through the installer: removal still clears the receipt, the menu entry and,
+# with the last receipt, the installer's own files. Asking, cancelling and --list change nothing.
+delete_bundles()
+{
+    local p
+    while IFS= read -r p; do rm -rf -- "${p:?}"; done < <(bundle_paths_of "$1")
+}
+
+test_stale()
+{
+    use_scope "$1"
+    local before
+    echo "== $label, bundles deleted by hand"
+    fresh
+    must "$setup" --remove-all --yes "${flag[@]}"
+    log_has "Nothing to do."
+    [ -z "$(written)" ] || fail "--remove-all with nothing installed wrote $(written | head -n 5)"
+
+    must "$setup" --plugins "$A,$B" --formats vst3,clap --yes "${flag[@]}"
+    delete_bundles "$A"
+    expect_status "$A" "not installed"
+    before="$(snapshot "$B")"
+    must "$d_data/setup.sh" --remove "$A" --yes "${flag[@]}"
+    expect_gone "$A"
+    [ "$before" = "$(snapshot "$B")" ] || fail "clearing $A's receipt touched $B"
+    [ -x "$d_data/setup.sh" ] || fail "the kept setup.sh went while $B is still installed"
+    delete_bundles "$B"
+    must "$d_data/setup.sh" --remove "$B" --yes "${flag[@]}"
+    [ -z "$(written)" ] && [ ! -e "$d_data" ] || fail "--remove $B left $(written | head -n 5)"
+    pass "--remove clears that plugin's receipt only; the data folder goes with the last"
+
+    must "$setup" --plugins "$A,$C" --yes "${flag[@]}"
+    delete_bundles "$A"
+    delete_bundles "$C"
+    [ -e "$d_apps/myzel-audio-$C.desktop" ] || fail "$C has no menu entry to clear"
+    before="$(written)"
+    must "$d_data/setup.sh" --list
+    must_not bash -c 'echo n | "$@"' _ "$d_data/setup.sh" --remove-all "${flag[@]}"
+    log_has "Cancelled; nothing changed."
+    [ "$before" = "$(written)" ] || fail "--list or a cancelled --remove-all deleted files"
+    must "$d_data/setup.sh" --remove-all --yes "${flag[@]}"
+    [ -z "$(written)" ] && [ ! -e "$d_data" ] || fail "--remove-all left $(written | head -n 5)"
+    pass "--remove-all clears every receipt, the menu entries and the data folder, but not when cancelled"
+
+    must "$setup" --plugins "$A" --yes "${flag[@]}"
+    delete_bundles "$A"
+    : > "$d_data/installed/$A"
+    must "$d_data/setup.sh" --remove-all --yes "${flag[@]}"
+    [ ! -e "$d_data" ] || fail "--remove-all left a damaged receipt and $d_data"
+    pass "--remove-all clears a damaged receipt"
+
+    # The kept copy's checklist: the row is there, unticked; Enter alone changes nothing.
+    must "$setup" --plugins "$A" --formats vst3 --yes "${flag[@]}"
+    delete_bundles "$A"
+    before="$(written)"
+    must bash -c 'printf "\n" | "$@"' _ "$d_data/setup.sh" "${flag[@]}"
+    log_has "files already deleted"
+    [ "$before" = "$(written)" ] || fail "an unticked checklist deleted files"
+    must bash -c 'printf "1\n\ny\n" | "$@"' _ "$d_data/setup.sh" "${flag[@]}"
+    [ -z "$(written)" ] && [ ! -e "$d_data" ] || fail "the checklist left $(written | head -n 5)"
+    user_data_intact
+    pass "the checklist offers the leftovers for removal, unticked"
+}
+
 echo "Testing $(basename "$run") against $stage ($A, $B, $C)"
 for id in "${ids[@]}"; do
     title="$(title_of "$id")"
@@ -583,4 +648,6 @@ test_scope user
 test_scope system
 test_extras
 test_multi
+test_stale user
+test_stale system
 echo "All Linux installer tests passed."

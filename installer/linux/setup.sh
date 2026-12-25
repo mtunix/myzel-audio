@@ -261,6 +261,8 @@ is_listed()
 # Detection per "scope:id": receipt first, then moduleinfo.json in the VST3 bundle, else unknown version.
 declare -A found=() fver=() ffmts=() fname=() fbundles=()
 declare -A found_list=([user]="" [system]="")
+# Ids whose receipt is there but whose bundles are all gone, deleted by hand: not installed, but removal clears them.
+declare -A stale_list=([user]="" [system]="")
 
 receipt_get()
 {
@@ -358,7 +360,15 @@ detect_scope()
             done
         done
         fmts="${fmts# }"
-        [ -n "$fmts" ] || continue
+        k="$s:$id"
+        if [ -z "$fmts" ]; then
+            if [ -f "$r" ]; then
+                fname[$k]="$name"
+                fbundles[$k]="$bundles"
+                stale_list[$s]="${stale_list[$s]:+${stale_list[$s]} }$id"
+            fi
+            continue
+        fi
 
         ver=""
         if [ -f "$r" ]; then
@@ -371,7 +381,6 @@ detect_scope()
                 fi
             done
         fi
-        k="$s:$id"
         found[$k]=1
         fver[$k]="$ver"
         ffmts[$k]="$fmts"
@@ -390,6 +399,7 @@ detect_all()
     fname=()
     fbundles=()
     found_list=([user]="" [system]="")
+    stale_list=([user]="" [system]="")
     detect_scope user
     detect_scope system
 }
@@ -1069,6 +1079,9 @@ interactive()
             if [ -n "${found[$(other_scope "$s"):$id]:-}" ]; then detail="$detail · also installed $(scope_label "$(other_scope "$s")")"; fi
             items+=("r:$k" off "Remove" "$label" "$detail")
         done
+        for id in ${stale_list[$s]}; do
+            items+=("r:$s:$id" off "Remove" "${ptitle[$id]:-${fname[$s:$id]}}" "$(scope_label "$s"): files already deleted, clears the rest")
+        done
     done
 
     if [ ${#items[@]} -eq 0 ]; then
@@ -1158,11 +1171,11 @@ non_interactive()
     fi
 
     if [ -n "$opt_remove_all" ]; then
-        for id in ${found_list[$scope]}; do sel_remove="${sel_remove:+$sel_remove }$scope:$id"; done
+        for id in ${found_list[$scope]} ${stale_list[$scope]}; do sel_remove="${sel_remove:+$sel_remove }$scope:$id"; done
     fi
     split_csv "$opt_remove"
     for id in "${csv[@]}"; do
-        if [ -n "${found[$scope:$id]:-}" ]; then
+        if [ -n "${found[$scope:$id]:-}" ] || [[ " ${stale_list[$scope]} " == *" $id "* ]]; then
             if [[ " $sel_remove " != *" $scope:$id "* ]]; then sel_remove="${sel_remove:+$sel_remove }$scope:$id"; fi
         else
             say "$id is not installed $(scope_label "$scope"); nothing to remove."
@@ -1173,6 +1186,10 @@ non_interactive()
     confirm_downgrades
     if [ -z "$sel_install$sel_remove" ]; then
         say "Nothing to do."
+        # A receipt too damaged to name its plugin, or the kept copy with no receipt left.
+        if [ -n "$opt_yes" ] && [ -n "$opt_remove$opt_remove_all" ] && { [ "$scope" = user ] || ! needs_root; }; then
+            finalize_scope "$scope"
+        fi
         return 0
     fi
     if [ -z "$opt_yes" ]; then

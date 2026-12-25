@@ -28,7 +28,7 @@ plain tarball.
 | Which plugins | Cerulean, Mulberry, Umber. **Nothing in the installers names a plugin**: everything is generated from `installer/plugins.tsv` | Viridian, Halite and Inkcap join with one line each when they are released (*Extensibility*) |
 | Versions | Semantic versions (major.minor.patch) throughout: each plugin keeps its own `project()` version, the download has its own in `installer/VERSION`; all `0.1.0` for the first release (*Release pipeline*, Versions) | Plugins release at different paces; the number says how much changed, which a date does not |
 | Removal | **Per plugin on every OS**, in the installer itself (a *Remove* group) and from the OS's uninstall path; unticking an install row never removes | Asked for; removal stays an explicit act so a mis-click can't break a session |
-| Linux baseline | Ubuntu 24.04 (glibc 2.39) | Starting point; the `.run` checks glibc first and says what it needs. An older base is a later step (*Open*) |
+| Linux baseline | Ubuntu 22.04 (glibc 2.35), GCC 13 with the C++ runtime linked in (`MYZEL_STATIC_RUNTIME`) | Covers Debian 12 and Ubuntu 22.04 and needs no newer libstdc++; `release.yml` fails on a binary that needs more, and the `.run` checks glibc first and says what it needs |
 | Signing | None paid. macOS ad-hoc signature (free, required on Apple Silicon); Windows unsigned; SHA-256 sums and GitHub build provenance for every file | No Developer ID, no code-signing certificate (*Unsigned distribution*) |
 | Where it's built | A new `.github/workflows/release.yml`, on a `release-*` tag or by hand; standard runners only | Keeps `ci.yml` (per-push checks) separate; release builds use LTO |
 | Frozen identifiers | Inno `AppId` GUID `{0AFB3883-05BD-477F-B777-E539AC381E0E}`; Windows receipt key `HKLM\Software\Myzel Audio\<Name>` and per-plugin Apps entry `…\Uninstall\MyzelAudio_<plugin>`; pkg identifiers `com.myzelaudio.pkg.<plugin>.<format>` (format `au`, `vst3`, `clap`, `standalone`), `com.myzelaudio.pkg.<plugin>.remove` and `com.myzelaudio.pkg.support`; Distribution choice ids `install.<plugin>`, `install.<plugin>.<format>`, `remove.<plugin>`; Linux receipt paths. Plugin ids are lower-case letters and digits (`tools/installer.sh` checks) | Updates and removal find earlier installs by them, scripted installs name the choices; same rule as parameter IDs |
@@ -130,7 +130,8 @@ Windows extras: `/REMOVE=<ids>` alone exits 0, 1 (unknown id) or 9 (a file in us
 `/COMPONENTS` it ticks those *Remove* rows in a normal run. `/VERYSILENT /LIST=<file>` writes the
 detection table as UTF-8 TSV (id, name, status `notinstalled|older|unknown|current|newer|notoffered`,
 installed version, formats, offered version, text) and installs nothing. A Windows receipt whose
-files are all gone counts as not installed and is dropped on the next install or removal. A silent
+files are all gone counts as not installed and is dropped on the next install or removal. On Linux it also
+counts as not installed, but stays a *Remove* row, and `--remove` and `--remove-all` clear it. A silent
 run downgrades without asking (the suppressed question answers *Yes*). Linux also takes
 `--remove-all`, `--downgrade` (with `--yes`) and `MYZEL_UI=zenity|kdialog|whiptail|text`;
 `MYZEL_SYSTEM_ROOT=<dir>` prefixes every system path and skips the password prompt (tests only).
@@ -160,10 +161,11 @@ load the plugins); macOS universal (arm64 + x86_64, as CI builds it); Linux x86_
 AU is a build change outside the installers, and a prerequisite for the macOS installer:
 
 - `myzel_add_plugin` adds `AU` to `FORMATS` on Apple. `PLUGIN_MANUFACTURER_CODE` (`Myzl`) and
-  each plugin's `CODE` already give the AU its identity; effects register as `aufx`. The
-  existing codes are frozen, so AU identity is fixed from the first build.
-- `ci.yml` (macOS) runs `auval -v aufx <CODE> Myzl` on the built component and uploads it.
-  `auval` finds components only in a scanned folder, so the CI step copies it to
+  each plugin's `CODE` already give the AU its identity; effects register as `aufx`, instruments
+  (`INSTRUMENT`) as `aumu`. The existing codes are frozen, so AU identity is fixed from the first build.
+- `ci.yml` and `release.yml` (macOS) run `tools/auval.sh <plugin> <AU folder>`, which picks the type
+  and calls `auval -v <type> <CODE> Myzl` on each built component.
+  `auval` finds components only in a scanned folder, so the script copies it to
   `~/Library/Audio/Plug-Ins/Components` first.
 - Logic caches AU validation by component version: every release that changes a plugin bumps its
   `project()` version, or Logic keeps the old validation result.
@@ -235,7 +237,7 @@ reports.
 - `SHA256SUMS` next to the installers in every release.
 - GitHub build provenance (`actions/attest-build-provenance`, free for public repos): anyone can
   check that a file came from this repo's workflow at a given commit
-  (`gh attestation verify <file> --repo mtunix/myzel-audio`).
+  (`gh attestation verify <file> --repo mtunix/myzel-audio`, GitHub CLI 2.49 or newer).
 - The workflow builds from the tag with no local inputs, so a release can be rebuilt from source.
 
 ## Extensibility
@@ -289,8 +291,8 @@ plugins (reads plugins.tsv → matrix)
 
 - The build stage reuses `ci.yml`'s configure and build steps with `-DMYZEL_ENABLE_LTO=ON
   -DMYZEL_BUILD_TOOLS=OFF`; macOS pins `CMAKE_OSX_DEPLOYMENT_TARGET=11.0` (JUCE 9 allows 10.11;
-  raise it to 12.0 if the runner's Xcode reaches 27, which rejects lower targets). Linux builds on
-  `ubuntu-24.04`.
+  raise it to 12.0 if the runner's Xcode reaches 27, which rejects lower targets). Linux builds in an
+  `ubuntu:22.04` container.
 - Each stage is `stage/<plugin>/<format>/…` plus a `version` file. It travels between jobs as a
   tarball, because `upload-artifact` drops exec bits and symlinks.
 - `installer/macos/build.sh` signs its own copies of the bundles again (the stage stays as it is),
@@ -426,7 +428,7 @@ AU build); real pkexec and sudo on Linux.
 
 - First installers ship Cerulean, Mulberry, Umber and Halite (Halite added 2026-11-20); the installers stay generic (*Extensibility*).
 - AU builds on macOS (*AU builds*).
-- Linux builds on Ubuntu 24.04 for now.
+- Linux builds on Ubuntu 22.04 (glibc 2.35) with a static C++ runtime (first on 24.04; changed with #38).
 - Linux offers per-user and system-wide installs.
 - Per-plugin removal on every OS.
 - No Mac available: macOS is verified on the CI runner and by first users (*Verifying without a Mac*); a hand test on a tester's Mac passed 2026-12-03.
@@ -440,11 +442,7 @@ AU build); real pkexec and sudo on Linux.
    and their terms (OSI licence, active project, a code-signing policy page) should be checked
    at the time. It removes "Publisher: Unknown"; SmartScreen still builds reputation over time,
    but across releases rather than per file. Proposal: apply after the first release.
-2. **Older Linux distros.** Ubuntu 24.04's glibc 2.39 excludes Debian 12 and Ubuntu 22.04. If
-   users ask, build in an older container with a newer compiler.
-3. **Linux on ARM64** (`ubuntu-24.04-arm` runner, free for public repos): later, if asked.
-4. **Updating with fewer formats.** On every OS, formats not ticked in an update stay at the
+2. **Linux on ARM64** (`ubuntu-24.04-arm` runner, free for public repos): later, if asked.
+3. **Updating with fewer formats.** On every OS, formats not ticked in an update stay at the
    older version while the receipt names the new one, so detection says "up to date" over a stale
    CLAP, say. Options: refresh every format already installed, or keep a version per format.
-5. **libstdc++ on Linux.** Only glibc is checked; the binaries also need `GLIBCXX_3.4.32`
-   (GCC 13.2's libstdc++). A distro with glibc 2.39 and an older libstdc++ fails at load time.

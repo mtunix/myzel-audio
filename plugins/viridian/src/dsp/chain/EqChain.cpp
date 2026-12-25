@@ -343,7 +343,13 @@ void EqChain::processChunk (float* const* channels, int numChannels, int n, cons
         const auto d = drive.next (driveGain);
         drives[(size_t) i] = d;
         for (int c = 0; c < numChannels; ++c)
-            driven[(size_t) c][(size_t) i] = (double) channels[c][i] * d;
+        {
+            // One NaN or infinity would stay in every filter until the host resets the plugin.
+            auto& x = channels[c][i];
+            if (! std::isfinite (x))
+                x = 0.0f;
+            driven[(size_t) c][(size_t) i] = std::clamp ((double) x, -inputLimit, inputLimit) * d;
+        }
     }
 
     // A change's steps (its ready checks, the end of its warm-up and of its fade) split the block.

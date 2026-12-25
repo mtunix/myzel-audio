@@ -10,6 +10,7 @@
 #include <complex>
 #include <cstdint>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 namespace viridian::dsp
@@ -45,6 +46,8 @@ inline constexpr int networkStepSamples = 32;
         glides (Switches, Pots)     whether a set built for the switches may follow these pots
         spread (Pots&, u, amount)   moves the pots by amount * u[0 ... numSpread - 1]
         noiseSpec()                 the hiss and hum at Noise 100 %
+        delaySamples                (optional) what process() delays the signal by, whole samples of the
+                                    stage's rate: what passes the networks by waits as long
 
     Real-time safe after prepare(); not thread safe.
 */
@@ -74,7 +77,16 @@ public:
             }
     }
 
+    /** What the networks delay the signal by, in the stage's samples. */
+    static constexpr int delay = []
+    {
+        if constexpr (requires { Traits::delaySamples; })
+            return Traits::delaySamples;
+        return 0;
+    }();
+
     Rate rate() const noexcept override { return Traits::rate; }
+    double latencySamples() const noexcept override { return Traits::rate == Rate::oversampled ? 0.5 * delay : (double) delay; }
 
     void prepare (double stageRate, int maxSamples, int numChannelsIn) override
     {
@@ -87,6 +99,9 @@ public:
             }
         for (auto& b : previous)
             b.assign ((size_t) maxSamples, 0.0);
+        for (auto& b : late)
+            b.assign ((size_t) maxSamples, 0.0);
+        clearDelay();
         mid.assign ((size_t) maxSamples, 0.0);
         side.assign ((size_t) maxSamples, 0.0);
 
@@ -140,6 +155,7 @@ public:
         warming = 0;
         gridPhase = 0;
         clock = 0;
+        clearDelay();
         if (ready)
             align (voices[(size_t) active]);
         for (auto& n : noiseSources)
@@ -324,8 +340,24 @@ private:
 
     void render (double* const* channels, int numCh, int n) noexcept
     {
+        if constexpr (delay > 0)
+        {
+            for (int c = 0; c < numCh; ++c)
+            {
+                auto at = delayAt;
+                for (int i = 0; i < n; ++i)
+                {
+                    late[(size_t) c][(size_t) i] = std::exchange (held[(size_t) c][(size_t) at], channels[c][i]);
+                    at = at + 1 == delay ? 0 : at + 1;
+                }
+            }
+            delayAt = (delayAt + n) % delay;
+        }
         if (! ready)
+        {
+            passLate (channels, numCh, n);
             return;
+        }
         auto& now = voices[(size_t) active];
         std::array<double*, 2> copy { previous[0].data(), previous[1].data() };
         if (warming > 0)
@@ -373,7 +405,10 @@ private:
     void run (Voice& v, double* const* ch, int numCh, int n) noexcept
     {
         if (! v.key.eqIn)
+        {
+            passLate (ch, numCh, n);
             return;
+        }
         auto& left = v.networks[0];
         if (numCh == 1 || v.key.stereo == StereoMode::stereo)
         {
@@ -391,11 +426,32 @@ private:
         }
         double* half[] { v.key.stereo == StereoMode::mid ? mid.data() : side.data() };
         left.process (half, 1, n);
+        if constexpr (delay > 0)
+        {
+            const auto sign = v.key.stereo == StereoMode::mid ? -0.5 : 0.5;
+            auto& other = v.key.stereo == StereoMode::mid ? side : mid;
+            for (int i = 0; i < n; ++i)
+                other[(size_t) i] = 0.5 * late[0][(size_t) i] + sign * late[1][(size_t) i];
+        }
         for (int i = 0; i < n; ++i)
         {
             ch[0][i] = mid[(size_t) i] + side[(size_t) i];
             ch[1][i] = mid[(size_t) i] - side[(size_t) i];
         }
+    }
+
+    /** What the networks do not touch, as late as what they do. */
+    void passLate (double* const* ch, int numCh, int n) const noexcept
+    {
+        if constexpr (delay > 0)
+            for (int c = 0; c < numCh; ++c)
+                std::copy_n (late[(size_t) c].data(), n, ch[c]);
+    }
+
+    void clearDelay() noexcept
+    {
+        held = {};
+        delayAt = 0;
     }
 
     std::array<Voice, 2> voices;
@@ -408,7 +464,9 @@ private:
     double tolerance = 0.0, noise = 0.0;
     std::array<std::array<double, (size_t) Traits::numSpread>, 2> spread {};
     std::array<HissAndHum, 2> noiseSources;
-    std::array<std::vector<double>, 2> previous;
+    std::array<std::vector<double>, 2> previous, late;
+    std::array<std::array<double, (size_t) std::max (1, delay)>, 2> held {};
+    int delayAt = 0;
     std::vector<double> mid, side;
 };
 

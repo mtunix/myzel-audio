@@ -23,8 +23,8 @@ Viridian models the circuit, as Umber does:
 - each EQ is its **network**, solved from the schematic: the passive EQ's dip when boost and cut
   share a frequency, proportional Q, interacting controls, a shelf's bump and the inductor's
   resonance come out of the circuit, never out of a drawn curve;
-- the **inductors saturate**: a pushed low band of the inductor model gets softer and fatter,
-  as the iron does;
+- the **inductors saturate**: the coils of the inductor model's mids and high-pass give way a little when
+  pushed (a few tenths of a dB at the amps' limit); its softer, fatter lows are the transformers' doing;
 - every model has its **amplifier stages and transformers**, so Drive changes the colour, not the
   level;
 - the curve display is the model's **exact** transfer function, not an approximation.
@@ -282,8 +282,8 @@ New in Viridian (`src/dsp/common/`), each unit tested:
   realised as a TPT SVF mix; exact digital response for the curve display.
 - `Network`: a model's generated H(s) (from `tools/netlist`) → second-order sections, per control
   update.
-- `SaturatingCoil`: an inductor's saturating core as the excess over its linear network, at the
-  host's rate (*Deviations* 14).
+- `SaturatingCoil`: an inductor's saturating core as the excess over its linear network, a presence
+  coil at 2x (*Deviations* 14).
 - `SwitchedNetworkStage`, `OpAmpStage`, `IronStage`: the stages the models are put together from.
 - `Oversampler2x`: from Mulberry (moved to `common/dsp/`).
 
@@ -305,7 +305,7 @@ the op-amp clip.
   (`ValveModel::standardComponents()`, `ClassAModel::standardComponents()`,
   `DeskCircuit::standard()`). Viridian passes its own values, with no fork of the solvers.
 - The SI-unit transformer/inductor core is `MagneticCore.h`, apart from the tape core
-  (`JilesAtherton.h`, normalised units, its own solver): the base for `SaturatingCoil` (M3).
+  (`JilesAtherton.h`, normalised units, its own solver).
 - Header-only, as the rest of `common/dsp/` (`ClassACircuit.cpp` and `LineAmp.cpp` folded into
   their headers), so `MyzelDsp` stays source-free and Cerulean's build is unchanged.
 - Umber's pentode (`KorenPentode.h`, Fuzz only) stays in Umber; none of the moved blocks uses
@@ -474,9 +474,10 @@ Where each step stands, one line each; the full entries, with every measured num
 - **M1c, review round 1 (2026-11-14).**
 - **M1c, review round 2 (2026-11-14).**
 - **M2 status (2026-12-25): Mastering and Proportional built, every gate met but the CPU, not measured on a quiet machine.**
-- **M3 status (2026-12-25): Inductor and Passive built, every gate met but the CPU and the coil's ngspice transient (*Open* 18, 19).**
+- **M3 status (2026-12-25): Inductor and Passive built, the CPU and the coil's ngspice transient open (*Open* 18, 19); Inductor's aliasing gate was met only from the review on.**
 - **M4 status (2026-12-25): panel, curve window with analyser, Advanced deck, studio view, 40 presets.**
 - **M5 preparation (2026-12-25): manual and release notes written, pluginval and clap-validator pass; listening, hosts and the release are open.**
+- **Review round (2026-12-25): five independent reviews of M2 ... M5, their findings worked in; every gate met but the CPU, which is not measured.**
 
 ## Deviations from this plan
 
@@ -642,7 +643,8 @@ Open: 16 to 21. The resolved items keep their numbers (other sections refer to t
     step: `VIRIDIAN_MODEL=<m> ViridianTests "[.models][cpu]"` at a load below 2, then each
     model's ceiling into the rails (`ModelInfo.cpuDriveCeilingPercent` is 0 until then).
 19. **The saturating coil against ngspice (M3).** The gate at -40 dBFS is met; the transient with a
-    saturating core that PLAN asks for as a reference was not run.
+    saturating core that PLAN asks for as a reference was not run. The networks' ngspice references cover
+    every position of every switch, each with seeded pot positions, not every combination.
 20. **What needs ears and hosts (M2 ... M5).** No listening pass was done and no host was tried
     (the validators pass, HISTORY.md). The voicing choices to hear are *Provisional* 12 ... 17.
 21. **`validate.py` and `compare.py` with newer tools (2026-12-25).** Two ctests fail with ngspice 45.2 and sympy

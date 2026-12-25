@@ -271,6 +271,82 @@ int runUiSelfTest (const ScratchSession& scratch)
         graph.mouseDoubleClick (makeEvent (graph, *graph.getNodePosition (Slot::lowMid), juce::ModifierKeys::leftButtonModifier, 2));
         check (positionOfControl (processor, Control::lmGain) == 0.5f, "a double-click takes the band out");
 
+        // Only what an edit moves is touched: a host in touch or latch mode writes over the rest.
+        {
+            GestureRecorder onQ, onGain2;
+            processor.getState().getParameter (params::lmQ)->addListener (&onQ);
+            processor.getState().getParameter (params::lmGain)->addListener (&onGain2);
+            dragNode (graph, *graph.getNodePosition (Slot::lowMid), { 30.0f, 0.0f });
+            check (onQ.begins == 0 && onGain2.begins == 0, "a sideways drag opens no gesture on gain and Q");
+            processor.getState().getParameter (params::lmQ)->removeListener (&onQ);
+            processor.getState().getParameter (params::lmGain)->removeListener (&onGain2);
+        }
+
+        // Mastering's low-pass reaches beyond the window: a touch leaves it, a push past its end takes it out.
+        const auto& lpf = controlInfo (Model::mastering, false, Control::lpfFreq);
+        const auto lpfText = [&] { return params::controlText (Model::mastering, false, Control::lpfFreq, positionOfControl (processor, Control::lpfFreq)); };
+        setParam (processor, params::lpfFreq, positionOf (lpf, 35000.0f));
+        frames (*editor, 8);
+        dragNode (graph, *graph.getNodePosition (Slot::lpf), { 0.0f, 12.0f });
+        check (std::abs (positionOfControl (processor, Control::lpfFreq) - positionOf (lpf, 35000.0f)) < 1.0e-6f, "a low-pass above the window keeps its frequency when its node is touched");
+        dragNode (graph, *graph.getNodePosition (Slot::lpf), { -2.0f, 0.0f });
+        check (lpfText() != "Off", "and stays in when the node moves a little");
+        dragNode (graph, *graph.getNodePosition (Slot::lpf), { 300.0f, 0.0f });
+        check (lpfText() == "Off", "a push past its end switches it off");
+        frames (*editor, 8);
+        dragNode (graph, *graph.getNodePosition (Slot::lpf), { 1.0f, 0.0f });
+        check (lpfText() == "Off", "a touch at the edge does not switch it in");
+
+        // The scale waits for the drag to end.
+        resetParams (processor);
+        setModel (processor, Model::mastering);
+        setParam (processor, params::lmGain, 1.0f);
+        for (const auto* id : { params::lmFreq, params::hmFreq })
+            setParam (processor, id, positionOf (controlInfo (Model::mastering, false, id == params::lmFreq ? Control::lmFreq : Control::hmFreq), 1000.0f));
+        frames (*editor, 8);
+        {
+            const auto from = *graph.getNodePosition (Slot::highMid);
+            graph.mouseDown (makeEvent (graph, from, juce::ModifierKeys::leftButtonModifier));
+            const auto grabbed = graph.getActiveSlot();
+            graph.mouseDrag (makeEvent (graph, from + juce::Point<float> (0.0f, -90.0f), juce::ModifierKeys::leftButtonModifier));
+            frames (*editor, 8);
+            check (grabbed == Slot::highMid && graph.getRangeDb() == 18.0f, "the scale holds still while a node moves");
+            graph.mouseUp (makeEvent (graph, from + juce::Point<float> (0.0f, -90.0f), {}));
+            frames (*editor, 8);
+            check (graph.getRangeDb() > 18.0f, "and widens after it");
+        }
+        setParam (processor, params::lmGain, 0.0f);
+        setParam (processor, params::hmGain, 0.0f);
+        frames (*editor, 8);
+        check (graph.getRangeDb() > 18.0f, "two deep cuts on one frequency widen it too");
+
+        // The host changes the model under a drag: the old model's positions reach no knob.
+        resetParams (processor);
+        setModel (processor, Model::console);
+        frames (*editor, 8);
+        {
+            const auto from = *graph.getNodePosition (Slot::highMid);
+            graph.mouseDown (makeEvent (graph, from, juce::ModifierKeys::leftButtonModifier));
+            setModel (processor, Model::inductor);
+            frames (*editor, 8);
+            graph.mouseDrag (makeEvent (graph, from + juce::Point<float> (30.0f, 30.0f), juce::ModifierKeys::leftButtonModifier));
+            graph.mouseUp (makeEvent (graph, from + juce::Point<float> (30.0f, 30.0f), {}));
+            check (positionOfControl (processor, Control::hmFreq) == 0.5f && positionOfControl (processor, Control::hmGain) == 0.5f, "a model change ends a drag");
+        }
+
+        // A dimmed control takes no mouse.
+        {
+            auto& dimmed = *studio.findSlider (params::hmFreq);
+            const auto middle = dimmed.getLocalBounds().toFloat().getCentre();
+            const juce::MouseWheelDetails notch { 0.0f, 0.2f, false, false, false };
+            dimmed.mouseDown (makeEvent (dimmed, middle, juce::ModifierKeys::leftButtonModifier));
+            dimmed.mouseDrag (makeEvent (dimmed, middle + juce::Point<float> (60.0f, 0.0f), juce::ModifierKeys::leftButtonModifier));
+            dimmed.mouseUp (makeEvent (dimmed, middle + juce::Point<float> (60.0f, 0.0f), {}));
+            dimmed.mouseWheelMove (makeEvent (dimmed, middle, {}), notch);
+            check (positionOfControl (processor, Control::hmFreq) == 0.5f, "a dimmed slider does not answer the mouse");
+            check (studio.findSlider (params::lowFreq)->getTitle() == "Low frequency", "a slider's accessible name says its band");
+        }
+
         // On a switched model the node lands on the switch's positions.
         resetParams (processor);
         setModel (processor, Model::proportional);
@@ -289,6 +365,23 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (positionOfControl (processor, Control::lmGain) > 0.1f, "pulling Passive's dip down deepens it");
         check (! graph.getNodePosition (Slot::hpf).has_value(), "a slot the model lacks has no node");
 
+        // Low is two dials: a double-click zeroes both. The wheel keeps hold of a node it moves.
+        setParam (processor, params::lowGain, 0.5f);
+        setParam (processor, params::lowQ, 0.0f);
+        frames (*editor, 8);
+        {
+            const auto grip = *graph.getNodePosition (Slot::low);
+            for (int i = 0; i < 12; ++i)
+            {
+                graph.mouseWheelMove (makeEvent (graph, grip, {}), { 0.0f, 0.2f, false, false, false });
+                frames (*editor, 2);
+            }
+            check (positionOfControl (processor, Control::lowQ) > 0.55f, "the wheel turns Atten all the way under a still mouse");
+        }
+        graph.mouseDoubleClick (makeEvent (graph, *graph.getNodePosition (Slot::low), juce::ModifierKeys::leftButtonModifier, 2));
+        check (positionOfControl (processor, Control::lowGain) == 0.0f && positionOfControl (processor, Control::lowQ) == 0.0f, "a double-click takes Passive's Low out, Boost and Atten");
+        frames (*editor, 8);
+
         // A click without a move changes nothing.
         undo.clearUndoHistory();
         const auto still = positionOfControl (processor, Control::lmGain);
@@ -301,6 +394,18 @@ int runUiSelfTest (const ScratchSession& scratch)
         studio.getMeters().setLevelsForSnapshot ({ -12.0f, -6.0f });
         check (studio.getMeters().getReadoutText().startsWith ("In "), "the meters read out In and Out");
         editor->setView (ui::ViewMode::panel);
+        {
+            resetParams (processor);
+            setModel (processor, Model::inductor);
+            frames (*editor, 8);
+            auto& knob = *editor->getMainPanel().findKnob (params::hmFreq);
+            const auto centre = knob.getLocalBounds().toFloat().getCentre();
+            knob.mouseDown (makeEvent (knob, centre, juce::ModifierKeys::leftButtonModifier));
+            knob.mouseDrag (makeEvent (knob, centre + juce::Point<float> (0.0f, -60.0f), juce::ModifierKeys::leftButtonModifier));
+            knob.mouseUp (makeEvent (knob, centre + juce::Point<float> (0.0f, -60.0f), {}));
+            knob.mouseWheelMove (makeEvent (knob, centre, {}), { 0.0f, 0.2f, false, false, false });
+            check (positionOfControl (processor, Control::hmFreq) == 0.5f, "a dimmed knob does not answer the mouse");
+        }
     }
 
     std::printf ("Presets\n");

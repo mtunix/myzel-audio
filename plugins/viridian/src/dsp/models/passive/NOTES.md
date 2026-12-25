@@ -195,15 +195,16 @@ Mapping to Umber's circuits:
 | Input, interstage and output transformers | Desk's Jiles–Atherton transformer stage | carries over; core and winding values are **unsourced** (the drawing names the parts, Triad HS-56, HS-29, Peerless S-217-D, but gives no inductances) |
 
 As built (`ValveCurve`, `ValveAmpStage`): both push-pull stages are solved from the drawing's
-values with Koren's 12AX7 and 12AU7 (μ 21.5, x 1.3, kG1 1180, kP 84, kVB 300) and grid conduction, the
-feedback loop is closed around them, and the result is one static curve, solved once per process.
+values, the output pair into the secondary's 620 Ω beside the 600 Ω line (305 Ω; the 2:1 ratio is ours), with Koren's 12AX7 and 12AU7 (μ 21.5, x 1.3, kG1 1180, kP 84, kVB 300) and grid conduction, the
+feedback loop is closed around them to the gain the networks need behind the interstage's 1:2 (26.2 − 6.0 dB,
+10.2; loop gain 3.3), and the result is one static curve, solved once per process.
 The valves of each pair differ by 3 and 4 % (ours), so a little second harmonic is left of what the
 push-pull cancels. The signal passes as a pure delay and only the curve's distance from it is
-computed: read off directly up to 8 V, above that at 8x under a triangle of one sample there
+computed: read off directly up to 4 V, above that at 8x under a triangle of one sample there
 (first-order antiderivative antialiasing twice). Left out: the memory of the cathode and coupling
-capacitors (the bias shift after a loud passage), and the transformer inside the loop: its core
+capacitors (the bias shift after a loud passage), the interstage transformer's core, and the output transformer inside the loop: its core
 follows the amplifier as an `IronStage` whose source resistance is the plates' divided by the
-feedback (150 Ω, 0.35 V s, 12 H). The input transformer is another (nickel, 0.35 V s, 80 H). All
+feedback (83 Ω, 0.35 V s, 12 H). The input transformer is another (nickel, 0.35 V s, 80 H). All
 core values are ours. Solving the eight valve ports and the core every sample was not tried,
 for the CPU budget's sake (DECISIONS.md, *Provisional* 17). Noise at 100 %: hiss −82 dBu (the spec sheet's), hum
 −88 and −96 dBu (50 and 150 Hz, ours).
@@ -256,6 +257,10 @@ the same setting with that knob at 0, the High Boost against the flat setting's 
 | High Atten at 20 kHz: 5, 10, 20 kHz | −19.8, −17.5, −13.5 dB | −16 dB |
 | Dip, every position | −9.6 dB | 10 dB (secondary) |
 
+The dip's width is not even: its half-gain Q is 0.81 at 2 kHz, 1.22 at 3, 2.93 at 4, 2.05 at 5 and 2.87 at 7 kHz. The
+taps are ours, picked so that the capacitors they imply sit near the drawn ones; the manual says the upper
+positions are narrower.
+
 The drawn values give more range than the sheet at three ends; the drawing stands (Settled 20). Boost and Atten
 both at 5 on 60 Hz lift the bottom by 2.5 dB and dip 2.7 dB at 660 Hz: the "trick", out of the
 network alone.
@@ -264,11 +269,14 @@ Through the chain (`ViridianTests "[models]"`, `VIRIDIAN_MODEL=passive … "[.mo
 
 | What | Result | Gate |
 |---|---|---|
-| Curve heard against the circuit, 44.1 … 192 kHz | within 0.011 dB | 0.1 |
+| Curve heard against the circuit, 44.1 … 192 kHz | within 0.003 dB | 0.1 |
 | Flat against the circuit's own flat, 48 kHz | 0.00001 dB | 0.01 |
-| THD at 0 dBFS (+18 dBu), Drive 0: 50 Hz, 1 kHz, 10 kHz | −58.1, −74.4, −73.8 dB | 0.15 % (−56.5 dB) at +10 dBm |
-| THD at 1 kHz, −20 dBFS | −94.1 dB | |
-| Aliasing at worst over Drive (7 kHz, +24 dB, every band at work, 44.1 kHz) | −92.8 dBc | −80 |
+| THD at +10 dBu, Drive 0: 50 Hz, 1 kHz, 10 kHz | −62.1, −67.3, −66.9 dB | 0.15 % (−56.5 dB) at +10 dBm |
+| THD at 0 dBFS (+18 dBu): 50 Hz, 1 kHz, 10 kHz | −57.8, −60.1, −59.8 dB | |
+| THD at 1 kHz, +20 and +22 dBu | −58.1, −37.2 dB (1.4 %) | the sheet ends at +21 dBm |
+| THD at 1 kHz, −20 dBFS | −79.2 dB | |
+| Aliasing at worst, 429 renders: every control over its travel, random settings, 3, 7 and 15 kHz, Drive 0, +12, +24 dB, 44.1 kHz (High boosted, Bandwidth sharp, 7 kHz, +24 dB) | −81.3 dBc | −80 |
+| Every knob, a preset, an A/B change at worst | −62.2 dB | −60 |
 | Level over Drive −12 … +24 dB | 0.000 dB | 0.1 |
 
 ## Differences from `PLAN.md`'s slot mapping

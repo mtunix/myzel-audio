@@ -90,7 +90,7 @@ decided; these are what the code does instead.
    slow against its distance from the rail) its triangle runs on the line through its values at the
    segment's knots, not on the knee itself (M1c review round 2: about 28 % of a stage's cost near
    the rails, the aliasing grid within 0.5 dB of before at its worst). The latency grows from 6 to
-   30 samples at every rate (*Deviations*
+   30 samples at every rate (33 since *Deviations* 14; *Deviations*
    10); the cost at rest stays within the budget and rises near the rails (*Performance budget*).
 10. **The chain's 2x pairs have half Oversampler2x's transition, and band-limits around them (M1
     close-out, M1c).** A half-band of 10 coefficients, pass band to 0.48 fs and stop band from
@@ -153,11 +153,14 @@ decided; these are what the code does instead.
       is `aliasing`, `--curves FILE` an option of `curves` (compare.py calls it so).
     - The `[.report]` tests that printed the long runs are gone: `ViridianMeasure automation` and
       `thd` print them.
-14. **The coils' nonlinearity runs at the host's rate, as an excess over the linear network (M3,
-    2026-12-25).** The plan had `NonlinearInductor`, a WDF inductor at 2x. `SaturatingCoil` adds only
-    what the real core does beyond the ideal coil, so the matched linear network keeps the curve
-    to 20 kHz. At 2x its products folded back through the chain's pair at -31.7 dBc; at the host's
-    rate the model stays below -89 dBc. Not done: the plan's ngspice transient with a saturating core
+14. **The coils' nonlinearity is an excess over the linear network, without hysteresis (M3, changed in
+    the review round, 2026-12-25).** The plan had `NonlinearInductor`, a WDF inductor at 2x.
+    `SaturatingCoil` adds only what the real core does beyond the ideal coil, so the matched linear
+    network keeps the curve to 20 kHz. First built as a Jiles-Atherton core at the host's rate, which
+    this entry said stays below -89 dBc: true flat, false with the bands boosted (-37.7 dBc), and at
+    some boosts the solver ran away (+55 dBFS). Now a memoryless core with an exact solution, the presence
+    coil at 2x inside its section; the latency grew from 30 to 33 samples for every model (inductor
+    `NOTES.md`, *Coils*). Not done: the plan's ngspice transient with a saturating core
     (PLAN.md, *Open* 19).
 15. **`TriodeStage` and `ClassACircuit` stay Umber's (M3, 2026-12-25).** Passive's valves are a static
     curve solved from the drawing with its feedback closed, Inductor's class-A amplifiers an
@@ -171,6 +174,10 @@ decided; these are what the code does instead.
 17. **One frequency map per sample rate and process (M4, 2026-12-25).** `FrequencyMap::prepare` keeps
     the fits it has made, behind a lock, off the audio thread; the numbers are the same to the bit. The
     editor's models fitted their own before and stalled it for up to 0.9 s.
+18. **Bad input is made safe at the chain's door (review round, 2026-12-25).** A NaN or an infinity
+    becomes 0 and the circuits see at most +80 dBFS; one bad sample stayed in every filter until the host
+    reset the plugin, and crashed Passive. Dry stays as it came, bad samples apart. `OpAmpStage` takes at
+    most 64 times its swing, past which the shared clip's polynomials lose their digits.
 
 ## Settled
 
@@ -451,16 +458,18 @@ decided; these are what the code does instead.
     at Nyquist. Alternative: stop the knob at 20 kHz.
 14. **Proportional is our own circuit (M2, 2026-12-25).** No schematic was found, so nothing is a copy: a
     series L-C leg behind the gain ladder, built to the published steps, ranges and reciprocity. First-order
-    shelves and the band-pass's 12 dB/oct are ours.
+    shelves and the band-pass's 12 dB/oct are ours. A shelf stands at half its step's gain on the legend at
+    every step (review round; before, the corner wandered with the gain).
 15. **Inductor where the drawing is silent (M3, 2026-12-25).** Hi-Q is twice the coil and half the
     capacitor; the low-pass an 18 dB/oct Butterworth; the high-pass driven from 300 ohm; the cores'
     fluxes and materials ours; the coils' self-capacitance left out.
 16. **Inductor's class-A amplifiers are op-amp stages with uneven rails (M3, 2026-12-25)**, +26 dBu up
-    and 0.93 of it down, for the CPU budget's sake. Alternative: Umber's Class A circuit twice, whose
+    and 0.93 of it down (a resting point off the middle), for the CPU budget's sake. Alternative: Umber's Class A circuit twice, whose
     cost here was not measured.
 17. **Passive's valve amplifier is a static curve (M3, 2026-12-25)**, solved from the drawing's push-pull
     stages with the feedback closed. It has no memory: the bias shift after a loud passage is left out. The
-    dip sits in the same make-up amplifier, unloaded by the program network. Flat is the circuit's own:
+    dip sits in the same make-up amplifier, unloaded by the program network. The interstage steps up 1:2 and
+    the output stage works into 620 beside 600 ohm (review round): it ends at the sheet's +21 dBm, 1.4 % at +22. Flat is the circuit's own:
     up to +0.54 dB at the High-Mid frequency, +1.2 dB with Bandwidth at Sharp.
 18. **The interface's measures (M4, 2026-12-25).** 1088 x 640, 60 taller than PLAN's sketch: three rows
     of printed scales under a curve window need it. Amber accent, vermilion caution. The panel's curve
@@ -469,3 +478,6 @@ decided; these are what the code does instead.
 19. **The analyser (M4, 2026-12-25)** is tilted by 4.5 dB/oct about 1 kHz, post by default, its settings
     saved with the session and in no preset. Drive's read-out in the studio is in dBu in the circuit
     (0 dBFS = +18 dBu).
+20. **The curve window draws the whole plugin (review round, 2026-12-25):** the network times the
+    transformers' small-signal response, so an Inductor at flat shows its +0.23 dB at 20 kHz. What is
+    heard at low level is within 0.03 dB of it at every rate (gated).

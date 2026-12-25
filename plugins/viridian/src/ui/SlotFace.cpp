@@ -147,15 +147,15 @@ namespace
         if (m == Model::passive)
             for (const auto& [which, words] : std::initializer_list<std::pair<Control, const char*>> {
                      { Control::lowFreq,  "Where the low boost and the low cut start to work." },
-                     { Control::lowGain,  "Lifts the lows below the frequency." },
-                     { Control::lowQ,     "Turns the lows down. Used with Boost, it leaves the bottom up and dips the low mids above it." },
+                     { Control::lowGain,  "Lifts the lows below the frequency, by up to 14 dB. 0 is flat." },
+                     { Control::lowQ,     "Turns the lows down, by up to 22 dB; 0 is flat. Used with Boost, it leaves the bottom up and dips the low mids above it." },
                      { Control::lmFreq,   "The middle of the dip." },
-                     { Control::lmGain,   "Cuts a wide dip into the mids." },
+                     { Control::lmGain,   "Cuts a dip into the mids, by up to 10 dB. 0 is flat." },
                      { Control::hmFreq,   "The middle of the high boost." },
-                     { Control::hmGain,   "Lifts the highs around the frequency." },
+                     { Control::hmGain,   "Lifts the highs around the frequency: by up to 15 dB with Bandwidth at Broad, 22 at Sharp. 0 is flat." },
                      { Control::hmQ,      "The width of the high boost: sharp and tall, or broad and gentle." },
                      { Control::highFreq, "Where the high cut starts to work." },
-                     { Control::highGain, "Turns the top end down." } })
+                     { Control::highGain, "Turns the top end down, by up to 20 dB. 0 is flat." } })
                 if (control == which)
                     return words;
 
@@ -187,7 +187,7 @@ namespace
     {
         switch (m)
         {
-            case Model::passive:      return "A passive program EQ with a valve amp behind it. Wide, slow curves; boost and cut at the same low frequency work together instead of cancelling.";
+            case Model::passive:      return "A passive program EQ with a valve amp behind it. Wide, slow curves; boost and cut at the same low frequency work together instead of cancelling. Its dials are flat at 0, so a knob in its middle already boosts or cuts: double-click it, or start from the preset Init Passive.";
             case Model::inductor:     return "A class-A module with transformers and coils in the mids. Musical curves on switched frequencies that thicken when driven.";
             case Model::proportional: return "A discrete module with stepped gains. Small moves are wide, big moves get narrow by themselves.";
             case Model::console:      return "A console channel EQ, fully variable, with two generations of curves.";
@@ -216,6 +216,14 @@ juce::String placeName (Control c)
 }
 
 bool isUnused (const ControlInfo& c) noexcept { return c.kind == Kind::dim || c.kind == Kind::fixed; }
+
+bool isMissing (Model m, bool altOn, Slot s) noexcept
+{
+    for (const auto c : { frequencyControl (s), gainControl (s), qControl (s), shapeControl (s) })
+        if (c != noControl && controlInfo (m, altOn, c).kind != Kind::dim)
+            return false;
+    return true;
+}
 
 bool isBipolar (const ControlInfo& c) noexcept { return c.unit == Unit::db && ! isUnused (c); }
 
@@ -342,7 +350,7 @@ myzel::ui::Tip altTip (Model m)
             .withTitle ("Alt").withTag (name).withContext ("Unused on " + name + ".").withManual (params::alt);
 
     auto text = juce::String (a.meaning);
-    return tips::Tip (text + ".").withTitle (juce::String (a.legend).substring (0, 1) + juce::String (a.legend).substring (1).toLowerCase())
+    return tips::Tip (text + ".").withTitle (a.title)
         .withState (tips::Tip::State::button).withContext ("The Alt switch of " + name + ".").withManual (params::alt);
 }
 

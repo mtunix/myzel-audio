@@ -88,11 +88,16 @@ inline std::vector<NamedSettings> modelGrid (Model m, bool alt, int randomSettin
     return grid;
 }
 
-/** Worst dB over the grid: the network as heard against the drawn curve, and against the circuit's H(s). */
+/**
+    Worst dB over the grid: the network as heard against its realised response, and against the
+    circuit's H(s); and the whole plugin against the editor's curve (network and iron).
+*/
 struct CurveGate
 {
-    double display = 0.0, circuit = 0.0;
-    std::string displayAt, circuitAt;
+    double display = 0.0, circuit = 0.0, whole = 0.0;
+    std::string displayAt, circuitAt, wholeAt;
+    int points = 0;
+    bool finite = true;
 };
 
 /**
@@ -134,8 +139,13 @@ inline CurveGate modelCurves (Model m, bool alt, double fs, const std::vector<Na
             const auto circuit = toDb (std::abs (model.networkAnalogResponse (hz[k])));
             if (circuit < -60.0)
                 continue;
+            const auto t = std::abs (toDb (std::abs (h[k])) - toDb (std::abs (model.networkResponse (hz[k]) * model.ironResponse (hz[k]))));
             const auto d = std::abs (heard - toDb (std::abs (model.networkResponse (hz[k]))));
             const auto a = std::abs (heard - circuit);
+            ++worst.points;
+            worst.finite = worst.finite && std::isfinite (t) && std::isfinite (d) && std::isfinite (a);
+            if (t > worst.whole)
+                worst.whole = t, worst.wholeAt = name + kit::format (" at %.0f Hz", hz[k]);
             if (d > worst.display)
                 worst.display = d, worst.displayAt = name + kit::format (" at %.0f Hz", hz[k]);
             if (a > worst.circuit)

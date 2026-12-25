@@ -423,6 +423,10 @@ void StudioSlider::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isRightButtonDown() && showMenu())
         return;
 
+    // JUCE sends a disabled component the mouse all the same.
+    if (! isEnabled())
+        return;
+
     if (e.mods.isPopupMenu() || e.mods.isAltDown() || e.mods.isCommandDown() || e.mods.isCtrlDown())
     {
         showTextEntry();
@@ -479,7 +483,7 @@ void StudioSlider::mouseUp (const juce::MouseEvent& e)
 
 void StudioSlider::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu() || valueArea().contains (e.position))
+    if (e.mods.isPopupMenu() || ! isEnabled() || valueArea().contains (e.position))
         return;
 
     textEntry.reset();
@@ -489,7 +493,7 @@ void StudioSlider::mouseDoubleClick (const juce::MouseEvent& e)
 
 void StudioSlider::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
-    if (dragging)
+    if (dragging || ! isEnabled())
         return;
 
     auto delta = std::abs (wheel.deltaX) > std::abs (wheel.deltaY) ? -wheel.deltaX : wheel.deltaY;
@@ -585,7 +589,7 @@ bool StudioSlider::showMenu()
         return false;
 
     juce::PopupMenu menu;
-    menu.addItem (1, "Type a value...");
+    menu.addItem (1, "Type a value...", isEnabled());
     menu.addSeparator();
     for (juce::PopupMenu::MenuItemIterator it (manual); it.next();)
         menu.addItem (it.getItem());

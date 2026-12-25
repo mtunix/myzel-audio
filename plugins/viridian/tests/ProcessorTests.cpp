@@ -116,7 +116,7 @@ TEST_CASE ("Processor: the output does not depend on the host's block sizes", "[
                 setParam (p, params::controlId (Control::hpfFreq), 0.4f);
                 setParam (p, params::drive, 12.0f);
                 p.prepareToPlay (rate, 4096);
-                CHECK (p.getLatencySamples() == 30);
+                CHECK (p.getLatencySamples() == 33);
                 return run (p, noise (channels, 12000, 7u), sizes);
             };
             const auto reference = render ({ 4096 });

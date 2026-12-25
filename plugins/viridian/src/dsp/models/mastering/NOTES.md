@@ -74,7 +74,7 @@ H = (A w² + r k s + s²) / (w²/A + k/r s + s²) for the low shelf, r = √A, k
 shelf mirrored. The gain is A² on the shelf's side and exactly half of it (dB) at w. The factor
 0.559 (√½ over the middle of the Q travel, 1.265) puts the steepest slope without a bump at the
 knob's middle: below it the shelf gets gentler, above it it overshoots at both ends of its slope,
-more than 1 dB at Q 4 and +15 dB. The 8200's shelf is a detent of the Q knob and has no Q of its
+at +15 dB by 1.4 dB at Q 2 and by 5.9 dB at Q 4 (each end). The 8200's shelf is a detent of the Q knob and has no Q of its
 own; giving it one is ours.
 
 ## Amplifier
@@ -138,8 +138,8 @@ The 8200 has five bands and no filters; Viridian has four band slots plus HPF an
 | LPF | 2–40 kHz, 12 dB/oct | none on the 8200 | **unsourced: plan value** |
 | Gain, Q | ±15 dB, 0.4–4 | same | none |
 
-At 44.1 and 48 kHz the 26 kHz top of bands 4 and 5 lies above Nyquist; how the frequency range
-behaves there is a decision for M2, recorded here when made.
+At 44.1 and 48 kHz the 26 kHz top of bands 4 and 5 lies above Nyquist; it stays (*As built*,
+DECISIONS.md, *Provisional* 13).
 
 ## Unsourced
 

@@ -109,9 +109,16 @@ float CurveDisplay::chooseRange() const noexcept
     const auto& curve = controller.getCurve();
     auto peak = 0.0f;
     for (int i = 0; i <= curve.lastPoint(); ++i)
-        peak = std::max (peak, curve.getSum()[(size_t) i]);
+    {
+        // A filter's slope may run off the bottom, the bands' cuts may not.
+        auto bands = curve.getSum()[(size_t) i];
+        peak = std::max (peak, bands);
+        for (const auto filter : { Slot::hpf, Slot::lpf })
+            if (curve.isActive (filter))
+                bands -= curve.getSlot (filter)[(size_t) i];
+        peak = std::max (peak, -bands);
+    }
 
-    // A cut counts by its band: a filter's slope may run off the bottom.
     for (int s = 0; s < numSlots; ++s)
     {
         const auto slot = static_cast<Slot> (s);
@@ -246,7 +253,15 @@ void CurveDisplay::tick (float, bool curveChanged)
     const auto bypass = controller.flag (params::bypass);
     const auto eqIn = controller.flag (params::eqIn);
     const auto mode = controller.getAnalyserMode();
-    auto changed = curveChanged || m != shownMeanings || bypass != shownBypass || eqIn != shownEqIn || mode != shownMode;
+    const auto stereo = static_cast<StereoMode> (controller.choice (params::stereo));
+    auto changed = curveChanged || m != shownMeanings || bypass != shownBypass || eqIn != shownEqIn || mode != shownMode || stereo != shownStereo;
+
+    // The knobs mean something else now: what the drag holds is the old model's.
+    if (m != shownMeanings)
+    {
+        endEdit();
+        drag.reset();
+    }
 
     if (changed)
     {
@@ -254,11 +269,18 @@ void CurveDisplay::tick (float, bool curveChanged)
         shownBypass = bypass;
         shownEqIn = eqIn;
         shownMode = mode;
+        shownStereo = stereo;
+    }
+
+    if (changed || rangeIsStale)
+    {
         // The scale holds still while a node moves on it.
-        if (const auto range = drag.has_value() ? std::max (rangeDb, chooseRange()) : chooseRange(); range != rangeDb)
+        rangeIsStale = drag.has_value();
+        if (const auto range = drag.has_value() ? rangeDb : chooseRange(); ! juce::exactlyEqual (range, rangeDb))
         {
             rangeDb = range;
             screenLayer.invalidate();
+            changed = true;
         }
         updateDescription();
     }
@@ -439,6 +461,7 @@ void CurveDisplay::drawNodes (juce::Graphics& g) const
     const auto& cc = Theme::curveOnCard();
     const auto& sp = Theme::studio();
     const auto active = getActiveSlot();
+    const auto bright = ! shownBypass && shownEqIn;
     g.setFont (drawing::tracked (fonts->legend (9.0f), 0.0f));
 
     for (int s = 0; s < numSlots; ++s)
@@ -456,9 +479,9 @@ void CurveDisplay::drawNodes (juce::Graphics& g) const
             g.setColour (cc.node.withAlpha (0.22f));
             g.fillEllipse (disc.expanded (5.0f));
         }
-        g.setColour (working ? cc.node : sp.card);
+        g.setColour (working ? sp.card.interpolatedWith (cc.node, bright ? 1.0f : 0.45f) : sp.card);
         g.fillEllipse (disc);
-        g.setColour (working ? cc.node.brighter (0.3f) : isUnderMouse ? cc.node : cc.nodeIdle);
+        g.setColour (working && bright ? cc.node.brighter (0.3f) : isUnderMouse ? cc.node : cc.nodeIdle);
         g.drawEllipse (disc.reduced (0.6f), 1.2f);
         g.setColour (working ? cc.nodeText : sp.textDim);
         g.drawText (slotface::slotLetters (slot), disc.expanded (4.0f, 0.0f), juce::Justification::centred, false);
@@ -478,6 +501,8 @@ void CurveDisplay::drawTexts (juce::Graphics& g) const
         auto name = juce::String (info (shownMeanings.model).name).toUpperCase();
         if (const auto& a = info (shownMeanings.model).alt; a.active && shownMeanings.alt)
             name << juce::String::fromUTF8 (" \xc2\xb7 ") << a.legend;
+        if (shownStereo != StereoMode::stereo)
+            name << juce::String::fromUTF8 (" \xc2\xb7 ") << (shownStereo == StereoMode::mid ? "MID" : "SIDE");
         g.setColour (bright);
         g.setFont (drawing::tracked (fonts->legend (10.5f), 0.16f));
         g.drawText (name, line, juce::Justification::centredLeft, false);
@@ -501,7 +526,7 @@ void CurveDisplay::drawTexts (juce::Graphics& g) const
         const auto text = juce::String (shownBypass ? "BYPASSED" : "EQ OUT");
         const auto colour = shownBypass ? Theme::palette().caution : bright;
         const auto font = drawing::tracked (fonts->legend (11.0f), 0.18f);
-        const auto box = juce::Rectangle<float> (juce::GlyphArrangement::getStringWidth (font, text) + 24.0f, 24.0f).withCentre (plotArea().getCentre());
+        const auto box = juce::Rectangle<float> (juce::GlyphArrangement::getStringWidth (font, text) + 24.0f, 24.0f).withCentre ({ screen.getCentreX(), screen.getY() + 36.0f });
         g.setColour (ext.screenBottom.withAlpha (0.92f));
         g.fillRoundedRectangle (box, 4.0f);
         g.setColour (colour);
@@ -541,7 +566,7 @@ void CurveDisplay::paint (juce::Graphics& g)
             g.strokePath (spectrumPath (analyser.get (AnalyserFeed::pre), false), juce::PathStrokeType (1.0f));
         }
 
-        const auto strength = shownBypass || ! shownEqIn ? 0.35f : 1.0f;
+        const auto strength = curveStrength();
         const auto active = getActiveSlot();
         for (int s = 0; s < numSlots; ++s)
         {
@@ -601,15 +626,10 @@ void CurveDisplay::mouseExit (const juce::MouseEvent&) { setHover (std::nullopt)
 
 float CurveDisplay::positionNow (Control c) const { return controller.parameter (c).getValue(); }
 
-void CurveDisplay::beginEdit (Slot slot)
+void CurveDisplay::beginEdit()
 {
     endEdit();
     controller.getUndoManager().beginNewTransaction();
-    for (const auto control : { frequencyControl (slot), gainControl (slot), qControl (slot) })
-        if (control != noControl && ! slotface::isUnused (controlInfo (shownMeanings.model, shownMeanings.alt, control)))
-            openGestures.push_back (control);
-    for (const auto control : openGestures)
-        attachments[(size_t) control]->beginGesture();
 }
 
 void CurveDisplay::endEdit()
@@ -623,8 +643,14 @@ void CurveDisplay::endEdit()
 
 void CurveDisplay::setPosition (Control c, float position)
 {
-    if (std::find (openGestures.begin(), openGestures.end(), c) != openGestures.end() && std::abs (positionNow (c) - position) > 1.0e-6f)
-        attachments[(size_t) c]->setValueAsPartOfGesture (position);
+    if (std::abs (positionNow (c) - position) <= 1.0e-6f)
+        return;
+    if (std::find (openGestures.begin(), openGestures.end(), c) == openGestures.end())
+    {
+        openGestures.push_back (c);
+        attachments[(size_t) c]->beginGesture();
+    }
+    attachments[(size_t) c]->setValueAsPartOfGesture (position);
 }
 
 void CurveDisplay::mouseDown (const juce::MouseEvent& e)
@@ -645,8 +671,8 @@ void CurveDisplay::mouseDown (const juce::MouseEvent& e)
     d.last = e.position;
     d.movesFrequency = ! slotface::isUnused (f);
     const auto now = map (f, positionNow (frequencyControl (*slot)));
-    const auto range = frequencyRange (f);
-    d.hz = now.off ? (*slot == Slot::hpf ? CurveModel::minHz : CurveModel::maxHz) : juce::jlimit (range.first, range.second, now.value);
+    d.wasOff = now.off;
+    d.hz = now.off ? (*slot == Slot::hpf ? CurveModel::minHz : CurveModel::maxHz) : now.value;
 
     d.movesGain = gainControl (*slot) != noControl;
     if (d.movesGain)
@@ -657,7 +683,7 @@ void CurveDisplay::mouseDown (const juce::MouseEvent& e)
         d.gain = d.gainIsDb ? map (g, positionNow (gainControl (*slot))).value : positionNow (gainControl (*slot));
     }
 
-    beginEdit (*slot);
+    beginEdit();
     drag = d;
 }
 
@@ -674,19 +700,22 @@ void CurveDisplay::mouseDrag (const juce::MouseEvent& e)
     const auto plot = plotArea();
     const auto m = shownMeanings;
 
-    if (d.movesFrequency)
+    if (d.movesFrequency && std::abs (delta.x) > 0.0f)
     {
         const auto control = frequencyControl (d.slot);
         const auto& f = controlInfo (m.model, m.alt, control);
         const auto [lowest, highest] = frequencyRange (f);
-        d.hz = CurveModel::hzAt (juce::jlimit (0.0f, 1.0f, CurveModel::proportionOf (d.hz) + delta.x / plot.getWidth()));
+        d.hz = CurveModel::hzAt (CurveModel::proportionOf (d.hz) + delta.x / plot.getWidth());
 
-        // A filter goes Off a little way past its last frequency, or at the window's edge.
-        const auto off = (f.off == OffAt::start && d.hz < std::max (lowest * 0.85f, CurveModel::minHz * 1.04f))
-                         || (f.off == OffAt::end && d.hz > std::min (highest * 1.15f, CurveModel::maxHz * 0.96f));
+        // A filter goes Off a little way past its last frequency, and comes in once clear of the window's edge.
+        constexpr auto past = 1.15f, clear = 1.04f;
+        const auto lowOff = d.wasOff ? std::max (lowest / past, CurveModel::minHz * clear) : lowest / past;
+        const auto highOff = d.wasOff ? std::min (highest * past, CurveModel::maxHz / clear) : highest * past;
+        const auto off = (f.off == OffAt::start && d.hz < lowOff) || (f.off == OffAt::end && d.hz > highOff);
         setPosition (control, off ? offPosition (f) : positionOf (f, juce::jlimit (lowest, highest, d.hz)));
-        if (f.off == OffAt::none)
-            d.hz = juce::jlimit (lowest, highest, d.hz);
+        d.wasOff = d.wasOff && off;
+        d.hz = juce::jlimit (f.off == OffAt::start ? std::min (lowOff, CurveModel::minHz) : lowest,
+                             f.off == OffAt::end ? std::max (highOff, CurveModel::maxHz) : highest, d.hz);
     }
 
     if (d.movesGain)
@@ -728,15 +757,20 @@ void CurveDisplay::mouseDoubleClick (const juce::MouseEvent& e)
         return;
 
     drag.reset();
-    beginEdit (*slot);
-    const auto control = gainControl (*slot) == noControl ? frequencyControl (*slot) : gainControl (*slot);
-    setPosition (control, slotface::resetPosition (shownMeanings.model, control));
+    beginEdit();
+    // Everything that keeps the slot at work: Passive's Low has two such dials.
+    for (const auto control : { frequencyControl (*slot), gainControl (*slot), qControl (*slot) })
+        if (control != noControl)
+            if (const auto& c = controlInfo (shownMeanings.model, shownMeanings.alt, control); ! slotface::isUnused (c) && c.flat >= 0.0f)
+                setPosition (control, c.flat);
     endEdit();
 }
 
 void CurveDisplay::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
-    const auto slot = isEditable() && ! drag.has_value() ? nodeAt (e.position) : std::nullopt;
+    // Passive's nodes ride on their curves, which the wheel moves: a turn keeps the node it began on.
+    const auto goesOn = wheelSlot.has_value() && e.position.getDistanceFrom (wheelAt) < 4.0f;
+    const auto slot = ! isEditable() || drag.has_value() ? std::nullopt : goesOn ? wheelSlot : nodeAt (e.position);
     const auto control = slot.has_value() ? qControl (*slot) : noControl;
     if (control == noControl || slotface::isUnused (controlInfo (shownMeanings.model, shownMeanings.alt, control)))
     {
@@ -746,8 +780,9 @@ void CurveDisplay::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseW
 
     if (wheelSlot != slot)
     {
-        beginEdit (*slot);
+        beginEdit();
         wheelSlot = slot;
+        wheelAt = e.position;
     }
     startTimer (wheelGestureMs);
     const auto amount = (wheel.isReversed ? -wheel.deltaY : wheel.deltaY) * (e.mods.isShiftDown() ? 0.05f : 0.25f);

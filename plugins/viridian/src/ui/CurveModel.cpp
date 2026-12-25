@@ -80,7 +80,7 @@ void CurveModel::compute (const SlotPositions& positions, Curve& curve)
 
     const auto last = lastPoint();
     for (int i = 0; i <= last; ++i)
-        curve[(size_t) i] = (float) (20.0 * std::log10 (std::max (std::abs (m.networkResponse ((double) frequencyAt (i))), 1.0e-9)));
+        curve[(size_t) i] = (float) (20.0 * std::log10 (std::max (std::abs (m.networkResponse ((double) frequencyAt (i)) * m.ironResponse ((double) frequencyAt (i))), 1.0e-9)));
     std::fill (curve.begin() + last + 1, curve.end(), curve[(size_t) last]);
 }
 

@@ -73,7 +73,8 @@ TEST_CASE ("With one slot working, its curve is the sum", "[ui][curve]")
         s.eqIn = false;
         REQUIRE (c.setState (s));
         CHECK_FALSE (c.isActive (Slot::lowMid));
-        CHECK (c.sumAt (500.0f) == Catch::Approx (0.0f).margin (1.0e-6));
+        // EQ out leaves the amps and transformers.
+        CHECK (c.sumAt (500.0f) == Catch::Approx (0.0f).margin (0.02));
     }
 }
 
@@ -150,6 +151,41 @@ TEST_CASE ("A factory preset's switches stand on their marks", "[ui][presets]")
             INFO (presets[k].name << ", control " << i << " at " << position);
             CHECK (std::abs (position - snap (c, position)) < 1.0e-6f);
         }
+}
+
+TEST_CASE ("Factory presets come out about as loud as they go in", "[ui][presets]")
+{
+    // Pink noise, K-weighted (BS.1770's two filters as magnitudes).
+    auto weight = [] (double hz)
+    {
+        const auto x = hz * hz / (38.0 * 38.0), y = hz * hz / (1500.0 * 1500.0);
+        return x * x / ((1.0 + x) * (1.0 + x)) * (1.0 + std::pow (10.0, 0.4) * y) / (1.0 + y);
+    };
+
+    CurveModel curve;
+    for (const auto& snapshot : ui::presetFormat().factory)
+    {
+        CurveState state;
+        state.model = static_cast<Model> ((int) snapshot.values[params::model]);
+        state.alt = (float) snapshot.values[params::alt] > 0.5f;
+        for (int i = 0; i < numControls; ++i)
+            state.positions[(size_t) i] = (float) snapshot.values[params::controlId (static_cast<Control> (i))];
+        curve.setState (state);
+
+        auto in = 0.0, out = 0.0;
+        for (int i = 0; i <= curve.lastPoint(); ++i)
+        {
+            const auto hz = (double) CurveModel::frequencyAt (i);
+            if (hz < 20.0 || hz > 20000.0)
+                continue;
+            const auto w = weight (hz);
+            in += w;
+            out += w * std::pow (10.0, (double) curve.getSum()[(size_t) i] / 10.0);
+        }
+        const auto change = 10.0 * std::log10 (out / in) + (double) snapshot.values[params::output];
+        INFO (snapshot.name << ": " << change << " LU");
+        CHECK (std::abs (change) <= 1.5);
+    }
 }
 
 TEST_CASE ("Time to compute one curve", "[.uibench]")

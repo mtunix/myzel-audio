@@ -120,7 +120,7 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 |---|---|
 | `Drawing` | cached layers, the 4-unit grid snap, legends, screws, recesses, grooves, shadows, grain, glow |
 | `PanelArtwork` | the static front panel from a spec (knob scales, wells, grooves, legends) |
-| `Knob` | rotary control: drag/fine/wheel/keys/typed entry (Alt, Ctrl or Cmd-click; a right-click too, or, where its Tip has a manual entry, a menu with **Type a value...** and **<Name> in the manual**, F1), re-bindable, accessibility; takes the mouse down to just above its printed title (`getHitBounds`: the title's centre less 8 px), so the title's row is the panel's; double-click and Delete return to the parameter's default, or to the view's reset value (`setResetValue`, asked at the gesture, as Slider's double-click return value: Mulberry's A and B, the machine's starting point) |
+| `Knob` | rotary control: drag/fine/wheel/keys/typed entry (Alt, Ctrl or Cmd-click; a right-click too, or, where its Tip has a manual entry, a menu with **Type a value...** and **<Name> in the manual**, F1), re-bindable, accessibility; takes the mouse down to just above its printed title (`getHitBounds`: the title's centre less 8 px), so the title's row is the panel's; double-click and Delete return to the parameter's default, or to the view's reset value (`setResetValue`, asked at the gesture, as Slider's double-click return value: Mulberry's A and B, the machine's starting point); disabled, it answers no gesture and keeps its tip and manual entry (JUCE itself sends a disabled component the mouse) |
 | `LampButton` | console key, a select key (LED bar) or a toggle key (round lamp); square, wide, compact; latching or momentary; Space or Return clicks it; takes the mouse on the key and 4 px around it (`getHitBounds`), not on the rest of its margin (shadow, focus ring) |
 | `ValueBubble` | the value read-out while hovering or dragging (above large knobs, over a deck knob's printed value); one per panel, a child of the panel, and a knob converts its anchor into the bubble's parent, so knobs nested deeper (the decks' trays) place it right |
 | `HeaderButton`, `PresetDisplay`, `HeaderBar` | the header rail (`HeaderConfig` per plugin) |
@@ -334,7 +334,7 @@ its view (`uistate::view`); a new session opens in the view chosen last (`ViewMo
 
 The studio view is built from `StudioControls` (`StudioSlider` rows with typed entry, taking
 the mouse everywhere but the empty stretch of the name line, `getNameLineGap`, resetting as
-`Knob` does, `setResetValue` included, with the tick under the bar at the reset value; `setDimmed`
+`Knob` does and as deaf when disabled, `setResetValue` included, with the tick under the bar at the reset value; `setDimmed`
 greys the whole row, `setValueDimmed` only its value, at the same alpha (Mulberry's Circuit on By
 machine: a value the plugin picked); `setAccessibleValueText` gives screen readers a value other
 than the printed one ("Valve (by machine)"); both off by default; `StudioToggle`

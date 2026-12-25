@@ -71,7 +71,8 @@ detents, tip. `MainPanel` and `StudioPanel` ask it whenever the model or Alt cha
 
 - **Changing the model never moves a knob.** The scales crossfade under the knobs (`KnobScale`), the
   pointers stay.
-- **Unused controls dim** (34 % on the panel) and take no input, but keep their place and their position.
+- **Unused controls dim** (34 % on the panel) and take no input (their tip and its manual entry stay), but keep their
+  place and their position. A slot the model lacks altogether dims its title too.
   A *fixed* control prints its value as its legend (`12 kHz`, `Q 0.91`) with its knob dimmed.
 - **Stepped controls** print one mark per detent up to seven positions, every other one beyond; the knob
   snaps, the wheel moves one position a notch.
@@ -89,17 +90,21 @@ audio runs, not a drawing of it: the gates hold the two within 0.05 dB (measured
 
 - **Sum** amber, with a glow on the glass. **Bands** faint green behind it, each the response with that
   slot alone. On Passive they interact, so their sum is not the line.
-- **Scale:** ±18 dB; it widens to ±30 and ±48 when the sum's peak or a band's needs it, and holds still while
-  a node is dragged. A filter's slope may run off the bottom.
+- **Scale:** ±18 dB; it widens to ±30 and ±48 when the sum needs it, up or down, and holds still while a node is
+  dragged (it follows on release). Only a filter's slope may run off the bottom.
+- **Label:** the model, its Alt when on, and MID or SIDE when the curve works on one of them.
+- With Tolerance up the channels differ; the line is the left one's.
 - **Cost:** the sum at once (0.1 … 0.6 ms), one slot curve per frame after that. The first
   curve of a model builds it: 2 … 11 ms, and 37 ms for the first in the process (measured 2026-12-25 on a busy
   machine), once the frequency map of the sample rate is fitted; that fit is shared by every network in the process
   (`FrequencyMap::prepare`). Before it was shared, the first curve stalled the editor for 0.1 … 0.9 s.
-- **BYPASSED** (vermilion) or **EQ OUT** stands in the window when the curve is not heard, and the curve fades to 35 %.
+- **BYPASSED** (vermilion) or **EQ OUT** stands at the top of the window, clear of the nodes, when the curve is not heard;
+  the curve fades to 35 % and the nodes with it.
 - **Analyser** (`SpectrumAnalyser`): a Hann FFT of the last 8192 samples (16384 above 50 kHz) of
   `AnalyserFeed`, on the curve's points; 0 dB at the top, 84 dB down to the floor, tilted by 4.5 dB per octave
   about 1 kHz. Post is an area, pre a line. It falls when the transport stops. The audio
-  thread writes the feed only while an editor is open.
+  thread writes the feed only while an editor is open: a pair's mean, or half its difference while Stereo is on Side,
+  so what only the sides carry shows only there.
 - On the **panel** the window is for looking: pointing at it reads frequency and gain. The nodes are the
   studio's, so a stray drag on the panel cannot change the sound (DECISIONS.md, *Provisional* 18).
 
@@ -110,11 +115,13 @@ audio runs, not a drawing of it: the gates hold the two within 0.05 dB (measured
 | Drag | sideways the frequency, up and down the gain; lands on a stepped model's detents; 0 dB catches |
 | Shift-drag | an eighth of the way, no catch |
 | Wheel | Q (Passive: Atten on Low, Bandwidth on High-Mid); Shift for fine |
-| Double-click | gain back to flat, a filter to Off |
-| Dragging HP or LP past its last frequency | Off; it waits at the window's edge |
+| Double-click | everything that keeps the slot at work back to flat (Passive's Low: Boost and Atten), a filter to Off |
+| Dragging HP or LP past its last frequency (by 15 %, beyond the window's edge too) | Off; it waits at the window's edge |
 | Right-click, F1 | the manual, as everywhere; moves nothing |
 
-One drag is one undo step, both parameters in one host gesture each. A working band's node is filled, a flat
+One drag is one undo step. A parameter's host gesture opens when the edit first moves it, so one the edit leaves alone
+is never touched (a host in touch or latch mode would write over it). A model or Alt change ends the drag: its positions
+are the old model's. A working band's node is filled, a flat
 one's hollow. The node under the pointer lights its band and outlines its card. On a dial (Passive) the node sits on
 the band's own curve, since the gain is the network's; up is always more of what is heard: for Dip and Atten
 dragging down turns them up.

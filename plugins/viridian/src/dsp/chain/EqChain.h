@@ -135,6 +135,7 @@ public:
 
 private:
     static constexpr int maxChannels = 2;
+    static constexpr double inputLimit = 1.0e4;       // +80 dBFS: past any signal, within every stage's arithmetic
 
     /** One model, its oversamplers (one pair per oversampled run of stages) and its delay pad. */
     struct Runner

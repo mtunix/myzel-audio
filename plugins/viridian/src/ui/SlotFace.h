@@ -35,6 +35,9 @@ namespace slotface
     /** The position double-click and Delete return to: the control's flat point, or its default. */
     float resetPosition (Model, Control) noexcept;
 
+    /** The model has nothing in this slot. */
+    bool isMissing (Model, bool altOn, Slot) noexcept;
+
     /** True for a gain knob with 0 dB in the middle. */
     bool isBipolar (const ControlInfo&) noexcept;
 

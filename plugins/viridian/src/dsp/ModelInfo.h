@@ -110,6 +110,7 @@ struct AltInfo
 {
     bool active = false;
     const char* legend = "";
+    const char* title = "";             // as running text writes it
     const char* meaning = "";
 };
 

@@ -12,7 +12,8 @@ To install it, use the Myzel Audio installer for your system: [Installing](../..
 
 1. Insert Viridian. It starts flat, on the **Inductor** model.
 2. Pick a **Model** (top right), then shape the sound with the band knobs. The curve window shows
-   exactly what you get.
+   exactly what you get. For **Passive**, load the preset **Init Passive** first: its dials are flat
+   at 0, not in the middle, so on it the other models' flat setting boosts and cuts.
 3. Turn up **Drive** for colour. The level stays the same; the circuit works harder.
 4. Use **Bypass** (top right) to compare, or **EQ IN** to take out only the curve.
 
@@ -26,13 +27,17 @@ To install it, use the Myzel Audio installer for your system: [Installing](../..
 | **Console** | A console channel EQ, fully variable, with two generations of curves. | Every channel, precise work in the mids |
 | **Mastering** | A clean parametric with wide ranges and low distortion. | Mix bus, mastering, repairs |
 
-**Flat is the circuit's flat.** Inductor, Proportional and Mastering are exactly flat with every gain at 0.
+**Flat is the circuit's flat.** Mastering is flat with every gain at 0, Inductor and Proportional within a quarter of a dB (their transformers, at the very top).
 Passive is not, as the original is not: a gentle lift of about 0.5 dB stays around the High-Mid
 frequency (1.2 dB with Bandwidth at Sharp). Console lifts the very top by 0.1 dB. The curve window shows it.
 
 **Changing the model never moves a knob.** Every model reads the same knob positions its own way:
 the legends and scales change with it, and a control the model does not have dims. Its position is
 kept for the other models. Switching crossfades, so it never clicks.
+
+Four models are flat with their gain knobs in the middle. Passive is flat with its dials at 0. So a
+flat setting of the others is not flat on Passive, and the other way round: each model's **Init** preset
+is its flat start.
 
 A stepped model has switches instead of sweeps. Its knobs work on the nearest position, and the
 read-out shows which one.
@@ -44,6 +49,14 @@ read-out shows which one.
 **High-pass** takes out everything below its frequency, **low-pass** everything above it. Fully
 left (high-pass) or fully right (low-pass) is Off. Passive has neither. Proportional has one of
 each at a fixed frequency; its **FILTERS** key switches them in.
+
+| Model | High-pass | Low-pass |
+|---|---|---|
+| Inductor | 50, 80, 160, 300 Hz | 6, 8, 10, 14, 18 kHz |
+| Proportional | 50 Hz | 15 kHz |
+| Console | 11–309 Hz | 3.3–22 kHz |
+| Console, TIGHT | 15–410 Hz | 3.2–22 kHz |
+| Mastering | 10–500 Hz | 2–40 kHz |
 
 ### The four bands
 
@@ -64,19 +77,27 @@ What each model has:
 | Inductor | 35–220 Hz shelf, ±16 dB | 360 Hz–7.2 kHz bell, ±18 dB | – | 12 kHz shelf, ±16 dB |
 | Proportional | 30–400 Hz, ±12 dB | 75 Hz–1 kHz, ±12 dB | 800 Hz–12.5 kHz, ±12 dB | 2.5–20 kHz, ±12 dB |
 | Console | 36–425 Hz, ±15 dB | 194 Hz–2.3 kHz, ±15 dB, Q | 620 Hz–7.2 kHz, ±15 dB, Q | 1.3–14.7 kHz, ±16 dB |
+| Console, TIGHT | 37–443 Hz, ±18 dB | 136 Hz–2.2 kHz, ±18 dB, Q | 635 Hz–10.3 kHz, ±18 dB, Q | 1.3–21 kHz, ±18 dB |
 | Mastering | 15–800 Hz, ±15 dB, Q | 120 Hz–8 kHz, ±15 dB, Q | 400 Hz–26 kHz, ±15 dB, Q | 400 Hz–26 kHz, ±15 dB, Q |
+
+Some models have ways of their own:
+
+- **Proportional's shelves** reach half their gain at the frequency on the knob and all of it well
+  beyond.
+- **Mastering's shelves** stay smooth up to a Q of about 1. Above that they swing past their gain
+  before they settle and dip on the other side: 1.4 dB at Q 2, almost 6 dB at Q 4, both at +15 dB.
 
 ### Passive's own knobs
 
 Passive has no gain knobs with a middle. Each of its dials runs from 0, where it does nothing, to 10.
 
-- **Boost** and **Atten** (Low) lift and cut the lows at the same frequency. Used together they do
+- **Boost** and **Atten** (Low) lift the lows by up to 14 dB and cut them by up to 22 dB at the same frequency. Used together they do
   not cancel: the cut reaches a little higher than the boost, so the bottom comes up while the low
   mids above it dip. This is the trick the circuit is famous for.
-- **Dip** (Low-Mid) cuts a wide dip into the mids.
+- **Dip** (Low-Mid) cuts up to 10 dB out of the mids: wide up to 3 kHz, narrower at 4 kHz and above.
 - **Boost** (High-Mid) lifts the highs around the frequency. **Bandwidth** sets how wide: sharp is
-  tall and narrow, broad is lower and wide.
-- **Atten** and **Atten Sel** (High) turn down the top end from 5, 10 or 20 kHz.
+  tall and narrow (up to 22 dB), broad is lower and wide (up to 15 dB).
+- **Atten** and **Atten Sel** (High) turn down the top end from 5, 10 or 20 kHz, by up to 20 dB.
 
 ### Alt
 
@@ -86,7 +107,7 @@ One key with a different job on each model that has it:
 |---|---|---|
 | **Inductor** | HI-Q | Makes the Low-Mid bell narrower |
 | **Proportional** | FILTERS | Switches in a 50 Hz high-pass and a 15 kHz low-pass |
-| **Console** | TIGHT | The later curves: more gain, narrower bells, a steeper high-pass |
+| **Console** | TIGHT | The later curves: more gain, narrower bells, a steeper high-pass. The frequency knobs read a little differently, so a band can move slightly |
 
 Passive and Mastering have no Alt; the key dims.
 
@@ -122,7 +143,8 @@ What the curve works on. The amps always stay on left and right.
 
 The bright line is what the EQ does to the sound, at every frequency. It is the response the
 circuit really runs, not a sketch. The faint shapes behind it are the bands on their own. On Passive
-the bands pull on each other, so the line is not simply their sum.
+the bands pull on each other, so the line is not simply their sum. With **Tolerance** up the two channels
+differ; the line is the left one's.
 
 Behind the curve runs the **analyser**. Point at the window to read a frequency and the gain there. When
 a curve gets tall, the scale widens by itself.
@@ -147,12 +169,16 @@ wider and less perfect. At 0 both channels match exactly.
 
 ### Noise
 
-0–100 %, 0 by default. The circuit's own hiss and hum. At 0, silence in gives silence out.
+0–100 %, 0 by default. The circuit's own hiss and hum. At 0, silence in gives silence out. As in the real
+unit, more **Drive** means less noise under the music: it is added behind the gain that Drive turns back down.
 
 ### Analyser
 
 - **Off**, **Post** (what leaves the EQ, as an area) or **Pre + Post** (what comes in, as a line, too).
 - **Slow**, **Medium** or **Fast**: how quickly it follows the sound.
+
+The analyser listens to the centre, what left and right share. With **Stereo** on **Side** it shows the
+sides instead, as the curve then works on them.
 
 The spectrum leans up by 4.5 dB an octave, so a balanced mix looks level. The analyser is saved with the
 session. It is not part of a preset and does not change the sound.
@@ -166,7 +192,8 @@ open in the view you chose last.
 ![The studio view](screenshots/20-studio.png)
 
 **The curve has nodes.** Drag one sideways for the frequency and up or down for the gain. Hold Shift for
-fine moves, turn the wheel for Q, double-click to take the band out. On a stepped model the nodes land
+fine moves, turn the wheel for the band's third knob (Q; on Passive, Atten and Bandwidth), double-click to
+take the band out. On a stepped model the nodes land
 on the switch's positions. HP and LP wait at the edges: drag them in to switch a filter on, and back
 out to switch it off.
 
@@ -179,7 +206,7 @@ number above it the peak (red after a clip). Click them to reset the peaks.
 ## Presets
 
 There are 40 factory presets in seven categories, plus your own: **Utility** has a flat start for every
-model. Use **Save as** in the preset menu to save one. User presets are plain files in
+model. The others are set so that they come out about as loud as they go in. Use **Save as** in the preset menu to save one. User presets are plain files in
 `~/.config/Myzel Audio/Viridian/Presets` (Linux).
 
 Presets store the sound only. Bypass and the analyser belong to the session.

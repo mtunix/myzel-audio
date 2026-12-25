@@ -68,8 +68,11 @@ struct ProportionalTopology
     static constexpr int maxBlocks = 6, maxDegree = 2, maxSections = 6;
     static constexpr double omegaRef = 2.0 * std::numbers::pi * 1000.0;     // the polynomials are in s / omegaRef
 
-    /** The leg's reactance at the switch's frequency over R: the Q at every step (NOTES.md, "Circuit"). */
-    static constexpr double reactance = 1.0;
+    /** A peak's leg: its reactance at the switch's frequency over R, the Q at every step (NOTES.md, "Circuit"). */
+    static constexpr double peakReactance = 1.0;
+
+    /** A shelf's: the ladder's second deck picks the part that puts half the step's gain at the switch's frequency. */
+    static double shelfReactance (double gain) noexcept { return std::sqrt (gain) / (gain - 1.0); }
 
     /** The band-pass filter's corners, 12 dB/oct Butterworth. */
     static constexpr double highPassHz = 50.0, lowPassHz = 15000.0;
@@ -130,10 +133,12 @@ private:
         const auto w = omega ((hz.front() + c[0] * (hz.back() - hz.front())) * (1.0 + trimRange * (2.0 * c[2] - 1.0)));
         const auto ratio = gainRatios.front() + c[1] * (gainRatios.back() - gainRatios.front());
         const bool boost = ratio >= 1.0;
-        const auto excess = ((boost ? ratio : 1.0 / ratio) - 1.0) * (1.0 + trimRange * (2.0 * c[3] - 1.0));
+        const auto gain = boost ? ratio : 1.0 / ratio;
+        const auto excess = (gain - 1.0) * (1.0 + trimRange * (2.0 * c[3] - 1.0));
 
         // R / (Z + rt) with rt = R / k, times k and the leg's own polynomials.
-        const auto k = std::max (excess, leastExcess), x = k * reactance;
+        const auto k = std::max (excess, leastExcess);
+        const auto x = k * (shape == Shape::peak ? peakReactance : shelfReactance (std::max (gain, 1.0 + leastExcess)));
         std::array<double, 3> open {}, loaded {};
         if (shape == Shape::peak)
         {

@@ -152,10 +152,13 @@ TEST_CASE ("Chain: latency is the oversamplers' delay, constant across models an
         const dsp::ChainOversampler pair;
         const auto path = 22.0 + 2.0 * pair.latencySamples() + 3.0 * dsp::ChainBandLimit::delaySamples;
         CHECK (std::abs (path - 29.92) < 0.01);
-        CHECK (chain.getLatencySamples() == 30);
+        // The Inductor's presence coil is resampled inside its section: three samples more, and every
+        // other model waits as long.
+        constexpr int wait = 3;
+        CHECK (chain.getLatencySamples() == 30 + wait);
 
         // A not-yet-built model runs through the same two pairs and three band-limits and the pad to
-        // the same delay: a 2 kHz tone (well above the DC block's phase) comes out 29.9 samples
+        // the same delay: a 2 kHz tone (well above the DC block's phase) comes out 32.9 samples
         // late, its level the pairs' and band-limits' own.
         auto tone = viridian::gates::sine (2000.0, fs, 0.5, 0.1);
         const auto in = tone.left;
@@ -168,10 +171,10 @@ TEST_CASE ("Chain: latency is the oversamplers' delay, constant across models an
         const auto limit = dsp::ChainBandLimit::response (2000.0 / fs);
         const auto level = std::norm (pair.response (2000.0 / fs)) * std::norm (limit) * std::abs (limit);
         const auto bandLimitDelay = -std::arg (limit) / (2.0 * std::numbers::pi * 2000.0 / fs);
-        const auto expected = 22.0 + 2.0 * pair.latencySamples() + 3.0 * bandLimitDelay;
+        const auto expected = 22.0 + 2.0 * pair.latencySamples() + 3.0 * bandLimitDelay + wait;
         INFO (fs << " Hz: " << lag << " samples (expected " << expected << "), level " << std::abs (y / x) << " (expected " << level << ")");
         CHECK (std::abs (lag - expected) < 0.05);
-        CHECK (std::abs (expected - path) < 0.05);
+        CHECK (std::abs (expected - path - wait) < 0.05);
         CHECK (std::abs (std::abs (y / x) - level) < 1.0e-4);
     }
 }

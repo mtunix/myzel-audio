@@ -31,7 +31,7 @@ the knobs pull on each other and the colour all come from the circuit you pick. 
 ### Good to know
 
 - The latency is small, constant and the same for every model; your host compensates for it.
-- Passive lifts the highs by about half a decibel when it is flat, and Console the very top by a tenth. That is the
-  circuit, not a fault. The other three are exactly flat.
+- Passive lifts the highs by about half a decibel when it is flat, Inductor and Proportional the very top by up to a
+  quarter, Console by a tenth. That is the circuit, not a fault. Mastering is flat.
 - There is no published schematic for the Mastering and Proportional kinds of EQ: those two are our
   own circuits, built to the behaviour their makers describe.

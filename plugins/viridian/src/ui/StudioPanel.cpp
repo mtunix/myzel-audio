@@ -216,6 +216,7 @@ void StudioPanel::updateMeanings()
         if (auto* s = slotSliders[(size_t) i])
         {
             s->setLabel (c.kind == Kind::fixed ? slotface::placeName (control) : slotface::legend (m.model, m.alt, control));
+            s->setTitle (tip.title);     // a screen reader hears no card: "Low frequency", not "FREQ"
             s->setBipolar (slotface::isBipolar (c));
             s->setSteps (c.kind == Kind::stepped ? numPositions (c) : 0);
             s->setDimmed (unused);
@@ -283,7 +284,14 @@ void StudioPanel::paint (juce::Graphics& g)
     {
         const auto slot = static_cast<Slot> (s);
         const auto card = slotCard (slot);
-        drawCard (g, card, slotface::slotName (slot), *fonts);
+        {
+            // The card stays; its title dims with the controls on it.
+            drawCard (g, card, {}, *fonts);
+            const auto missing = slotface::isMissing (shown.model, shown.alt, slot);
+            g.setFont (drawing::tracked (fonts->legend (titleSize), titleTracking));
+            g.setColour (sp.title.withMultipliedAlpha (missing ? 0.5f : 1.0f));
+            g.drawText (slotface::slotName (slot), card.reduced (cardPad, 0.0f).withHeight (cardTitleHeight), juce::Justification::centredLeft, false);
+        }
         if (active == slot)
         {
             g.setColour (sp.accent.withAlpha (0.7f));

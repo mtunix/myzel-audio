@@ -11,7 +11,7 @@ namespace viridian
 
 /**
     The curve window's samples from the audio thread: the last `capacity` of the input and of the
-    output, each channel pair's mean, in two rings. The writer never waits and does nothing while
+    output, a pair's mean or half its difference, in two rings. The writer never waits and does nothing while
     nobody looks; a reader that is overtaken gets a few newer samples among its own, which a
     spectrum does not show.
 */
@@ -33,14 +33,15 @@ public:
     bool isWatched() const noexcept { return readers.load (std::memory_order_relaxed) > 0; }
 
     /** Audio thread: `pre` before the chain runs, `post` after it with the same count, then advance(). */
-    void write (Signal s, const float* const* channels, int numChannels, int numSamples) noexcept
+    void write (Signal s, const float* const* channels, int numChannels, int numSamples, bool side = false) noexcept
     {
         if (numChannels <= 0)
             return;
         const auto at = position.load (std::memory_order_relaxed);
+        const auto right = side ? -0.5f : 0.5f;
         for (int i = 0; i < numSamples; ++i)
         {
-            const auto x = numChannels > 1 ? 0.5f * (channels[0][i] + channels[1][i]) : channels[0][i];
+            const auto x = numChannels > 1 ? 0.5f * channels[0][i] + right * channels[1][i] : channels[0][i];
             rings[(std::size_t) s][(std::size_t) (at + (std::uint64_t) i) % capacity].store (x, std::memory_order_relaxed);
         }
     }

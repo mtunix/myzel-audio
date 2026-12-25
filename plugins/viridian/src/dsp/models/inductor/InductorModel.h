@@ -46,6 +46,9 @@ public:
     /** The published output level; the pull-down half gives in first (NOTES.md, "Amplifier and transformers"). */
     static constexpr double clipDbu = 26.0, negativeSwing = 0.93, loopGain = 600.0, slewRate = 10.0e6;
     static myzel::dsp::LineAmpParams ampParams() noexcept;
+
+    /** Where the class-A stages rest in their swing: below the middle, so that the pull-down rail comes first. */
+    static double restingVolts() noexcept { return -0.5 * (1.0 - negativeSwing) * dbuToVolts (clipDbu) * std::numbers::sqrt2; }
     static myzel::dsp::TransformerParams inputTransformer() noexcept;
     static myzel::dsp::TransformerParams outputTransformer() noexcept;
 

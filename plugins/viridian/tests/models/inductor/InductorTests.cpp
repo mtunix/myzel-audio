@@ -3,10 +3,13 @@
 #include "dsp/common/SaturatingCoil.h"
 #include "dsp/models/inductor/InductorModel.h"
 #include "dsp/models/inductor/InductorTopology.h"
+#include "dsp/models/inductor/generated/InductorShelves.h"
 #include "models/inductor/NgspiceReference.h"
+#include "models/inductor/generated/InductorShelvesVectors.h"
 #include "support/TopologyResponse.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -81,6 +84,48 @@ TEST_CASE ("Inductor: the networks written out equal their netlists in ngspice",
             worst = std::max (worst, std::abs (decibels<LowPassTopology> ({ (double) c.position }, pointHz (i)) - c.db[i]));
     INFO ("low-pass " << worst << " dB");
     CHECK (worst < 1.0e-3);
+}
+
+TEST_CASE ("Inductor: the generated shelves reproduce their netlist's exact H(s)", "[inductor][network]")
+{
+    using Shelves = generated::InductorShelves;
+    double worst = 0.0;
+    for (const auto& point : generated::InductorShelvesVectors::points)
+    {
+        const std::complex<double> exact { point.re, point.im };
+        worst = std::max (worst, std::abs (viridian::test::topologyResponse<Shelves> (point.controls, point.frequency) - exact) / std::abs (exact));
+    }
+    INFO ("worst " << worst);
+    CHECK (worst < 1.0e-9);
+}
+
+TEST_CASE ("Inductor: a coil driven far into saturation stays bounded and falls silent", "[inductor][coil]")
+{
+    // The shelves ahead of the leg can hand it well over 100 V.
+    const auto rate = GENERATE (16000.0, 88200.0, 96000.0, 384000.0);
+    for (int position = 0; position < 6; ++position)
+        for (const auto wiper : { 0.0, 0.5, 0.8, 1.0 })
+            for (const auto volts : { 20.0, 170.0, 1000.0 })
+                for (double hz = 100.0; hz < std::min (0.45 * rate, 20000.0); hz *= 1.2)
+                {
+                    const auto t = presenceTank (position, false);
+                    SeriesCoilLeg leg;
+                    leg.prepare (rate, { t.henries, t.ohms, InductorModel::coilSaturation (t.henries) }, t.farads, transferOhms);
+                    leg.setPot (legResistance (wiper, t.ohms), legShare (wiper));
+                    const auto n = (int) (0.03 * rate);
+                    auto peak = 0.0, tail = 0.0;
+                    for (int i = 0; i < 3 * n; ++i)
+                    {
+                        const auto y = std::abs (leg.process (i < n ? volts * std::sin (2.0 * std::numbers::pi * hz * i / rate) : 0.0));
+                        peak = std::max (peak, y);
+                        if (i >= 3 * n - n / 10)
+                            tail = std::max (tail, y);
+                    }
+                    INFO ("tank " << position << ", wiper " << wiper << ", " << volts << " V at " << hz << " Hz: " << peak << " V, then " << tail);
+                    // The band's full boost is 8 times the input; its transient overshoots that.
+                    CHECK (peak < 20.0 * volts);
+                    CHECK (tail < 1.0e-3 * volts);
+                }
 }
 
 TEST_CASE ("Inductor: the presence band is flat at the centre, mirrored, and narrows with Hi-Q", "[inductor][network]")

@@ -44,14 +44,14 @@ namespace viridian::ui::tips
                                          .withChoice ("Off", "The curve alone.")
                                          .withChoice ("Post", "What leaves the EQ.")
                                          .withChoice ("Pre + Post", "What comes in as a line, what leaves as an area.")
-                                         .withContext ("It leans up 4.5 dB an octave, so a balanced mix looks level.").withManual ("analyser"); }
+                                         .withContext ("It leans up 4.5 dB an octave, so a balanced mix looks level. It shows the centre, or the sides while Stereo is on Side.").withManual ("analyser"); }
     inline Tip analyserSpeed()  { return titled ("Analyser speed", "How quickly the spectrum follows the sound.").withManual ("analyser"); }
 
     inline Tip curveWindow()    { return titled ("Curve", "What the EQ does to the sound: the circuit's exact response with each band behind it, "
                                                           "over the live spectrum.")
                                          .withContext ("Point at it to read a frequency.").withManual ("curve"); }
     inline Tip curveGraph()     { return titled ("Curve", "What the EQ does to the sound. Drag a node: sideways for the frequency, up and down for the gain.")
-                                         .withContext ("Shift drags finely, the wheel sets Q, a double-click takes the band out. "
+                                         .withContext ("Shift drags finely, the wheel turns the band's third knob (Q; Atten and Bandwidth on Passive), a double-click takes the band out. "
                                                        "On a stepped model the nodes land on the switch's positions.").withManual ("curve"); }
     inline Tip meters()         { return titled ("Meters", "Input and output levels.").withContext ("Click to reset the peaks.").withManual ("meters"); }
 

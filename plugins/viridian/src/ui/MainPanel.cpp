@@ -225,6 +225,7 @@ void MainPanel::updateMeanings (bool animate)
 
     if (first || m.model != previous.model)
     {
+        repaint();
         const auto& a = info (m.model).alt;
         altKey.setLabel (a.active ? a.legend : "ALT");
         altKey.setTitle (a.active ? juce::String (a.legend) : juce::String ("Alt"));
@@ -292,19 +293,22 @@ void MainPanel::paint (juce::Graphics& g)
         const auto panel = area.withTrimmedTop (metrics::headerHeight);
         renderPanelArtwork (lg, panel, artwork, *fonts, scale);
 
-        const auto font = drawing::tracked (fonts->legend (metrics::legendSize), metrics::legendTracking);
-        for (int s = 0; s < numSlots; ++s)
-        {
-            const auto slot = static_cast<Slot> (s);
-            const auto beside = shapeControl (slot) != noControl;
-            drawing::drawLegend (lg, slotface::slotName (slot), font, layout::slotTitle (slot),
-                                 beside ? juce::Justification::centredRight : juce::Justification::centred, Theme::palette().legend);
-        }
-
         lg.setGradientFill (juce::ColourGradient (juce::Colour (0x70000000), 0.0f, panel.getY(),
                                                   juce::Colour (0x00000000), 0.0f, panel.getY() + 9.0f, false));
         lg.fillRect (panel.withHeight (9.0f));
     });
+
+    // Not in the layer: a slot the model lacks dims whole.
+    const auto font = drawing::tracked (fonts->legend (metrics::legendSize), metrics::legendTracking);
+    for (int s = 0; s < numSlots; ++s)
+    {
+        const auto slot = static_cast<Slot> (s);
+        const auto beside = shapeControl (slot) != noControl;
+        const auto alpha = slotface::isMissing (shown.model, shown.alt, slot) ? unusedAlpha : 1.0f;
+        drawing::drawLegend (g, slotface::slotName (slot), font, layout::slotTitle (slot),
+                             beside ? juce::Justification::centredRight : juce::Justification::centred,
+                             Theme::palette().legend.withMultipliedAlpha (alpha));
+    }
 }
 
 } // namespace viridian::ui

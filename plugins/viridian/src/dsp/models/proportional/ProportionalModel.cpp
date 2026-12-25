@@ -156,8 +156,8 @@ myzel::dsp::TransformerParams ProportionalModel::transformerParams() noexcept
     p.R2 = 35.0;
     p.Cw = 1.0e-9;
     p.RL = 10.0e3;
-    p.saturationFlux = 0.2;
-    p.smallSignalInductance = 6.0;
+    p.saturationFlux = 0.25;
+    p.smallSignalInductance = 10.0;
     return p;
 }
 

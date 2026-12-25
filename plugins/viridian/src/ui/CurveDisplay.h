@@ -72,6 +72,7 @@ private:
     float yFor (float db) const noexcept;
     float dbFor (float y) const noexcept;
     float chooseRange() const noexcept;
+    float curveStrength() const noexcept { return shownBypass || ! shownEqIn ? 0.35f : 1.0f; }
 
     void timerCallback() override;
     void updateDescription();
@@ -87,7 +88,8 @@ private:
     void drawNodes (juce::Graphics&) const;
     void drawTexts (juce::Graphics&) const;
 
-    void beginEdit (Slot);
+    /** A new undo step; each control's host gesture opens when the edit first moves it. */
+    void beginEdit();
     void endEdit();
     void setPosition (Control, float position);
     float positionNow (Control) const;
@@ -96,7 +98,8 @@ private:
     {
         Slot slot = Slot::low;
         juce::Point<float> last;
-        float hz = 1000.0f;             // where the node would be without detents
+        float hz = 1000.0f;             // where the node would be without detents, beyond the window too
+        bool wasOff = false;            // a filter dragged in from the window's edge
         float gain = 0.0f;              // dB, or the knob position on a 0 ... 10 dial
         bool gainIsDb = true;
         bool movesFrequency = true, movesGain = true;
@@ -110,12 +113,15 @@ private:
     std::vector<Control> openGestures;
     std::optional<Drag> drag;
     std::optional<Slot> wheelSlot;
+    juce::Point<float> wheelAt;
     std::optional<juce::Point<float>> hover;
     std::optional<Slot> shownActive;
 
     float rangeDb = 18.0f;
+    bool rangeIsStale = false;      // a drag held it
     Meanings shownMeanings;
     bool shownBypass = false, shownEqIn = true;
+    StereoMode shownStereo = StereoMode::stereo;
     PanelController::AnalyserMode shownMode = PanelController::AnalyserMode::post;
 
     drawing::CachedLayer bezelLayer, screenLayer, glassLayer;

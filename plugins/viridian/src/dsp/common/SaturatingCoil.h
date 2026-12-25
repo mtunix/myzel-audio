@@ -1,7 +1,5 @@
 #pragma once
 
-#include "common/dsp/MagneticCore.h"
-
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -9,72 +7,77 @@
 namespace viridian::dsp
 {
 
-/** An EQ coil: its inductance at low level, winding resistance, the flux linkage it saturates at and its core. */
+/** An EQ coil: its inductance at low level, winding resistance and the flux linkage its core saturates at. */
 struct CoilParams
 {
     double inductance = 1.0, resistance = 0.0, saturationFlux = 0.1;
-    myzel::dsp::JaMaterial core { 4.0e5, 1000.0, 300.0, 0.95, 0.0 };
 };
 
 /**
-    The Jiles-Atherton core of an inductor against a resistive port, trapezoidal in flux and solved
-    as TransformerStage solves its root (one predictor, one corrector, the field from the exact
-    flux balance). What the linear networks leave out is excessFlux(): the flux linkage beyond
-    L i; it vanishes with the square of the level, so a network plus its coils' excess is the
-    network itself at low level, whatever the coil's own discretisation bends (inductor NOTES.md,
-    "Coils").
+    A coil on a core without memory against a resistive port, trapezoidal in flux. The current rises
+    with the flux linkage as the inverse Langevin function (Cohen's rational form), without bound at
+    saturation:
+
+        i (m) = saturationFlux / (3 L) * m (3 - m^2) / (1 - m^2),   m = flux / saturationFlux
+
+    It is monotonic, so every sample has exactly one solution, whatever the drive, and the flux never
+    passes saturation: no step can miss and run away (inductor NOTES.md, "Coils"). What the
+    linear networks leave out is excessFlux(): the flux linkage beyond L i; it vanishes with the
+    square of the level.
 */
 class SaturatingCoil
 {
 public:
     void prepare (double sampleRate, const CoilParams& p) noexcept
     {
-        core.setMaterial (p.core);
-        ms = p.core.Ms;
         halfT = 0.5 / sampleRate;
-        chi0 = p.core.initialSusceptibility();
-        flux = p.saturationFlux / ms;
-        turns = flux * (1.0 + chi0) / p.inductance;
+        flux = p.saturationFlux;
+        unit = flux / (3.0 * p.inductance);
         reset();
     }
 
-    void reset() noexcept { field = magnetisation = lastVoltage = 0.0; }
+    void reset() noexcept { m = lastVoltage = lastCurrent = 0.0; }
 
     /** One sample of the port v = e - r i; returns the current. */
     double process (double e, double r) noexcept
     {
-        const auto rk = halfT * r * turns;
-        const auto drive = halfT * (e + lastVoltage);
-        const auto p = flux * (field + magnetisation) + drive;
-        const auto step = drive - rk * field;
-        const auto delta = step >= 0.0 ? 1.0 : -1.0;
-
-        const auto start = core.susceptibility (field, magnetisation, delta);
-        const auto q = step / (flux * (start.den + start.num) + rk * start.den);
-        const auto mid = core.susceptibility (field + 0.5 * q * start.den, magnetisation + 0.5 * q * start.num, delta);
-        const auto dM = step * mid.num / (flux * (mid.den + mid.num) + rk * mid.den);
-
-        magnetisation = std::clamp (magnetisation + dM, -ms, ms);
-        field = (p - flux * magnetisation) / (flux + rk);
-        const auto current = turns * field;
+        // m + k i (m) / unit = p, times 1 - m^2: a cubic with one root between -1 and 1.
+        const auto k = halfT * r * unit / flux;
+        const auto p = m + halfT * (e + lastVoltage) / flux;
+        const auto cubic = 1.0 + k, linear = 1.0 + 3.0 * k;
+        auto lo = -1.0, hi = 1.0;
+        auto x = std::clamp (p / linear, -0.999, 0.999);
+        for (int i = 0; i < 40; ++i)
+        {
+            const auto x2 = x * x;
+            const auto f = x * (linear - cubic * x2) - p * (1.0 - x2);
+            (f > 0.0 ? hi : lo) = x;
+            const auto next = x - f / (linear - 3.0 * cubic * x2 + 2.0 * p * x);
+            const auto last = x;
+            x = next >= lo && next <= hi ? next : 0.5 * (lo + hi);
+            // Newton squares the error: the next step would be below rounding.
+            if (std::abs (x - last) < 1.0e-9)
+                break;
+        }
+        m = x;
+        const auto current = r > 0.0 ? (p - m) / k * unit : 0.0;
         lastVoltage = e - r * current;
-        return current;
+        return lastCurrent = current;
     }
 
     /** The flux linkage beyond that of the ideal coil at this current, in V s. */
-    double excessFlux() const noexcept { return flux * (magnetisation - chi0 * field); }
+    double excessFlux() const noexcept { return flux * m - lastCurrent * flux / (3.0 * unit); }
 
     void flushDenormals() noexcept
     {
-        for (auto* s : { &field, &magnetisation, &lastVoltage })
+        for (auto* s : { &m, &lastVoltage, &lastCurrent })
             if (std::abs (*s) < 1.0e-30)
                 *s = 0.0;
     }
 
 private:
-    myzel::dsp::JaCore core;
-    double ms = 1.0, halfT = 0.0, chi0 = 1.0, flux = 1.0, turns = 1.0;
-    double field = 0.0, magnetisation = 0.0, lastVoltage = 0.0;
+    double halfT = 0.0, flux = 1.0, unit = 1.0;
+    double m = 0.0, lastVoltage = 0.0, lastCurrent = 0.0;
 };
 
 /**
@@ -93,7 +96,8 @@ public:
         transfer = transferOhms;
         inductance = coilParams.inductance;
         impedance = std::sqrt (coilParams.inductance / capacitance);
-        g = std::tan (0.5 / (sampleRate * std::sqrt (coilParams.inductance * capacitance)));
+        // A tank above half a very low rate rings at its edge, stable.
+        g = std::tan (std::min (0.5 / (sampleRate * std::sqrt (coilParams.inductance * capacitance)), 1.5));
         reset();
     }
 

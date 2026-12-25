@@ -80,7 +80,7 @@ each band's resonance is an LC tank, a twin-T RC network or a gyrator is **not s
 ### As built (`netlist/band.cir`, `ProportionalTopology.h`)
 
 Our own circuit, not a copy of the hardware (DECISIONS.md, *Provisional* 14): four op-amp sections
-in series, one leg each. The leg is a series L and C whose reactance at the switch's frequency is R,
+in series, one leg each. A peak's leg is a series L and C whose reactance at the switch's frequency is R,
 behind the gain ladder's resistor rt = R / k, k = 10^(|dB| / 20) − 1. On the feedback node it
 boosts, H = 1 + R / (Z + rt); on the input node it cuts by exactly 1 / H.
 
@@ -94,7 +94,10 @@ boosts, H = 1 + R / (Z + rt); on the input node it cuts by exactly 1 / H.
   | Q | 0.23 | 0.46 | 0.71 | 1.09 | 1.50 |
 
 - **Shelves** (the PEAK keys out): the coil (high) or the capacitor (low) shorted, a first-order
-  shelf that reaches the step's gain.
+  shelf that reaches the step's gain. The leg's part follows the ladder there, X = R √(1 + k) / k at the
+  switch's frequency, which puts exactly half the step's gain (dB) on the legend at every step. With a peak's
+  fixed X = R the corner would run away from the legend as the gain rises: +6 and +12 dB alike at 4.0 dB there,
+  and less treble at 10 kHz from +12 than from +6 on the 20 kHz shelf.
 - **Band-pass** (FILTERS): 50 Hz and 15 kHz, second-order Butterworth each; the slope is ours.
 - **Between detents** the glide passes the leg's gain and frequency as part values; below the 2 dB
   step the resistor stands still and the leg's share fades, so 0 dB is exactly flat.
@@ -114,8 +117,8 @@ boosts, H = 1 + R / (Z + rt); on the input node it cuts by exactly 1 / H.
 | Op-amp slew rate, open-loop gain | | unsourced: plan value ("high slew") |
 
 As built: an input and an output `OpAmpStage` (`common/dsp/OpAmpClip.h`) clipping at +30 dBu, loop
-gain 1000 and 13 V/µs (both ours), then one `IronStage` (Desk's hysteretic core: 0.2 V s, 6 H, light
-for a console's output transformer; ours). Hiss −84 dBu at Noise 100 % (ours).
+gain 1000 and 13 V/µs (both ours), then one `IronStage` (Desk's hysteretic core: 0.25 V s, 10 H; ours,
+set by the sheet's THD at the bottom of its band, 30 Hz). Hiss −84 dBu at Noise 100 % (ours).
 
 ## Published digital models
 
@@ -141,10 +144,12 @@ manuals were seen only as search-result text and are cited for the original 550A
 
 | What | Result | Gate |
 |---|---|---|
-| Curve heard against the circuit, both Alt positions, 44.1 … 192 kHz | within 0.011 dB | 0.1 |
+| Curve heard against the circuit, both Alt positions, 44.1 … 192 kHz | within 0.004 dB | 0.1 |
 | Boost plus cut, every band, step and frequency | 0 within 1e-6 dB | |
-| THD at 0 dBFS (+18 dBu), Drive 0: 50 Hz, 1 kHz, 10 kHz | −66.1, −94.3, −99.3 dB | 0.07 % (−63.1 dB) at +18 dBm |
-| Aliasing at worst over Drive (15 kHz, +12 dB, flat, 44.1 kHz) | −84.9 dBc | −80 |
+| THD at +18 dBu, Drive 0: 30 Hz, 50 Hz, 1 kHz, 10 kHz | −65.7, −70.7, −94.9, −99.3 dB | 0.07 % (−63.1 dB) at +18 dBm |
+| THD at +4 dBu, 30 Hz | −71.4 dB | 0.05 % (−66 dB) at +4 dBm |
+| Aliasing at worst, 1110 renders: every control over its travel, random settings, 3, 7 and 15 kHz, Drive 0, +12, +24 dB, 44.1 kHz (15 kHz, +12 dB) | −84.8 dBc | −80 |
+| Every knob, a preset, an A/B change at worst | −62.3 dB | −60 |
 | Control sweeps and jumps at worst (Low gain, a jump) | −68.0 dB | −60 |
 | Level over Drive −12 … +24 dB | 0.000 dB | 0.1 |
 
@@ -152,7 +157,7 @@ manuals were seen only as search-result text and are cited for the original 550A
 
 The slot-mapping rows below are applied in M0: `PLAN.md`'s table and `src/dsp/ModelInfo.cpp` carry
 the sourced values (the HPF and LPF knobs dim; Alt switches the fixed band-pass in). The boost
-vs cut row is open for M2: `PLAN.md`'s model text still says "not mirror images".
+vs cut row is applied: the model is reciprocal, and `PLAN.md` says so.
 
 | Item | PLAN | Sourced | Action |
 |---|---|---|---|
@@ -162,7 +167,7 @@ vs cut row is open for M2: `PLAN.md`'s model text still says "not mirror images"
 | High | 5 steps, 2.5–20 kHz | 7 steps 2.5–20 kHz (550B, current 550A); original 550A 5–15 kHz (5) | 550B's 7 steps |
 | Gain | ±12 dB stepped | ±2, 4, 6, 9, 12 dB | eleven detents |
 | HPF / LPF | "stepped (filters, with Alt)" | the 550A has one fixed band-pass, 50 Hz–15 kHz, on a toggle; the 550B has none | HPF slot 50 Hz, LPF slot 15 kHz, fixed, both on Alt |
-| Boost vs cut | "cut and boost are not mirror images" | API: "100 % reciprocity", the same components reorganised | model reciprocal; the PLAN sentence contradicts the manufacturer |
+| Boost vs cut | "cut and boost are not mirror images" | API: "100 % reciprocity", the same components reorganised | model reciprocal; `PLAN.md` corrected |
 
 ## Unsourced
 

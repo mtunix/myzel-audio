@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <utility>
 #include <vector>
 
 using namespace viridian;
@@ -61,7 +63,10 @@ TEST_CASE ("Models: what is heard is what is drawn, and is the circuit's H(s)", 
         reduced.push_back (grid[i]);
     const auto w = modelCurves (card.model, card.alt, fs, reduced, 1.0);
     INFO (info (card.model).name << (card.alt ? " (Alt)" : "") << " at " << fs << ": drawn " << w.display << " dB (" << w.displayAt << "), circuit "
-                                 << w.circuit << " dB (" << w.circuitAt << ")");
+                                 << w.circuit << " dB (" << w.circuitAt << "), whole plugin against the editor's curve " << w.whole << " dB (" << w.wholeAt << ")");
+    CHECK (w.finite);
+    CHECK (w.points >= 30 * (int) reduced.size());
+    CHECK (w.whole <= 0.03);
     CHECK (w.display <= displayLimitDb);
     CHECK (w.circuit <= (card.model == Model::mastering ? 0.05 : networkLimitDb));
 }
@@ -75,15 +80,27 @@ TEST_CASE ("Models: Drive keeps the level", "[models][drive]")
 
 TEST_CASE ("Models: no audible aliasing, at any Drive", "[models][alias]")
 {
-    const auto model = GENERATE (from_range (std::vector<Model> (std::begin (newer), std::end (newer))));
-    const auto tone = GENERATE (7000.0, 15000.0);
-    for (const auto& [name, s] : { std::pair { "flat", modelFlat (model, false) }, std::pair { "working", modelWorking (model, false) } })
+    const auto card = GENERATE (from_range (cards()));
+    // Flat, every gain up and every gain down: a boost behind the first clip is the hardest case.
+    auto settings = modelGrid (card.model, card.alt, 0);
+    settings.resize (3);
+    settings.push_back ({ "working", modelWorking (card.model, card.alt) });
+    auto top = modelFlat (card.model, card.alt);
+    for (const auto c : { Control::lmFreq, Control::lmGain, Control::hmFreq, Control::hmGain, Control::highGain })
+        top.positions[(size_t) c] = 1.0f;
+    settings.push_back ({ "the upper bands at the top of their travel", top });
+
+    std::vector<AliasCase> cases;
+    for (const auto& [name, s] : settings)
         for (const auto drive : { 0.0f, 12.0f, 24.0f })
-        {
-            const auto worst = worstAliasDbc (s, drive, 44100.0, tone);
-            INFO (info (model).name << ", " << name << ", Drive " << drive << ", " << tone << " Hz: " << worst << " dBc");
-            CHECK (worst <= aliasLimitDbc);
-        }
+            for (const auto tone : { 3000.0, 7000.0, 15000.0 })
+                cases.push_back ({ name, s, drive, tone });
+    const auto worst = aliasDbc (cases, 2);
+    for (size_t i = 0; i < cases.size(); ++i)
+    {
+        INFO (info (card.model).name << (card.alt ? " (Alt), " : ", ") << cases[i].name << ", Drive " << cases[i].driveDb << ", " << cases[i].toneHz << " Hz: " << worst[i] << " dBc");
+        CHECK (worst[i] <= aliasLimitDbc);
+    }
 }
 
 TEST_CASE ("Models: no control clicks, swept or jumped", "[models][automation]")
@@ -102,21 +119,149 @@ TEST_CASE ("Models: no control clicks, swept or jumped", "[models][automation]")
     }
 }
 
+TEST_CASE ("Models: presets, switches, Drive and Output change without a click", "[models][automation]")
+{
+    const auto card = GENERATE (from_range (cards()));
+    INFO (info (card.model).name << (card.alt ? " (Alt)" : ""));
+    const auto base = modelWorking (card.model, card.alt);
+    auto knobs = randomJumpPairs ({ "", base }, 40), presets = presetJumpPairs (card.alt, 40);
+    for (auto* pairs : { &knobs, &presets })
+        for (auto& [a, b] : *pairs)
+            for (auto* s : { &a, &b })
+            {
+                s->model = card.model;
+                s->alt = s->alt && info (card.model).alt.active;
+            }
+    CHECK (jumpPairsCrestDb (knobs, 44100.0, 2, true).first <= clickLimitDb);
+    CHECK (jumpPairsCrestDb (presets, 44100.0, 2, true).first <= clickLimitDb);
+    CHECK (togglePairsCrestDb (presets, 44100.0, 0.05, 2, true).first <= clickLimitDb);
+    CHECK (driveJumpCrestDb (base, 44100.0) <= clickLimitDb);
+    CHECK (outputJumpCrestDb (base, 44100.0) <= clickLimitDb);
+
+    const std::pair<const char*, void (*) (dsp::ChainSettings&)> steps[] {
+        { "EQ In", [] (dsp::ChainSettings& s) { s.eqIn = false; } },
+        { "Mid", [] (dsp::ChainSettings& s) { s.stereo = StereoMode::mid; } },
+        { "Side", [] (dsp::ChainSettings& s) { s.stereo = StereoMode::side; } },
+        { "Alt", [] (dsp::ChainSettings& s) { s.alt = info (s.model).alt.active != s.alt; } },
+        { "high-pass Off", [] (dsp::ChainSettings& s) { s.positions[(size_t) Control::hpfFreq] = 0.0f; } },
+        { "low-pass Off", [] (dsp::ChainSettings& s) { s.positions[(size_t) Control::lpfFreq] = 1.0f; } },
+    };
+    for (const auto& [name, change] : steps)
+    {
+        INFO (name);
+        CHECK (automationCrestDb (
+                   [&, apply = change] (size_t pos)
+                   {
+                       auto s = base;
+                       if (pos >= 22050)
+                           apply (s);
+                       return s;
+                   },
+                   44100.0, 1.0)
+               <= clickLimitDb);
+    }
+}
+
+TEST_CASE ("Models: a frequency stands where its legend says, a gain reaches its own", "[models][legend]")
+{
+    const auto card = GENERATE (from_range (cards()));
+    dsp::EqChain chain;
+    chain.prepare (96000.0, 512, 2, modelFlat (card.model, card.alt));
+    // Tight adds the band-pass to every setting; its bands are the ones without it.
+    if (card.model == Model::proportional && card.alt)
+        return;
+
+    struct Extreme
+    {
+        double hz = 0.0, db = 0.0;
+    };
+    const auto extreme = [&] (const dsp::ChainSettings& s)
+    {
+        chain.rebuild (s);
+        Extreme e;
+        for (double hz = 20.0; hz < 40000.0; hz *= 1.005)
+            if (const auto db = toDb (std::abs (chain.model (card.model).networkResponse (hz))); std::abs (db) > std::abs (e.db))
+                e = { hz, db };
+        return e;
+    };
+
+    for (const auto& [frequency, gain] : { std::pair { Control::lmFreq, Control::lmGain }, std::pair { Control::hmFreq, Control::hmGain } })
+    {
+        const auto& f = controlInfo (card.model, card.alt, frequency);
+        const auto& g = controlInfo (card.model, card.alt, gain);
+        if (! isActive (card.model, card.alt, frequency))
+            continue;
+        const auto stops = numPositions (f) > 1 ? numPositions (f) : 5;
+        for (int k = 0; k < stops; ++k)
+        {
+            auto s = modelFlat (card.model, card.alt);
+            s.positions[(size_t) gain] = 1.0f;
+            s.positions[(size_t) frequency] = (float) k / (float) (stops - 1);
+            const auto legend = (double) map (f, s.positions[(size_t) frequency]).value;
+            const auto e = extreme (s);
+            INFO (info (card.model).name << ", control " << (int) frequency << " at " << legend << " Hz: " << e.db << " dB at " << e.hz << " Hz");
+            // The Inductor's 4.8 kHz tank resonates at 5.2 kHz, and so does the original's (its NOTES.md).
+            CHECK (std::abs (std::log2 (e.hz / legend)) < 0.12);
+            // Dials marked 0 ... 10 have no dB of their own.
+            if (g.flat > 0.0f)
+                CHECK (std::abs (e.db - (double) map (g, 1.0f).value) < 0.3);
+        }
+        if (g.kind == Kind::stepped)
+            for (size_t k = 0; k < g.detents.size(); ++k)
+            {
+                auto s = modelFlat (card.model, card.alt);
+                s.positions[(size_t) gain] = (float) k / (float) (g.detents.size() - 1);
+                const auto e = extreme (s);
+                INFO (info (card.model).name << ", control " << (int) gain << " at " << g.detents[k] << " dB: " << e.db << " dB");
+                CHECK (std::abs (e.db - (double) g.detents[k]) < 0.2);
+            }
+    }
+}
+
+TEST_CASE ("Models: one bad sample neither crashes nor stays", "[models][robustness]")
+{
+    const auto model = GENERATE (range (0, numModels));
+    const auto fs = GENERATE (8000.0, 44100.0, 192000.0);
+    const auto bad = GENERATE (std::numeric_limits<float>::quiet_NaN(), -std::numeric_limits<float>::infinity(), 3.0e38f);
+    auto s = modelGrid (static_cast<Model> (model), false, 0)[1].settings;
+    s.driveDb = 24.0f;
+    dsp::EqChain chain, clean;
+    chain.prepare (fs, 512, 2, s);
+    clean.prepare (fs, 512, 2, s);
+    auto x = sine (200.0, fs, 0.6, 0.1);
+    const auto reference = render (clean, s, x);
+    x.left[x.size() / 3] = x.right[x.size() / 3] = bad;
+    const auto y = render (chain, s, std::move (x));
+    INFO (modelInfos()[(size_t) model].name << " at " << fs << " Hz, sample " << bad);
+    CHECK (std::all_of (y.left.begin(), y.left.end(), [] (float v) { return std::abs (v) < 100.0f; }));
+    auto left = 0.0f;
+    for (size_t i = y.size() - y.size() / 20; i < y.size(); ++i)
+        left = std::max (left, std::abs (y.left[i] - reference.left[i]));
+    // What is left is the iron's remanence.
+    CHECK (left < 0.05f);
+}
+
 TEST_CASE ("Models: distortion stays within the published figures", "[models][thd]")
 {
     // 0 dBFS is +18 dBu peak; the sources' levels as sines (each model's NOTES.md, "Measured").
     auto thd = [] (Model m, double hz, double dbu) { return thdDb (modelFlat (m, false), hz, dbu - 18.0, 0.0f); };
     CHECK (thd (Model::mastering, 1000.0, 4.0) < -100.0);
     CHECK (thd (Model::mastering, 1000.0, 18.0) < -100.0);
-    CHECK (thd (Model::proportional, 1000.0, 4.0) < toDb (0.0005));
-    CHECK (thd (Model::proportional, 50.0, 18.0) < toDb (0.0007));
-    CHECK (thd (Model::inductor, 1000.0, 18.0) < toDb (0.0007));
+    // Each at the sheet's level and at the bottom of its band, where the iron works hardest.
+    CHECK (thd (Model::proportional, 30.0, 4.0) < toDb (0.0005));
+    CHECK (thd (Model::proportional, 30.0, 18.0) < toDb (0.0007));
+    CHECK (thd (Model::inductor, 50.0, 20.0) < toDb (0.0007));
+    CHECK (thd (Model::inductor, 1000.0, 20.0) < toDb (0.0007));
     CHECK (thd (Model::passive, 1000.0, 10.0) < toDb (0.0015));
     CHECK (thd (Model::passive, 50.0, 10.0) < toDb (0.0015));
 
     // And the coloured ones are coloured: iron at the bottom.
     CHECK (thd (Model::inductor, 50.0, 18.0) > -70.0);
     CHECK (thd (Model::passive, 50.0, 18.0) > -70.0);
+
+    // The valve amplifier ends where the sheet says, at +21 dBm: one percent, the usual reading, lies just above.
+    CHECK (thd (Model::passive, 1000.0, 20.0) < toDb (0.003));
+    CHECK (thd (Model::passive, 1000.0, 22.0) > toDb (0.01));
 }
 
 TEST_CASE ("Models: matched channels, silence, and the same render twice", "[models]")
@@ -151,7 +296,8 @@ TEST_CASE ("Models: matched channels, silence, and the same render twice", "[mod
 TEST_CASE ("Models: the output does not depend on the host's block sizes", "[models]")
 {
     const auto card = GENERATE (from_range (cards()));
-    INFO (info (card.model).name << (card.alt ? " (Alt)" : ""));
+    const auto fs = GENERATE (44100.0, 48000.0, 96000.0);
+    INFO (info (card.model).name << (card.alt ? " (Alt)" : "") << " at " << fs);
     auto s = modelWorking (card.model, card.alt);
     s.driveDb = 12.0f;
     s.noise = 0.5f;
@@ -164,11 +310,11 @@ TEST_CASE ("Models: the output does not depend on the host's block sizes", "[mod
     out.eqIn = false;
     const std::vector<dsp::ChainSettings> parts { s, moved, out, s };
     constexpr size_t part = 4800;
-    const auto in = programme (48000.0, 0.4);
+    const auto in = programme (fs, 0.5);
     auto run = [&] (int block)
     {
         dsp::EqChain chain;
-        chain.prepare (48000.0, 4096, 2, s);
+        chain.prepare (fs, 4096, 2, s);
         auto y = Stereo::silence (0);
         for (size_t k = 0; k < parts.size(); ++k)
         {
@@ -184,8 +330,11 @@ TEST_CASE ("Models: the output does not depend on the host's block sizes", "[mod
     {
         INFO ("block " << block);
         const auto y = run (block);
-        CHECK ((y.left == reference.left));
-        CHECK ((y.right == reference.right));
+        // The cascades choose their arithmetic once a call: a rare sample rounds the other way.
+        auto worst = 0.0f;
+        for (size_t i = 0; i < y.size(); ++i)
+            worst = std::max ({ worst, std::abs (y.left[i] - reference.left[i]), std::abs (y.right[i] - reference.right[i]) });
+        CHECK (worst <= 1.0e-6f);
     }
 }
 

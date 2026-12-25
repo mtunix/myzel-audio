@@ -62,12 +62,12 @@ namespace
     double netlistDb (int shape, double f0, double gainDb, double hz)
     {
         const auto k = std::pow (10.0, std::abs (gainDb) / 20.0) - 1.0;
-        const std::complex<double> s { 0.0, hz / f0 };
+        const std::complex<double> s { 0.0, hz / f0 * (shape == 0 ? 1.0 : std::sqrt (1.0 + k) / k) };
         std::complex<double> z = 1.0 / k;
         if (shape != 2)
             z += s;
         if (shape != 1)
-            z += 1.0 / s;
+            z += shape == 0 ? 1.0 / s : (1.0 + k) / (k * k) / s;
         // The netlist's shape 1 shorts the capacitor (low shelf), 2 the coil (high shelf).
         const auto h = 20.0 * std::log10 (std::abs (1.0 + 1.0 / z));
         return gainDb >= 0.0 ? h : -h;
@@ -117,6 +117,19 @@ TEST_CASE ("Proportional: the steps are the panel's, cut undoes boost, flat is f
                     CHECK (std::abs (db (with (b, f, g, false), b.control == T::lowFreq ? 0.01 : 5.0e6) - stepDb[g]) < 0.01);
             }
         }
+}
+
+TEST_CASE ("Proportional: a shelf stands at half its gain on the legend and grows everywhere with the step", "[proportional][network]")
+{
+    for (const auto& b : bands)
+        for (int f = 0; b.peakKey >= 0 && f < 7; ++f)
+            for (int g = 0; g < 11; ++g)
+            {
+                INFO (b.name << ' ' << (*b.hz)[(size_t) f] << " Hz, " << stepDb[g] << " dB");
+                CHECK (std::abs (db (with (b, f, g, false), (*b.hz)[(size_t) f]) - stepDb[g] / 2.0) < 1.0e-6);
+                for (double hz = 20.0; g > 0 && hz < 20000.0; hz *= 1.9)
+                    CHECK (db (with (b, f, g, false), hz) > db (with (b, f, g - 1, false), hz));
+            }
 }
 
 TEST_CASE ("Proportional: a band narrows as its gain rises", "[proportional][network]")

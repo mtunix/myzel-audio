@@ -1,5 +1,7 @@
 #include "dsp/models/passive/ValveCurve.h"
 
+#include "dsp/models/passive/PassiveTopology.h"
+
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -65,9 +67,12 @@ namespace
     // The drawing's values (NOTES.md): volts and ohms.
     constexpr double firstSupply = 250.0, firstPlate = 200.0e3, firstCathode = 820.0;
     constexpr double secondSupply = 290.0, secondBias = 31.0, secondCathode = 4700.0, secondGridSource = 60.0e3;
-    // Ours: the valves of each pair apart by a few per cent, the transformer's ratio, the closed-loop gain.
-    constexpr double firstMatch = 1.03, secondMatch = 0.96, turnsRatio = 2.0, closedGain = 6.8;
-    constexpr double plateToPlate = 600.0 * turnsRatio * turnsRatio;
+    // The secondary's own 620 ohm beside the 600 ohm line it feeds.
+    constexpr double load = 620.0 * 600.0 / (620.0 + 600.0);
+    // Ours: the valves of each pair apart by a few per cent, the transformer's ratio.
+    constexpr double firstMatch = 1.03, secondMatch = 0.96, turnsRatio = 2.0;
+    constexpr double plateToPlate = load * turnsRatio * turnsRatio;
+    constexpr double interstageRatio = 2.0;     // 10k : 10k + 10k, into the first pair's grids
 
     double firstPlateCurrent (double grid, double cathode, double match) noexcept
     {
@@ -124,6 +129,8 @@ ValveCurve::ValveCurve()
     constexpr double small = 1.0e-3;
     const auto openGain = (open (small) - open (-small)) / (2.0 * small);
 
+    // The feedback leaves the gain that makes up the networks' loss behind the interstage's step-up.
+    const auto closedGain = 1.0 / (interstageRatio * PassiveTopology::flatLoss());
     // The loop closed: the input that gives e at the first grids is e + beta y (e), monotonic in e.
     const auto beta = 1.0 / closedGain - 1.0 / openGain;
     loop = beta * openGain;
@@ -183,9 +190,9 @@ ValveCurve::ValveCurve()
 
 double ValveCurve::residual (double x) const noexcept
 {
-    if (x <= -range)
+    if (! (x > -range))     // NaN too: it must not become an index
         return lowEnd - (x + range);
-    if (x >= range)
+    if (! (x < range))
         return highEnd - (x - range);
     const auto u = (x + range) / step;
     const auto i = std::min ((int) u, cells - 1);
@@ -196,12 +203,12 @@ double ValveCurve::residual (double x) const noexcept
 
 double ValveCurve::integral (double x) const noexcept
 {
-    if (x <= -range)
+    if (! (x > -range))     // NaN too: it must not become an index
     {
         const auto d = x + range;
         return lowIntegral + d * (lowEnd - 0.5 * d);
     }
-    if (x >= range)
+    if (! (x < range))
     {
         const auto d = x - range;
         return highIntegral + d * (highEnd - 0.5 * d);

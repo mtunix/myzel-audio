@@ -110,16 +110,18 @@ void ViridianProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 
     const auto numChannels = std::min (buffer.getNumChannels(), getTotalNumOutputChannels());
     const auto watched = analyser.isWatched();
+    const auto settings = readSettings();
+    const auto side = settings.stereo == StereoMode::side;      // the analyser shows what the curve works on
     const auto in = levelOf (buffer, numChannels, numSamples);
     if (watched)
-        analyser.write (AnalyserFeed::pre, buffer.getArrayOfReadPointers(), numChannels, numSamples);
+        analyser.write (AnalyserFeed::pre, buffer.getArrayOfReadPointers(), numChannels, numSamples, side);
 
-    chain.process (buffer.getArrayOfWritePointers(), numChannels, numSamples, readSettings());
+    chain.process (buffer.getArrayOfWritePointers(), numChannels, numSamples, settings);
 
     const auto out = levelOf (buffer, numChannels, numSamples);
     if (watched)
     {
-        analyser.write (AnalyserFeed::post, buffer.getArrayOfReadPointers(), numChannels, numSamples);
+        analyser.write (AnalyserFeed::post, buffer.getArrayOfReadPointers(), numChannels, numSamples, side);
         analyser.advance (numSamples);
     }
     meters.inputRms.store (in.rms, std::memory_order_relaxed);

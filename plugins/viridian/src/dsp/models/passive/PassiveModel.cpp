@@ -123,12 +123,12 @@ myzel::dsp::TransformerParams PassiveModel::outputTransformer() noexcept
     // The pair's plate resistance seen at the secondary, divided by the feedback the tertiary closes (NOTES.md).
     myzel::dsp::TransformerParams p {};
     p.core = { 1.1e6, 20.0, 5.0, 0.7, 2.0e-6 };
-    p.R1 = 150.0;
+    p.R1 = 83.0;
     p.Cc = 0.0;
     p.Lleak = 0.8e-3;
     p.R2 = 30.0;
     p.Cw = 3.0e-9;
-    p.RL = 620.0;
+    p.RL = 620.0 * 600.0 / (620.0 + 600.0);
     p.saturationFlux = 0.35;
     p.smallSignalInductance = 12.0;
     return p;

@@ -609,7 +609,7 @@ zero). The networks flush their own states every control block.
 band at work); Noise 0 gives exact silence for silence at Drive +24 dB; Noise 100 % is -109.7 dB
 RMS against sample 1.0 (48 kHz). Block sizes 1 ... 4096 and variable give the same output, model
 changes included, and renders are bit-identical across reset and prepare (`ViridianTests`,
-`[chain]`). Latency: 30 samples, the same for every model and rate: two 2x pairs of 3.32 samples,
+`[chain]`). Latency: 30 samples (33 since Inductor's coil is resampled, *Deviations* 14), the same for every model and rate: two 2x pairs of 3.32 samples,
 three band-limits of 0.43 and each amp's linear-phase path to its 8x clip, 11 samples (29.92,
 rounded; a model not built yet runs through the same two pairs and band-limits and a 22-sample
 pad, so a model crossfade stays in phase; the dry path for Bypass is a plain 30-sample delay,

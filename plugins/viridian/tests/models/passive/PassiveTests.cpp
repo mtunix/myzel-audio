@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <complex>
 #include <numbers>
@@ -73,6 +74,17 @@ TEST_CASE ("The networks are the netlists, against ngspice", "[passive]")
     CHECK (worst < 1.0e-4);
 }
 
+TEST_CASE ("The references visit every position of every switch", "[passive]")
+{
+    constexpr std::array<int, 4> positions { (int) boostFarads.size(), (int) highFarads.size(), (int) cutFarads.size(), (int) dipHz.size() };
+    for (size_t s = 0; s < positions.size(); ++s)
+        for (int p = 0; p < positions[s]; ++p)
+        {
+            INFO ("switch " << s << " at " << p);
+            CHECK (std::any_of (reference::settings.begin(), reference::settings.end(), [&] (const auto& r) { return r.switches[s] == p; }));
+        }
+}
+
 TEST_CASE ("The solved amplifier: unity at rest, monotonic, odd-heavy, clips by the published output", "[passive][amp]")
 {
     const auto& curve = ValveCurve::get();
@@ -83,9 +95,11 @@ TEST_CASE ("The solved amplifier: unity at rest, monotonic, odd-heavy, clips by 
         lowestSlope = std::min (lowestSlope, (curve.output (x + 0.01) - curve.output (x)) / 0.01);
     CHECK (lowestSlope > -1.0e-3);
     INFO ("loop gain " << curve.loopGain() << ", ends " << curve.output (-100.0) << " and " << curve.output (100.0) << " V");
-    // The spec sheet's maximum output, +21 dBm: 12.3 V peak.
-    CHECK (curve.output (12.3) > 12.2);
-    CHECK (curve.output (100.0) < 40.0);
+    // The spec sheet's maximum output, +21 dBm, is 12.3 V peak: still within half a decibel, and little comes after it.
+    CHECK (curve.output (12.3) > 11.6);
+    CHECK (curve.output (-12.3) < -11.6);
+    CHECK (curve.output (100.0) < 18.0);
+    CHECK (curve.output (-100.0) > -18.0);
 
     // The integral belongs to the residual.
     for (auto x = -95.0; x < 95.0; x += 3.7)

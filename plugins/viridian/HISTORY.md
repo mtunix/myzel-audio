@@ -569,11 +569,12 @@ reported, not gated: Settled 13; *Open* 15 in M1c's close-out). Open after M1: t
   against circuit 0.003 and 0.011 dB, THD at 0 dBFS and 1 kHz -102.5 and -94.3 dB, aliasing at worst -105.3 and
   -84.9 dBc, Drive's level 0.000 dB; the figures are in each model's `NOTES.md`. The Console moved onto the shared
   `SwitchedNetworkStage` and still passes its committed goldens; its output is no longer the same to the bit.
-- **M3 status (2026-12-25): Inductor and Passive built, every gate met but the CPU and the coil's ngspice transient
+- **M3 status (2026-12-25): Inductor and Passive built, the CPU and the coil's ngspice transient open
   (*Open* 18, 19).** Inductor: the drawing's shelves, presence and high-pass, saturating coils (0.0060 dB at -40 dBFS,
   gate 0.01), two transformers. Passive: the drawing's network with the dip, a push-pull valve amplifier solved as a
-  static curve, two transformers. Networks within 1e-3 dB (Inductor) and 1e-4 dB (Passive) of ngspice; aliasing at
-  worst -89.1 and -92.8 dBc. Decisions: *Deviations* 14 ... 16, *Provisional* 15 ... 17.
+  static curve, two transformers. Networks within 1e-3 dB (Inductor) and 1e-4 dB (Passive) of ngspice; aliasing
+  -89.1 and -92.8 dBc at the flat and one working setting the test read then. Boosted, Inductor missed the gate by
+  far (review round, below). Decisions: *Deviations* 14 ... 16, *Provisional* 15 ... 17.
   - Three of Inductor's test expectations were wrong against the drawing (recomputed apart from the code) and were
     corrected; the coil's limit is unchanged. The "Flat is flat" chain test applied Settled 12 to the Console alone; it now
     holds every model to its own circuit's flat within 0.01 dB, and to 0.1 dB of the amps where the circuit is flat.
@@ -592,3 +593,30 @@ reported, not gated: Settled 13; *Open* 15 in M1c's close-out). Open after M1: t
   pluginval 1.0.4 at strictness 10 passes on VST3 and LV2; clap-validator 0.4.1: 32 passed, 0 failed, 11 skipped, one
   warning (the JUCE wrapper accepts random bytes as a state). Viridian's ctest: 272 of 274, the other two for the
   tool versions (*Open* 21). `[.perf]` and `ViridianMeasure` were not run (a loaded machine).
+- **Review round (2026-12-25): five independent reviews of M2 ... M5, their findings worked in; every gate met but the
+  CPU, which is not measured.** Models, engine, tests and docs, editor, look and manual. Every finding was reproduced
+  before it was acted on.
+  - *Inductor's coil* (three findings, one cause): the Jiles-Atherton step ran away at some boosts (+55 dBFS at
+    48 kHz) and folded at others (-37.7 dBc with every gain up and Drive at +24 dB, gate -80; the M3 entry's figure was
+    read flat). A memoryless core with an exact solution, at 2x for the presence band, and even clip halves behind
+    an off-centre rest: -87.9 dBc at worst over 630 renders, -83.2 in a scan of the top boosts, at most 2.4 out in the
+    settings that ran away. Latency 33 samples (was 30) for every model; Console and Mastering are their old goldens
+    three samples later, within -132 dB.
+  - *Bad samples:* a NaN crashed Passive and silenced every model until a reset. The chain takes them out.
+  - *Published figures:* Proportional's shelves stand at half their gain on the legend; its transformer, Inductor's and
+    Passive's output stage are set at the levels and frequencies the sheets name, and tested there.
+  - *Curve window:* it left out the transformers (up to 0.33 dB at 20 kHz). It draws them; the whole plugin is within
+    0.015 dB of it.
+  - *Editor:* a drag opens gestures only on what it moves, a filter beyond the window keeps its place, the scale
+    holds still under a drag, a model change ends one, dimmed controls take no mouse (in the shared kit), a
+    double-click resets every dial of a band, missing slots' titles dim, the analyser follows Side.
+  - *Presets:* levelled to within 1.5 LU of their input; three reworked.
+  - *Tests added:* the aliasing gate at every gain up and down and at the top boosts; whole-panel, preset, A/B, Drive,
+    Output and switch changes; legends against the response; bad samples; the coil far into saturation; Inductor's shelf
+    vectors (they were committed and unused); two more ngspice references for Passive, so that every switch position has one.
+  - *Checks:* ctest 280 of 282, the other two for the tool versions (*Open* 21); pluginval at strictness 10 passes on VST3
+    and LV2, clap-validator 32 passed, 0 failed; the self-tests of Viridian and, for the shared kit, Cerulean, Mulberry and
+    Umber. Not run: `[.perf]`, `ViridianMeasure`, a listening pass, real hosts.
+  - Left as they are: numerals at 75 % are the kit's own scaling, as in the sibling plugins; the coils' colour is small
+    below full scale (inductor `NOTES.md`); a rare sample differs by a rounding step between block sizes (the cascades choose
+    their arithmetic once a call; the test allows 1e-6).

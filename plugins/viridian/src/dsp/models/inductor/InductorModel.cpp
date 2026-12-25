@@ -5,14 +5,65 @@
 #include "dsp/models/inductor/InductorTopology.h"
 #include "dsp/models/inductor/generated/InductorShelves.h"
 
+#include "common/dsp/Oversampler2x.h"
+
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <utility>
 
 namespace viridian::dsp
 {
 
 namespace inductor
 {
+    /**
+        A presence coil's excess at twice the network's rate, where even full Drive into full boosts
+        leaves nothing to fold (NOTES.md, "Coils"), and its input as late as the resampling makes it.
+    */
+    class PresenceCoil
+    {
+    public:
+        /** The pair's delay: 3.07 ... 3.22 samples from 1 to 7.2 kHz at 44.1 kHz. */
+        static constexpr int delaySamples = 3;
+
+        void prepare (double rate, const CoilParams& p, double farads) noexcept
+        {
+            leg.prepare (2.0 * rate, p, farads, transferOhms);
+            reset();
+        }
+
+        void reset() noexcept
+        {
+            leg.reset();
+            pair.reset();
+            held = {};
+            at = 0;
+        }
+
+        void setPot (double ohms, double share) noexcept { leg.setPot (ohms, share); }
+
+        /** Returns the input, delaySamples late, plus what the real core adds to it. */
+        double process (double volts) noexcept
+        {
+            double a = 0.0, b = 0.0;
+            pair.upsample (volts, a, b);
+            a = leg.process (a);
+            b = leg.process (b);
+            const auto late = std::exchange (held[(size_t) at], volts);
+            at = at + 1 == delaySamples ? 0 : at + 1;
+            return late + pair.downsample (a, b);
+        }
+
+        void flushDenormals() noexcept { leg.flushDenormals(); }
+
+    private:
+        SeriesCoilLeg leg;
+        myzel::dsp::HalfBandPair<8> pair { 0.04 };
+        std::array<double, (size_t) delaySamples> held {};
+        int at = 0;
+    };
+
     /** One channel's networks, or both channels' through the same ones; the coils are each channel's own. */
     class Channel
     {
@@ -79,7 +130,7 @@ namespace inductor
             }
             const auto tank = presenceTank (switches.presence, switches.hiQ);
             for (auto& c : legs)
-                c.prepare (sampleRate, coil (tank), tank.farads, transferOhms);
+                c.prepare (sampleRate, coil (tank), tank.farads);
             if (switches.highPass > 0)
             {
                 const auto& t = highPassTanks[(size_t) switches.highPass - 1];
@@ -183,10 +234,10 @@ namespace inductor
         }
 
         /** The shelves' amplifier inverts and so does the presence band's: the signal here is upside down. */
-        void addLeg (SeriesCoilLeg& leg, double* x, int n) const noexcept
+        void addLeg (PresenceCoil& leg, double* x, int n) const noexcept
         {
             for (int i = 0; i < n; ++i)
-                x[i] = -(x[i] + leg.process (x[i] * volts) / volts);
+                x[i] = -leg.process (x[i] * volts) / volts;
             leg.flushDenormals();
         }
 
@@ -201,7 +252,7 @@ namespace inductor
         Network<PresenceTopology> presence;
         Network<HighPassTopology> highPass;
         Network<LowPassTopology> lowPass;
-        std::array<SeriesCoilLeg, 2> legs;
+        std::array<PresenceCoil, 2> legs;
         std::array<ShuntCoil, 2> shunts;
         Switches switches;
         double sampleRate = 96000.0, volts = 1.0;
@@ -215,7 +266,7 @@ namespace inductor
         using Channel = inductor::Channel;
 
         static constexpr Stage::Rate rate = Stage::Rate::host;
-        static constexpr int numSpread = 4;
+        static constexpr int numSpread = 4, delaySamples = PresenceCoil::delaySamples;
 
         static Pots potsFor (const EqParams& eq) noexcept { return inductor::potsFor (eq); }
         static Switches switchesOf (const Pots& p) noexcept { return { p.highPass, p.lowPass, p.presence, p.hiQ }; }
@@ -250,7 +301,7 @@ namespace inductor
 
 myzel::dsp::LineAmpParams InductorModel::ampParams() noexcept
 {
-    return { 1.0, loopGain, dbuToVolts (clipDbu) * std::numbers::sqrt2, negativeSwing, slewRate };
+    return { 1.0, loopGain, dbuToVolts (clipDbu) * std::numbers::sqrt2 * 0.5 * (1.0 + negativeSwing), 1.0, slewRate };
 }
 
 myzel::dsp::TransformerParams InductorModel::inputTransformer() noexcept
@@ -279,12 +330,12 @@ myzel::dsp::TransformerParams InductorModel::outputTransformer() noexcept
     p.Cw = 1.0e-9;
     p.RL = 1500.0;
     p.saturationFlux = 0.45;
-    p.smallSignalInductance = 18.0;
+    p.smallSignalInductance = 28.0;
     return p;
 }
 
 InductorModel::InductorModel()
-    : inputIron (inputTransformer()), outputIron (outputTransformer()), inputAmp (ampParams()), outputAmp (ampParams()),
+    : inputIron (inputTransformer()), outputIron (outputTransformer()), inputAmp (ampParams(), restingVolts()), outputAmp (ampParams(), restingVolts()),
       network (std::make_unique<SwitchedNetworkStage<inductor::NetworkTraits>>())
 {
     inductor::prepareLaws();

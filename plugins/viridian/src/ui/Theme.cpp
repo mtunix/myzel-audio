@@ -100,7 +100,7 @@ namespace
         c.slotFill  = C (0x1ea9dcc8);
         c.postFill  = C (0x4c3f9c80);
         c.postLine  = C (0xa06cc7aa);
-        c.preLine   = C (0x668fb4a6);
+        c.preLine   = C (0xb0d6dedb);   // neutral: no band curve is grey
         c.node      = c.sum;
         c.nodeText  = C (0xff1a1206);
         c.nodeIdle  = C (0xff86a297);

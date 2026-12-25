@@ -17,9 +17,10 @@ namespace viridian::dsp::passive
 /**
     The push-pull valve amplifier on N channels, volts in and out: the signal passes as a pure
     delay, and only the solved curve's distance from it (ValveCurve) is computed. Below quietVolts
-    that is read off the curve as it is: its products from the fourth on lie under -110 dBc and the
+    that is read off the curve as it is: its products from the fourth on lie under -100 dBc and the
     lower ones fold above the audio band. Louder, it runs at 8x the caller's rate, integrated under
-    a triangle of one sample there against aliasing. Each lane is the same to the bit as N = 1.
+    a triangle of one sample there against aliasing. The loudest lane decides for all of them; the two
+    paths agree to about 1e-7 of the signal where they meet.
 */
 template <int N>
 class ValveAmp
@@ -28,7 +29,7 @@ public:
     /** Three half-band pairs (2 K + 1/2 each at its own rate), the triangle's sample at 8x and half a sample to a whole one. */
     static constexpr int latencySamples = 22;
 
-    static constexpr double quietVolts = 8.0;
+    static constexpr double quietVolts = 4.0;
 
     ValveAmp() { reset(); }
 

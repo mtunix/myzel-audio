@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <numbers>
 
 namespace viridian::dsp
 {
@@ -36,6 +37,7 @@ public:
     {
         for (auto& c : cores)
             c.prepare (stageRate);
+        rate2x = stageRate;
         scale = voltsPerUnit();
     }
 
@@ -64,13 +66,17 @@ public:
 
     double smallSignalGain() const noexcept override { return gain; }
 
-    /** The linearised transformer over its gain at referenceHz: what it adds to a model's curve. */
-    std::complex<double> response (double hz) const noexcept { return params.smallSignalResponse (hz) / gain; }
+    /** The linearised transformer over its gain at referenceHz, as the trapezoidal rule plays it: what it adds to a model's curve. */
+    std::complex<double> response (double hz) const noexcept
+    {
+        const auto played = rate2x > 2.0 * hz ? rate2x / std::numbers::pi * std::tan (std::numbers::pi * hz / rate2x) : hz;
+        return params.smallSignalResponse (played) / gain;
+    }
 
 private:
     myzel::dsp::TransformerParams params;
     std::array<myzel::dsp::TransformerStage, 2> cores;
-    double gain = 1.0, scale = 1.0;
+    double gain = 1.0, scale = 1.0, rate2x = 0.0;
 };
 
 } // namespace viridian::dsp

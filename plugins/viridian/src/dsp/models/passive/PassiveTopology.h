@@ -158,7 +158,7 @@ struct PassiveTopology
         dipSection (out.blocks[1], c);
     }
 
-    /** What the flat networks lose at DC, which the amplifier makes up: about 27 dB. */
+    /** What the flat networks lose at DC, which the amplifier makes up: 26.2 dB. */
     static double flatLoss() noexcept
     {
         Controls flat {};

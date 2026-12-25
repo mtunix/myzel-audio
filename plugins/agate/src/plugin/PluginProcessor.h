@@ -8,6 +8,7 @@
 #include "plugin/Parameters.h"
 
 #include "common/plugin/ParameterUndo.h"
+#include "common/plugin/SessionSnapshot.h"
 
 #include <clap-juce-extensions/clap-juce-extensions.h>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -229,6 +230,7 @@ private:
     juce::UndoManager history;
     std::int64_t preload = 32768;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, history };
+    myzel::plugin::SessionSnapshot snapshot { apvts };      // what getStateInformation reads
     Vst3Extensions vst3Extensions;
 
     std::mutex engineLock;

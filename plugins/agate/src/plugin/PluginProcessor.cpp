@@ -733,7 +733,7 @@ juce::AudioProcessorEditor* AgateProcessor::createEditor()
 void AgateProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     const auto revision = documentRevision.load();
-    auto state = apvts.copyState();
+    auto state = snapshot.copyWithParameters();     // any thread: never the live tree
 
     // A key switch latched since the document was written goes into the copy; the session's child stays as it is.
     if (revision != changingDocument && host->latchMoved (revision) && documentRevision.load() == revision)

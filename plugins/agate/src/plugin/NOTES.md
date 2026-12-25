@@ -231,7 +231,9 @@ AgateState  stateVersion=1
   saved to, and every sample also keeps its absolute path and fingerprint (`PLAN.md`, *Formats*).
 - **Threads:** `getStateInformation` and `setStateInformation` run on the host's main or a
   background thread, never the audio thread (CLAP: the wrapper takes `stateInformationLock`,
-  source); M1 builds the new engine state off the audio thread and hands it over lock-free.
+  source); M1 builds the new engine state off the audio thread and hands it over lock-free. A save starts from
+  `SessionSnapshot`'s published copy, never the live tree the message thread writes (issue #84; `common/DESIGN.md`,
+  *Presets, A/B, session*).
 - *(M1, as built)* `setStateInformation` restores the parameters and the `Instrument` child as
   before, then hands the child's `document` and `documentPath` to the instrument host, which reads
   and locates on its worker and publishes on the message thread (*Built in M1*). The document text

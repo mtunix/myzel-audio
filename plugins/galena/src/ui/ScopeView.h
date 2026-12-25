@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/workbench/DrawCache.h"
 #include "ui/GalenaController.h"
 #include "ui/ScopeModel.h"
@@ -119,6 +120,7 @@ private:
     void paintOverlay (juce::Graphics&, float scale);
     void ask();
     void showHelp (bool overLine);
+    void endDrag();
     float ceilingLinear() const;
 
     GalenaController& controller;
@@ -139,8 +141,9 @@ private:
     juce::Path corners;
     juce::Rectangle<int> cornersFor;
 
+    myzel::ui::PressOwner press;
     bool dragging = false, editing = false, fine = false, helpShown = false;
-    float grabOffset = 0.0f, fineStartY = 0.0f, fineStartDb = 0.0f;
+    float grabOffset = 0.0f, fineStartDb = 0.0f;    // from the pointer to the line; the Ceiling when Shift last changed
     bool dragUpper = true;
 };
 

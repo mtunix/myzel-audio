@@ -192,7 +192,9 @@ steps or arrow keys one gesture and one undo step, focus rings for the keyboard 
 - **The Ceiling's lines**: either line, or the chip, grabs within 5 px (the pointer turns to the up-down
   cursor); the drag begins after 3 px and is one gesture and one undo step on the Ceiling parameter. The line
   follows the pointer: the height maps to the dB whose amplitude lies there, mirrored for the lower line, clamped
-  to 0 … −24 dB. Shift moves a fifth as far from where Shift went down. A double-click on a line or the chip
+  to 0 … −24 dB. Shift moves a fifth as far. Pressing it or letting go in mid-drag moves nothing: the drag goes on from
+  where the line is (`grabOffset` measured anew), so after a fine drag, or past the range's end, the line moves with
+  the pointer at the distance it has by then. One pointer at a time: a second finger does nothing until the first lets go. A double-click on a line or the chip
   resets the Ceiling. A press anywhere else on the scope does nothing.
 - **Mode, Auto Gain** are undo steps; **Delta and Bypass** are host gestures but no undo steps (as their
   parameters: PLAN.md, *Parameter IDs*).
@@ -302,7 +304,7 @@ reaching the knob, the right-click item, placement at 760 × 420 and 920 × 560,
 choice one undo step, the Filter and the latency following, the window as UI state, not undoable, bad values);
 the cap at 96, 192 and 44.1 kHz (the field against the factor the chain runs, the menu's note and tick); the
 Ceiling's lines (on the 0 dBFS lines at 0 dB, a drag of either line to a dB's height setting it in one gesture
-and one undo step, Shift, double-click, a drag away from them, the chip, the one Ceiling in knob, lines and
+and one undo step, Shift, pressed and let go in mid-drag too, a second finger, double-click, a drag away from them, the chip, the one Ceiling in knob, lines and
 chip); the scope's drawing (scrolling without a full redraw and equal to one, removed pixels with a hot programme
 and none with a quiet one, Clip at 0 then, Bypass dimming what comes after it and not what came before, Bypass's
 dimmed removed part, Smooth to Hard leaving Smooth's cuts, a steady 30 Hz sine's top edge flat within 1 px at

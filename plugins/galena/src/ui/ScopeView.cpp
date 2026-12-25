@@ -394,12 +394,17 @@ void ScopeView::mouseExit (const juce::MouseEvent&)
 
 void ScopeView::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    endDrag();
     if (! grabs (e.position) || e.mods.isPopupMenu())
         return;
 
     // The gesture begins once the pointer moves (a click or a double-click is no edit).
     const auto upper = chip.expanded (2.0f).contains (e.position) || std::abs (e.position.y - lineYs[0]) <= std::abs (e.position.y - lineYs[1]);
     dragging = true;
+    press.take (e);
     dragUpper = upper;
     grabOffset = (upper ? lineYs[0] : lineYs[1]) - e.position.y;
     fine = false;
@@ -407,7 +412,7 @@ void ScopeView::mouseDown (const juce::MouseEvent& e)
 
 void ScopeView::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! dragging)
+    if (! dragging || ! press.owns (e))
         return;
 
     if (! editing)
@@ -419,38 +424,47 @@ void ScopeView::mouseDrag (const juce::MouseEvent& e)
     }
 
     const auto geo = geometry();
-    const auto y = e.position.y + grabOffset;
-    auto dbAt = [&] (float py)
-    {
-        const auto linear = (dragUpper ? geo.mid - py : py - geo.mid) / geo.amplitude;
-        return linear > 0.0f ? 20.0f * std::log10 (linear) : params::ceilingMinDb;
-    };
 
+    // Shift going down or up moves nothing: the drag goes on from where the line is, which a fine drag or the range's end
+    // has parted from the pointer.
     if (e.mods.isShiftDown() != fine)
     {
         fine = e.mods.isShiftDown();
-        fineStartY = y;
         fineStartDb = controller.plain (params::ceiling);
+        const auto linear = dbToLinear (fineStartDb);
+        grabOffset = geo.yOf (dragUpper ? linear : -linear) - e.position.y;
+        return;
     }
 
-    const auto db = fine ? fineStartDb + (dbAt (y) - dbAt (fineStartY)) * interaction::fineFactor : dbAt (y);
+    // Held at the Ceiling's lowest: near the centre line the dB run off to minus infinity, which a fine drag would follow.
+    const auto y = e.position.y + grabOffset;
+    const auto linear = (dragUpper ? geo.mid - y : y - geo.mid) / geo.amplitude;
+    const auto wanted = std::max (params::ceilingMinDb, linear > 0.0f ? 20.0f * std::log10 (linear) : params::ceilingMinDb);
+    const auto db = fine ? fineStartDb + (wanted - fineStartDb) * interaction::fineFactor : wanted;
     auto& p = controller.parameter (params::ceiling);
     p.setValueNotifyingHost (p.convertTo0to1 (juce::jlimit (params::ceilingMinDb, 0.0f, db)));
     repaint();
 }
 
-void ScopeView::mouseUp (const juce::MouseEvent&)
+void ScopeView::mouseUp (const juce::MouseEvent& e)
+{
+    if (press.owns (e))
+        endDrag();
+}
+
+void ScopeView::endDrag()
 {
     if (editing)
         controller.endEdit (params::ceiling);
 
     editing = false;
     dragging = false;
+    press.release();
 }
 
 void ScopeView::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (grabs (e.position))
+    if (! press.blocks (e) && grabs (e.position))
         controller.resetToDefault (params::ceiling);
 }
 

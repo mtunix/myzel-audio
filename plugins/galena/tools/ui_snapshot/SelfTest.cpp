@@ -3,6 +3,7 @@
 #include "Capture.h"
 #include "Programme.h"
 
+#include "common/testing/EditorSelfTest.h"
 #include "common/testing/UiTestKit.h"
 #include "common/testing/WorkbenchSelfTest.h"
 #include "common/ui/workbench/UserSettings.h"
@@ -564,6 +565,91 @@ void checkScopeDrag (GalenaProcessor& p, GalenaEditor& editor)
     dragLine (true, -18.0f, juce::ModifierKeys::shiftModifier);
     const auto moved = before - valueOf (p, params::ceiling);
     check (moved > 0.0f && std::abs (moved - 0.2f * 6.0f) < 0.4f, str ("Shift drags a fifth as far", juce::String (moved, 2) + " dB for 6 dB of travel"));
+
+    // Shift going down or up in mid-drag moves nothing, on either line, pressed off its centre; the drag goes on from there.
+    for (const auto upper : { true, false })
+    {
+        const juce::String name (upper ? "the upper line: " : "the lower line: ");
+        const juce::ModifierKeys shift (juce::ModifierKeys::shiftModifier);
+        setParam (p, params::ceiling, -3.0f);
+        frames (editor, 1);
+        juce::ignoreUnused (scope.createComponentSnapshot (scope.getLocalBounds(), true, 1.0f));
+
+        // `move` takes the pointer this many px from the press towards the centre line and gives the Ceiling.
+        const juce::Point<float> from (scope.getWidth() * 0.4f, scope.lineY (upper) + 3.0f);
+        const auto inwards = upper ? 1.0f : -1.0f;
+        auto move = [&] (float px, juce::ModifierKeys mods)
+        {
+            scope.mouseDrag (dragEvent (scope, from, from.translated (0.0f, inwards * px), mods, true));
+            return valueOf (p, params::ceiling);
+        };
+        auto pxOf = [&] (float db) { return (1.0f - std::pow (10.0f, db / 20.0f)) * geo.amplitude; };     // from 0 dBFS inwards
+        // Whether the line went this many px from one value to the other, to the parameter's 0.1 dB.
+        auto wentBy = [&] (float px, float a, float b)
+        { return std::abs (b - 20.0f * std::log10 (1.0f - (pxOf (a) + px) / geo.amplitude)) < 0.06f; };
+        auto figures = [] (std::initializer_list<float> values)
+        {
+            juce::StringArray texts;
+            for (const auto v : values)
+                texts.add (juce::String (v, 2));
+            return texts.joinIntoString (", ") + " dB";
+        };
+
+        Gestures g (p, params::ceiling);
+        scope.mouseDown (dragEvent (scope, from, from, {}, false));
+        const auto coarse = move (20.0f, {}), pressed = move (20.0f, shift), fine = move (50.0f, shift), released = move (50.0f, {}), on = move (60.0f, {});
+        check (std::abs (pressed - coarse) < 0.02f && fine < coarse - 0.1f && fine > coarse - 3.0f,
+               str ((name + "Shift pressed in mid-drag moves nothing, then finely").toRawUTF8(), figures ({ coarse, pressed, fine })));
+        check (std::abs (released - fine) < 0.02f, str ((name + "letting go of Shift moves nothing").toRawUTF8(), figures ({ fine, released })));
+        check (wentBy (10.0f, fine, on), str ((name + "and it goes on with the pointer from there").toRawUTF8(), figures ({ released, on })));
+
+        // Past the centre line a fine drag stays where its fifth of the way to the lowest Ceiling ends.
+        const auto centre = 60.0f + geo.amplitude - pxOf (on);
+        move (60.0f, shift);
+        const auto atCentre = move (centre - 1.0f, shift), across = move (centre + 30.0f, shift);
+        check (std::abs (across - atCentre) < 0.02f && across < on - 0.1f, str ((name + "a fine drag across the centre line does not turn back").toRawUTF8(), figures ({ atCentre, across })));
+
+        move (centre + 30.0f, {});
+        const auto lowest = move (centre + 200.0f, {}), held = move (centre + 200.0f, shift), stayed = move (centre + 200.0f, {}), raised = move (centre + 190.0f, {});
+        check (std::abs (lowest - params::ceilingMinDb) < 0.01f && std::abs (held - lowest) < 0.02f && std::abs (stayed - lowest) < 0.02f
+                   && wentBy (-10.0f, lowest, raised),
+               str ((name + "the same at the lowest Ceiling, the pointer past it").toRawUTF8(), figures ({ lowest, held, stayed, raised })));
+
+        const auto top = move (-150.0f, {}), topHeld = move (-150.0f, shift), topLet = move (-150.0f, {}), lowered = move (-140.0f, {});
+        check (std::abs (top) < 0.01f && std::abs (topHeld) < 0.02f && std::abs (topLet) < 0.02f && wentBy (10.0f, top, lowered),
+               str ((name + "and at 0 dB").toRawUTF8(), figures ({ top, topHeld, topLet, lowered })));
+        scope.mouseUp (dragEvent (scope, from, from.translated (0.0f, inwards * -140.0f), {}, true));
+        check (g.recorder.begins == 1 && g.recorder.ends == 1, str ((name + "one gesture").toRawUTF8(), juce::String (g.recorder.begins)));
+    }
+
+    // One pointer at a time: a second finger on either line, dragging or tapping twice, changes nothing.
+    {
+        const auto finger = secondPointer();
+        check (finger != juce::Desktop::getInstance().getMainMouseSource(), "there is a second pointer to test with");
+        setParam (p, params::ceiling, -6.0f);
+        frames (editor, 1);
+        juce::ignoreUnused (scope.createComponentSnapshot (scope.getLocalBounds(), true, 1.0f));
+
+        Gestures g (p, params::ceiling);
+        const juce::Point<float> from (scope.getWidth() * 0.4f, scope.lineY (true)), other (scope.getWidth() * 0.6f, scope.lineY (false));
+        scope.mouseDown (dragEvent (scope, from, from, {}, false));
+        scope.mouseDrag (dragEvent (scope, from, from.translated (0.0f, 10.0f), {}, true));
+        const auto held = valueOf (p, params::ceiling);
+        pointerDrag (finger, scope, other, other.translated (0.0f, -40.0f));
+        check (std::abs (valueOf (p, params::ceiling) - held) < 0.001f && g.recorder.begins == 1 && g.recorder.ends == 0,
+               str ("a second finger on a line changes nothing", juce::String (held, 2) + ", " + juce::String (valueOf (p, params::ceiling), 2) + " dB, " + juce::String (g.recorder.ends) + " gestures ended"));
+        scope.mouseDoubleClick (pointerAt (finger, scope, other, other, false, 2));
+        check (std::abs (valueOf (p, params::ceiling) - held) < 0.001f, str ("nor does its double tap", juce::String (valueOf (p, params::ceiling), 2) + " dB"));
+        scope.mouseDrag (dragEvent (scope, from, from.translated (0.0f, 20.0f), {}, true));
+        scope.mouseUp (dragEvent (scope, from, from.translated (0.0f, 20.0f), {}, true));
+        check (valueOf (p, params::ceiling) < held - 0.1f && g.recorder.begins == 1 && g.recorder.ends == 1,
+               str ("and the first goes on, one gesture", juce::String (valueOf (p, params::ceiling), 2) + " dB"));
+    }
+
+    setParam (p, params::ceiling, -6.0f);
+    frames (editor, 1);
+    juce::ignoreUnused (scope.createComponentSnapshot (scope.getLocalBounds(), true, 1.0f));
+    checkOnePointer (scope, editor.getController().parameter (params::ceiling), { scope.getWidth() * 0.4f, scope.lineY (true) }, { 0.0f, 4.0f }, "Scope's line");
 
     // A double-click on a line resets it, and a press away from them is no edit.
     juce::ignoreUnused (scope.createComponentSnapshot (scope.getLocalBounds(), true, 1.0f));

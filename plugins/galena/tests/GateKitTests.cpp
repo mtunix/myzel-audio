@@ -72,7 +72,8 @@ namespace
         ScratchFolder() { folder.createDirectory(); }
         ~ScratchFolder() { folder.deleteRecursively(); }
         std::string path (const char* name) const { return folder.getChildFile (name).getFullPathName().toStdString(); }
-        juce::File folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("gatekit-golden", "");
+        juce::File folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                .getChildFile ("gatekit-golden-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
     };
 }
 

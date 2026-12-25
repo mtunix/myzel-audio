@@ -14,6 +14,7 @@ namespace basalt::measure::kit
 using myzel::testing::gates::Job;
 using myzel::testing::gates::runJobs;
 using myzel::testing::gates::format;
+using myzel::testing::gates::atMost;
 using myzel::testing::gates::gated;
 using myzel::testing::gates::reported;
 using myzel::testing::gates::percentile;
@@ -23,9 +24,6 @@ Row unspecified (const std::string& gate, const std::string& group, const std::s
 
 /** The models v1 builds, in list order. */
 std::vector<Model> offeredModels();
-
-/** Character arrives in M3; until then the chain runs every Character setting as Off, and its rows are not exercised. */
-inline constexpr bool characterBuilt = false;
 
 /** Whether two models run on different engines in this build (dsp/chain/Engines.h): otherwise a switch between them is none. */
 bool distinctEngines (Model a, Model b);

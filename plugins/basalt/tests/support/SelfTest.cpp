@@ -6,6 +6,7 @@
 
 #include "support/GateKit.h"
 
+#include "support/CharacterGates.h"
 #include "support/Reference.h"
 
 #include <cmath>
@@ -289,6 +290,8 @@ std::vector<Row> selfTest (const Options& o)
     std::vector<Job> jobs {
         [&o] { return onePoleRows (o); },
         [] { return releaseTableRows(); },
+        [] { return characterSelfTest(); },
+        [] { return loudnessSelfTest(); },
         [&o] { return crestRows (o.rate); },
         [&o] { return distortionRows (o.rate); },
         [] { return identityRows(); },

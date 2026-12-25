@@ -474,6 +474,42 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
     CHECK_THAT (valueForText (p, params::attack, "fast"), WithinRel (2.0f, 1.0e-4f));
 }
 
+TEST_CASE ("Parameters: a choice reads its names in any case and keeps its place on anything else", "[parameters]")
+{
+    BasaltProcessor p;
+    auto* model = p.getState().getParameter (params::model);
+    auto* stereo = p.getState().getParameter (params::stereo);
+    setParam (p, params::model, (float) static_cast<int> (Model::opto));
+    setParam (p, params::stereo, (float) static_cast<int> (StereoMode::mid));
+    CHECK (juce::roundToInt (model->convertFrom0to1 (model->getValueForText ("vari-mu"))) == static_cast<int> (Model::variMu));
+    CHECK (juce::roundToInt (model->convertFrom0to1 (model->getValueForText (" FET "))) == static_cast<int> (Model::fet));
+    for (const auto* text : { "garbage", "", "1.5" })
+    {
+        INFO (text);
+        CHECK (juce::roundToInt (model->convertFrom0to1 (model->getValueForText (text))) == static_cast<int> (Model::opto));
+        CHECK (juce::roundToInt (stereo->convertFrom0to1 (stereo->getValueForText (text))) == static_cast<int> (StereoMode::mid));
+    }
+}
+
+TEST_CASE ("Parameters: Link to Threshold moves Drive half as far, the same way, within Drive's range", "[parameters]")
+{
+    BasaltProcessor p;
+    setParam (p, params::drive, 6.0f);
+    const auto driveAt = [&p] (float threshold)
+    {
+        setParam (p, params::threshold, threshold);
+        return p.readSettings().driveDb;
+    };
+    CHECK_THAT (driveAt (-8.0f), WithinAbs (6.0, 1.0e-4));
+    setParam (p, params::driveLink, 1.0f);
+    CHECK_THAT (driveAt (-18.0f), WithinAbs (6.0, 0.01));
+    CHECK_THAT (driveAt (-8.0f), WithinAbs (11.0, 0.01));
+    CHECK_THAT (driveAt (0.0f), WithinAbs (15.0, 0.01));
+    CHECK_THAT (driveAt (-30.0f), WithinAbs (0.0, 1.0e-6));
+    setParam (p, params::drive, 20.0f);
+    CHECK_THAT (driveAt (0.0f), WithinAbs (24.0, 1.0e-6));
+}
+
 TEST_CASE ("Parameters: every read-out parses back to itself", "[parameters]")
 {
     // A dense sweep: rounding boundaries (999.6 µs, 9.95 ms, 999.5 ms, 9.996 kHz, the first Key
@@ -500,6 +536,32 @@ TEST_CASE ("Parameters: every read-out parses back to itself", "[parameters]")
         INFO (c.id);
         CHECK (mismatches == 0);
     }
+}
+
+TEST_CASE ("Parameters: text handed over as raw UTF-8 bytes means the same", "[parameters]")
+{
+    // The CLAP wrapper builds the String from a char pointer, which takes every byte for a character.
+    const juce::ScopedJuceInitialiser_GUI juce;
+    BasaltProcessor p;
+    const auto asBytes = [] (const juce::String& text)
+    {
+        juce::String s;
+        for (const auto* c = text.toRawUTF8(); *c != 0; ++c)
+            s << juce::String::charToString ((juce::juce_wchar) (juce::uint8) *c);
+        return s;
+    };
+
+    for (const auto& c : continuous)
+        for (int k = 0; k <= 200; ++k)
+        {
+            auto& rp = parameter (p, c.id);
+            const auto text = rp.getText ((float) k / 200.0f, 32);
+            INFO (c.id << " '" << text << "'");
+            CHECK (rp.getText (rp.getValueForText (asBytes (text)), 32) == text);
+        }
+
+    const auto minus = juce::String::charToString ((juce::juce_wchar) 0x2212);
+    CHECK_THAT (valueForText (p, params::threshold, asBytes (minus + "24")), WithinRel (-24.0f, 1.0e-4f));
 }
 
 TEST_CASE ("Parameters: a read-out of an identity value means exactly that value", "[parameters]")

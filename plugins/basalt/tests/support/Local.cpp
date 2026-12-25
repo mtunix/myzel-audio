@@ -165,7 +165,7 @@ std::vector<Row> perf (const Options& o)
             c.character = mode;
             constexpr const char* names[] { "Off", "Warm", "Iron", "Edge" };
             row (format ("%s, Linked, Normal, Character %s", label.c_str(), names[static_cast<int> (mode)]), c, budget + characterBudgetPercent, {},
-                 characterBuilt ? engineless : std::string ("Character is M3, run as Off"));
+                 engineless);
         }
 
         // A switch every 100 ms keeps two models running most of the time: the warm-up, then the 30 ms crossfade.

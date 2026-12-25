@@ -265,16 +265,16 @@ TEST_CASE ("Processor: Bypass and Output glide without steps", "[processor]")
     }
 }
 
-TEST_CASE ("Processor: Normal reports the 10 ms look-ahead budget, Live none, at any rate", "[processor][latency]")
+TEST_CASE ("Processor: Normal reports the look-ahead budget and Character's delay, Live none, at any rate", "[processor][latency]")
 {
-    // PLAN.md, Latency: Normal is 10 ms of look-ahead plus Character's delay (0 until M3); Live 0.
+    // PLAN.md, Latency: Normal is 10 ms of look-ahead plus Character's delay, 76, 70 or 3 samples, on or off; Live 0.
     const juce::ScopedJuceInitialiser_GUI juce;
     BasaltProcessor p;
     CHECK (p.getLatencyMode() == LatencyMode::normal);
-    CHECK (p.getLatencySamples() == 480);
+    CHECK (p.getLatencySamples() == 556);
 
-    const std::pair<double, int> normal[] { { 44100.0, 441 }, { 48000.0, 480 }, { 88200.0, 882 },
-                                            { 96000.0, 960 }, { 176400.0, 1764 }, { 192000.0, 1920 } };
+    const std::pair<double, int> normal[] { { 44100.0, 441 + 76 }, { 48000.0, 480 + 76 }, { 88200.0, 882 + 70 },
+                                            { 96000.0, 960 + 70 }, { 176400.0, 1764 + 3 }, { 192000.0, 1920 + 3 } };
 
     for (const auto mode : { LatencyMode::normal, LatencyMode::live, LatencyMode::normal })
         for (const auto& [rate, samples] : normal)
@@ -285,7 +285,6 @@ TEST_CASE ("Processor: Normal reports the 10 ms look-ahead budget, Live none, at
             CHECK (p.getLatencyMode() == mode);
             CHECK (p.getLatencySamples() == dsp::BasaltChain::latencySamples (mode, rate));
             CHECK (p.getLatencySamples() == (mode == LatencyMode::live ? 0 : samples));
-            CHECK (dsp::BasaltChain::characterDelaySamples (mode, rate) == 0);
         }
 }
 
@@ -349,17 +348,17 @@ TEST_CASE ("Processor: a session restored before prepareToPlay keeps the latency
     const auto normalState = stateOf (normal), liveState = stateOf (live);
 
     BasaltProcessor p;
-    CHECK (p.getLatencySamples() == 480);
+    CHECK (p.getLatencySamples() == 556);
     restore (p, liveState);
     CHECK (p.getLatencySamples() == 0);
     restore (p, normalState);
-    CHECK (p.getLatencySamples() == 480);
+    CHECK (p.getLatencySamples() == 556);
 
     // Once prepared, the prepared rate decides.
     p.prepareToPlay (96000.0, 512);
     restore (p, liveState);
     restore (p, normalState);
-    CHECK (p.getLatencySamples() == 960);
+    CHECK (p.getLatencySamples() == 1030);
 }
 
 TEST_CASE ("Processor: a NaN or an infinity reaches the detectors as silence", "[processor][realtime]")

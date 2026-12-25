@@ -50,9 +50,8 @@ struct KeyBlock
     timeGlideMs), and so does any other level the model reads, as Upward's Floor, so no knob
     reaches the gain as a step; every state that depends on the key alone runs in follow() too.
 
-    M3's Learn replays a model over a captured envelope (per millisecond, the peak and the mean
-    square per channel; PLAN.md, Learn), which no key can stand for: M3 adds that entry point
-    here, for every model (NOTES.md, Model interface).
+    Learn runs a model at 16 kHz on a key rebuilt from its capture (../learn/NOTES.md), so an
+    implementation must hold at that rate and must not depend on having heard anything before reset().
 */
 class DynamicsModel
 {
@@ -89,6 +88,9 @@ public:
         (no fade): the transfer curve, Auto Gain and Learn's display read it. Negative for a lift.
     */
     virtual double staticReduction (const ModelParams&, double levelDb) const noexcept = 0;
+
+    /** Where the curve bends, the centre of its knee: Threshold, or where a model moves it with Ratio. */
+    virtual double bendDb (const ModelParams& p) const noexcept { return p.curve.thresholdDb; }
 
     /** The reduction the ballistics hold now for a detector channel. */
     virtual double reduction (int channel) const noexcept = 0;

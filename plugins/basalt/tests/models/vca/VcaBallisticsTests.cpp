@@ -254,7 +254,7 @@ TEST_CASE ("VCA RMS: the release is a constant rate, 10 dB per Release, floored 
 
     std::printf ("VCA RMS release, worst |measured/expected - 1|: %.2f %%\n", 100.0 * worst);
 
-    // At the mark the floor at ∞:1 is the 160A's 125 dB/s itself.
+    // At the mark the floor at ∞:1 is the reference's 125 dB/s itself.
     REQUIRE_THAT (VcaModel::rmsReleaseFloorMs (ref::markAttackMs, 0.0), WithinAbs (80.0, 0.05));
 }
 

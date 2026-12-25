@@ -19,7 +19,7 @@ namespace basalt::models
     - Peak, the console bus type: the sample peak, the louder channel winning at Link 100 %, the
       core's smooth decoupled ballistics with Attack 1:1 and the release solved by h(ρ), and Auto
       release as a two-capacitor network, slow stage 120 × Release up to 20 s.
-    - RMS, the dbx/THAT type: one mean square of τ = Attack/0.45442, linked stereo by power sum,
+    - RMS, the log-domain type: one mean square of τ = Attack/0.45442, linked stereo by power sum,
       the attack the detector's own, the release at most 10 dB per Release. Auto release is ignored.
 
     The chain runs the two detectors as two engines and switches between them as between models
@@ -43,6 +43,7 @@ public:
     void process (const dynamics::ModelParams&, const dynamics::KeyBlock&, double* const* reductionDb) noexcept override;
     void follow (const dynamics::ModelParams&, const dynamics::KeyBlock&) noexcept override;
     double staticReduction (const dynamics::ModelParams&, double levelDb) const noexcept override;
+    double bendDb (const dynamics::ModelParams& p) const noexcept override { return effectiveCurve (p.curve).thresholdDb; }
     double reduction (int channel) const noexcept override;
 
     /** RMS: five time constants of the mean square. Peak: 0, its only key-only state is the look-ahead window. */

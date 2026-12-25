@@ -129,6 +129,8 @@ struct Options
     Settings base;                  // corpus and perf: the settings they run (model from `model`)
     std::vector<VcaDetector> detectors { VcaDetector::peak, VcaDetector::rms };  // VCA's, for the gates whose rows depend on the detector
     std::string corpusDir;
+    std::string fullTier;           // corpuslearn: "" the committed excerpts, "tune", "held-out" or "all" of the full tier
+    std::string outDir;             // listen: where the kit goes
     std::string dumpDir;            // ballistics steps and clicks write their raw renders here (RenderOptions::dump)
 
     Model modelOrClean() const { return model.value_or (Model::clean); }
@@ -140,6 +142,21 @@ std::vector<Row> ballistics (const Options&);
 std::vector<Row> clicks (const Options&);
 std::vector<Row> stereo (const Options&);
 std::vector<Row> distortion (const Options&);
+std::vector<Row> aliasing (const Options&);
+std::vector<Row> character (const Options&);
+std::vector<Row> learn (const Options&);
+
+/** The corpus gate's loudness meter on known answers (BS.1770-5, EBU Tech 3341). */
+std::vector<Row> loudnessSelfTest();
+
+/** Learn and Auto Gain over a whole tier (PLAN.md, the Learn and Auto Gain gates): the committed excerpts, or Options::fullTier. */
+std::vector<Row> learnCorpus (const Options&);
+
+/** Each factory preset over the corpus recordings of its use: Learn's Threshold for its Target, what its own one gives. */
+std::vector<Row> presetReport (const Options&);
+
+/** The excerpts through every model, Character and their presets as WAV files in o.outDir, with a README.md. */
+std::vector<Row> listeningKit (const Options&);
 std::vector<Row> perf (const Options&);
 std::vector<Row> corpus (const Options&);
 

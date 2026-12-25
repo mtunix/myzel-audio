@@ -26,6 +26,7 @@ using myzel::dsp::isExactly;
 namespace
 {
     constexpr double rate = 48000.0;
+    const int delay = BasaltChain::latencySamples (LatencyMode::normal, rate);
     constexpr float probe = 0.25f;
 
     using Channels = std::vector<std::vector<float>>;
@@ -164,7 +165,7 @@ TEST_CASE ("Chain: the audio is delayed by the reported latency, the dry path to
         auto in = noise (n, 0.9f, 3u);
         const auto r = render (s, { in, in });
         const auto latency = BasaltChain::latencySamples (mode, rate);
-        CHECK (r.latency == (mode == LatencyMode::live ? 0 : 480));
+        CHECK (r.latency == (mode == LatencyMode::live ? 0 : 556));    // 10 ms and Character's 76
         for (int i = 0; i < n; ++i)
             REQUIRE (sameBits (r.out[0][(size_t) i], i >= latency ? in[(size_t) (i - latency)] : 0.0f));
     }
@@ -243,8 +244,8 @@ TEST_CASE ("Chain: the key is the input, the side chain, or the input when the s
 
         // Main and key swapped: the loud main bus passes untouched under a silent key.
         auto quiet = render (s, { loud, loud }, { std::vector<float> ((size_t) n), std::vector<float> ((size_t) n) });
-        for (int i = 480; i < n; ++i)
-            REQUIRE (sameBits (quiet.out[0][(size_t) i], loud[(size_t) (i - 480)]));
+        for (int i = delay; i < n; ++i)
+            REQUIRE (sameBits (quiet.out[0][(size_t) i], loud[(size_t) (i - delay)]));
     }
 
     SECTION ("Internal: the side chain is ignored")
@@ -341,7 +342,7 @@ TEST_CASE ("Chain: stereo modes apply their gains where they belong", "[chain][s
         const auto unlinked = render (s, probes (2, n), { loud, quiet });
         CHECK (linked0.out == unlinked.out);
         CHECK (reductionOf (unlinked, 0).back() > 10.0);
-        for (int i = 480; i < n; ++i)
+        for (int i = delay; i < n; ++i)
             REQUIRE (sameBits (unlinked.out[1][(size_t) i], probe * (i % 2 == 0 ? 1.0f : -1.0f)));
     }
 
@@ -355,8 +356,8 @@ TEST_CASE ("Chain: stereo modes apply their gains where they belong", "[chain][s
 
         s.stereo = StereoMode::mid;
         const auto mid = render (s, sideMain, sideKey);
-        for (int i = 480; i < n; ++i)
-            REQUIRE (sameBits (mid.out[0][(size_t) i], sideMain[0][(size_t) (i - 480)]));
+        for (int i = delay; i < n; ++i)
+            REQUIRE (sameBits (mid.out[0][(size_t) i], sideMain[0][(size_t) (i - delay)]));
 
         s.stereo = StereoMode::side;
         const auto side = render (s, sideMain, sideKey);
@@ -399,7 +400,7 @@ TEST_CASE ("Chain: Listen plays the output, the key after its EQ, or what is tak
             const auto ms = s.stereo != StereoMode::linked && s.stereo != StereoMode::unlinked;
             for (int i = settle; i < n; ++i)
             {
-                const auto l = (double) key[0][(size_t) (i - 480)], rr = (double) key[1][(size_t) (i - 480)];
+                const auto l = (double) key[0][(size_t) (i - delay)], rr = (double) key[1][(size_t) (i - delay)];
                 REQUIRE (sameBits (r.out[0][(size_t) i], (float) (ms ? 0.5 * (l + rr) : l)));
                 REQUIRE (sameBits (r.out[1][(size_t) i], (float) (ms ? 0.5 * (l - rr) : rr)));
             }
@@ -416,7 +417,7 @@ TEST_CASE ("Chain: Listen plays the output, the key after its EQ, or what is tak
             for (int i = settle; i < n; ++i)
             {
                 const auto d = (double) delta.out[(size_t) c][(size_t) i];
-                worst = std::max (worst, std::abs (output.out[(size_t) c][(size_t) i] + d - main[(size_t) c][(size_t) (i - 480)]));
+                worst = std::max (worst, std::abs (output.out[(size_t) c][(size_t) i] + d - main[(size_t) c][(size_t) (i - delay)]));
                 taken = std::max (taken, std::abs (d));
             }
         CHECK (taken > 0.1);
@@ -438,9 +439,9 @@ TEST_CASE ("Chain: Mix blends the latency-aligned dry path", "[chain][mix]")
 
     auto worst = 0.0, apart = 0.0;
     for (int c = 0; c < 2; ++c)
-        for (int i = 480; i < n; ++i)
+        for (int i = delay; i < n; ++i)
         {
-            const auto d = (double) in[(size_t) c][(size_t) (i - 480)];
+            const auto d = (double) in[(size_t) c][(size_t) (i - delay)];
             REQUIRE (sameBits (dryOnly.out[(size_t) c][(size_t) i], (float) d));
             worst = std::max (worst, std::abs (half.out[(size_t) c][(size_t) i] - 0.5 * (d + wet.out[(size_t) c][(size_t) i])));
             apart = std::max (apart, std::abs (wet.out[(size_t) c][(size_t) i] - d));
@@ -479,8 +480,111 @@ TEST_CASE ("Chain: Auto Gain gives back the static reduction at -18 dB, on the w
     // Mix 0 is the dry path alone: Auto Gain never reaches it.
     s.mix = 0.0;
     const auto dry = render (s, in);
-    for (int i = 480; i < n; ++i)
-        REQUIRE (sameBits (dry.out[0][(size_t) i], in[0][(size_t) (i - 480)]));
+    for (int i = delay; i < n; ++i)
+        REQUIRE (sameBits (dry.out[0][(size_t) i], in[0][(size_t) (i - delay)]));
+}
+
+TEST_CASE ("Chain: a model switch with Auto Gain on stays between the levels it leaves and reaches", "[chain][autogain][switch]")
+{
+    // The incoming model starts at the old net level and settles from there: no dip or bump of the make-ups' difference.
+    const auto n = samples (3.0), at = samples (1.5);
+    const Channels key { carrier (n, gainOf (-12.0)), carrier (n, gainOf (-12.0)) };
+    constexpr Model models[] { Model::clean, Model::vca, Model::fet, Model::opto, Model::variMu, Model::upward };
+    for (const auto from : models)
+        for (const auto to : models)
+            for (const auto withLane : { false, true })
+            {
+                if (from == to)
+                    continue;
+                INFO ((int) from << " to " << (int) to << (withLane ? ", with the stereo mode" : ""));
+                auto s = compressing();
+                s.key = KeySource::external;
+                s.autoGain = true;
+                s.attackMs = 100.0;
+                s.releaseMs = 150.0;
+                const Automation automate = [&] (int pos, ChainSettings& x)
+                {
+                    x.model = pos >= at ? to : from;
+                    x.stereo = withLane && pos >= at ? StereoMode::unlinked : StereoMode::linked;
+                };
+                const auto gain = reductionOf (render (s, probes (2, n), key, { 256 }, automate));
+                const auto before = gain[(size_t) at - 1], after = gain.back();
+                auto low = before, high = before;
+                for (size_t i = (size_t) at; i < gain.size(); ++i)
+                {
+                    low = std::min (low, gain[i]);
+                    high = std::max (high, gain[i]);
+                }
+                CHECK (low > std::min (before, after) - 1.0);
+                CHECK (high < std::max (before, after) + 1.0);
+            }
+}
+
+TEST_CASE ("Chain: with Auto Gain a model and a lane changing together do not depend on the block size", "[chain][autogain][blocks]")
+{
+    constexpr int grid = 1344;
+    const auto n = 40 * grid;
+    auto s = compressing();
+    s.autoGain = true;
+    const Channels in { noise (n, 0.7f, 61u), sine (220.0, n, 0.6f) };
+    const Automation automate = [] (int pos, ChainSettings& x)
+    {
+        const auto at = pos / grid;
+        x.model = at >= 30 ? Model::vca : (at >= 20 ? Model::upward : (at >= 10 ? Model::fet : Model::clean));
+        x.stereo = at >= 30 ? StereoMode::midSide : (at >= 10 && at < 20 ? StereoMode::mid : StereoMode::linked);
+    };
+    const auto reference = render (s, in, {}, { 1 }, automate);
+    for (const auto block : { 7, 448, grid })
+    {
+        INFO ("blocks of " << block);
+        CHECK (firstDifference (render (s, in, {}, { block }, automate).out, reference.out) == -1);
+    }
+}
+
+TEST_CASE ("Fades: a crossfade turned round lands where remaining() says", "[chain][blocks]")
+{
+    constexpr int length = 1920;
+    for (int turn = 1; turn < length; ++turn)
+    {
+        myzel::dsp::Crossfade f;
+        f.setLength (length);
+        f.jumpTo (false);
+        f.moveTo (true);
+        for (int i = 0; i < turn; ++i)
+            f.next();
+        f.moveTo (false);
+        const auto said = f.remaining();
+        auto took = 0;
+        for (; f.moving(); ++took)
+            f.next();
+        if (took != said || took != turn)
+        {
+            CAPTURE (turn, said, took);
+            FAIL_CHECK();
+        }
+    }
+}
+
+TEST_CASE ("Chain: Listen Delta is what the compressor takes out, whatever Character does", "[chain][listen][character]")
+{
+    // Post: the cell's input less its output. Character comes after it, so Delta is the same with it on or off.
+    const auto n = samples (0.5);
+    auto s = compressing();
+    s.listen = Listen::delta;
+    const Channels in { sine (220.0, n, 0.7f), sine (330.0, n, 0.5f) };
+    const auto plain = render (s, in);
+    s.character = CharacterMode::edge;
+    s.driveDb = 24.0;
+    const auto coloured = render (s, in);
+    auto worst = 0.0f, loudest = 0.0f;
+    for (size_t c = 0; c < 2; ++c)
+        for (size_t i = 0; i < plain.out[c].size(); ++i)
+        {
+            worst = std::max (worst, std::abs (plain.out[c][i] - coloured.out[c][i]));
+            loudest = std::max (loudest, std::abs (plain.out[c][i]));
+        }
+    CHECK (loudest > 0.1f);
+    CHECK (worst < 1.0e-6f);
 }
 
 TEST_CASE ("Chain: Upward's lift passes Mix, Auto Gain, Listen and the meters as a gain above 1", "[chain][upward]")
@@ -538,8 +642,8 @@ TEST_CASE ("Chain: Bypass is the aligned input while the dynamics run", "[chain]
     s.mix = 0.3;
     const Channels in { noise (n, 0.9f, 31u) };
     const auto r = render (s, in);
-    for (int i = 480; i < n; ++i)
-        REQUIRE (sameBits (r.out[0][(size_t) i], in[0][(size_t) (i - 480)]));
+    for (int i = delay; i < n; ++i)
+        REQUIRE (sameBits (r.out[0][(size_t) i], in[0][(size_t) (i - delay)]));
 }
 
 //==============================================================================
@@ -602,6 +706,53 @@ TEST_CASE ("Chain: across switches the output does not depend on the block size 
         INFO ("blocks of " << blocks.front());
         CHECK (firstDifference (render (s, in, key, blocks, automate).out, reference.out) == -1);
     }
+}
+
+TEST_CASE ("Chain: Character's changes and Live's dry filters do not depend on the block size", "[chain][blocks][character]")
+{
+    constexpr int grid = 1344;
+    const auto n = 40 * grid;
+    ChainSettings s;
+    s.thresholdDb = -30.0;
+    s.driveDb = 12.0;
+    s.character = CharacterMode::warm;
+    const Channels in { noise (n, 0.7f, 47u), sine (220.0, n, 0.6f) };
+    const Automation automate = [] (int pos, ChainSettings& x)
+    {
+        const auto at = pos / grid;
+        x.character = at < 5 ? CharacterMode::warm : (at < 6 ? CharacterMode::iron : (at < 20 ? CharacterMode::edge : (at < 25 ? CharacterMode::off : CharacterMode::warm)));
+        x.characterPost = at < 12;
+        x.mix = at < 8 ? 1.0 : (at < 9 ? 0.5 : (at < 15 ? 1.0 : 0.6));
+    };
+
+    for (const auto latency : { LatencyMode::normal, LatencyMode::live })
+    {
+        s.latency = latency;
+        const auto reference = render (s, in, {}, { 64 }, automate);
+        for (const auto block : { 1, 7, 448, grid })
+        {
+            INFO ("blocks of " << block << (latency == LatencyMode::live ? ", Live" : ", Normal"));
+            CHECK (firstDifference (render (s, in, {}, { block }, automate).out, reference.out) == -1);
+        }
+    }
+}
+
+TEST_CASE ("Chain: Listen Key crossfades when the key or the stereo mode changes", "[chain][listen][switch]")
+{
+    // A quiet key taking over from a loud one, both constant: any step in what is heard is the switch's.
+    const auto n = samples (1.0), at = samples (0.5);
+    ChainSettings s;
+    s.listen = Listen::key;
+    s.key = KeySource::internal;
+    const Channels in { std::vector<float> ((size_t) n, 0.5f), std::vector<float> ((size_t) n, 0.5f) };
+    const Channels key { std::vector<float> ((size_t) n, 0.1f), std::vector<float> ((size_t) n, 0.1f) };
+    const auto r = render (s, in, key, { 256 }, [at] (int pos, ChainSettings& x) { x.key = pos >= at ? KeySource::external : KeySource::internal; });
+
+    auto step = 0.0f;
+    for (auto i = (size_t) at; i < r.out[0].size(); ++i)
+        step = std::max (step, std::abs (r.out[0][i] - r.out[0][i - 1]));
+    CHECK (std::abs (r.out[0].back() - 0.1f) < 1.0e-6f);
+    CHECK (step < 0.001f);
 }
 
 TEST_CASE ("Chain: a switch to Linked starts both channels on the linked reduction", "[chain][switch]")
@@ -718,9 +869,9 @@ TEST_CASE ("Chain: a key or stereo switch crossfades, the incoming lane settled 
             y.key = pos >= at1 && pos < at2 ? KeySource::internal : KeySource::external;
         });
         auto worst = 0.0;
-        const auto ref = -20.0 * std::log10 (std::abs (sw.out[0][(size_t) at1 - 1 + 480]) / gainOf (-16.0));
-        for (int i = at1; i + 480 < n; ++i)
-            worst = std::max (worst, std::abs (-20.0 * std::log10 (std::abs (sw.out[0][(size_t) i + 480]) / gainOf (-16.0)) - ref));
+        const auto ref = -20.0 * std::log10 (std::abs (sw.out[0][(size_t) (at1 - 1 + delay)]) / gainOf (-16.0));
+        for (int i = at1; i + delay < n; ++i)
+            worst = std::max (worst, std::abs (-20.0 * std::log10 (std::abs (sw.out[0][(size_t) (i + delay)]) / gainOf (-16.0)) - ref));
         CHECK (worst < 0.05);
     }
 }
@@ -887,6 +1038,6 @@ TEST_CASE ("Chain: the meters read In, Out and Reduction", "[chain][meters]")
     CHECK_THAT ((double) m.output[0].read(), WithinAbs (probe * std::pow (10.0, -reduction / 20.0), 1.0e-4));
     CHECK (isExactly (m.liftDb[0].read(), 0.0f));
     CHECK (m.detectorChannels.load() == 2);
-    CHECK (chain->status().latencySamples.load() == 480);
+    CHECK (chain->status().latencySamples.load() == delay);
     CHECK (chain->status().model.load() == static_cast<int> (Model::clean));
 }

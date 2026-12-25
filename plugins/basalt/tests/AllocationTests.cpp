@@ -53,3 +53,41 @@ TEST_CASE ("Allocation: processBlock allocates nothing while every parameter is 
             CHECK (counted == 0);
         }
 }
+
+TEST_CASE ("Allocation: Character allocates nothing in any mode, placement or latency, its switches included", "[processor][realtime][character]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+
+    for (const auto latency : { LatencyMode::normal, LatencyMode::live })
+        for (const auto rate : { 44100.0, 96000.0, 192000.0 })
+        {
+            BasaltProcessor p;
+            p.setLatencyMode (latency);
+            p.prepareToPlay (rate, 512);
+            const auto set = [&p] (const char* id, float plain)
+            {
+                auto* parameter = p.getState().getParameter (id);
+                parameter->setValueNotifyingHost (parameter->convertTo0to1 (plain));
+            };
+            set ("mix", 50.0f);
+            set ("drive", 18.0f);
+
+            long counted = 0;
+            juce::MidiBuffer midi;
+            for (int block = 0; block < 120; ++block)
+            {
+                if (block % 10 == 0)
+                {
+                    set ("character", (float) (block / 10 % numCharacterModes));
+                    set ("charPost", (float) (block / 40 % 2));
+                }
+                auto buffer = noise (p.getTotalNumInputChannels(), 512, (unsigned) block);
+                myzel::testing::CountAllocations counter;
+                p.processBlock (buffer, midi);
+                counter.stop();
+                counted += counter.count();
+            }
+            INFO (rate << " Hz, " << (latency == LatencyMode::live ? "Live" : "Normal"));
+            CHECK (counted == 0);
+        }
+}

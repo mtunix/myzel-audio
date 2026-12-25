@@ -13,3 +13,13 @@ if(BASALT_MEASURE_SOURCES)
     target_compile_definitions(BasaltMeasure PRIVATE
         BASALT_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests")
 endif()
+
+# The editor's snapshots: scenes as PNGs, the paint and frame timings, the self-test (src/ui/DESIGN.md,
+# Snapshot tool). Opens windows: run it under xvfb-run where there is no display.
+file(GLOB BASALT_UI_SNAPSHOT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/ui_snapshot/*.cpp)
+if(BASALT_UI_SNAPSHOT_SOURCES)
+    juce_add_console_app(BasaltUiSnapshot PRODUCT_NAME "BasaltUiSnapshot")
+    target_sources(BasaltUiSnapshot PRIVATE ${BASALT_UI_SNAPSHOT_SOURCES})
+    target_link_libraries(BasaltUiSnapshot PRIVATE BasaltShared)
+    myzel_prebuilt_juce(BasaltUiSnapshot console_modal)
+endif()

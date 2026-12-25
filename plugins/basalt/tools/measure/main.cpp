@@ -4,7 +4,7 @@
 // src/dsp/models/<m>/NOTES.md). The measurements live in tests/support, shared with
 // tests/GateTests.cpp; this prints them in full.
 //
-//     BasaltMeasure all                              the fast gates (identity, static, ballistics, clicks, stereo, distortion), full grids
+//     BasaltMeasure all                              the fast gates (every one but perf and corpus), full grids
 //     BasaltMeasure static ballistics --model vca    some gates for one model
 //     BasaltMeasure ballistics --device reference    on the transcription of the NOTES: what a correct engine reads
 //     BasaltMeasure selftest                         every measurement against a known answer
@@ -41,14 +41,25 @@ Gates
   stereo       Linked (bit-identical gains), Link 50 and 0 %, Unlinked, Mid, Side, Mid/Side, the M/S round trip
   distortion   THD+N of a 1 kHz sine at 6 dB of reduction over Attack x Release: <= -80 dBc where the model's NOTES
                gate it (Clean: Attack >= 10 ms, Release >= 50 ms), reported elsewhere; THD (harmonics 2-10) beside it
+  aliasing     Character on full-scale sines: the worst alias <= -80 dBc for 200 Hz ... 5 kHz, the A-weighted
+               noise-to-mask ratio <= -20 dB at 60 dB SPL for 5 ... 12 kHz, over Drive, every mode
+  character    Character's transparency at -60 dBFS, Mix without a comb, its latency, and the laws of Warm, Iron and Edge
+  learn        every committed excerpt captured, solved and rendered at the Threshold found: the mean reduction over the
+               loud half (Upward: the lift over the quiet half above Floor) within +-1 dB of Target
+  corpuslearn  Learn and Auto Gain over a tier (--tier): 90 % of the 8 s captures within +-1 dB of Target, and the
+               output's integrated loudness (BS.1770-5) with Auto Gain within +-1.5 LU of the input's, median
+  presets      each factory preset over the tier's recordings of its use, at -18 LUFS: Learn's Threshold for its Target,
+               what its own Threshold gives, the loudness change and the highest peak (reported)
+  listen       the listening kit: the excerpts through every model at matched loudness, Character and the presets,
+               as WAV files with a README.md in --out
   perf         % of one core at the rate, stereo, per model and stereo mode, Live, Character, a model switch;
                gated at 48 kHz (PLAN.md's budget), reported at other rates and for what this build does not have
   corpus       every committed excerpt through the model: reduction statistics (for Learn)
   selftest     the measurements on known answers (a one-pole, the transcription of the NOTES, synthetic signals)
-  all          identity, static, ballistics, clicks, stereo, distortion
+  all          identity, static, ballistics, clicks, stereo, distortion, aliasing, character, learn
 
 Options
-  --model NAME       clean (default; identity and perf: every model), vca, fet, opto, vari-mu, upward, diode-bridge, pwm, pumping
+  --model NAME       clean (default; identity, learn and perf: every model), vca, fet, opto, vari-mu, upward, diode-bridge, pwm, pumping
   --device NAME      processor (default), reference (BasaltMeasure's transcription of the NOTES; Clean), one-pole
   --rate HZ          sample rate (default 48000)
   --latency LIST     normal, live or normal,live (default)
@@ -58,6 +69,8 @@ Options
   --jobs N           worker threads (default 2)
   --set KEY=VALUE    a control for corpus and perf, by parameter ID (latency for the session setting), repeatable;
                      vcaDetector also limits VCA's gates to that detector (by default they run both)
+  --tier NAME        corpuslearn, presets: excerpts (default), tune, held-out or all of the full tier (tools/corpus/README.md)
+  --out DIR          listen: where to write the kit (about 540 MB)
   --corpus DIR       the committed excerpts (default plugins/basalt/tests/corpus)
   --tsv FILE         every row as TSV (- for stdout)
   --dump DIR         ballistics steps and clicks also write their raw renders to DIR: NAME.f32 (float32 per sample: main
@@ -82,6 +95,18 @@ Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error
             return stereo (o);
         if (gate == "distortion")
             return distortion (o);
+        if (gate == "aliasing")
+            return aliasing (o);
+        if (gate == "character")
+            return character (o);
+        if (gate == "learn")
+            return learn (o);
+        if (gate == "corpuslearn")
+            return learnCorpus (o);
+        if (gate == "presets")
+            return presetReport (o);
+        if (gate == "listen")
+            return listeningKit (o);
         if (gate == "perf")
             return perf (o);
         if (gate == "corpus")
@@ -149,8 +174,17 @@ Exit status: 0 when every gated row passes, 1 when one fails, 2 on a usage error
             if (kv.substr (0, eq) == "vcaDetector")
                 o.detectors = { o.base.vcaDetector };
         }
+        else if (a == "--tier")
+        {
+            const auto v = value();
+            if (v != "excerpts" && v != "tune" && v != "held-out" && v != "all")
+                throw UsageError { "unknown tier " + v };
+            o.fullTier = v == "excerpts" ? "" : v;
+        }
         else if (a == "--corpus")
             o.corpusDir = value();
+        else if (a == "--out")
+            o.outDir = value();
         else if (a == "--dump")
             o.dumpDir = value();
         else
@@ -168,8 +202,8 @@ int main (int argc, char** argv)
     myzel::testing::gates::MeasureTool tool;
     tool.name = "BasaltMeasure";
     tool.usage = usage;
-    tool.gates = { "identity", "static", "ballistics", "clicks", "stereo", "distortion", "perf", "corpus", "selftest" };
-    tool.all = { "identity", "static", "ballistics", "clicks", "stereo", "distortion" };
+    tool.gates = { "identity", "static", "ballistics", "clicks", "stereo", "distortion", "aliasing", "character", "learn", "corpuslearn", "presets", "listen", "perf", "corpus", "selftest" };
+    tool.all = { "identity", "static", "ballistics", "clicks", "stereo", "distortion", "aliasing", "character", "learn" };
     tool.run = [&] (const std::string& gate) { return run (gate, o); };
     tool.option = [&] (const std::string& a, const std::function<std::string()>& value) { return option (o, a, value); };
     tool.header = [&]

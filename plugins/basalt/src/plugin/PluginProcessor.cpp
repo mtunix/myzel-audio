@@ -1,6 +1,9 @@
 #include "plugin/PluginProcessor.h"
 
+#include "ui/BasaltEditor.h"
+
 #include "common/plugin/SessionState.h"
+#include "plugin/FactoryPresets.h"
 
 namespace basalt
 {
@@ -30,9 +33,17 @@ BasaltProcessor::BasaltProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
                           .withInput ("Side Chain", juce::AudioChannelSet::stereo(), false)),
       apvts (*this, nullptr, params::stateTag, params::createLayout()),
-      params (apvts)
+      params (apvts),
+      presets (std::make_unique<myzel::plugin::PresetManager> (*this, presetFormat()))
 {
+    // Learn sets Threshold as one undo step, editor open or not (PLAN.md, Learn).
+    learnControl.beforeApplying = [this] { undoManager.beginNewTransaction ("Learn"); };
     setLatencySamples (dsp::BasaltChain::latencySamples (getLatencyMode(), reportingRate()));
+}
+
+BasaltProcessor::~BasaltProcessor()
+{
+    cancelPendingUpdate();
 }
 
 double BasaltProcessor::reportingRate() const noexcept
@@ -97,6 +108,9 @@ dsp::ChainSettings BasaltProcessor::readSettings() const noexcept
     s.gainDb = params.gain->load();
     s.autoGain = on (params.autoGain);
     s.mix = params.mix->load() / 100.0;
+    s.character = static_cast<CharacterMode> (index (params.character, numCharacterModes));
+    s.driveDb = dsp::linkedDriveDb (params.drive->load(), s.thresholdDb, on (params.driveLink));
+    s.characterPost = on (params.charPost);
     s.lookaheadMs = params.lookahead->load();
     s.stereo = static_cast<StereoMode> (index (params.stereo, numStereoModes));
     s.link = params.link->load() / 100.0;
@@ -118,6 +132,13 @@ dsp::ChainSettings BasaltProcessor::readSettings() const noexcept
     return s;
 }
 
+dsp::KeySettings BasaltProcessor::keySettings() const
+{
+    const auto s = readSettings();
+    return { getMainBusNumOutputChannels() == 2 ? s.stereo : StereoMode::linked,
+             s.key == KeySource::external && hasSideChain() ? KeySource::external : KeySource::internal, s.keyEq };
+}
+
 void BasaltProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -132,15 +153,19 @@ void BasaltProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
 juce::AudioProcessorEditor* BasaltProcessor::createEditor()
 {
-    return new juce::GenericAudioProcessorEditor (*this);
+    return new BasaltEditor (*this);
 }
 
-// The latency mode lives in an atomic, never in the live tree: setLatencyMode() could not take the
-// APVTS lock that copyState() holds, so the mode joins only the saved copy. The format is
-// sessionState::write's plus that property.
+// A host may save on any thread: read the published copy, never the live tree, and the parameters
+// and the latency mode from their atomics. The format is sessionState::write's plus the latency mode.
 void BasaltProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto state = apvts.copyState();
+    auto state = snapshot.copy();
+
+    for (auto* p : getParameters())
+        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
+            if (auto child = state.getChildWithProperty ("id", ranged->getParameterID()); child.isValid())
+                child.setProperty ("value", ranged->convertFrom0to1 (ranged->getValue()), nullptr);
 
     // A restored tree carries the version already; re-added in one order, a reloaded session saves the same bytes.
     state.removeProperty (myzel::plugin::sessionState::versionId, nullptr);
@@ -163,10 +188,37 @@ void BasaltProcessor::setStateInformation (const void* data, int sizeInBytes)
     const auto mode = stored >= 0 && stored < numLatencyModes ? static_cast<LatencyMode> (stored) : LatencyMode::normal;
     state.removeProperty (sessionKeys::latencyMode, nullptr);
 
+    // Before the restored values stand: Learn's timer may tick between them and the message below.
+    learnControl.cancelSoon();
+
     // Future: migrate older state versions here, based on state[sessionState::versionId].
     addMissingDefaults (state, *this);
     myzel::plugin::sessionState::restore (apvts, state);
     setLatencyMode (mode);
+
+    // A restored session starts with a fresh history and without a Learn begun before it. Hosts may
+    // call this off the message thread, and both are message-thread only.
+    if (juce::MessageManager::existsAndIsCurrentThread())
+    {
+        startAfresh();
+    }
+    else
+    {
+        pendingFreshStart.store (true);
+        triggerAsyncUpdate();
+    }
+}
+
+void BasaltProcessor::handleAsyncUpdate()
+{
+    if (pendingFreshStart.exchange (false))
+        startAfresh();
+}
+
+void BasaltProcessor::startAfresh()
+{
+    learnControl.cancel();
+    undoManager.clearUndoHistory();
 }
 
 } // namespace basalt

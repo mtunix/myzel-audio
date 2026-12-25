@@ -27,6 +27,15 @@ target_include_directories(BasaltTests_dynamics PRIVATE ${PROJECT_SOURCE_DIR}/sr
 target_link_libraries(BasaltTests_dynamics PRIVATE BasaltJuceConfig MyzelAllocations Catch2::Catch2WithMain)
 catch_discover_tests(BasaltTests_dynamics TEST_PREFIX "dynamics: ")
 
+# Character on its own: tests/character/*.cpp against src/dsp/character only.
+file(GLOB BASALT_CHARACTER_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/character/*.cpp)
+file(GLOB BASALT_CHARACTER_SOURCES CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/dsp/character/*.cpp)
+
+add_executable(BasaltTests_character ${BASALT_CHARACTER_TESTS} ${BASALT_CHARACTER_SOURCES})
+target_include_directories(BasaltTests_character PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
+target_link_libraries(BasaltTests_character PRIVATE BasaltJuceConfig MyzelAllocations Catch2::Catch2WithMain)
+catch_discover_tests(BasaltTests_character TEST_PREFIX "character: ")
+
 # Per-model tests: tests/models/<m>/*.cpp against that model's sources and the core only, so each
 # model builds and tests on its own. A model's target appears once its test folder has sources
 # (reconfigure after adding the first file).

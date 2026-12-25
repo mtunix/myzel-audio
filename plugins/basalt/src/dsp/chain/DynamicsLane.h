@@ -65,9 +65,10 @@ public:
     /**
         Asks for an engine before a block: a different one starts its warm-up, unless a crossfade
         is running (it waits for the end); a change during a warm-up restarts it, or cancels it
-        when the engine heard is asked for again. `lookahead` is the tap's look-ahead now.
+        when the engine heard is asked for again. `lookahead` is the tap's look-ahead now. The new
+        engine starts `seedOffsetDb` over the reduction applied: what its make-up adds to the old one's.
     */
-    void request (int engine, const dynamics::ModelParams&, double lookahead) noexcept;
+    void request (int engine, const dynamics::ModelParams&, double lookahead, double seedOffsetDb = 0.0) noexcept;
 
     /** The reductions and gains for n ≤ maxSamples samples of key; `lookahead` is the tap's per sample. */
     void process (const dynamics::ModelParams&, const double* lookahead, int n) noexcept;
@@ -91,7 +92,14 @@ public:
     /** The engine heard now, and the one it heads to (the same outside a switch). */
     int heardEngine() const noexcept { return heard; }
     int targetEngine() const noexcept { return incoming >= 0 ? incoming : (warming >= 0 ? warming : heard); }
+    const dynamics::DynamicsModel& heardModel() const noexcept { return *models[(size_t) heard]; }
     const dynamics::DynamicsModel& targetModel() const noexcept { return *models[(size_t) targetEngine()]; }
+
+    /** Whether two engines' reductions crossfade now; asked before process(). */
+    bool crossfading() const noexcept { return incoming >= 0; }
+
+    /** The incoming engine's weight per sample of the last block, if it crossfaded. */
+    const float* incomingWeights() const noexcept { return incomingWeight.data(); }
 
     /** The last block's, per detector channel and sample. */
     const double* reductions (int channel) const noexcept { return applied[(size_t) channel].data(); }
@@ -120,6 +128,7 @@ private:
     Doubles keys {}, applied {}, incomingReductions {};
     std::array<std::array<float, maxSamples>, dynamics::maxDetectorChannels> gain {};
     std::array<double, dynamics::maxDetectorChannels> last {};
+    std::array<float, maxSamples> incomingWeight {};
 };
 
 } // namespace basalt::dsp

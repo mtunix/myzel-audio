@@ -15,14 +15,15 @@ path, Edge's knee and tilt, Drive and its compensation, Placement and Link, the 
 host rate, the droop compensation, the dry path, latency, and the gates with numbers. Product and
 unit names appear only here and in `PLAN.md`.
 
-Status: M0 specification. Nothing is implemented. Marks, as in the model NOTES:
+Status: built in M3 (`ShapeTable`, `Resampler`, `Character`, and its place in `../chain/BasaltChain`), to this
+specification except where *Implementation (M3)* says otherwise. Marks, as in the model NOTES:
 
 - **source**: read in the cited paper or file;
 - **measured (simulation)**: computed in M0 with Python (NumPy 1.26, SciPy 1.11, mpmath 1.2) in
   double precision, by the method given next to the numbers (*Measured in M0*). The filters are
   ports of `common/dsp/Oversampler2x.h`'s designs. The scripts lived in the M0 session's
-  scratchpad and are not kept; M3 repeats every gated number through the real chain in
-  `BasaltMeasure`;
+  scratchpad and are not kept; M3 repeated every gated number through the real chain in
+  `BasaltMeasure` (`MEASURED.md`, *Measured in M3*);
 - **measured (C++ sketch)**: a stand-alone benchmark compiled outside the repository (g++ -O3, the
   repository's default x86-64 target), not the product code;
 - **Basalt's design**: a choice made here where no source decides it;
@@ -42,7 +43,7 @@ Status: M0 specification. Nothing is implemented. Marks, as in the model NOTES:
 | J. Pakarinen, D. T. Yeh, CMJ 33(2), 2009 | asymmetry gives even harmonics; bias shifts with level (Warm) | per `PLAN.md` (read in planning); not re-read in M0 |
 | M. van der Veen, AES 130th Conv., paper 8360, 2011; M. Holters, U. Zölzer, DAFx-16; J. Mačák, PhD thesis, 2012 | B ∝ V/f; saturation growing as frequency falls; output-transformer distortion below ≈ 120 Hz (Iron) | per `PLAN.md` (read in planning); not re-read in M0 |
 | FabFilter, *Pro-C 3 Help: Style and Character* | Drive "reverse-linked with the Threshold knob" to "exchange compression for saturation in a single movement"; Post saturates "transients that remain"; the direction of the link is not stated | read (fetched again in M0) |
-| `common/dsp/Oversampler2x.h`, `common/dsp/OpAmpClip.h` (`FoldedHalfBand`), `plugins/viridian/src/dsp/chain/EqChain.h`, `plugins/mulberry/src/dsp/machines/clean/CleanMachine.h`, `plugins/inkcap/src/dsp/modules/crush/NOTES.md` | the shared oversamplers, their latency conventions, how the siblings use them | read (the repository) |
+| `common/dsp/Oversampler2x.h` (`FoldedHalfBand` too, since M3), `plugins/viridian/src/dsp/chain/EqChain.h`, `plugins/mulberry/src/dsp/machines/clean/CleanMachine.h`, `plugins/inkcap/src/dsp/modules/crush/NOTES.md` | the shared oversamplers, their latency conventions, how the siblings use them | read (the repository) |
 | `../dynamics/NOTES.md` | the key taken before Character; the audio delay D | read |
 
 The psychoacoustic pieces of the ANMR below (Bark scale, spreading function, threshold in
@@ -89,7 +90,7 @@ x ─► ↑M ─► u = x·d ─► shape (ADAA, M·fs) ─► C5 (droop) ─�
   |u| = 1, so the default Drive 6 puts full scale at the knee and a −18 dBFS RMS programme 15 dB
   under it. The offset (−6 dB) sets how hard the gate's full-scale sines drive the curves. The
   aliasing figures depend on it (*Measured in M0*, the +30 row is the same curves with 0 dB
-  offset), so M3 re-measures if voicing moves it.
+  offset), so a new voicing re-measures them.
 - **Small-signal compensation** (`PLAN.md`): the output is divided by d·s0, s0 the curve's slope
   at rest (Warm sech²(b0), Iron and Edge 1 by construction). A small signal passes at unity at
   every Drive, so the small-signal level never depends on Drive. Loud signals come out quieter
@@ -108,8 +109,8 @@ x ─► ↑M ─► u = x·d ─► shape (ADAA, M·fs) ─► C5 (droop) ─�
   −18 dBFS RMS programme up to Drive 12, not at Drive 24 on loud material. A level-matched
   compensation (a per-mode table over Drive at the −18 dBFS RMS reference) is the alternative,
   rejected for now: it makes quiet passages louder as Drive rises, and the plan names
-  small-signal compensation. M3's listening pass decides (*Proposed changes*, 9).
-- **Smoothing:** d is smoothed per host sample (one-pole, 20 ms) and interpolated linearly across
+  small-signal compensation. The listening pass decides (`BasaltMeasure listen` renders both).
+- **Smoothing:** d is smoothed per host sample (two 10 ms poles, *Implementation (M3)*) and interpolated linearly across
   the M oversampled samples; the compensation uses the same d at each sample, so u/d = x and a
   Drive sweep never moves the small-signal level (**Basalt's design**). ADAA accepts any input,
   so a moving d needs nothing more.
@@ -123,8 +124,8 @@ x ─► ↑M ─► u = x·d ─► shape (ADAA, M·fs) ─► C5 (droop) ─�
 - **Formula** (**Basalt's design**, the plan's default slope):
   D_eff = clamp(Drive + 0.5·(Threshold + 18 dB), 0, 24) dB with Link on, D_eff = Drive with it
   off. Stateless: the anchor is Threshold's default (−18 dBFS), so presets and automation
-  reproduce exactly and nothing depends on when Link was switched on. The UI shows D_eff as the
-  Drive control's live value (M4). Rejected: a link relative to the values at the moment Link
+  reproduce exactly and nothing depends on when Link was switched on. The UI shows the
+  Drive that was set, not D_eff (M4). Rejected: a link relative to the values at the moment Link
   is engaged (state outside the parameters, and automation could not reproduce it).
 - **Level:** `PLAN.md` says the link holds the output level. It does not, in general: less
   compression raises the level by up to (1 − 1/R)·ΔT for material above Threshold, while Drive's
@@ -210,8 +211,8 @@ y[n]   = (S(φ[n]) − a·S(φ[n−1]))/β
 ```
 
 fs' is the oversampled rate. Values: **fref = 120 Hz** (the flux amplitude equals the input
-amplitude at 120 Hz, Mačák's ≈ 120 Hz onset), **fL = 10 Hz**, **λ = 0.5** (**Basalt's design**,
-voiced in M3 within λ 0.4 … 0.7).
+amplitude at 120 Hz, Mačák's ≈ 120 Hz onset), **fL = 10 Hz**, **λ = 0.5** (**Basalt's design**;
+the listening pass may move it within λ 0.4 … 0.7).
 
 - **Exact at small signals:** with tanh φ ≈ φ, y = (φ[n] − aφ[n−1])/β = p[n]. Iron's linear
   response is L, as the others'.
@@ -336,10 +337,9 @@ give the same figures to 0.3 dB (*Measured in M0*).
 
 **Normal: linear-phase half-bands. They exist**: `myzel::dsp::LinearPhaseHalfBand<K>` in
 `common/dsp/Oversampler2x.h` (Kaiser half-band, polyphase, constant delay; Mulberry's Clean
-machine cascades three by hand). Nothing must be added. `FoldedHalfBand<K, N>` in
-`common/dsp/OpAmpClip.h` is the same filter with its taps folded (half the multiplies, N channels
-in one loop) and is what Character should use; M3 moves it into `Oversampler2x.h` (a pure move;
-Viridian's goldens must stay byte-identical, *Proposed changes*, 11).
+machine cascades three by hand). Nothing must be added. `FoldedHalfBand<K, N>` beside
+it is the same filter with its taps folded (half the multiplies, N channels
+in one loop) and is what Character uses; M3 moved it here from `OpAmpClip.h`.
 
 | Stage | Filter | Pass band | Stop band | Delay (host samples, measured on the ported structure) |
 |---|---|---|---|---|
@@ -415,7 +415,7 @@ Live's figures were measured on a port of the classes' processing (the method of
 Moved to `MEASURED.md` (*Measured in M0*): the figures as measured. Read it for a past number, or
 before changing what it measured.
 
-## The ANMR procedure (for M3)
+## The ANMR procedure
 
 `PLAN.md` gates 5–12 kHz perceptually: A-weighted noise-to-mask ratio ≤ −20 dB, twice Kahles et
 al.'s −10 dB audibility margin. Kahles §3 (**source**) defines the residual; the masking threshold
@@ -462,9 +462,9 @@ misses by 2.7 dB at Drive 24; at 90 dB SPL Warm and Edge above ≈ 10 kHz at Dri
 audible in silence. Basalt gates at 60 dB SPL, the calibration the criterion was validated at,
 and reports 75 and 90. This calibration was chosen after the results were known, so it is a
 **provisional decision** (`PLAN.md`, Settled): the alternative is 8× oversampling with
-second-order ADAA, which passes even at 90 dB SPL (below) at 1.0–1.6 % of a core. M3 reads
-Lehtonen et al.'s mask model; if it differs, M3 replaces steps 5–6 with it, re-measures, and
-revisits the choice.
+second-order ADAA, which passes even at 90 dB SPL (below) at 1.0–1.6 % of a core. Lehtonen
+et al.'s mask model has not been read (*Not verified*); if it differs, it replaces steps 5–6 and the choice
+is looked at again.
 What would pass at 90 dB SPL: 8× with second-order ADAA (worst −33.6 dB, measured without C5),
 at 1.0 % of a core, 1.6 % with a dry chain (*CPU*).
 
@@ -511,7 +511,37 @@ Character in Normal is about 0.7 % against `PLAN.md`'s 1.5 %; a Placement switch
 | **CPU** | `[.perf]`, 48 kHz stereo, Character on | ≤ 1.5 % (`PLAN.md`) | 0.69 % Normal, 0.64 % Live (sketches) |
 | **Goldens** | one render per mode at Drive 6 and 24, Pre and Post | re-recorded only for an intended change | — |
 
+## Implementation (M3)
+
+What the code does beyond or beside the specification above.
+
+- **The chain** (`../chain/BasaltChain`): two *wet paths* from the delayed input to Gain, one running. A
+  change of placement or of on and off starts the other from rest, lets it fill for 20 ms unheard (its filters,
+  Warm's bias, Iron's flux) and crossfades the audio over 30 ms. Off is the plain delay. A change of mode
+  stays inside `Character` (*Switching*).
+- **Warm's envelope** is a 10 ms mean square whose fall is then held to 200 ms. The specified single pole with
+  two speeds reads above the RMS on any waveform, by how much depending on its shape.
+- **Warm's bias has a soft corner:** √(e² + c²) − c with c = 0.008. A straight √ moved the bias, and with it the
+  slope at rest, at −60 dBFS already, and the transparency row failed.
+- **Drive smoothing is two poles** of 10 ms: one pole has a corner at the jump, which the click gate hears.
+  The shape is one sample late, so its output is divided by the drive of a sample ago.
+- **ADAA's close samples** (`Adaa2`): where neighbours nearly coincide, exact expansions about their midpoint
+  instead of the ε substitutes, so nothing switches between two formulas of different error.
+- **Edge's tilt** follows the smoothed drive by three square roots, (d·10^(6/20))^(1/8), rather than a power a sample.
+- **A change of mode** that comes while the last one still fades starts on the sample that fade ends, not at the
+  next block, so the output does not depend on the host's block size.
+- **Rest:** 4096 silent samples below −140 dB, and every channel's bias within 10⁻⁵ of rest, so when the computing
+  stops leaves nothing to hear: with the bias still raised, a quiet tone after a pause came back at one level or
+  another depending on the pause (review). Warm takes some 3 s of silence to stop computing.
+- **Small signals pass at unity at rest, not after a loud part:** while Warm's envelope falls (200 ms) its raised bias
+  lowers the slope, so a soft tail comes out quieter: at most 1 dB at Drive 6, up to about 6 dB for half a second
+  at Drive 24 (review). It is what a bias that follows the level does; kept, in the manual, and one for the listening
+  pass (*Proposed changes*, 9).
+- **Link** (`linkedDriveDb`) is worked out where the parameters are read; the chain sees the Drive that acts.
+
 ## Proposed changes to PLAN.md
+
+All applied (1–8 and 10–13 in M0, 11's move in M3). 9 waits for the listening pass.
 
 1. *Character*, Antialiasing, and Settled 21: **second-order ADAA** (Bilbao et al. 2017) for Warm
    and Edge, not first order; Iron antialiased by its own flux difference. First order fails the
@@ -563,8 +593,8 @@ Character in Normal is about 0.7 % against `PLAN.md`'s 1.5 %; a Placement switch
   criterion and the 60 dB SPL level are from the abstracts and Kahles §3.
 - The psychoacoustic formulas (Bark after Zwicker and Terhardt, the spreading function after
   Schroeder, Atal and Hall, the threshold in quiet after Terhardt, the tonal offset after
-  Johnston, A-weighting after IEC 61672-1) as written from memory of their common forms; M3
-  checks A-weighting against the standard's table before gating.
+  Johnston) as written from memory of their common forms. A-weighting is checked against IEC 61672-1's
+  table in `BasaltMeasure selftest`.
 - How the planning simulation scaled Drive (its +24 dB and this file's are not known to match).
 - The CPU figures beyond this machine and the sketch; Warm's and Edge's sound, which no number
   here decides.

@@ -72,7 +72,7 @@ Basalt follows the tools lane as Halite set it out (`../halite/PLAN.md`, *The th
 | Licence | **AGPLv3**, as the siblings |
 | Framework | **JUCE 9**, C++20, CMake + CPM, Catch2, from the repository root (`plugins/basalt`, `myzel_add_plugin()`) |
 | Platforms | **Linux first.** Windows and macOS from CI, unsigned |
-| Formats | VST3, CLAP, LV2, Standalone. AU later with macOS |
+| Formats | VST3, CLAP and Standalone; also LV2 on Linux and AU on macOS |
 | Use | **All-round** (Settled 4): tracks (vocals, drums, bass) and buses or master, the model choice covering the range, presets for both |
 | DSP approach | **Published behaviour** (Settled 6). Each model's static curve, knee, detector, topology, ballistics and program dependence are written in its `NOTES.md` from manuals, datasheets and literature (*Models*, *References*), gated in tests, then voiced by ear within those bounds. No captures, no SPICE fits, no neural models |
 | Models | **Clean, VCA, FET, Opto, Vari-mu, Upward** in v1. **Diode bridge, PWM, Pumping** in 1.1 (Settled 5). The choice list is frozen with all nine from M0 (*Parameter IDs*, Settled 9) |
@@ -120,7 +120,7 @@ and what is left out, with the simulations behind it; the shared core is
 | **VCA** | Console bus compressor (SSL G-series: XLogic manual 82S6XL051A, 500-series guide, *THE BUS+* guide rev. 1.1); THAT 2180 VCA, 4301, 4305, DN00A and DN01A for the cell and the maths | **Peak** ("true peak full wave"), stereo dominant (the louder channel wins) · SSL: a feedback loop inside a side chain fed from a feed-forward position (Bus+ guide). Basalt: feed-forward; the loop's main effect, the attack divided by the ratio, is calibrated away by measured knobs (simulated residue ≤ 0.8 dB at 10:1) | 2, 4, 10 stepped; the effective threshold moves with ratio, deliberately (size not published). Basalt: T − 6 dB/R | 0.1, 0.3, 1, 3, 10, 30 ms | 0.1, 0.3, 0.6, 1.2 s and **Auto**: two stages, 100 ms and 12 s (Bus+ guide: the Auto of every SSL bus compressor; Auto 2 50 ms / 6 s). Basalt: a two-capacitor release, fast stage = Release, slow = 120 × Release (≤ 20 s), C₂/C₁ = 10 |
 | *VCA, RMS detector* (`vcaDetector`, Settled 23) | dbx 160A spec sheet; THAT 2252 | **True RMS**, one time constant (the 2252: attack and release locked together) · feed-forward (negative ratios need it, DN01A) | 1:1 … ∞:1 … −1:1, hard or soft knee | Program-dependent: ≈15 ms at 10 dB, 5 ms at 20 dB, 3 ms at 30 dB of change. Basalt's single pole: 15.8, 6.7, 2.8 ms at the mark (no single pole meets all three within 17 %) | **Constant rate**, 125 dB/s (a 34.7 ms power one-pole) |
 | **FET** | 1176LN (UA manual P/N 65-00046, 2009); 1178 (UREI manual, 1980) for the theory of operation and the threshold table; 2-1176 (UA manual P/N 65-00047) | Peak · **feedback**: the 1176LN manual says so (p. 31); Figure 1 (p. 29) and the partial schematic Figure 5 (p. 32) take the side chain from the preamp output after the FET; the 1178 (§4.4) likewise | 4, 8, 12, 20; a higher ratio raises the threshold: +4, +5, +6 dB at 8, 12, 20:1 over 4:1 (1178, ±2 dB). "All buttons": between 12:1 and 20:1, bias points, attack and release changed, a lag on initial transients. Basalt: All is Ratio's ∞ step (Settled 38) | **20–800 µs** | **50–1100 ms**, for 63 % recovery (1178). No depth-dependent release in the 1176LN, 1178 or 2-1176 manuals: none specified, and Auto release dims in FET |
-| **Opto** | LA-2A (UA manual LA2A-M01, rev. 1.3); T4 cell: an electroluminescent panel and a CdS photoresistor; NSL-32SR2 and VTL5C datasheets for the photoresistor; Wright & Välimäki 2022 | The cell · **feed-forward**: the manual's Figures 3 (p. 7) and 5 (p. 9) and its p. 8 show the input feeding the side chain and the T4 in parallel; its p. 11 calls the unit "feed-back style", contradicting them. Basalt follows the figures | Compress "low ratio", Limit "higher"; no figures. The photocell fixes none (its exponent varies by part and light level); Wright & Välimäki fit Compress-mode recordings at 2–4:1 hard-knee or 5–10:1 with a 19–27 dB knee. Basalt: Ratio is the asymptote of the cell's soft curve, marks Compress 4, Limit 10 | "Very fast" (the manual). The 10 ms often quoted is not in it; Wright & Välimäki fit 3.6–14 ms; photoresistor rise ≈5 ms to 63 % (NSL-32SR2). Basalt marks 10 ms, floor 2 ms | ≈0.06 s to 50 %, then 0.5–5 s to full release depending on the previous reduction (the cell's light history; VTL5C response specified after 24 h light adaptation; NSL-32SR2 decay 5 ms to 100 kΩ). Basalt: Release is the time to 50 %; Auto on = the cell's memory |
+| **Opto** | LA-2A (UA manual LA2A-M01, rev. 1.3); T4 cell: an electroluminescent panel and a CdS photoresistor; NSL-32SR2 and VTL5C datasheets for the photoresistor; Wright & Välimäki 2022 | The cell · **feed-forward**: the manual's Figures 3 (p. 7) and 5 (p. 9) and its p. 8 show the input feeding the side chain and the T4 in parallel; its p. 11 calls the unit "feed-back style", contradicting them. Basalt follows the figures | Compress "low ratio", Limit "higher"; no figures. The photocell fixes none (its exponent varies by part and light level); Wright & Välimäki fit Compress-mode recordings at 2–4:1 hard-knee or 5–10:1 with a 19–27 dB knee. Basalt: Ratio is the asymptote of the cell's soft curve, marks Compress 4, Limit 10 | "Very fast" (the manual). The 10 ms often quoted is not in it; Wright & Välimäki fit 3.6–14 ms; photoresistor rise ≈5 ms to 63 % (NSL-32SR2). Basalt marks 10 ms, floor 2 ms (the light's constant shortens to 1.5 × Attack below 10/3 ms, so the floor holds at every Ratio and Knee) | ≈0.06 s to 50 %, then 0.5–5 s to full release depending on the previous reduction (the cell's light history; VTL5C response specified after 24 h light adaptation; NSL-32SR2 decay 5 ms to 100 kΩ). Basalt: Release is the time to 50 %; Auto on = the cell's memory |
 | **Vari-mu** | Fairchild 670 (manual of December 1959, feature page DS-670-659, schematic drawing A-96039 as legible; technical bulletin 660/670); Manley Vari-mu (owner's manual); the 6386 remote-cutoff twin triode ("exponential transfer characteristics", JJ datasheet) | A peak rectifier charging a timing network (with the Manley type's slow attack it reads closer to an average) · **feedback**: on the 670 schematic the control amplifier is fed from the gain stage's output transformer; the Manley manual calls its chain a feedback circuit | Ratio **rises with level**: the 670 1:1 to 1:20 (its factory curve, digitised, climbs from about 2.5:1 to beyond 20:1 within about 20 dB of input; 2:1 compress, 30:1 limit on the feature page and in the bulletin); Manley 1.5:1 soft, 4:1 Limit rising to 20:1 above 12 dB of limiting. Basalt: eq. 4 plus a rise to 20:1 centred 16 dB above Threshold, cap 20 | 670: **0.2–0.4 ms**; Manley: 25–70 ms. Basalt: 1:1 over both, floor 0.1 ms, calibrated for the rising loop gain | 670 positions: 0.3, 0.8, 2, 5 s "from 10 db of limiting" (no end point stated), and two automatic positions: 2 s after single peaks, 10 s after several; 0.3 / 10 / 25 s under sustained level. Manley: 0.2 … 8 s. Basalt Auto: three tiers, 1, 5 and 12.5 × Release (≤ 25 s), charged by time under reduction |
 | **Upward** | None: Basalt's own design. No peer-reviewed source found; open prior art LSP (upward mode, holds its lift below a boost threshold) and ZL (Inflate, back to unity below its Floor), read from their manual pages | RMS (10 ms) · feed-forward | Below Threshold the gain rises by (1 − 1/Ratio) per dB under it, capped by Range, fading to nothing over the 12 dB above Floor | How fast the lift goes away (one-pole) | How fast the lift comes in: a constant 10 dB per Release; Auto slows it up to 5× after loud passages |
 | *Diode bridge* (1.1) | Neve 33609 (33609/N user manual 527-409 issue 1.0, 2015; 33609/J technical handbook 527-149 issue 3, 2002); 2254 only through Pines 2025 | Both side chains after the bridge (feedback; /J pp. 5–6) | Compress 1.5–6:1, "soft and progressive": the full ratio only above about 5 dB over threshold. Limit: < 0.1 dB of change for a 10 dB step (/N; /J 0.1 ±0.1 dB). Basalt: one-sided knee (eq. 4 centred at Threshold + Knee/2), ∞ = 50:1 as the limiter | Limit 2 or 4 ms; Compress 3 or 6 ms, defined to within 1 dB after a 10 dB step (/J), i.e. 0.87–2.61 ms time constants; the slow compress attack adds a 100 Hz high-pass (/N), not kept | Limit 50–800 ms, Compress 100–1500 ms; two auto settings, fast after transients and slow under sustained level (/N: 100 ms / 2 s and 50 ms / 5 s). Basalt Auto: slow tier 20 × Release |
@@ -185,8 +185,9 @@ and Ratio steps are shared; detector and ballistics change, each from its own ro
   sines), and Range clamping the demand (the attack 4–31 × slow).
 - **Never a decoupled peak hold inside the loop:** it latches the loop's onset demand,
   (R − 1)·(level − T), and over-compressed by tens to hundreds of dB in simulation.
-- **A loop gain that rises with level** (Vari-mu's curve) needs its attack compensated at a
-  reference point and calibrated, Φ(Ratio, Knee), and an attack floor of 0.1 ms: below it the
+- **A loop gain that rises with level** (Vari-mu's curve) needs its attack compensated at the curve's
+  local ratio where its reduction is 10 dB and calibrated by Φ = R_ref/(κ·R_∞), κ measured over Ratio, and an
+  attack floor of 0.1 ms: below it the
   one-sample-delay estimate overshot by up to 2.8 dB at 44.1 kHz in simulation. A delay-free
   per-sample solve removes the overshoot at about 30 curve evaluations a sample; it is the fallback.
 - **Look-ahead is kept:** the loop runs on the advanced, windowed key, and the attack side is the
@@ -228,7 +229,7 @@ in Halite.
 | **Target** | 1 … 12 dB, default 3: what Learn aims for |
 | *Advanced:* **Look-ahead** | 0 … 10 ms, default 0 (Normal latency only) |
 | *Advanced:* **Stereo** | Linked (default), Unlinked, Mid, Side, Mid/Side (each with its own gain) |
-| *Advanced:* **Link** | 0 … 100 %, default 100: Linked's amount (100 % = the louder channel wins, as the console bus compressor's "stereo dominant") |
+| *Advanced:* **Stereo Link** | 0 … 100 %, default 100: Linked's amount (100 % = the louder channel wins, as the console bus compressor's "stereo dominant") |
 | *Advanced:* **Key** | Internal (default), External (side chain) |
 | *Advanced:* **Key EQ** | High-pass 20 Hz … 2 kHz (lowest = Off, default Off), low-pass 2 … 20 kHz (highest = Off), both 12 dB/octave Butterworth; one bell 40 Hz … 16 kHz (default 1 kHz), ±18 dB (default 0 dB, so the key is flat), Q 0.3 … 6 (default 1.0) |
 | **Listen** | Output (default), Key (what the detector hears after the key EQ), Delta (what the compressor takes out). Not stored in presets, not undoable |
@@ -325,13 +326,13 @@ sound right and alias little.
 - **Drive** sets how hard the shape is driven: full scale reaches the curves' knee at Drive 6 (a
   −6 dB input offset). Output is level-compensated at small signals, so Drive changes colour, not
   loudness, for quiet material; louder material comes out quieter by the saturation itself (a
-  −18 dBFS RMS programme loses 0.1–3.5 dB in Warm from Drive 0 to 24, simulated). M3's listening
-  decides whether a compensation at the reference level replaces it.
+  −18 dBFS RMS programme loses 0.1–3.5 dB in Warm from Drive 0 to 24, simulated). The listening
+  pass decides whether a compensation at the reference level replaces it (Settled 90).
 - **Link to Threshold:** the category reference reverse-links Drive and Threshold so one movement
   trades compression for saturation (Pro-C 3 help, which gives no direction). Basalt makes the link
   a switch, off by default: raising Threshold raises Drive by 0.5 dB per dB, anchored at Threshold's
   default and stateless, so automation reproduces it: D_eff = clamp(Drive + 0.5·(Threshold + 18 dB),
-  0, 24). The link does not hold the output level; Auto Gain does. M3 may move the slope.
+  0, 24). The link does not hold the output level; Auto Gain does. The listening pass may move the slope.
 - **Antialiasing** (revised 2026-11-16 after a quick simulation in planning, *Measured in planning*;
   revised in M0 with the real filters, *Measured in M0*): **second-order ADAA** (Bilbao et al. 2017)
   for Warm and Edge; Iron is antialiased by its own flux difference. First order failed the gate
@@ -347,7 +348,8 @@ sound right and alias little.
   - **Ill-conditioning:** when successive inputs nearly coincide, the midpoint forms take over
     (Parker §2.3, Holters eq. 4), with a window ε = 10⁻⁴ in double precision. The antiderivatives
     (which need the dilogarithm and trilogarithm) are tabulated as quintic Hermite splines of the
-    curve with exact antiderivatives per cell and F(0) = 0, as `OpAmpClip.h` does.
+    curve with exact antiderivatives per cell and F(0) = 0, as `OpAmpClip.h` does. As built, exact
+    expansions about the midpoint replace the window (Settled 84).
   - **Delay and droop:** second-order ADAA delays by one oversampled sample and low-passes,
     (x[n] + x[n−1] + x[n−2])/3 at small signal (−1.54 dB at 20 kHz at 176.4 kHz). A 5-tap symmetric
     FIR at the oversampled rate (C5) flattens it to ±0.0018 dB to 20 kHz and makes the whole path an
@@ -359,6 +361,8 @@ sound right and alias little.
     tap is that same integer delay and Character on and off agree at small signals. Live runs the
     dry tap through the same minimum-phase chain, its averaging and C5, without the shape.
 - **Off is bit-exact:** no oversampler runs, only the matched integer delay.
+- **Switching:** a change of placement, or of on and off, starts a second path from rest and crossfades to it;
+  a change of mode crossfades inside the oversampler (Settled 84).
 
 ## Learn
 
@@ -372,10 +376,11 @@ As Halite's Learn, reshaped for compression:
   run over the captured envelope with the current Ratio, Knee, Attack, Release, Range and Stereo,
   gives a **mean reduction over the loud half of the capture equal to Target**. The loud half is
   the 1 ms frames above the capture's median short-term level. For Upward, Learn aims for a mean lift
-  over the quiet half above Floor. Feed-forward models solve exactly on the envelope. Feedback models
-  run their loop on it, and M3 measures how closely that matches the audio.
+  over the quiet half above Floor. Every model runs as the plug-in's own engine on a key rebuilt
+  from the frames, 16 samples a millisecond at 16 kHz, and a bisection finds Threshold to 0.05 dB (Settled 85,
+  `src/dsp/learn/NOTES.md`). On the corpus the real chain then lands within 0.15 dB of Target in every model.
 - **Result:** one undo step, with the processor opening the transaction (Settled 72 in Halite). The
-  status line shows what was set ("Threshold −21.4 dB for 3 dB on the loud parts"). With under 2 s of
+  status line shows what was set ("Threshold set to −19.5 dBFS for 3.0 dB on the loud half"). With under 2 s of
   signal above −60 dBFS in the capture, Threshold stays and the display says so.
 - **Display:** the sidebar's level histogram shows the capture with the new threshold and the
   predicted reduction across it, as Halite's *Learned* histogram (*UI*).
@@ -389,8 +394,8 @@ As Halite's Learn, reshaped for compression:
 Static make-up: the gain that brings a reference level back to itself through the model's static
 curve at the current Threshold, Ratio, Knee and Range. The reference is −18 dB on the detector
 scale, where a sine reads its peak: a sine peaking at −18 dBFS (a programme measured on the
-square-wave RMS convention, as the corpus manifest is, would read 3 dB lower). M3 confirms it against
-the corpus. It does not follow the music, so it never pumps. Giannoulis et al. 2013 note that
+square-wave RMS convention, as the corpus manifest is, would read 3 dB lower). The corpus
+confirmed it in M3 (held-out median +0.13 LU, Settled 86). It does not follow the music, so it never pumps. Giannoulis et al. 2013 note that
 existing products use static make-up. They also measure two adaptive alternatives:
 
 - **From the average reduction:** close to listeners' choices on guitar and vocals, short on slap bass
@@ -416,19 +421,21 @@ Loudness-matched bypass is not in v1.
 
 ## UI: the workbench
 
-Halite's workbench, laid out for a compressor. **Main view: Timeline plus transfer curve**
+As built, with every size and rule: `src/ui/DESIGN.md`. Halite's workbench, laid out for a compressor, on **one dB
+ruler**: levels, timeline, curve and meters share 0 to −60 dBFS at one height, so Threshold is one line through the
+first three (Settled 88). **Main view: Timeline plus transfer curve**
 (Settled 8). Built on the kit in `common/ui/workbench/` (M4a, done by Galena M2 on 2026-12-10).
 
 | Area | Contents |
 |---|---|
 | **Header** | as Halite: wordmark, preset field, A/B, undo, redo, latency read-out, Bypass, ⚙ |
-| **Display toolbar** | the legend (Input, Output, Reduction), zoom (2–10 s), freeze, the Key EQ toggle, the sidebar toggle |
+| **Display toolbar** | the legend (Input, Output, Reduction), zoom (2–10 s), freeze, the Curve and Key EQ tabs, the sidebar toggle |
 | **Timeline** (left, most of the width) | The input waveform in the two Navy tones, the output over it, the gain reduction as a curve hanging from the top in the accent, the threshold as a draggable line. Upward's lift rises from the bottom |
 | **Transfer curve** (right, square, where Halite has its spectrum) | Input level → output level for the current model, as it is right now (vari-mu's rising ratio, the opto's knee). A live dot at the current level with a short trail. Drag the threshold point; drag above it for Ratio; drag the knee's ends for Knee. Upward shows its Floor; a feedback model's capped ratio shows as its top |
 | **Key EQ panel** (toggled) | The key's spectrum with the high-pass, low-pass and bell as draggable handles, over the transfer curve's area. Listen › Key while dragging (as Halite's band handles) |
-| **Meters** | In, Out, Reduction (peak and hold), at the right edge as Halite's strip |
-| **Sidebar** (collapsible, shown by default) | Level histogram (live, last 30 s) with the threshold across it; Learn and Target; after a Learn, the captured histogram and the predicted reduction |
-| **Control bar** | Model (a segmented well, six models; Peak/RMS beside it for VCA), Threshold (large disc), Ratio, Knee, Attack, Release with Auto, Range (Floor beside it for Upward), Gain with Auto, Mix, Character (Off/Warm/Iron/Edge, Drive, Pre/Post, link), Learn, Listen, More |
+| **Meters** | In, Reduction, Out (peak and hold), at the right edge, on the display's scale |
+| **Levels** (left, collapsible, shown by default) | Level histogram (live, last 30 s) with the threshold across it; after a Learn, the captured histogram and the predicted reduction |
+| **Control bar** | Model (a segmented well, six models; Peak/RMS beside it for VCA), Threshold (large disc), Ratio, Knee, Attack, Release with Auto, Range (Floor beside it for Upward), Gain with Auto, Mix with its lock (Settled 89), Character (Off/Warm/Iron/Edge, Drive, Pre/Post, link), Learn with Target, Listen, More |
 | **Advanced row** | Look-ahead, Stereo, Link, Key, Output |
 | **Status line** | Help for the control under the pointer; on the right the mode summary: Model (`VCA RMS` when it applies) · Stereo · `look-ahead 5 ms` · Character |
 
@@ -438,19 +445,18 @@ Halite's workbench, laid out for a compressor. **Main view: Timeline plus transf
   self-test checks the palette's contrast; Basalt lists only pairings of its own.
 - **Free resizing, reflow, window sizes, themes, settings:** Halite's rules (`../halite/src/ui/DESIGN.md`,
   *Layout* … *Settings*), now the kit's.
-- **Mocks first:** M4 starts with a mock canvas (two directions at most, the Timeline + curve
-  layout fixed). The user approves before any code.
+- **No mock was approved:** the user delegated the choice (2026-11-17); the layout is Settled 88, to confirm.
 
 ## Presets
 
-About 30, in categories: Vocals, Drums, Bass, Instruments, Bus, Master, Creative (Upward, heavy FET,
-Character-forward). Each preset names a use, never a product or unit. Learn's Target is stored,
+32 (`src/plugin/FactoryPresets.cpp`), in categories: Utility, Vocals, Drums, Bass, Instruments, Bus, Master,
+Creative (Upward, heavy FET, Character-forward), set by measurement on the corpus, not by ear (Settled 87). Each preset names a use, never a product or unit. Learn's Target is stored,
 latency is not.
 
 ## Shared infrastructure
 
 - **`common/plugin/`:** presets, A/B, undo, session, the mix lock as-is. Mix is Basalt's lockable
-  parameter.
+  parameter. `SessionSnapshot` came from Galena in M4 (Settled 87).
 - **The workbench kit moves to `common/ui/workbench/` (M4a):** `Widgets`, `Bindings`,
   `WorkbenchLook`, `Dialog`, `DrawCache`, `Raster`, `UserSettings`, the theme's Navy tokens and the
   lane palette, and the parts both tools use as they are: `Header`, `DisplayToolbar`,
@@ -463,9 +469,8 @@ latency is not.
   must show no pixel difference after it, and Halite's goldens and self-test stay green. Every
   plugin's `DESIGN.md` is read first (CLAUDE.md), and `common/DESIGN.md` gains a *Workbench* section.
 - **`common/dsp/`:** `Oversampler2x` (Character: `LinearPhaseHalfBand` for Normal, the minimum-phase
-  `OversamplerCascade` for Live; nothing new is needed. M3 moves `FoldedHalfBand`, the folded form
-  Character uses, from `OpAmpClip.h` into `Oversampler2x.h` as a pure move, Viridian's goldens
-  byte-identical), `Filters` (key EQ: TPT SVFs), `Blocks` (smoothers). The
+  `OversamplerCascade` for Live; nothing new was needed. `FoldedHalfBand`, the folded form
+  Character uses, moved from `OpAmpClip.h` into `Oversampler2x.h` in M3, a pure move), `Filters` (key EQ: TPT SVFs), `Blocks` (smoothers). The
   dynamics core (detector, gain computer, ballistics) starts in Basalt (`src/dsp/dynamics/`). It moves
   to `common/dsp/` when Viridian's channel strip or Fluorite needs it (Viridian PLAN, *Open for a
   channel strip*).
@@ -488,6 +493,13 @@ A `[.perf]` test reports every case. The figures are gated at 48 kHz; the cost s
 settings; the whole key path engaged (Look-ahead 10 ms, every key EQ stage, the side chain on) may
 add **0.1 %** (Settled 72).
 
+**M5, on an i7-7700K** (2026-12-25, load under 0.6): 64 rows pass, 21 are over. The budget was set on a faster
+machine: M2's build, which read 0.284 % for Clean there, reads 0.394 % here. On the same core the finished
+plugin reads 0.407 %, 3.3 % more, for the display's feed and Character's place in the chain. Scaled by that one ratio every row
+would be within its budget (Clean about 0.294 %); that is an estimate, and **a run on the budget's machine has to
+confirm it**. Defaults, in % of a core: Clean 0.41, VCA 0.28, FET 0.31, Opto 0.42, Vari-mu 0.58, Upward 0.32;
+Character adds 1.33–1.57; the whole key path up to 0.08.
+
 ## Measurement and quality gates
 
 `tools/measure` (`BasaltMeasure`) renders and measures. CI runs the fast gates, and `[.corpus]` and
@@ -497,13 +509,13 @@ add **0.1 %** (Settled 72).
 |---|---|
 | **Identity** | Character off, a gain of exactly 1 (Ratio 1, or nothing over Threshold), Mix 100: output bit-identical to the latency-aligned input, every model, both latencies, block sizes 1 … 4096 and variable |
 | **Static curve** | Steady-state reduction against input level on 1 kHz sines and the constant-magnitude carrier, Attack 10 ms, Release 1 s, Auto off, over a grid of Threshold, Ratio, Knee and Range: within **±0.25 dB** of the model's specified curve (its NOTES), for every model, the feedback models up to their cap and also at 100 Hz (50 Hz reported). **FET** is gated at 1 kHz and on the carrier only (worst 0.0003 dB); its 100 Hz is reported (−0.04 to −0.41 dB, past ±0.25 dB from 8:1 up), as is 50 Hz (−0.15 to −0.60 dB): its 1 ms pre-hold keeps the in-cycle modulation (Settled 80). Levels are on the detector's own reading: the carrier reads 3.01 dB higher on an RMS detector than on a peak one, a sine alike on both (`src/dsp/dynamics/NOTES.md`, *Conventions*). Pink noise only where a model's NOTES say so, against an analytic figure or `BasaltMeasure`'s transcription (it is no analytic test for peak or blended detectors). Upward also: output monotonic in input, lift exactly 0 at and below Floor |
-| **Ballistics** | Step responses on the constant-magnitude carrier, the reduction in dB from the engine's gain trace: attack = time to 63.2 % of the settled reduction after a step from silence to 10 dB, release = time to recover to 36.8 % after the step back to silence. The output sample from input j after the step sits at (j + 1)/fs and crossings are interpolated linearly; Knee 0, Look-ahead 0 (`src/dsp/dynamics/NOTES.md`). A model whose reference publishes its own definition uses it (Opto: time to 50 %; VCA RMS: dB per Release, attack from Threshold). Within **±10 %** of the knob (±0.25 sample under 2.5 samples) across the Attack/Release range; Release below a model's minimum is measured against it (Clean: 1.01·Attack/κ + δ, the RMS half's drag, `src/dsp/models/clean/NOTES.md`; Settled 53). Each program-dependent behaviour gets its own test, from its reference: **Opto**: full release (to 10 %) after 10 s at 10 dB reduction at least 2× longer than after 0.5 s ("depending upon the amount of previous reduction"; M0 expects 0.55 s against 2.31 s at Release 60 ms), Knee 6, Release 30 ms … 1 s, from Ratio 2.5 (2.37–9.75 ×); Ratio 2 reported (1.86–1.88 ×, Settled 79). **Vari-mu Auto**: release after one 50 ms peak = Release; after several peaks longer, growing with their number; after 2 s and 30 s of sustained level 5 × and 12.5 × Release (≤ 25 s). Several short peaks reach only 1.6–3.9 × Release where the 670 gives 5 × (Settled 40). **Vari-mu**: the ratio rising with level, local ratio ≤ 5 at 8 dB, ≥ 12 at 16 dB, ≥ 17 at 20 dB of reduction (Ratio 4, Knee 6). **VCA Auto**: the two-capacitor release as specified, against the reduction applied when the signal stops. **VCA RMS**: attack 15.8, 6.7, 2.8 ms for 10, 20, 30 dB steps from Threshold at the marked Attack (no single pole meets the 160A's 15/5/3 ms within 17 %), and a release rate constant in dB/s across depths. **Clean Auto**: a sine burst releases in 1.00 × Release, a constant-magnitude burst in 1.41 ×, pink noise in √(2/C²) ×. **VCA, FET**: the threshold moving with ratio, the knee found by extrapolating the reduction to 0 on a 0.01 dB sweep: VCA at T − 3, −1.5, −0.6, −0.3, 0 dB for 2, 4, 10, 20, ∞; FET at T + 0, 4, 5, 6 dB for 4, 8, 12, 20:1. Targets M0 simulated on a variant of the specified equations (the Opto's history and depth, the Vari-mu's Auto) are gated against `BasaltMeasure`'s double-precision transcription of the NOTES' equations, M0's figures reported beside them as expected values |
+| **Ballistics** | Step responses on the constant-magnitude carrier, the reduction in dB from the engine's gain trace: attack = time to 63.2 % of the settled reduction after a step from silence to 10 dB, release = time to recover to 36.8 % after the step back to silence. The output sample from input j after the step sits at (j + 1)/fs and crossings are interpolated linearly; Knee 0, Look-ahead 0 (`src/dsp/dynamics/NOTES.md`). A model whose reference publishes its own definition uses it (Opto: time to 50 %; VCA RMS: dB per Release, attack from Threshold). Within **±10 %** of the knob (±0.25 sample under 2.5 samples) across the Attack/Release range; Release below a model's minimum is measured against it (Clean: 1.01·Attack/κ + δ, the RMS half's drag, `src/dsp/models/clean/NOTES.md`; Settled 53). Each program-dependent behaviour gets its own test, from its reference: **Opto**: full release (to 10 %) after 10 s at 10 dB reduction at least 2× longer than after 0.5 s ("depending upon the amount of previous reduction"; M0 expects 0.55 s against 2.31 s at Release 60 ms), Knee 6, Release 30 ms … 1 s, from Ratio 2.5 (2.37–9.75 ×); Ratio 2 reported (1.86–1.88 ×, Settled 79). **Vari-mu Auto**: release after one 50 ms peak = Release; after several peaks longer, growing with their number; after 2 s and 30 s of sustained level 5 × and 12.5 × Release (≤ 25 s). Several short peaks reach only 1.9–4.0 × Release at 2 s on the specified loop (M0's variant: 1.6–3.9 ×) where the 670 gives 5 × (Settled 40). **Vari-mu**: the ratio rising with level, local ratio ≤ 5 at 8 dB, ≥ 12 at 16 dB, ≥ 17 at 20 dB of reduction (Ratio 4, Knee 6). **VCA Auto**: the two-capacitor release as specified, against the reduction applied when the signal stops. **VCA RMS**: attack 15.8, 6.7, 2.8 ms for 10, 20, 30 dB steps from Threshold at the marked Attack (no single pole meets the 160A's 15/5/3 ms within 17 %), and a release rate constant in dB/s across depths. **Clean Auto**: a sine burst releases in 1.00 × Release, a constant-magnitude burst in 1.41 ×, pink noise in √(2/C²) ×. **VCA, FET**: the threshold moving with ratio, the knee found by extrapolating the reduction to 0 on a 0.01 dB sweep: VCA at T − 3, −1.5, −0.6, −0.3, 0 dB for 2, 4, 10, 20, ∞; FET at T + 0, 4, 5, 6 dB for 4, 8, 12, 20:1. Targets M0 simulated on a variant of the specified equations (the Opto's history and depth, the Vari-mu's Auto) are gated against `BasaltMeasure`'s double-precision transcription of the NOTES' equations, M0's figures reported beside them as expected values |
 | **Clicks** | Parameter jumps (every knob, min ↔ max), model and VCA detector switches (also at Attack 300 ms: the incoming path starts at the applied reduction, so nothing swells), Character on/off, latency change, bypass: no step artefact above −60 dB (Halite's method), at Attack 0.02 and 10 ms, Normal and Live. Each knob runs on a key it can reach (Settled 69): two channels 26 dB apart, a level inside the knee, tones inside the key EQ's bands, the time knobs moved inside releases. Key EQ rows are gated at Attack 10 ms and reported at 0.02 ms, where the gain follows its key. A control a build cannot exercise yet is reported as such, never passed |
-| **Distortion, Character off** | THD+N of a 1 kHz sine at 6 dB reduction, reported for every model and attack. Gated ≤ −80 dBc for Clean at Attack ≥ 10 ms and Release ≥ 50 ms, VCA Peak at Attack ≥ 10 ms and Release ≥ 2 × Attack, VCA RMS at Attack ≥ 100 ms (below that within ±1 dB of the single-pole ripple formula: −67 dBc at the 160A point is the reference's own behaviour). With Release below Attack a smooth detector follows the waveform (Clean: −65 dBc at 10/5 ms). Fast models' in-cycle modulation is their sound and is reported, not gated |
+| **Distortion, Character off** | THD+N of a 1 kHz sine at 6 dB reduction, reported for every model and attack (FET also at 997 Hz where the rate is a multiple of 1 kHz: at 48 kHz, 48 samples a period sit inside its 49-sample hold and 1 kHz cannot move the gain). Gated ≤ −80 dBc for Clean at Attack ≥ 10 ms and Release ≥ 50 ms, VCA Peak at Attack ≥ 10 ms and Release ≥ 2 × Attack, VCA RMS at Attack ≥ 100 ms (below that within ±1 dB of the single-pole ripple formula: −67 dBc at the 160A point is the reference's own behaviour). With Release below Attack a smooth detector follows the waveform (Clean: −65 dBc at 10/5 ms). Fast models' in-cycle modulation is their sound and is reported, not gated |
 | **Aliasing, Character on** | Full-scale sines into each mode at every Drive and host rate, the fundamentals swept 200 Hz … 5 kHz in 100 Hz steps and 5 … 12 kHz in 250 Hz steps (the named fundamentals miss the worst spots): the largest alias at or below 20 kHz **≤ −80 dBc for fundamentals up to 5 kHz**. Above 5 kHz up to 12 kHz the figure is reported, and gated perceptually: A-weighted noise-to-mask ratio (Kahles et al. 2019; the mask model in `src/dsp/character/NOTES.md`, a full-scale sine calibrated to 60 dB SPL, the level of Lehtonen et al.'s tests; 75 and 90 dB SPL reported) ≤ −20 dB, twice their −10 dB audibility margin. Live's minimum-phase path is gated the same way |
 | **Mix with Character** | Character on, Drive 0, a −40 dBFS sine sweep, Mix 50 %: magnitude response within ±0.1 dB of Mix 100 % to 20 kHz (the dry path matches; at −6 dBFS the curves themselves move it, up to 1.4 dB in Iron) |
 | **Stereo** | Linked: identical gain on both channels to the bit; Link 0 % = Unlinked; Mid/Side: an M/S round trip is exact at idle |
-| **Learn** | On the full corpus (`[.corpus]`), per item and model: the replayed mean reduction on the loud half lies within **±1 dB** of Target in 90 % of 8 s captures. Tune and held-out halves are split by recording, and the committed excerpts' source recordings (`tests/corpus/excerpts.tsv`) stay out of any held-out half. CI runs Learn on the 5 s committed excerpts as 5 s captures against the same ±1 dB, not counted towards the 90 % (Settled 50) |
+| **Learn** | On the full corpus (`BasaltMeasure corpuslearn --tier tune`; `[.corpus]` runs Clean's), per item and model: the replayed mean reduction on the loud half lies within **±1 dB** of Target in 90 % of 8 s captures. Tune and held-out halves are split by recording, and the committed excerpts' source recordings (`tests/corpus/excerpts.tsv`) stay out of any held-out half. CI runs Learn on the 5 s committed excerpts as 5 s captures against the same ±1 dB, not counted towards the 90 % (Settled 50) |
 | **Auto Gain** | ±1.5 LU median on the corpus at defaults (BS.1770-5 integrated loudness; *Auto Gain*) |
 | **Real-time** | No allocation, lock or I/O on the audio thread (`AllocationTests`, as Halite); pluginval strictness 10 on VST3 and LV2; clap-validator on the CLAP |
 | **Goldens** | Per-model renders, Character modes, Upward; re-recorded only for an intended sound change |
@@ -638,7 +650,7 @@ starts it (Settled 11).
   −11.7 dB, the key EQ rows at 10 ms −30 to −60 dB, Release in the releases −42 to −49 dB), Vari-mu 18
   (Threshold −49 dB, the key EQ rows −41 to −54 dB, Release −51 to −54 dB at Attack 10 ms), Upward 3
   (Bell Gain −57.2 dB, Look-ahead at 0.02 ms −59.2 dB), Opto 2 (Bell Gain −59.98 dB); since issue #1
-  (2026-12-11) 14 at 48 kHz: VCA RMS 10, Vari-mu 2, Opto 2, Upward none (*Build handoff*); **stereo**
+  (2026-12-11) 14 at 48 kHz: VCA RMS 10, Vari-mu 2, Opto 2, Upward none (*Held click rows*); **stereo**
   every row of every model passes; **distortion** VCA Peak and RMS pass where gated (≤ −80 dBc;
   RMS's ripple within 0.03 dB of its formula), the feedback models and the Opto and Upward
   reported; **perf** 0.17–0.38 % of a core at the defaults (Vari-mu the costliest, budget 0.5 %),
@@ -646,116 +658,68 @@ starts it (Settled 11).
   committed excerpts (`tests/golden`, 1.7 MB). `ctest`: 239 of 243 (the four click gates above).
   Not done: clap-validator and clang-format (not installed here), pluginval, Learn and Character
   (M3), the gate failures above (the next step of M2).
+- **M3 done 2026-12-25:** Character (`src/dsp/character/`, Settled 84), Learn (`src/dsp/learn/`,
+  `src/plugin/LearnControl`, Settled 85), Auto Gain's reference (Settled 86), the listening kit (Settled 90).
+  **Character** through the processor at all six rates: worst alias to 5 kHz −89.3 dBc (Edge, Drive 24;
+  gate −80), 5 to 12 kHz ANMR −46.2 dB at 60 dB SPL (gate −20), transparency within 0.0046 dB, every Mix and
+  harmonics row (`src/dsp/character/MEASURED.md`). **Learn** on the corpus, tune and held-out half: every
+  passage within 0.15 dB of Target in every model (gate ±1 dB in 90 %). **Auto Gain** held out: +0.13 LU median
+  (gate ±1.5). Goldens: 12 Character renders added, no other re-recorded.
+- **M4 done 2026-12-25, no mock approved:** the editor (`src/ui/`, its `DESIGN.md`, Settled 88), the display's
+  feed (`src/dsp/feed/`), 32 presets (Settled 87), `BasaltUiSnapshot` with its self-test, the screenshots.
+  Frame cost at 200 %: 3.5 % of a core with the curve, 4.6 % with the key EQ (budget 5 %).
+- **M5, all but the release (2026-12-25):** the manual (and in the plugin), release notes, README, the row in
+  `installer/plugins.tsv`, the website card, issue templates and `DEVELOPMENT.md`. Two independent
+  reviews of the code and the docs; the defects they found are fixed, most with a test. **Gates** on the full grids at 44.1, 48 and 96 kHz: 26 299 rows pass, 35 miss, all of them *Held click rows*
+  below (15, 14 and 6). Upward's Drive row measures at the compressors' level (Settled 91).
+  **Validators:** pluginval at strictness 10 on the VST3 and three times on the LV2; clap-validator 32 pass, none
+  fail, 1 warning (random state bytes, as Galena's), 11 skipped. **Suites:** all ten plugins built, `ctest`
+  2414 of 2414 pass (4 skip); the editor self-tests of Basalt, Halite, Galena, Calcite and Agate pass.
+  **CPU:** 21 of 85 rows over the budget on this slower machine (*Performance budget*), the limits as they were.
+  **Five more independent reviews** (DSP, Learn and state, editor, tests, docs) after that; what they found is fixed with
+  a test each or argued (Settled 91–97).
+  **Left to the user:** the name (*Open* 1), the listening pass (`BasaltMeasure listen`), a run in a DAW, the first CI
+  run on Windows and macOS (nothing pushed), the "(to confirm)" entries (Settled 84–97 and earlier), the held click rows below, and the release itself
+  (`docs/RELEASING.md`): the suite's version and `CHANGELOG.md` (`tools/release.py prepare`), the social
+  preview, and the root `README.md`, which was kept off limits for this build. `tools/release.py check` names
+  these until they are done. Text for the README's *The plugins*:
 
-## Build handoff (2026-11-17, 21:30)
+  > - **[Basalt Compressor](plugins/basalt)**: a compressor for anything from a vocal to the master bus,
+  >   with six models that each react like that kind of hardware and a separate section for analogue
+  >   colour. Learn listens to your track and sets the threshold for the amount you ask for.
+  >   [Manual](plugins/basalt/docs/MANUAL.md)
 
-The build stopped on the user's request after M2's integration step, to be continued later. Nothing
-is committed. This section is the starting point for whoever picks it up; delete it when M5 is done.
+### Held click rows (issue #1)
 
-### Where it stands
+14 knob rows of the clicks gate miss −60 dB at 48 kHz (dB at 44.1 / 48 / 96 kHz; Normal and Live alike unless
+said). They were traced to model behaviour and each needs a decision; the gate was not loosened.
 
-- **M0 and M1 are done** (status lines above). **M2 stopped after integration.** All five models are
-  built, wired into the chain and measured through the processor. `ctest` passes 239 of 243, and
-  every model's identity, stereo and switch rows pass.
-- **M2 still has red gates** (details in the M2 status line and each model's NOTES, *Through the
-  processor (M2)*):
-  1. **Knob-click rows:** 39 after M2 (VCA RMS 16, Vari-mu 18, Upward 3, Opto 2), traced to model
-     behaviour, not wiring; since 2026-11-18 the four "Gates: clicks" cases carry Catch2's
-     `[!mayfail]` (`tests/GateTests.cpp`). Issue #1 (2026-12-11) fixed 25 at their cause: rate
-     limits and the Vari-mu state's crossings of its memories and Range turned within a sample
-     (now rounded: core NOTES, *Clicks*, Landings; Settled 81), and the look-ahead glide read a
-     Nyquist key between samples (now on whole samples, Settled 82). Upward passes at 44.1, 48
-     and 96 kHz and its tag is gone; goldens re-recorded for the change: `upward-speech`,
-     `upward-piano`, `varimu-mix` and the model's `varimu-mix-bus`. **14 rows remain at 48 kHz**
-     (dB at 44.1 / 48 / 96 kHz; Normal and Live alike unless said), each needing a decision:
-     - **VCA RMS, 10 rows:** Key Bell Gain at Attack 10 ms −32.8 / −33.6 / −41.9, Bell Freq −31.7 /
-       −30.3 / −37.3, Bell Q −53.7 / −55.0 / pass, HPF −58.1 / −59.8 / pass, Key Internal ↔
-       External at 0.02 ms −54.5 / −54.4 / −58.5. The specified detector: its attack is the
-       detector alone, so a target rising through the limiter's hold turns the reduction within a
-       sample, and on a 16 kHz key the single pole's increments alternate at fs/3 (VCA NOTES,
-       *Through the processor (M2)*). Options: an attack slew on RMS, a two-pole mean square
-       (each changes the 2252's specified sound and its gated attack times), or the gate reporting
-       VCA RMS's key-EQ rows at Attack 10 ms as it reports every model's at 0.02 ms.
-     - **Opto and Vari-mu, Key Bell Gain at Attack 10 ms:** Opto −58.0 / −59.98 / pass, Vari-mu
-       −57.2 / −57.2 / pass. No click in Opto's: the crest is the 330 Hz carrier's own 3rd
-       difference on the window's first samples, where the first move (+18 dB at 0.29 s) is
-       7 ms old and the model has not yet compressed, against a render compressed 15–24 dB
-       elsewhere. Vari-mu's is the carrier plus its attack: the carrier times the gain reads
-       −60.3 dB at its crest, 0.7 ms into the window, and the attack moving the gain from 0.4 to
-       10 dB in 9 ms adds about 3 dB; against the local level it reads about −68 dB (core NOTES,
-       *Through the processor, M2*). Option: the gate's, the crest against the local level (or the carrier's
-       own 3rd difference taken out) rather than the whole render's RMS; moving the first move
-       after the settle, or starting every knob at its second value, only moves the loud start
-       (tried, reverted: Opto −59.8 at 44.1 kHz; Threshold rows −51 to −58 dB).
-     - **Vari-mu, Key Bell Freq at Attack 10 ms, Live, 44.1 kHz:** −59.99 dB (passes elsewhere):
-       the 5 ms pre-hold's running maximum steps on the gliding 16 kHz key. Option: smoothing the
-       held level's rises, which moves Vari-mu's calibrated attack (Φ, κ).
-     Since 2026-12-12 their cases hold these 14 rows by name (`checkGate`'s held rows in
-     `tests/GateTests.cpp`, the shared `checkRows` of `common/testing/GateChecks.h`, #1) instead of `[!mayfail]`: the held rows warn, any other failing row fails, and a held row that
-     passes warns until it leaves the list.
-  2. **FET static at 100 Hz:** resolved 2026-12-04 (#2). FET's static curve is gated at 1 kHz and
-     on the carrier (every row passes, worst 0.0003 dB); 100 Hz is reported (−0.04 to −0.41 dB, the
-     42 rows from 8:1 up past ±0.25 dB), as is 50 Hz (−0.15 to −0.60 dB; Settled 80, FET NOTES'
-     change 7 applied).
-  3. **Opto history ratio at Ratio 2:** resolved 2026-12-04 (#3). The ratio is gated from Ratio 2.5
-     (2.37–9.75, every row passes); Ratio 2 is reported (1.86–1.88, equal to the transcription;
-     Settled 79, Opto NOTES' change 10 applied).
-- **Model agents' PLAN changes not yet applied:** FET 8, Opto 9, and the Vari-mu Auto
-  wording "1.9–4.0 × at Release 2 s" (each NOTES, *Proposed changes to PLAN.md*).
-- **Not run after M2:** full gate runs at 44.1 and 96 kHz (only 48 kHz so far; the clicks gate
-  for VCA, Opto, Vari-mu and Upward ran at all three for issue #1), pluginval, clap-validator
-  (not installed), clang-format (not installed).
+- **VCA RMS, 10 rows:** Key Bell Gain at Attack 10 ms −32.8 / −33.6 / −41.9, Bell Freq −31.7 /
+  −30.3 / −37.3, Bell Q −53.7 / −55.0 / pass, HPF −58.1 / −59.8 / pass, Key Internal ↔
+  External at 0.02 ms −54.5 / −54.4 / −58.5. The specified detector: its attack is the
+  detector alone, so a target rising through the limiter's hold turns the reduction within a
+  sample, and on a 16 kHz key the single pole's increments alternate at fs/3 (VCA NOTES,
+  *Through the processor (M2)*). Options: an attack slew on RMS, a two-pole mean square
+  (each changes the 2252's specified sound and its gated attack times), or the gate reporting
+  VCA RMS's key-EQ rows at Attack 10 ms as it reports every model's at 0.02 ms.
+- **Opto and Vari-mu, Key Bell Gain at Attack 10 ms:** Opto −58.0 / −59.98 / pass, Vari-mu
+  −57.2 / −57.2 / pass. No click in Opto's: the crest is the 330 Hz carrier's own 3rd
+  difference on the window's first samples, where the first move (+18 dB at 0.29 s) is
+  7 ms old and the model has not yet compressed, against a render compressed 15–24 dB
+  elsewhere. Vari-mu's is the carrier plus its attack: the carrier times the gain reads
+  −60.3 dB at its crest, 0.7 ms into the window, and the attack moving the gain from 0.4 to
+  10 dB in 9 ms adds about 3 dB; against the local level it reads about −68 dB (core NOTES,
+  *Through the processor, M2*). Option: the gate's, the crest against the local level (or the carrier's
+  own 3rd difference taken out) rather than the whole render's RMS; moving the first move
+  after the settle, or starting every knob at its second value, only moves the loud start
+  (tried, reverted: Opto −59.8 at 44.1 kHz; Threshold rows −51 to −58 dB).
+- **Vari-mu, Key Bell Freq at Attack 10 ms, Live, 44.1 kHz:** −59.99 dB (passes elsewhere):
+  the 5 ms pre-hold's running maximum steps on the gliding 16 kHz key. Option: smoothing the
+  held level's rises, which moves Vari-mu's calibrated attack (Φ, κ).
 
-### What is left
-
-| Step | Content | Rough time |
-|---|---|---|
-| M2 rest | Gates (fix the red items above), three independent reviews (feed-forward models; feedback models and switching; measurement, goldens, real-time), fix + docs (apply the proposed changes as Settled entries, the M2 status line), verify | 3–4 h |
-| M3 | Character (Warm, Iron, Edge, second-order ADAA, the oversampler by host rate, dry path), Learn (capture, solve, undo, the envelope replay each model's NOTES asks for), Auto Gain's reference, defaults, listening kit | 4–5 h |
-| M4a | Done 2026-12-10 by Galena M2: the kit is in `common/ui/workbench/` | 0 h |
-| M4 | Mocks (the user delegated the choice: pick one and flag it), Basalt's editor, about 30 presets, `src/ui/DESIGN.md`, snapshot self-test, screenshots; re-run LV2 pluginval in a loop (the M0 race came from JUCE's generic editor) | 5–7 h |
-| M5 | Manual, release notes, README, tarball, `installer/plugins.tsv` (another session owns `installer/`: add one row only), clap-validator, final full gate | 2–3 h |
-
-### How it was run, and how to continue
-
-- **One workflow per milestone:** build → independent reviews → fix + docs → verify, with each
-  milestone's result read before the next starts. The workflow scripts and the agents' reports
-  stay in the local Claude session that ran them, outside the repository.
-- **Resuming M2:** from its script, drop the Models and Integrate phases and start at Gates, with
-  the integrator's report (or a summary of this section) in the gate prompt.
-- **Rules every agent prompt carried** (keep them):
-  - Never commit, push or change git state.
-  - Other sessions' uncommitted root files are off limits: ci.yml, .gitignore, README.md,
-    cmake/MyzelPlugin.cmake, three MANUAL.md files, installer/, plugins/ochre/, tools/installer.sh,
-    tools/stage.sh.
-  - RAM: `free -h` first, keep ≥ 6 GB free, `-j 6` at most, `BasaltMeasure --jobs 2`.
-  - One build per directory; scratch builds named `build-basalt-*` and deleted afterwards.
-  - Decisions are delegated: take the recommended option and record it as a Settled entry,
-    "(Mx, to confirm)".
-  - Never loosen a gate to pass it.
-  - No product names outside PLAN and the NOTES.
-  - Halite's sources are untouched until M4a.
-- **Per-model loop:** `tests/models/<m>/` builds `BasaltTests_<m>` against that model and the core
-  only, so model agents can work in parallel in their own build directories.
-- **An agent cut off part way** is retried and picks up its own half-written files.
-- **Local data:**
-  - The reference manuals and datasheets are at `~/.cache/myzel/basalt-refs`. They are untrusted
-    data and never go in the repo.
-  - The full corpus is at `~/.cache/myzel/basalt-corpus` (`tools/corpus/fetch.sh`).
-  - `build-dev` is configured with `MYZEL_PLUGINS=basalt;cerulean;halite;mulberry;umber;viridian`.
-
-### Decisions the orchestrator took (for the final report to the user)
-
-- **Basalt before Fluorite:** Basalt does M4a.
-- **Name:** keep Basalt, with Gabbro (`Gbbr`) ready (*Open* 1).
-- **Second-order ADAA** (Settled 46): it revises the first order the user confirmed in Settled 21,
-  because first order measured −71.7 dBc on Edge.
-- **The 5–12 kHz alias gate calibrated at 60 dB SPL** (Settled 47), the level its criterion was
-  validated at. It was chosen after the results were known; 75 and 90 dB SPL are reported.
-- **LV2 pluginval race** (2 in 77 runs) accepted until M4's own editor.
-- **Closed Open items:** the nine-entry model list, Basalt before Fluorite, FET's all-buttons
-  (Settled 38).
-- **Every agent decision** is a Settled entry marked "(Mx, to confirm)": 24–78 so far.
+Since 2026-12-12 their cases hold these 14 rows by name (`checkGate`'s held rows in `tests/GateTests.cpp`,
+the shared `checkRows` of `common/testing/GateChecks.h`, #1) instead of `[!mayfail]`: the held rows warn,
+any other failing row fails, and a held row that passes warns until it leaves the list.
 
 ## Plugin metadata
 

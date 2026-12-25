@@ -3,6 +3,7 @@
 // locally. The measurements are tests/support's, shared with tools/measure: `BasaltMeasure all
 // --model <m>` prints the full grids and every number.
 
+#include "support/Corpus.h"
 #include "support/Gates.h"
 
 #include "common/testing/GateChecks.h"
@@ -107,6 +108,30 @@ TEST_CASE ("Gates: distortion, Opto (reported)", "[gates][distortion][opto]") { 
 TEST_CASE ("Gates: distortion, Vari-mu (reported)", "[gates][distortion][varimu]") { checkGate (distortion, Model::variMu); }
 TEST_CASE ("Gates: distortion, Upward (reported)", "[gates][distortion][upward]") { checkGate (distortion, Model::upward); }
 
+// Character through the processor: src/dsp/character/NOTES.md, Gates.
+TEST_CASE ("Gates: Character's aliasing, every mode", "[gates][aliasing][character]") { checkGate (aliasing, Model::clean); }
+TEST_CASE ("Gates: Character's aliasing at 96 and 192 kHz", "[gates][aliasing][character]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    for (const auto rate : { 96000.0, 192000.0 })
+    {
+        INFO (rate << " Hz");
+        auto o = ci();
+        o.rate = rate;
+        checkRows (aliasing (o));
+    }
+}
+TEST_CASE ("Gates: Character's transparency, Mix and each mode's laws", "[gates][character]") { checkGate (character, Model::clean); }
+
+// Learn on the committed excerpts as 5 s captures (Settled 50), every model.
+TEST_CASE ("Gates: Learn's Threshold gives the Target on every excerpt, every model", "[gates][learn]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    auto o = ci();
+    o.model.reset();
+    checkRows (learn (o));
+}
+
 TEST_CASE ("BasaltMeasure: every measurement reads its known answer", "[measure]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
@@ -129,7 +154,16 @@ TEST_CASE ("Gates: perf, every model and stereo mode at 48 kHz (report)", "[.per
 TEST_CASE ("Gates: corpus, every committed excerpt through Clean (report)", "[.corpus]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
-    const auto rows = corpus (ci());
+    auto rows = corpus (ci());
+    // Learn and Auto Gain over the full tier's tune half, where it has been fetched (tools/corpus/README.md).
+    if (! fullPassages (fullCorpusDir(), defaultCorpusDir()).empty())
+    {
+        auto o = ci();
+        o.fullTier = "tune";
+        o.model = Model::clean;
+        for (auto& r : learnCorpus (o))
+            rows.push_back (std::move (r));
+    }
     for (const auto& r : rows)
         std::printf ("%s\n", describe (r).c_str());
     checkRows (rows);

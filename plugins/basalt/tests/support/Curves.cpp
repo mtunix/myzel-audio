@@ -654,7 +654,7 @@ namespace
         bool ok = false;
     };
 
-    DistortionRun distortionRun (const Options& o, Model model, VcaDetector detector, double attackMs, double releaseMs)
+    DistortionRun distortionRun (const Options& o, Model model, VcaDetector detector, double attackMs, double releaseMs, double hz = distortionHz)
     {
         const auto& spec = specOf (model);
         DistortionRun run;
@@ -676,29 +676,29 @@ namespace
         // as −100 dBc of THD+N on its own. A lift comes in at 10 dB per Release.
         const auto settleSeconds = std::max ({ 25.0 * attackMs / 1000.0, 0.5, spec.lifts ? 3.0 * releaseMs / 1000.0 + 0.2 : 0.0 });
         const auto settle = samplesFor (settleSeconds, o.rate);
-        const auto length = 50 * (int) std::round (tenPeriods);
+        const auto length = myzel::dsp::isExactly (hz, distortionHz) ? 50 * (int) std::round (tenPeriods) : (int) std::round (o.rate);   // whole periods of any whole hertz
         const auto n = settle + length + samplesFor (0.02, o.rate);
 
         Input in;
-        in.main = { sine (distortionHz, n, o.rate, amplitude), sine (distortionHz, n, o.rate, amplitude) };
+        in.main = { sine (hz, n, o.rate, amplitude), sine (hz, n, o.rate, amplitude) };
         auto device = makeDevice (o.device);
         const auto out = render (*device, s, in, { o.rate, { 512 }, {}, {} });
-        run.d = distortionOf (out.main[0], settle + out.latency, length, o.rate, distortionHz, amplitude);
+        run.d = distortionOf (out.main[0], settle + out.latency, length, o.rate, hz, amplitude);
         run.s = out.applied;
         run.ok = true;
         return run;
     }
 
-    Row distortionRow (const Options& o, Model model, VcaDetector detector, double attackMs, double releaseMs)
+    Row distortionRow (const Options& o, Model model, VcaDetector detector, double attackMs, double releaseMs, double hz = distortionHz)
     {
         const auto& spec = specOf (model);
-        const auto group = format ("%s, R %g, hard knee, 1 kHz at %g dB of static %s", modelLabel (model, detector).c_str(), distortionRatio,
+        const auto group = format ("%s, R %g, hard knee, %g Hz at %g dB of static %s", modelLabel (model, detector).c_str(), distortionRatio, hz,
                                    std::abs (spec.distortionDepthDb), spec.lifts ? "lift" : "reduction");
         const auto item = format ("Attack %g ms, Release %g ms", attackMs, releaseMs);
         if (! spec.steadyReduction)
             return unspecified ("distortion", group, item, "BasaltMeasure has no transcription of this model's curve");
 
-        const auto run = distortionRun (o, model, detector, attackMs, releaseMs);
+        const auto run = distortionRun (o, model, detector, attackMs, releaseMs, hz);
         if (! run.ok)
             return unspecified ("distortion", group, item, "the rate holds no whole number of 1 kHz periods in 10 ms");
         const auto& d = run.d;
@@ -772,6 +772,12 @@ std::vector<Row> distortion (const Options& o)
         for (const auto attack : attacks)
             for (const auto release : releases)
                 jobs.push_back ([&o, model, detector, attack, release] { return std::vector<Row> { distortionRow (o, model, detector, attack, release) }; });
+
+    // At 48 kHz and its multiples 1 kHz repeats inside FET's hold, so its gain cannot move; 997 Hz can.
+    if (model == Model::fet && std::abs (std::remainder (o.rate, 1000.0)) < 1.0e-9)
+        for (const auto attack : attacks)
+            for (const auto release : releases)
+                jobs.push_back ([&o, model, attack, release] { return std::vector<Row> { distortionRow (o, model, VcaDetector::peak, attack, release, 997.0) }; });
 
     // VCA RMS: a one-pole RMS ripples at 2f; its third harmonic is the formula's within ±1 dB at
     // Attack 15.79 and 50 ms, Release at the detector's floor (vca/NOTES.md, Gates, Distortion).

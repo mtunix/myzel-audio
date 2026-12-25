@@ -32,12 +32,21 @@ public:
     /** Writes n samples, then reads the same n samples `delay` earlier into out. */
     void process (const float* in, float* out, int n, int delay) noexcept
     {
-        const auto start = written;
-        for (int i = 0; i < n; ++i)
-            buffer[(size_t) ((start + i) & mask)] = in[i];
-        for (int i = 0; i < n; ++i)
-            out[i] = buffer[(size_t) ((start + i - delay) & mask)];
+        const auto start = (int) (written & mask);
+        const auto first = std::min (n, mask + 1 - start);
+        std::copy_n (in, first, buffer.data() + start);
+        std::copy_n (in + first, n - first, buffer.data());
         written += n;
+        read (out, n, delay);
+    }
+
+    /** The last n samples written, `delay` earlier: another tap after process(). */
+    void read (float* out, int n, int delay) const noexcept
+    {
+        const auto start = (int) ((written - n - delay) & mask);
+        const auto first = std::min (n, mask + 1 - start);
+        std::copy_n (buffer.data() + start, first, out);
+        std::copy_n (buffer.data(), n - first, out + first);
     }
 
 private:

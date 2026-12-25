@@ -5,6 +5,9 @@
 #include "dsp/chain/DelayLine.h"
 #include "dsp/chain/DynamicsLane.h"
 #include "dsp/chain/Meters.h"
+#include "dsp/character/Character.h"
+#include "dsp/feed/DisplayFeed.h"
+#include "dsp/learn/KeyCapture.h"
 #include "dsp/dynamics/KeyPath.h"
 
 #include <array>
@@ -31,6 +34,9 @@ struct ChainSettings
     float gainDb = 0.0f;
     bool autoGain = false;
     double mix = 1.0;               // 0 … 1
+    CharacterMode character = CharacterMode::off;
+    double driveDb = 6.0;           // as it acts, Link to Threshold applied (linkedDriveDb)
+    bool characterPost = true;
     double lookaheadMs = 0.0;
     StereoMode stereo = StereoMode::linked;
     double link = 1.0;              // 0 … 1
@@ -46,17 +52,19 @@ struct ChainSettings
     The Basalt signal path (PLAN.md, Signal flow; dynamics/NOTES.md, The side chain, in order):
     the key, internal or the side chain, through the key EQ into a delay line the look-ahead
     reads; the stereo matrix and the dynamics in a lane; the reductions as gains on the audio
-    delayed by the constant latency; Gain and Auto Gain on the wet path; Mix against the
-    latency-aligned dry path; Listen; Output; Bypass.
+    delayed by the look-ahead's budget, with Character before or after them or, while it is off,
+    the plain delay it has in Normal; Gain and Auto Gain on the wet path; Mix against the aligned
+    dry path; Listen; Output; Bypass.
 
     With a gain of exactly 1 everywhere (nothing over Threshold, Ratio 1 or Range 0; Gain 0 or
     Auto Gain's make-up 0; Mix 100 %; Output 0 dB; Bypass settled) the output is the input delayed
     by the latency, bit for bit: the samples pass as copies, never through arithmetic.
 
     Switches crossfade over 30 ms with both paths running: a model in its lane (the reductions in
-    dB), a key source or stereo mode between two lanes (the audio). The incoming model or lane
-    first follows the key unheard until its level states have settled, then starts at the
-    reduction applied (Settled 33, 56). A change of latency fades out, switches and fades in, 10 ms
+    dB), a key source or stereo mode between two lanes (the audio), Character's placement or its
+    switch between two wet paths (the audio). The incoming model or lane first follows the key
+    unheard until its level states have settled, then starts at the reduction applied (Settled 33,
+    56); an incoming wet path fills its filters unheard. A change of latency fades out, switches and fades in, 10 ms
     each way. Every decision falls on a chunk's first sample and a chunk ends where the next is
     due, so the output does not depend on the host's block size.
 */
@@ -69,8 +77,9 @@ public:
     void prepare (double sampleRate, int maximumBlockSize, int numChannels, LatencyMode);
 
     /**
-        As prepare(), with Character's integer delay in Normal given instead of
-        characterDelaySamples(): the tests stand in for M3's Character with it.
+        As prepare(), with the delay that stands in for Character in Normal given instead of
+        characterDelaySamples(): the tests show with it that it moves nothing else. Character itself
+        must stay off then.
     */
     void prepare (double sampleRate, int maximumBlockSize, int numChannels, LatencyMode, int characterDelay);
 
@@ -90,7 +99,7 @@ public:
     /** The audio's delay that gives the detector its look-ahead: 10 ms in Normal, 0 in Live. */
     static int lookaheadDelaySamples (LatencyMode, double sampleRate) noexcept;
 
-    /** Character's integer delay (character/NOTES.md, The dry path): 0 until M3 builds it. */
+    /** Character's integer delay in Normal, on or off (character/NOTES.md, Latency); 0 in Live, which reports none. */
     static int characterDelaySamples (LatencyMode, double sampleRate) noexcept;
 
     /** Output's linear gain: exactly 1 at 0 dB, never 10^(0/20) computed (PLAN.md, Signal flow). */
@@ -100,11 +109,23 @@ public:
     ChainMeters& meters() noexcept { return chainMeters; }
     const ChainStatus& status() const noexcept { return chainStatus; }
 
+    /** Learn's capture of what the detectors heard now hear. */
+    KeyCapture& capture() noexcept { return keyCapture; }
+    const KeyCapture& capture() const noexcept { return keyCapture; }
+
+    /** What the editor's displays read. */
+    const DisplayFeed& feed() const noexcept { return displayFeed; }
+    DisplayFeed& feed() noexcept { return displayFeed; }
+
+    /** The settings as every model reads them; the lane adds its stereo layout. */
+    static dynamics::ModelParams paramsFor (const ChainSettings&) noexcept;
+
     /** The lane heard now, or heading in (tests). */
     const DynamicsLane& heardLane() const noexcept { return lanes[(size_t) (changing || laneFade.moving() ? 1 - activeLane : activeLane)]; }
 
     static constexpr double bypassSeconds = 0.02;
-    static constexpr double fadeSeconds = 0.03;         // Listen, and a lane's key or stereo change
+    static constexpr double fadeSeconds = 0.03;         // Listen, a lane's key or stereo change, Character's paths
+    static constexpr double characterWarmUpSeconds = 0.02;  // its filters, Warm's bias and Iron's flux
     static constexpr double latencyFadeSeconds = 0.01;  // each way
     static constexpr double outputMs = 8.0;             // each pole of the Output, Gain and Mix smoothers
 
@@ -131,6 +152,32 @@ private:
         }
     };
 
+    /** Where Character sits on a wet path. */
+    enum class Placement
+    {
+        off,    // the plain delay stands in
+        pre,
+        post
+    };
+
+    /** One wet path from the delayed input to Gain. Two run while Character is switched or moved. */
+    struct WetPath
+    {
+        Placement placement = Placement::off;
+        Character character;
+        std::array<DelayLine, 2> standIn;               // Character's delay, for the paths that end without it
+    };
+
+    static Placement placementFor (const ChainSettings&) noexcept;
+
+    void startPath (WetPath&, Placement, const ChainSettings&) noexcept;
+
+    /** The latency the audio has from now on; every wet path starts afresh with it. */
+    void setLatency (LatencyMode, const ChainSettings&) noexcept;
+
+    /** The gain cell on the buffers, in place: the lane heard, or two lanes' audio crossfading. */
+    void applyCell (float* const* audio, int numChannels, int n, bool lanesFading) noexcept;
+
     void prime (const ChainSettings&, int numChannels, bool keyAvailable) noexcept;
 
     /** Up to `available` samples from `offset`, ending early at the next switch decision; returns how many. */
@@ -140,10 +187,25 @@ private:
     /** The latency of a mode with this chain's Character delay. */
     int latencyFor (LatencyMode) const noexcept;
 
+    /** Character's share of the latency the audio has now. */
+    int characterDelayNow() const noexcept { return latency - cellDelay; }
+
     LaneConfig configFor (const ChainSettings&, int numChannels, bool keyAvailable) const noexcept;
-    dynamics::ModelParams paramsFor (const ChainSettings&) const noexcept;
     double lookaheadTarget (const ChainSettings&) const noexcept;
-    float makeupFor (const ChainSettings&, const dynamics::ModelParams&) noexcept;
+    static double autoGainFor (const ChainSettings&, const dynamics::ModelParams&, const dynamics::DynamicsModel&) noexcept;
+    static float makeupFor (const ChainSettings&, double autoDb) noexcept;
+
+    /** A model fading in over this chunk: its weight per sample, on the reductions or on the lanes' audio. */
+    struct ModelFade
+    {
+        const dynamics::DynamicsModel* incoming = nullptr;
+        const float* weight = nullptr;
+        bool ofAudio = false;
+    };
+
+    /** Gain and Auto Gain, after the wet path; across a model switch each side has its own make-up. */
+    void applyMakeup (float* const* audio, int numChannels, int n, const ChainSettings&, const dynamics::ModelParams&,
+                      const dynamics::DynamicsModel& heard, const ModelFade&) noexcept;
     void tapKey (const DynamicsLane&, double delay, std::array<double, 2>& out) const noexcept;
 
     double sampleRate = 48000.0;
@@ -151,8 +213,10 @@ private:
     bool primed = false;
 
     LatencyMode latencyMode = LatencyMode::normal;      // what the audio has now
-    int latency = 0;                                    // the audio's delay; the key is read at latency − look-ahead
+    int latency = 0;                                    // the audio's whole delay
+    int cellDelay = 0;                                  // the audio's delay at the gain cell; the key is read at it less the look-ahead
     Crossfade latencyGain;                              // 1 except around a change of latency
+    int silentLeft = 0;                                 // after one, until the wet path's delays are full
     dynamics::LinearGlide lookahead;                    // the key tap's look-ahead, in samples
 
     std::array<KeyLine, 2> keyLines;                    // internal, external
@@ -164,10 +228,26 @@ private:
     int warmUpLeft = 0;
     Crossfade laneFade;                                 // towards the other lane
 
+    std::array<WetPath, 2> paths;
+    int activePath = 0;
+    bool pathChanging = false;                          // the other path runs, unheard, until its filters are full
+    int pathWarmUpLeft = 0;
+    Crossfade pathFade;                                 // towards the other path
+    CharacterDry characterDry;                          // Live: the dry path's own trip through Character's filters
+    bool characterDryRuns = false;
+    std::array<DelayLine, 2> deltaDelay;
+    bool deltaRuns = false;                             // filled, or filling before Listen fades to it
+    int deltaFillLeft = 0;
+
+    KeyCapture keyCapture;
+    DisplayFeed displayFeed;
+
     Listen listen = Listen::output, listenBefore = Listen::output;
     Crossfade listenFade;                               // from listenBefore to listen
     Crossfade bypassFade;
     GainSmoother makeupGain, mixAmount, outputGain;
+    GainSmoother makeupIncoming;                        // of the model fading in
+    bool makeupFading = false;
     float autoGainDb = 0.0f;
 
     ChainMeters chainMeters;
@@ -175,8 +255,9 @@ private:
 
     template <typename T>
     using Block = std::array<std::array<T, chunk>, 2>;
-    Block<float> dry {}, wetOther {}, cell {}, keyHeard {};
+    Block<float> dry {}, dryMix {}, laneOther {}, pathOther {}, delta {}, deltaOther {}, keyHeard {};
     std::array<double, chunk> tap {};                   // the look-ahead per sample
+    std::array<float, chunk> laneWeight {}, pathWeight {};
 };
 
 } // namespace basalt::dsp

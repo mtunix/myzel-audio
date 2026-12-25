@@ -36,6 +36,7 @@ public:
     void process (const dynamics::ModelParams&, const dynamics::KeyBlock&, double* const* reductionDb) noexcept override;
     void follow (const dynamics::ModelParams&, const dynamics::KeyBlock&) noexcept override;
     double staticReduction (const dynamics::ModelParams&, double levelDb) const noexcept override;
+    double bendDb (const dynamics::ModelParams& p) const noexcept override { return loopCurve (p.curve).thresholdDb; }
     double reduction (int channel) const noexcept override;
 
     /** The pre-hold plus All's lag: what the key-only states need before they read the key. */

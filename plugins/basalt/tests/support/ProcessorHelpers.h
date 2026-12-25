@@ -18,6 +18,7 @@ using myzel::testing::plainValue;
 using myzel::testing::restore;
 using myzel::testing::run;
 using myzel::testing::save;
+using myzel::testing::ScratchPresets;
 using myzel::testing::setParam;
 using myzel::testing::stateOf;
 using myzel::testing::treeOf;

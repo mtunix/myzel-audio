@@ -101,7 +101,7 @@ private:
 
 /**
     RMS's ballistics: the detector alone attacks (the reduction follows a rising target at once),
-    and the reduction recovers at most `step` dB per sample, 10 dB per Release (the 160A's
+    and the reduction recovers at most `step` dB per sample, 10 dB per Release (the reference's
     constant rate), landing on its target on the core's rounded landing. A target below the knee
     is exactly 0, so the release lands on exactly 0.
 */

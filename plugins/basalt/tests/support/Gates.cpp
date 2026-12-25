@@ -664,6 +664,8 @@ namespace
         bool longHold = false;      // a sine reaches the detector: held with Release 5 s, Auto off (clickCase)
         bool referenceModels = false;
         bool gate = true;
+        double mainDb = 0.0;        // the main sines' level against the usual: how hard they drive Character
+        bool againstSteady = false;     // what the moves add to the waveforms of the two settings, which are past the limit themselves
         std::string notExercised = {};  // why this build cannot exercise it: reported with the reason
     };
 
@@ -702,16 +704,21 @@ namespace
         add ("Gain -24 <-> +24 dB", [] (int k, Settings& s) { s.gainDb = k % 2 == 0 ? -24.0 : 24.0; }, 0.37);
         add ("Auto Gain off <-> on", [] (int k, Settings& s) { s.autoGain = k % 2 == 1; }, 0.29);
         add ("Mix 0 <-> 100 %", [] (int k, Settings& s) { s.mixPercent = k % 2 == 0 ? 0.0 : 100.0; }, 0.41);
-        const auto characterFrom = list.size();
         add ("Character Off, Warm, Iron, Edge", [] (int k, Settings& s) { s.character = static_cast<CharacterMode> (k % numCharacterModes); }, 0.29);
-        add ("Drive 0 <-> 24 dB (Warm)", [] (int k, Settings& s) { s.character = CharacterMode::warm; s.driveDb = k % 2 == 0 ? 0.0 : 24.0; }, 0.37);
+        const auto drive = [] (int k, Settings& s) { s.character = CharacterMode::warm; s.driveDb = k % 2 == 0 ? 0.0 : 24.0; };
+        auto* drives = add ("Drive 0 <-> 24 dB (Warm)", drive, 0.37);
+        if (specOf (model).lifts)
+        {
+            // Lifted 10 dB, the sines leave Drive 24 as near squares, whose edges read about -34 dB with nothing
+            // moving. The compressors take about 10 dB off instead: 20 dB down, Character sees the level it sees there.
+            // At the usual level the edges are allowed for, read from renders that hold either Drive.
+            drives->mainDb = -20.0;
+            add ("Drive 0 <-> 24 dB (Warm), lifted: over either steady waveform", drive, 0.37)->againstSteady = true;
+        }
         add ("Placement Pre <-> Post (Warm)", [] (int k, Settings& s) { s.character = CharacterMode::warm; s.charPost = k % 2 == 1; }, 0.33);
         add ("Drive Link off <-> on (Warm)", [] (int k, Settings& s) { s.character = CharacterMode::warm; s.driveLink = k % 2 == 1; }, 0.35);
-        if (! characterBuilt)
-            for (auto i = characterFrom; i < list.size(); ++i)
-                list[i].notExercised = "Character is M3: this build runs every Character setting as Off";
         add ("Target 1 <-> 12 dB", [] (int k, Settings& s) { s.targetDb = k % 2 == 0 ? 1.0 : 12.0; })->notExercised =
-            "Target only steers Learn (M3), never the audio";
+            "Target only steers Learn, never the audio";
         add ("Look-ahead 0 <-> 10 ms", [] (int k, Settings& s) { s.lookaheadMs = k % 2 == 0 ? 0.0 : 10.0; }, 0.37);
         add ("Stereo through all five", [] (int k, Settings& s) { s.stereo = static_cast<StereoMode> (k % numStereoModes); }, 0.29);
         add ("Link 0 <-> 100 % (channels 26 dB apart)", [] (int k, Settings& s) { s.linkPercent = k % 2 == 0 ? 0.0 : 100.0; }, 0.33);
@@ -840,7 +847,8 @@ namespace
         const auto n = samplesFor (clickSeconds, o.rate);
         constexpr int block = 256;
         Input in;
-        in.main = { sine (330.0, n, o.rate, 0.25), sine (330.0, n, o.rate, 0.2, 1.1) };
+        const auto level = gainOf (scenario.mainDb);
+        in.main = { sine (330.0, n, o.rate, 0.25 * level), sine (330.0, n, o.rate, 0.2 * level, 1.1) };
         in.key = clickKey (scenario, base, n, o.rate);
 
         const auto inReleases = scenario.key == ClickKey::gated;
@@ -860,6 +868,21 @@ namespace
         const auto out = render (*device, base, in, ro);
         const auto settled = samplesFor (clickSettle, o.rate) + out.latency;
         auto crest = -std::numeric_limits<double>::infinity();
+        if (scenario.againstSteady)
+        {
+            const auto held = [&] (int toggle)
+            {
+                auto fixed = ro;
+                fixed.dump = {};
+                fixed.automate = [&scenario, base, toggle] (int, Settings& s) { s = base; scenario.set (toggle, s); };
+                auto other = makeDevice (o.device);
+                return render (*other, base, in, fixed);
+            };
+            const auto a = held (0), b = held (1);
+            for (size_t ch = 0; ch < 2; ++ch)
+                crest = std::max (crest, myzel::testing::gates::clickExcessDb (out.main[ch], a.main[ch], b.main[ch], settled, n));
+            return gated ("clicks", group, scenario.name, crest, -60.0, -std::numeric_limits<double>::infinity(), -60.0, "dB", "clickExcessDb");
+        }
         for (int ch = 0; ch < 2; ++ch)
         {
             if (! inReleases)

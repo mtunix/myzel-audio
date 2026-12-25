@@ -240,10 +240,10 @@ inline double rmsAttackMs (double attackMs, double depthDb)
     return rmsAttackPerTimeConstant (depthDb) * rmsTimeConstantMs (attackMs);
 }
 
-/** The 160A's sheet: 15, 5, 3 ms for 10, 20, 30 dB (reported beside the single pole). */
+/** The reference's sheet: 15, 5, 3 ms for 10, 20, 30 dB (reported beside the single pole). */
 inline double datasheetAttackMs (double depthDb) { return depthDb <= 10.0 ? 15.0 : (depthDb <= 20.0 ? 5.0 : 3.0); }
 
-/** Attack 15.79 ms and Release 80 ms: τ = 34.74 ms, the 160A's 125 dB/s. */
+/** Attack 15.79 ms and Release 80 ms: τ = 34.74 ms, the reference's 125 dB/s. */
 inline constexpr double markAttackMs = 15.79;
 inline constexpr double markReleaseMs = 80.0;
 

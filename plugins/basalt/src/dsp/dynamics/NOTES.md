@@ -515,7 +515,8 @@ like Live) is not needed.
   M = 0 when T ≥ L_ref + W/2. Feedback models use the same formula, since their static curve is
   eq. 4 exactly. A model whose curve changes with level gives its own r_static.
 - `PLAN.md` says "−18 dBFS RMS"; on the detector scale that is a sine peaking at −18 dBFS (plain
-  RMS would put it at −15 dBFS peak). M3 confirms the level against the corpus (PLAN).
+  RMS would put it at −15 dBFS peak). The corpus confirmed the level in M3 (`../learn/NOTES.md`,
+  *Auto Gain's reference*).
 - Auto Gain changes are smoothed like Gain (*Clicks*).
 
 ## Idle and the exact 1.0
@@ -553,8 +554,8 @@ like Live) is not needed.
   Threshold LFO at 0.5 and 2 Hz deviates by up to 0.52 and 2.06 dB at Attack 0.02 ms (0.36 and
   1.44 dB at Attack 10 ms), ±3 dB at 8 Hz by 1.28 dB; aligned by the best shift (16–19 ms) the
   deviation is 0.14–0.44 dB. No click: the reduction's largest spectral line between 30 Hz and
-  1 kHz is 0.047 dB (48–50 Hz), and the gain's third difference stays at or below −123 dB. If M3's
-  listening finds automation sluggish, a shorter fade while automation is continuous is the
+  1 kHz is 0.047 dB (48–50 Hz), and the gain's third difference stays at or below −123 dB. If the
+  listening pass finds automation sluggish, a shorter fade while automation is continuous is the
   option.
 - **Attack, Release and Auto release** glide in ln(ms) over 20 ms (`SmoothGlide`, `timeGlideMs`),
   every coefficient that follows them (Clean: b, κ, τ_A, τ_RMS, δ, the release poles; Auto's
@@ -668,9 +669,8 @@ runs one (two during a 30 ms switch) and never knows which.
   release through `SmoothGlide`, and any other level a model reads (Upward's Floor) glides the
   same way, so it never needs a fade of its own; whatever steers the ballistics computed once for
   a linked pair.
-- **Still to add:** Learn (M3) replays the model over its capture, per millisecond the peak and
-  the mean square per channel (`PLAN.md`, *Learn*), which no key can stand for; M3 adds that
-  entry point to the interface for every model, with its gate.
+- **Learn (M3) needs nothing of the interface:** it rebuilds a 16 kHz key from its capture and runs
+  the model as it is (`../learn/NOTES.md`, *The solve*), so a model must hold at that rate.
 - **The blocks** a model builds from: `GainComputer.h` (eq. 4, slope, inverse, demand, the fade),
   `Glide.h` (the time knobs' and the key EQ's glides, the look-ahead's linear glide),
   `Detectors.h` (RMS, crest factor, the warm-up weight), `RunningMax.h` (look-ahead window,
@@ -756,20 +756,22 @@ Where this file left a choice open, or turned out to need one (**Basalt's design
 M1, checked by `BasaltTests "[chain]"`, `tests/ChainTests.cpp`):
 
 - **Delays.** Normal delays the audio by D = round(10 ms · fs) (441 samples at 44.1 kHz, 480 at
-  48 kHz) plus Character's integer delay (`characterDelaySamples`, 0 until M3), whatever Look-ahead
+  48 kHz) plus Character's integer delay (76, 70 or 3 samples, `../character/NOTES.md`), whatever Look-ahead
   says; Live by 0. That is what the host is told, and the dry path is the same delayed audio, so
   Mix, Bypass and Listen line up. The gain cell multiplies that delayed audio, so the key is read
-  at the whole latency less the look-ahead and Listen › Key at the whole latency (review: the key
+  at the cell's own delay less the look-ahead (10 ms in both placements, plus Character's share with Pre) and Listen › Key at the whole latency (review: the key
   had been read at the look-ahead's share alone, which a Character delay would have misaligned).
-  M3 decides where Character sits around the gain cell (`../character/NOTES.md`, placement) and
-  keeps this rule for what the gain cell sees. Tested with a stand-in Character delay of 76
-  samples (`prepare (…, characterDelay)`): every output is the one without it delayed by 76
-  samples, to the bit, Listen › Key and Delta included; Live unchanged.
+  With Character off, every output is the one without its delay, that much later, to the bit, Listen › Key
+  and Delta included; Live unchanged.
+- **Wet paths** (M3). Character sits before the gain cell (Pre) or after it (Post), and with Pre the gain cell
+  reads the audio Character has delayed, so the key's rule above holds in both. Two paths from the input to
+  Gain take turns: a change of placement, or of on and off, fills the other for 20 ms and crossfades to it
+  over 30 ms (`../character/NOTES.md`, *Implementation (M3)*).
 - **Key lines.** One per source (internal: the input, before Character; external: the side chain),
   each the key EQ into a delay line of the whole latency. A line runs only while a lane hears it;
   one that starts again starts from rest, and the lane that switches to it follows the key the
   latency longer, which fills it (review: the side chain's line, EQ included, ran unheard
-  whenever the bus was on). The detector reads at the latency − LA(t), LA gliding over 50 ms;
+  whenever the bus was on). The detector reads at the gain cell's delay − LA(t), LA gliding over 50 ms;
   Listen › Key at the latency. External with the side chain off hears the input; on but silent,
   silence (as Halite, its Settled 143).
 - **Lanes.** A lane is one key configuration (source, stereo mode, bus width) with a model per
@@ -813,7 +815,10 @@ M1, checked by `BasaltTests "[chain]"`, `tests/ChainTests.cpp`):
   its warm-up, the incoming one carries on within 8.3·10⁻⁶ dB of one that ran throughout, and an
   engine not heard does no work at all until it is asked for.
 - **After the gain cell**, in order: Gain plus Auto Gain's make-up (two 8 ms poles; the make-up is
-  `autoGainDb` of the engine heading in, at the target curve); Mix against the aligned dry path
+  `autoGainDb` of each engine at the target curve. While two are heard each keeps its own and they blend with the
+  reductions' weight, and the incoming engine is seeded at the applied reduction plus the difference of the two
+  make-ups, so the *net* level carries over: with one make-up for both a switch dipped or jumped by that difference
+  (review), up to 10 dB between Clean and Upward); Mix against the aligned dry path
   (two 8 ms poles); Listen (30 ms crossfade: Output, Key, or **Delta = the aligned input − the gain
   cell's output**, before Gain and Mix); Output (two 8 ms poles); Bypass (a 20 ms raised cosine to
   the aligned input); the latency fade (10 ms out, switch, 10 ms in).

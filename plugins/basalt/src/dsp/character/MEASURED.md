@@ -173,3 +173,83 @@ Iron, every configuration: ANMR at 60 dB SPL ≤ −106.4 dB.
 Worst over the fundamentals 5 … 12 kHz, each figure maximised separately; ANMR in dB. Drive 0
 was not part of the final run; an earlier run (Edge at k = 2.5, without C5) read ANMR ≤ −65 dB at
 90 dB SPL there.
+
+## Measured in M3
+
+Through the processor (`BasaltMeasure aliasing`, `character`; 2026-12-25), coherent full-scale sines over
+2¹⁶ samples, Threshold 0 and Ratio 1. The gate: every row of every rate, mode, Drive (0 … 24 in 3 dB steps)
+and both latencies passes.
+
+### Worst alias ≤ 20 kHz, fundamentals 200 Hz … 5 kHz in 100 Hz steps (Normal; dBc)
+
+| Rate, factor | Mode | Drive 0 | Drive 6 | Drive 12 | Drive 24 |
+|---|---|---|---|---|---|
+| 44.1 kHz 4× | Warm | −120.7 @ 2.0k | −115.7 @ 2.0k | −111.7 @ 2.0k | −106.2 @ 4.9k |
+| 44.1 kHz 4× | Iron | −177.1 @ 4.0k | −177.9 @ 4.6k | −178.1 @ 0.2k | −165.5 @ 0.7k |
+| 44.1 kHz 4× | Edge | −170.3 @ 4.9k | −146.0 @ 4.9k | −128.2 @ 4.9k | −89.3 @ 4.5k |
+| 48 kHz 4× | Warm | −111.7 @ 4.8k | −106.7 @ 4.8k | −105.9 @ 4.8k | −111.1 @ 4.8k |
+| 48 kHz 4× | Iron | −176.3 @ 4.9k | −180.0 @ 4.9k | −177.3 @ 0.2k | −166.3 @ 1.1k |
+| 48 kHz 4× | Edge | −179.4 @ 2.6k | −164.1 @ 4.8k | −143.0 @ 3.2k | −93.9 @ 4.7k |
+| 88.2 kHz 2× | Warm | −122.3 @ 4.9k | −117.4 @ 4.9k | −116.5 @ 4.9k | −106.2 @ 4.9k |
+| 88.2 kHz 2× | Iron | −175.5 @ 5.0k | −180.0 @ 4.9k | −176.0 @ 0.3k | −164.6 @ 1.5k |
+| 88.2 kHz 2× | Edge | −179.7 @ 4.8k | −182.0 @ 4.3k | −170.8 @ 4.8k | −89.3 @ 4.5k |
+| 96 kHz 2× | Warm | −124.0 @ 4.8k | −119.0 @ 4.8k | −118.2 @ 4.8k | −111.1 @ 4.8k |
+| 96 kHz 2× | Iron | −176.3 @ 4.9k | −179.7 @ 3.9k | −180.4 @ 4.0k | −166.8 @ 1.2k |
+| 96 kHz 2× | Edge | −178.5 @ 0.4k | −181.9 @ 0.2k | −178.2 @ 5.0k | −93.9 @ 4.7k |
+| 176.4 kHz 1× | Warm | −134.4 @ 4.9k | −129.4 @ 4.9k | −125.8 @ 4.9k | −106.2 @ 4.8k |
+| 176.4 kHz 1× | Iron | −180.4 @ 3.3k | −180.4 @ 3.9k | −180.2 @ 0.2k | −165.9 @ 0.7k |
+| 176.4 kHz 1× | Edge | −179.1 @ 2.0k | −181.5 @ 3.0k | −170.6 @ 4.8k | −89.3 @ 4.5k |
+| 192 kHz 1× | Warm | −136.1 @ 4.8k | −131.1 @ 4.8k | −127.2 @ 4.8k | −111.2 @ 4.8k |
+| 192 kHz 1× | Iron | −181.2 @ 1.5k | −180.9 @ 1.9k | −180.5 @ 3.7k | −168.6 @ 0.9k |
+| 192 kHz 1× | Edge | −179.8 @ 4.1k | −180.8 @ 2.9k | −177.6 @ 5.0k | −94.0 @ 4.7k |
+
+- Edge at Drive 24 reads **−89.3 dBc** at 44.1, 88.2 and 176.4 kHz, −93.9 to −94.0 at the others: M0's −90.5
+  and −94.9 without the presence tilt, which costs the dB it was expected to. Live reads the same to 0.1 dB.
+- Warm at 4× and low Drive (−105.6 at the least, 48 kHz, Drive 9) sits a few hertz beside the fundamental or
+  near 0 Hz: the bias still settling after a full-scale onset, not folding. M0's figures left it out (its bias
+  stood at the steady state).
+- Iron's floor is the float output's.
+
+### 5 … 12 kHz in 250 Hz steps (Normal)
+
+| Rate, factor | Mode | Drive | Worst alias (dBc) | ANMR at 60 dB SPL | at 75 | at 90 |
+|---|---|---|---|---|---|---|
+| 44.1 kHz 4× | Warm | 12 | −118.0 | −81.0 | −66.1 | −51.2 |
+| 44.1 kHz 4× | Warm | 24 | −75.6 | −53.2 | −38.2 | −23.2 |
+| 44.1 kHz 4× | Edge | 12 | −105.7 | −68.7 | −53.7 | −38.7 |
+| 44.1 kHz 4× | Edge | 24 | −71.4 | −46.2 | −31.2 | −16.2 |
+| 48 kHz 4× | Warm | 12 | −99.0 | −75.5 | −68.5 | −53.5 |
+| 48 kHz 4× | Warm | 24 | −77.4 | −53.4 | −38.4 | −23.4 |
+| 48 kHz 4× | Edge | 12 | −111.9 | −76.9 | −61.9 | −46.9 |
+| 48 kHz 4× | Edge | 24 | −78.7 | −54.9 | −39.9 | −24.9 |
+| 88.2 kHz 2× | Warm | 12 | −124.5 | −98.1 | −83.3 | −68.6 |
+| 88.2 kHz 2× | Warm | 24 | −75.6 | −53.2 | −38.2 | −23.3 |
+| 88.2 kHz 2× | Edge | 12 | −105.7 | −68.7 | −53.7 | −38.7 |
+| 88.2 kHz 2× | Edge | 24 | −71.3 | −46.2 | −31.2 | −16.2 |
+| 96 kHz 2× | Warm | 12 | −112.0 | −88.3 | −83.5 | −70.1 |
+| 96 kHz 2× | Warm | 24 | −77.4 | −53.4 | −38.4 | −23.4 |
+| 96 kHz 2× | Edge | 12 | −111.9 | −76.9 | −61.9 | −46.9 |
+| 96 kHz 2× | Edge | 24 | −78.7 | −54.9 | −39.9 | −24.9 |
+| 176.4 kHz 1× | Warm | 12 | −132.2 | −98.4 | −83.6 | −68.9 |
+| 176.4 kHz 1× | Warm | 24 | −75.5 | −53.3 | −38.3 | −23.3 |
+| 176.4 kHz 1× | Edge | 12 | −105.7 | −68.7 | −53.7 | −38.7 |
+| 176.4 kHz 1× | Edge | 24 | −71.3 | −46.2 | −31.2 | −16.2 |
+| 192 kHz 1× | Warm | 12 | −123.2 | −100.5 | −87.6 | −74.2 |
+| 192 kHz 1× | Warm | 24 | −77.4 | −53.4 | −38.4 | −23.4 |
+| 192 kHz 1× | Edge | 12 | −111.9 | −76.9 | −61.9 | −46.9 |
+| 192 kHz 1× | Edge | 24 | −78.7 | −54.9 | −39.9 | −24.9 |
+
+**The aliases are M0's to 0.2 dB, the ANMR at Drive 24 is not:** −46.2 dB where M0 read −32.3 (Edge, 44.1 kHz).
+M0 calibrated the shape's output before the division by d·s0. The plug-in's output includes it, and a full-scale
+sine at Drive 24 leaves 15 dB quieter, so its aliases sit 15 dB nearer the threshold in quiet. The column at
+75 dB SPL is the same case with that level made up again (−31.2 dB), within a decibel or so of M0, and passes
+the gate's −20 dB too. `BasaltMeasure selftest` checks the procedure itself against M0's synthetic cases to 0.15 dB.
+
+### The other laws (`character`, 48 and 44.1 kHz full, the other rates `--quick`)
+
+| Row | Worst | Gate |
+|---|---|---|
+| Transparency at −60 dBFS, 20 Hz … 20 kHz, against Off (Edge: against its tilt) | 0.0046 dB (Warm, Drive 24) | 0.01 dB |
+
+Every other row (Mix without a comb, the latency on and off, Warm's harmonics and DC tail, Iron's law and DC,
+Edge's symmetry and tilt) passes at all six rates.

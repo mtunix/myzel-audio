@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace basalt::dsp
 {
@@ -41,15 +42,35 @@ namespace
                 juce::FloatVectorOperations::multiply (out[c], v, n);
     }
 
-    float listened (Listen l, float output, float dry, float cell, float key) noexcept
+    float listened (Listen l, float output, float delta, float key) noexcept
     {
         switch (l)
         {
             case Listen::output: return output;
             case Listen::key:    return key;
-            case Listen::delta:  return dry - cell;
+            case Listen::delta:  return delta;
         }
         return output;
+    }
+
+    using Pointers = std::array<float*, 2>;
+
+    template <typename Block>
+    Pointers pointersTo (Block& b) noexcept { return { b[0].data(), b[1].data() }; }
+
+    void copy (const Pointers& to, const Pointers& from, int numChannels, int n) noexcept
+    {
+        for (size_t c = 0; c < (size_t) numChannels; ++c)
+            juce::FloatVectorOperations::copy (to[c], from[c], n);
+    }
+
+    /** to += weight · (from − to), leaving samples that are equal as they are. */
+    void blend (const Pointers& to, const Pointers& from, const float* weight, int numChannels, int n) noexcept
+    {
+        for (size_t c = 0; c < (size_t) numChannels; ++c)
+            for (int i = 0; i < n; ++i)
+                if (const auto a = to[c][i], b = from[c][i]; ! isExactly (a, b))
+                    to[c][i] = a + weight[i] * (b - a);
     }
 
     float peakOf (const float* x, int n) noexcept
@@ -71,9 +92,9 @@ int BasaltChain::lookaheadDelaySamples (LatencyMode mode, double rate) noexcept
     return mode == LatencyMode::live || ! (rate > 0.0) ? 0 : (int) std::lround (dynamics::maxLookaheadMs * 0.001 * rate);
 }
 
-int BasaltChain::characterDelaySamples (LatencyMode, double) noexcept
+int BasaltChain::characterDelaySamples (LatencyMode mode, double rate) noexcept
 {
-    return 0;
+    return mode == LatencyMode::live || ! (rate > 0.0) ? 0 : Character::delaySamples (rate);
 }
 
 int BasaltChain::latencySamples (LatencyMode mode, double rate) noexcept
@@ -96,7 +117,7 @@ void BasaltChain::prepare (double rate, int maximumBlockSize, int numChannels, L
     prepare (rate, maximumBlockSize, numChannels, mode, characterDelaySamples (LatencyMode::normal, rate));
 }
 
-void BasaltChain::prepare (double rate, int /*maximumBlockSize*/, int /*numChannels*/, LatencyMode mode, int characterDelaySamplesNormal)
+void BasaltChain::prepare (double rate, int /*maximumBlockSize*/, int numChannels, LatencyMode mode, int characterDelaySamplesNormal)
 {
     sampleRate = rate;
     characterDelay = std::max (0, characterDelaySamplesNormal);
@@ -108,12 +129,20 @@ void BasaltChain::prepare (double rate, int /*maximumBlockSize*/, int /*numChann
     }
     for (auto& line : dryDelay)
         line.prepare (latencyFor (LatencyMode::normal), chunk);
+    for (auto& line : deltaDelay)
+        line.prepare (characterDelay, chunk);
+    for (auto& path : paths)
+        for (auto& line : path.standIn)
+            line.prepare (characterDelay, chunk);
     for (auto& lane : lanes)
         lane.prepare (rate);
 
     lookahead.prepare (dynamics::lookaheadGlideMs, rate);
     laneFade.setLength (samplesFor (fadeSeconds, rate));
+    keyCapture.prepare (rate);
+    displayFeed.prepare (rate, numChannels);
     listenFade.setLength (samplesFor (fadeSeconds, rate));
+    pathFade.setLength (samplesFor (fadeSeconds, rate));
     bypassFade.setLength (samplesFor (bypassSeconds, rate));
     latencyGain.setLength (samplesFor (latencyFadeSeconds, rate));
     for (auto* g : { &makeupGain, &mixAmount, &outputGain })
@@ -136,6 +165,60 @@ void BasaltChain::reset() noexcept
         line.reset();
 }
 
+BasaltChain::Placement BasaltChain::placementFor (const ChainSettings& s) noexcept
+{
+    return s.character == CharacterMode::off ? Placement::off : (s.characterPost ? Placement::post : Placement::pre);
+}
+
+void BasaltChain::startPath (WetPath& path, Placement placement, const ChainSettings& s) noexcept
+{
+    path.placement = placement;
+    for (auto& line : path.standIn)
+        line.reset();
+    if (placement != Placement::off)
+        path.character.start (s.character, s.driveDb);
+}
+
+void BasaltChain::setLatency (LatencyMode mode, const ChainSettings& s) noexcept
+{
+    latencyMode = mode;
+    latency = latencyFor (mode);
+    cellDelay = lookaheadDelaySamples (mode, sampleRate);
+    lookahead.jumpTo (lookaheadTarget (s));
+
+    // Character's filters differ between the two, so its paths start again: from silence, at a silent moment.
+    for (auto& path : paths)
+        path.character.prepare (sampleRate, mode);
+    characterDry.prepare (sampleRate, mode);
+    characterDryRuns = deltaRuns = false;
+    silentLeft = placementFor (s) == Placement::off ? characterDelayNow() : samplesFor (characterWarmUpSeconds, sampleRate);
+    activePath = 0;
+    pathChanging = false;
+    pathFade.jumpTo (false);
+    startPath (paths[0], placementFor (s), s);
+}
+
+void BasaltChain::applyCell (float* const* audio, int numChannels, int n, bool lanesFading) noexcept
+{
+    const auto apply = [n, numChannels] (const DynamicsLane& lane, float* const* x)
+    {
+        const std::array<const float*, 2> g { lane.gains (0), lane.gains (lane.detectorChannels() - 1) };
+        dynamics::applyGains (lane.config().stereo, x, numChannels, g.data(), n);
+    };
+
+    const Pointers out { audio[0], audio[numChannels - 1] };
+    if (lanesFading)
+        copy (pointersTo (laneOther), out, numChannels, n);
+    apply (lanes[(size_t) activeLane], out.data());
+
+    if (lanesFading)
+    {
+        const auto incoming = pointersTo (laneOther);
+        apply (lanes[(size_t) (1 - activeLane)], incoming.data());
+        blend (out, incoming, laneWeight.data(), numChannels, n);
+    }
+}
+
 LaneConfig BasaltChain::configFor (const ChainSettings& s, int numChannels, bool keyAvailable) const noexcept
 {
     LaneConfig c;
@@ -146,7 +229,7 @@ LaneConfig BasaltChain::configFor (const ChainSettings& s, int numChannels, bool
     return c;
 }
 
-dynamics::ModelParams BasaltChain::paramsFor (const ChainSettings& s) const noexcept
+dynamics::ModelParams BasaltChain::paramsFor (const ChainSettings& s) noexcept
 {
     dynamics::ModelParams p;
     p.curve = { s.thresholdDb, s.inverseRatio, s.kneeDb, s.rangeDb };
@@ -167,20 +250,57 @@ double BasaltChain::lookaheadTarget (const ChainSettings& s) const noexcept
     return std::clamp (std::round (s.lookaheadMs * 0.001 * sampleRate), 0.0, (double) lookaheadDelaySamples (latencyMode, sampleRate));
 }
 
-float BasaltChain::makeupFor (const ChainSettings& s, const dynamics::ModelParams& p) noexcept
+double BasaltChain::autoGainFor (const ChainSettings& s, const dynamics::ModelParams& p, const dynamics::DynamicsModel& model) noexcept
 {
-    const auto autoDb = s.autoGain ? dynamics::autoGainDb (heardLane().targetModel(), p) : 0.0;
-    autoGainDb = (float) autoDb;
+    return s.autoGain ? dynamics::autoGainDb (model, p) : 0.0;
+}
+
+float BasaltChain::makeupFor (const ChainSettings& s, double autoDb) noexcept
+{
     const auto db = (double) s.gainDb + autoDb;
     return isExactly (db, 0.0) ? 1.0f : (float) std::pow (10.0, db / 20.0);
 }
 
+void BasaltChain::applyMakeup (float* const* audio, int numChannels, int n, const ChainSettings& s, const dynamics::ModelParams& p,
+                               const dynamics::DynamicsModel& heard, const ModelFade& fade) noexcept
+{
+    const auto fading = fade.incoming != nullptr;
+    if (! fading && std::exchange (makeupFading, false))
+        makeupGain = makeupIncoming;        // the switch has landed
+
+    const auto heardDb = autoGainFor (s, p, heard);
+    makeupGain.setTarget (makeupFor (s, heardDb));
+    autoGainDb = (float) heardDb;
+    if (! fading)
+    {
+        applyGain (makeupGain, audio, numChannels, n);
+        return;
+    }
+
+    const auto incomingDb = autoGainFor (s, p, *fade.incoming);
+    const auto wanted = makeupFor (s, incomingDb);
+    autoGainDb = (float) incomingDb;
+    if (! std::exchange (makeupFading, true))
+        makeupIncoming.jumpTo (wanted);
+    makeupIncoming.setTarget (wanted);
+
+    // The incoming model was seeded with the make-ups' difference on top, so both sides give the level
+    // the fade starts from. The make-up must blend as they do: in dB, or as the lanes' audio.
+    for (int i = 0; i < n; ++i)
+    {
+        const auto a = makeupGain.next(), b = makeupIncoming.next(), w = fade.weight[i];
+        const auto g = isExactly (a, b) ? a : (fade.ofAudio ? 1.0f / ((1.0f - w) / a + w / b) : a * std::pow (b / a, w));
+        if (! isExactly (g, 1.0f))
+            for (int c = 0; c < numChannels; ++c)
+                audio[c][i] *= g;
+    }
+}
+
 void BasaltChain::prime (const ChainSettings& s, int numChannels, bool keyAvailable) noexcept
 {
-    latencyMode = s.latency;
-    latency = latencyFor (latencyMode);
+    setLatency (s.latency, s);
+    silentLeft = 0;
     latencyGain.jumpTo (true);
-    lookahead.jumpTo (lookaheadTarget (s));
 
     activeLane = 0;
     changing = false;
@@ -195,7 +315,10 @@ void BasaltChain::prime (const ChainSettings& s, int numChannels, bool keyAvaila
     bypassFade.jumpTo (s.bypass);
     outputGain.jumpTo (gainFor (s.outputDb));
     mixAmount.jumpTo ((float) std::clamp (s.mix, 0.0, 1.0));
-    makeupGain.jumpTo (makeupFor (s, paramsFor (s)));
+    makeupFading = false;
+    const auto autoDb = autoGainFor (s, paramsFor (s), lanes[0].heardModel());
+    autoGainDb = (float) autoDb;
+    makeupGain.jumpTo (makeupFor (s, autoDb));
     primed = true;
 }
 
@@ -249,25 +372,51 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
     {
         if (latencyGain.atZero())
         {
-            latencyMode = s.latency;
-            latency = latencyFor (latencyMode);
-            lookahead.jumpTo (lookaheadTarget (s));
+            setLatency (s.latency, s);
         }
         else
         {
             latencyGain.moveTo (false);
         }
     }
-    if (s.latency == latencyMode)
+    if (s.latency == latencyMode && silentLeft <= 0)
         latencyGain.moveTo (true);
     lookahead.setTarget (lookaheadTarget (s));
 
-    if (s.listen != listen && ! listenFade.moving())
+    // What the cell takes out waits as long as Character does; Listen fades to it once it is there.
+    const auto deltaWanted = s.listen == Listen::delta && listen != Listen::delta;
+    if (deltaWanted && ! deltaRuns)
+    {
+        for (auto& line : deltaDelay)
+            line.reset();
+        deltaRuns = true;
+        deltaFillLeft = characterDelayNow();
+    }
+    const auto deltaFilling = deltaWanted && deltaFillLeft > 0;
+
+    if (s.listen != listen && ! listenFade.moving() && ! deltaFilling)
     {
         listenBefore = listen;
         listen = s.listen;
         listenFade.jumpTo (false);
         listenFade.moveTo (true);
+    }
+
+    // Character switched on, off or moved: a second wet path, heard once its filters are full. A
+    // change of its mode stays inside it.
+    if (! pathFade.moving())
+    {
+        const auto wanted = placementFor (s);
+        if (wanted == paths[(size_t) activePath].placement)
+        {
+            pathChanging = false;
+        }
+        else if (auto& other = paths[(size_t) (1 - activePath)]; ! pathChanging || wanted != other.placement)
+        {
+            startPath (other, wanted, s);
+            pathWarmUpLeft = samplesFor (characterWarmUpSeconds, sampleRate);
+            pathChanging = true;
+        }
     }
 
     // A new engine fades in inside its lane; a new key or stereo mode in the other lane, which
@@ -316,27 +465,44 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
         }
 
         // The outgoing lane keeps its engine while the other comes in.
-        active.request (sameKey (target, active.config()) ? target.engine : active.targetEngine(), params, lookahead.current());
+        const auto seedOffset = autoGainFor (s, params, active.targetModel()) - autoGainFor (s, params, active.heardModel());
+        active.request (sameKey (target, active.config()) ? target.engine : active.targetEngine(), params, lookahead.current(), seedOffset);
     }
 
     auto& active = lanes[(size_t) activeLane];
     auto& other = lanes[(size_t) (1 - activeLane)];
     const auto lanesFading = laneFade.moving();
     const auto otherRuns = changing || lanesFading;
-    const auto& heard = lanesFading ? other : active;
+    auto& heard = lanesFading ? other : active;
+
+    // Taken before the lanes run: a fade that lands in this chunk is still this chunk's.
+    const auto& modelHeard = active.heardModel();
+    ModelFade modelFade;
+    if (lanesFading)
+        modelFade = { &other.targetModel(), laneWeight.data(), true };
+    else if (active.crossfading())
+        modelFade = { &active.targetModel(), active.incomingWeights(), false };
     const auto keyListened = listen == Listen::key || (listenFade.moving() && listenBefore == Listen::key);
-    const auto deltaListened = listen == Listen::delta || (listenFade.moving() && listenBefore == Listen::delta);
+    const auto deltaListened = listen == Listen::delta || deltaWanted || (listenFade.moving() && listenBefore == Listen::delta);
 
     // Every decision above is taken at a chunk's start, so a chunk ends where the next one is due:
     // where a warm-up or a fade ends. The decisions then fall on the same samples whatever the
     // host's blocks, and so does the output.
     auto n = std::min ({ available, chunk, active.samplesToDecision() });
-    for (const auto* f : { &latencyGain, &listenFade, &laneFade })
+    for (const auto* f : { &latencyGain, &listenFade, &laneFade, &pathFade })
         if (f->moving())
             n = std::min (n, f->remaining());
     if (changing)
         n = std::min (n, warmUpLeft);
+    if (pathChanging)
+        n = std::min (n, pathWarmUpLeft);
+    if (deltaFilling)
+        n = std::min (n, deltaFillLeft);
+    if (silentLeft > 0)
+        n = std::min (n, silentLeft);
     n = std::max (n, 1);
+    deltaFillLeft = std::max (deltaFillLeft - n, 0);
+    silentLeft = std::max (silentLeft - n, 0);
 
     // The key lines the lanes hear run; the others stop and start from rest when heard again.
     for (size_t l = 0; l < keyLines.size(); ++l)
@@ -375,12 +541,31 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
                 block[0][(size_t) i] = 0.5 * (dynamics::saneKey (key[0][offset + i]) + dynamics::saneKey (key[numKeyChannels - 1][offset + i]));
         }
 
+        if (displayFeed.keyWanted() && lineOf (heard.config()) == l)
+        {
+            const std::array<const double*, 2> k { block[0].data(), block[1].data() };
+            displayFeed.writeKey (k.data(), numChannels, n);
+        }
+
         if (! line.eq.isFlat())
         {
             std::array<double*, 2> b { block[0].data(), block[1].data() };
             line.eq.process (b.data(), numChannels, n);
         }
     }
+
+    if (lanesFading)
+        for (int i = 0; i < n; ++i)
+            laneWeight[(size_t) i] = laneFade.next();
+
+    // Listen › Key: the key after the EQ, lined up with the audio; Mid, Side and Mid/Side as M and S.
+    const auto keyHeardBy = [&] (const DynamicsLane& lane)
+    {
+        const auto& line = keyLines[lineOf (lane.config())].delay;
+        const auto l = line.read (0, latency), r = numChannels == 2 ? line.read (1, latency) : l;
+        const auto ms = numChannels == 2 && ! leftRight (lane.config().stereo);
+        return std::array<float, 2> { (float) (ms ? 0.5 * (l + r) : l), (float) (ms ? 0.5 * (l - r) : r) };
+    };
 
     for (int i = 0; i < n; ++i)
     {
@@ -391,12 +576,12 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
                 line.delay.push (frame.data());
             }
 
-        // The audio is delayed by the whole latency, Character's share included, so the key is
-        // read at that delay less the look-ahead. The gliding tap steps a whole sample at a time:
+        // The gain cell's audio is delayed by the look-ahead's budget, Character's share comes before
+        // or after it, so the key is read at that delay less the look-ahead. The gliding tap steps a whole sample at a time:
         // read between two samples, a Nyquist-rate key nulls (dynamics/NOTES.md, Look-ahead).
         const auto la = lookahead.next();
         tap[(size_t) i] = la;
-        const auto delay = (double) latency - std::round (la);
+        const auto delay = (double) cellDelay - std::round (la);
 
         std::array<double, 2> d {};
         tapKey (active, delay, d);
@@ -412,16 +597,22 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
 
         if (keyListened)
         {
-            // Listen › Key: the key after the EQ, lined up with the audio; Mid, Side and Mid/Side as M and S.
-            const auto& line = keyLines[heard.config().key == KeySource::external ? 1 : 0].delay;
-            const auto l = line.read (0, latency);
-            const auto r = numChannels == 2 ? line.read (1, latency) : l;
-            const auto ms = numChannels == 2 && ! leftRight (heard.config().stereo);
-            keyHeard[0][(size_t) i] = (float) (ms ? 0.5 * (l + r) : l);
-            keyHeard[1][(size_t) i] = (float) (ms ? 0.5 * (l - r) : r);
+            auto k = keyHeardBy (active);
+            if (lanesFading)
+            {
+                const auto incoming = keyHeardBy (other);
+                for (size_t c = 0; c < 2; ++c)
+                    k[c] += laneWeight[(size_t) i] * (incoming[c] - k[c]);
+            }
+            for (size_t c = 0; c < 2; ++c)
+                keyHeard[c][(size_t) i] = k[c];
         }
     }
 
+    {
+        const std::array<const double*, 2> k { active.key (0), active.key (1) };
+        keyCapture.process (k.data(), active.detectorChannels(), { active.config().stereo, active.config().key, s.keyEq }, n);
+    }
     active.process (params, tap.data(), n);
 
     if (lanesFading)
@@ -441,6 +632,11 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
             else
                 seed.fill (active.detectorChannels() == 2 ? std::max (r[0], r[1]) : r[0]);
 
+            // The level stays: what the new model's make-up adds, its reduction takes.
+            const auto makeUpDifference = autoGainFor (s, params, other.targetModel()) - autoGainFor (s, params, active.heardModel());
+            for (auto& r1 : seed)
+                r1 += makeUpDifference;
+
             // A linked pair starts linked: at Link 100 % both channels carry the louder one's
             // reduction, so their gains are identical from the first sample (Settled 32).
             if (to.layout().linked)
@@ -456,52 +652,103 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
     for (size_t c = 0; c < (size_t) numChannels; ++c)
         dryDelay[c].process (channels[c] + offset, dry[c].data(), n, latency);
 
-    std::array<float*, 2> out { channels[0] + offset, channels[numChannels - 1] + offset };
-    const auto gainsOf = [] (const DynamicsLane& lane)
+    const Pointers out { channels[0] + offset, channels[numChannels - 1] + offset };
+    const auto pathsFading = pathFade.moving();
+    if (pathsFading)
+        for (int i = 0; i < n; ++i)
+            pathWeight[(size_t) i] = pathFade.next();
+
+    if (deltaListened && ! deltaRuns)
+        for (auto& line : deltaDelay)
+            line.reset();
+    deltaRuns = deltaListened;
+
+    // The wet path: the input at the gain cell, through Character first (Pre), the cell, then
+    // through Character (Post) or the delay that stands in for it. What the cell takes out is taken
+    // around the cell itself, whatever Character does.
+    const auto runPath = [&] (WetPath& path, const Pointers& x, const Pointers& taken)
     {
-        return std::array<const float*, 2> { lane.gains (0), lane.gains (lane.detectorChannels() - 1) };
+        const auto before = path.placement == Placement::pre ? characterDelayNow() : 0;
+        for (size_t c = 0; c < (size_t) numChannels; ++c)
+            dryDelay[c].read (x[c], n, cellDelay - before);
+        if (path.placement == Placement::pre)
+            path.character.process (x.data(), numChannels, n, s.character, s.driveDb);
+
+        if (deltaListened)
+            copy (taken, x, numChannels, n);
+        applyCell (x.data(), numChannels, n, lanesFading);
+        if (deltaListened)
+            for (size_t c = 0; c < (size_t) numChannels; ++c)
+                for (int i = 0; i < n; ++i)
+                    taken[c][i] -= x[c][i];
+
+        if (path.placement == Placement::post)
+            path.character.process (x.data(), numChannels, n, s.character, s.driveDb);
+        else
+            for (size_t c = 0; c < (size_t) numChannels; ++c)
+                path.standIn[c].process (x[c], x[c], n, characterDelayNow());
     };
 
-    // The gain cell, on the latency-aligned audio; across two lanes, the audio crossfades.
-    for (int c = 0; c < numChannels; ++c)
-        juce::FloatVectorOperations::copy (out[(size_t) c], dry[(size_t) c].data(), n);
-    auto g = gainsOf (active);
-    dynamics::applyGains (active.config().stereo, out.data(), numChannels, g.data(), n);
-
-    if (lanesFading)
+    runPath (paths[(size_t) activePath], out, pointersTo (delta));
+    if (pathsFading || pathChanging)
     {
-        std::array<float*, 2> wet { wetOther[0].data(), wetOther[1].data() };
-        for (int c = 0; c < numChannels; ++c)
-            juce::FloatVectorOperations::copy (wet[(size_t) c], dry[(size_t) c].data(), n);
-        g = gainsOf (other);
-        dynamics::applyGains (other.config().stereo, wet.data(), numChannels, g.data(), n);
-
-        for (int i = 0; i < n; ++i)
+        const auto incoming = pointersTo (pathOther), taken = pointersTo (deltaOther);
+        runPath (paths[(size_t) (1 - activePath)], incoming, taken);
+        if (pathsFading)
         {
-            const auto w = laneFade.next();
-            for (size_t c = 0; c < (size_t) numChannels; ++c)
-                if (const auto a = out[c][i], b = wet[c][i]; ! isExactly (a, b))
-                    out[c][i] = a + w * (b - a);
+            blend (out, incoming, pathWeight.data(), numChannels, n);
+            if (deltaListened)
+                blend (pointersTo (delta), taken, pathWeight.data(), numChannels, n);
+        }
+        else if ((pathWarmUpLeft -= n) <= 0)
+        {
+            pathChanging = false;
+            pathFade.jumpTo (false);
+            pathFade.moveTo (true);
         }
     }
 
     if (deltaListened)
-        for (int c = 0; c < numChannels; ++c)
-            juce::FloatVectorOperations::copy (cell[(size_t) c].data(), out[(size_t) c], n);
+        for (size_t c = 0; c < (size_t) numChannels; ++c)
+            deltaDelay[c].process (delta[c].data(), delta[c].data(), n, characterDelayNow());
 
-    makeupGain.setTarget (makeupFor (s, params));
-    applyGain (makeupGain, out.data(), numChannels, n);
+    applyMakeup (out.data(), numChannels, n, s, params, modelHeard, modelFade);
 
     // Mix against the latency-aligned dry path; at exactly 100 % the wet samples stay as they are.
     mixAmount.setTarget ((float) std::clamp (s.mix, 0.0, 1.0));
-    if (mixAmount.moving() || ! isExactly (mixAmount.current(), 1.0))
+    const auto mixing = mixAmount.moving() || ! isExactly (mixAmount.current(), 1.0);
+
+    // Live's Character has no plain delay, so the dry samples take the same filters, with the same fades.
+    // They run whatever Mix says: started when it moves, they would start where the host's blocks fall.
+    const auto coloured = [this] (int path) { return paths[(size_t) path].placement != Placement::off; };
+    const auto dryNeedsFilters = latencyMode == LatencyMode::live && (coloured (activePath) || (pathsFading && coloured (1 - activePath)));
+    if (dryNeedsFilters)
+    {
+        if (! characterDryRuns)
+            characterDry.reset();
+        const auto filtered = pointersTo (dryMix);
+        copy (filtered, pointersTo (dry), numChannels, n);
+        characterDry.process (filtered.data(), numChannels, n);
+        if (pathsFading && ! (coloured (activePath) && coloured (1 - activePath)))
+        {
+            if (coloured (activePath))
+                for (auto& w : pathWeight)
+                    w = 1.0f - w;
+            for (size_t c = 0; c < (size_t) numChannels; ++c)
+                for (int i = 0; i < n; ++i)
+                    dryMix[c][(size_t) i] = dry[c][(size_t) i] + pathWeight[(size_t) i] * (dryMix[c][(size_t) i] - dry[c][(size_t) i]);
+        }
+    }
+    characterDryRuns = dryNeedsFilters;
+    const auto dryHeard = pointersTo (dryNeedsFilters ? dryMix : dry);
+
+    if (mixing)
     {
         const auto moving = mixAmount.moving();
         const auto steady = mixAmount.current();
         if (! moving && isExactly (steady, 0.0))
         {
-            for (int c = 0; c < numChannels; ++c)
-                juce::FloatVectorOperations::copy (out[(size_t) c], dry[(size_t) c].data(), n);
+            copy (out, dryHeard, numChannels, n);
         }
         else
         {
@@ -511,7 +758,7 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
                 if (isExactly (m, 1.0))
                     continue;
                 for (size_t c = 0; c < (size_t) numChannels; ++c)
-                    if (const auto o = out[c][i], d = dry[c][(size_t) i]; ! isExactly (o, d))
+                    if (const auto o = out[c][i], d = dryHeard[c][i]; ! isExactly (o, d))
                         out[c][i] = d + m * (o - d);
             }
         }
@@ -524,11 +771,11 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
             const auto w = listenFade.next();
             for (size_t c = 0; c < (size_t) numChannels; ++c)
             {
-                const auto o = out[c][i], d = dry[c][(size_t) i], k = keyHeard[c][(size_t) i], x = cell[c][(size_t) i];
-                auto v = listened (listen, o, d, x, k);
+                const auto o = out[c][i], d = delta[c][(size_t) i], k = keyHeard[c][(size_t) i];
+                auto v = listened (listen, o, d, k);
                 if (w < 1.0f)
                 {
-                    const auto before = listened (listenBefore, o, d, x, k);
+                    const auto before = listened (listenBefore, o, d, k);
                     v = before + w * (v - before);
                 }
                 out[c][i] = v;
@@ -578,9 +825,19 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
         chainMeters.reductionDb[(size_t) c].note ((float) std::max (*hi, 0.0));
         chainMeters.liftDb[(size_t) c].note ((float) std::max (-*lo, 0.0));
     }
+    {
+        const std::array<const float*, 2> in { dry[0].data(), dry[1].data() }, sent { out[0], out[1] };
+        const std::array<const double*, 2> k { heard.key (0), heard.key (1) }, r { heard.reductions (0), heard.reductions (1) };
+        displayFeed.write (in.data(), sent.data(), numChannels, k.data(), r.data(), heard.detectorChannels(), n);
+    }
     chainMeters.detectorChannels.store (metered.detectorChannels(), std::memory_order_relaxed);
     chainMeters.stereo.store (static_cast<int> (metered.config().stereo), std::memory_order_relaxed);
 
+    if (pathsFading && pathFade.atOne())
+    {
+        activePath = 1 - activePath;
+        pathFade.jumpTo (false);
+    }
     if (lanesFading && laneFade.atOne())
     {
         activeLane = 1 - activeLane;

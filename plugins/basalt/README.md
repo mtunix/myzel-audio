@@ -5,19 +5,18 @@ A compressor by **Myzel Audio** for everything from a single vocal to the master
 family of gain cell and detector does. A separate **Character** section adds analogue colour when
 you want it, and Learn sets the threshold from the material for the reduction you ask for.
 
-**Status: in development (M2 integrated).** The plugin builds in every format with its full, frozen
-parameter set, its buses and its session state, on JUCE's generic editor. All six v1 models run on
-their own engines (VCA with its Peak and RMS detectors as two): key source and key EQ, the stereo
-modes and Link, look-ahead in Normal latency, Range, Floor (Upward), Gain, Auto Gain, Mix, Listen,
-Output and Bypass, a model or detector switch crossfading over 30 ms, gated through the processor
-(PLAN.md, *Milestones*: where each gate stands). Diode bridge, PWM and Pumping run as Clean until
-1.1, and Character arrives in M3. The plan, the models' references and every gate:
-[PLAN.md](PLAN.md).
+![Basalt](docs/screenshots/01-default-dark.png)
 
-Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
-Licence: AGPLv3. Second plugin of the tools lane after [Halite](../halite); sibling of
-[Umber](../umber), [Cerulean](../cerulean), [Mulberry](../mulberry), [Viridian](../viridian) and
-[Inkcap](../inkcap).
+**[Manual](docs/MANUAL.md)** · [What is in this version, and what is not verified](docs/RELEASE_NOTES.md) ·
+[Plan, references and gates](PLAN.md)
+
+**Status: 0.1.0, not released yet.** All six models, Character, Learn, the editor and 32 presets are built and
+measured (PLAN.md, *Milestones*). It has not had its listening pass or a run in a DAW. Diode bridge, PWM and
+Pumping hold their places in the model list for 1.1 and run as Clean until then.
+
+Formats: VST3, CLAP and Standalone; also LV2 on Linux and AU on macOS. The Windows and macOS builds come
+unsigned from CI. Licence: AGPLv3. One of the tools lane, with [Halite](../halite), [Galena](../galena),
+[Calcite](../calcite) and [Agate](../agate).
 
 ## Controls
 
@@ -31,7 +30,7 @@ default 6) · **Attack** (20 µs … 300 ms, default 10 ms) · **Release** (5 ms
 Upward) · **Gain** (±24 dB) · **Auto Gain** (off) · **Mix** (0 … 100 %) · **Character** (Off, Warm,
 Iron, Edge) with **Drive** (0 … 24 dB, default 6), **Placement** (Post, Pre) and **Drive Link** ·
 **Target** (1 … 12 dB, default 3; Learn's aim) · **Look-ahead** (0 … 10 ms) · **Stereo** (Linked,
-Unlinked, Mid, Side, Mid/Side) · **Link** (0 … 100 %) · **Key** (Internal, External) · **Key HPF**
+Unlinked, Mid, Side, Mid/Side) · **Stereo Link** (0 … 100 %) · **Key** (Internal, External) · **Key HPF**
 (Off, 20 Hz … 2 kHz) · **Key LPF** (2 … 20 kHz, Off) · **Key Bell** Freq (40 Hz … 16 kHz, default
 1 kHz), Gain (±18 dB) and Q (0.3 … 6, default 1) · **Listen** (Output, Key, Delta) · **Output**
 (±24 dB) · **Bypass**.
@@ -41,9 +40,8 @@ normalised travel, 1 … 20 takes the first 90 % (equal travel per doubling) and
 step, its lower half 20:1 and its upper half ∞.
 
 **Latency** is a session setting, not a parameter: **Normal** or **Live** (PLAN.md, *Latency*).
-Normal reports 10 ms (441 samples at 44.1 kHz, 480 at 48 kHz), the look-ahead's budget, whatever
-Look-ahead is set to; Live reports 0 and has no look-ahead. M3 adds Character's oversampler delay
-to Normal.
+Normal reports 10 ms of look-ahead budget plus Character's delay, whatever either is set to (517 samples at
+44.1 kHz, 556 at 48 kHz, 11.6 ms); Live reports 0 and has no look-ahead.
 
 Buses: **Input** and **Output** (mono or stereo, the same on both) and **Side Chain** (stereo or
 mono, off by default).
@@ -79,7 +77,10 @@ build/plugins/basalt/tests/BasaltTests "[gates][opto]"                # one mode
 build/plugins/basalt/tests/BasaltTests "[golden]"                     # every model's render of the committed excerpts against tests/golden
 BASALT_UPDATE_GOLDEN=1 build/plugins/basalt/tests/BasaltTests "[golden]"  # re-record them: only for an intended sound change, said so in the commit
 build/plugins/basalt/tests/BasaltTests "[measure]"                    # BasaltMeasure's self-tests: every measurement against a known answer
-build/plugins/basalt/tests/BasaltTests "[manual]"                     # no manual until M5: the embedded one is empty and every lookup comes back empty
+build/plugins/basalt/tests/BasaltTests "[manual]"                     # the embedded manual: every control's section, table row and anchor
+build/plugins/basalt/tests/BasaltTests "[learn]"                      # the capture, the solver, the button's states and its undo step
+build/plugins/basalt/tests/BasaltTests "[presets]"                    # the factory presets, their round trip, the mix lock
+build/plugins/basalt/tests/BasaltTests "[feed]"                       # the display's feed from the audio thread
 build/plugins/basalt/tests/BasaltTests "[.perf]"                      # CPU against the budget, every model and stereo mode at 48 kHz (local only)
 build/plugins/basalt/tests/BasaltTests "[.corpus]"                    # the committed excerpts' reduction statistics (local only)
 build/plugins/basalt/tests/BasaltTests_dynamics                       # the dynamics core and Clean alone (src/dsp/dynamics, src/dsp/models/clean); -s prints the figures
@@ -92,7 +93,18 @@ build/plugins/basalt/tests/BasaltTests_dynamics "[realtime]"          # no alloc
 build/plugins/basalt/tests/BasaltTests_dynamics "[.perf]"             # Clean with the gain and the matrix, without the chain (local only)
 build/plugins/basalt/tests/BasaltTests_vca                            # one model against its NOTES alone, the core and that model only: vca, fet, opto, varimu, upward
 build/plugins/basalt/tests/BasaltTests_opto "[.perf]"                 # that model's cost with the gain and the matrix (local only)
+build/plugins/basalt/tests/BasaltTests_character                      # Character alone: the shapes, their antiderivatives, the oversampler, delay, idle
 xvfb-run -a tools/pluginval.sh basalt build 10 vst3,lv2                # pluginval, strictness 10, VST3 and LV2
+tools/clap_validator.sh basalt build                                  # clap-validator on the CLAP
+```
+
+The editor draws itself offline (`tools/ui_snapshot`); it needs a screen as large as its largest scene:
+
+```sh
+snap=build/plugins/basalt/tools/BasaltUiSnapshot_artefacts/Release/BasaltUiSnapshot
+xvfb-run -a -s "-screen 0 4000x2600x24" $snap <scratch dir> --selftest  # drags, keys, menus, layout, contrast, manual, frame times
+xvfb-run -a -s "-screen 0 4000x2600x24" $snap <scratch dir>             # every scene as a PNG
+tools/release.py screenshots basalt                                     # re-render the ones the docs show
 ```
 
 ## Measuring
@@ -103,12 +115,18 @@ through the parameters as a host sets them, and prints every row with its verdic
 a gated row fails and 2 on a usage error (an option without its value included):
 
 ```sh
-build/plugins/basalt/tools/BasaltMeasure all                          # identity (every model), static, ballistics, clicks, stereo, distortion (Clean) on the full grids
+build/plugins/basalt/tools/BasaltMeasure all                          # identity (every model), static, ballistics, clicks, stereo, distortion (Clean), aliasing, character, learn on the full grids
 build/plugins/basalt/tools/BasaltMeasure all --model vari-mu --jobs 2 # one model's gates with the rows of its NOTES (clean, vca, fet, opto, vari-mu, upward)
 build/plugins/basalt/tools/BasaltMeasure static --model vca --set vcaDetector=rms   # VCA's gates run both detectors, or the one set
 build/plugins/basalt/tools/BasaltMeasure all --quick                  # the reduced grids CI runs
 build/plugins/basalt/tools/BasaltMeasure all --rate 44100 --tsv rows.tsv   # another rate; every row as TSV
 build/plugins/basalt/tools/BasaltMeasure distortion                   # THD+N at 6 dB of reduction over Attack x Release
+build/plugins/basalt/tools/BasaltMeasure aliasing                     # Character: the worst alias to 20 kHz over Drive and pitch, and the noise-to-mask ratio
+build/plugins/basalt/tools/BasaltMeasure character                    # Character: transparency, Mix without a comb, the harmonics of each mode
+build/plugins/basalt/tools/BasaltMeasure learn                        # Learn on the committed excerpts: the real reduction against Target
+build/plugins/basalt/tools/BasaltMeasure corpuslearn                  # the same and Auto Gain's loudness on the full corpus (tools/corpus/README.md)
+build/plugins/basalt/tools/BasaltMeasure presets                      # what each factory preset does to its kind of source (the full corpus)
+build/plugins/basalt/tools/BasaltMeasure listen --out DIR             # the listening kit: models, Character and presets as WAV files, 540 MB
 build/plugins/basalt/tools/BasaltMeasure perf --jobs 1                # CPU: every model and stereo mode, the whole key path, Live, at 48 kHz
 build/plugins/basalt/tools/BasaltMeasure corpus --set threshold=-30   # the committed excerpts through a model
 build/plugins/basalt/tools/BasaltMeasure ballistics --device reference  # on BasaltMeasure's transcription of the NOTES: what a correct engine reads

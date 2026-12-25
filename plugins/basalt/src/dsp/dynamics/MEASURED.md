@@ -116,4 +116,4 @@ NOTES (*Through the processor (M2)*). What concerns the core:
   gate (reverted): the first move at 0.31 s still left a loud start (Opto −59.8 at 44.1 kHz), and
   every knob starting at its second value passed Bell Gain but turned Threshold's start loud
   instead (Opto −51.4 to −57.2, Vari-mu −52.7 to −58.3 dB). The fix is the gate's (`PLAN.md`,
-  *Build handoff*).
+  *Held click rows*).

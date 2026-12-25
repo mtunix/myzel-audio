@@ -53,7 +53,7 @@ double crestSquared (const Channels& key, double rate, bool linked, int at, int 
     window, the blend, eq. 4, Link, Range, the smooth decoupled ballistics with κ, δ and h(ρ),
     the crest Auto release, the 20 ms curve fade (the new curve's ballistics beside the old,
     blended on a raised cosine), the 20 ms glides of Attack and Release in log time, the snap to
-    an exact 1.0, and the delays: 10 ms in Normal (Character's oversampler is M3), 0 in Live.
+    an exact 1.0, and the delays: 10 ms in Normal (Character's oversampler is not part of it), 0 in Live.
     Not modelled: Gain, Auto Gain, Output, Mix, Character, the key EQ, Listen, Bypass and the
     crossfades of mode switches (they switch at once). Models other than Clean run as Clean.
 

@@ -88,7 +88,7 @@ int DynamicsLane::samplesToDecision() const noexcept
     return INT_MAX;
 }
 
-void DynamicsLane::request (int engine, const ModelParams& params, double lookahead) noexcept
+void DynamicsLane::request (int engine, const ModelParams& params, double lookahead, double seedOffsetDb) noexcept
 {
     if (incoming >= 0)
         return;
@@ -111,7 +111,10 @@ void DynamicsLane::request (int engine, const ModelParams& params, double lookah
     {
         incoming = warming;
         warming = -1;
-        models[(size_t) incoming]->seed (last.data(), numDetectors);
+        auto start = last;
+        for (auto& r : start)
+            r += seedOffsetDb;
+        models[(size_t) incoming]->seed (start.data(), numDetectors);
         fade.jumpTo (false);
         fade.moveTo (true);
     }
@@ -140,7 +143,8 @@ void DynamicsLane::process (const ModelParams& params, const double* lookahead, 
 
         for (int i = 0; i < n; ++i)
         {
-            const auto w = (double) fade.next();
+            incomingWeight[(size_t) i] = fade.next();
+            const auto w = (double) incomingWeight[(size_t) i];
             for (int c = 0; c < numDetectors; ++c)
             {
                 const auto a = out[(size_t) c][i], b = in[(size_t) c][i];

@@ -357,8 +357,8 @@ before changing what it measured.
   and it equals the input's own 3rd difference times the gain to 0.2 % (1.84·10⁻⁵ against
   1.84·10⁻⁵); a window opening 30 ms later reads −72.7 dB against its own RMS (Live, 48 kHz;
   −73.5 dB in Normal, the review). The rest of the render is compressed 15–24 dB, so a loud
-  carrier at its start reads near −60 dB alone (core *Through the processor, M2*). Only a faster cell would pass it; the fix is the gate's (`PLAN.md`, *Build handoff*). No
-  Opto code changed.
+  carrier at its start reads near −60 dB alone (core *Through the processor, M2*). Only a faster cell would pass it; the fix is
+  the gate's (`PLAN.md`, *Held click rows*). No Opto code changed.
 - **Stereo:** Link blends the levels before the cells, so Link 50 % puts the quiet channel's cell
   at the mean of the two levels in dB: within the gate.
 - **Cost:** 0.253 % of a core at the defaults, 0.336 % with the whole key path, 0.395 % Mid/Side

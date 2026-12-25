@@ -6,15 +6,22 @@
 #   src/dsp/models/<m>      one directory per model (NOTES.md)
 #   src/dsp/dynamics        the dynamics core: detector, gain computer, ballistics (NOTES.md)
 #   src/dsp/character       Warm, Iron, Edge and their oversampling (NOTES.md)
-#   src/plugin              processor, parameters, buses, session state (latency mode)
+#   src/dsp/learn           Learn: the key capture and the search for the Threshold (NOTES.md)
+#   src/dsp/feed            what the editor's display and meters read (NOTES.md)
+#   src/plugin              processor, parameters, buses, session state (latency mode), presets, Learn
+#   src/ui                  the workbench editor on one dB ruler (DESIGN.md)
+#   tests                   BasaltTests and one executable per part; tests/support the gates, shared with tools/measure
+#   tools/measure           BasaltMeasure: every gate of PLAN.md
+#   tools/ui_snapshot       BasaltUiSnapshot: the editor's scenes, timings and self-test
 project(Basalt VERSION 0.1.0 LANGUAGES C CXX)
 
-# GENERIC_EDITOR until Basalt has its workbench editor (PLAN.md, M4). Code Bslt is provisional
-# until the name screen and frozen in M0 after it (PLAN.md, Plugin metadata).
+# Code Bslt is provisional until the name screen and frozen in M0 after it (PLAN.md, Plugin metadata).
 myzel_add_plugin(Basalt
     TYPE Compressor
     CODE Bslt
     VST3_CATEGORIES Fx Dynamics
     CLAP_FEATURES audio-effect compressor mono stereo
-    LV2_CLASS CompressorPlugin
-    GENERIC_EDITOR)
+    LV2_CLASS CompressorPlugin)
+
+# The tools lane's workbench kit (common/ui/workbench): the editor's widgets, header and theme.
+target_link_libraries(BasaltShared INTERFACE MyzelWorkbench)

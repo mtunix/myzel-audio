@@ -1,0 +1,53 @@
+# Control ID	anchor	row	see also (anchors, space-separated); docs/MANUALS.md
+model	the-models		controls
+vcaDetector	vca-peak-or-rms		the-models
+threshold	controls	Threshold	learn curve
+ratio	controls	Ratio	the-models curve
+knee	controls	Knee	curve
+attack	controls	Attack	the-models tips
+release	controls	Release	the-models tips
+autoRelease	controls	Auto Release	the-models
+range	controls	Range	tips
+floor	controls	Floor	upward
+gain	controls	Gain	auto-gain
+autoGain	auto-gain		controls
+mix	controls	Mix	presets
+mixLock	presets		controls
+character	character		controls
+drive	character		controls
+charPost	character		controls
+driveLink	character		controls
+target	learn		controls
+learn	learn		controls
+lookahead	controls	Look-ahead	latency
+stereo	stereo		controls
+link	controls	Stereo link	stereo
+key	key-eq-and-side-chain		controls
+keyHpf	controls	HPF	key-eq-and-side-chain
+keyLpf	controls	LPF	key-eq-and-side-chain
+keyBellFreq	controls	Bell	key-eq-and-side-chain
+keyBellGain	controls	Bell gain	key-eq-and-side-chain
+keyBellQ	controls	Bell Q	key-eq-and-side-chain
+listen	listen		controls
+output	controls	Output	auto-gain
+bypass	controls	Bypass	latency
+latency	latency		controls
+timeline	timeline		display
+curve	curve		display
+keyEq	key-eq-and-side-chain		controls
+displayTabs	curve		key-eq-and-side-chain
+levels	levels		learn
+zoom	timeline
+freeze	timeline
+sidebar	levels
+more	controls		stereo key-eq-and-side-chain
+meterIn	meters		display
+meterReduction	meters		display
+meterOut	meters		display
+preset	presets		header
+presetPrev	presets
+presetNext	presets
+ab	header		presets
+undo	header		mouse-and-keyboard
+redo	header		mouse-and-keyboard
+settings	settings-themes-and-window-size		latency

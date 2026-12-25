@@ -3,6 +3,7 @@
 #include <cmath>
 #include <functional>
 #include <optional>
+#include <string>
 
 namespace basalt
 {
@@ -71,6 +72,19 @@ namespace
     }
 
     NormalisableRange<float> linearRange (float min, float max) { return { min, max, 0.01f }; }
+
+    /** A CLAP host's text arrives as UTF-8 read byte by byte ("\u00e2\u0088\u009e" for \u221e): put it back together. */
+    String decoded (const String& text)
+    {
+        std::string bytes;
+        for (auto c = text.getCharPointer(); ! c.isEmpty(); ++c)
+        {
+            if (*c > 0xff)
+                return text;
+            bytes += (char) (juce::uint8) *c;
+        }
+        return CharPointer_UTF8::isValidString (bytes.data(), (int) bytes.size()) ? String::fromUTF8 (bytes.data(), (int) bytes.size()) : text;
+    }
 
     /** An optional sign (ASCII or U+2212, as the docs print it), digits with one decimal point or
         comma, then only a unit. A comma before exactly three digits ("4,500") could be a thousands
@@ -240,7 +254,7 @@ namespace
                 .withStringFromValueFunction ([toText] (float v, int) { return toText (v); })
                 .withValueFromStringFunction ([fromText, self] (const String& s)
                 {
-                    if (const auto v = fromText (s.trim().toLowerCase()))
+                    if (const auto v = fromText (decoded (s).trim().toLowerCase()))
                         return *v;
                     return (*self)->get();
                 }));
@@ -248,9 +262,19 @@ namespace
         layout.add (std::move (parameter));
     }
 
+    /** A choice by name, in any case; anything else leaves it where it is (JUCE alone would take the first). */
     void addChoice (Layout& layout, const char* id, const char* name, const StringArray& choices, int defaultIndex)
     {
-        layout.add (std::make_unique<AudioParameterChoice> (pid (id), name, choices, defaultIndex));
+        const auto self = std::make_shared<const AudioParameterChoice*>();
+        auto parameter = std::make_unique<AudioParameterChoice> (
+            pid (id), name, choices, defaultIndex,
+            AudioParameterChoiceAttributes().withValueFromStringFunction ([choices, self] (const String& s)
+            {
+                const auto index = choices.indexOf (decoded (s).trim(), true);
+                return index >= 0 ? index : (*self)->getIndex();
+            }));
+        *self = parameter.get();
+        layout.add (std::move (parameter));
     }
 
     /** Its own words, or on/off, 1/0, true/false; anything else leaves the switch where it is. */
@@ -363,7 +387,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     addFloat (layout, lookahead, "Look-ahead", linearRange (0.0f, lookaheadMaxMs), 0.0f, "ms",
               [] (float v) { return String (v, 2) + " ms"; }, msIn);
     addChoice (layout, stereo, "Stereo", stereoModeNames(), static_cast<int> (StereoMode::linked));
-    addPercent (layout, link, "Link", 100.0f);
+    addPercent (layout, link, "Stereo Link", 100.0f);
     addChoice (layout, key, "Key", keySourceNames(), static_cast<int> (KeySource::internal));
 
     addFloat (layout, keyHpf, "Key HPF", logRange (keyHpfMinHz, keyHpfMaxHz), keyHpfMinHz, "Hz",

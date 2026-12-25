@@ -15,6 +15,21 @@ namespace
             p = std::max (p, std::abs (x[i]));
         return p;
     }
+
+    /** NaN and infinity read as 0, levels past +60 dBFS as that; everything else passes to the bit. */
+    void sanitise (float* x, int n) noexcept
+    {
+        for (int i = 0; i < n; ++i)
+            x[i] = std::isfinite (x[i]) ? std::clamp (x[i], -InkcapChain::maxInput, InkcapChain::maxInput) : 0.0f;
+    }
+
+    bool isFinite (const float* x, int n) noexcept
+    {
+        auto finite = true;
+        for (int i = 0; i < n; ++i)
+            finite = finite & std::isfinite (x[i]);
+        return finite;
+    }
 }
 
 void InkcapChain::prepare (double sampleRate, int maximumBlockSize, int /*numChannels*/)
@@ -52,15 +67,20 @@ void InkcapChain::prepare (double sampleRate, int maximumBlockSize, int /*numCha
     reset();
 }
 
-void InkcapChain::reset() noexcept
+void InkcapChain::resetModules() noexcept
 {
-    grid.reset();
     glitch.reset();
     warble.reset();
     crush.reset();
     bits.reset();
     hiss.reset();
     room.reset();
+}
+
+void InkcapChain::reset() noexcept
+{
+    grid.reset();
+    resetModules();
 
     for (auto& line : dryLine)
         std::fill (line.begin(), line.end(), 0.0f);
@@ -118,8 +138,12 @@ void InkcapChain::process (float* const* channels, int numChannels, int numSampl
         bypassAmount.moveTo (bypassTarget);
     }
 
+    // Before anything keeps it: a NaN stays in a filter, a tape or a tank for good (PLAN.md, Settled 63).
     for (int c = 0; c < numChannels; ++c)
+    {
+        sanitise (channels[c], numSamples);
         Telemetry::storeMax (meters.inputPeak[(size_t) c], peakOf (channels[c], numSamples));
+    }
 
     if (const auto wrap = loopWrapOffset (host, fs, s.fallbackBpm, numSamples); wrap > 0)
     {
@@ -171,6 +195,17 @@ void InkcapChain::processChunk (float* const* at, int numChannels, int numSample
     bits.process (block, s.bits, context);
     hiss.process (block, s.hiss, context);
     room.process (block, s.room, context);
+
+    // The last line of defence: a stage that diverged starts afresh, and this chunk of the wet is silent.
+    auto finite = true;
+    for (int c = 0; c < numChannels; ++c)
+        finite = finite && isFinite (at[c], numSamples);
+    if (! finite)
+    {
+        resetModules();
+        for (int c = 0; c < numChannels; ++c)
+            std::fill (at[c], at[c] + numSamples, 0.0f);
+    }
 
     if (mixTarget < 1.0 || mixAmount.value < 1.0)
         matchedDry.process (mixDry.data(), numChannels, numSamples, crush.pairShares(), crush.colourDelays(), bits.converterShares(),

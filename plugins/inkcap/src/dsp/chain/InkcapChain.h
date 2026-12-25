@@ -67,6 +67,7 @@ public:
     WarbleModule& warbleModule() noexcept { return warble; }
 
     static constexpr int maxChannels = 2;
+    static constexpr float maxInput = 1000.0f;      // +60 dBFS: louder samples read as this, NaN and infinity as 0
     static constexpr double bypassSeconds = 0.02;
     static constexpr double outputSeconds = 0.03;   // the glides' time in all (two poles): automation lags by this
     static constexpr double mixSeconds = 0.03;
@@ -130,6 +131,7 @@ private:
         }
     };
 
+    void resetModules() noexcept;
     void processSegment (float* const* channels, int numChannels, int offset, int numSamples, const ChainSettings&,
                          const HostPosition&) noexcept;
     void processChunk (float* const* channels, int numChannels, int numSamples, int64_t firstSample, const ChainSettings&,

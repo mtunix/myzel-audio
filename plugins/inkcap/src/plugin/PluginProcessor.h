@@ -2,6 +2,7 @@
 
 #include "common/plugin/ParameterUndo.h"
 #include "common/plugin/PresetManager.h"
+#include "common/plugin/SessionSnapshot.h"
 #include "dsp/chain/InkcapChain.h"
 #include "plugin/Parameters.h"
 #include "plugin/SeedState.h"
@@ -129,6 +130,7 @@ private:
     ParameterRefs params;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, params::settingParameterIds() };
     SeedState seeds { *this };
+    myzel::plugin::SessionSnapshot snapshot { apvts };      // what getStateInformation reads
     std::unique_ptr<myzel::plugin::PresetManager> presets;
     dsp::InkcapChain chain;
 

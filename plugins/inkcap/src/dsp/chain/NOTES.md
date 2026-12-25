@@ -17,6 +17,8 @@ level from calibrated tables (below); Mix's dry follows the wet's phase (*Mix's 
 
 ## Per block
 
+0. The input is cleaned in place: NaN and infinity read as 0, samples past ±1000 as ±1000, everything else passes to
+   the bit (PLAN.md *Settled* 63).
 1. A host loop that wraps inside the block (its loop points say where; hosts that split the
    block there never get here) splits it at the wrap: each part is a block of its own below, the
    second starting a new timeline segment at the loop's start (`loopWrapOffset`,
@@ -26,7 +28,8 @@ level from calibrated tables (below); Mix's dry follows the wet's phase (*Mix's 
 3. The input is copied for the dry paths; the modules run in place, in order, each with its own
    settings (`ChainSettings.h`) and one shared `BlockContext` (the clock, Damage, Chaos, the
    seed). A block longer than prepared is processed in pieces of the prepared size (the modules
-   are prepared for that size); the result is the same to the bit.
+   are prepared for that size); the result is the same to the bit. If a piece of the wet is still not finite, every
+   module is reset and the piece is silent.
 4. Mix's dry is built from the modules' records of the same samples (`MatchedDry`, below).
 5. Mix (linear, PLAN.md *Settled* 20), Output (±24 dB) and Match follow their targets through
    two-pole glides (30 ms for Mix and Output, 50 ms for Match), whose slope never steps and which

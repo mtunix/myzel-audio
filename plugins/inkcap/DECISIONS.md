@@ -316,3 +316,18 @@ rather than reading it whole; new entries are appended here.
     seed line, the preset's name and the pills offer the entry on a right-click (pressing nothing), but *a/b* and
     *undo* keep copy and redo there (src/ui/DESIGN.md, *Soft keys*), so F1 is their only way to the card. Alternative:
     their right-click a menu holding both, at the cost of a second click for copy and redo.
+
+2026-12-25:
+
+63. **A sample that is not a number, or infinite, reads as 0** (issue #85, to confirm). One of them stayed in Crush,
+    Bits and Room for good, and an infinite one crashed Crush's tape. `InkcapChain::process` cleans its input before
+    anything reads it, the dry included, so the render is the one with a 0 there, to the bit. Finite samples past
+    ±1000 (+60 dBFS) read as ±1000, as in Umber and Galena: a larger one can overflow a float sum inside and be
+    infinite again. As a last line of defence (Umber's), a wet chunk that is still not finite resets the modules and
+    is silent; Room's tail is lost with it, which beats silence for good. `TapeCore` holds its state on a field that
+    is not finite and never indexes its table with a NaN. Alternatives: ±1000 for an infinity (Galena's; a
+    full-scale click from a bad sample); a check after each module (six scans for what one at the end sees, since
+    no module swallows a NaN).
+64. **A session is saved from a published copy of the state tree** (issue #84, to confirm): a host may save on any
+    thread, and copying the live tree there while the message thread edited it crashed. `getStateInformation` writes
+    `SessionSnapshot`'s copy (common/DESIGN.md, *Presets, A/B, session*); the bytes are the same.

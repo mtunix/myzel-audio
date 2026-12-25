@@ -24,6 +24,8 @@ calcite 02-switch-reference-light@2x.png calcite-light.png
 calcite 02-switch-reference-dark@2x.png calcite-dark.png
 galena 01-default-light@2x.png galena-light.png
 galena 01-default-dark@2x.png galena-dark.png
+basalt 01-default-light@2x.png basalt-light.png
+basalt 01-default-dark@2x.png basalt-dark.png
 SHOTS
 
 touch "$out/.nojekyll"

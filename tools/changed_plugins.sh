@@ -27,6 +27,7 @@ if [ -z "$base" ] || ! git -C "$root" merge-base --is-ancestor "$base" "$head" 2
     exit 0
 fi
 
+# --no-renames lists a moved file under its old path too: the plugins that used it there change as well.
 declare -A hit=()
 while IFS= read -r file; do
     case "$file" in
@@ -39,7 +40,7 @@ while IFS= read -r file; do
         *)
             json "${all[@]}"; exit 0 ;;
     esac
-done < <(git -C "$root" diff --name-only "$base" "$head")
+done < <(git -C "$root" diff --no-renames --name-only "$base" "$head")
 
 picked=()
 for p in "${all[@]}"; do

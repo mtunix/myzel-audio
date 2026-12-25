@@ -33,16 +33,16 @@ public:
     bool atZero() const noexcept { return isExactly (phase, 0.0) && isExactly (target, 0.0); }
 
     /** Samples of next() until it lands, 0 when it is there. */
-    int remaining() const noexcept { return moving() ? (int) std::ceil (std::abs (target - phase) / step) : 0; }
+    int remaining() const noexcept { return moving() ? std::max (1, (int) std::ceil (std::abs (target - phase) / step - rounding)) : 0; }
 
     /** The weight for this sample, then one sample on. */
     float next() noexcept
     {
         const auto w = weight();
-        if (phase < target)
-            phase = std::min (phase + step, target);
-        else if (phase > target)
-            phase = std::max (phase - step, target);
+        if (std::abs (target - phase) <= step * (1.0 + rounding))
+            phase = target;
+        else
+            phase += phase < target ? step : -step;
         return w;
     }
 
@@ -52,6 +52,8 @@ public:
     }
 
 private:
+    static constexpr double rounding = 1.0e-6;      // of a step: what the sum of the steps may be off by
+
     double phase = 0.0, target = 0.0, step = 1.0;
 };
 

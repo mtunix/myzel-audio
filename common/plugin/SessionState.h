@@ -1,5 +1,7 @@
 #pragma once
 
+#include "common/plugin/SessionSnapshot.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
 
 namespace myzel::plugin
@@ -13,7 +15,13 @@ namespace sessionState
 {
     inline const juce::Identifier versionId { "stateVersion" };
 
-    /** Writes the current state, tagged with its version. */
+    /** Writes the current state, tagged with its version: getStateInformation, on whatever thread the host calls it. */
+    void write (const SessionSnapshot& snapshot, int version, juce::MemoryBlock& destData);
+
+    /** Writes a state a plugin put together itself: snapshot.copyWithParameters() plus properties of its own. */
+    void write (juce::ValueTree state, int version, juce::MemoryBlock& destData);
+
+    /** The same from the live tree, for tests: only the thread that writes the tree may call it, so never getStateInformation. */
     void write (juce::AudioProcessorValueTreeState& apvts, int version, juce::MemoryBlock& destData);
 
     /** Reads saved state; an invalid tree if the data is not this plugin's state. */

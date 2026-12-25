@@ -188,8 +188,24 @@ void ValueControl::update()
     }
 }
 
+void ValueControl::endDrag()
+{
+    press.release();
+
+    if (dragging)
+    {
+        dragging = false;
+        binding.end();
+    }
+}
+
 void ValueControl::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    endDrag();
+
     if (isEntryOpen())
         finishEntry (true);
 
@@ -207,13 +223,12 @@ void ValueControl::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    pressed = true;
-    dragging = false;
+    press.take (e);
 }
 
 void ValueControl::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! pressed)
+    if (! press.owns (e))
         return;
 
     const auto distance = (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY());
@@ -238,18 +253,18 @@ void ValueControl::mouseDrag (const juce::MouseEvent& e)
     update();
 }
 
-void ValueControl::mouseUp (const juce::MouseEvent&)
+void ValueControl::mouseUp (const juce::MouseEvent& e)
 {
-    if (dragging)
-        binding.end();
+    if (! press.owns (e))
+        return;
 
-    pressed = dragging = false;
+    endDrag();
     repaint();
 }
 
 void ValueControl::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu())
+    if (e.mods.isPopupMenu() || press.blocks (e))
         return;
 
     if (doubleClickResets())

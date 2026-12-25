@@ -31,7 +31,8 @@ public:
     void evaluate (double q, double& L, double& dL) const noexcept
     {
         const auto aq = std::abs (q);
-        if (aq >= range)
+        // Written so that a NaN never reaches the index; it comes back out as NaN.
+        if (! (aq < range))
         {
             const auto inv = 1.0 / aq;
             L = std::copysign (1.0 - inv, q);
@@ -140,6 +141,10 @@ public:
 
         if (std::abs (dh) > memorySpan)
         {
+            // An infinite field would leave a NaN in the state for good: held, as a NaN is above.
+            if (! std::isfinite (h))
+                return m;
+
             hh = h - dir * memorySpan;
             mm = dir > 0.0 ? std::max (mm, branchEstimate (hh, dir))
                            : std::min (mm, branchEstimate (hh, dir));

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/workbench/Help.h"
 #include "common/ui/workbench/Theme.h"
 
@@ -140,11 +141,13 @@ protected:
 private:
     void timerCallback() override;
     void step (float travel);
+    void endDrag();
     void finishEntry (bool commit);
     void showMenu();
 
     float dragStart = 0.0f, dragValue = 0.0f;   // the drag's own travel: a detent's read-back must not hold it
-    bool pressed = false, dragging = false, inWheel = false;
+    ui::PressOwner press;
+    bool dragging = false, inWheel = false;
     float wheelAccumulator = 0.0f;
     std::unique_ptr<juce::TextEditor> entry;
 };

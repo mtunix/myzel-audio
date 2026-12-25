@@ -73,6 +73,7 @@ void StudioSlider::rebind (juce::RangedAudioParameter& newParameter)
         }
 
         dragging = inWheelGesture = false;
+        press.release();
         textEntry.reset();
     }
 
@@ -224,6 +225,17 @@ float StudioSlider::quantise (float v01) const noexcept
 
     const auto n = (float) (steps - 1);
     return std::round (v01 * n) / n;
+}
+
+void StudioSlider::endDrag()
+{
+    press.release();
+
+    if (dragging)
+    {
+        dragging = false;
+        attachment->endGesture();
+    }
 }
 
 void StudioSlider::finishWheelGesture()
@@ -419,6 +431,11 @@ void StudioSlider::mouseExit (const juce::MouseEvent&)  { hovering = false; repa
 
 void StudioSlider::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    endDrag();
+
     // The right button only: a Ctrl-click (a popup click on macOS) still types a value.
     if (e.mods.isRightButtonDown() && showMenu())
         return;
@@ -435,6 +452,7 @@ void StudioSlider::mouseDown (const juce::MouseEvent& e)
 
     textEntry.reset();
     finishWheelGesture();
+    press.take (e);
     dragging = true;
     dragValue = value01;
     lastDrag = e.position;
@@ -445,7 +463,7 @@ void StudioSlider::mouseDown (const juce::MouseEvent& e)
 
 void StudioSlider::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! dragging)
+    if (! dragging || ! press.owns (e))
         return;
 
     const auto delta = e.position - lastDrag;
@@ -467,11 +485,10 @@ void StudioSlider::mouseDrag (const juce::MouseEvent& e)
 
 void StudioSlider::mouseUp (const juce::MouseEvent& e)
 {
-    if (! dragging)
+    if (! dragging || ! press.owns (e))
         return;
 
-    dragging = false;
-    attachment->endGesture();
+    endDrag();
     hovering = isMouseOver (true);
 
     // A click (no drag) on the value opens the text field.
@@ -483,7 +500,7 @@ void StudioSlider::mouseUp (const juce::MouseEvent& e)
 
 void StudioSlider::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu() || ! isEnabled() || valueArea().contains (e.position))
+    if (e.mods.isPopupMenu() || ! isEnabled() || press.blocks (e) || valueArea().contains (e.position))
         return;
 
     textEntry.reset();

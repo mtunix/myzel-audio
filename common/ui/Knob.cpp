@@ -78,6 +78,7 @@ void Knob::rebind (juce::RangedAudioParameter& newParameter, KnobStyle newStyle)
         }
 
         dragging = inWheelGesture = false;
+        press.release();
         textEntry.reset();
     }
 
@@ -237,6 +238,17 @@ void Knob::endEdit()
     attachment->endGesture();
 }
 
+void Knob::endDrag()
+{
+    press.release();
+
+    if (dragging)
+    {
+        dragging = false;
+        endEdit();
+    }
+}
+
 void Knob::finishWheelGesture()
 {
     // Any other edit closes a pending wheel gesture first, so host gestures never nest.
@@ -277,6 +289,11 @@ void Knob::mouseExit (const juce::MouseEvent&)
 
 void Knob::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    endDrag();
+
     // The right button only: a Ctrl-click (a popup click on macOS) still types a value.
     if (e.mods.isRightButtonDown() && showMenu())
         return;
@@ -295,6 +312,7 @@ void Knob::mouseDown (const juce::MouseEvent& e)
         textEntry.reset();
 
     finishWheelGesture();
+    press.take (e);
     dragging = true;
     dragRaw = rawFromValue (value01);
     lastDragY = e.position.y;
@@ -306,7 +324,7 @@ void Knob::mouseDown (const juce::MouseEvent& e)
 
 void Knob::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! dragging)
+    if (! dragging || ! press.owns (e))
         return;
 
     const auto dy = lastDragY - e.position.y;
@@ -322,12 +340,11 @@ void Knob::mouseDrag (const juce::MouseEvent& e)
 
 void Knob::mouseUp (const juce::MouseEvent& e)
 {
-    if (! dragging)
+    if (! dragging || ! press.owns (e))
         return;
 
-    dragging = false;
     e.source.enableUnboundedMouseMovement (false, true);
-    endEdit();
+    endDrag();
     hovering = isMouseOver (true);
     updateBubble();
     repaint();
@@ -335,7 +352,7 @@ void Knob::mouseUp (const juce::MouseEvent& e)
 
 void Knob::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu() || ! isEnabled())
+    if (e.mods.isPopupMenu() || ! isEnabled() || press.blocks (e))
         return;
 
     finishWheelGesture();

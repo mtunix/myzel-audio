@@ -28,9 +28,18 @@ namespace
     }
 }
 
+void write (const SessionSnapshot& snapshot, int version, juce::MemoryBlock& destData)
+{
+    write (snapshot.copyWithParameters(), version, destData);
+}
+
 void write (juce::AudioProcessorValueTreeState& apvts, int version, juce::MemoryBlock& destData)
 {
-    auto state = apvts.copyState();
+    write (apvts.copyState(), version, destData);
+}
+
+void write (juce::ValueTree state, int version, juce::MemoryBlock& destData)
+{
     state.setProperty (versionId, version, nullptr);
 
     if (const auto xml = state.createXml())

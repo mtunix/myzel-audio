@@ -75,6 +75,9 @@ PluginEditor::PluginEditor (juce::AudioProcessor& p, std::unique_ptr<EditorContr
       baseWidth (width),
       vblank (this, [this] (double t) { animateFrame (t); })
 {
+    // First, so a session restored on another thread from here on is followed once the editor stands.
+    host.getState().state.addListener (this);
+
     setLookAndFeel (&lookAndFeel);
     setOpaque (true);
 
@@ -126,13 +129,12 @@ PluginEditor::PluginEditor (juce::AudioProcessor& p, std::unique_ptr<EditorContr
     host.getUiState().setProperty (plugin::uistate::view, toString (mode), nullptr);
     showView (mode);
     applyBaseSize (storedScale);
-
-    host.getState().state.addListener (this);
 }
 
 PluginEditor::~PluginEditor()
 {
     host.getState().state.removeListener (this);
+    cancelPendingUpdate();
     controller->getPresets().onChange = nullptr;
     manual.reset();
     tooltips.reset();
@@ -249,6 +251,15 @@ void PluginEditor::animateFrame (double timeSeconds)
 }
 
 void PluginEditor::valueTreeRedirected (juce::ValueTree&)
+{
+    // Hosts may restore a session off the message thread (JUCE's LV2 wrapper does); the editor follows on it.
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        followSession();
+    else
+        triggerAsyncUpdate();
+}
+
+void PluginEditor::followSession()
 {
     // The host restored a session while the editor is open: re-read it, then follow its view.
     view->sessionRestored();

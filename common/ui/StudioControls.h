@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/StudioTheme.h"
 #include "common/ui/TipButton.h"
 
@@ -125,6 +126,7 @@ private:
     void timerCallback() override;
     void valueChanged (float denormalised);
     void finishWheelGesture();
+    void endDrag();
     void nudge (float amount);
     float stepSize (bool fine) const noexcept;
     float quantise (float v01) const noexcept;
@@ -146,6 +148,7 @@ private:
     std::unique_ptr<juce::TextEditor> textEntry;
     juce::SharedResourcePointer<Fonts> fonts;
 
+    PressOwner press;
     float value01 = 0.0f, dragValue = 0.0f;
     juce::Point<float> lastDrag;
     float travelled = 0.0f, wheelAccumulator = 0.0f, trailing = 0.0f;

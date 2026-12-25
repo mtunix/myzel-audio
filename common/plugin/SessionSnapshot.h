@@ -23,6 +23,13 @@ public:
     /** A copy of the tree as last published, the caller's own to write to. Any thread. */
     juce::ValueTree copy() const;
 
+    /**
+        copy() with every parameter's value as it is now: the APVTS writes an automated value into the tree on a
+        timer, so the published tree may lag behind it. At rest this is apvts.copyState(), to the byte once
+        saved. What getStateInformation starts from. Any thread.
+    */
+    juce::ValueTree copyWithParameters() const;
+
     /** Publications since construction (tests). */
     int publications() const noexcept { return published.load(); }
 

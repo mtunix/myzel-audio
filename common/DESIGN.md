@@ -62,7 +62,7 @@ sibling's sound (its golden files stay bit-identical).
 | `GrainVoice` | one voice of the granular pitch shifter (WSOLA-aligned grains, power-normalised) | Cerulean (Halo) |
 | `Interpolators` | 12-tap Kaiser-windowed sinc for fractional reads (every fraction the same DC gain, never above unity), a ring buffer with a mirrored guard so every window is contiguous; `readPair` reads two rings written in lockstep at one delay, one kernel for both, each value bit-identical to `read()` | Mulberry (every machine's reads); Inkcap (`CaptureBuffer`: Glitch, Warble) |
 | `JilesAtherton` | the Jiles–Atherton tape core, RK4 in field space (validated in Umber's `models/reel/NOTES.md`) | Umber (Reel); Mulberry (Loop, Reel) uses its equations, parameters and Langevin function with its own 8x solver (`TapeCore`) |
-| `TapeCore` | the same Jiles–Atherton equations solved fast: tabulated Langevin, RK2 sub-steps of at most 0.2 in field | Mulberry (Loop, Reel at 8x); Inkcap (Crush's Tape and Cassette at 2x) |
+| `TapeCore` | the same Jiles–Atherton equations solved fast: tabulated Langevin, RK2 sub-steps of at most 0.2 in field; a field that is not finite leaves its state alone | Mulberry (Loop, Reel at 8x); Inkcap (Crush's Tape and Cassette at 2x) |
 | `TapeLosses` | a playback head's gap, spacing and thickness losses (Bertram) and contour bump as fitted low-order filters, matched (Vicanek) direct-form sections, the closed forms | Mulberry (Loop, Reel); Inkcap (Crush's head: its prototypes in TPT form, so Damage can move them) |
 | `ClockedDomain` | Holters–Parker's clocked domain: modal filters, a device sampling the input filter's exact output at its own clock instants, its held staircase into the output filter; `setClockPhase` ties the clock to a timeline | Mulberry (Bucket, Rack); Inkcap (Bits) |
 | `AnalyticFilters` | linear sections with exact responses: TPT one-pole and SVF, bilinear shelf with an exact inverse | Umber (Reel), Mulberry (Loop, Reel) |
@@ -121,6 +121,7 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 | `Drawing` | cached layers, the 4-unit grid snap, legends, screws, recesses, grooves, shadows, grain, glow |
 | `PanelArtwork` | the static front panel from a spec (knob scales, wells, grooves, legends) |
 | `Knob` | rotary control: drag/fine/wheel/keys/typed entry (Alt, Ctrl or Cmd-click; a right-click too, or, where its Tip has a manual entry, a menu with **Type a value...** and **<Name> in the manual**, F1), re-bindable, accessibility; takes the mouse down to just above its printed title (`getHitBounds`: the title's centre less 8 px), so the title's row is the panel's; double-click and Delete return to the parameter's default, or to the view's reset value (`setResetValue`, asked at the gesture, as Slider's double-click return value: Mulberry's A and B, the machine's starting point); disabled, it answers no gesture and keeps its tip and manual entry (JUCE itself sends a disabled component the mouse) |
+| `PressOwner` | which pointer holds a control or a handle (*One pointer at a time*, below): the knob, the studio's slider, the workbench's knobs and fields, the displays of Halite, Galena and Basalt |
 | `LampButton` | console key, a select key (LED bar) or a toggle key (round lamp); square, wide, compact; latching or momentary; Space or Return clicks it; takes the mouse on the key and 4 px around it (`getHitBounds`), not on the rest of its margin (shadow, focus ring) |
 | `ValueBubble` | the value read-out while hovering or dragging (above large knobs, over a deck knob's printed value); one per panel, a child of the panel, and a knob converts its anchor into the bubble's parent, so knobs nested deeper (the decks' trays) place it right |
 | `HeaderButton`, `PresetDisplay`, `HeaderBar` | the header rail (`HeaderConfig` per plugin) |
@@ -133,6 +134,11 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 | `LockBadge` | the mix lock's padlock after Mix: dim while off, lit while on; a click, Space or Return toggles the lock; takes clicks only in the hit area its placement gives it |
 | `ToggleAccessibility` | what screen readers get from an on/off button (`LockBadge`, toggle keys): a toggle button, checked while on, with JUCE's stock value (On / Off), title and help |
 | `ReductionStrip` | a panel's gain-reduction strip (Cerulean's and Mulberry's Duck): a slim LED window set into the panel (a key LED's rim and lens), lit from the top down in the plugin's colour by the value, scale and cut-off of the studio meter's reduction bar (`StudioMeters::reductionDbForGain`, 0–24 dB, `minimumShownDb`); dimmed to 40 % and unlit while inactive. The owner calls `tick (active)` from the frame clock; it repaints its own bounds only when the lit length moves a device pixel (at the scale last painted) or the state changes. No mouse, focus or accessibility of its own. `getPaintCount` lets self-tests count real paints |
+
+**One pointer at a time** (`PressOwner`): on a touch screen the first pointer down owns the press. Any other does
+nothing until it lets go: no press, drag, menu or double tap. A release can get lost, when the window goes away
+under the pointer; the press then holds nothing back. The same pointer pressing again, or another once the first
+is up, ends the old gesture and starts its own.
 
 **Keys have a role** (`LampButton::Role`, a constructor argument; *select* by default):
 
@@ -324,7 +330,8 @@ layer over the view:
   view's `animateFrame (dt)` and refreshes the header every 6 frames;
 - `PresetManager::onChange` (header and padlock) and the session listener: a session restored
   by the host refreshes the header, calls the view's `sessionRestored()` and then follows the
-  session's view.
+  session's view. Restored on another thread, it touches no component there: the editor follows on
+  the message thread, as the workbench's shell does (issue #93).
 
 A view keeps only its own controls and per-frame work; it calls `refreshHeader` when it changes
 something the header shows. Switching is immediate (the header is not part of the view it
@@ -553,7 +560,8 @@ mono; meters 8; knob values 13 / 11 mono (11.5 / 10 on compact knobs); totals 17
 - **Gestures and undo:** a drag is one host gesture and one undo step from mouse-down to mouse-up, and
   starts only after 3 px (a click is no edit). A burst of wheel or arrow steps is one gesture and one undo
   step until 400 ms pass without one; any other edit inside it (Home, End, Delete, typed entry, a click, the
-  accessibility interface) closes the burst first. A control closed mid-drag ends the drag's gesture. Typed
+  accessibility interface) closes the burst first. A control closed mid-drag ends the drag's gesture. A second
+  finger does nothing, its double tap neither, until the first lets go (`PressOwner`). Typed
   entry, a reset, a segment, a switch: one step each. UI state is never an undo step.
 - **Speed** (`SpeedBinding`): an Auto switch and a fixed release as one control; the first eighth of the
   travel is Auto, the rest the release on its own scale. Turning up from Auto with the wheel or keys goes to
@@ -911,7 +919,14 @@ in their self-tests.
   values on switches that `replaceState()` would skip, and gives a stored value that is not
   finite (a damaged session) the parameter's default.
 - `SessionSnapshot`: a copy of the state tree, republished after every change on the thread that made it, so
-  `getStateInformation`, which a host may call on any thread, never reads the live tree (Galena, Basalt).
+  `getStateInformation`, which a host may call on any thread, never reads the live tree (issue #84: a save during
+  an edit crashed). A processor holds one, declared after the APVTS and whatever else writes the tree while it is
+  built, before the presets, and saves with `sessionState::write (snapshot, stateVersion, destData)`; one that adds
+  properties changes `snapshot.copyWithParameters()` and writes that, taking the values from atomics (Halite's
+  latency mode). `copyWithParameters()` is the published tree with every parameter's value as it is now, since the
+  APVTS writes an automated value into the tree only on its timer; at rest the bytes are those of the live tree.
+  `testing/SessionChecks.h` has the tests every plugin's session cases use. `sessionState::write (apvts, …)` reads the
+  live tree and is for tests.
 - `UiState.h`: the shared UI state keys (scale, view, preset name, A/B, mix lock; a document
   preset's file and baseline).
 - `SettingsFile`: the user's settings, never the session's: `userApplicationDataDirectory/Myzel
@@ -977,6 +992,7 @@ by `tools/release.py screenshots <id>` (`docs/RELEASING.md`, *The screenshots*).
 | File | Role |
 |---|---|
 | `UiTestKit` | `check`, mouse events and drags, gesture recorder, parameter helpers, `saveSnapshot`, `focusRepaints` (whether keyboard focus changes how part of a component paints: a disc knob's read-out and label must not; the focus returns to where it was), `brightRows` (where a lit key's LED and label caps sit, for placement checks), `stripPixels` (what a `ReductionStrip` draws in its parent's render: the lit run, anything lit outside its window, the unlit window's brightness) |
+| `SessionChecks` | a session saved on another thread (*Presets, A/B, session*): `checkSavesWhileEditing` (2 s of saves while the plugin's own edits run, each one whole), `checkSaveLeavesTheTree` (an automated value is in the save, the live tree untouched), called from each plugin's `SessionTests.cpp` |
 | `ScratchSession` | redirects every file written for the user (user presets, the settings file) to a fresh temp folder, and deletes it afterwards. Create it before any processor: the `PresetManager` scans its folder when it is built |
 | `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, `--tips` (only the tooltip sheet: `saveTipSheet` draws the plugin's representative tips with the real `KitLookAndFeel` into `tooltips.png` and `tooltips@2x.png`), all in a scratch session. The plugin brings its scenes, meter seeding, self-test and tips |
 | `StartWetChecks` | Start Wet's cases through a send effect's processor (return track, other tracks, Always and Never, restores in every order, a prepare on another thread, later track changes, outside a wrapper), called from each plugin's `StartWetTests.cpp` |
@@ -985,7 +1001,7 @@ by `tools/release.py screenshots <id>` (`docs/RELEASING.md`, *The screenshots*).
 | `ManualScenes` | `saveManualScene`: a section view of the binary's manual (a section, a row, or a sample of the subset, `manualSubsetSample`) on a stand-in card over a backdrop, at 1x and 2x, for the snapshot tools (Halite's workbench card, Mulberry's Tip) |
 | `ManualChecks` | the `[manual]` checks each plugin's `ManualTests.cpp` runs on its embedded manual (*Manual*): every anchor against the test's fixed list from GitHub, unknown anchors and rows empty, the online link, every map entry resolving; `checkNoManual` for a plugin without one |
 | `WorkbenchSelfTest` | `checkContrast`: the lane palette's contrast pairs and the plugin's own in both themes, and the palette's rules (*Workbench*, *Lane palette*); the workbench editor shell's checks (`checkShell<Editor>`, on editors of their own): opening size, limits and free aspect, every ⚙ size set, ticked and stored under the editor's name, the size and theme never in the session, `setWindowSize`'s minimum, Help offered or not, Dark and Light applied, ticked and stored, a new editor in the user's theme, System following the desktop, Escape with nothing open left to the host, the undo keys through the controller (or left to the host without a history), and closing on the desktop with a part in keyboard focus |
-| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), ⚙ › Start Wet where the header has it (On return tracks by default, each choice stored and ticked, the open instance's mix lock left alone), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), tooltips (`checkPlainTooltips`, both views: no tooltip, accessible help or title holds the markup, every stored tip matches its tooltip, and the editor's `TipWindow` shows a tip in sections), the two views (switching, header keys, session and default view, following a restored session), and the manual section view's contrast on the plugin's Tip palette (`checkManualContrast`, also run by Inkcap's own self-test), and the grown Tip (`checkTipManualInViews`; `EditorCheckSpec::setDeckOpen` adds the panel with its deck open) |
+| `EditorSelfTest` | the checks of shared editor code, which every self-test runs (`runEditorChecks`): user presets land in the scratch folder, A/B, the mix lock and its padlock (a click, Space and Return lock and unlock in both views, the ⚙ tick and the padlock follow each other, cursor, accessible toggle with its value; per view: a hit area of the kit's minimum holding the glyph, no control of the view, Mix included, taking any point of it, Mix's text field opening clear of it, and the padlock right after Mix for Tab and screen readers), ⚙ › Start Wet where the header has it (On return tracks by default, each choice stored and ticked, the open instance's mix lock left alone), the panel's keys (toggle keys are accessible toggles with their state and value and switch on Space, every lamp's fade settles), tooltips (`checkPlainTooltips`, both views: no tooltip, accessible help or title holds the markup, every stored tip matches its tooltip, and the editor's `TipWindow` shows a tip in sections), the two views (switching, header keys, session and default view, following a restored session, one restored on another thread too), and the manual section view's contrast on the plugin's Tip palette (`checkManualContrast`, also run by Inkcap's own self-test), and the grown Tip (`checkTipManualInViews`; `EditorCheckSpec::setDeckOpen` adds the panel with its deck open). Its pointer checks serve any editor: `checkOnePointer` (a control or a handle under a second finger, its double tap, and after a press whose release got lost), `secondPointer`, `pointerDrag`, `pressAndLoseRelease` |
 
 `Tip` has unit tests in Mulberry's suite (`plugins/mulberry/tests/TipTests.cpp`, `[tips]`: markup
 round trip, plain text, a plain string as description only, setTip and the window's choice, the Manual

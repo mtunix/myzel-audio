@@ -26,6 +26,19 @@ juce::ValueTree SessionSnapshot::copy() const
     return held.createCopy();
 }
 
+juce::ValueTree SessionSnapshot::copyWithParameters() const
+{
+    auto state = copy();
+
+    // As the APVTS's own flush: a value the tree holds already keeps its type and text.
+    for (auto child : state)
+        if (const auto* value = apvts.getRawParameterValue (child["id"].toString()))
+            if (const auto now = value->load(); ! child.hasProperty ("value") || ! juce::approximatelyEqual ((float) child["value"], now))
+                child.setProperty ("value", now, nullptr);
+
+    return state;
+}
+
 void SessionSnapshot::publish()
 {
     auto fresh = apvts.state.createCopy();

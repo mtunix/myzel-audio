@@ -9,6 +9,9 @@
 #include "common/ui/ManualSectionView.h"
 #include "common/ui/PluginEditor.h"
 
+#include <algorithm>
+#include <thread>
+
 namespace myzel::testing
 {
 
@@ -394,6 +397,193 @@ inline void checkLampKeys (ui::PluginEditor& editor)
     check (! keys.empty() && settled == (int) keys.size(), "every key's lamp fade settles within half a second");
 }
 
+/** A second pointer, as a touch screen has: JUCE makes one when a window first sees its finger. */
+inline juce::MouseInputSource secondPointer()
+{
+    juce::Component window;
+    window.setSize (20, 20);
+    window.addToDesktop (0);
+    window.setVisible (true);
+    const auto touch = juce::MouseInputSource::InputSourceType::touch;
+    const auto now = juce::Time::currentTimeMillis();
+    window.getPeer()->handleMouseEvent (touch, { 5.0f, 5.0f }, juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, now, {}, 1);
+    window.getPeer()->handleMouseEvent (touch, { 5.0f, 5.0f }, {}, 0.0f, 0.0f, now + 1, {}, 1);
+    const auto main = juce::Desktop::getInstance().getMainMouseSource();
+    for (const auto& source : juce::Desktop::getInstance().getMouseSources())
+        if (source != main)
+            return source;
+    return main;
+}
+
+/** An event of any pointer, its press at `start`. */
+inline juce::MouseEvent pointerAt (const juce::MouseInputSource& source, juce::Component& c, juce::Point<float> start, juce::Point<float> pos,
+                                   bool dragged, int clicks = 1)
+{
+    const auto now = juce::Time::getCurrentTime();
+    return { source, pos, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, start, now, clicks, dragged };
+}
+
+/** One pointer's whole press, drag and release. */
+inline void pointerDrag (const juce::MouseInputSource& source, juce::Component& c, juce::Point<float> from, juce::Point<float> to)
+{
+    c.mouseDown (pointerAt (source, c, from, from, false));
+    c.mouseDrag (pointerAt (source, c, from, to, true));
+    c.mouseUp (pointerAt (source, c, from, to, true));
+}
+
+/** Runs `press` with the mouse really held, as JUCE sees it, and lets go over another window: what was pressed never hears of it. */
+template <typename Press>
+void pressAndLoseRelease (Press&& press)
+{
+    juce::Component window;
+    window.setSize (20, 20);
+    window.addToDesktop (0);
+    window.setVisible (true);
+    const auto mouse = juce::MouseInputSource::InputSourceType::mouse;
+    const auto now = juce::Time::currentTimeMillis();
+    window.getPeer()->handleMouseEvent (mouse, { 5.0f, 5.0f }, juce::ModifierKeys::leftButtonModifier, 0.0f, 0.0f, now);
+    const auto held = juce::Desktop::getInstance().getMainMouseSource().isDragging();
+    press();
+    window.getPeer()->handleMouseEvent (mouse, { 5.0f, 5.0f }, {}, 0.0f, 0.0f, now + 1);
+    if (! held || juce::Desktop::getInstance().getMainMouseSource().isDragging())
+        check (false, "the mouse can be held and let go for the test");
+}
+
+/**
+    One pointer at a time on a control or a display's handle that drags one parameter from `from` along `step`, the way
+    with room for four of them (a handle's step 4 px, so that `from` still grabs it): a second finger, its double tap too, changes nothing, and a press whose release got lost blocks no later one.
+*/
+inline void checkOnePointer (juce::Component& c, juce::RangedAudioParameter& parameter, juce::Point<float> from, juce::Point<float> step, const juce::String& name)
+{
+    const auto mouse = juce::Desktop::getInstance().getMainMouseSource(), finger = secondPointer();
+    check (finger != mouse, "there is a second pointer to test with");
+    const auto original = parameter.getValue();
+    GestureRecorder gestures;
+    parameter.addListener (&gestures);
+    auto figures = [&] (float a, float b)
+    {
+        return " (" + juce::String (a, 3) + ", " + juce::String (b, 3) + "; " + juce::String (gestures.begins) + " begun, " + juce::String (gestures.ends) + " ended)";
+    };
+    auto entryOpen = [&c] { return std::ranges::any_of (c.getChildren(), [] (auto* child) { return child->isVisible() && dynamic_cast<juce::TextEditor*> (child) != nullptr; }); };
+    auto say = [&] (bool ok, const juce::String& what) { check (ok, (name + ": " + what).toRawUTF8()); };
+
+    c.mouseDown (pointerAt (mouse, c, from, from, false));
+    c.mouseDrag (pointerAt (mouse, c, from, from + step, true));
+    const auto held = parameter.getValue();
+    pointerDrag (finger, c, from, from - step * 2.0f);
+    say (juce::exactlyEqual (parameter.getValue(), held) && gestures.begins == 1 && gestures.ends == 0,
+         "a second finger changes nothing" + figures (held, parameter.getValue()));
+    c.mouseDoubleClick (pointerAt (finger, c, from, from, false, 2));
+    say (juce::exactlyEqual (parameter.getValue(), held) && gestures.begins == 1 && ! entryOpen(),
+         "nor does its double tap" + figures (held, parameter.getValue()));
+    c.mouseDrag (pointerAt (mouse, c, from, from + step * 2.0f, true));
+    c.mouseUp (pointerAt (mouse, c, from, from + step * 2.0f, true));
+    say (! juce::approximatelyEqual (held, original) && (parameter.getValue() - held) * (held - original) > 0.0f && gestures.begins == 1 && gestures.ends == 1,
+         "and the first goes on, one gesture" + figures (held, parameter.getValue()));
+
+    for (const auto& next : { mouse, finger })
+    {
+        parameter.setValueNotifyingHost (original);
+        gestures.begins = gestures.ends = 0;
+        pressAndLoseRelease ([&]
+        {
+            c.mouseDown (pointerAt (mouse, c, from, from, false));
+            c.mouseDrag (pointerAt (mouse, c, from, from + step, true));
+        });
+        const auto left = parameter.getValue();
+        pointerDrag (next, c, from, from + step * 2.0f);
+        say ((parameter.getValue() - left) * (left - original) > 0.0f && gestures.begins == 2 && gestures.ends == 2,
+             juce::String ("a press whose release got lost blocks no later one, ") + (next == mouse ? "the mouse's" : "a finger's")
+                 + figures (left, parameter.getValue()));
+    }
+
+    parameter.setValueNotifyingHost (original);
+    parameter.removeListener (&gestures);
+}
+
+/** One pointer at a time on the kit's knob in the panel and its slider in the studio. Starts and ends in the panel. */
+inline void checkOnePointerInViews (ui::PluginEditor& editor, const EditorCheckSpec& spec)
+{
+    std::printf ("One pointer at a time\n");
+    ui::Knob* knob = nullptr;
+    ui::StudioSlider* slider = nullptr;
+    std::function<void (juce::Component&)> find = [&] (juce::Component& c)
+    {
+        if (! c.isVisible())
+            return;
+        if (auto* k = dynamic_cast<ui::Knob*> (&c); k != nullptr && k->getParameter().getParameterID() == spec.parameter)
+            knob = k;
+        if (auto* s = dynamic_cast<ui::StudioSlider*> (&c); s != nullptr && s->getParameter().getParameterID() == spec.parameter)
+            slider = s;
+        for (auto* child : c.getChildren())
+            find (*child);
+    };
+    auto run = [] (juce::Component& c, juce::RangedAudioParameter& p, juce::Point<float> from, const char* name)
+    {
+        checkOnePointer (c, p, from, { 0.0f, p.getValue() < 0.5f ? -20.0f : 20.0f }, name);
+    };
+
+    find (editor);
+    check (knob != nullptr, "the panel has the parameter's knob");
+    if (knob != nullptr)
+        run (*knob, knob->getParameter(), knob->getLocalBounds().toFloat().getCentre(), "Knob");
+
+    editor.setView (ui::ViewMode::studio);
+    find (editor);
+    check (slider != nullptr, "the studio has the parameter's slider");
+    if (slider != nullptr)
+        run (*slider, slider->getParameter(), slider->barArea().getCentre(), "Slider");
+    editor.setView (ui::ViewMode::panel);
+}
+
+/**
+    A session the host restores on a thread of its own (JUCE's LV2 wrapper does): no component changes on that thread,
+    the editor follows on the message thread, and an editor closed before that goes quietly. Starts in the panel, ends
+    in the studio.
+*/
+template <typename Processor, typename Editor>
+void checkRestoreOffTheMessageThread (Processor& processor, Editor& editor, const EditorCheckSpec& spec)
+{
+    using ui::ViewMode;
+    auto& presets = editor.getController().getPresets();
+    auto& save = editor.getHeader().getSaveButton();
+    const auto restoreElsewhere = [] (Processor& p, const juce::MemoryBlock& session)
+    {
+        std::thread ([&] { p.setStateInformation (session.getData(), (int) session.getSize()); }).join();
+    };
+
+    // A studio session with an edited preset and the mix lock on: following it moves the view, the Save key and the padlock.
+    const auto lockable = presets.canLockMix();
+    juce::MemoryBlock session;
+    presets.load (2);
+    detail::nudge (processor, spec.parameter);
+    presets.setMixLocked (lockable);
+    editor.setView (ViewMode::studio);
+    processor.getStateInformation (session);
+    presets.load (2);
+    presets.setMixLocked (false);
+    editor.setView (ViewMode::panel);
+    check (! save.isVisible(), "an unedited preset has no Save key");
+
+    restoreElsewhere (processor, session);
+    check (! editor.getMixLockBadge().isLocked() && ! save.isVisible() && editor.getViewMode() == ViewMode::panel,
+           "a session restored on another thread changes no component on it");
+    detail::pumpMessages();
+    check (editor.getMixLockBadge().isLocked() == lockable && save.isVisible() && editor.getViewMode() == ViewMode::studio,
+           "the editor follows it on the message thread");
+    presets.setMixLocked (false);
+    presets.load (2);
+
+    {
+        Processor closing;
+        auto closed = std::make_unique<Editor> (closing);
+        restoreElsewhere (closing, session);
+        closed.reset();
+        detail::pumpMessages();
+        check (true, "an editor closed before it has followed is gone without a trace");
+    }
+}
+
 /**
     The two views: synchronous and header switching, the header keys, the session's view, the
     default view for new instances, and following a restored session. Starts and ends in the panel.
@@ -451,11 +641,15 @@ void checkTwoViews (Processor& processor, Editor& editor, const EditorCheckSpec&
     processor.setStateInformation (studioSession.getData(), (int) studioSession.getSize());
     detail::pumpMessages();
     check (editor.getViewMode() == ViewMode::studio, "a restored session's view is followed");
+    editor.setView (ViewMode::panel);
+    checkRestoreOffTheMessageThread (processor, editor, spec);
 
     // The header belongs to the editor, not to the view it replaces, so a click switches at once.
     header.getViewButton (ViewMode::panel).onClick();
     check (editor.getViewMode() == ViewMode::panel, "a header click switches to the panel straight away");
     check (ui::viewPreference::getDefault (spec.pluginName) == ViewMode::panel, "and the panel is the default again");
+
+    checkOnePointerInViews (editor, spec);
 }
 
 /**

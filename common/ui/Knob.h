@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/Drawing.h"
+#include "common/ui/PressOwner.h"
 #include "common/ui/ValueBubble.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -124,6 +125,7 @@ private:
     void valueChanged (float denormalised);
     void beginEdit();
     void endEdit();
+    void endDrag();
     void finishWheelGesture();
     void setFromDrag (float newRaw);
     float resetValue() const;
@@ -155,6 +157,7 @@ private:
 
     drawing::CachedLayer bodyLayer, capLayer;
 
+    PressOwner press;
     float value01 = 0.0f;
     float dragRaw = 0.0f;
     float lastDragY = 0.0f;

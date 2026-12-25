@@ -7,7 +7,8 @@
 /**
     Redirects every file a plugin writes for the user (user presets, the settings file, the
     diagnostic build's track-info log) to a fresh temporary folder, and deletes it again. Create it
-    before any processor exists: the PresetManager scans the preset folder in its constructor.
+    before any processor exists: the PresetManager scans the preset folder in its constructor. The name
+    is random, as ScratchPresets' is: tools started together could be handed the same free one.
 */
 namespace myzel::testing
 {
@@ -17,7 +18,7 @@ class ScratchSession
 public:
     explicit ScratchSession (const juce::String& pluginName)
         : directory (juce::File::getSpecialLocation (juce::File::tempDirectory)
-                         .getNonexistentChildFile (pluginName.toLowerCase() + "-ui-scratch", {}, false))
+                         .getChildFile (pluginName.toLowerCase() + "-ui-scratch-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64())))
     {
         directory.createDirectory();
         plugin::PresetManager::setUserPresetDirectoryOverride (getPresetDirectory());

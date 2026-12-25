@@ -25,7 +25,8 @@ namespace myzel::ui
 */
 class PluginEditor : public juce::AudioProcessorEditor,
                      public TipManualHost,
-                     private juce::ValueTree::Listener
+                     private juce::ValueTree::Listener,
+                     private juce::AsyncUpdater
 {
 public:
     using ViewFactory = std::function<std::unique_ptr<EditorView> (ViewMode, EditorController&)>;
@@ -66,6 +67,8 @@ private:
     void applyBaseSize (float newScale);
     void updateMixLockBadge();
     void valueTreeRedirected (juce::ValueTree&) override;
+    void handleAsyncUpdate() override { followSession(); }
+    void followSession();
 
     plugin::PresetHost& host;
     KitLookAndFeel lookAndFeel;                       // declared first: outlives every child

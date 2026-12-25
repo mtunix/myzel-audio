@@ -59,7 +59,7 @@ void EchoEngine::prepare (double sampleRate, int)
     flutterRandom.setSeed (seed * 104729u + 23u);
 
     recordLowCut.setCutoff (40.0f, fs);
-    loopLowLoss.setCutoff (110.0f, fs);
+    loopLowLoss.setCutoff (loopLowCutHz, fs);
 
     diffuserL.prepare (sampleRate, diffuseLMs, maxSizeScale);
     diffuserR.prepare (sampleRate, diffuseRMs, maxSizeScale);
@@ -132,8 +132,7 @@ void EchoEngine::process (const float* inL, const float* inR, float* outL, float
     snapNext = false;
 
     // Tape tone: Tone moves the head/tape loss; the record and playback paths stay warm.
-    const auto loopLossHz = 3600.0f * std::pow (2.0f, 0.75f * std::clamp (p.tone, -1.0f, 1.0f));
-    loopHighLoss.setCutoff (loopLossHz, fs);
+    loopHighLoss.setCutoff (loopHighCutHz (p.tone), fs);
     recordHighCut.setCutoff (9000.0f, fs);
     const auto playbackHz = std::min (6500.0f * std::pow (2.0f, 0.6f * std::clamp (p.tone, -1.0f, 1.0f)), 0.45f * (float) fs);
     playbackL.setCutoff (playbackHz, fs);

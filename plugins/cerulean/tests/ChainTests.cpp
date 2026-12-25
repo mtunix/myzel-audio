@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstring>
+#include <limits>
 
 using namespace cerulean;
 
@@ -330,6 +331,63 @@ TEST_CASE ("Chain: any block size works and renders are deterministic", "[chain]
         INFO ("block size " << blockSize << ": difference to 512 " << errorDb << " dB");
         CHECK (errorDb < -40.0);
     }
+}
+
+TEST_CASE ("Chain: a NaN or infinite input sample reads as 0, on every algorithm", "[chain][input]")
+{
+    constexpr auto inf = std::numeric_limits<float>::infinity();
+    const auto render = [] (Algorithm algorithm, float badSample)
+    {
+        auto chain = makeChain();
+        const auto input = [badSample] (size_t i, int ch) { return i == 9000 + (size_t) ch * 7 ? badSample : noiseFor (i, ch, 0.5); };
+        std::vector<dsp::ChainMeters> meters;
+        auto r = run (*chain, 1.0, 512, input,
+                      [algorithm] (size_t, dsp::ChainSettings& s) { s.algorithm = algorithm; s.mix = 0.5f; s.duck = true; }, &meters);
+        for (const auto& m : meters)
+            REQUIRE (std::isfinite (m.inputRms + m.inputPeak + m.wetRms + m.wetPeak + m.outputRms + m.outputPeak + m.duckGain));
+        return r;
+    };
+
+    for (const auto& a : algorithmInfos)
+    {
+        INFO (a.name);
+        const auto expected = render (a.algorithm, 0.0f);
+        for (const auto bad : { std::numeric_limits<float>::quiet_NaN(), inf, -inf })
+        {
+            const auto out = render (a.algorithm, bad);
+            CHECK (std::memcmp (out.left.data(), expected.left.data(), out.left.size() * sizeof (float)) == 0);
+            CHECK (std::memcmp (out.right.data(), expected.right.data(), out.right.size() * sizeof (float)) == 0);
+        }
+    }
+}
+
+TEST_CASE ("Chain: the reverb comes back after a sample so large that its filters or engine overflow", "[chain][input]")
+{
+    // 1e30 overflows Halo's loop, 3.4e38 the input filters: NaN from inside, which cleaning the input cannot catch.
+    for (const auto huge : { 1.0e30f, 3.4e38f })
+        for (const auto& a : algorithmInfos)
+        {
+            const auto render = [&a] (float sample)
+            {
+                auto chain = makeChain();
+                const auto input = [sample] (size_t i, int ch)
+                {
+                    return i == 9000 ? sample : (double) i >= 6.0 * fs ? noiseFor (i, ch, 6.5) : 0.0f;
+                };
+                return run (*chain, 7.0, 512, input, [&a] (size_t, dsp::ChainSettings& s)
+                {
+                    s.algorithm = a.algorithm;
+                    s.wetOnly = true;
+                    s.engine.decaySeconds = 0.3f;
+                });
+            };
+
+            const auto out = render (huge);
+            const auto from = (size_t) (0.5 * fs);
+            INFO (a.name << ", one sample at " << huge);
+            REQUIRE (analysis::allFinite ({ { out.left.begin() + (long) from, out.left.end() }, { out.right.begin() + (long) from, out.right.end() }, fs }));
+            CHECK (std::abs (windowDb (out, 6.1, 6.5) - windowDb (render (0.0f), 6.1, 6.5)) < 1.5);
+        }
 }
 
 TEST_CASE ("Chain: sample rates 44.1 to 192 kHz", "[chain]")

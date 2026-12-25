@@ -102,7 +102,9 @@ in (mono or stereo) ─► Input Low/High Cut ─► Duck detector (dry) ─┐
   renders are bit-identical.
 - **Denormals:** `ScopedNoDenormals`, FTZ/DAZ, plus a −300 dB dither in feedback loops, so the CPU
   doesn't spike as tails die.
-- `getTailLengthSeconds()` follows Decay (and is infinite while frozen). Latency is 0.
+- `getTailLengthSeconds()` follows Decay, the pre-delay and Echo's repeats, synced times at the last
+  tempo played (and is infinite while frozen; Settled 8). Latency is 0.
+- **Bad input:** a NaN or infinite input sample reads as 0 (Settled 7).
 - All parameters are smoothed. Size and Pre-delay changes are slew-limited (a pitch glide, like
   hardware), not crossfaded.
 
@@ -363,3 +365,15 @@ docs/                  MANUAL.md, screenshots
    under See also for Param A/B. Alternative: the table split into two of three columns (what it is and good for;
    Param A and B), so the card could draw it and mark the key's row; left for the maintainer, as it rewrites the
    manual's best-known table.
+7. **A bad sample never outlives itself** (issue #91, 2026-12-25; **to confirm**). NaN and infinity at the input read
+   as 0 before anything sees them, as in Umber. Umber's clamp of finite input to +60 dBFS is left out: finite input
+   stays bit-identical. A finite sample near the float limit can still overflow the input filters (3.4e38, every
+   algorithm) or an engine (1e30, Halo); the filters with the pre-delay, or the engine, are then reset, where they
+   stayed NaN for good. A huge sample that overflows nothing still rings out at its own level. Alternative: Umber's
+   clamp, which would also stop that.
+8. **The reported tail** (issue #95, 2026-12-25; **to confirm**): pre-delay + 1.5 × Decay + 2 s, plus Billow's 6 s. The
+   factor is 1.1 × Low End where that is more (2×: 2.2), as the low band then rings longest: Plate at Decay 10 s
+   needs 21.6 s. On Echo the repeats' own trail to −60 dB (`EchoEngine::trailSeconds`, `algorithms/echo/NOTES.md`)
+   takes the Decay term's place where it is longer, instead of a fixed 6 s on top.
+9. **The session a host saves is `SessionSnapshot`'s copy**, never the live tree, as a host may ask on any thread
+   (issue #84, 2026-12-25; `common/DESIGN.md`, *Presets, A/B, session*).

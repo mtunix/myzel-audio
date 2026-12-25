@@ -49,6 +49,20 @@ public:
         return ceiling * maps::clamp01 (repeats01);
     }
 
+    static constexpr float loopLowCutHz = 110.0f;
+    static float loopHighCutHz (float tone) noexcept { return 3600.0f * std::pow (2.0f, 0.75f * std::clamp (tone, -1.0f, 1.0f)); }
+
+    /**
+        Seconds until the repeats alone are 60 dB down, a little on the long side: each pass at the
+        gain of the loop filters' loudest frequency (the plate's Decay comes on its own).
+    */
+    static double trailSeconds (float repeats01, float echoMs, float tone) noexcept
+    {
+        const auto high = (double) loopHighCutHz (tone);
+        const auto pass = (double) feedbackFor (repeats01, echoMs) * high / (high + (double) loopLowCutHz);
+        return echoMs * 0.001 * (1.0 + 3.0 / -std::log10 (std::max (pass, 1.0e-3)));
+    }
+
     /** The tape's soft saturation: tanh-like (Pade), |y| <= |x|, slope <= 1, smooth limit at +-1. */
     static float saturate (float x) noexcept
     {

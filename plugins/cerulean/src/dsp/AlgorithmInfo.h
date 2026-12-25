@@ -40,7 +40,7 @@ struct AlgorithmInfo
     */
     float sizeLevelExponent = 0.5f;
 
-    float extraTailSeconds = 0.0f;  // added to the processor's tail length (echo repeats, blooms)
+    float extraTailSeconds = 0.0f;  // added to the processor's tail length (Billow's bloom)
 
     int paramASteps = 0;            // discrete positions of Param A / B; 0 = continuous
     int paramBSteps = 0;
@@ -64,7 +64,7 @@ inline constexpr std::array<AlgorithmInfo, numAlgorithms> algorithmInfos { {
     { .algorithm = Algorithm::choir,  .name = "Choir",  .key = "choir",  .sizeLevelExponent = 0.59f,
       .paramASteps = 5, .paramBSteps = 4 },
     { .algorithm = Algorithm::echo,   .name = "Echo",   .key = "echo",   .sizeLevelExponent = 0.44f,
-      .extraTailSeconds = 6.0f, .paramATime = TimeMapping { 20.0f, 75.0f } },
+      .paramATime = TimeMapping { 20.0f, 75.0f } },
 } };
 
 static_assert ([]

@@ -1,6 +1,11 @@
+#include "dsp/AlgorithmInfo.h"
 #include "plugin/PluginProcessor.h"
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <vector>
 
 using namespace cerulean;
 
@@ -19,6 +24,53 @@ namespace
         l.inputBuses.add (in);
         l.outputBuses.add (out);
         return l;
+    }
+
+    struct FixedTempo final : juce::AudioPlayHead
+    {
+        explicit FixedTempo (double b) : bpm (b) {}
+        juce::Optional<PositionInfo> getPosition() const override
+        {
+            PositionInfo info;
+            info.setBpm (bpm);
+            return info;
+        }
+        double bpm;
+    };
+
+    /** Seconds from the start of a 50 ms noise burst until the wet stays 60 dB under its loudest 10 ms. */
+    double measuredTail (CeruleanProcessor& p, double seconds, bool lowNoise = false)
+    {
+        constexpr int n = 480;
+        p.setPlayConfigDetails (2, 2, 48000.0, n);
+        p.prepareToPlay (48000.0, n);
+        setParam (p, params::wetOnly, 1.0f);
+
+        juce::AudioBuffer<float> buffer (2, n);
+        juce::MidiBuffer midi;
+        juce::Random random (7);
+        std::vector<double> energy;
+        std::array<float, 2> lowpassed {};
+        for (int block = 0; block < (int) (seconds * 100.0); ++block)
+        {
+            buffer.clear();
+            for (int i = 0; block < 5 && i < n; ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    const auto white = 0.5f * random.nextFloat() - 0.25f;
+                    auto& low = lowpassed[(size_t) ch];
+                    low += 0.02f * (white - low);   // about 150 Hz
+                    buffer.setSample (ch, i, lowNoise ? 8.0f * low : white);
+                }
+            p.processBlock (buffer, midi);
+
+            const auto l = (double) buffer.getRMSLevel (0, 0, n), r = (double) buffer.getRMSLevel (1, 0, n);
+            energy.push_back (l * l + r * r);
+        }
+
+        const auto floor = *std::max_element (energy.begin(), energy.end()) * 1.0e-6;
+        const auto last = std::find_if (energy.rbegin(), energy.rend(), [floor] (double e) { return e > floor; });
+        return 0.01 * (double) std::distance (last, energy.rend());
     }
 }
 
@@ -159,6 +211,78 @@ TEST_CASE ("Processor: tail length follows Decay and is infinite when frozen", "
     CHECK (p.getTailLengthSeconds() >= 15.0);
     setParam (p, params::freeze, 1.0f);
     CHECK (std::isinf (p.getTailLengthSeconds()));
+}
+
+TEST_CASE ("Processor: Echo's tail covers its repeats, whatever Echo Time, Repeats, Decay and Tone", "[processor][tail]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+
+    for (const auto time : { 0.0f, 50.0f, 100.0f })
+        for (const auto repeats : { 0.0f, 50.0f, 100.0f })
+            for (const auto decay : { 0.3f, 3.0f })
+                for (const auto tone : { 0.0f, params::toneRange })
+                {
+                    CeruleanProcessor p;
+                    setParam (p, params::algorithm, (float) Algorithm::echo);
+                    setParam (p, params::paramA, time);
+                    setParam (p, params::paramB, repeats);
+                    setParam (p, params::decay, decay);
+                    setParam (p, params::tone, tone);
+
+                    const auto needed = measuredTail (p, 30.0);
+                    const auto reported = p.getTailLengthSeconds();
+                    INFO ("Echo Time " << time << " %, Repeats " << repeats << " %, Decay " << decay << " s, Tone " << tone
+                          << ": " << needed << " s to -60 dB, " << reported << " s reported");
+                    CHECK (reported >= needed);
+                    CHECK (reported <= 2.0 * needed + 2.5);
+                }
+}
+
+TEST_CASE ("Processor: with Low End up the tail covers the low band, which rings longest", "[processor][tail]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+
+    for (const auto algorithm : { Algorithm::plate, Algorithm::echo })
+    {
+        CeruleanProcessor p;
+        setParam (p, params::algorithm, (float) algorithm);
+        setParam (p, params::decay, 10.0f);
+        setParam (p, params::lowEnd, 2.0f);
+
+        const auto needed = measuredTail (p, 40.0, true);
+        const auto reported = p.getTailLengthSeconds();
+        INFO (info (algorithm).name << ", Decay 10 s, Low End 2x: " << needed << " s to -60 dB, " << reported << " s reported");
+        CHECK (reported >= needed);
+        CHECK (reported <= 1.5 * needed);
+    }
+}
+
+TEST_CASE ("Processor: the tail follows a synced Echo Time and Pre-delay at the host's last tempo", "[processor][tail]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    FixedTempo tempo (60.0);
+
+    CeruleanProcessor echo;
+    setParam (echo, params::algorithm, (float) Algorithm::echo);
+    setParam (echo, params::paramB, 100.0f);
+    setParam (echo, params::echoSync, 1.0f);
+    setParam (echo, params::echoNote, (float) NoteValue::n1_2);    // 2 s at 60 BPM, 1 s at the BPM parameter's 120
+    const auto atOwnTempo = echo.getTailLengthSeconds();
+    echo.setPlayHead (&tempo);
+    const auto needed = measuredTail (echo, 30.0);
+    INFO ("Echo 1/2 at 60 BPM: " << needed << " s to -60 dB, " << echo.getTailLengthSeconds() << " s reported, " << atOwnTempo << " s before the host's tempo");
+    CHECK (echo.getTailLengthSeconds() >= needed);
+    CHECK (echo.getTailLengthSeconds() > atOwnTempo);
+
+    CeruleanProcessor hall;
+    setParam (hall, params::algorithm, (float) Algorithm::hall);
+    setParam (hall, params::decay, 0.1f);
+    setParam (hall, params::preDelaySync, 1.0f);
+    setParam (hall, params::preDelayNote, (float) NoteValue::n1_2);
+    hall.setPlayHead (&tempo);
+    const auto hallNeeds = measuredTail (hall, 6.0);
+    INFO ("Hall, Decay 0.1 s, 2 s pre-delay: " << hallNeeds << " s to -60 dB, " << hall.getTailLengthSeconds() << " s reported");
+    CHECK (hall.getTailLengthSeconds() >= hallNeeds);
 }
 
 TEST_CASE ("Processor: preset notifications reach the chain settings", "[processor]")

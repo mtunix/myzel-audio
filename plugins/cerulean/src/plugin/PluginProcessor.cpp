@@ -4,6 +4,7 @@
 
 #include "dsp/AlgorithmInfo.h"
 #include "dsp/Mappings.h"
+#include "dsp/algorithms/echo/EchoEngine.h"
 #include "ui/FactoryPresets.h"
 
 #if __has_include("ui/CeruleanEditor.h")
@@ -138,9 +139,14 @@ double CeruleanProcessor::getTailLengthSeconds() const
     if (flag (params.freeze))
         return std::numeric_limits<double>::infinity();
 
-    const auto algorithm = static_cast<Algorithm> (juce::jlimit (0, numAlgorithms - 1, choice (params.algorithm)));
-    return 1.5 * (double) params.decay->load() + 2.0   // RT60 is -60 dB; go a little further
-           + (double) info (algorithm).extraTailSeconds;
+    const auto s = readSettings (meters.hostHasTempo.load (std::memory_order_relaxed) ? meters.bpm.load (std::memory_order_relaxed) : 0.0);
+    // RT60 is -60 dB: go a little further. With Low End up the low band rings longest.
+    auto seconds = (double) s.engine.decaySeconds * std::max (1.5, 1.1 * (double) s.engine.lowEnd);
+
+    if (s.algorithm == Algorithm::echo)
+        seconds = std::max (seconds, dsp::EchoEngine::trailSeconds (s.engine.paramB, s.engine.echoTimeMs, s.engine.tone));
+
+    return seconds + 0.001 * (double) s.preDelayMs + 2.0 + (double) info (s.algorithm).extraTailSeconds;
 }
 
 void CeruleanProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -276,7 +282,7 @@ juce::AudioProcessorEditor* CeruleanProcessor::createEditor()
 
 void CeruleanProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    myzel::plugin::sessionState::write (apvts, stateVersion, destData);
+    myzel::plugin::sessionState::write (snapshot, stateVersion, destData);
 }
 
 void CeruleanProcessor::setStateInformation (const void* data, int sizeInBytes)

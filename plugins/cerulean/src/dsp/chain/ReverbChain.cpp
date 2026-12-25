@@ -342,11 +342,13 @@ void ReverbChain::processSubBlock (float* left, float* right, int n, const Chain
     std::array<float, Engine::maxSubBlock> activeAt {}, duckAt {};
     const auto feedStart = layerFeed;
     const auto feedStep = (layerFeedTarget - layerFeed) / (float) n;
-    double feedSquares = 0.0;
+    double feedSquares = 0.0, filteredSquares = 0.0;
 
     for (int k = 0; k < n; ++k)
     {
-        const auto x = left[k], y = right[k];
+        // One NaN or infinity from the host would stay in the duck detector, the filters and the engine for good.
+        const auto x = left[k] = std::isfinite (left[k]) ? left[k] : 0.0f;
+        const auto y = right[k] = std::isfinite (right[k]) ? right[k] : 0.0f;
 
         blockMeters.inputPeak = std::max (blockMeters.inputPeak, std::max (std::abs (x), std::abs (y)));
         inputSquares += (double) x * x + (double) y * y;
@@ -365,6 +367,7 @@ void ReverbChain::processSubBlock (float* left, float* right, int n, const Chain
 
         detectorL[(size_t) k] = fl;   // what the player is doing now: before pre-delay and freeze
         detectorR[(size_t) k] = fr;
+        filteredSquares += (double) fl * fl + (double) fr * fr;
         preDelayL.write (fl);
         preDelayR.write (fr);
         const auto d = 1.0f + preDelaySamples.next();
@@ -382,6 +385,18 @@ void ReverbChain::processSubBlock (float* left, float* right, int n, const Chain
         engineInR[(size_t) k] = pr * inputGain;
     }
     layerFeed = layerFeedTarget;
+
+    // A finite sample near the float limit can still overflow the filters, and their NaN would stay.
+    if (! std::isfinite (filteredSquares))
+    {
+        for (auto* f : { &lowCutL, &lowCutR, &highCutL, &highCutR })
+            f->reset();
+        preDelayL.reset();
+        preDelayR.reset();
+        for (auto* b : { &engineInL, &engineInR, &detectorL, &detectorR })
+            b->fill (0.0f);
+        feedSquares = 0.0;
+    }
 
     // Engines ----------------------------------------------------------------------
     if (s.bypass && ! s.trails && activeRamp <= 0.0f && ! bypassResetDone)
@@ -550,17 +565,18 @@ void ReverbChain::runEngines (int n, bool) noexcept
             slot.gain = std::clamp (slot.gain + slot.gainStep, 0.0f, 1.0f);
         }
 
-        if (isActive)
-            padSquares = squares;
-
-        // Guard: a misbehaving engine must never take the host down.
-        if (! std::isfinite (peak))
+        // Guard: a misbehaving engine must never take the host down. (std::max drops a NaN, the sum of squares keeps it.)
+        if (! std::isfinite (squares))
         {
             slot.engine->reset();
             std::fill (wetL.begin(), wetL.begin() + n, 0.0f);
             std::fill (wetR.begin(), wetR.begin() + n, 0.0f);
             peak = 0.0f;
+            squares = 0.0;
         }
+
+        if (isActive)
+            padSquares = squares;
 
         switch (slot.state)
         {

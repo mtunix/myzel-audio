@@ -67,6 +67,11 @@ top out lower (500 ms 87 %, 1 s 75 %, 1.5 s 65 %), so the trail never outlasts ~
 1.5 s echo would ring for over three minutes, which is a drone, not an echo (Freeze is for holding
 things), and it failed the "tail always decays" gate.
 
+**The trail the host is told** (`trailSeconds`, issue #95): T · (1 + 60 dB / loss per pass), the loss that of the
+feedback and of the two loop filters at their loudest frequency, f_h / (f_h + 110 Hz) with f_h the loop's low-pass.
+Measured from a 50 ms noise burst (48 kHz, 20 ms–2.5 s, Repeats 0–100 %, Tone −1–+1, −12 to +12 dBFS), a trail longer than
+the plate is 60 dB down at 0.78–0.92 of it. Repeats 100 %, 1.5 s, Decay 3 s: 21.1 s measured, 23.9 s trail, 26 s reported.
+
 ## Other controls
 
 - **Decay**: the plate's RT60 (exact, Fdn), and the plate's **amount**: `0.45 + 0.55 smoothstep`

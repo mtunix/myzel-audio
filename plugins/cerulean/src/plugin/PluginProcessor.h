@@ -3,6 +3,7 @@
 #include "dsp/chain/ReverbChain.h"
 #include "common/plugin/ParameterUndo.h"
 #include "common/plugin/PresetManager.h"
+#include "common/plugin/SessionSnapshot.h"
 #include "common/plugin/StartWet.h"
 #include "plugin/Parameters.h"
 
@@ -69,7 +70,7 @@ public:
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
 
-    /** Follows Decay (and Echo); infinite while frozen. */
+    /** Follows Decay, the pre-delay and Echo's repeats, synced at the last tempo played; infinite while frozen. Any thread. */
     double getTailLengthSeconds() const override;
 
     /**
@@ -155,6 +156,7 @@ private:
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::bypass, params::freeze, params::bpm } };
+    myzel::plugin::SessionSnapshot snapshot { apvts };      // what getStateInformation reads
     dsp::ReverbChain chain;
     MeterValues meters;
     std::atomic<uint32_t> presetGeneration { 0 };

@@ -256,7 +256,7 @@ Taken in M2 (the editor, 2026-12-11), under the user's delegation. Settled 42–
 taken: the editor is built on them unchanged, one additive kit change apart (89).
 
 81. **The session a host thread saves is a published copy of the tree; the parameters and the oversampling
-    state come from their atomics** (*Open* 3). `SessionSnapshot` (`src/plugin/`) listens to the APVTS state
+    state come from their atomics** (*Open* 3). `SessionSnapshot` (`src/plugin/`; since Basalt's M4 `common/plugin/`) listens to the APVTS state
     tree and, after every change on the thread that made it, publishes a deep copy, swapped in under a lock that
     guards the swap alone. `getStateInformation` (any thread) never reads the live tree: it copies the published
     tree, writes every parameter's value from the parameter (as the APVTS's own flush does) and `osLive`,

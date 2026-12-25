@@ -4,11 +4,11 @@
 
 #include <atomic>
 
-namespace galena
+namespace myzel::plugin
 {
 
 /**
-    The session as a host thread may read it (PLAN.md, Settled 81; the plan's Open 3): a copy of the APVTS
+    The session as a host thread may read it (Galena's PLAN.md, Settled 81): a copy of the APVTS
     state tree that the thread which changed the tree publishes right after every change. The editor, a
     preset, A/B and undo write the live tree on the message thread without the APVTS's lock, which is private
     to it; getStateInformation, which a host may call on any thread, reads this copy instead and never the
@@ -43,4 +43,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SessionSnapshot)
 };
 
-} // namespace galena
+} // namespace myzel::plugin

@@ -1,6 +1,6 @@
-#include "plugin/SessionSnapshot.h"
+#include "common/plugin/SessionSnapshot.h"
 
-namespace galena
+namespace myzel::plugin
 {
 
 SessionSnapshot::SessionSnapshot (juce::AudioProcessorValueTreeState& state)
@@ -37,4 +37,4 @@ void SessionSnapshot::publish()
     // The copy it replaced is released here, outside the lock.
 }
 
-} // namespace galena
+} // namespace myzel::plugin

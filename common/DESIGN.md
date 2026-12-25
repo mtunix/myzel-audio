@@ -66,7 +66,7 @@ sibling's sound (its golden files stay bit-identical).
 | `TapeLosses` | a playback head's gap, spacing and thickness losses (Bertram) and contour bump as fitted low-order filters, matched (Vicanek) direct-form sections, the closed forms | Mulberry (Loop, Reel); Inkcap (Crush's head: its prototypes in TPT form, so Damage can move them) |
 | `ClockedDomain` | Holters–Parker's clocked domain: modal filters, a device sampling the input filter's exact output at its own clock instants, its held staircase into the output filter; `setClockPhase` ties the clock to a timeline | Mulberry (Bucket, Rack); Inkcap (Bits) |
 | `AnalyticFilters` | linear sections with exact responses: TPT one-pole and SVF, bilinear shelf with an exact inverse | Umber (Reel), Mulberry (Loop, Reel) |
-| `Oversampler2x` | per-sample 2x polyphase IIR half-band pair (minimum phase, never gains), 4x/8x cascades, linear-phase half-band FIR | Mulberry (Loop, Reel, Clean); Viridian (the chain's 2x pair, `OpAmpClip`'s FIRs); Inkcap (Crush) |
+| `Oversampler2x` | per-sample 2x polyphase IIR half-band pair (minimum phase, never gains), 4x/8x cascades, linear-phase half-band FIR and its folded form for whole blocks (`FoldedHalfBand`) | Mulberry (Loop, Reel, Clean); Viridian (the chain's 2x pair, `OpAmpClip`'s FIRs); Inkcap (Crush); Basalt (Character) |
 | `NodalCircuit` | nodal DK solver for a netlist with any nonlinear device (`tubes::`): MNA to discrete state space, Newton on the device ports, adjustable bias supply, compile-time sparsity | Umber (Valve, Fuzz) |
 | `TubeMath`, `KorenTriode` | tube currents from shared Hermite tables; Koren's triode with a smooth grid diode (`tubes::`) | Umber (Valve, Fuzz) |
 | `TriodeStage` | a common-cathode triode gain stage on `NodalCircuit`, component values from the caller (`tubes::`; validated in Umber's `models/valve/NOTES.md`) | Umber (Valve); Viridian (planned); Inkcap (Crush's Valve) |
@@ -349,8 +349,7 @@ The tools lane's face: a flat, software-style display that is the whole window,
 freely resizable, in a dark and a light theme, with the Navy canvas and the **lane palette** every tool shares
 (*Lane palette* below): no tool brings a colour of its own. The kit lives in `ui/workbench/` (`myzel::workbench`, target `MyzelWorkbench`), built in
 Halite and moved here when the second tool needed it (Galena M2, step 1, 2026-12-10), pixel for pixel:
-`tools/ui_diff.py halite` showed no difference. Halite, Calcite and Galena use it; Basalt builds its
-editor on it. A workbench plugin keeps its editor (layout, reflow, frame clock, menus), its displays,
+`tools/ui_diff.py halite` showed no difference. Halite, Calcite, Galena, Agate and Basalt use it. A workbench plugin keeps its editor (layout, reflow, frame clock, menus), its displays,
 its toolbar and meters, its help texts and its UI state; it does not use `PluginEditor`, the panel
 widgets or the studio view.
 
@@ -610,7 +609,8 @@ mono; meters 8; knob values 13 / 11 mono (11.5 / 10 on compact knobs); totals 17
 
 ### Not in the kit yet
 
-The display toolbar and the meter strip stayed in Halite: their content is Halite's (the Timeline and Cloud
+The display toolbar and the meter strip stayed in Halite (Basalt's are its own too, with the kit's icons;
+`Icon::sidebarLeft` is the sidebar button of a panel at the left): their content is Halite's (the Timeline and Cloud
 tabs, legend, zoom, freeze and sidebar; In, Out and the two-band Cut). Galena's toolbar (scope window,
 oversampling drop-downs, latency) and meters (a reduction from the top, L and R output) are its own,
 copied and adapted from Halite's, built from the kit's widgets, with two controls of Galena's own: the labelled
@@ -690,8 +690,7 @@ for it, the map's format and what is checked: [`docs/MANUALS.md`](../docs/MANUAL
   (`CeruleanManual`, one `CalciteManual` for Tap and Switch): `docs/MANUAL.md` and `src/ui/ManualMap.tsv`
   through `juce_add_binary_data` (namespace `<Project>ManualData`, apart from the kit's fonts and the plugin's
   own binary data), and a source generated from `cmake/ManualEmbedded.cpp.in` that defines `embedded()`: the
-  folder's name, the two texts, the ref and the repository. A folder without a manual (Basalt, Viridian,
-  Agate until M5) gets the same library with empty texts; one with a manual and no map stops the configure,
+  folder's name, the two texts, the ref and the repository. A folder without a manual (Viridian) gets the same library with empty texts; one with a manual and no map stops the configure,
   and adding either file configures again (both are globbed). Every `<Name>Shared` links it and
   `MyzelManual`, so the plugin, its tests and its tools have it. The plugin's shared code is an archive and
   nothing in it calls the manual before an editor shows it, so each format's binary (VST3, CLAP, LV2,
@@ -911,6 +910,8 @@ in their self-tests.
 - `sessionState`: write/read/restore the APVTS tree with a version; restore also fixes raw host
   values on switches that `replaceState()` would skip, and gives a stored value that is not
   finite (a damaged session) the parameter's default.
+- `SessionSnapshot`: a copy of the state tree, republished after every change on the thread that made it, so
+  `getStateInformation`, which a host may call on any thread, never reads the live tree (Galena, Basalt).
 - `UiState.h`: the shared UI state keys (scale, view, preset name, A/B, mix lock; a document
   preset's file and baseline).
 - `SettingsFile`: the user's settings, never the session's: `userApplicationDataDirectory/Myzel

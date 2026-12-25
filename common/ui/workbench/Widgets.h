@@ -324,6 +324,7 @@ enum class Icon
     freeze,
     play,
     sidebar,
+    sidebarLeft,
     chevronLeft,
     chevronRight,
     caretDown,

@@ -998,6 +998,8 @@ namespace draw
                 sidebar.startNewSubPath (8.5f, 2.5f);
                 sidebar.lineTo (8.5f, 11.5f);
                 m[Icon::sidebar] = { sidebar, 14.0f };
+                sidebar.applyTransform (juce::AffineTransform::scale (-1.0f, 1.0f, 7.0f, 7.0f));
+                m[Icon::sidebarLeft] = { sidebar, 14.0f };
 
                 m[Icon::chevronLeft] = { svg ("M8.5 3.5 5 7l3.5 3.5"), 14.0f };
                 m[Icon::chevronRight] = { svg ("M5.5 3.5 9 7l-3.5 3.5"), 14.0f };

@@ -319,7 +319,7 @@ the op-amp clip.
   after the guards above.
 
 **Done in M1 (2026-11-13): the IC op-amp stage.** `common/dsp/OpAmpClip.h` (`OpAmpLoop`,
-`OpAmpClipLanes`, `OpAmpClip`, `FoldedHalfBand`), header-only beside `LineAmp.h`: LineAmp's loop
+`OpAmpClipLanes`, `OpAmpClip`; `FoldedHalfBand`, since Basalt's M3 in `Oversampler2x.h`), header-only beside `LineAmp.h`: LineAmp's loop
 at an IC op-amp's loop gain, tabulated in units of the output swing (LineAmp's table, uniform in
 the loop's input, resolves loop gains up to about 100); at 4x the caller's rate, on a linear-phase
 path that runs only near the rails (the output the same to the bit as running it always), the

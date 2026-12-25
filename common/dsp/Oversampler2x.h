@@ -326,4 +326,79 @@ private:
     int upIndex = 0, downIndex = 0;
 };
 
+/**
+    LinearPhaseHalfBand's filter with its symmetric taps folded (half the multiplies, the same
+    response; its rounding differs, so it is not interchangeable with it bit for bit), on N
+    channels in one loop: each lane is the same arithmetic as N = 1, to the bit.
+*/
+template <int K, int N = 1>
+class FoldedHalfBand
+{
+public:
+    static constexpr int taps = LinearPhaseHalfBand<K>::taps;
+
+    explicit FoldedHalfBand (double stopDb)
+    {
+        const LinearPhaseHalfBand<K> design { stopDb };
+        for (int j = 0; j < half; ++j)
+            coefficients[(size_t) j] = design.coefficient (j);
+    }
+
+    void reset() noexcept
+    {
+        upHistory = {};
+        downOdd = {};
+        downEven = {};
+        upIndex = downIndex = 0;
+    }
+
+    /** One frame in, two out (in time order). */
+    void upsample (const double* x, double* y0, double* y1) noexcept
+    {
+        upIndex = upIndex == 0 ? taps - 1 : upIndex - 1;
+        for (int k = 0; k < N; ++k)
+        {
+            upHistory[(size_t) upIndex][(size_t) k] = x[k];
+            upHistory[(size_t) (upIndex + taps)][(size_t) k] = x[k];
+        }
+        const auto* h = upHistory.data() + upIndex;    // h[j] = x[m - j]
+        double acc[(size_t) N] {};
+        for (int j = 0; j < half; ++j)
+            for (int k = 0; k < N; ++k)
+                acc[k] += coefficients[(size_t) j] * (h[j][(size_t) k] + h[taps - 1 - j][(size_t) k]);
+        for (int k = 0; k < N; ++k)
+        {
+            y0[k] = 2.0 * acc[k];
+            y1[k] = h[K][(size_t) k];
+        }
+    }
+
+    /** Two frames in (in time order), one out. */
+    void downsample (const double* even, const double* odd, double* y) noexcept
+    {
+        downIndex = downIndex == 0 ? taps - 1 : downIndex - 1;
+        for (int k = 0; k < N; ++k)
+        {
+            downOdd[(size_t) downIndex][(size_t) k] = odd[k];
+            downOdd[(size_t) (downIndex + taps)][(size_t) k] = odd[k];
+            downEven[(size_t) downIndex][(size_t) k] = even[k];
+            downEven[(size_t) (downIndex + taps)][(size_t) k] = even[k];
+        }
+        const auto* o = downOdd.data() + downIndex;
+        double acc[(size_t) N] {};
+        for (int j = 0; j < half; ++j)
+            for (int k = 0; k < N; ++k)
+                acc[k] += coefficients[(size_t) j] * (o[j][(size_t) k] + o[taps - 1 - j][(size_t) k]);
+        for (int k = 0; k < N; ++k)
+            y[k] = acc[k] + 0.5 * downEven[(size_t) (downIndex + K)][(size_t) k];
+    }
+
+private:
+    static constexpr int half = taps / 2;
+
+    std::array<double, (size_t) half> coefficients {};
+    std::array<std::array<double, (size_t) N>, (size_t) (2 * taps)> upHistory {}, downOdd {}, downEven {};
+    int upIndex = 0, downIndex = 0;
+};
+
 } // namespace myzel::dsp

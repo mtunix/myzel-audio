@@ -112,8 +112,11 @@ with what is already installed: tick what to install or update, tick what to rem
 presets and settings are never touched.
 
 The installers are not signed: I have no paid Apple or Microsoft certificate. Each file comes
-with a SHA-256 sum in `SHA256SUMS` and a build attestation, so you can check it was built by this
-repository's CI: `gh attestation verify <file> --repo mtunix/myzel-audio`.
+with a build attestation, so you can check it was built by this repository's CI:
+`gh attestation verify <file> --repo mtunix/myzel-audio` (needs [GitHub CLI](https://cli.github.com)
+2.49 or newer; older ones answer "unknown command"). Or check only that the download is intact, by its
+SHA-256 sum: put `SHA256SUMS` from the release beside it and run
+`sha256sum -c SHA256SUMS --ignore-missing`.
 
 ### Linux
 
@@ -198,8 +201,8 @@ To hear when one lands, click **Watch → Custom → Releases** at the top of th
 |---|---|---|
 | **[Inkcap Degrader](plugins/inkcap)** | Wrecks a sound in nice ways: skipping and stalling tape, wow and flutter, crunch, lo-fi sampler bits, hiss and small rooms, all on two knobs, Damage and Chaos. The randomness comes from a seed, so the same glitch lands on the same bar every time. | A prototype: all six modules, its interface and its presets exist, but it does not meet my quality standards yet. |
 | **[Viridian EQ](plugins/viridian)** | An analogue EQ with five circuit models, from a passive valve program EQ and console modules to a clean mastering parametric. Each one runs its own amplifier stages, plus transformers where the original has them. | All five models, the interface and the presets are built. Next: measuring the CPU load on a quiet machine, a listening pass and tests in hosts. |
-| **[Basalt Compressor](plugins/basalt)** | A compressor for anything from a vocal to the master bus. Six models (Clean, VCA, FET, Opto, Vari-mu, Upward) that each behave like that kind of hardware, plus a Character section for some analogue colour. | About halfway. All six models work. Next: the Character section and Learn (automatic threshold), then its own interface; until then the host shows a plain list of parameters. |
-| **[Agate Sampler](plugins/agate)** | A sampler. Drop a folder of samples on it and it lays them out across the keys, works out each file's pitch, sorts the velocity layers and loops the ones that sustain. | Early. The sound engine works, but you cannot build an instrument from your own samples yet. Next: the sample analysis and time-stretching, then import from other sampler formats, then its own interface. |
+| **[Basalt Compressor](plugins/basalt)** | A compressor for anything from a vocal to the master bus. Six models (Clean, VCA, FET, Opto, Vari-mu, Upward) that each behave like that kind of hardware, plus a Character section for some analogue colour. | All six models, the Character section, Learn (automatic threshold), the interface and 32 presets are built and measured. Next: a listening pass and tests in hosts. |
+| **[Agate Sampler](plugins/agate)** | A sampler. Drop a folder of samples on it and it lays them out across the keys, works out each file's pitch, sorts the velocity layers and loops the ones that sustain. | The sound engine, the sample analysis, time-stretching, import from other sampler formats, the interface and a factory library are built. Next: a listening pass, tests in hosts and the Windows and macOS builds. |
 
 ## Building from source
 

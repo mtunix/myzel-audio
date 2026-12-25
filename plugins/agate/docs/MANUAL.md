@@ -1170,7 +1170,7 @@ above 2, the rule for cycle counts, and stand until a quiet run.
 | Aliasing, the worst spur (48 kHz host) | at or under a semitone up −131.8 dB every tier but Draft; above it Standard −45.6 dB, High −127.3 dB, Render −135.8 dB |
 | Passband to 20 kHz | Standard ±0.034 dB, High and Render within 0.00001 dB; Draft −2.4 dB |
 | Clicks (the gate: −60 dB) | Note-on, release, steal, choke, mono re-trigger, legato hand-over, round robin, group crossfade: −66.9 dB or lower in all 126 rows |
-| Loop seams | 291 of 295 rows pass; a loop without crossfade seams as cleanly as the same loop baked into a file (1.000×). The four that fail: own-crossfade loops under pitch and loop-length modulation, 1.031–1.035× the baked loop's step against 1.01× |
+| Loop seams | 291 of 295 rows pass; a loop without crossfade seams as cleanly as the same loop baked into a file (1.000×). The four that fail: own-crossfade loops under pitch, loop-position and loop-length modulation, a spectral jump of 1.031–1.035 against 1, the same as those passes baked into a file |
 | Streaming | 0 underruns with 64, 128 and 256 voices from an SSD; a disk stalled for 3 s gives each voice it hits one clean fade |
 | Determinism | Block sizes 1, 7, 64, 512 and random render all 18 outputs identically |
 | Flex | Transparency at Speed 1: 0.61 dB (Rhythmic), 0.09 dB (Tonal) spectral distance; drum onsets within 5 ms at 0.75–1.5× speed on ≥ 91.7 % of strong onsets, one outlier at 26.6 ms on one excerpt at 1.25×, one onset missed at 1.5×; a note starts within 1 ms of a plain voice, but 1.2–1.4 ms at +7 and +12 semitones (Rhythmic) |
@@ -1214,8 +1214,9 @@ How each figure was taken: the plugin's `PLAN.md`, *Gates*, and the area notes u
   on 94.5 % on VSCO) than on single notes; check its result.
 - **Flex** starts a note 1.2–1.4 ms late at +7 and +12 semitones (Rhythmic), against 1 ms, and on
   one test loop misplaces or misses a drum hit at 1.25× and 1.5× speed.
-- **Loops under modulation:** a loop with its own crossfade, under pitch and loop-length modulation
-  at once, seams slightly worse (1.031–1.035×) than the same loop baked into a file.
+- **Loops under modulation:** four test rows of loops with their own crossfade, under pitch,
+  loop-position and loop-length modulation at once, read 1.031–1.035 on the seam measure against a
+  limit of 1. Where modulation moves a loop, the middle of its crossfade is typically 1.4–3.5 dB quieter.
 - **Tonal Flex off the root** costs 2–4 % more than its budget (1.10 % of a core a semitone up
   against 1.06 %, 2.04 % an octave up against 2 %), and 10 % more for a 96 kHz file at its root (2.2 % against 2 %); Rhythmic stays
   within it.

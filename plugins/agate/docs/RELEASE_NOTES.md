@@ -90,8 +90,8 @@ Through the engine and the plugin as a host drives them, at 44.1, 48 and 96 kHz:
 - **Zone per note** on orchestral recordings finds the notes less reliably (F 0.887).
 - **Flex** starts a note 1.2–1.4 ms late at +7 and +12 semitones (Rhythmic), against 1 ms, and on
   one test loop misplaces or misses a hit at 1.25× and 1.5× speed.
-- **Loops under modulation:** four of 295 loop rows seam slightly worse than the baked loop
-  (1.031–1.035×) under pitch and loop-length modulation at once.
+- **Loops under modulation:** four of 295 loop rows read 1.031–1.035 on the seam measure against
+  a limit of 1, under pitch, loop-position and loop-length modulation at once.
 - **Tonal Flex off its root** costs 2–4 % over its budget (1.10 % of a core a semitone up against
   1.06 %), and 10 % for a 96 kHz file (2.2 % against 2 %).
 - **Many Flex notes at once:** a chord of sixteen Flex notes does about 3.9 ms (Rhythmic) to

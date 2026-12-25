@@ -1598,7 +1598,15 @@ merge's name compares growing with the list.
 The rig: a 48 kHz, 512-sample audio thread paced by the wall clock with allocations counted on it;
 the message thread's 60 Hz frames and 16 ms drains on one thread as JUCE runs timers; (b)
 `fdatasync` then `posix_fadvise (POSIX_FADV_DONTNEED)` per file, checked with `mincore`, Linux
-only (elsewhere the row says not gated). Listening renders: `.cache/agate/listening/browser/`.
+only. Where the cache can't be dropped (other systems, a temporary folder on tmpfs) the row for the
+pages left says not gated and why; the 50 ms limit still holds there, on a warm read, the easier case.
+The load rule in (b) (#77, Settled 106): load only makes a preview later, so a reading within 50 ms
+counts at any load. One over it is a failure at a load average of 2 or less (or an unknown one, as on
+Windows); above 2 it is taken again up to three times, 2 s apart, and is then void: shown, not gated.
+Previews that never sound and allocations on the audio thread fail at any load. Checked 2026-12-25
+with temporary hooks: a 60 ms delay in `previewFile` fails both rows (67.7 and 66.4 ms) with the load
+set to 0.5 and to 2.0, and reads void after four readings at a real load of 5.6; a preview
+that never starts and an allocation per block fail with the load set to 9. Listening renders: `.cache/agate/listening/browser/`.
 
 ## Implementation (M1)
 

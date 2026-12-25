@@ -35,8 +35,9 @@ with the editor open: 0 allocations, 0 locks.
 
 **Open gates, with their figures** (every timed one at a load average of 2 or less, `powersave` governor,
 core 4; the machine is a desktop, Settled 101):
-- **Gate 5** (#4): the four modulated own-crossfade rows, 1.031–1.035 against 1.01× (not the player's: the
-  same loop baked under the same modulation measures 0.909–1.017, `src/dsp/player/NOTES.md`).
+- **Gate 5** (#4): the four modulated own-crossfade rows, a jump of 1.031–1.035 against 1. Not the player's:
+  the same moved passes baked into a file read the same, and the recordings without a loop read over 1 in
+  13–31 % of places. Waits for a decision (Settled 107; `src/dsp/player/NOTES.md`, *The four modulated rows*).
 - **Gate 8:** four rows held by name: 8d Rhythmic +7 / +12 st 1.42 / 1.18 ms against 1 ms; 8c `egmd-117`
   26.55 ms against 10 ms at 1.25×, 11 of 12 onsets at 1.5×. **8e:** sixteen Rhythmic voices' note-on
   3.84 ms against 1.5 ms (Settled 91); Tonal off its root 1.098 % at +1 st against 1.059, 2.06 % at r 2
@@ -698,7 +699,7 @@ has a *Gates* table); this list is the summary.
    loop baked), Settled 46); with X = 0 the step stays within 1.5× the same loop baked into a file
    and played at the same ratio and tier (Settled 24). M2: the seam buffer plays every X = 0 row at
    1.000× the baked step; 291 of 295 rows pass, the four modulated own-crossfade rows of #4 fail
-   (1.031–1.035).
+   (1.031–1.035; a decision is open, Settled 107).
 6. **Streaming:** a fault-injecting reader: 64 voices for 60 s with 0 underruns at nominal settings;
    a 3 s stall gives each affected voice one clean fade (crest ≤ −60 dB) and one count, the others
    none; a failing file fades and the instrument plays on; a chord of streaming voices at the cap
@@ -753,7 +754,8 @@ has a *Gates* table); this list is the summary.
     average 4.40, so the timed rows are void and want a quiet run): longest gap 17.5 ms, preview
     worst 13.4 ms, 0 steals with Out 2 bit-identical and 42 previews heard on Main, no audio-thread
     allocation. M5 (order keys, a 1 ms drain, Settled 95; load 1.33): passes, (a) 17.23 ms, preview
-    12.6 / 33.7 ms (header unread / read) against 50.
+    12.6 / 33.7 ms (header unread / read) against 50. A preview over 50 ms above load average 2 is void after
+    four readings, and a tmpfs can't drop the cache (Settled 106, #77).
 
 ## Milestones
 

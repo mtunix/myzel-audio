@@ -745,6 +745,53 @@ max (1, 1.01× that) releases none of the four (1, 1.0275, 1.0261); tried and no
 rows measure seams the moved loop lands on, which the analysis did not choose; the viola's, a
 vibrato body's 95th percentile against two seams. Neither is the player's (`PLAN.md`, proposed).
 
+*(2026-12-25)* The unmoved loop baked was the wrong reference for the moved passes; the next section has
+the right one.
+
+## The four modulated rows
+
+Measured 2026-12-25 for #4 with a temporary harness (host 44.1 kHz; the engine's own wraps logged and
+rebuilt offline in double precision). **The gate and the player are unchanged**; Settled 107 has the options.
+
+**The player adds nothing.** Every pass baked end to end, each with the landing and the crossfade the voice
+took, played without a loop under the same vibrato:
+
+| Row | Player | The same passes baked | Outputs differ by |
+|---|---|---|---|
+| trumpet, r 0.5, Standard and High | 1.0348 | 1.0348 | −87.2 dB re the peak |
+| viola ensemble, r 4.3, Standard | 1.0311 | 1.0312 | −81.2 dB |
+| viola ensemble, r 4.3, High | 1.0329 | 1.0330 | −81.1 dB |
+
+**The jump does not measure the seam here.** It divides the worst of a few seams by the 95th percentile of
+the note's own spectral changes, so ordinary changes exceed 1 now and then:
+
+- The recording with no loop, under the same vibrato, read at places spaced like the seams (two at a time,
+  192 readings per loop and ratio): 13–31 % over 1, the worst 1.025–1.151. At the trumpet's gated phase 10.5 %
+  of three-seam readings exceed the player's 1.0348.
+- The four rows are one starting phase of the modulation. Over 16 phases (Standard) the player exceeds 1 in
+  0–69 % of runs, by loop and ratio. The bassoon at r 1 passes the gate at 0.80 and exceeds 1 at 11 of the 16.
+- Better seams don't read better: the trumpet's landings moved to points correlated 0.99 read 1.066.
+
+| Jump over 16 phases, share over 1 | bassoon r 1 / 2.71 | violin r 1 / 2.71 | trumpet r 0.5 / 1 | viola r 2.71 / 4.3 |
+|---|---|---|---|---|
+| player | 69 / 44 % | 6 / 0 % | 50 / 31 % | 12 / 38 % |
+| gains matched to each landing | 62 / 44 % | 6 / 0 % | 38 / 31 % | 19 / 31 % |
+| crossfade 1.5× as long | 31 / 44 % | 19 / 0 % | 38 / 38 % | 19 / 31 % |
+| both | 31 / 31 % | 19 / 0 % | 31 / 19 % | 19 / 38 % |
+| the loop unmoved, vibrato only | 0 / 50 % | 0 / 0 % | 0 / 0 % | 25 / 75 % |
+| no loop at all | 19 / 31 % | 14 / 23 % | 13 / 30 % | 24 / 14 % |
+
+No crossfade passes them all. A crossfade 1.5× as long passes all four rows at the gated phase (0.965, 0.993,
+0.997), and at those ratios exceeds 1 at 38 and 31 % of the 16 phases, so choosing it would fit the player to one draw. The viola's 1.031 is above the
+worst no-loop reading at that ratio (1.025), so its margin is not shown to be chance; the baked passes read the same.
+
+**What is the player's to improve:** a moved loop keeps the correlation stored for the seam the analysis
+chose (trumpet 0.994), while its landings correlate at −0.10…0.26. The gains then dip: the crossfade's middle third
+sits a median 1.4–3.5 dB under its two sides by loop and ratio, −10 dB at the worst; matched to the landing,
+it is within 0.11 dB in the median, −4.5 dB at the worst. The jump hardly sees it. Matching the gains means a correlation
+over up to X frames where the seam is decided, on the audio thread, or an equal-power shape for moved loops: a
+sound change to modulated loops only. It releases the trumpet's rows (0.983), not the viola's (1.017, 1.020).
+
 ## Proposed changes to PLAN.md
 
 Applied in the M0 integration (2026-12-02); items 7 and 8 are made in `../stream/NOTES.md` and

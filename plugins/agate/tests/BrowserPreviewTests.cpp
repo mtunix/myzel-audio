@@ -576,6 +576,8 @@ TEST_CASE ("Gate 13: the browser's back end", "[browser][gates][paced]")
     const auto rows = measure::browser (o);
     for (const auto& r : rows)
     {
+        if (r.verdict == measure::Verdict::notGated)
+            WARN (measure::describe (r));
         INFO (measure::describe (r));
         CHECK (r.verdict != measure::Verdict::fail);
     }

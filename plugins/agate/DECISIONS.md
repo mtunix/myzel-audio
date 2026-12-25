@@ -406,3 +406,18 @@ rather than reading it whole; new entries are appended here.
     background-priority worker on the shared runner with a check every 64 frames. The check is one atomic load,
     so it runs every 8; the bound is wall-clock time and joins the `[paced]` tests, while what a cancelled job
     delivers is still gated everywhere. Rejected: a longer bound (it would hide a slow cancel on Linux).
+106. **Gate 13's preview latency follows the load rule, a tmpfs only drops the cache check** (2026-12-25, #77,
+    to confirm): a reading over 50 ms above load average 2 is taken again up to three times, then void; within
+    50 ms it counts at any load, since load only makes a preview later. An unknown load (Windows) still gates,
+    unlike Settled 103's cost row, because the limit passes there. On a tmpfs the pages can't be dropped, so that
+    row is not gated and says why; the 50 ms limit stays on the warm read. Previews that never sound and
+    audio-thread allocations fail at any load. Rejected: a higher limit; voiding every reading above 2 (a pass
+    under load is still a pass); taking the latency out of the gate on a tmpfs (a slow warm read is slow).
+107. **Gate 5's four modulated rows need a decision; the gate stands until then** (2026-12-25, #4, to confirm):
+    the player plays the moved passes as an offline render of the same passes does (the jump equal within
+    0.0001, the outputs −81 dB or closer), and the measure can't tell a seam from the recording itself: the
+    same recordings with no loop read over 1 in 13–31 % of places. Evidence: `src/dsp/player/NOTES.md`, *The four
+    modulated rows*. The options: (a) bound the modulated rows by the same moved passes baked, max (1, 1.01×
+    baked), Settled 46's rule carried over (proposed: it still fails a player that adds anything); (b) leave them
+    failing by name; (c) match the crossfade's gains to where a moved loop lands. (c) is a sound change with its own
+    issue, #90 (a moved loop's crossfade dips about 3 dB in its middle), and releases only the trumpet's rows.

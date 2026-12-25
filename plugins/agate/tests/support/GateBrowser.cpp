@@ -19,7 +19,9 @@
 
 #if JUCE_LINUX
     #include <fcntl.h>
+    #include <linux/magic.h>
     #include <sys/mman.h>
+    #include <sys/vfs.h>
     #include <unistd.h>
 #endif
 
@@ -117,20 +119,35 @@ namespace
         return bytes;
     }
 
+    /** Why the page cache can't be dropped for files in this folder; empty where it can. */
+    std::string whyCacheStays (const juce::File& folder)
+    {
+#if JUCE_LINUX
+        // The pages are the only copy there, so the kernel keeps them.
+        struct statfs fs {};
+        if (::statfs (folder.getFullPathName().toRawUTF8(), &fs) == 0 && (fs.f_type == TMPFS_MAGIC || fs.f_type == RAMFS_MAGIC))
+            return "the temporary folder is held in memory (tmpfs); set TMPDIR to a folder on a disk";
+        return {};
+#else
+        juce::ignoreUnused (folder);
+        return "no posix_fadvise and mincore here";
+#endif
+    }
+
     /**
         Flushes the file and asks the kernel to drop its pages (posix_fadvise DONTNEED), then measures
-        with mincore how much of it is still in the page cache: 0 when the drop worked; −1 where it cannot.
+        with mincore how much of it is still in the page cache: 0 when the drop worked; NaN if it can't tell.
     */
     double dropFromPageCache (const juce::File& file)
     {
 #if JUCE_LINUX
         const auto fd = ::open (file.getFullPathName().toRawUTF8(), O_RDONLY);
         if (fd < 0)
-            return -1.0;
+            return NAN;
         ::fdatasync (fd);
         ::posix_fadvise (fd, 0, 0, POSIX_FADV_DONTNEED);
 
-        double resident = -1.0;
+        double resident = NAN;
         const auto size = (std::size_t) file.getSize();
         const auto page = (std::size_t) ::sysconf (_SC_PAGESIZE);
         if (void* map = ::mmap (nullptr, size, PROT_READ, MAP_SHARED, fd, 0); map != MAP_FAILED)
@@ -144,7 +161,7 @@ namespace
         return resident;
 #else
         juce::ignoreUnused (file);
-        return -1.0;
+        return NAN;
 #endif
     }
 
@@ -277,6 +294,8 @@ std::vector<Row> browserLatency (const Options& o)
 {
     std::vector<Row> rows;
     const auto trials = o.quick ? 3 : 8;
+    constexpr double limitMs = 50.0, maxLoad = 2.0;
+    constexpr int readings = 4;
 
     AgateProcessor p;
     p.prepareToPlay (hostRate, blockSize);
@@ -299,66 +318,106 @@ std::vector<Row> browserLatency (const Options& o)
                        });
 
     TempFolder folder;
-    for (const auto headerKnown : { false, true })
+    const auto cacheStays = whyCacheStays (folder.dir);
+
+    struct Reading
     {
         std::vector<double> latencies;
+        double worst = NAN, load = NAN;
+    };
+
+    for (const auto headerKnown : { false, true })
+    {
         double worstResident = 0.0;
         int failed = 0;
 
-        for (int t = 0; t < trials; ++t)
+        const auto read = [&] (int reading)
         {
-            const auto file = folder.dir.getChildFile ("cold " + juce::String (headerKnown ? "h" : "n") + juce::String (t) + ".wav");
-            auto signal = noise (2, (int) (10 * hostRate), 1000u + (unsigned) t + (headerKnown ? 100u : 0u));
-            signal.applyGain (0.25f);
-            testing::writeWav (file, signal, hostRate, 24);
+            Reading r;
+            const auto loadBefore = gates::loadAverage();
+            std::vector<juce::File> files;
 
-            PreviewOptions options;
-            if (headerKnown)
+            for (int t = 0; t < trials; ++t)
             {
-                const auto read = formats::browser::readInfo (file);
-                engine::SampleInfo i;
-                i.frames = read.frames;
-                i.rate = read.rate;
-                i.channels = read.channels;
-                i.bits = read.bits;
-                options.info = i;
-            }
+                // A name of its own per reading: no file is ever previewed twice.
+                const auto seed = reading * trials + t;
+                const auto file = files.emplace_back (folder.dir.getChildFile ("cold " + juce::String (headerKnown ? "h" : "n") + juce::String (seed) + ".wav"));
+                auto signal = noise (2, (int) (10 * hostRate), 1000u + (unsigned) seed + (headerKnown ? 100u : 0u));
+                signal.applyGain (0.25f);
+                testing::writeWav (file, signal, hostRate, 24);
 
-            const auto resident = dropFromPageCache (file);
-            worstResident = std::max (worstResident, resident);
+                PreviewOptions options;
+                if (headerKnown)
+                {
+                    const auto header = formats::browser::readInfo (file);
+                    engine::SampleInfo i;
+                    i.frames = header.frames;
+                    i.rate = header.rate;
+                    i.channels = header.channels;
+                    i.bits = header.bits;
+                    options.info = i;
+                }
+
+                // A NaN sticks and fails the row.
+                if (const auto resident = dropFromPageCache (file); std::isnan (resident) || resident > worstResident)
+                    worstResident = resident;
+
+                preview.stop();
+                pumpUntil ([&] { return preview.sounding() == 0; }, 2.0, [&] { preview.service(); });
+                std::this_thread::sleep_for (std::chrono::milliseconds (30));
+                soundedAt.store (0);
+                armed.store (true);
+
+                const auto clicked = Clock::now();
+                preview.previewFile (file, options);
+                const auto ok = pumpUntil ([&] { return soundedAt.load() != 0; }, 3.0, [&] { preview.service(); });
+                armed.store (false);
+
+                if (! ok)
+                {
+                    ++failed;
+                    continue;
+                }
+                r.latencies.push_back (msBetween (clicked, Clock::time_point (Clock::duration (soundedAt.load()))));
+            }
 
             preview.stop();
             pumpUntil ([&] { return preview.sounding() == 0; }, 2.0, [&] { preview.service(); });
-            std::this_thread::sleep_for (std::chrono::milliseconds (30));
-            soundedAt.store (0);
-            armed.store (true);
+            for (const auto& f : files)
+                f.deleteFile();
 
-            const auto clicked = Clock::now();
-            preview.previewFile (file, options);
-            const auto ok = pumpUntil ([&] { return soundedAt.load() != 0; }, 3.0, [&] { preview.service(); });
-            armed.store (false);
+            if (! r.latencies.empty())
+                r.worst = *std::max_element (r.latencies.begin(), r.latencies.end());
+            r.load = std::max (loadBefore, gates::loadAverage());
+            return r;
+        };
 
-            if (! ok)
-            {
-                ++failed;
-                continue;
-            }
-            latencies.push_back (msBetween (clicked, Clock::time_point (Clock::duration (soundedAt.load()))));
+        // Load only makes a preview later, so a reading within the limit counts at any load and one over it only on a quiet machine.
+        auto r = read (0);
+        auto taken = 1;
+        const auto isVoid = [&] { return r.worst > limitMs && r.load > maxLoad; };
+        for (; isVoid() && taken < readings; ++taken)
+        {
+            std::this_thread::sleep_for (std::chrono::seconds (2));
+            r = read (taken);
         }
 
-        preview.stop();
-        pumpUntil ([&] { return preview.sounding() == 0; }, 2.0, [&] { preview.service(); });
-
         const auto group = headerKnown ? std::string ("(b) latency, header read for the info line") : std::string ("(b) latency, header unread");
-        const auto worst = latencies.empty() ? NAN : *std::max_element (latencies.begin(), latencies.end());
-        const auto note = gates::format ("%d trials, median %.1f ms, page cache left %.0f %% at worst, load average %.2f", (int) latencies.size(),
-                                         latencies.empty() ? NAN : gates::percentile (latencies, 50.0), 100.0 * worstResident, gates::loadAverage());
-        rows.push_back (gates::atMost (gateName, group, "click to the first non-zero sample, worst", worst, 50.0, "ms", note));
+        const auto cache = cacheStays.empty() ? gates::format ("page cache left %.0f %% at worst", 100.0 * worstResident) : std::string ("page cache not dropped");
+        const auto note = gates::format ("reading %d of at most %d, %d trials, median %.1f ms, %s, load average %.2f", taken, readings, (int) r.latencies.size(),
+                                         r.latencies.empty() ? NAN : gates::percentile (r.latencies, 50.0), cache.c_str(), r.load);
+        auto latency = gates::atMost (gateName, group, "click to the first non-zero sample, worst", r.worst, limitMs, "ms", note);
+        if (isVoid())
+        {
+            latency.verdict = gates::Verdict::notGated;
+            latency.note = "VOID, load average above 2; " + note;
+        }
+        rows.push_back (latency);
         rows.push_back (gates::atMost (gateName, group, "previews that never sounded", failed, 0.0, ""));
-        if (worstResident < 0.0)
-            rows.push_back (gates::notGated (gateName, group, "page cache dropped", "no posix_fadvise and mincore here"));
-        else
+        if (cacheStays.empty())
             rows.push_back (gates::atMost (gateName, group, "file pages still cached after the drop", 100.0 * worstResident, 1.0, "%"));
+        else
+            rows.push_back (gates::notGated (gateName, group, "file pages still cached after the drop", cacheStays));
     }
 
     audio.stop();

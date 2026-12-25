@@ -1,10 +1,12 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/workbench/DrawCache.h"
 #include "ui/DisplayModel.h"
 #include "ui/DisplayScales.h"
 #include "ui/HaliteController.h"
 
+#include <optional>
 #include <tuple>
 
 namespace halite::ui
@@ -14,7 +16,8 @@ namespace halite::ui
     The threshold lines the Timeline and the Cloud share (PLAN.md, Parts): a dashed line per band on
     the sibilance axis, the selected band's with a value chip. Drag a line (Shift fine) or double-click
     it or its chip to type; each drag is one gesture and one undo step on the threshold Detection
-    picks (relative or absolute). The Harsh line shows while Harsh is on or selected; grabbing a line
+    picks (relative or absolute). One pointer at a time: a second finger is ignored until the first lets go.
+    The Harsh line shows while Harsh is on or selected; grabbing a line
     selects its band.
 */
 class ThresholdLines
@@ -40,6 +43,9 @@ public:
 
     bool isDragging() const noexcept { return dragging.has_value(); }
 
+    /** Whether another pointer drags a line: this event does nothing. */
+    bool blocks (const juce::MouseEvent& e) const { return press.blocks (e); }
+
     /** The threshold the band's line shows, in the axis's unit. */
     float valueOf (Band) const;
 
@@ -60,6 +66,7 @@ public:
 private:
     bool shows (Band) const;
     void finishEntry (bool commit);
+    void endDrag();
 
     juce::Component& owner;
     HaliteController& controller;
@@ -70,8 +77,9 @@ private:
     std::array<juce::Rectangle<float>, 2> chips {};
 
     std::optional<Band> dragging;
+    myzel::ui::PressOwner press;
     const char* dragId = nullptr;
-    float grabOffset = 0.0f, fineStartY = 0.0f, fineStartDb = 0.0f;
+    float grabOffset = 0.0f, fineStartDb = 0.0f;    // from the pointer to the line; the value when Shift last changed
     bool fine = false;
 
     std::unique_ptr<juce::TextEditor> entry;

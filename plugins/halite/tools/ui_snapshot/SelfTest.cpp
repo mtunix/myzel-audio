@@ -3,6 +3,7 @@
 #include "Programme.h"
 
 #include "common/manual/Manual.h"
+#include "common/testing/EditorSelfTest.h"
 #include "common/testing/UiTestKit.h"
 #include "common/testing/WorkbenchSelfTest.h"
 #include "common/ui/ManualSectionView.h"
@@ -626,6 +627,9 @@ void checkInteraction (HaliteProcessor& p, HaliteEditor& editor)
     threshold.mouseDoubleClick (makeEvent (threshold, threshold.getLocalBounds().toFloat().getCentre(), {}, 2));
     check (near (valueOf (p, params::threshold), -17.0f), "double-click resets a knob");
 
+    checkOnePointer (threshold, c.parameter (params::threshold), threshold.getLocalBounds().toFloat().getCentre(), { 0.0f, -20.0f }, "Knob");
+    checkOnePointer (bar.getDetectLow(), c.parameter (params::detectLow), bar.getDetectLow().getLocalBounds().toFloat().getCentre(), { 0.0f, -20.0f }, "Field");
+
     threshold.keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
     check (threshold.isEntryOpen(), "Return opens typed entry on a knob");
     threshold.commitEntryForTest (juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92" "20 dB")));
@@ -1089,6 +1093,83 @@ juce::Image snapshotOf (juce::Component& c)
     return c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
 }
 
+/** The Ess line dragged with Shift going down and up on the way: the value holds still each time and goes on from there. */
+void checkShiftMidDrag (HaliteProcessor& p, ui::HistoryView& view, const ui::scales::DbAxis& axis, const juce::String& name)
+{
+    const juce::ModifierKeys shift (juce::ModifierKeys::shiftModifier);
+    const auto dbPerPx = (axis.highDb - axis.lowDb) / (axis.bottom - axis.top);
+    const auto original = valueOf (p, params::threshold);
+    setParam (p, params::threshold, -10.0f);
+    snapshotOf (view);
+
+    // Pressed off the line's centre; `move` goes to a height from there and gives the value.
+    const juce::Point<float> from (300.0f, view.getThresholds().lineY (Band::ess) + 3.0f);
+    auto move = [&] (float dy, juce::ModifierKeys mods)
+    {
+        view.mouseDrag (dragEvent (view, from, from.translated (0.0f, dy), mods, true));
+        return valueOf (p, params::threshold);
+    };
+    auto figures = [] (std::initializer_list<float> values)
+    {
+        juce::StringArray texts;
+        for (const auto v : values)
+            texts.add (juce::String (v, 2));
+        return " (" + texts.joinIntoString (", ") + " dB)";
+    };
+
+    {
+        Gestures g (p, { params::threshold });
+        view.mouseDown (dragEvent (view, from, from, {}, false));
+        const auto coarse = move (20.0f, {}), pressed = move (20.0f, shift), fine = move (50.0f, shift), released = move (50.0f, {}), on = move (60.0f, {});
+        check (near (pressed, coarse, 0.02f) && near (fine, coarse - 6.0f * dbPerPx, 0.03f),
+               (name + ": Shift pressed in mid-drag moves nothing, then a fifth as far" + figures ({ coarse, pressed, fine })).toRawUTF8());
+        check (near (released, fine, 0.02f), (name + ": letting go of Shift moves nothing" + figures ({ fine, released })).toRawUTF8());
+        check (near (on, fine - 10.0f * dbPerPx, 0.03f), (name + ": and the line goes on with the pointer from there" + figures ({ released, on })).toRawUTF8());
+
+        const auto past = axis.top - from.y - 40.0f;
+        const auto end = move (past, {}), held = move (past, shift), back = move (past + 20.0f, shift), let = move (past + 20.0f, {}), down = move (past + 30.0f, {});
+        check (near (end, axis.highDb, 0.01f) && near (held, end, 0.01f) && near (back, end - 4.0f * dbPerPx, 0.03f) && near (let, back, 0.02f)
+                   && near (down, back - 10.0f * dbPerPx, 0.03f),
+               (name + ": the same at the end of the range, the pointer 40 px past it" + figures ({ end, held, back, let, down })).toRawUTF8());
+        view.mouseUp (dragEvent (view, from, from.translated (0.0f, past + 30.0f), {}, true));
+        check (near (valueOf (p, params::threshold), down, 0.001f) && g.onePer (1), (name + ": one gesture").toRawUTF8());
+    }
+    setParam (p, params::threshold, original);
+    snapshotOf (view);
+}
+
+/** The Ess line dragged while a second finger drags the same line, then a point off it, and taps the line twice. */
+void checkSecondFinger (HaliteProcessor& p, ui::HistoryView& view, const juce::String& name)
+{
+    const auto finger = secondPointer();
+    check (finger != juce::Desktop::getInstance().getMainMouseSource(), "there is a second pointer to test with");
+    const auto original = valueOf (p, params::threshold);
+    setParam (p, params::threshold, -10.0f);
+    snapshotOf (view);
+    {
+        Gestures g (p, { params::threshold });
+        const juce::Point<float> from (300.0f, view.getThresholds().lineY (Band::ess));
+        view.mouseDown (dragEvent (view, from, from, {}, false));
+        view.mouseDrag (dragEvent (view, from, from.translated (0.0f, 10.0f), {}, true));
+        snapshotOf (view);
+        const auto held = valueOf (p, params::threshold);
+        const juce::Point<float> onLine (400.0f, view.getThresholds().lineY (Band::ess));
+        for (const auto other : { onLine, onLine.translated (0.0f, 30.0f) })
+            pointerDrag (finger, view, other, other.translated (0.0f, -40.0f));
+        check (near (valueOf (p, params::threshold), held) && g.recorder.begins == 1 && g.recorder.ends == 0,
+               (name + ": a second finger changes nothing (" + juce::String (held, 2) + ", " + juce::String (valueOf (p, params::threshold), 2) + " dB, "
+                + juce::String (g.recorder.ends) + " gestures ended)").toRawUTF8());
+        view.mouseDoubleClick (pointerAt (finger, view, onLine, onLine, false, 2));
+        check (! view.getThresholds().isEntryOpen(), (name + ": nor does its double tap open typed entry").toRawUTF8());
+        view.getThresholds().commitEntryForTest (juce::String (held, 2));
+        view.mouseDrag (dragEvent (view, from, from.translated (0.0f, 20.0f), {}, true));
+        view.mouseUp (dragEvent (view, from, from.translated (0.0f, 20.0f), {}, true));
+        check (valueOf (p, params::threshold) < held - 0.5f && g.onePer (1), (name + ": and the first goes on, one gesture").toRawUTF8());
+    }
+    setParam (p, params::threshold, original);
+    snapshotOf (view);
+}
+
 /** Pixels whose channels differ by more than `tolerance` levels. */
 int pixelsApart (const juce::Image& a, const juce::Image& b, int tolerance = 2)
 {
@@ -1292,6 +1373,9 @@ void checkDisplay (HaliteProcessor& p, HaliteEditor& editor)
         timeline.mouseUp (makeEvent (timeline, { 300.0f, y0 }, {}));
         check (g.recorder.begins == 0, "a click on the line is no edit");
     }
+    checkShiftMidDrag (p, timeline, geo.sibilance, "Timeline");
+    checkSecondFinger (p, timeline, "Timeline");
+    checkOnePointer (timeline, c.parameter (params::threshold), { 300.0f, lines.lineY (Band::ess) }, { 0.0f, 4.0f }, "Timeline's line");
     snapshotOf (timeline);
     timeline.mouseDoubleClick (makeEvent (timeline, lines.chipArea (Band::ess).getCentre(), {}, 2));
     check (lines.isEntryOpen(), "double-clicking the chip opens typed entry");
@@ -1363,6 +1447,8 @@ void checkDisplay (HaliteProcessor& p, HaliteEditor& editor)
         const auto y = cloudLines.lineY (Band::ess);
         dragFromTo (cloud, { 400.0f, y }, { 400.0f, y - 25.0f });
         check (valueOf (p, params::threshold) > -20.0f + 2.0f, "the threshold drags in the Cloud too");
+        checkShiftMidDrag (p, cloud, cloud.geometry().sibilance, "Cloud");
+        checkSecondFinger (p, cloud, "Cloud");
     }
     click (editor.getToolbar().getTabs().segment (0));
     frames (editor, 1);
@@ -1478,10 +1564,109 @@ void checkDisplay (HaliteProcessor& p, HaliteEditor& editor)
         check (std::abs (valueOf (p, params::harshFreq) / (3200.0f * std::pow (2.0f, 0.2f)) - 1.0f) < 0.01f,
                ("Shift drags it a fifth as far (" + juce::String (juce::roundToInt (valueOf (p, params::harshFreq))) + " Hz for an octave)").toRawUTF8());
         frames (editor, 1);
+        {
+            const auto before = valueOf (p, params::harshFreq);
+            const juce::ModifierKeys shift (juce::ModifierKeys::shiftModifier);
+            const juce::Point<float> press (sg.xOf (before), y);
+            auto move = [&] (float dx, juce::ModifierKeys mods)
+            {
+                spectrum.mouseDrag (dragEvent (spectrum, press, press.translated (dx, 0.0f), mods, true));
+                return valueOf (p, params::harshFreq);
+            };
+            spectrum.mouseDown (dragEvent (spectrum, press, press, {}, false));
+            const auto coarse = move (-20.0f, {}), pressed = move (-20.0f, shift), fine = move (-60.0f, shift), released = move (-60.0f, {});
+            spectrum.mouseUp (dragEvent (spectrum, press, press.translated (-60.0f, 0.0f), {}, true));
+            check (coarse < before && near (pressed, coarse, 1.0f) && fine < coarse && near (released, fine, 1.0f),
+                   ("Shift pressed or let go in mid-drag moves nothing (" + juce::String (juce::roundToInt (coarse)) + ", " + juce::String (juce::roundToInt (pressed)) + ", "
+                    + juce::String (juce::roundToInt (fine)) + ", " + juce::String (juce::roundToInt (released)) + " Hz)").toRawUTF8());
+            setParam (p, params::harshFreq, before);
+            frames (editor, 1);
+        }
         dragFromTo (spectrum, { sg.xOf (3000.0), y }, { sg.plot.getRight(), y });
         check (near (valueOf (p, params::harshFreq), params::harshFreqMaxHz, 1.0f) && near (valueOf (p, params::harshWidth), 1.0f, 0.001f),
                "dragged past its range it stops at 6 kHz, Width kept");
     }
+
+    // Shift pressed, or let go, with the pointer past the range's end: the band or handle moves as soon as the pointer turns back.
+    for (const auto target : { T::essHigh, T::essLow, T::essBand, T::harshBand, T::harshLow, T::harshHigh })
+    {
+        resetParams (p);
+        setParam (p, params::harshOn, 1.0f);
+        const auto harsh = target == T::harshBand || target == T::harshLow || target == T::harshHigh;
+        c.setBand (harsh ? Band::harsh : Band::ess);
+        frames (editor, 1);
+
+        const auto sg = spectrum.geometry();
+        const auto marks = spectrum.marks();
+        const auto y = (sg.zeroY + sg.plot.getBottom()) * 0.5f;
+        const auto region = target == T::essBand || target == T::harshBand;
+        const juce::Point<float> from (region ? sg.xOf (harsh ? 2600.0 : 8000.0) : ui::scales::handlePosition (sg, marks, target).x, y);
+        const juce::String name (region ? (harsh ? "the Harsh band" : "the Ess band")
+                                        : (harsh ? (target == T::harshLow ? "Harsh's lower edge" : "Harsh's upper edge")
+                                                 : (target == T::essLow ? "Detect Low" : "Detect High")));
+
+        check (ui::scales::hitTest (sg, marks, from, harsh) == target, (name + " is what the press grabs").toRawUTF8());
+
+        // Where the band, or its dragged edge, stands: the parameters as a place on the axis.
+        auto place = [&]
+        {
+            if (! harsh)
+                return sg.xOf (valueOf (p, target == T::essHigh ? params::detectHigh : params::detectLow));
+            const auto half = region ? 0.0 : 0.5 * valueOf (p, params::harshWidth);
+            return sg.xOf (valueOf (p, params::harshFreq) * std::pow (2.0, target == T::harshLow ? -half : half));
+        };
+        auto to = [&] (float x, juce::ModifierKeys mods)
+        {
+            spectrum.mouseDrag (dragEvent (spectrum, from, { x, from.y }, mods, true));
+            return place();
+        };
+
+        const juce::ModifierKeys shift (juce::ModifierKeys::shiftModifier);
+        const auto outwards = target == T::essLow || target == T::harshLow ? -1.0f : 1.0f;
+        const auto past = outwards > 0.0f ? sg.plot.getRight() + 200.0f : sg.plot.getX() - 200.0f;
+        spectrum.mouseDown (dragEvent (spectrum, from, from, {}, false));
+        const auto end = to (past, {}), kept = to (past, shift), fine = to (past - outwards * 40.0f, shift);
+        check (near (kept, end, 0.05f) && near (fine, end - outwards * 8.0f, 0.3f),
+               (name + ": Shift pressed past the range's end, it moves as the pointer turns back (" + juce::String (std::abs (fine - end), 1) + " px for 40)").toRawUTF8());
+        to (past, {});
+        to (past + outwards * 100.0f, {});
+        to (past + outwards * 100.0f, shift);
+        const auto let = to (past + outwards * 100.0f, {}), back = to (past + outwards * 80.0f, {});
+        check (near (let, end, 0.05f) && near (back, end - outwards * 20.0f, 0.3f),
+               (name + ": and let go there (" + juce::String (std::abs (back - end), 1) + " px for 20)").toRawUTF8());
+        spectrum.mouseUp (dragEvent (spectrum, from, { past + outwards * 80.0f, from.y }, {}, true));
+    }
+
+    // One pointer at a time in the spectrum too: a second finger on the other band changes nothing.
+    resetParams (p);
+    setParam (p, params::harshOn, 1.0f);
+    c.setBand (Band::ess);
+    frames (editor, 1);
+    {
+        const auto finger = secondPointer();
+        const auto sg = spectrum.geometry();
+        const auto from = ui::scales::handlePosition (sg, spectrum.marks(), T::essHigh);
+        const juce::Point<float> other (sg.xOf (2600.0), (sg.zeroY + sg.plot.getBottom()) * 0.5f);
+        undo.clearUndoHistory();
+        Gestures high (p, { params::detectHigh }), harsh (p, { params::harshFreq });
+        spectrum.mouseDown (dragEvent (spectrum, from, from, {}, false));
+        spectrum.mouseDrag (dragEvent (spectrum, from, from.translated (-20.0f, 0.0f), {}, true));
+        const auto dragged = valueOf (p, params::detectHigh);
+        pointerDrag (finger, spectrum, other, other.translated (30.0f, 0.0f));
+        check (near (valueOf (p, params::detectHigh), dragged) && near (valueOf (p, params::harshFreq), 3200.0f, 0.01f) && high.recorder.ends == 0
+                   && harsh.recorder.begins == 0 && c.getBand() == Band::ess,
+               ("a second finger in the spectrum changes nothing (Harsh Freq " + juce::String (juce::roundToInt (valueOf (p, params::harshFreq))) + " Hz)").toRawUTF8());
+        spectrum.mouseDrag (dragEvent (spectrum, from, from.translated (-40.0f, 0.0f), {}, true));
+        spectrum.mouseUp (dragEvent (spectrum, from, from.translated (-40.0f, 0.0f), {}, true));
+        check (valueOf (p, params::detectHigh) < dragged - 1.0f && high.onePer (1), "and the first goes on, one gesture");
+        undo.undo();
+        check (near (valueOf (p, params::detectHigh), 12000.0f, 1.0f) && ! undo.canUndo(), "and one undo step");
+    }
+
+    resetParams (p);
+    frames (editor, 1);
+    checkOnePointer (spectrum, c.parameter (params::detectHigh), ui::scales::handlePosition (spectrum.geometry(), spectrum.marks(), T::essHigh), { -4.0f, 0.0f },
+                     "Spectrum's handle");
 
     // An editor closed mid-drag ends the drag's gesture, so later edits of the parameter are still undoable.
     resetParams (p);

@@ -20,8 +20,7 @@ ThresholdLines::ThresholdLines (juce::Component& o, HaliteController& c)
 
 ThresholdLines::~ThresholdLines()
 {
-    if (dragging.has_value() && dragId != nullptr)
-        controller.endEdit (dragId);
+    endDrag();
 }
 
 bool ThresholdLines::shows (Band b) const
@@ -113,6 +112,7 @@ std::optional<Band> ThresholdLines::hit (juce::Point<float> p) const
 
 bool ThresholdLines::mouseDown (const juce::MouseEvent& e)
 {
+    endDrag();
     if (isEntryOpen())
         finishEntry (true);
 
@@ -125,6 +125,7 @@ bool ThresholdLines::mouseDown (const juce::MouseEvent& e)
 
     // The gesture begins once the pointer moves (a click or a double-click is no edit).
     dragging = *b;
+    press.take (e);
     dragId = nullptr;
     grabOffset = ys[(size_t) *b] - e.position.y;
     fine = false;
@@ -133,7 +134,7 @@ bool ThresholdLines::mouseDown (const juce::MouseEvent& e)
 
 void ThresholdLines::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! dragging.has_value())
+    if (! dragging.has_value() || ! press.owns (e))
         return;
 
     if (dragId == nullptr)
@@ -144,27 +145,37 @@ void ThresholdLines::mouseDrag (const juce::MouseEvent& e)
         controller.beginEdit (dragId);
     }
 
-    const auto y = e.position.y + grabOffset;
+    // Shift going down or up moves nothing: the drag goes on from where the line is, which a fine drag or the axis's end
+    // has parted from the pointer.
     if (e.mods.isShiftDown() != fine)
     {
         fine = e.mods.isShiftDown();
-        fineStartY = y;
         fineStartDb = controller.plain (dragId);
+        grabOffset = axis.yOf (fineStartDb) - e.position.y;
+        return;
     }
 
-    const auto db = fine ? fineStartDb + (axis.dbAt (y) - axis.dbAt (fineStartY)) * interaction::fineFactor : axis.dbAt (y);
+    const auto wanted = axis.dbAt (e.position.y + grabOffset);
+    const auto db = fine ? fineStartDb + (wanted - fineStartDb) * interaction::fineFactor : wanted;
     auto& p = controller.parameter (dragId);
     p.setValueNotifyingHost (p.convertTo0to1 (juce::jlimit (axis.lowDb, axis.highDb, db)));
     owner.repaint();
 }
 
-void ThresholdLines::mouseUp (const juce::MouseEvent&)
+void ThresholdLines::mouseUp (const juce::MouseEvent& e)
+{
+    if (press.owns (e))
+        endDrag();
+}
+
+void ThresholdLines::endDrag()
 {
     if (dragId != nullptr)
         controller.endEdit (dragId);
 
     dragging.reset();
     dragId = nullptr;
+    press.release();
 }
 
 bool ThresholdLines::mouseDoubleClick (const juce::MouseEvent& e)
@@ -302,6 +313,9 @@ void HistoryView::mouseExit (const juce::MouseEvent&)
 
 void HistoryView::mouseDown (const juce::MouseEvent& e)
 {
+    if (thresholds.blocks (e))
+        return;
+
     pressed = ! thresholds.mouseDown (e);
 }
 
@@ -322,7 +336,8 @@ void HistoryView::mouseUp (const juce::MouseEvent& e)
 
 void HistoryView::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    thresholds.mouseDoubleClick (e);
+    if (! thresholds.blocks (e))
+        thresholds.mouseDoubleClick (e);
 }
 
 //==============================================================================

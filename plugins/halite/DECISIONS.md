@@ -939,3 +939,10 @@ review):
      be covered, off the pointer's spot or its top edge; a low window gives a compact card (name, value, links).
      Alternatives: a link reachable only by the keyboard (F1); no linger, the help kept only while the pointer
      crosses nothing; the card never covering a display, compact instead.
+175. **A session is saved from a published copy of the state tree** (issue #84, 2026-12-25, to confirm): a host may
+     save on any thread, and `apvts.copyState()` there both read the tree the message thread was writing and wrote
+     automated values into it; a save during an edit crashed. `getStateInformation` now starts from
+     `SessionSnapshot::copyWithParameters()` (common/DESIGN.md, *Presets, A/B, session*) and adds the latency mode and
+     the version in the order of Settled 136, so the bytes are the same: 81 sessions written by the old build save
+     again byte for byte. Alternatives: a lock around every write to the tree (the preset manager, A/B and undo
+     would all have to take it); saving on the message thread and waiting (a deadlock when the host holds it).

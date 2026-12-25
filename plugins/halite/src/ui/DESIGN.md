@@ -353,7 +353,8 @@ nothing per frame.
 - **Threshold lines** (`ThresholdLines`, Timeline and Cloud): dashed 6 / 4 in the band's ink, the selected band's
   1.2 px with a round value chip at the right (the band's fill, onAccent, mono Medium 11), the other's 1 px at half strength, Harsh's
   at half again while Harsh is off. The Timeline shows Harsh's line while Harsh is on or selected; the Cloud shows the Ess line alone, since its dots are esses. Drag a line (the gesture starts
-  after 3 px; Shift a fifth), double-click the line or its chip to type; grabbing a line selects its band;
+  after 3 px; Shift a fifth; pressing it or letting go in mid-drag moves nothing, the drag goes on from where the
+  line is; one pointer at a time, a second finger does nothing until the first lets go), double-click the line or its chip to type; grabbing a line selects its band;
   the edit goes to the threshold Detection picks. Hover: the status line explains it.
 - **Cloud** (`CloudView`): each ess candidate of the zoom window at its peak S; one cut by 0.5 dB or more
   (the event rule's start level) has a hollow dot at its S (accentText 60 %), a 2 px stem (accentText 45 %) and a
@@ -372,7 +373,9 @@ nothing per frame.
   the band whole (issue #44, *Settled* 169): Ess's two edges by one ratio, its width in octaves kept, in one undo
   step; Harsh's Freq, Width kept; the band stops whole where an edge meets its range's end, and its handles light
   while it moves (Ess's). Grabbing a handle or dragging a region selects its band; a click inside a band (under 3 px)
-  selects it. Hover: the sideways cursor over handles, edges and regions, and status-line help. **Band chips** (issue #43, *Settled* 168):
+  selects it. Shift moves a fifth as far; when it goes down or up the drag goes on from where the band or handle stands, so
+  past the range's end it moves as soon as the pointer turns back. A second finger does nothing until the first lets go.
+  Hover: the sideways cursor over handles, edges and regions, and status-line help. **Band chips** (issue #43, *Settled* 168):
   a chip-size `BandPill` per band (22 px tall: 8 px edge, a 6 px dot, the name at 10.5, Harsh's switch, the solo
   whole in the round end), centred under its band 4 px above the axis and moving with it; where two would come
   closer than 6 px they sit side by side, each pushed half the overlap, and both stay 4 px inside the plot. They
@@ -645,11 +648,12 @@ mirroring the history, its esses and events; the Timeline scrolling without a fu
 the Timeline, the Cloud and the spectrum repainted only where they asked, frame after frame at 200 % and at
 150 % (the part on a half pixel), each equal to a whole repaint pixel for pixel, the Timeline in both themes (Light's
 removed edge joins the column before); freeze and unfreeze; revealing an older event; the threshold lines
-dragged in one gesture and one undo step,
+dragged in one gesture and one undo step, holding still in both views when Shift goes down or up in mid-drag and under a second finger,
 typed, in Allround and for Harsh, grabbing a line selecting its band; the zoom; the Cloud's dots added without
 a redraw; the spectrum at 30 fps, its handle dragging Detect Low and an edge Harsh Width in one gesture, a
-drag inside each band's region moving it whole (Ess's width kept, one undo step, Shift a fifth, stopping whole
-at the range's ends, selecting the band), a click selecting a band, an editor closed mid-drag ending the gesture (a later edit still one undo step); the meters and their holds); the events sidebar (the rows against the events and
+drag inside each band's region moving it whole (Ess's width kept, one undo step, Shift a fifth and holding still as it goes down or up, stopping whole
+at the range's ends, selecting the band), Shift pressed or let go with the pointer past the range's end (every handle, edge and region
+moving as it turns back), a second finger there, a click selecting a band, an editor closed mid-drag ending the gesture (a later edit still one undo step); the meters and their holds); the events sidebar (the rows against the events and
 candidates, song positions and their spacing, the totals, a click, Home, End, Up and Escape on the list,
 reveal, the wheel and arriving rows, help; the live histogram against Learn's; Learn listening, learned, one
 undo step, dismissed by a click, by the next edit, too few esses (the status line in the histogram's words),

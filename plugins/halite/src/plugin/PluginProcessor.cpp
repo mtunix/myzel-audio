@@ -149,20 +149,16 @@ juce::AudioProcessorEditor* HaliteProcessor::createEditor()
     return new HaliteEditor (*this);
 }
 
-// The latency mode lives in an atomic, never in the live tree: setLatencyMode() could not take the
-// APVTS lock that copyState() holds, so the mode joins only the saved copy. The format is
-// sessionState::write's plus that property.
+// A host may save on any thread: the session is the published copy of the tree, never the live one, and the latency
+// mode, which lives in an atomic, joins only what is saved.
 void HaliteProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto state = apvts.copyState();
+    auto state = snapshot.copyWithParameters();
 
     // A restored tree carries the version already; re-added in one order, a reloaded session saves the same bytes.
     state.removeProperty (myzel::plugin::sessionState::versionId, nullptr);
     state.setProperty (sessionKeys::latencyMode, latencyMode.load(), nullptr);
-    state.setProperty (myzel::plugin::sessionState::versionId, stateVersion, nullptr);
-
-    if (const auto xml = state.createXml())
-        copyXmlToBinary (*xml, destData);
+    myzel::plugin::sessionState::write (state, stateVersion, destData);
 }
 
 void HaliteProcessor::setStateInformation (const void* data, int sizeInBytes)

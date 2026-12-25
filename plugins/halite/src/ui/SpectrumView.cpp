@@ -538,6 +538,12 @@ void SpectrumView::mouseExit (const juce::MouseEvent&)
 
 void SpectrumView::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    endDrag();
+    press.release();
+
     const auto geo = geometry();
     const auto m = marks();
     pressed = scales::hitTest (geo, m, e.position, controller.getBand() == Band::harsh);
@@ -545,7 +551,11 @@ void SpectrumView::mouseDown (const juce::MouseEvent& e)
     fine = e.mods.isShiftDown();
     dragId = pairedId = nullptr;
 
-    if (pressed == T::none || e.mods.isPopupMenu())
+    if (pressed == T::none)
+        return;
+
+    press.take (e);
+    if (e.mods.isPopupMenu())
         return;
 
     anchorPointer = e.position.x;
@@ -573,7 +583,7 @@ void SpectrumView::mouseDown (const juce::MouseEvent& e)
 
 void SpectrumView::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragId == nullptr)
+    if (dragId == nullptr || ! press.owns (e))
         return;
 
     if (! dragging)
@@ -591,10 +601,11 @@ void SpectrumView::mouseDrag (const juce::MouseEvent& e)
 
     const auto geo = geometry();
 
-    // Shift drags a fifth as far; toggling it mid-drag re-anchors where the handle is.
+    // Shift drags a fifth as far; toggling it mid-drag re-anchors where the handle is, at the range's end if the pointer went past it.
     if (e.mods.isShiftDown() != fine)
     {
-        anchorHandle = anchorHandle + (e.position.x - anchorPointer) * (fine ? interaction::fineFactor : 1.0f);
+        const auto wanted = geo.hzAt (anchorHandle + (e.position.x - anchorPointer) * (fine ? interaction::fineFactor : 1.0f));
+        anchorHandle = geo.xOf (reachable (wanted));
         anchorPointer = e.position.x;
         fine = e.mods.isShiftDown();
     }
@@ -626,8 +637,27 @@ void SpectrumView::mouseDrag (const juce::MouseEvent& e)
     repaint();
 }
 
+double SpectrumView::reachable (double hz) const
+{
+    const auto& range = controller.parameter (dragId).getNormalisableRange();
+
+    if (pressed == T::harshLow || pressed == T::harshHigh)
+    {
+        const auto centre = (double) controller.plain (params::harshFreq);
+        const auto half = 0.5 * juce::jlimit ((double) range.start, (double) range.end, scales::harshWidthFor (centre, hz));
+        return centre * std::pow (2.0, hz < centre ? -half : half);
+    }
+
+    // A region is dragged by its lower edge and stops where its upper one meets the range's end.
+    const auto widthRatio = isRegion (pressed) ? (double) std::max (anchorValues[0], anchorValues[1]) / std::min (anchorValues[0], anchorValues[1]) : 1.0;
+    return juce::jlimit ((double) range.start, range.end / widthRatio, hz);
+}
+
 void SpectrumView::mouseUp (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
     if (dragging)
         endDrag();
     else if (e.getDistanceFromDragStart() < 3 && ! e.mods.isPopupMenu())
@@ -640,6 +670,7 @@ void SpectrumView::mouseUp (const juce::MouseEvent& e)
 
     dragging = false;
     dragId = pairedId = nullptr;
+    press.release();
     pressed = T::none;
     setHover (scales::hitTest (geometry(), marks(), e.position, controller.getBand() == Band::harsh));
     repaint();

@@ -2,6 +2,7 @@
 
 #include "common/plugin/ParameterUndo.h"
 #include "common/plugin/PresetManager.h"
+#include "common/plugin/SessionSnapshot.h"
 #include "dsp/chain/HaliteChain.h"
 #include "plugin/LearnControl.h"
 #include "plugin/Parameters.h"
@@ -92,6 +93,7 @@ private:
     juce::AudioProcessorValueTreeState apvts;   // no undo manager of its own: see ParameterUndoRecorder
     ParameterRefs params;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::bypass, params::listen } };
+    myzel::plugin::SessionSnapshot snapshot { apvts };      // what getStateInformation reads
     std::unique_ptr<myzel::plugin::PresetManager> presets;
     dsp::HaliteChain chain;
     LearnControl learnControl { apvts, chain.learn() };

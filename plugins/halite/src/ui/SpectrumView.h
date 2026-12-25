@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/workbench/DrawCache.h"
 #include "common/ui/workbench/Widgets.h"
 #include "ui/DisplayModel.h"
@@ -89,6 +90,9 @@ private:
     void placeChips (const scales::SpectrumGeometry&, const scales::BandMarks&);
     void endDrag();
 
+    /** The nearest place the dragged handle, edge or region can go: where it stands while the pointer is past it. */
+    double reachable (double hz) const;
+
     HaliteController& controller;
     DisplayModel& model;
     juce::SharedResourcePointer<Fonts> fonts;
@@ -111,6 +115,7 @@ private:
     ThemeName shownTheme = ThemeName::dark;
 
     scales::SpectrumTarget hover = scales::SpectrumTarget::none, pressed = scales::SpectrumTarget::none;
+    myzel::ui::PressOwner press;
     const char* dragId = nullptr;
     const char* pairedId = nullptr;     // Detect High, while the Ess region drags both edges in one undo step
     const char* lowId = nullptr;        // Detect's lower handle edits whichever of Low and High is lower

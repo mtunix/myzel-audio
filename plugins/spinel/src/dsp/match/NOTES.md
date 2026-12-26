@@ -77,6 +77,13 @@ same in speech says little: its 15 "starts" are mostly breaths and clicks.
 
 The first matcher's joins there already use the 40 ms lag.
 
+**Known mistakes**, judged blind on spectrograms (Tightness 80, the listening kit's passages): "the" in take-sung-02 at 5.4 s is 50 to
+80 ms early, and in real-sung-04 at 6.0 s a phrase starts 200 ms early, laid under the end of the lead's previous word. The first
+matcher had both right. Each has a marked point next to it. "merrily" in take-sung-11 at 7.0 s is over 200 ms off in both.
+
+**Tried and dropped:** 1 to 3 % of sung points stick to the search's edge, though hardly a word is that late. Asking more of a point
+there (`pointCost` 8 → 16 … 1000) changed no figure beyond noise: they stand between words.
+
 ## Labels
 
 Truth for two different takes comes from a speech aligner's word labels. Against known truth, on the same recording, they are off by

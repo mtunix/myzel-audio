@@ -71,3 +71,8 @@ After the maintainer's listening pass on the kit ("quite good"; wanted: more pre
 - **Tests:** the network's file, its reach, matching at three rates, room and edits, the 40 ms lag.
 - **Matches to check** (Settled 27): dashed lines, N steps through them. On real voices other words are marked four to ten times as
   often as the same ones; a wrong match of the same words is marked about half the time.
+- **Gate:** 111 tests of Spinel and Calcite, 102 editor checks, pluginval 10 (VST3, LV2), clap-validator (32 pass, 11 skipped, one
+  warning as before). REAPER 7: learned, saved, reopened, rendered; loop and seek in VST3, CLAP and LV2. Its pair with known truth:
+  91 ms before, 16.0 after (first matcher 15.5), the worst word 49 ms off (74).
+- **The kit's ten passages**, Tightness 80, by the labels: mean 31 → 29 ms, words over 50 ms off 25 → 21 of 178, joins 679 → 465.
+  Better in most, not in all (`src/dsp/match/NOTES.md`, *Known mistakes*). The blind A/B kit awaits the maintainer's ears.

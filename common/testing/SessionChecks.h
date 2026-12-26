@@ -179,7 +179,7 @@ void checkRestoresOnAHostThread (Processor& p, const std::function<void (int)>& 
     juce::String firstProblem;
     const juce::MemoryBlock* last = nullptr;
 
-    std::thread host ([&]
+    const auto restoreInTurn = [&]
     {
         const auto end = std::chrono::steady_clock::now() + length;
         for (; std::chrono::steady_clock::now() < end; ++restores)
@@ -199,13 +199,18 @@ void checkRestoresOnAHostThread (Processor& p, const std::function<void (int)>& 
             std::this_thread::sleep_for (std::chrono::microseconds (200));
         }
         running = false;
-    });
+    };
 
+    std::thread host;
     std::function<void (int)> run = [&] (int i)
     {
+        // Only once the loop runs: a busy Mac can take seconds to start it.
+        if (i == 0)
+            host = std::thread (restoreInTurn);
         if (! running.load())
         {
-            juce::MessageManager::getInstance()->stopDispatchLoop();
+            // A message later: the last restore's own is in the queue by now.
+            juce::MessageManager::callAsync ([] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
             return;
         }
         // A pause now and then, for restores that no step runs into.
@@ -223,6 +228,7 @@ void checkRestoresOnAHostThread (Processor& p, const std::function<void (int)>& 
     INFO ("first problem: " << firstProblem << "; restores " << restores << ", compared " << compared << ", steps " << steps.load());
     CHECK (bad == 0);
     CHECK (compared > 0);
+    CHECK (steps.load() > 1);     // the restores never keep the message thread from its work
 
     // The last session, or what a step made of it: whole, and the live tree and a save agree.
     juce::MemoryBlock live;

@@ -105,7 +105,7 @@ In `DECISIONS.md`.
 ## Open
 
 1. Name: trademark registers by hand. Root `LEGAL.md` (local) has the open questions.
-2. A listening pass by ear, on real lead and double pairs. M0 was judged by measurement only.
+2. More listening, on the user's own songs. The first pass, on the listening kit, was good (Settled 23).
 3. The word-start gate on harmonies.
 4. Two projects at once: a lead in another host or project makes a new song's first Spinel a Double of it. Leads in the same
    process are no answer alone: a host may give each plugin its own process.

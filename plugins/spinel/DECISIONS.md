@@ -35,3 +35,7 @@ Agreed with the user on 2026-12-25 (three rounds of questions).
     delay line instead of about 0.9 % of a core. Agate's Bungee build stays where it is.
 22. **The word-start gate is missed on harmonies** (2026-12-26): 75–82 % within 20 ms in speech, 76–93 %
     sung, on the holdout. Judged good enough to build on, not to call the gate met.
+23. **Heard and approved** (2026-12-26, the maintainer, on the listening kit): splices sound good (21 stands), and
+    Tightness 80 is good enough and stays the default (closes 16).
+24. **Joins of up to 40 ms** (2026-12-26): about a third fewer of them. Regions learned before (format 1) are not
+    read; learn again. `src/dsp/edit/NOTES.md`.

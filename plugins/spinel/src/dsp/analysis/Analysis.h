@@ -21,12 +21,14 @@ struct Features
     int size() const noexcept { return static_cast<int> (levelDb.size()); }
 };
 
+inline constexpr std::size_t numLags = 3;
+
 /** Where a take can be cut and rejoined unheard (NOTES.md, Splices). A lag L at frame k says the
     audio from there on repeats L samples later, as well as `match` says. */
 struct SpliceFrame
 {
-    std::uint16_t shortLag = 0, longLag = 0;        // samples: about 2.5 … 8 ms, 8 … 20 ms
-    std::uint8_t shortMatch = 0, longMatch = 0;     // correlation, 0 … 255
+    std::array<std::uint16_t, numLags> lag {};      // samples: about 2.5 … 8 ms, 8 … 20 ms, 20 … 40 ms
+    std::array<std::uint8_t, numLags> match {};     // correlation, 0 … 255
     std::uint8_t level = 0;                         // dBFS + 100, 0 … 100
     std::uint8_t change = 0;                        // how much the level changes here, 0 … 255
     std::uint8_t noise = 0;                         // 255 in an s or a breath, where no lag can match and none needs to
@@ -37,7 +39,7 @@ inline constexpr std::array<double, 5> voices { 0.84, 0.92, 1.0, 1.09, 1.19 };
 inline constexpr int numBands = 26;             // wide enough at the bottom to blur a voice's harmonics together
 
 /**
-    Analyses a take as it is played, keeping only the last 80 ms of its audio. push() the audio in any
+    Analyses a take as it is played, keeping only the last 0.2 s of its audio. push() the audio in any
     blocks, then finish() once. The result depends on the audio only, never on the blocks.
 */
 class TakeAnalysis

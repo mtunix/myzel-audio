@@ -13,7 +13,7 @@ namespace
     constexpr double windowSeconds = 0.025;
     constexpr double lowestHz = 120.0, highestHz = 7000.0;
     constexpr double soundingBelowPeakDb = 40.0;
-    constexpr double reachSeconds = 0.030;      // the audio a frame needs on either side of its centre
+    constexpr double reachSeconds = 0.058;      // the audio a frame needs on either side of its centre
 
     double melOf (double hz) { return 2595.0 * std::log10 (1.0 + hz / 700.0); }
     double hzOf (double mel) { return 700.0 * (std::pow (10.0, mel / 2595.0) - 1.0); }
@@ -200,10 +200,10 @@ void TakeAnalysis::spliceFrame (int frame)
     if (db <= -80.0)
         return;
 
-    // The audio from 6 ms before to 26 ms after, and the same averaged down to about 12 kHz.
+    // The audio from 6 ms before to 56 ms after, and the same averaged down to about 12 kHz.
     const auto half = static_cast<int> (0.006 * sampleRate) / t.step * t.step;
-    const auto longest = static_cast<int> (0.020 * sampleRate) + 2 * t.step;
-    t.fine.resize (static_cast<std::size_t> (2 * half + longest + t.step));
+    const auto longest = static_cast<int> (0.040 * sampleRate) + 2 * t.step;
+    t.fine.resize (static_cast<std::size_t> (3 * half + longest + t.step));
     for (std::size_t i = 0; i < t.fine.size(); ++i)
         t.fine[i] = sampleAt (centre - half + static_cast<std::int64_t> (i));
     t.coarse.resize (t.fine.size() / static_cast<std::size_t> (t.step));
@@ -229,13 +229,13 @@ void TakeAnalysis::spliceFrame (int frame)
         const auto larger = std::max (xx, yy);
         return larger > 1.0e-9 ? xy / larger : 0.0;
     };
-    const auto search = [&] (double fromSeconds, double toSeconds, std::uint16_t& lagOut, std::uint8_t& matchOut)
+    const auto search = [&] (double fromSeconds, double toSeconds, int length, std::size_t which)
     {
         const auto from = static_cast<int> (fromSeconds * sampleRate) / t.step, to = static_cast<int> (toSeconds * sampleRate) / t.step;
         int best = from;
         double bestValue = -1.0;
         for (int lag = from; lag <= to; ++lag)
-            if (const auto v = correlate (t.coarse, lag, 2 * half / t.step); v > bestValue)
+            if (const auto v = correlate (t.coarse, lag, length / t.step); v > bestValue)
             {
                 bestValue = v;
                 best = lag;
@@ -243,16 +243,18 @@ void TakeAnalysis::spliceFrame (int frame)
         int fine = best * t.step;
         bestValue = -1.0;
         for (int lag = (best - 1) * t.step; lag <= (best + 1) * t.step; ++lag)
-            if (const auto v = correlate (t.fine, lag, 2 * half); v > bestValue)
+            if (const auto v = correlate (t.fine, lag, length); v > bestValue)
             {
                 bestValue = v;
                 fine = lag;
             }
-        lagOut = static_cast<std::uint16_t> (fine);
-        matchOut = static_cast<std::uint8_t> (std::lround (255.0 * std::clamp (bestValue, 0.0, 1.0)));
+        s.lag[which] = static_cast<std::uint16_t> (fine);
+        s.match[which] = static_cast<std::uint8_t> (std::lround (255.0 * std::clamp (bestValue, 0.0, 1.0)));
     };
-    search (0.0025, 0.008, s.shortLag, s.shortMatch);
-    search (0.008, 0.020, s.longLag, s.longMatch);
+    search (0.0025, 0.008, 2 * half, 0);
+    search (0.008, 0.020, 2 * half, 1);
+    // So far apart the sound must have stood still for longer: compared over 18 ms, not 12.
+    search (0.020, 0.040, 3 * half, 2);
 }
 
 std::vector<std::uint8_t> TakeAnalysis::levels() const

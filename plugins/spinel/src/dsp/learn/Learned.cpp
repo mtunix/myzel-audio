@@ -13,8 +13,9 @@ namespace
 {
     constexpr double replacesWithin = 0.080;        // seconds of the double an edited point stands for
     constexpr double leastApart = 0.030;
-    constexpr std::uint32_t formatVersion = 1;
+    constexpr std::uint32_t formatVersion = 2;
     constexpr double mostSeconds = 3600.0;
+    constexpr std::size_t bytesPerFrame = 3 * analysis::numLags + 4;     // lags and matches, level, change, noise, lead level
 
     /** The frames from `from` up to `to` of a region, as a region. */
     Region cut (const Region& r, int from, int to)
@@ -136,8 +137,8 @@ Region atSampleRate (const Region& region, double sampleRate)
     r.start = std::llround (static_cast<double> (region.start) * ratio);
     for (auto& f : r.frames)
     {
-        f.shortLag = static_cast<std::uint16_t> (std::lround (f.shortLag * ratio));
-        f.longLag = static_cast<std::uint16_t> (std::lround (f.longLag * ratio));
+        for (auto& lag : f.lag)
+            lag = static_cast<std::uint16_t> (std::lround (lag * ratio));
     }
     return r;
 }
@@ -156,12 +157,12 @@ std::vector<std::uint8_t> toBytes (const Region& region)
         w.f64 (p.dbl);
     }
     const auto column = [&] (auto get) { for (const auto& f : region.frames) w.bytes.push_back (static_cast<std::uint8_t> (get (f))); };
-    column ([] (const auto& f) { return f.shortLag & 0xff; });
-    column ([] (const auto& f) { return f.shortLag >> 8; });
-    column ([] (const auto& f) { return f.longLag & 0xff; });
-    column ([] (const auto& f) { return f.longLag >> 8; });
-    column ([] (const auto& f) { return f.shortMatch; });
-    column ([] (const auto& f) { return f.longMatch; });
+    for (std::size_t i = 0; i < analysis::numLags; ++i)
+    {
+        column ([i] (const auto& f) { return f.lag[i] & 0xff; });
+        column ([i] (const auto& f) { return f.lag[i] >> 8; });
+        column ([i] (const auto& f) { return f.match[i]; });
+    }
     column ([] (const auto& f) { return f.level; });
     column ([] (const auto& f) { return f.change; });
     column ([] (const auto& f) { return f.noise; });
@@ -180,7 +181,7 @@ std::optional<Region> fromBytes (const std::uint8_t* data, std::size_t size)
     region.start = static_cast<std::int64_t> (r.u64());
     const std::size_t frames = r.u32(), points = r.u32();
     if (! r.ok || ! (region.sampleRate >= 8000.0 && region.sampleRate <= 1.0e6) || std::abs (static_cast<double> (region.start)) > 1.0e14
-        || static_cast<double> (frames) > mostSeconds * framesPerSecond || points > frames || r.left != points * 16 + frames * 10)
+        || static_cast<double> (frames) > mostSeconds * framesPerSecond || points > frames || r.left != points * 16 + frames * bytesPerFrame)
         return {};
 
     const auto length = static_cast<double> (frames) / framesPerSecond;
@@ -195,12 +196,12 @@ std::optional<Region> fromBytes (const std::uint8_t* data, std::size_t size)
     }
     region.frames.resize (frames);
     const auto column = [&] (auto set) { for (auto& f : region.frames) set (f, r.u8()); };
-    column ([] (auto& f, int v) { f.shortLag = static_cast<std::uint16_t> (v); });
-    column ([] (auto& f, int v) { f.shortLag = static_cast<std::uint16_t> (f.shortLag | (v << 8)); });
-    column ([] (auto& f, int v) { f.longLag = static_cast<std::uint16_t> (v); });
-    column ([] (auto& f, int v) { f.longLag = static_cast<std::uint16_t> (f.longLag | (v << 8)); });
-    column ([] (auto& f, std::uint8_t v) { f.shortMatch = v; });
-    column ([] (auto& f, std::uint8_t v) { f.longMatch = v; });
+    for (std::size_t i = 0; i < analysis::numLags; ++i)
+    {
+        column ([i] (auto& f, int v) { f.lag[i] = static_cast<std::uint16_t> (v); });
+        column ([i] (auto& f, int v) { f.lag[i] = static_cast<std::uint16_t> (f.lag[i] | (v << 8)); });
+        column ([i] (auto& f, std::uint8_t v) { f.match[i] = v; });
+    }
     column ([] (auto& f, std::uint8_t v) { f.level = v; });
     column ([] (auto& f, std::uint8_t v) { f.change = v; });
     column ([] (auto& f, std::uint8_t v) { f.noise = v; });

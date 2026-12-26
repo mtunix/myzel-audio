@@ -17,10 +17,13 @@ namespace
     constexpr double strayBeyond = 0.030;           // how far outside the looseness the search still looks
 
     constexpr double gapBelowPeakDb = 38.0;
-    constexpr double gapFade = 0.010, longestFade = 0.012, shortestFade = 0.004;
+    constexpr double gapFade = 0.010, longestFade = 0.020, shortestFade = 0.004;
     constexpr int dwell = 5;                        // frames from one join to the next, at least
 
-    enum class Move : std::uint8_t { stay, shortForward, shortBack, longForward, longBack, gap };
+    /** Joins by lag n go forward as 2 n, back as 2 n + 1. */
+    using Move = std::int8_t;
+    constexpr Move stay = -1, gap = 100;
+    constexpr Move lastLagMove = 2 * static_cast<Move> (analysis::numLags) - 1;
 
     /** Finds the offsets for one stretch (frames `begin` … `end` of song time) that starts and ends at none. */
     class Search
@@ -63,7 +66,7 @@ namespace
                 double cost = std::numeric_limits<double>::infinity();
                 int offset = 0;             // samples, exact
                 std::int16_t from = -1;     // the bucket it came from
-                Move move = Move::stay;
+                Move move = stay;
             };
             struct Step
             {
@@ -164,8 +167,8 @@ namespace
                     const auto c = now[static_cast<std::size_t> (b)];
                     if (! std::isfinite (c.cost))
                         continue;
-                    offer (1, c.offset, c.cost + frameCost (i, c.offset), b, Move::stay);
-                    for (const auto move : { Move::shortForward, Move::shortBack, Move::longForward, Move::longBack })
+                    offer (1, c.offset, c.cost + frameCost (i, c.offset), b, stay);
+                    for (Move move = 0; move <= lastLagMove; ++move)
                     {
                         int offset = 0;
                         double cost = 0.0;
@@ -190,7 +193,7 @@ namespace
                         auto cost = way->cost + tuning.gapJoin;
                         for (int d = 0; d < dwell && i + d < length; ++d)
                             cost += frameCost (i + d, offset);
-                        offer (dwell, offset, cost, way->bucket, Move::gap);
+                        offer (dwell, offset, cost, way->bucket, gap);
                     }
                 now.assign (width, {});
             }
@@ -218,10 +221,10 @@ namespace
         /** The offset after a join at a song frame, and what the join costs. */
         bool join (int songFrame, int offset, Move move, int& after, double& cost) const
         {
-            const auto useLong = move == Move::longForward || move == Move::longBack;
-            const auto forward = move == Move::shortForward || move == Move::longForward;
+            const auto which = static_cast<std::size_t> (move / 2);
+            const auto forward = move % 2 == 0;
             auto k = sourceFrame (songFrame, offset);
-            const auto lagAt = [&] (int frame) { const auto* f = at (frame); return f == nullptr ? 0 : static_cast<int> (useLong ? f->longLag : f->shortLag); };
+            const auto lagAt = [&] (int frame) { const auto* f = at (frame); return f == nullptr ? 0 : static_cast<int> (f->lag[which]); };
             auto lag = lagAt (k);
             if (! forward)
             {
@@ -237,7 +240,7 @@ namespace
             for (int n = k - 1; n <= k + static_cast<int> (std::lround (lag / hop)) + 1; ++n)
                 if (const auto* f = at (n))
                     change = std::max (change, static_cast<int> (f->change));
-            const auto mismatch = 1.0 - (useLong ? here->longMatch : here->shortMatch) / 255.0;
+            const auto mismatch = 1.0 - here->match[which] / 255.0;
             const auto tonal = 1.0 - 0.8 * here->noise / 255.0;
             cost = tuning.join + (tuning.mismatch * mismatch * tonal + tuning.change * change / 255.0) * (0.15 + loudness (k));
             after = offset + (forward ? lag : -lag);
@@ -270,8 +273,8 @@ namespace
                 const auto step = stepAt (i, bucket);
                 if (step.from < 0)
                     break;
-                const auto back = step.move == Move::stay ? 1 : dwell;
-                if (step.move != Move::stay)
+                const auto back = step.move == stay ? 1 : dwell;
+                if (step.move != stay)
                     taken.push_back ({ i - back, bucket, step.move });
                 bucket = step.from;
                 i -= back;
@@ -285,7 +288,7 @@ namespace
                 int after = 0;
                 auto fade = static_cast<int> (gapFade * sampleRate);
                 auto equalPower = true;
-                if (t.move == Move::gap)
+                if (t.move == gap)
                     after = gapOffset (t.bucket, wish[static_cast<std::size_t> (t.frame)]);
                 else
                 {
@@ -293,10 +296,9 @@ namespace
                     if (! join (begin + t.frame, offset, t.move, after, cost))
                         continue;
                     const auto lag = std::abs (after - offset);
-                    fade = std::clamp (lag, static_cast<int> (shortestFade * sampleRate), static_cast<int> (longestFade * sampleRate));
-                    const auto useLong = t.move == Move::longForward || t.move == Move::longBack;
+                    fade = std::clamp (lag, static_cast<int> (shortestFade * sampleRate), static_cast<int> (std::min (longestFade, 0.012 * (1 + t.move / 4)) * sampleRate));
                     const auto* here = this->at (sourceFrame (begin + t.frame, std::min (offset, after)));
-                    equalPower = here == nullptr || (useLong ? here->longMatch : here->shortMatch) < 128;
+                    equalPower = here == nullptr || here->match[static_cast<std::size_t> (t.move / 2)] < 128;
                 }
                 if (after != offset)
                     plan.push_back ({ at64, offset, after, fade, equalPower });

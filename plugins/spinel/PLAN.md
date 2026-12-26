@@ -103,6 +103,34 @@ where one vowel runs into the next (`src/dsp/match/NOTES.md`, *Labels*).
 - **M3, manual, validation, host tests: done** (2026-12-26). `HISTORY.md`. Not released: *Open* comes first.
 - **M4, a network for the matching, fewer joins: done** (2026-12-26). `HISTORY.md`.
 
+- **M5, correcting and steering: in work** (2026-12-26). Below.
+
+## M5: correcting and steering
+
+From a comparison with the market's usual aligner. Two halves, built side by side and reviewed together.
+
+**A, the double's display** (`ui/TimingView`, `ui/SpinelController`, `Engine::plan`)
+
+| | What | Done when |
+|---|---|---|
+| A1 | **Add a match by hand** (Settled 28): double-click beside the points, *Add a match here*, or A at the playhead. It lands on the line through that spot, so it changes nothing until moved; reset takes it out again | added, dragged, undone, saved and reset, by mouse and keyboard |
+| A2 | **Sung / Aligned** (Settled 29): a switch in the track row, or V. Aligned draws the double where it will be heard, from the plan that plays, with the lead's outline over it | the drawn shift equals the played one; Tightness and edits redraw it |
+| A3 | **Matches to check** in the status, with their number and key; until now only the menu showed the way | the number falls as they are settled |
+| A4 | **The view turns the page** when the playhead leaves it to the right while playing, never while a drag lasts or when the user looks elsewhere | self-test |
+| A5 | **Escape ends a drag** and puts the point back | self-test |
+
+**B, the lead's window** (`dsp/link`, `plugin`, `ui/Parts`, the editor's lead half)
+
+| | What | Done when |
+|---|---|---|
+| B1 | **Each double's Tightness in its row**, to be changed there (Settled 30) | the double's parameter follows, its window closed or in another process |
+| B2 | **Tightness for all**, a knob beside Learn all: one value for every double; differing ones show as *mixed* until it is moved | one undo step in the lead brings every old value back |
+| B3 | **Matches to check** per row, so the lead says which double to open | |
+
+**Then:** one review by an agent that wrote none of it, manual, design notes and screenshots, the full gate, REAPER.
+
+**Not in it:** ARA (a project of its own, after a first release), flexibility rules and pitch (Settled 2, 6).
+
 ## Settled
 
 In `DECISIONS.md`.

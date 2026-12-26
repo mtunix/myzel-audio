@@ -10,6 +10,8 @@
 #include "ui/ViridianEditor.h"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 
 namespace
 {
@@ -49,6 +51,34 @@ void dragNode (ui::CurveDisplay& graph, juce::Point<float> from, juce::Point<flo
     graph.mouseDrag (makeEvent (graph, from + by * 0.5f, juce::ModifierKeys::leftButtonModifier));
     graph.mouseDrag (makeEvent (graph, from + by, juce::ModifierKeys::leftButtonModifier));
     graph.mouseUp (makeEvent (graph, from + by, {}));
+}
+
+// The studio view closed or switched away from in mid-drag ends the drag's gesture.
+void checkGoneMidDrag (ViridianProcessor& processor)
+{
+    std::printf ("Curve gone in mid-drag\n");
+    resetParams (processor);
+    auto& gain = *processor.getState().getParameter (params::lmGain);
+
+    for (const auto switched : { false, true })
+    {
+        GestureRecorder r;
+        gain.addListener (&r);
+        {
+            ViridianEditor editor (processor);
+            editor.setView (ui::ViewMode::studio);
+            frames (editor, 8);
+            auto& graph = editor.getStudioPanel().getGraph();
+            const auto from = *graph.getNodePosition (Slot::lowMid);
+            graph.mouseDown (makeEvent (graph, from, juce::ModifierKeys::leftButtonModifier));
+            graph.mouseDrag (makeEvent (graph, from + juce::Point<float> (0.0f, -20.0f), juce::ModifierKeys::leftButtonModifier));
+            if (switched)
+                editor.setView (ui::ViewMode::panel);
+        }
+        gain.removeListener (&r);
+        check (r.begins == 1 && r.ends == 1, switched ? "the view switched in mid-drag: the gesture ends" : "the editor closed in mid-drag: the gesture ends");
+    }
+    resetParams (processor);
 }
 }
 
@@ -359,6 +389,52 @@ int runUiSelfTest (const ScratchSession& scratch)
             check (studio.findSlider (params::lowFreq)->getTitle() == "Low frequency", "a slider's accessible name says its band");
         }
 
+        // One pointer at a time.
+        resetParams (processor);
+        setModel (processor, Model::console);
+        frames (*editor, 8);
+        checkOnePointer (graph, *processor.getState().getParameter (params::lmGain), *graph.getNodePosition (Slot::lowMid), { 0.0f, -4.0f }, "Curve's node");
+
+        // Shift in mid-drag moves nothing by itself, not on the 0 dB catch either.
+        {
+            const auto from = *graph.getNodePosition (Slot::lowMid);
+            const auto to = [&] (float dy, juce::ModifierKeys mods)
+            {
+                graph.mouseDrag (makeEvent (graph, from + juce::Point<float> (0.0f, dy), mods.withFlags (juce::ModifierKeys::leftButtonModifier)));
+                return positionOfControl (processor, Control::lmGain);
+            };
+            const juce::ModifierKeys shift (juce::ModifierKeys::shiftModifier);
+            graph.mouseDown (makeEvent (graph, from, juce::ModifierKeys::leftButtonModifier));
+            const auto caught = to (-1.0f, {}), pressed = to (-1.0f, shift), fine = to (-2.0f, shift), let = to (-2.0f, {});
+            check (caught == 0.5f && pressed == caught, "on the 0 dB catch, pressing Shift moves nothing");
+            check (fine > pressed && let == fine, "nor does letting go of it");
+            check (to (-20.0f, {}) > let && to (-2.0f, {}) == 0.5f, "and 0 dB catches again after that");
+            graph.mouseUp (makeEvent (graph, from, {}));
+        }
+        // Pushed a little past its last frequency, not yet to Off, a filter moves as soon as the pointer turns back.
+        resetParams (processor);
+        setModel (processor, Model::mastering);
+        setParam (processor, params::lpfFreq, positionOf (lpf, 12000.0f));
+        frames (*editor, 8);
+        {
+            const auto from = *graph.getNodePosition (Slot::lpf);
+            const auto last = positionOf (lpf, lpf.max);
+            const auto to = [&] (float dx, juce::ModifierKeys mods)
+            {
+                graph.mouseDrag (makeEvent (graph, from + juce::Point<float> (dx, 0.0f), mods.withFlags (juce::ModifierKeys::leftButtonModifier)));
+                return positionOfControl (processor, Control::lpfFreq);
+            };
+            const juce::ModifierKeys shift (juce::ModifierKeys::shiftModifier);
+            graph.mouseDown (makeEvent (graph, from, juce::ModifierKeys::leftButtonModifier));
+            auto dx = 0.0f;
+            while (dx < 600.0f && ! juce::approximatelyEqual (to (dx, {}), last))
+                dx += 1.0f;
+            const auto past = to (dx + 6.0f, {}), pressed = to (dx + 6.0f, shift), back = to (dx - 14.0f, shift);
+            check (juce::approximatelyEqual (past, last) && juce::approximatelyEqual (pressed, last) && back < last,
+                   ("Shift pressed past the low-pass's end, it moves as the pointer turns back (" + juce::String (last, 4) + " to " + juce::String (back, 4) + ")").toRawUTF8());
+            graph.mouseUp (makeEvent (graph, from, {}));
+        }
+
         // On a switched model the node lands on the switch's positions.
         resetParams (processor);
         setModel (processor, Model::proportional);
@@ -405,6 +481,40 @@ int runUiSelfTest (const ScratchSession& scratch)
         check (slider.commitText ("3k") && slider.getValueText() == "3 kHz", "a typed value lands on the model's position");
         studio.getMeters().setLevelsForSnapshot ({ -12.0f, -6.0f });
         check (studio.getMeters().getReadoutText().startsWith ("In "), "the meters read out In and Out");
+
+        // One sample that is no signal: the caption, the meters and the spectrum go on with the tone.
+        {
+            constexpr int block = 800;      // a frame at 48 kHz
+            processor.setRateAndBufferSizeDetails (48000.0, block);
+            processor.prepareToPlay (48000.0, block);
+            juce::AudioBuffer<float> buffer (2, block);
+            juce::MidiBuffer midi;
+            int frame = 0;
+            const auto play = [&] (int count, float first)
+            {
+                for (int n = 0; n < count; ++n, ++frame)
+                {
+                    for (int i = 0; i < block; ++i)
+                        for (int ch = 0; ch < 2; ++ch)
+                            buffer.setSample (ch, i, 0.25f * std::sin (0.1308997f * (float) i));     // 1 kHz, whole periods
+                    if (n == 0)
+                        buffer.setSample (0, 0, first);
+                    processor.processBlock (buffer, midi);
+                    editor->animateFrame ((double) frame / 60.0);
+                }
+            };
+            auto& drive = *studio.findSlider (params::drive);
+            play (480, 0.0f);
+            const auto caption = drive.getCaption(), levels = studio.getMeters().getReadoutText();
+            check (caption.contains ("dBu"), "Drive's caption tells the level in the circuit");
+            for (const auto bad : { std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN(), 1.0e25f })
+            {
+                play (240, bad);
+                const auto& post = editor->getController().getAnalyser().get (AnalyserFeed::post);
+                check (drive.getCaption() == caption && studio.getMeters().getReadoutText() == levels && *std::max_element (post.begin(), post.end()) < 0.0f,
+                       ("four seconds after a sample of " + juce::String (bad) + ": " + drive.getCaption() + ", " + studio.getMeters().getReadoutText()).toRawUTF8());
+            }
+        }
         editor->setView (ui::ViewMode::panel);
         {
             resetParams (processor);
@@ -452,6 +562,7 @@ int runUiSelfTest (const ScratchSession& scratch)
     checkTwoViews (processor, *editor, spec);
     checkManualContrast();
     editor.reset();
+    checkGoneMidDrag (processor);
 
     std::printf ("%s: %d failure(s)\n", failures == 0 ? "PASSED" : "FAILED", failures);
     return failures;

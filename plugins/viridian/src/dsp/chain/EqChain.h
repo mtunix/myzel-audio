@@ -77,6 +77,8 @@ struct ChainSettings
     float tolerance = 0.0f;         // 0 .. 1
     float noise = 0.0f;             // 0 .. 1
     bool bypass = false;
+
+    bool operator== (const ChainSettings&) const = default;
 };
 
 /**
@@ -84,19 +86,26 @@ struct ChainSettings
 
         in -> Drive -> [model: its stages, each oversampled run inside one 2x pair, a band-limit
            in front of the first pair and behind each] -> inverse small-signal gain (and, with
-           Auto Gain, inverse Drive) -> model
-           crossfade -> DC block -> Output -> Bypass -> out
+           Auto Gain, inverse Drive) -> DC block -> Output -> model
+           crossfade -> Bypass -> out
 
     Every model exists from prepare() and owns its stages (EqModel); the chain runs them in order,
     so a later dynamics stage is one more entry in a model's list. A model change first runs the
     incoming model beside the active one, its output unheard, until it is ready and has run
     warmUpSeconds (so it enters settled, and its designs are spread over many callbacks), then
     crossfades the two over transitionSeconds along a raised cosine, amplitude-complementary (both
-    carry the same signal: equal power would swell by 3 dB). Until the fade
-    starts the change follows the Model knob: back to the active model drops it unheard, another
-    model restarts it. Each step of a change falls on the chain's own sample count, so the output
-    does not depend on the host's block sizes. Each model's path is padded to the slowest model's
-    delay, so the reported latency is constant; bypass delays the dry signal by the same amount.
+    carry the same signal: equal power would swell by 3 dB). Until the fade starts the change
+    follows the Model knob: back to the active model drops it unheard, another model restarts it.
+
+    Every setting but Bypass belongs to the model the knob points at (PLAN.md Deviations 19): a
+    preset moves them all at once, so the outgoing model keeps what it had until it is silent, and
+    the incoming one starts at the new ones, its Drive and Output included. A preset's parameters
+    are set one by one, so a callback can see its Model without the rest: what follows within
+    gatherSeconds starts the incoming model again, and no fade starts before that.
+
+    Each step of a change falls on the chain's own sample count, so the output does not depend on
+    the host's block sizes. Each model's path is padded to the slowest model's delay, so the
+    reported latency is constant; bypass delays the dry signal by the same amount.
 */
 class EqChain
 {
@@ -132,14 +141,30 @@ public:
     static constexpr double driveSeconds = 0.01;      // each of Drive's two glide stages
     static constexpr double transitionSeconds = 0.02;
     static constexpr double dcBlockHz = 1.0;
-    static constexpr double warmUpSeconds = 0.02;     // input a ready model runs on before it fades in
+    static constexpr double warmUpSeconds = 0.02;     // the least input a ready model runs on before it fades in
+    static constexpr double gatherSeconds = 0.025;    // past a host block of 1024 at 44.1 kHz
     static constexpr int readyCheckSamples = 32;      // an incoming model's ready() is read this often from the change
 
 private:
     static constexpr int maxChannels = 2;
     static constexpr double inputLimit = 1.0e4;       // +80 dBFS: past any signal, within every stage's arithmetic
 
-    /** One model, its oversamplers (one pair per oversampled run of stages) and its delay pad. */
+    /**
+        Drive's and Output's glide: two one-pole stages in dB, so the gain has no corner when it
+        starts or stops moving (a linear ramp's corners click under fast automation).
+    */
+    struct GainGlide
+    {
+        void prepare (double sampleRate, double seconds) noexcept;
+        void jump (double gain) noexcept;
+        void setTarget (double gain) noexcept;
+        double next() noexcept;
+
+        double coefficient = 1.0, first = 0.0, second = 0.0, target = 1.0, targetLog = 0.0, value = 1.0;
+        bool moving = false;
+    };
+
+    /** One model, its oversamplers (one pair per oversampled run of stages), its delay pad and its gains. */
     struct Runner
     {
         std::unique_ptr<EqModel> model;
@@ -151,15 +176,20 @@ private:
         int delayWrite = 0;
         std::vector<double> driveDelay;     // the part of Drive to take back, as it went in `latency` samples ago
         int driveWrite = 0;
+        // `kept` is the part of Drive left in the level: none with Auto Gain, all of it without.
+        GainGlide drive, kept, output;
+        std::array<myzel::dsp::DcBlocker, maxChannels> dc;
     };
 
-    void runModel (Runner&, const ModelSettings&, const double* const* in, int numChannels, int numSamples,
-                   double* const* out) noexcept;
-    void compensate (Runner&, int numChannels, int numSamples, double* const* io, const double* toTakeBack) noexcept;
-    void restart (Runner&, double toTakeBack) noexcept;
+    void run (Runner&, int numChannels, int from, int length, std::array<std::vector<double>, maxChannels>& wet) noexcept;
+    void runStages (Runner&, double* const* io, int numChannels, int numSamples) noexcept;
+    void compensate (Runner&, int numChannels, int numSamples, double* const* io) noexcept;
+    void restart (Runner&) noexcept;
+    void follow (int modelIndex, const ChainSettings&) noexcept;
     void processChunk (float* const* channels, int numChannels, int numSamples, const ChainSettings&) noexcept;
-    void followModelKnob (int modelIndex, const ChainSettings&, double toTakeBack) noexcept;
-    void runModels (int numChannels, int from, int length, const ChainSettings&) noexcept;
+    void followModelKnob (int modelIndex, const ChainSettings&) noexcept;
+    void bringIn (int modelIndex, const ChainSettings&) noexcept;
+    void runModels (int numChannels, int from, int length) noexcept;
     ModelSettings settingsFor (Model, const ChainSettings&) const noexcept;
 
     double sampleRate = 44100.0;
@@ -169,30 +199,15 @@ private:
     int activeModel = -1, fadingModel = -1, incomingModel = -1;
     int fadeLength = 1, fadeRemaining = 0, warmLength = 1, warmRemaining = 0, readyCheckRemaining = 0;
     bool incomingReady = false;
+    int gatherLength = 1, gatherRemaining = 0;
+    ChainSettings incomingSettings;     // what the incoming model was started with
 
-    /**
-        Drive's and Output's glide: two one-pole stages in dB, so the gain has no corner when it
-        starts or stops moving (a linear ramp's corners click under fast automation).
-    */
-    struct GainGlide
-    {
-        void prepare (double sampleRate, double seconds) noexcept;
-        void jump (double gain) noexcept;
-        double next (double targetGain) noexcept;
-
-        double coefficient = 1.0, first = 0.0, second = 0.0, target = 1.0, targetLog = 0.0, value = 1.0;
-        bool moving = false;
-    };
-
-    // `kept` is the part of Drive left in the level: none with Auto Gain, all of it without.
-    GainGlide drive, kept, output;
     juce::SmoothedValue<double> bypass { 0.0 };
 
-    std::array<std::vector<double>, maxChannels> driven, wetA, wetB, oversampled;
+    std::array<std::vector<double>, maxChannels> clean, wetA, wetB, oversampled;
     std::vector<double> takeBack, lagged;
     std::array<std::vector<double>, maxChannels> dryDelay;
     int dryWrite = 0;
-    std::array<myzel::dsp::DcBlocker, maxChannels> dc;
 };
 
 } // namespace viridian::dsp

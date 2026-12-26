@@ -260,7 +260,7 @@ void CurveDisplay::tick (float, bool curveChanged)
     if (m != shownMeanings)
     {
         endEdit();
-        drag.reset();
+        endDrag();
     }
 
     if (changed)
@@ -641,6 +641,14 @@ void CurveDisplay::endEdit()
     openGestures.clear();
 }
 
+void CurveDisplay::endDrag()
+{
+    if (drag.has_value())
+        endEdit();
+    drag.reset();
+    press.release();
+}
+
 void CurveDisplay::setPosition (Control c, float position)
 {
     if (std::abs (positionNow (c) - position) <= 1.0e-6f)
@@ -655,6 +663,10 @@ void CurveDisplay::setPosition (Control c, float position)
 
 void CurveDisplay::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+    endDrag();
+
     // A right-click is the manual's entry (TipManual): it moves no node.
     if (! isEditable() || e.mods.isPopupMenu())
         return;
@@ -683,22 +695,42 @@ void CurveDisplay::mouseDown (const juce::MouseEvent& e)
         d.gain = d.gainIsDb ? map (g, positionNow (gainControl (*slot))).value : positionNow (gainControl (*slot));
     }
 
+    d.fine = e.mods.isShiftDown();
     beginEdit();
     drag = d;
+    press.take (e);
 }
 
 void CurveDisplay::mouseDrag (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
     hover = e.position;
     if (! drag.has_value())
         return;
 
     auto& d = *drag;
-    const auto fine = e.mods.isShiftDown() ? 0.125f : 1.0f;
-    const auto delta = (e.position - d.last) * fine;
+    const auto m = shownMeanings;
+    if (e.mods.isShiftDown() != d.fine)
+    {
+        // Pressing Shift or letting go moves nothing: the drag goes on from where the node stands.
+        d.fine = ! d.fine;
+        d.last = e.position;
+        const auto& f = controlInfo (m.model, m.alt, frequencyControl (d.slot));
+        if (d.movesFrequency && ! map (f, positionNow (frequencyControl (d.slot))).off)
+        {
+            const auto [lowest, highest] = frequencyRange (f);
+            d.hz = juce::jlimit (lowest, highest, d.hz);
+        }
+        if (d.caught)
+            d.gain = 0.0f;
+        d.catches = false;
+        return;
+    }
+
+    const auto delta = (e.position - d.last) * (d.fine ? 0.125f : 1.0f);
     d.last = e.position;
     const auto plot = plotArea();
-    const auto m = shownMeanings;
 
     if (d.movesFrequency && std::abs (delta.x) > 0.0f)
     {
@@ -727,8 +759,10 @@ void CurveDisplay::mouseDrag (const juce::MouseEvent& e)
             const auto limit = g.kind == Kind::stepped ? g.detents.back() : g.max;
             d.gain = juce::jlimit (-limit, limit, d.gain - delta.y / (0.5f * plot.getHeight()) * rangeDb);
             // The middle catches, as the panel's knob does.
-            const auto db = std::abs (d.gain) < 0.25f && ! e.mods.isShiftDown() ? 0.0f : d.gain;
-            setPosition (control, positionOf (g, db));
+            const auto atZero = std::abs (d.gain) < 0.25f;
+            d.catches = d.catches || ! atZero;
+            d.caught = atZero && d.catches && ! d.fine;
+            setPosition (control, positionOf (g, d.caught ? 0.0f : d.gain));
         }
         else
         {
@@ -741,22 +775,21 @@ void CurveDisplay::mouseDrag (const juce::MouseEvent& e)
 
 void CurveDisplay::mouseUp (const juce::MouseEvent& e)
 {
-    if (! drag.has_value())
+    if (! drag.has_value() || ! press.owns (e))
         return;
-    endEdit();
-    drag.reset();
+    endDrag();
     setHover (e.position);
 }
 
 void CurveDisplay::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (! isEditable() || e.mods.isPopupMenu())
+    if (! isEditable() || e.mods.isPopupMenu() || press.blocks (e))
         return;
     const auto slot = nodeAt (e.position);
     if (! slot.has_value())
         return;
 
-    drag.reset();
+    endDrag();
     beginEdit();
     // Everything that keeps the slot at work: Passive's Low has two such dials.
     for (const auto control : { frequencyControl (*slot), gainControl (*slot), qControl (*slot) })

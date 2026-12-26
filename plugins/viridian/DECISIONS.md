@@ -62,7 +62,7 @@ decided; these are what the code does instead.
 8. **A change is built before it is heard (M1).** A model change runs the incoming model unheard
    beside the active one until it is ready and has run 20 ms of input, then the 20 ms crossfade
    starts: the change is heard about 20 ms later than "~20 ms crossfade, both models run during
-   the fade" reads, and both models run for 40 ms. Until the fade starts the change follows the
+   the fade" reads, and both models run for 40 ms (25 and 45 ms since 19). Until the fade starts the change follows the
    Model knob (back to the active model drops it unheard, a third model restarts it), and its
    steps fall on the chain's own sample count, not on host blocks. A Console switch change builds
    its incoming networks one bounded step per 32 samples (about 40 µs of design each, *Settled*
@@ -178,6 +178,29 @@ decided; these are what the code does instead.
     becomes 0 and the circuits see at most +80 dBFS; one bad sample stayed in every filter until the host
     reset the plugin, and crashed Passive. Dry stays as it came, bad samples apart. `OpAmpStage` takes at
     most 64 times its swing, past which the shared clip's polynomials lose their digits.
+19. **Each model keeps its own settings through a model change (issue #105, 2026-12-26, to confirm by ear).**
+    A preset, A/B or undo moves the Model and every knob at once, and a position means something else on
+    another model: the outgoing one glided towards the incoming one's for its 40 ms. Now all settings but
+    Bypass belong to the model the knob points at. The others keep what they had, also through a second
+    change during the fade, and a model starts at its settings instead of gliding to them. Drive, Auto Gain
+    and Output move with the model, so each model has its own glides and its own DC block, and the crossfade
+    comes after Output.
+    - A preset's parameters are set one by one, the Model first, and a callback can fall between them. What
+      follows within 25 ms (`EqChain::gatherSeconds`, past a block of 1024 at 44.1 kHz) starts the
+      incoming model again, unheard; the fade starts no earlier than that, so about 25 ms after the change
+      instead of 20. Without it, a flat preset dipped by up to 10 dB where the callback fell so.
+    - Not covered: host blocks longer than that, and undo, which sets the Model last, so a callback that falls
+      between its parameters plays the old model at the new positions for that one block.
+    - 1278 pairs of factory presets on different models, pink noise, 10 ms RMS against both steady sounds:
+      at most 0.5 dB over and 2.3 dB under, before 4.6 and 14.8 (148 pairs beyond 3 dB over or 6 dB
+      under, now none). The deepest dip is the two curves' phase: an ideal fade between the two steady
+      sounds dips there by 2.2 itself. Between flat presets at 100 Hz, 1, 4 and 12 kHz within 1 dB.
+      `ViridianTests "[modelchange]"`, all pairs with `"Model change: every pair*"`
+      (`VIRIDIAN_PAIRS=0/3` for a third).
+20. **The displays count what is no signal as silence (issue #106, 2026-12-26, to confirm).** `measured()`
+    (`src/plugin/Measured.h`) is the one place: a sample that is not finite or past +80 dBFS, the chain's own
+    limit, is 0 for the meters, the analyser and Drive's caption. The meter showed one infinite sample for good,
+    one of 1e25 for half a minute. The shared `StudioMeters` guards itself as well.
 
 ## Settled
 
@@ -487,3 +510,7 @@ decided; these are what the code does instead.
 20. **The curve window draws the whole plugin (review round, 2026-12-25):** the network times the
     transformers' small-signal response, so an Inductor at flat shows its +0.23 dB at 20 kHz. What is
     heard at low level is within 0.03 dB of it at every rate (gated).
+21. **What a control shows reads back as itself (issue #103, 2026-12-26;** `ViridianTests "[text]"`, every model
+    and Alt**).** Unit and precision follow the number as printed ("1.00 kHz", never "1000 Hz"), and what rounds to
+    0 dB has no sign. Typed numbers take a decimal comma and a printed minus (`common/plugin/TypedNumber.h`). Text that says nothing leaves every
+    parameter where it is, and a choice takes its names in any case (issue #107).

@@ -83,7 +83,10 @@ public:
     juce::UndoManager& getUndoManager() noexcept override { return undoManager; }
 
     /** Non-parameter UI state (see ui/UiState.h), saved with the session. */
-    juce::ValueTree getUiState() override { return apvts.state.getOrCreateChildWithName ("UI", nullptr); }
+    juce::ValueTree getUiState() override { return snapshot.tree().getOrCreateChildWithName ("UI", nullptr); }
+
+    /** What saves and restores the session on any thread. */
+    myzel::plugin::SessionSnapshot* getSession() noexcept override { return &snapshot; }
 
     /** The current chain settings as the audio thread reads them (tests, tools). */
     dsp::ChainSettings readSettings() const noexcept;
@@ -98,7 +101,7 @@ private:
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::bypass } };
-    myzel::plugin::SessionSnapshot snapshot { apvts };      // what getStateInformation reads
+    myzel::plugin::SessionSnapshot snapshot { apvts, &undoManager };      // what getStateInformation reads
     dsp::EqChain chain;
     MeterValues meters;
     AnalyserFeed analyser;

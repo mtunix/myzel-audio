@@ -128,7 +128,8 @@ Decided in M0 (the scaffold):
 in ─► Drive ─► ↑2× ─► input stage (transformer / amp, nonlinear) ─► ↓2×
    ─► M/S encode (Stereo) ─► EQ network (linear sections at host rate; nonlinear inductors at 2×)
    ─► M/S decode ─► ↑2× ─► make-up / line amp ─► output transformer ─► ↓2×
-   ─► inverse small-signal gain (with Auto Gain, inverse Drive) ─► DC block ─► Output ─► Bypass ─► out
+   ─► inverse small-signal gain (with Auto Gain, inverse Drive) ─► DC block ─► Output
+   ─► model crossfade ─► Bypass ─► out
 ```
 
 - **Linear networks.** Each model's EQ network is analysed once, symbolically (`tools/netlist`,
@@ -149,8 +150,8 @@ in ─► Drive ─► ↑2× ─► input stage (transformer / amp, nonlinear) 
   the valve stage, the class-A stage, the transformer with a nonlinear core, the op-amp rail
   clip.
 - **Model switch:** ~20 ms crossfade, amplitude-complementary (Settled 17: both models carry the
-  same signal), both models run during the fade. Pre-allocated: every model exists from
-  `prepareToPlay`.
+  same signal), both models run during the fade, each at its own settings (*Deviations* 19).
+  Pre-allocated: every model exists from `prepareToPlay`.
 - **Stepped controls glide**: a detent step moves the component value over ~10 ms, where the
   hardware's rotary switch clicks (built in M1: `Network`'s stepped controls, within 1 % of the
   step in 10 ms).
@@ -481,6 +482,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **M5 preparation (2026-12-25): manual and release notes written, pluginval and clap-validator pass; listening, hosts and the release are open.**
 - **Review round (2026-12-25): five independent reviews of M2 ... M5, their findings worked in; every gate met but the CPU, which is not measured.**
 - **Auto Gain (2026-12-25): a key under Drive, on by default; off, the level follows Drive.**
+- **Model changes and bad samples (2026-12-26, #105, #106): a preset on another model no longer dips, one bad sample no longer freezes the displays.**
 
 ## Deviations from this plan
 

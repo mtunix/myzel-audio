@@ -105,7 +105,8 @@ audio runs, not a drawing of it: the gates hold the two within 0.05 dB (measured
   `AnalyserFeed`, on the curve's points; 0 dB at the top, 84 dB down to the floor, tilted by 4.5 dB per octave
   about 1 kHz. Post is an area, pre a line. It falls when the transport stops. The audio
   thread writes the feed only while an editor is open: a pair's mean, or half its difference while Stereo is on Side,
-  so what only the sides carry shows only there.
+  so what only the sides carry shows only there. A sample that is no signal counts as silence there, in the meters and
+  in Drive's caption (`plugin/Measured.h`, DECISIONS.md, *Deviations* 20).
 - On the **panel** the window is for looking: pointing at it reads frequency and gain. The nodes are the
   studio's, so a stray drag on the panel cannot change the sound (DECISIONS.md, *Provisional* 18).
 
@@ -119,6 +120,10 @@ audio runs, not a drawing of it: the gates hold the two within 0.05 dB (measured
 | Double-click | everything that keeps the slot at work back to flat (Passive's Low: Boost and Atten), a filter to Off |
 | Dragging HP or LP past its last frequency (by 15 %, beyond the window's edge too) | Off; it waits at the window's edge |
 | Right-click, F1 | the manual, as everywhere; moves nothing |
+
+The first pointer down owns the drag (common/DESIGN.md, *One pointer at a time*); a second finger does nothing.
+Pressing Shift in mid-drag, or letting go, moves nothing: a gain on 0 dB stays there, and a filter past its last
+frequency, not yet Off, moves as soon as the pointer turns back.
 
 One drag is one undo step. A parameter's host gesture opens when the edit first moves it, so one the edit leaves alone
 is never touched (a host in touch or latch mode would write over it). A model or Alt change ends the drag: its positions
@@ -190,6 +195,6 @@ VIRIDIAN_SCENE=studio … ViridianUiSnapshot <scratch dir>      # only the scene
 
 The self-test covers: contrast, knobs (drag, reset, detents), relabelling by model and Alt, printed scales,
 the curve window (read-out, scale), the analyser with a tone played through the plugin, the deck, the studio view
-(nodes, off past the edge, wheel, undo), presets, and the kit's checks (lamp keys, tips, manual links, focus order).
+(nodes, off past the edge, wheel, undo, a second finger, Shift in mid-drag, the view gone in mid-drag), presets, and the kit's checks (lamp keys, tips, manual links, focus order).
 Paint times here come from a software renderer on a busy machine (warm repaint 82 ms at 1x, 382 ms at 2x on
 2026-12-25) and are not comparable with Umber's; measure on a quiet one before drawing conclusions.

@@ -143,9 +143,14 @@ void EqChain::prepare (double newSampleRate, int maximumBlockSize, int numChanne
         r.delayWrite = 0;
         r.driveDelay.assign ((size_t) std::lround (r.latency) + 1, 1.0);
         r.driveWrite = 0;
+        r.drive.prepare (sampleRate, driveSeconds);
+        r.kept.prepare (sampleRate, driveSeconds);
+        r.output.prepare (sampleRate, outputSeconds);
+        for (auto& f : r.dc)
+            f.prepare (sampleRate, dcBlockHz);
     }
 
-    for (auto* buffers : { &driven, &wetA, &wetB })
+    for (auto* buffers : { &clean, &wetA, &wetB })
         for (auto& b : *buffers)
             b.assign ((size_t) maxBlock, 0.0);
     takeBack.assign ((size_t) maxBlock, 1.0);
@@ -154,14 +159,10 @@ void EqChain::prepare (double newSampleRate, int maximumBlockSize, int numChanne
         b.assign ((size_t) (2 * maxBlock), 0.0);
     for (auto& d : dryDelay)
         d.assign ((size_t) latencySamples + 1, 0.0);
-    for (auto& f : dc)
-        f.prepare (sampleRate, dcBlockHz);
 
     fadeLength = std::max (1, (int) std::lround (transitionSeconds * sampleRate));
     warmLength = std::max (1, (int) std::lround (warmUpSeconds * sampleRate));
-    drive.prepare (sampleRate, driveSeconds);
-    kept.prepare (sampleRate, driveSeconds);
-    output.prepare (sampleRate, outputSeconds);
+    gatherLength = std::max (1, (int) std::lround (gatherSeconds * sampleRate));
     bypass.reset (sampleRate, bypassSeconds);
 
     rebuild (current);
@@ -171,12 +172,8 @@ void EqChain::rebuild (const ChainSettings& current)
 {
     // Only the model the settings select is designed; another one is built when it is selected.
     activeModel = std::clamp ((int) current.model, 0, numModels - 1);
-    auto& active = runners[(size_t) activeModel];
-    active.model->setSettings (settingsFor (static_cast<Model> (activeModel), current));
-    active.model->build();
-    drive.jump (std::pow (10.0, std::clamp ((double) current.driveDb, -12.0, 24.0) / 20.0));
-    kept.jump (current.autoGain ? 1.0 : drive.target);
-    output.jump (std::pow (10.0, std::clamp ((double) current.outputDb, -24.0, 24.0) / 20.0));
+    follow (activeModel, current);
+    runners[(size_t) activeModel].model->build();
     bypass.setCurrentAndTargetValue (current.bypass ? 1.0 : 0.0);
     reset();
 }
@@ -188,20 +185,15 @@ void EqChain::reset() noexcept
     fadeRemaining = 0;
     fadingModel = -1;
     incomingModel = -1;
-    drive.jump (drive.target);
-    kept.jump (kept.target);
-    output.jump (output.target);
     bypass.setCurrentAndTargetValue (bypass.getTargetValue());
     for (auto& r : runners)
     {
-        restart (r, drive.value / kept.value);
+        restart (r);
         r.model->reset();
     }
     for (auto& d : dryDelay)
         std::fill (d.begin(), d.end(), 0.0);
     dryWrite = 0;
-    for (auto& f : dc)
-        f.reset();
 }
 
 ModelSettings EqChain::settingsFor (Model m, const ChainSettings& s) const noexcept
@@ -215,13 +207,38 @@ ModelSettings EqChain::settingsFor (Model m, const ChainSettings& s) const noexc
     return ms;
 }
 
-void EqChain::runModel (Runner& r, const ModelSettings& settings, const double* const* in, int numChannels, int numSamples,
-                        double* const* out) noexcept
+void EqChain::follow (int modelIndex, const ChainSettings& s) noexcept
 {
-    r.model->setSettings (settings);
-    for (int c = 0; c < numChannels; ++c)
-        std::copy (in[c], in[c] + numSamples, out[c]);
+    auto& r = runners[(size_t) modelIndex];
+    const auto driveGain = std::pow (10.0, std::clamp ((double) s.driveDb, -12.0, 24.0) / 20.0);
+    r.model->setSettings (settingsFor (static_cast<Model> (modelIndex), s));
+    r.drive.setTarget (driveGain);
+    r.kept.setTarget (s.autoGain ? 1.0 : driveGain);
+    r.output.setTarget (std::pow (10.0, std::clamp ((double) s.outputDb, -24.0, 24.0) / 20.0));
+}
 
+void EqChain::run (Runner& r, int numChannels, int from, int length, std::array<std::vector<double>, maxChannels>& wet) noexcept
+{
+    const std::array<double*, maxChannels> out { wet[0].data() + from, wet[1].data() + from };
+    for (int i = 0; i < length; ++i)
+    {
+        const auto d = r.drive.next();
+        takeBack[(size_t) i] = d / r.kept.next();
+        for (int c = 0; c < numChannels; ++c)
+            out[(size_t) c][i] = clean[(size_t) c][(size_t) (from + i)] * d;
+    }
+    runStages (r, out.data(), numChannels, length);
+    compensate (r, numChannels, length, out.data());
+    for (int i = 0; i < length; ++i)
+    {
+        const auto g = r.output.next();
+        for (int c = 0; c < numChannels; ++c)
+            out[(size_t) c][i] = r.dc[(size_t) c].process (out[(size_t) c][i]) * g;
+    }
+}
+
+void EqChain::runStages (Runner& r, double* const* out, int numChannels, int numSamples) noexcept
+{
     StageContext host { sampleRate };
     StageContext twice { 2.0 * sampleRate };
     std::array<double*, maxChannels> up {};
@@ -254,7 +271,7 @@ void EqChain::runModel (Runner& r, const ModelSettings& settings, const double* 
     }
 }
 
-void EqChain::compensate (Runner& r, int numChannels, int numSamples, double* const* io, const double* toTakeBack) noexcept
+void EqChain::compensate (Runner& r, int numChannels, int numSamples, double* const* io) noexcept
 {
     // The inverse of the stages' small-signal gain and, with Auto Gain, of the Drive that went in the
     // model's own delay earlier (a gliding Drive would otherwise wobble the level), then the pad to
@@ -262,7 +279,7 @@ void EqChain::compensate (Runner& r, int numChannels, int numSamples, double* co
     const auto inverse = 1.0 / r.model->smallSignalGain();
     const auto lag = (int) r.driveDelay.size() - 1;
     for (int i = 0; i < numSamples; ++i)
-        lagged[(size_t) i] = inverse / delayed (r.driveDelay, r.driveWrite, lag, toTakeBack[i]);
+        lagged[(size_t) i] = inverse / delayed (r.driveDelay, r.driveWrite, lag, takeBack[(size_t) i]);
     int write = r.delayWrite;
     for (int c = 0; c < numChannels; ++c)
     {
@@ -285,14 +302,17 @@ void EqChain::GainGlide::jump (double gain) noexcept
     moving = false;
 }
 
-double EqChain::GainGlide::next (double targetGain) noexcept
+void EqChain::GainGlide::setTarget (double gain) noexcept
 {
-    if (! myzel::dsp::isExactly (targetGain, target))
-    {
-        target = targetGain;
-        targetLog = std::log (targetGain);
-        moving = true;
-    }
+    if (myzel::dsp::isExactly (gain, target))
+        return;
+    target = gain;
+    targetLog = std::log (gain);
+    moving = true;
+}
+
+double EqChain::GainGlide::next() noexcept
+{
     if (! moving)
         return value;
     first += (targetLog - first) * coefficient;
@@ -306,8 +326,12 @@ double EqChain::GainGlide::next (double targetGain) noexcept
     return value;
 }
 
-void EqChain::restart (Runner& r, double toTakeBack) noexcept
+void EqChain::restart (Runner& r) noexcept
 {
+    for (auto* gain : { &r.drive, &r.kept, &r.output })
+        gain->jump (gain->target);
+    for (auto& f : r.dc)
+        f.reset();
     for (auto& pair : r.oversamplers)
         for (auto& o : pair)
             o.reset();
@@ -316,7 +340,7 @@ void EqChain::restart (Runner& r, double toTakeBack) noexcept
     for (auto& d : r.delay)
         std::fill (d.begin(), d.end(), 0.0);
     r.delayWrite = 0;
-    std::fill (r.driveDelay.begin(), r.driveDelay.end(), toTakeBack);
+    std::fill (r.driveDelay.begin(), r.driveDelay.end(), r.drive.value / r.kept.value);
     r.driveWrite = 0;
 }
 
@@ -337,90 +361,92 @@ void EqChain::process (float* const* channels, int numChannels, int numSamples, 
 void EqChain::processChunk (float* const* channels, int numChannels, int n, const ChainSettings& s) noexcept
 {
     const auto modelIndex = std::clamp ((int) s.model, 0, numModels - 1);
-    const auto driveGain = std::pow (10.0, std::clamp ((double) s.driveDb, -12.0, 24.0) / 20.0);
-    const auto outputGain = std::pow (10.0, std::clamp ((double) s.outputDb, -24.0, 24.0) / 20.0);
     bypass.setTargetValue (s.bypass ? 1.0 : 0.0);
 
-    for (int i = 0; i < n; ++i)
-    {
-        const auto d = drive.next (driveGain);
-        takeBack[(size_t) i] = d / kept.next (s.autoGain ? 1.0 : driveGain);
-        for (int c = 0; c < numChannels; ++c)
+    for (int c = 0; c < numChannels; ++c)
+        for (int i = 0; i < n; ++i)
         {
             // One NaN or infinity would stay in every filter until the host resets the plugin.
             auto& x = channels[c][i];
             if (! std::isfinite (x))
                 x = 0.0f;
-            driven[(size_t) c][(size_t) i] = std::clamp ((double) x, -inputLimit, inputLimit) * d;
+            clean[(size_t) c][(size_t) i] = std::clamp ((double) x, -inputLimit, inputLimit);
         }
-    }
 
     // A change's steps (its ready checks, the end of its warm-up and of its fade) split the block.
     for (int at = 0; at < n;)
     {
-        followModelKnob (modelIndex, s, takeBack[(size_t) at]);
+        followModelKnob (modelIndex, s);
         int length = n - at;
         if (incomingModel >= 0)
             length = std::min (length, incomingReady ? warmRemaining : readyCheckRemaining);
         else if (fadeRemaining > 0)
             length = std::min (length, fadeRemaining);
-        runModels (numChannels, at, length, s);
+        runModels (numChannels, at, length);
         at += length;
     }
 
     for (int i = 0; i < n; ++i)
     {
-        const auto g = output.next (outputGain);
         const auto b = bypass.getNextValue();
         int write = dryWrite;
         for (int c = 0; c < numChannels; ++c)
         {
             write = dryWrite;
             const auto dry = delayed (dryDelay[(size_t) c], write, latencySamples, (double) channels[c][i]);
-            const auto wet = dc[(size_t) c].process (wetA[(size_t) c][(size_t) i]) * g;
+            const auto wet = wetA[(size_t) c][(size_t) i];
             channels[c][i] = (float) (wet + (dry - wet) * b);
         }
         dryWrite = write;
     }
 }
 
-void EqChain::followModelKnob (int modelIndex, const ChainSettings& s, double toTakeBack) noexcept
+void EqChain::followModelKnob (int modelIndex, const ChainSettings& s) noexcept
 {
+    // The settings are those of the model the knob points at. The others keep their last ones: a
+    // knob position means something else on another model.
+    if (modelIndex == activeModel || modelIndex == incomingModel)
+        follow (modelIndex, s);
+
     // A running crossfade finishes first: dropping a half-faded model would click.
-    if (fadeRemaining > 0 || modelIndex == incomingModel)
+    if (fadeRemaining > 0)
         return;
+    if (modelIndex == incomingModel)
+    {
+        if (gatherRemaining > 0 && ! (s == incomingSettings))
+            bringIn (modelIndex, s);
+        return;
+    }
     if (modelIndex == activeModel)
     {
         incomingModel = -1;     // back before the fade: the incoming model was never heard
         return;
     }
-    incomingModel = modelIndex;
-    auto& r = runners[(size_t) incomingModel];
-    r.model->setSettings (settingsFor (static_cast<Model> (incomingModel), s));
-    r.model->beginBuild();
-    restart (r, toTakeBack);
-    incomingReady = r.model->ready();
-    readyCheckRemaining = readyCheckSamples;
-    warmRemaining = warmLength;
+    gatherRemaining = gatherLength;
+    bringIn (modelIndex, s);
 }
 
-void EqChain::runModels (int numChannels, int from, int length, const ChainSettings& s) noexcept
+void EqChain::bringIn (int modelIndex, const ChainSettings& s) noexcept
 {
-    // Each running model: its stages, the inverse of its stages' gain and of the Drive to take back, its pad.
-    auto runAndCompensate = [&] (int index, std::array<std::vector<double>, maxChannels>& wet)
-    {
-        auto& r = runners[(size_t) index];
-        const std::array<const double*, maxChannels> in { driven[0].data() + from, driven[1].data() + from };
-        const std::array<double*, maxChannels> out { wet[0].data() + from, wet[1].data() + from };
-        runModel (r, settingsFor (static_cast<Model> (index), s), in.data(), numChannels, length, out.data());
-        compensate (r, numChannels, length, out.data(), takeBack.data() + from);
-    };
+    incomingSettings = s;
+    incomingModel = modelIndex;
+    follow (incomingModel, s);
+    auto& r = runners[(size_t) incomingModel];
+    r.model->beginBuild();
+    restart (r);
+    incomingReady = r.model->ready();
+    readyCheckRemaining = readyCheckSamples;
+    warmRemaining = std::max (warmLength, gatherRemaining);
+}
 
-    runAndCompensate (activeModel, wetA);
+void EqChain::runModels (int numChannels, int from, int length) noexcept
+{
+    run (runners[(size_t) activeModel], numChannels, from, length, wetA);
     if (incomingModel >= 0)
     {
         // Unheard until it is ready and has run warmUpSeconds on the input since.
-        runAndCompensate (incomingModel, wetB);
+        run (runners[(size_t) incomingModel], numChannels, from, length, wetB);
+        gatherRemaining = std::max (0, gatherRemaining - length);
         if (! incomingReady)
         {
             readyCheckRemaining -= length;
@@ -428,6 +454,7 @@ void EqChain::runModels (int numChannels, int from, int length, const ChainSetti
             {
                 incomingReady = runners[(size_t) incomingModel].model->ready();
                 readyCheckRemaining = readyCheckSamples;
+                warmRemaining = std::max (warmLength, gatherRemaining);
             }
             return;
         }
@@ -444,7 +471,7 @@ void EqChain::runModels (int numChannels, int from, int length, const ChainSetti
     if (fadeRemaining == 0)
         return;
 
-    runAndCompensate (fadingModel, wetB);
+    run (runners[(size_t) fadingModel], numChannels, from, length, wetB);
     for (int i = from; i < from + length; ++i)
     {
         // Amplitude-complementary (Settled 17: both models carry the same signal) along a raised

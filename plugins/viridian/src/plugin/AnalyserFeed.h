@@ -1,5 +1,7 @@
 #pragma once
 
+#include "plugin/Measured.h"
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -41,7 +43,7 @@ public:
         const auto right = side ? -0.5f : 0.5f;
         for (int i = 0; i < numSamples; ++i)
         {
-            const auto x = numChannels > 1 ? 0.5f * channels[0][i] + right * channels[1][i] : channels[0][i];
+            const auto x = numChannels > 1 ? 0.5f * measured (channels[0][i]) + right * measured (channels[1][i]) : measured (channels[0][i]);
             rings[(std::size_t) s][(std::size_t) (at + (std::uint64_t) i) % capacity].store (x, std::memory_order_relaxed);
         }
     }

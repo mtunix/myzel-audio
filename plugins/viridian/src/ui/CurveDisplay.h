@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/Drawing.h"
+#include "common/ui/PressOwner.h"
 #include "common/ui/Tip.h"
 #include "ui/PanelController.h"
 #include "ui/Theme.h"
@@ -91,6 +92,7 @@ private:
     /** A new undo step; each control's host gesture opens when the edit first moves it. */
     void beginEdit();
     void endEdit();
+    void endDrag();
     void setPosition (Control, float position);
     float positionNow (Control) const;
 
@@ -103,6 +105,8 @@ private:
         float gain = 0.0f;              // dB, or the knob position on a 0 ... 10 dial
         bool gainIsDb = true;
         bool movesFrequency = true, movesGain = true;
+        bool fine = false;
+        bool catches = true, caught = false;    // 0 dB holds the gain; after a change of Shift only once it has left it
     };
 
     PanelController& controller;
@@ -112,6 +116,7 @@ private:
     std::array<std::unique_ptr<juce::ParameterAttachment>, (size_t) numControls> attachments;
     std::vector<Control> openGestures;
     std::optional<Drag> drag;
+    myzel::ui::PressOwner press;
     std::optional<Slot> wheelSlot;
     juce::Point<float> wheelAt;
     std::optional<juce::Point<float>> hover;

@@ -1,5 +1,7 @@
 #include "plugin/Parameters.h"
 
+#include "common/plugin/TypedNumber.h"
+
 namespace viridian
 {
 
@@ -11,6 +13,8 @@ namespace
     using namespace juce;
     using FloatAttrs = AudioParameterFloatAttributes;
     using BoolAttrs = AudioParameterBoolAttributes;
+    using myzel::plugin::choiceParameter, myzel::plugin::floatParameter, myzel::plugin::switchParameter;
+    using myzel::plugin::numberAnywhereIn;
 
     ParameterID pid (const char* id) { return { id, versionHint }; }
 
@@ -34,12 +38,13 @@ namespace
 
     String formatHz (float hz, bool exact)
     {
-        if (hz < 1000.0f)
+        // Unit and precision by the number as printed, so the text reads back as itself.
+        if (roundToInt (hz) < 1000)
             return String (roundToInt (hz)) + " Hz";
         const auto khz = hz / 1000.0f;
         if (exact)
             return compact (khz, 2) + " kHz";
-        return String (khz, khz < 10.0f ? 2 : 1) + " kHz";
+        return String (khz, String (khz, 2).getFloatValue() < 10.0f ? 2 : 1) + " kHz";
     }
 
     String formatDb (float db, bool exact)
@@ -75,14 +80,11 @@ namespace
         bool altOn() const { return alt->get(); }
     };
 
+    /** What rounds to zero has no sign. */
     String dbText (float v, int)
     {
-        return (v > 0.005f ? "+" : "") + String (v, 1) + " dB";
-    }
-
-    float numberIn (const String& text)
-    {
-        return text.retainCharacters ("0123456789.+-").getFloatValue();
+        const auto text = String (std::abs (v), 1);
+        return (text == "0.0" ? "" : v > 0.0f ? "+" : "-") + text + " dB";
     }
 }
 
@@ -147,14 +149,11 @@ float controlPositionFromText (Model m, bool altOn, Control control, const juce:
     if (text == "off")
         return offPosition (c);
 
-    if (! text.containsAnyOf ("0123456789"))
+    const auto value = numberAnywhereIn (text);
+    if (! value)
         return -1.0f;
 
-    auto value = numberIn (text);
-    if (c.unit == Unit::hz && text.containsChar ('k'))
-        value *= 1000.0f;
-
-    return positionOf (c, value);
+    return positionOf (c, c.unit == Unit::hz && text.containsChar ('k') ? *value * 1000.0f : *value);
 }
 
 const juce::StringArray& soundParameterIds()
@@ -177,7 +176,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     AudioProcessorValueTreeState::ParameterLayout layout;
     const auto selection = std::make_shared<Selection>();
 
-    auto modelParameter = std::make_unique<AudioParameterChoice> (
+    auto modelParameter = choiceParameter (
         pid (model), "Model", modelNames(), static_cast<int> (Model::inductor));
     selection->model = modelParameter.get();
     layout.add (std::move (modelParameter));
@@ -227,8 +226,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
                 })
                 .withValueFromStringFunction ([selection, control, self] (const String& s)
                 {
-                    if (s.trim().endsWithChar ('%') && s.containsAnyOf ("0123456789"))
-                        return jlimit (0.0f, 1.0f, numberIn (s) / 100.0f);
+                    if (const auto percent = numberAnywhereIn (s); percent && s.trim().endsWithChar ('%'))
+                        return jlimit (0.0f, 1.0f, *percent / 100.0f);
                     if (const auto p = controlPositionFromText (selection->currentModel(), selection->altOn(), control, s); p >= 0.0f)
                         return p;
                     return (*self)->get();
@@ -237,39 +236,41 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         layout.add (std::move (parameter));
     }
 
-    auto altParameter = std::make_unique<AudioParameterBool> (pid (alt), "Alt", false);
+    auto altParameter = switchParameter (pid (alt), "Alt", false);
     selection->alt = altParameter.get();
     layout.add (std::move (altParameter));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (drive), "Drive", NormalisableRange<float> { driveMinDb, driveMaxDb, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("dB").withStringFromValueFunction (dbText)));
+        FloatAttrs().withLabel ("dB").withStringFromValueFunction (dbText), numberAnywhereIn));
 
-    layout.add (std::make_unique<AudioParameterBool> (pid (autoGain), "Auto Gain", true));
-    layout.add (std::make_unique<AudioParameterBool> (pid (eqIn), "EQ In", true));
+    layout.add (switchParameter (pid (autoGain), "Auto Gain", true));
+    layout.add (switchParameter (pid (eqIn), "EQ In", true));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (output), "Output", NormalisableRange<float> { -outputRangeDb, outputRangeDb, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("dB").withStringFromValueFunction (dbText)));
+        FloatAttrs().withLabel ("dB").withStringFromValueFunction (dbText), numberAnywhereIn));
 
-    layout.add (std::make_unique<AudioParameterChoice> (
+    layout.add (choiceParameter (
         pid (stereo), "Stereo", stereoModeNames(), static_cast<int> (StereoMode::stereo)));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (tolerance), "Tolerance", NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, 0.0f,
         FloatAttrs().withLabel ("%").withStringFromValueFunction ([] (float v, int)
         {
             return v < 0.05f ? String ("Matched") : String (v, 1) + " %";
-        })));
+        }),
+        [] (const String& s) { return s == "matched" ? 0.0f : numberAnywhereIn (s); }));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (noise), "Noise", NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, 0.0f,
         FloatAttrs().withLabel ("%").withStringFromValueFunction ([] (float v, int)
         {
             return v < 0.05f ? String ("Off") : String (v, 1) + " %";
-        })));
+        }),
+        [] (const String& s) { return s == "off" ? 0.0f : numberAnywhereIn (s); }));
 
-    layout.add (std::make_unique<AudioParameterBool> (pid (bypass), "Bypass", false));
+    layout.add (switchParameter (pid (bypass), "Bypass", false));
 
     return layout;
 }

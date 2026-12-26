@@ -628,3 +628,10 @@ reported, not gated: Settled 13; *Open* 15 in M1c's close-out). Open after M1: t
   - A session without the parameter opens with it on. Drive moved up 16 px on the panel for the key.
   - *Checks:* ctest 283 of 285, the other two for the tool versions (*Open* 21); pluginval at strictness 10 passes on VST3
     and LV2, clap-validator 32 passed, 0 failed; the editor's self-test.
+- **Model changes and bad samples (2026-12-26, #105, #106): a preset on another model no longer dips, one bad sample no longer freezes the displays.**
+  Each model keeps its own settings, gains and DC block through a change (*Deviations* 19); the displays count what is no
+  signal as silence (*Deviations* 20). Goldens untouched; 40 renders with random settings on every model, the knobs
+  jumping but not the Model, are the same to the bit as before, latency included.
+  - 10 ms RMS between the flat presets on different models, 100 Hz, 1, 4 and 12 kHz: at most 0.03 dB outside both
+    steady levels (before: 13.7 dB under, 2.3 over). Factory presets: the figures in *Deviations* 19.
+  - One infinite, NaN or 1e25 sample: meters, spectrum and caption as without it four seconds later, bypassed too.

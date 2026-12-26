@@ -1,3 +1,4 @@
+#include "common/testing/ParameterTextChecks.h"
 #include "plugin/PluginProcessor.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -280,4 +281,49 @@ TEST_CASE ("Parameters: every read-out parses back and text that does not parse 
                 }
             }
         }
+}
+
+TEST_CASE ("Parameters: what a control shows reads back as itself", "[params][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    ViridianProcessor p;
+
+    for (int m = 0; m < numModels; ++m)
+        for (const auto altOn : { false, true })
+        {
+            setParam (p, params::model, (float) m);
+            setParam (p, params::alt, altOn ? 1.0f : 0.0f);
+            myzel::testing::checkTextRoundTrips (p, ", " + params::modelNames()[m] + (altOn ? " Alt" : ""));
+        }
+}
+
+TEST_CASE ("Parameters: typed text parses with a comma and a printed minus", "[params][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    ViridianProcessor p;
+    setParam (p, params::model, (float) Model::console);
+    const auto typed = [&p] (const char* id, const juce::String& text) { return p.getState().getParameter (id)->getValueForText (text); };
+    const auto plain = [&] (const char* id, const juce::String& text) { return p.getState().getParameter (id)->convertFrom0to1 (typed (id, text)); };
+    const auto minus = juce::String::charToString ((juce::juce_wchar) 0x2212);
+
+    CHECK_THAT (plain (params::output, "-3,5"), WithinAbs (-3.5, 0.01));
+    CHECK_THAT (plain (params::output, minus + "3.5 DB"), WithinAbs (-3.5, 0.01));
+    CHECK_THAT (plain (params::drive, "+2 dB"), WithinAbs (2.0, 0.01));
+    CHECK_THAT (plain (params::noise, "OFF"), WithinAbs (0.0, 1.0e-4));
+    CHECK_THAT (plain (params::tolerance, "12,5 %"), WithinAbs (12.5, 0.01));
+
+    // Names in any case; text that says nothing leaves the control where it is.
+    CHECK_THAT (plain (params::model, "console"), WithinAbs ((double) Model::console, 1.0e-4));
+    CHECK_THAT (plain (params::model, "PASSIVE"), WithinAbs ((double) Model::passive, 1.0e-4));
+    for (const auto* id : { params::model, params::drive, params::output, params::tolerance, params::noise })
+        for (const auto* text : { "abc", "-", "" })
+            CHECK_THAT (typed (id, text), WithinAbs (p.getState().getParameter (id)->getValue(), 1.0e-6));
+
+    const auto* freq = params::controlId (Control::highFreq);
+    const auto expected = typed (freq, "4500 Hz");
+    for (const auto* text : { "4.5 kHz", "4,5 KHZ", "4.5k", "4,500 Hz", "4500" })
+    {
+        INFO (text);
+        CHECK_THAT (typed (freq, text), WithinAbs (expected, 1.0e-5));
+    }
 }

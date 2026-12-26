@@ -1,9 +1,11 @@
 #include "plugin/PluginProcessor.h"
 
 #include "common/plugin/SessionState.h"
+#include "plugin/Measured.h"
 #include "ui/FactoryPresets.h"
 #include "ui/ViridianEditor.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace viridian
@@ -22,14 +24,18 @@ namespace
     Level levelOf (const juce::AudioBuffer<float>& buffer, int numChannels, int numSamples) noexcept
     {
         Level l;
-        auto sum = 0.0f;
+        auto squares = 0.0;
         for (int ch = 0; ch < numChannels; ++ch)
         {
-            const auto rms = buffer.getRMSLevel (ch, 0, numSamples);
-            sum += rms * rms;
-            l.peak = juce::jmax (l.peak, buffer.getMagnitude (ch, 0, numSamples));
+            const auto* samples = buffer.getReadPointer (ch);
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const auto x = measured (samples[i]);
+                squares += (double) x * x;
+                l.peak = std::max (l.peak, std::abs (x));
+            }
         }
-        l.rms = std::sqrt (sum / (float) juce::jmax (1, numChannels));
+        l.rms = (float) std::sqrt (squares / juce::jmax (1, numChannels * numSamples));
         return l;
     }
 
@@ -143,14 +149,14 @@ void ViridianProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void ViridianProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    auto state = myzel::plugin::sessionState::read (snapshot, data, sizeInBytes);
 
     if (! state.isValid())
         return;
 
     // Future: migrate older state versions here, based on state[sessionState::versionId].
     addMissingDefaults (state, *this);
-    myzel::plugin::sessionState::restore (apvts, state);
+    myzel::plugin::sessionState::restore (snapshot, state);
 
     // A restored session starts with a fresh history; hosts may call this off the message thread,
     // and UndoManager is message-thread only.

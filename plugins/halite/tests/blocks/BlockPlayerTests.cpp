@@ -138,6 +138,8 @@ TEST_CASE ("Player: a start inside a block has its gain from the first sample, s
                 go (1.25, 1.4);
                 go (0.4617, 0.479);                 // a little over the latency
                 go (0.7, 1.5);
+                go (0.2, 0.25);                     // out of a block, to where none is
+                go (0.55, 0.6);
                 const auto e = errorOf (host, song, out, list);
                 INFO (rate << " Hz, latency " << (int) latency << ", blocks of " << size << ": fades " << e.fade << ", plateaus " << e.plateau);
                 CHECK (e.fade <= fadeLimit (rate));

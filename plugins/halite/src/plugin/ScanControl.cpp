@@ -21,6 +21,7 @@ namespace
     constexpr int mergePolls = ScanControl::pollHz / 2;
     constexpr double firstMergeSeconds = 1.5;           // before it, too little is heard to tell other audio
     constexpr double quietSeconds = 0.05;               // under the finder's floor: no ess runs through it
+    constexpr double longestWaitSeconds = 5.0;          // for such a place: noise may keep S over the floor all along
     constexpr double pieceOverlapSeconds = 0.008;       // over a column, so no column is lost between two pieces
     constexpr int stallPolls = 6, silentStopPolls = 30; // a host that stops calling, having said that it stopped, or not
     constexpr double unmarkSeconds = 1.0;               // of the scanned audio before a place counts as unchanged
@@ -65,6 +66,28 @@ namespace
         std::sort (places.begin(), places.end(), [] (const auto& a, const auto& b) { return a.start < b.start; });
     }
 
+    /**
+        Where S stays lowest for `length` records, in the later half of a recording at least `longest` long, if that is
+        as far under its loudest as an ess's edges are; else 0.
+    */
+    size_t quietestPlace (const std::vector<float>& sibilanceDb, size_t length, size_t longest)
+    {
+        if (sibilanceDb.size() < std::max (longest, 4 * length))
+            return 0;
+        size_t best = 0;
+        auto lowest = *std::max_element (sibilanceDb.begin(), sibilanceDb.end()) - FinderTuning{}.edgeUnderPeakDb;
+        for (auto from = sibilanceDb.size() / 2; from + length <= sibilanceDb.size(); from += std::max<size_t> (length / 4, 1))
+        {
+            const auto place = sibilanceDb.begin() + (std::ptrdiff_t) from;
+            if (const auto loudest = *std::max_element (place, place + (std::ptrdiff_t) length); loudest < lowest)
+            {
+                lowest = loudest;
+                best = from;
+            }
+        }
+        return best;
+    }
+
     using Changes = std::vector<ScanControl::Change>;
 
     void setFlags (Block& b, const Block& from, const Block& to)
@@ -88,6 +111,9 @@ namespace
                 return false;
             if (from.id == 0)
             {
+                // Drawn during a scan, where the song without that scan holds nothing: no place there.
+                if (std::none_of (song.stretches.begin(), song.stretches.end(), [&] (const Stretch& s) { return to.start >= s.start() - 1.0e-6 && to.end <= s.end() + 1.0e-6; }))
+                    return false;
                 blocks.push_back (to);
             }
             else if (to.id == 0)
@@ -235,13 +261,25 @@ ScanControl::~ScanControl()
 void ScanControl::setOn (bool shouldBeOn)
 {
     if (on.exchange (shouldBeOn) != shouldBeOn)
+    {
         touched();
+        tellHost();
+    }
 }
 
 void ScanControl::setShape (Shape shape)
 {
     if (blockShape.exchange ((int) shape) != (int) shape)
+    {
         touched();
+        tellHost();
+    }
+}
+
+void ScanControl::tellHost() const
+{
+    if (sessionChanged != nullptr)
+        sessionChanged();
 }
 
 //==============================================================================
@@ -288,8 +326,12 @@ void ScanControl::finish()
     if (! isActive())
         return;     // a session came in between
     current = ScanState::ready;
-    if (! (known == base))
-        perform (std::make_unique<SongReplacement> (*this, std::move (base), known), "Scan");
+    // A drag under way is a step of its own, after this one.
+    auto scanned = known;
+    if (editing)
+        applyTo (scanned, changesSoFar(), false);
+    if (! (scanned == base))
+        perform (std::make_unique<SongReplacement> (*this, std::move (base), std::move (scanned)), "Scan");
     base = {};
     touched();
 }
@@ -540,6 +582,8 @@ void ScanControl::mergeRecording (bool all)
         for (end = size; end > 0 && run < quiet; --end)
             run = recording.sibilanceDb[end - 1] < floor ? run + 1 : 0;
         if (run < quiet || end < quiet)
+            end = quietestPlace (recording.sibilanceDb, quiet, (size_t) (longestWaitSeconds / record));
+        if (end == 0)
             return;
         end += quiet / 2;
     }
@@ -567,6 +611,7 @@ void ScanControl::mergeRecording (bool all)
     merge (known, std::move (found), conditions, settle, &comparison);
     putOn (heard, start, stop);
     takeOff (changed, start, stop);
+    followAfresh();
     updateReport();
 
     const auto overlap = (size_t) std::ceil (pieceOverlapSeconds / record);
@@ -592,9 +637,16 @@ void ScanControl::updateReport()
         }
 }
 
+void ScanControl::followAfresh() noexcept
+{
+    isFollowing = marksInARow = false;
+    awaitsPlan = true;
+}
+
 void ScanControl::followChanges()
 {
-    if (! isOn() || known.empty())
+    awaitsPlan = awaitsPlan && chain.blockPlayer().isWaiting();
+    if (! isOn() || known.empty() || awaitsPlan)
     {
         isFollowing = false;
         return;
@@ -646,6 +698,7 @@ void ScanControl::adoptRestored()
     editing = false;
     editedFrom.clear();
     changed.clear();
+    followAfresh();
     merged = {};
     scannedSeconds = 0.0;
     known = restored != nullptr ? *restored : Song {};
@@ -705,7 +758,7 @@ void ScanControl::save (juce::ValueTree& state) const
     const juce::ScopedLock sl (saving);
     if (savedSong != song)
     {
-        savedChild = songState::write (*song);
+        savedChild = songState::write (*song, savedSong.get(), savedChild);
         savedSong = song;
     }
     state.appendChild (savedChild.createCopy(), nullptr);
@@ -746,6 +799,7 @@ void ScanControl::perform (std::unique_ptr<juce::UndoableAction> action, const j
     undoManager.beginNewTransaction (name);
     undoManager.perform (action.release());
     undoManager.beginNewTransaction();      // a scan may end while a knob is held: its step stays its own
+    tellHost();
 }
 
 void ScanControl::beginEdit (const juce::String& name)
@@ -951,6 +1005,7 @@ void ScanControl::apply (const std::vector<Change>& changes, bool forwards)
     if (isActive())
         applyTo (base, changes, forwards);
     commit();
+    tellHost();
 }
 
 void ScanControl::replaceSong (const Song& song)
@@ -958,10 +1013,12 @@ void ScanControl::replaceSong (const Song& song)
     abandon();
     editedFrom.clear();
     changed.clear();
+    followAfresh();
     const auto nextId = std::max (known.nextId, song.nextId);   // no id is ever given twice while undo steps know it
     known = song;
     known.nextId = nextId;
     commit();
+    tellHost();
 }
 
 } // namespace halite

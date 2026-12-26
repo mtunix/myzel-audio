@@ -51,11 +51,14 @@ a trim may ask for more than Range, and then a bin may lose as much (`SpectralSe
   Blocks on or off, and changed audio start one of the same length when they happen. Fully live, the frame is not touched.
 - **Threshold and Range** move each sounding block's gain through two one-poles of 3 ms, onto the target exactly.
 - **Starts, jumps, loops.** A start inside a block has its gain from the first sample: the chain makes the three hops the
-  B-spline reads before the first one, and in Live moves the restart's boundary a hop back. The audio still in Normal's
+  B-spline reads before the first one, and in Live moves the restart's boundary a hop back. A start between blocks does the same: Live
+  would play its first hop with the cut of the place it left. The audio still in Normal's
   delay gets the hops the look-ahead had not brought yet (`Publisher::finish`). Played shorter than the latency
   between two jumps, the oldest audio loses its reductions, as in Live mode: `ReductionClock` holds two tracks.
 - **The song's position.** The chain lets a host stray by 32 samples from block to block. With Blocks on, strays that add up
-  to more than that restart the analysis at the host's position, or the blocks would drift off their esses.
+  to more than that restart the analysis at the host's position, or the blocks would drift off their esses. Open: a host
+  whose position runs a little faster than its audio (a play rate of 1.01 to 1.06) so restarts it again and again, which starves Harsh and the
+  live detector (removed: -11.4 dB under the input falls to -23.2 dB at 20 samples a block). Realigning the player alone would cure it.
 - **Clicks** *measured* (330 Hz sines, 9 dB blocks, 3rd-difference crest, gate −60 dB): edges, plans, Blocks on and off,
   Threshold and Range in steps, stops, loops: −76 dB or less in Wide; the sines alone have −79 dB. Split and Spectral pass too.
 - **Cost** *measured* with 2000 blocks in a 10-minute song, 48 kHz: 0.03 to 0.06 % of a core over Live (load average over 10, so
@@ -84,6 +87,8 @@ scan again; an edited plan does not, its audio is the same. Columns are read at 
 | the same words 20 ms later | 134 of 135 |
 | 50, 100, 300 ms later | 135 of 135 each |
 
+- **Marks:** `ScanControl` marks where the player reports a change. After a new scan, its undo or a restore it listens only
+  once the audio thread has the new plan (`BlockPlayer::isWaiting`) and marks nothing from before that, or the old scan's verdict would come back.
 - **How fast:** on the excerpts, which start in the voice, after 0.22 to 0.27 s (median), 0.35 s at the latest. It takes at least 60 ms of
   voice. What plays before that has the old blocks' cuts.
 - **Once noticed** it stays so for 99.9 % of the time with other words, 86 % at 20 ms. The scanned audio again: back after
@@ -200,12 +205,14 @@ step, publishes the `Plan` and keeps the session. It lives in the processor and 
   50 ms, twice its hangover) goes through `findBlocks` and `merge`; the next piece starts 8 ms before the cut, over one
   column. So blocks appear about half a second after they were sung, an edit made on one during the scan is never undone by the
   scan, and the cost does not grow with the song. On the committed corpus the longest wait for a quiet place is 0.24 s.
+  Noise can keep S over the floor all along (Allround's -60 dBFS: hiss at -56 dBFS did, and no block came before the stop). After 5 s without a
+  quiet place the quietest 50 ms of the later half serve, if they lie 12 dB under the loudest S.
   The first merge waits for 1.5 s, or there would be too little to tell another take by.
 - **The end:** the transport stood still for 0.2 s (`TransportStarts`' rule: hosts drop "playing" at a locate), or no
   record came for 0.3 s after a stop was reported (hosts stop calling; Normal's last 10 ms are then missing), or for 1.5 s
   without one.
 - **Settling, 0.5 s:** after a transport start or a jump the detector starts afresh, and until it has settled an earlier scan's
-  result stays; where there is none the new one counts. The blocks' level against that of a detector that had run from the recording's
+  result stays; where there is none, or it is of other audio, the new one counts. The blocks' level against that of a detector that had run from the recording's
   start (committed corpus, starts every 41 ms): 3.5 dB off in the first 0.1 s (at most 16), 0.3 dB from 0.2 to 0.4 s
   (at most 3.5), 0.06 dB from 0.5 s (at most 1, two of a column's steps).
 - **A host that gives no song position** never plays for Halite, so a scan stays armed.
@@ -216,8 +223,8 @@ the median too; a start alone can differ by a few ms, since S at an onset depend
 
 ### Merging
 
-- **What stays:** blocks outside the scan, blocks its start or end cuts while the audio is the same, and what is known in the
-  settling time. An ess the *earlier* scan's end cut off is replaced by the whole one, settling or not.
+- **What stays:** blocks outside the scan, blocks its start or end cuts while the audio is the same, and what is known of
+  the same audio in the settling time. An ess the *earlier* scan's end cut off is replaced by the whole one, settling or not.
 - **Which is which:** a new block is the old one it overlaps most, or whose start is within 30 ms. It keeps the id, and on the
   same audio the trim, off and the user's edges. A touched block that is not found again stays;
   untouched ones go. The user's edges stand against a found neighbour's, which gives way.
@@ -235,14 +242,15 @@ the median too; a start alone can differ by a few ms, since S at an onset depend
 Each call is one step; `beginEdit` … `endEdit` makes a drag over many blocks one. A step holds only the blocks it changed, before
 and after, and acts on those ids, so undoing an edit never brings back an old scan. **A scan is a step too**: it can
 cost edits (another take), and undo is the way back. It holds the song before and after. Edits made while it runs come before it in the history and are
-made on the song without it as well, so undoing the scan leaves them. Undoing an *older* scan ends the running one. Ids are never
+made on the song without it as well, so undoing the scan leaves them; a block drawn where only that scan has been goes with it. Undoing an *older* scan ends the running one. Ids are never
 given twice. A step of a session that a restore has replaced does nothing. Edges stay inside the scanned stretch; nothing can be drawn where nothing is scanned,
 since the live detector works there. Times are kept to 1 µs and levels to 0.01 dB, what the session's text holds.
 
 ### Session
 
 `blocksOn`, `blockShape` and the song join only what is saved, as the latency mode does; the live tree never holds them, so no
-preset, A/B or tree copy carries them, and a session that never used Blocks saves the bytes it always did. The message thread publishes the song after every change as an immutable copy under a
+preset, A/B or tree copy carries them, and a session that never used Blocks saves the bytes it always did. No parameter moves with an edit, so the host
+is told after each step that there is something to save (`sessionChanged`; a drag once, at its end). The message thread publishes the song after every change as an immutable copy under a
 lock; a save on any thread reads that one. A restore on any thread reads the song, swaps the copy and hands the plan to the
 player under the same lock, so an offline render without a message loop plays its blocks from the first sample; the message
 thread takes the song over in its next message or call, and an edit it was making on the old one is dropped. The audio thread never takes the lock.
@@ -251,7 +259,9 @@ The child `Song` holds the conditions, `nextId`, `blocks` as text (`id start end
 separated by `;`), `outdated`, and per stretch `first`, `count` and `columns` (all peaks, then all S, each as differences, gzip, base64). Reading leaves out what is damaged,
 out of range or overlapping; at most a day of columns and 200000 blocks are read, and memory grows with the data that really comes out, never by a stated size.
 
-Five minutes, 497 blocks: 113 KB in the session (1 KB without); an edit 0.1 ms, the first save after it 4.5 to 7.4 ms, further saves 0.8 to 1.6 ms, a restore 1.9 to 3.1 ms (by the machine's load).
+Five minutes, 497 blocks: 113 KB in the session (1 KB without); an edit 0.1 ms, a save after it 1.7 ms (4.5 to 7.4 ms if a scan changed the columns:
+those an edit left alone are not packed again), further saves 0.8 to 1.6 ms, a restore 1.9 to 3.1 ms (by the machine's load). An hour, 5997 blocks: 1.3 MB, a save after an
+edit 14 ms, a restore 25 ms, a drag of all blocks 22 ms a move, no poll of a scan over 6 ms.
 
 Tests: `HaliteTests_blocks "[songedit]"`, `HaliteTests "[scan]"` (`HALITE_SCAN_REPORT=1` prints the session's figures).
 

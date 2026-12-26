@@ -211,6 +211,13 @@ TEST_CASE ("SongEdit: while the detector settles, and at a cut-off end, the earl
     Song fresh;
     merge (fresh, scanOf (1, 0.9, 5.0, verse), {}, 0.3);
     CHECK (fresh.blocks.front().start == Catch::Approx (1.0));
+
+    // And so where the audio is another one now: the earlier scan's columns would tell the player it had changed for ever.
+    const auto other = scanOf (2, 1.9, 5.0, { { 1.95, 2.05, -3.0f } });
+    merge (song, other, {}, 0.3);
+    const auto now = columnsIn (song.stretches[0], 1.9, 2.2), sung = columnsIn (other.stretch, 1.9, 2.2);
+    CHECK (std::equal (now.begin(), now.end(), sung.begin(), sung.end()));
+    CHECK (std::any_of (song.blocks.begin(), song.blocks.end(), [] (const Block& b) { return b.start > 1.94 && b.start < 1.96; }));
 }
 
 TEST_CASE ("SongEdit: other settings mark the rest of the song, the other Detection silences it", "[blocks][songedit]")

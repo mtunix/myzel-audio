@@ -43,6 +43,9 @@ public:
     ScanControl (dsp::HaliteChain&, juce::UndoManager&, std::function<dsp::ChainSettings()> settings);
     ~ScanControl() override;
 
+    /** Message thread, after every edit, undo step, scan and session setting: no parameter moves with them, so the host has to be told that there is something to save. */
+    std::function<void()> sessionChanged;
+
     //==============================================================================
     /** Live | Blocks, a session setting. Any thread reads. */
     bool isOn() const noexcept { return on.load (std::memory_order_relaxed); }
@@ -171,6 +174,7 @@ private:
     void finish();
     void abandon();
     void followChanges();
+    void followAfresh() noexcept;
     void updateReport();
     const dsp::TransportLog::Entry* entryAt (std::int64_t sample) const noexcept;
 
@@ -181,6 +185,7 @@ private:
     void perform (std::unique_ptr<juce::UndoableAction>, const juce::String& name);
     void apply (const std::vector<Change>&, bool forwards);
     void replaceSong (const Song&);
+    void tellHost() const;
 
     dsp::HaliteChain& chain;
     juce::UndoManager& undoManager;
@@ -233,6 +238,7 @@ private:
     bool hasPlayed = false;
     double followedFrom = 0.0, followedTo = 0.0;        // the song since the comparison last changed its mind
     bool followedChanged = false, isFollowing = false, marksInARow = false;
+    bool awaitsPlan = false;                            // what the player says of the audio is still about another scan
 
     bool editing = false;
     juce::String editName;

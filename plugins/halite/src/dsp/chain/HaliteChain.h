@@ -165,7 +165,7 @@ private:
         bool leading = false;                           // the next hop is the first after a start
         std::array<DetectorFrame, 3> lead;              // the hops before it, as the blocks have them
 
-        /** Fills `lead` for a first hop ending at `position`, its reductions at `reductionPosition`; false if no block cuts there. */
+        /** Fills `lead` for a first hop ending at `position`, its reductions at `reductionPosition`; false where the live detector works. */
         bool makeLead (std::int64_t position, std::int64_t reductionPosition, int numReductions) noexcept;
         /** The hops the look-ahead has not brought yet, up to `end`, where the blocks play: the audio in the delay still needs them. */
         void finish (std::int64_t end) noexcept;

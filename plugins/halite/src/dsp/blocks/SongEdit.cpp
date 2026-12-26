@@ -300,20 +300,22 @@ MergeReport merge (Song& song, Found found, const ScanConditions& conditions, do
     const auto firstColumn = found.stretch.firstColumn, endColumn = found.stretch.endColumn();
     const auto settled = firstColumn + (std::int64_t) std::ceil (std::max (settle, 0.0) / columnSeconds);
 
+    const auto& audioBefore = comparison != nullptr ? comparison->before : song.stretches;
+    const auto& audioNow = comparison != nullptr ? comparison->heard : found.stretch;
     std::vector<bool> same (song.blocks.size(), true);
     for (size_t i = 0; i < song.blocks.size(); ++i)
         if (const auto& b = song.blocks[i]; b.end > start && b.start < end)
-            same[i] = soundsAlike (comparison != nullptr ? comparison->before : song.stretches,
-                                   comparison != nullptr ? comparison->heard : found.stretch, b.start, b.end);
+            same[i] = soundsAlike (audioBefore, audioNow, b.start, b.end);
 
     if (! song.empty() && ! alike (song.conditions, conditions))
         outdate (song, conditions);
     song.conditions = conditions;
 
-    // Only while the detector settled: what is known there, if it is known in this unit.
+    // Only while the detector settled: what is known there, if it is known in this unit and of this audio.
+    const auto settlesOnSame = soundsAlike (audioBefore, audioNow, start, (double) std::min (settled, endColumn) * columnSeconds);
     std::vector<bool> keptOld;
     for (auto c = firstColumn; c < std::min (settled, endColumn); ++c)
-        keptOld.push_back (columnOf (song.stretches, c) != nullptr && ! isOfOtherUnit (song.outdated, c));
+        keptOld.push_back (settlesOnSame && columnOf (song.stretches, c) != nullptr && ! isOfOtherUnit (song.outdated, c));
     const auto keepsOld = [&] (std::int64_t c)
     { return c >= firstColumn && c - firstColumn < (std::int64_t) keptOld.size() && keptOld[(size_t) (c - firstColumn)]; };
 

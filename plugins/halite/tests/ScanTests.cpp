@@ -295,6 +295,36 @@ TEST_CASE ("Scan: waits for the transport, shows blocks as they come, ends with 
     CHECK (h.known().blocks.size() == song.size());
 }
 
+TEST_CASE ("Scan: blocks come while it scans, noise over the finder's floor or not", "[processor][scan]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const auto rate = 48000.0;
+    std::vector<double> places;
+    for (auto t = 0.6; t < 19.0; t += 0.7)
+        places.push_back (t);
+    auto track = voice (20.0, rate, places);
+    const auto hiss = bandNoise (100.0, 20000.0, (int) track.size(), rate, 9, 0.0016);
+    for (size_t i = 0; i < track.size(); ++i)
+        track[i] += hiss[i];
+
+    Host h;
+    setParam (h.p, params::detection, 1.0f);
+    h.control().start();
+    h.play (track, 0.0, 12.0);
+    CHECK (h.known().blocks.size() >= 8);
+    h.play (track, 12.0, 20.0);
+    h.stop();
+    // Cut into pieces, and still a block for every ess.
+    CHECK (h.known().stretches.size() == 1);
+    REQUIRE (h.known().blocks.size() == places.size());
+    for (size_t k = 0; k < places.size(); ++k)
+    {
+        INFO ("ess at " << places[k] << ", block " << h.known().blocks[k].start << " to " << h.known().blocks[k].end);
+        CHECK (h.known().blocks[k].start == Catch::Approx (places[k]).margin (0.03));
+        CHECK (h.known().blocks[k].end == Catch::Approx (places[k] + 0.11).margin (0.04));
+    }
+}
+
 TEST_CASE ("Scan: a host that stops calling ends it too, and a second press at once", "[processor][scan]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
@@ -796,6 +826,133 @@ TEST_CASE ("Scan: a place that plays other audio is marked until it is right aga
     CHECK (h.control().changedPlaces().empty());
 }
 
+TEST_CASE ("Scan: a new scan of changed audio takes its marks off, for good", "[processor][scan]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const auto rate = 48000.0;
+    const auto track = voice (songSeconds, rate, song), other = otherTake (rate);
+    for (const auto size : { 512, 2048 })
+        for (const auto looped : { false, true })
+        {
+            INFO ("blocks of " << size << ", looped " << looped);
+            Host h (rate, LatencyMode::normal, { size });
+            auto& c = h.control();
+            h.scan (track, 0.0, songSeconds);
+            c.setOn (true);
+            h.play (other, 1.0, songSeconds);
+            h.stop();
+            REQUIRE (c.changedPlaces().size() == 1);
+
+            // While it scans, what it has merged stays unmarked: the player speaks of the old scan until it has the new plan.
+            c.start();
+            for (int pass = 0; pass < (looped ? 3 : 1); ++pass)
+            {
+                h.play (other, 1.0, 3.5);
+                const auto merged = h.known().stretches.size() == 1 ? 2.0 : 0.0;
+                for (const auto& place : c.changedPlaces())
+                    CHECK (place.start > merged);
+            }
+            h.play (other, 3.5, songSeconds);
+            c.stop();
+            CHECK (c.changedPlaces().empty());
+
+            // Its first half second too, in which the detector settled: that was other audio, not a better scan of this one.
+            h.stop();
+            h.play (other, 1.0, songSeconds);
+            h.stop();
+            CHECK (c.changedPlaces().empty());
+        }
+}
+
+TEST_CASE ("Scan: the host hears of what there is to save", "[processor][scan][state]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    struct Listener final : juce::AudioProcessorListener
+    {
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override { told += d.nonParameterStateChanged ? 1 : 0; }
+        bool heard() { return std::exchange (told, 0) > 0; }
+        int told = 0;
+    } host;
+    const auto track = voice (songSeconds, 48000.0, song);
+    Host h;
+    auto& c = h.control();
+    h.p.addListener (&host);
+
+    c.setOn (true);
+    CHECK (host.heard());
+    c.setShape (Shape::split);
+    CHECK (host.heard());
+    h.play (track, 0.0, 1.0);
+    CHECK_FALSE (host.heard());
+    h.scan (track, 0.0, songSeconds);
+    CHECK (host.heard());
+    c.setTrim (one (h.ids()[0]), -3.0f);
+    CHECK (host.heard());
+    c.beginEdit ("Trim blocks");
+    c.moveTrim (h.ids(), -1.0f);
+    CHECK_FALSE (host.heard());     // a drag is told once, at its end
+    c.endEdit();
+    CHECK (host.heard());
+    h.p.getUndoManager().undo();
+    CHECK (host.heard());
+    c.clearAll();
+    CHECK (host.heard());
+
+    const auto session = stateOf (h.p);
+    restore (h.p, session);
+    CHECK_FALSE (host.heard());
+    h.p.removeListener (&host);
+}
+
+TEST_CASE ("Scan: a drag that outlasts the scan is a step of its own", "[processor][scan][undo]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const auto track = voice (songSeconds, 48000.0, song);
+    Host h;
+    auto& c = h.control();
+    auto& undo = h.p.getUndoManager();
+    c.start();
+    h.play (track, 0.0, 3.0);
+    const auto id = h.ids()[0];
+    c.beginEdit ("Trim blocks");
+    c.moveTrim (one (id), -3.0f);
+    h.stop();
+    REQUIRE_FALSE (c.isActive());
+    CHECK (find (h.known(), id)->trimDb == Catch::Approx (-3.0f));
+    c.moveTrim (one (id), -5.0f);
+    c.endEdit();
+
+    const auto trim = [&] { return find (h.known(), id)->trimDb; };
+    undo.undo();
+    CHECK (trim() == Catch::Approx (0.0f));
+    undo.undo();
+    CHECK (h.known().empty());
+    undo.redo();
+    REQUIRE_FALSE (h.known().empty());
+    CHECK (trim() == Catch::Approx (0.0f));
+    undo.redo();
+    CHECK (trim() == Catch::Approx (-5.0f));
+}
+
+TEST_CASE ("Scan: a block drawn during a scan goes with it where nothing else is scanned", "[processor][scan][undo]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const auto track = voice (songSeconds, 48000.0, song);
+    Host h;
+    auto& c = h.control();
+    c.start();
+    h.play (track, 0.0, 3.0);
+    const auto drawn = c.add (0.2, 0.3);
+    REQUIRE (drawn != 0);
+    h.stop();
+    REQUIRE (find (h.known(), drawn) != nullptr);
+    h.p.getUndoManager().undo();
+    CHECK (h.known().empty());
+    h.p.getUndoManager().redo();
+    CHECK (find (h.known(), drawn) != nullptr);
+}
+
 TEST_CASE ("Scan: presets, A/B and automation leave Blocks alone", "[processor][scan][presets]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
@@ -884,6 +1041,14 @@ TEST_CASE ("SongState: what is read is what was written", "[scan][state]")
         const auto tree = songState::write (s);
         CHECK ((songState::read (tree) == s));
         CHECK ((songState::read (juce::ValueTree::fromXml (tree.toXmlString())) == s));
+
+        // The packed columns of an earlier write serve again where nothing changed, and nowhere else.
+        auto next = s;
+        next.blocks[2].off = ! next.blocks[2].off;
+        next.stretches[1].columns[1].peak = 77;
+        CHECK (songState::write (next, &s, tree).isEquivalentTo (songState::write (next)));
+        next.stretches.erase (next.stretches.begin());
+        CHECK (songState::write (next, &s, tree).isEquivalentTo (songState::write (next)));
     }
 
     // Before the song's start.

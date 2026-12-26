@@ -59,6 +59,8 @@ public:
 
     /** Any thread: the blocks play here (0 the live detector … 1 the blocks). */
     float following() const noexcept { return followNow.load (std::memory_order_relaxed); }
+    /** Any thread: the last plan published has not reached the audio thread yet; hasChanged() still speaks of the one before. */
+    bool isWaiting() const noexcept { return incoming.load (std::memory_order_acquire) != nullptr; }
     /** Any thread: the audio at the playhead is not what was scanned. */
     bool hasChanged() const noexcept { return changedNow.load (std::memory_order_relaxed); }
 

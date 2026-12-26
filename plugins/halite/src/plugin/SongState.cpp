@@ -262,7 +262,7 @@ namespace
     std::int64_t readInt (const juce::ValueTree& tree, const juce::Identifier& id) { return (std::int64_t) (juce::int64) tree.getProperty (id, 0); }
 }
 
-juce::ValueTree write (const Song& song)
+juce::ValueTree write (const Song& song, const Song* earlier, const juce::ValueTree& written)
 {
     juce::ValueTree tree (sessionKeys::song);
     const auto& c = song.conditions;
@@ -288,11 +288,15 @@ juce::ValueTree write (const Song& song)
         tree.setProperty (outdated, juce::String (text).trimEnd(), nullptr);
     }
 
-    for (const auto& s : song.stretches)
+    for (size_t i = 0; i < song.stretches.size(); ++i)
+    {
+        const auto& s = song.stretches[i];
+        const auto isSame = earlier != nullptr && i < earlier->stretches.size() && earlier->stretches[i] == s;
         tree.appendChild (juce::ValueTree (stretchTag, { { first, (juce::int64) s.firstColumn },
                                                          { count, (juce::int64) s.columns.size() },
-                                                         { columns, packed (s.columns) } }),
+                                                         { columns, isSame ? written.getChild ((int) i)[columns] : juce::var (packed (s.columns)) } }),
                           nullptr);
+    }
     return tree;
 }
 

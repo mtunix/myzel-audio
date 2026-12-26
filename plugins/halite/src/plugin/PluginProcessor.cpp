@@ -41,6 +41,7 @@ HaliteProcessor::HaliteProcessor()
 {
     // Learn sets the thresholds as one undo step, editor open or not (PLAN.md, Shared infrastructure).
     learnControl.beforeApplying = [this] { undoManager.beginNewTransaction ("Learn"); };
+    scanControl.sessionChanged = [this] { updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); };
 
     // A host may ask before prepareToPlay(): the frame at 44.1 and 48 kHz, the likeliest rates.
     setLatencySamples (dsp::HaliteChain::latencySamples (getLatencyMode(), 48000.0));

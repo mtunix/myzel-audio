@@ -134,7 +134,6 @@ void HaliteChain::Publisher::hop (const DetectorFrame& f) noexcept
 
 bool HaliteChain::Publisher::makeLead (std::int64_t position, std::int64_t reductionPosition, int numReductions) noexcept
 {
-    auto cuts = false;
     for (size_t i = 0; i < lead.size(); ++i)
     {
         const auto back = (std::int64_t) (lead.size() - i) * Detector::hopSize;
@@ -144,9 +143,9 @@ bool HaliteChain::Publisher::makeLead (std::int64_t position, std::int64_t reduc
         f.reductionPosition = reductionPosition - back;
         f.numReductions = numReductions;
         player->hop (f, renderDelay);
-        cuts = cuts || f.reductions[0].essDb > 0.0f;
     }
-    return cuts;
+    // No cut counts too: Live would play its first hop with the cut of the place it left.
+    return player->following() > 0.0f;
 }
 
 void HaliteChain::Publisher::finish (std::int64_t end) noexcept

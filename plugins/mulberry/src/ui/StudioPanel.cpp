@@ -1,5 +1,6 @@
 #include "ui/StudioPanel.h"
 
+#include "common/plugin/TypedNumber.h"
 #include "common/ui/LockBadge.h"
 #include "dsp/NoteValues.h"
 #include "plugin/PluginProcessor.h"
@@ -17,7 +18,7 @@ namespace
     {
         return [&p] (const juce::String& text)
         {
-            const auto t = text.trim().toLowerCase();
+            const auto t = myzel::plugin::plainNumber (text).trim().toLowerCase();
             if (! t.containsAnyOf ("0123456789"))
                 return -1.0f;
             const auto value = t.getFloatValue();
@@ -184,8 +185,20 @@ void StudioEcho::paint (juce::Graphics& g)
     }
 }
 
+void StudioEcho::endDrag()
+{
+    if (dragging >= 0 && onStepGestureEnd != nullptr)
+        onStepGestureEnd (dragging);
+    dragging = -1;
+    press.release();
+}
+
 void StudioEcho::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+    endDrag();
+
     // A right-click is the manual's entry (TipManual): it edits no step.
     if (e.mods.isRightButtonDown())
         return;
@@ -194,6 +207,7 @@ void StudioEcho::mouseDown (const juce::MouseEvent& e)
         if (stepArea (k).expanded (3.0f, 0.0f).contains (e.position))
         {
             dragging = k;
+            press.take (e);
             if (onStepGestureStart != nullptr)
                 onStepGestureStart (k);
             mouseDrag (e);
@@ -203,17 +217,16 @@ void StudioEcho::mouseDown (const juce::MouseEvent& e)
 
 void StudioEcho::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragging < 0 || onStepLevel == nullptr)
+    if (dragging < 0 || ! press.owns (e) || onStepLevel == nullptr)
         return;
     const auto a = stepArea (dragging);
     onStepLevel (dragging, std::clamp ((a.getBottom() - e.position.y) / a.getHeight(), 0.0f, 1.0f));
 }
 
-void StudioEcho::mouseUp (const juce::MouseEvent&)
+void StudioEcho::mouseUp (const juce::MouseEvent& e)
 {
-    if (dragging >= 0 && onStepGestureEnd != nullptr)
-        onStepGestureEnd (dragging);
-    dragging = -1;
+    if (press.owns (e))
+        endDrag();
 }
 
 //==============================================================================
@@ -251,7 +264,10 @@ StudioPanel::StudioPanel (PanelController& c)
     graph.setShape (controller.currentShape());
 }
 
-StudioPanel::~StudioPanel() = default;
+StudioPanel::~StudioPanel()
+{
+    graph.endDrag();
+}
 
 StudioSlider& StudioPanel::addSlider (const char* id, const juce::String& label, juce::Rectangle<float> bounds, const Tip& tip)
 {

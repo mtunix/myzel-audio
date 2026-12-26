@@ -312,6 +312,17 @@ settled; where they and this list disagree, this list is what the code does.
     parameter only before the first block or without a host tempo.
 54. **The session a host saves is `SessionSnapshot`'s copy**, never the live tree, as a host may ask on any thread
     (issue #84, 2026-12-25; `common/DESIGN.md`, *Presets, A/B, session*).
+55. **What a control shows reads back as itself** (issue #103, 2026-12-26; **to confirm**; `MulberryTests "[text]"`).
+    Every text now has a parser (Wobble's "2.50x" and "Nominal", Wobble Shape's words, Duck Amount's "-8 dB" did not),
+    which also takes a decimal comma and a printed minus. Unit and precision follow the number as printed ("10 ms", never
+    "10.0 ms"). Next to a word the number gets the decimals that tell it from the word: just above Off, Low Cut shows
+    "20.3 Hz", as "20 Hz" is Off. What rounds to 0 dB has no sign. Rejected: showing Off up to 20.5 Hz, since the
+    filter runs there. Which comma is a decimal: `common/plugin/TypedNumber.h`. Text that says nothing leaves every
+    parameter where it is, and a choice takes its names in any case (issue #107).
+56. **Clear is saved off as well as loaded off** (issue #103, 2026-12-26; **to confirm**), in the saved copy only: the live
+    parameter stays on while it is held. clap-validator's three *state-reproducibility* tests still fail: they set Clear
+    on, read it on, and expect it on in the new instance. Passing them takes a Clear that is loaded on, or one that
+    releases itself; both change what a host sees.
 
 ## Settled (2026-11-11)
 

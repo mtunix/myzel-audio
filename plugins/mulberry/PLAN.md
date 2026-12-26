@@ -121,8 +121,8 @@ do not (Deviations 33). `driveCircuit` was added after the beta's first sessions
 a session, preset or A/B slot without it loads By machine, so it sounds as before. Every
 parameter a session does not mention loads at its default, not at the instance's value
 (`addMissingDefaults`, as Galena and Halite); the state version stays 2. `clear` was added after
-`step16` (issue #32), so no parameter moved; a session always loads it off, even one saved while it
-was held (the processor writes 0 into the state before restoring it), so loading never clears.
+`step16` (issue #32), so no parameter moved; a session always saves and loads it off, even one
+saved while it was held (Deviations 56), so loading never clears.
 
 ## Modes: one tap plan
 

@@ -107,6 +107,44 @@ bool titledWithMachine (juce::Component& c, Machine m)
 }
 }
 
+// A view closed or switched away from in mid-drag ends the drag's gesture.
+void checkGoneMidDrag (MulberryProcessor& processor)
+{
+    std::printf ("Views gone in mid-drag\n");
+    setParam (processor, params::mode, (float) (int) Mode::pattern);
+    setParam (processor, params::steps, 4.0f);
+    auto& step = *processor.getState().getParameter (params::stepId (1));
+
+    for (const auto mode : { ui::ViewMode::panel, ui::ViewMode::studio })
+        for (const auto switched : { false, true })
+        {
+            GestureRecorder r;
+            step.addListener (&r);
+            {
+                MulberryEditor editor (processor);
+                editor.setView (mode);
+                frames (editor, 2);
+                const auto press = [] (auto& display)
+                {
+                    const auto from = display.stepArea (1).getCentre();
+                    display.mouseDown (makeEvent (display, from, {}));
+                    display.mouseDrag (makeEvent (display, from.translated (0.0f, 10.0f), {}, 1, true));
+                };
+                if (mode == ui::ViewMode::panel)
+                    press (editor.getMainPanel().getEchoMap());
+                else
+                    press (editor.getStudioPanel().getGraph());
+                if (switched)
+                    editor.setView (mode == ui::ViewMode::panel ? ui::ViewMode::studio : ui::ViewMode::panel);
+            }
+            step.removeListener (&r);
+            check (r.begins == 1 && r.ends == 1, (juce::String (mode == ui::ViewMode::panel ? "the echo map" : "the studio's graph")
+                                                  + (switched ? ", the view switched" : ", the editor closed") + " in mid-drag: the gesture ends ("
+                                                  + juce::String (r.begins) + " begun, " + juce::String (r.ends) + " ended)").toRawUTF8());
+        }
+    resetParams (processor);
+}
+
 // The help card's body on Mulberry's manual, in its Tip palette (common/DESIGN.md, Manual, The section view; the
 // cases are Galena's [manualview]).
 void checkManualSection()
@@ -654,6 +692,8 @@ int runUiSelfTest (const ScratchSession& scratch)
         processor.getState().getParameter (params::stepId (1))->removeListener (&right);
         check (std::abs (valueOf (processor, params::stepId (1).toRawUTF8()) - 100.0f) < 0.01f && right.begins == 0,
                "a right-click on the echo map changes no step");
+
+        checkOnePointer (map, *processor.getState().getParameter (params::stepId (1)), area.getCentre(), { 0.0f, 4.0f }, "Echo map's step");
         setParam (processor, params::mode, 0.0f);
         frames (*editor, 1);
     }
@@ -1175,6 +1215,14 @@ int runUiSelfTest (const ScratchSession& scratch)
                 check (false, (juce::String ("slider for ") + id).toRawUTF8());
         check (true, "every parameter has a control (no hidden drawer)");
 
+        setParam (processor, params::sync, 0.0f);
+        frames (*editor, 1);
+        for (const auto* id : { params::time, params::timeRight, params::duckRelease })
+            check (studio.findSlider (id)->commitText ("0,125 s") && std::abs (valueOf (processor, id) - 125.0f) < 0.5f,
+                   (juce::String (id) + ": seconds typed with a decimal comma").toRawUTF8());
+        resetParams (processor);
+        frames (*editor, 1);
+
         std::printf ("Studio: Circuit\n");
         {
             auto* circuit = studio.findSlider (params::driveCircuit);
@@ -1411,6 +1459,11 @@ int runUiSelfTest (const ScratchSession& scratch)
         frames (*editor, 1);
         check (roundedValue (processor, params::mode) == (int) Mode::pattern && studio.getGraph().getShape().plan.mode == Mode::pattern,
                "the mode list sets Pattern, and the graph follows");
+        {
+            auto& graph = studio.getGraph();
+            const auto step = graph.stepArea (1).getCentre();
+            checkOnePointer (graph, *processor.getState().getParameter (params::stepId (1)), step, { 0.0f, 4.0f }, "Studio graph's step");
+        }
 
         {
             auto& chip = studio.getClearKey();
@@ -1468,6 +1521,7 @@ int runUiSelfTest (const ScratchSession& scratch)
                                                     .setDeckOpen = [&editor] (bool open) { editor->getMainPanel().setAdvancedOpen (open); } });
     checkManualSection();
     editor.reset();
+    checkGoneMidDrag (processor);
 
     std::printf ("%s: %d failure(s)\n", failures == 0 ? "PASSED" : "FAILED", failures);
     return failures;

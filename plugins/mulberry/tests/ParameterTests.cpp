@@ -1,3 +1,4 @@
+#include "common/testing/ParameterTextChecks.h"
 #include "dsp/NoteValues.h"
 #include "plugin/PluginProcessor.h"
 
@@ -160,4 +161,81 @@ TEST_CASE ("Parameters: Param A/B read out per machine", "[parameters]")
     CHECK (character::adapt (params::characterPercentFromText (Machine::delta, true, "Instant") / 100.0f) == 1.0f);
     CHECK (params::characterPercentFromText (Machine::oilCan, true, "42 %") == 42.0f);
     CHECK (params::characterPercentFromText (Machine::oilCan, true, "nonsense") < 0.0f);
+}
+
+TEST_CASE ("Parameters: what a control shows reads back as itself", "[parameters][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    MulberryProcessor p;
+    myzel::testing::checkTextRoundTrips (p);
+
+    // Param A and B as the editor shows them; a host sees the plain percentage.
+    for (int m = 0; m < numMachines; ++m)
+        for (const auto isParamB : { false, true })
+        {
+            const auto machine = static_cast<Machine> (m);
+            myzel::testing::checkTextRoundTrip (juce::String (info (machine).name) + (isParamB ? " B" : " A"),
+                                                [&] (float x) { return params::characterText (machine, isParamB, 100.0f * x); },
+                                                [&] (const juce::String& s) { return params::characterPercentFromText (machine, isParamB, s) / 100.0f; },
+                                                { 0.5f });
+        }
+}
+
+TEST_CASE ("Parameters: typed text parses with or without units, with a comma, a printed minus, in any case", "[parameters][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    MulberryProcessor p;
+    const auto minus = juce::String::charToString ((juce::juce_wchar) 0x2212);
+    const auto typed = [&p] (const char* id, const juce::String& text)
+    {
+        auto* rp = p.getState().getParameter (id);
+        return rp->convertFrom0to1 (rp->getValueForText (text));
+    };
+    const auto near = [] (float a, float b) { return std::abs (a - b) <= 1.0e-3f * std::max (1.0f, std::abs (b)); };
+
+    for (const auto* text : { "350", "350 ms", "350MS", "0.35 s", "0,35 S" })
+        CHECK (near (typed (params::time, text), 350.0f));
+    for (const auto* text : { "1500", "1500 Hz", "1.5k", "1,5 KHZ", "1,500 Hz" })
+        CHECK (near (typed (params::highCut, text), 1500.0f));
+    CHECK (near (typed (params::lowCut, "OFF"), params::lowCutOffHz));
+    CHECK (near (typed (params::lowCut, "20 Hz"), params::lowCutOffHz));
+    CHECK (near (typed (params::highCut, "off"), params::highCutOffHz));
+
+    // Wobble: the multiple shown, a word, or the knob's percentage.
+    for (const auto* text : { "2.50x", "2,5 X", "75 %", "75" })
+        CHECK (near (typed (params::wobble, text), 75.0f));
+    CHECK (near (typed (params::wobble, "0.5x"), 25.0f));
+    CHECK (near (typed (params::wobble, "nominal"), 50.0f));
+    CHECK (near (typed (params::wobble, "off"), 0.0f));
+    CHECK (near (typed (params::wobbleShape, "NOMINAL"), 50.0f));
+    CHECK (near (typed (params::wobbleShape, "random"), 100.0f));
+    CHECK (near (typed (params::wobbleShape, "Periodic"), 0.0f));
+    CHECK (near (typed (params::wobbleShape, "30"), 30.0f));
+
+    CHECK (near (typed (params::groove, "straight"), 50.0f));
+    CHECK (near (typed (params::groove, "62,5"), 62.5f));
+    CHECK (near (typed (params::noise, "off"), 0.0f));
+    CHECK (near (typed (params::output, "-3,5"), -3.5f));
+    CHECK (near (typed (params::output, minus + "3.5 dB"), -3.5f));
+    CHECK (near (typed (params::output, "+3.5 DB"), 3.5f));
+    CHECK (near (typed (params::duckAmount, "-6.0 dB"), 6.0f));
+    CHECK (near (typed (params::duckAmount, "6"), 6.0f));
+    CHECK (near (typed (params::duckThreshold, "-32.5 dB"), -32.5f));
+    CHECK (near (typed (params::feel, "push 4,5 ms"), -4.5f));
+    CHECK (near (typed (params::feel, minus + "4.5"), -4.5f));
+    CHECK (near (typed (params::bpm, "97,5"), 97.5f));
+
+    // What rounds to a word's number without being the word takes a decimal.
+    const auto shown = [&p] (const char* id, float value)
+    {
+        auto* rp = p.getState().getParameter (id);
+        return rp->getText (rp->convertTo0to1 (value), 64);
+    };
+    CHECK (shown (params::lowCut, 20.3f) == "20.3 Hz");
+    CHECK (shown (params::lowCut, 21.0f) == "21 Hz");
+    CHECK (shown (params::highCut, 19980.0f) == "19.98 kHz");
+    CHECK (shown (params::groove, 50.3f) == "50.3 %");
+    CHECK (shown (params::noise, 0.3f) == "0.3 %");
+    CHECK (shown (params::output, -0.02f) == "0.0 dB");
+    CHECK (shown (params::output, -0.1f) == "-0.1 dB");
 }

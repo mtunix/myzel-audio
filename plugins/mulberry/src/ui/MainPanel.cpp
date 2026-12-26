@@ -156,6 +156,11 @@ MainPanel::MainPanel (PanelController& c)
     duckStrip.tick (duckKey.getToggleState());
 }
 
+MainPanel::~MainPanel()
+{
+    echoMap.endDrag();
+}
+
 void MainPanel::buildControls()
 {
     auto* um = &processor.getUndoManager();

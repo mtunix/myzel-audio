@@ -214,7 +214,8 @@ Mulberry's additions:
   with the LED bar; SYNC, HOLD (also momentary), DUCK, WET and the deck's TRAILS are toggle keys, a
   round leaf-green lamp in the bar's place.
 - **Pattern steps** are edited in the echo map: drag a step's bar up or down (one gesture per
-  drag), double-click resets it to 100 %.
+  drag), double-click resets it to 100 %. The studio's echo graph drags them too. One pointer at a
+  time (common/DESIGN.md), and a view gone in mid-drag ends the gesture.
 - **The padlock after MIX** (both views, the editor's `LockBadge`): the mix lock (Mix and Wet),
   dim while off, lit while on; a click, Space or Return toggles it, as the ⚙ entry does. It comes
   right after Mix in the focus order; its 24 × 24 hit area hangs from just above the MIX legend
@@ -341,7 +342,7 @@ views), Clear (both views: on while pressed and one press, off on release, a key
 clears and leaves it off, the bar's flash, automation lighting it, no undo step; the key centred
 under Feedback, its label clear of the bar inside the 26 px key, its hit area clear of
 Feedback's, its well between the legend and the groove; the studio chip in the LOOP title, over
-Feedback), Pattern step drags, the deck, the DUCK and WET keys' size and lamp placement, Duck's
+Feedback), Pattern step drags (a second finger and a view gone in mid-drag too), the deck, the DUCK and WET keys' size and lamp placement, Duck's
 reduction strip (as Cerulean's: it follows a set `duckGain` in drawn pixels at 75, 100 and 200 %,
 repaints only on a pixel's move, paints nothing over idle frames on screen, follows a 75 → 200 %
 change, dims with Duck off, keeps clear of the padlock, legends, WET and

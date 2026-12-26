@@ -1,4 +1,5 @@
 #include "common/testing/Allocations.h"
+#include "common/testing/ProcessorHelpers.h"
 #include "plugin/PluginProcessor.h"
 #include "support/MachineGates.h"
 
@@ -218,9 +219,16 @@ TEST_CASE ("Clear: every press counts, however short, and a session never loads 
     CHECK (p.clearPresses() == 2);
     CHECK (p.readSettings (120.0).clearGeneration == 2);
 
-    // Saved while held: loads off, without a press, here and in a fresh instance.
-    juce::MemoryBlock state;
-    p.getStateInformation (state);
+    // Saved while held: off in the session, still held here.
+    const auto saved = myzel::testing::stateOf (p);
+    CHECK ((float) myzel::testing::treeOf (saved).getChildWithProperty ("id", params::clear)["value"] == 0.0f);
+    CHECK (clear->getValue() == 1.0f);
+    CHECK (p.clearPresses() == 2);
+
+    // A session that holds it on (they did once) loads off, without a press, here and in a fresh instance.
+    auto held = myzel::testing::treeOf (saved);
+    held.getChildWithProperty ("id", params::clear).setProperty ("value", 1.0, nullptr);
+    const auto state = myzel::testing::save (held);
     clear->setValueNotifyingHost (0.0f);
     p.setStateInformation (state.getData(), (int) state.getSize());
     CHECK (clear->getValue() == 0.0f);
@@ -230,6 +238,7 @@ TEST_CASE ("Clear: every press counts, however short, and a session never loads 
     fresh.setStateInformation (state.getData(), (int) state.getSize());
     CHECK (fresh.getState().getParameter (params::clear)->getValue() == 0.0f);
     CHECK (fresh.clearPresses() == 0);
+    CHECK (myzel::testing::stateOf (fresh) == saved);
 
     // Not an undo step, and not part of a preset or an A/B slot.
     clear->beginChangeGesture();

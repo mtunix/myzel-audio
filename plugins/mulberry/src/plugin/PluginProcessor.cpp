@@ -33,6 +33,13 @@ namespace
                                        nullptr);
     }
 
+    /** Clear is a press, never a stored state: a session saved while it is held saves and loads it off. */
+    void releaseClear (juce::ValueTree& state)
+    {
+        if (auto clear = state.getChildWithProperty ("id", params::clear); clear.isValid())
+            clear.setProperty ("value", 0.0, nullptr);
+    }
+
     /** State version 1 stored Drive in dB: the session's value and its A/B slots move to the knob. */
     void convertLegacyDrive (juce::ValueTree& state)
     {
@@ -382,6 +389,10 @@ int MulberryProcessor::programFor (const juce::String& name, bool isUser) const 
 
 void MulberryProcessor::currentPresetChanged (const juce::String& name, bool isUser)
 {
+    // A program the host has set since stands until the message thread takes it in.
+    if (pendingProgram.load (std::memory_order_acquire) >= 0)
+        return;
+
     const auto program = programFor (name, isUser);
 
     if (currentProgram.exchange (program, std::memory_order_relaxed) != program)
@@ -399,14 +410,16 @@ juce::AudioProcessorEditor* MulberryProcessor::createEditor()
 
 void MulberryProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    myzel::plugin::sessionState::write (snapshot, stateVersion, destData);
+    auto state = snapshot.copyWithParameters();
+    releaseClear (state);
+    myzel::plugin::sessionState::write (state, stateVersion, destData);
 }
 
 void MulberryProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     startWet.stateRestored();
 
-    auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    auto state = myzel::plugin::sessionState::read (snapshot, data, sizeInBytes);
 
     if (! state.isValid())
         return;
@@ -415,9 +428,7 @@ void MulberryProcessor::setStateInformation (const void* data, int sizeInBytes)
         convertLegacyDrive (state);
     addMissingDefaults (state, *this);
 
-    // Clear is a press, never a stored state: a session saved while it was held loads it off.
-    if (auto clear = state.getChildWithProperty ("id", params::clear); clear.isValid())
-        clear.setProperty ("value", 0.0, nullptr);
+    releaseClear (state);   // sessions from before 2026-12-26 may hold it on
 
     // The restored session wins over a program change the browser has not shown yet, and the
     // host program follows its preset (read from the new tree: the live UI state belongs to
@@ -428,7 +439,7 @@ void MulberryProcessor::setStateInformation (const void* data, int sizeInBytes)
     currentProgram.store (programFor (ui.getProperty ("presetName").toString(), (bool) ui.getProperty ("presetIsUser", false)),
                           std::memory_order_relaxed);
 
-    myzel::plugin::sessionState::restore (apvts, state);
+    myzel::plugin::sessionState::restore (snapshot, state);
 
     // A restored session starts with a fresh history. Hosts may call this off the message
     // thread, and UndoManager is message-thread only.

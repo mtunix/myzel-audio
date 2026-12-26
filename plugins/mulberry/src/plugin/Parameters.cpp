@@ -1,5 +1,6 @@
 #include "plugin/Parameters.h"
 
+#include "common/plugin/TypedNumber.h"
 #include "dsp/NoteValues.h"
 #include "ui/MachineFace.h"
 
@@ -13,29 +14,52 @@ namespace
 {
     using namespace juce;
     using FloatAttrs = AudioParameterFloatAttributes;
+    using myzel::plugin::choiceParameter, myzel::plugin::floatParameter, myzel::plugin::switchParameter;
+    using myzel::plugin::numberAnywhereIn, myzel::plugin::numberIn, myzel::plugin::plainNumber;
 
     ParameterID pid (const String& id) { return { id, versionHint }; }
 
-    String formatHz (float hz)
+    /** The value with `decimals` places, or as many more as it takes that the number typed back is not
+        the word beside it: just above Off, Low Cut reads "20.3 Hz", as "20 Hz" is Off. */
+    template <typename IsWord>
+    String numberBeside (float value, int decimals, IsWord&& isWord)
     {
-        return hz >= 1000.0f ? String (hz / 1000.0f, hz >= 10000.0f ? 1 : 2) + " kHz"
-                             : String (roundToInt (hz)) + " Hz";
+        auto text = decimals > 0 ? String (value, decimals) : String (roundToInt (value));
+        while (decimals < 6 && isWord (text.getFloatValue()))
+            text = String (value, ++decimals);
+        return text;
     }
 
-    float parseHz (const String& text, float offValue)
+    // The read-outs pick their unit and precision from the number as printed, so what they show reads
+    // back as itself (9.996 kHz is "10.0 kHz", not "10.00 kHz").
+    String formatHz (float hz, bool (*isOff) (float))
     {
-        const auto t = text.trim().toLowerCase();
-        if (t == "off")
+        if (roundToInt (hz) < 1000)
+            return numberBeside (hz, 0, isOff) + " Hz";
+        const auto khz = hz / 1000.0f;
+        const auto decimals = String (khz, 2).getFloatValue() < 10.0f ? 2 : 1;
+        return numberBeside (khz, decimals, [isOff] (float k) { return isOff (k * 1000.0f); }) + " kHz";
+    }
+
+    /** What rounds to zero has no sign. */
+    String formatDb (float db)
+    {
+        const auto text = String (std::abs (db), 1);
+        return (text == "0.0" ? "" : db > 0.0f ? "+" : "-") + text + " dB";
+    }
+
+    std::optional<float> parseHz (const String& text, float offValue)
+    {
+        if (text == "off")
             return offValue;
-        const auto value = t.getFloatValue();
-        return t.contains ("k") ? value * 1000.0f : value;
+        const auto value = numberIn (text);
+        return value && text.containsChar ('k') ? *value * 1000.0f : value;
     }
 
-    float parseMs (const String& text)
+    std::optional<float> parseMs (const String& text)
     {
-        const auto t = text.trim().toLowerCase();
-        const auto value = t.retainCharacters ("0123456789.+-").getFloatValue();
-        return (t.endsWith ("s") && ! t.endsWith ("ms")) ? value * 1000.0f : value;
+        const auto value = numberAnywhereIn (text);
+        return value && text.endsWith ("s") && ! text.endsWith ("ms") ? *value * 1000.0f : value;
     }
 
     NormalisableRange<float> frequencyRange (float min, float max, float centre)
@@ -56,20 +80,20 @@ namespace
 
     FloatAttrs percentAttrs()
     {
-        return FloatAttrs().withLabel ("%").withStringFromValueFunction ([] (float v, int)
-        {
-            return String (roundToInt (v)) + " %";
-        });
+        return FloatAttrs().withLabel ("%")
+            .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " %"; });
     }
 
     FloatAttrs msAttrs()
     {
         return FloatAttrs().withLabel ("ms")
-            .withStringFromValueFunction ([] (float v, int) { return formatMs (v); })
-            .withValueFromStringFunction ([] (const String& s) { return parseMs (s); });
+            .withStringFromValueFunction ([] (float v, int) { return formatMs (v); });
     }
 
     String formatMultiplier (float x) { return String (x, 2) + "x"; }
+
+    /** maps::wobbleScale the other way: the multiple shown -> the knob's percent. */
+    float wobbleAtScale (float x) { return x <= 1.0f ? 50.0f * x : 50.0f + 100.0f * (x - 1.0f) / 6.0f; }
 }
 
 juce::String stepId (int index)
@@ -79,9 +103,10 @@ juce::String stepId (int index)
 
 juce::String formatMs (double ms)
 {
-    if (ms < 10.0)
-        return juce::String (ms, 1) + " ms";
-    if (ms < 1000.0)
+    // By the number as printed: 9.96 ms is "10 ms", 999.7 ms "1.00 s".
+    if (const auto tenths = juce::String (ms, 1); tenths.getDoubleValue() < 10.0)
+        return tenths + " ms";
+    if (juce::roundToInt (ms) < 1000)
         return juce::String (juce::roundToInt (ms)) + " ms";
     return juce::String (ms / 1000.0, 2) + " s";
 }
@@ -138,7 +163,7 @@ juce::String characterText (Machine m, bool isParamB, float percent)
 float characterPercentFromText (Machine m, bool isParamB, const juce::String& typed)
 {
     using namespace juce;
-    const auto text = typed.trim();
+    const auto text = plainNumber (typed).trim();
     if (text.isEmpty())
         return -1.0f;
 
@@ -228,163 +253,201 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     auto percent = [&] (const String& id, const String& name, float def)
     {
-        layout.add (std::make_unique<AudioParameterFloat> (
-            pid (id), name, NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, def, percentAttrs()));
+        layout.add (floatParameter (
+            pid (id), name, NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, def, percentAttrs(), numberIn));
     };
 
     // Front panel ------------------------------------------------------------
-    layout.add (std::make_unique<AudioParameterChoice> (
+    layout.add (choiceParameter (
         pid (machine), "Machine", machineNames(), static_cast<int> (Machine::reel)));
-    layout.add (std::make_unique<AudioParameterChoice> (
+    layout.add (choiceParameter (
         pid (mode), "Mode", modeNames(), static_cast<int> (Mode::single)));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
-        pid (time), "Time", logRange (maps::minTimeMs, maps::maxTimeMs), 375.0f, msAttrs()));
-    layout.add (std::make_unique<AudioParameterBool> (pid (sync), "Sync", true));
-    layout.add (std::make_unique<AudioParameterChoice> (pid (note), "Note", noteNames(), notes::index1_8D));
-    layout.add (std::make_unique<AudioParameterBool> (pid (hold), "Hold", false));
+    layout.add (floatParameter (
+        pid (time), "Time", logRange (maps::minTimeMs, maps::maxTimeMs), 375.0f, msAttrs(), parseMs));
+    layout.add (switchParameter (pid (sync), "Sync", true));
+    layout.add (choiceParameter (pid (note), "Note", noteNames(), notes::index1_8D));
+    layout.add (switchParameter (pid (hold), "Hold", false));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
-        pid (feedback), "Feedback", NormalisableRange<float> { 0.0f, 120.0f, 0.01f }, 35.0f, percentAttrs()));
+    layout.add (floatParameter (
+        pid (feedback), "Feedback", NormalisableRange<float> { 0.0f, 120.0f, 0.01f }, 35.0f, percentAttrs(), numberIn));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (drive), "Drive", NormalisableRange<float> { 0.0f, driveMax, 0.01f }, 0.0f,
-        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return String (v, 1); })));
+        FloatAttrs()
+            .withStringFromValueFunction ([] (float v, int) { return String (v, 1); }),
+        numberIn));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (wobble), "Wobble", NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, 50.0f,
-        FloatAttrs().withLabel ("%").withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withLabel ("%")
+            .withStringFromValueFunction ([] (float v, int)
+            {
+                if (v < 0.05f) return String ("Off");
+                if (std::abs (v - 50.0f) < 0.5f) return String ("Nominal");
+                // Off ends at 0.05 %; the next step is 0.06 %.
+                return numberBeside (maps::wobbleScale (v / 100.0f), 2, [] (float x) { return wobbleAtScale (x) < 0.055f; }) + "x";
+            }),
+        [] (const String& s) -> std::optional<float>
         {
-            if (v < 0.05f) return String ("Off");
-            if (std::abs (v - 50.0f) < 0.5f) return String ("Nominal");
-            return String (maps::wobbleScale (v / 100.0f), 2) + "x";
-        })));
+            if (s == "off") return 0.0f;
+            if (s == "nominal") return 50.0f;
+            const auto v = numberIn (s);
+            return v && s.endsWithChar ('x') ? wobbleAtScale (*v) : v;
+        }));
 
     percent (diffuse, "Diffuse", 0.0f);
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (lowCut), "Low Cut", frequencyRange (lowCutOffHz, lowCutMaxHz, 150.0f), lowCutOffHz,
         FloatAttrs().withLabel ("Hz")
-            .withStringFromValueFunction ([] (float v, int) { return isLowCutOff (v) ? String ("Off") : formatHz (v); })
-            .withValueFromStringFunction ([] (const String& s) { return parseHz (s, lowCutOffHz); })));
+            .withStringFromValueFunction ([] (float v, int) { return isLowCutOff (v) ? String ("Off") : formatHz (v, isLowCutOff); }),
+        [] (const String& s) { return parseHz (s, lowCutOffHz); }));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (highCut), "High Cut", frequencyRange (highCutMinHz, highCutOffHz, 5000.0f), highCutOffHz,
         FloatAttrs().withLabel ("Hz")
-            .withStringFromValueFunction ([] (float v, int) { return isHighCutOff (v) ? String ("Off") : formatHz (v); })
-            .withValueFromStringFunction ([] (const String& s) { return parseHz (s, highCutOffHz); })));
+            .withStringFromValueFunction ([] (float v, int) { return isHighCutOff (v) ? String ("Off") : formatHz (v, isHighCutOff); }),
+        [] (const String& s) { return parseHz (s, highCutOffHz); }));
 
     percent (paramA, "Param A", 50.0f);
     percent (paramB, "Param B", 50.0f);
 
-    layout.add (std::make_unique<AudioParameterFloat> (
-        pid (timeRight), "Right Time", logRange (maps::minTimeMs, maps::maxTimeMs), 500.0f, msAttrs()));
-    layout.add (std::make_unique<AudioParameterChoice> (pid (noteRight), "Right Note", noteNames(), notes::index1_4));
+    layout.add (floatParameter (
+        pid (timeRight), "Right Time", logRange (maps::minTimeMs, maps::maxTimeMs), 500.0f, msAttrs(), parseMs));
+    layout.add (choiceParameter (pid (noteRight), "Right Note", noteNames(), notes::index1_4));
 
     percent (width, "Width", 100.0f);
-    layout.add (std::make_unique<AudioParameterInt> (pid (steps), "Steps", 1, maxSteps, 4));
+    layout.add (myzel::plugin::typedParameter<AudioParameterInt> (
+        AudioParameterIntAttributes(),
+        [] (const String& s) -> std::optional<int>
+        {
+            if (const auto v = numberIn (s))
+                return (int) *v;
+            return std::nullopt;
+        },
+        pid (steps), "Steps", 1, maxSteps, 4));
 
     percent (mix, "Mix", 35.0f);
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (output), "Output",
         NormalisableRange<float> { -outputRangeDb, outputRangeDb, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("dB").withStringFromValueFunction ([] (float v, int)
-        {
-            return (v > 0.005f ? "+" : "") + String (v, 1) + " dB";
-        })));
+        FloatAttrs().withLabel ("dB")
+            .withStringFromValueFunction ([] (float v, int) { return formatDb (v); }),
+        numberIn));
 
-    layout.add (std::make_unique<AudioParameterBool> (pid (duck), "Duck", false));
-    layout.add (std::make_unique<AudioParameterBool> (pid (wetOnly), "Wet Only", false));
-    layout.add (std::make_unique<AudioParameterBool> (pid (bypass), "Bypass", false));
+    layout.add (switchParameter (pid (duck), "Duck", false));
+    layout.add (switchParameter (pid (wetOnly), "Wet Only", false));
+    layout.add (switchParameter (pid (bypass), "Bypass", false));
 
     // Advanced deck ----------------------------------------------------------
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (groove), "Groove", NormalisableRange<float> { 50.0f, 75.0f, 0.01f }, 50.0f,
-        FloatAttrs().withLabel ("%").withStringFromValueFunction ([] (float v, int)
-        {
-            return v < 50.05f ? String ("Straight") : String (roundToInt (v)) + " %";
-        })));
+        FloatAttrs().withLabel ("%")
+            .withStringFromValueFunction ([] (float v, int)
+            {
+                const auto isStraight = [] (float x) { return x < 50.05f; };
+                return isStraight (v) ? String ("Straight") : numberBeside (v, 0, isStraight) + " %";
+            }),
+        [] (const String& s) { return s == "straight" ? 50.0f : numberIn (s); }));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (feel), "Feel", NormalisableRange<float> { -feelMaxMs, feelMaxMs, 0.01f }, 0.0f,
         FloatAttrs().withLabel ("ms").withStringFromValueFunction ([] (float v, int)
         {
             if (std::abs (v) < 0.05f) return String ("On the beat");
             return (v > 0.0f ? "Drag +" : "Push ") + String (v, 1) + " ms";
-        })
-        .withValueFromStringFunction ([] (const String& s)
-        {
-            const auto t = s.trim().toLowerCase();
-            if (t.startsWith ("on"))
-                return 0.0f;
-            const auto magnitude = std::abs (t.retainCharacters ("0123456789.").getFloatValue());
-            return (t.startsWith ("push") || t.startsWith ("-")) ? -magnitude : magnitude;
-        })));
+        }),
+        [] (const String& s) { return s.startsWith ("on") ? 0.0f : myzel::plugin::sidedNumberIn (s, "push"); }));
 
     percent (crossFeed, "Cross-feed", 0.0f);
-    layout.add (std::make_unique<AudioParameterChoice> (
+    layout.add (choiceParameter (
         pid (panRule), "Step Pan", panRuleNames(), static_cast<int> (PanRule::alternate)));
 
     {
         NormalisableRange<float> range { wobbleRateMin, wobbleRateMax };
         range.setSkewForCentre (1.0f);
-        layout.add (std::make_unique<AudioParameterFloat> (
+        layout.add (floatParameter (
             pid (wobbleRate), "Wobble Rate", range, 1.0f,
-            FloatAttrs().withStringFromValueFunction ([] (float v, int) { return formatMultiplier (v); })));
+            FloatAttrs()
+                .withStringFromValueFunction ([] (float v, int) { return formatMultiplier (v); }),
+            numberIn));
     }
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (wobbleShape), "Wobble Shape", NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, 50.0f,
-        FloatAttrs().withLabel ("%").withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withLabel ("%")
+            .withStringFromValueFunction ([] (float v, int)
+            {
+                const auto word = [] (float x) -> const char*
+                {
+                    if (std::abs (x - 50.0f) < 0.5f) return "Nominal";
+                    if (x < 0.5f) return "Periodic";
+                    return x > 99.5f ? "Random" : nullptr;
+                };
+                if (const auto* w = word (v)) return String (w);
+                return numberBeside (v, 0, [word] (float x) { return word (x) != nullptr; }) + " %";
+            }),
+        [] (const String& s) -> std::optional<float>
         {
-            if (std::abs (v - 50.0f) < 0.5f) return String ("Nominal");
-            if (v < 0.5f) return String ("Periodic");
-            if (v > 99.5f) return String ("Random");
-            return String (roundToInt (v)) + " %";
-        })));
+            if (s == "periodic") return 0.0f;
+            if (s == "nominal") return 50.0f;
+            return s == "random" ? 100.0f : numberIn (s);
+        }));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (noise), "Noise", NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("%").withStringFromValueFunction ([] (float v, int)
-        {
-            return v < 0.05f ? String ("Off") : String (roundToInt (v)) + " %";
-        })));
+        FloatAttrs().withLabel ("%")
+            .withStringFromValueFunction ([] (float v, int)
+            {
+                const auto isOff = [] (float x) { return x < 0.05f; };
+                return isOff (v) ? String ("Off") : numberBeside (v, 0, isOff) + " %";
+            }),
+        [] (const String& s) { return s == "off" ? 0.0f : numberIn (s); }));
 
-    layout.add (std::make_unique<AudioParameterChoice> (pid (driveCircuit), "Circuit", driveCircuitNames(), 0));
+    layout.add (choiceParameter (pid (driveCircuit), "Circuit", driveCircuitNames(), 0));
 
-    layout.add (std::make_unique<AudioParameterBool> (pid (trails), "Trails", true));
+    layout.add (switchParameter (pid (trails), "Trails", true));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (duckAmount), "Duck Amount", NormalisableRange<float> { 0.0f, duckAmountMaxDb, 0.01f }, 3.0f,
-        FloatAttrs().withLabel ("dB").withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withLabel ("dB")
+            .withStringFromValueFunction ([] (float v, int) { return v < 0.05f ? String ("0 dB") : formatDb (-v); }),
+        [] (const String& s) -> std::optional<float>
         {
-            return v < 0.05f ? String ("0 dB") : "-" + String (v, 1) + " dB";
-        })));
+            if (const auto v = numberIn (s))
+                return std::abs (*v);
+            return std::nullopt;
+        }));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (duckThreshold), "Duck Threshold", NormalisableRange<float> { duckThresholdMin, 0.0f, 0.01f }, -40.0f,
-        FloatAttrs().withLabel ("dB").withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " dB"; })));
+        FloatAttrs().withLabel ("dB")
+            .withStringFromValueFunction ([] (float v, int) { return formatDb (v); }),
+        numberIn));
 
     {
         NormalisableRange<float> range { duckReleaseMinMs, duckReleaseMaxMs };
         range.setSkewForCentre (300.0f);
-        layout.add (std::make_unique<AudioParameterFloat> (
-            pid (duckRelease), "Duck Release", range, 300.0f, msAttrs()));
+        layout.add (floatParameter (
+            pid (duckRelease), "Duck Release", range, 300.0f, msAttrs(), parseMs));
     }
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (bpm), "BPM", NormalisableRange<float> { bpmMin, bpmMax, 0.01f }, 120.0f,
-        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " BPM"; })));
+        FloatAttrs()
+            .withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " BPM"; }),
+        numberIn));
 
-    layout.add (std::make_unique<AudioParameterChoice> (
+    layout.add (choiceParameter (
         pid (holdMode), "Hold Mode", StringArray { "Latch", "Momentary" }, static_cast<int> (HoldMode::latch)));
 
     for (int i = 0; i < maxSteps; ++i)
         percent (stepId (i), "Step " + String (i + 1), 100.0f);
 
     // Added after the steps (issue #32), so no parameter moves.
-    layout.add (std::make_unique<AudioParameterBool> (pid (clear), "Clear", false));
+    layout.add (switchParameter (pid (clear), "Clear", false));
 
     return layout;
 }

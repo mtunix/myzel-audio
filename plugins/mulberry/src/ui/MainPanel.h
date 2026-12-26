@@ -35,6 +35,7 @@ class MainPanel final : public EditorView
 {
 public:
     explicit MainPanel (PanelController& controller);
+    ~MainPanel() override;
 
     ViewMode getMode() const noexcept override { return ViewMode::panel; }
     void animateFrame (float dt) override;

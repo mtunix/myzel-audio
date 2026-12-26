@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/EditorView.h"
+#include "common/ui/PressOwner.h"
 #include "common/ui/StudioControls.h"
 #include "common/ui/StudioMeters.h"
 #include "ui/PanelController.h"
@@ -31,6 +32,12 @@ public:
     std::function<void (int step, float level)> onStepLevel;
     std::function<void (int step)> onStepGestureStart, onStepGestureEnd;
 
+    /** Ends a step's drag. The owner calls it before it goes: the gesture is on its parameters. */
+    void endDrag();
+
+    /** Where step k's bar is (local), for tests. */
+    juce::Rectangle<float> stepArea (int k) const;
+
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -39,13 +46,13 @@ public:
 private:
     juce::Rectangle<float> lane (int index) const;
     float xFor (float ms) const;
-    juce::Rectangle<float> stepArea (int k) const;
 
     juce::SharedResourcePointer<Fonts> fonts;
     EchoShape shape;
     std::vector<EchoEvent> events;
     float span = 1000.0f;
     int dragging = -1;
+    myzel::ui::PressOwner press;
     bool hasShape = false;
 };
 

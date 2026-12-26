@@ -125,7 +125,10 @@ public:
     juce::UndoManager& getUndoManager() noexcept override { return undoManager; }
 
     /** Non-parameter UI state (e.g. editor scale) persisted with the session. */
-    juce::ValueTree getUiState() override { return apvts.state.getOrCreateChildWithName ("UI", nullptr); }
+    juce::ValueTree getUiState() override { return snapshot.tree().getOrCreateChildWithName ("UI", nullptr); }
+
+    /** What saves and restores the session on any thread. */
+    myzel::plugin::SessionSnapshot* getSession() noexcept override { return &snapshot; }
 
     /**
         Call after a preset (or A/B slot) has been applied: the audio thread then moves the input
@@ -194,7 +197,7 @@ private:
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::bypass, params::hold, params::bpm, params::holdMode, params::clear } };
-    myzel::plugin::SessionSnapshot snapshot { apvts };      // what getStateInformation reads
+    myzel::plugin::SessionSnapshot snapshot { apvts, &undoManager };      // what getStateInformation reads
     dsp::EchoChain chain;
     std::vector<float> monoScratch;     // the second chain channel for a mono output
     MeterValues meters;

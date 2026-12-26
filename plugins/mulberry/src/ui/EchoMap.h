@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/Drawing.h"
+#include "common/ui/PressOwner.h"
 #include "ui/EchoModel.h"
 #include "ui/Theme.h"
 
@@ -46,6 +47,9 @@ public:
     std::function<void (int step, float level)> onStepLevel;
     std::function<void (int step)> onStepGestureStart, onStepGestureEnd, onStepReset;
 
+    /** Ends a step's drag. The owner calls it before it goes: the gesture is on its parameters. */
+    void endDrag();
+
     /** Where step k's bar is (local), for tests. */
     juce::Rectangle<float> stepArea (int step) const;
 
@@ -87,6 +91,7 @@ private:
     int shownLevelPixels = -1;
 
     int draggingStep = -1;
+    myzel::ui::PressOwner press;
 
     drawing::CachedLayer bezelLayer, screenLayer, echoLayer, glassLayer;
 

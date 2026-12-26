@@ -1,6 +1,5 @@
 #include "ui/Parts.h"
 
-#include "dsp/learn/Status.h"
 #include "plugin/Parameters.h"
 
 namespace spinel::ui
@@ -9,17 +8,17 @@ namespace spinel::ui
 namespace
 {
     constexpr int buttonHeight = 24;
+}
 
-    void drawLamp (juce::Graphics& g, juce::Point<float> centre, const StatusText& status)
-    {
-        const auto& t = wb::theme::current();
-        const auto lamp = juce::Rectangle<float> (7.0f, 7.0f).withCentre (centre);
-        g.setColour (status.lit ? t.accentText : status.warning ? t.text : t.secondary);
-        if (status.lit)
-            g.fillEllipse (lamp);
-        else
-            g.drawEllipse (lamp.reduced (0.75f), 1.5f);
-    }
+void drawLamp (juce::Graphics& g, juce::Point<float> centre, const StatusText& status)
+{
+    const auto& t = wb::theme::current();
+    const auto lamp = juce::Rectangle<float> (7.0f, 7.0f).withCentre (centre);
+    g.setColour (status.lit ? t.accentText : status.warning ? t.text : t.secondary);
+    if (status.lit)
+        g.fillEllipse (lamp);
+    else
+        g.drawEllipse (lamp.reduced (0.75f), 1.5f);
 }
 
 Header::Header (SpinelController& c)
@@ -134,61 +133,6 @@ void StatusLabel::paint (juce::Graphics& g)
     g.setFont (detailFont);
     g.setColour (t.secondary);
     g.drawText (wb::fitted (status.detail, detailFont, area.getWidth()), area, juce::Justification::centredLeft, false);
-}
-
-DoublesList::DoublesList (SpinelController& controller)
-{
-    setTitle ("Doubles");
-    setHelp (controller.help ("doubles"));
-}
-
-void DoublesList::show (std::vector<Row> rows)
-{
-    if (rows == shown)
-        return;
-    shown = std::move (rows);
-    juce::StringArray words;
-    for (const auto& r : shown)
-        words.add (r.name + ": " + describe (r.status).title);
-    setDescription (words.isEmpty() ? juce::String ("No doubles follow this lead") : words.joinIntoString (", "));
-    repaint();
-}
-
-void DoublesList::paint (juce::Graphics& g)
-{
-    const auto& t = wb::theme::current();
-    g.fillAll (t.canvas);
-    auto area = getLocalBounds().toFloat();
-    if (shown.empty())
-    {
-        g.setFont (fonts->sans (wb::type::preset));
-        g.setColour (t.text);
-        g.drawFittedText ("Put Spinel on each double: it follows this lead and appears here", getLocalBounds().reduced (24), juce::Justification::centred, 2);
-        return;
-    }
-
-    const auto nameFont = fonts->sansMedium (wb::type::preset), wordFont = fonts->sansSemiBold (wb::type::button), detailFont = fonts->sans (wb::type::button);
-    const auto nameWidth = std::min (240.0f, area.getWidth() * 0.34f);
-    for (const auto& row : shown)
-    {
-        auto line = area.removeFromTop (static_cast<float> (rowHeight));
-        g.setColour (t.lineSoft);
-        g.fillRect (line.withTop (line.getBottom() - 1.0f));
-        line = line.reduced (14.0f, 0.0f);
-        const auto status = describe (row.status);
-        g.setFont (nameFont);
-        g.setColour (t.text);
-        g.drawText (wb::fitted (row.name, nameFont, nameWidth - 12.0f), line.removeFromLeft (nameWidth), juce::Justification::centredLeft, false);
-        drawLamp (g, { line.getX() + 3.5f, line.getCentreY() }, status);
-        line.removeFromLeft (14.0f);
-        g.setFont (wordFont);
-        g.setColour (t.text);
-        g.drawText (status.title, line.removeFromLeft (wb::textWidth (wordFont, status.title) + 1.0f), juce::Justification::centredLeft, false);
-        line.removeFromLeft (7.0f);
-        g.setFont (detailFont);
-        g.setColour (t.secondary);
-        g.drawText (wb::fitted (status.detail, detailFont, line.getWidth()), line, juce::Justification::centredLeft, false);
-    }
 }
 
 } // namespace spinel::ui

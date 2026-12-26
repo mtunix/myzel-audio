@@ -4,6 +4,7 @@
 #include "plugin/Parameters.h"
 
 #include <cmath>
+#include <utility>
 
 namespace spinel
 {
@@ -19,6 +20,8 @@ namespace
     {
         return set == juce::AudioChannelSet::mono() || set == juce::AudioChannelSet::stereo();
     }
+
+    constexpr int leadGoneMs = 2000;    // a lead that has not let go for this long, without moving, may be gone
 
     constexpr double latestSecond = 1.0e7;
     bool isTime (double t) { return t >= 0.0 && t < latestSecond; }
@@ -92,6 +95,11 @@ SpinelProcessor::SpinelProcessor()
         learnedChanged.store (true);
         triggerAsyncUpdate();
     };
+    engine.onTightnessAsked = [this] (std::uint64_t request)
+    {
+        tightnessAsked.store (request);
+        triggerAsyncUpdate();
+    };
 
     // The first Spinel in the session leads, the next ones follow it (DECISIONS.md, 18).
     role.store (link::listLeads().empty() ? Role::lead : Role::dbl);
@@ -104,6 +112,7 @@ SpinelProcessor::~SpinelProcessor()
 {
     engine.setActive (false);
     cancelPendingUpdate();
+    endLeadsGesture();
     apvts.removeParameterListener (params::tightness, this);
     apvts.removeParameterListener (params::range, this);
 }
@@ -121,7 +130,10 @@ void SpinelProcessor::applyRole()
     }
     engine.setActive (! leads);
     if (leads)
+    {
+        tightnessAsked.store (0);       // it was for the double this no longer is
         publishLinkId();
+    }
     else
         engine.setFollowed (getChosenLead());
     publishName();
@@ -193,6 +205,44 @@ void SpinelProcessor::learnAll (bool start)
         leadEndpoint->askToLearn (start);
 }
 
+void SpinelProcessor::askTightness (std::uint64_t doubleId, float percent, bool held)
+{
+    if (leadEndpoint != nullptr)
+        leadEndpoint->askTightness (doubleId, percent, held);
+}
+
+void SpinelProcessor::obeyLead()
+{
+    const auto word = tightnessAsked.exchange (0);
+    if (word == 0)
+        return;
+    const auto request = link::TightnessRequest::unpack (word);
+    auto& parameter = *apvts.getParameter (params::tightness);
+    if (role.load() == Role::dbl)
+    {
+        // The lead's gesture is one here too: one step in this double's history, one pass of a host's touch automation.
+        if (! leadsGesture)
+        {
+            undo.beginNewTransaction ("Tightness");
+            parameter.beginChangeGesture();
+            leadsGesture = true;
+        }
+        parameter.setValueNotifyingHost (parameter.convertTo0to1 (request.percent));
+        if (request.held)
+            startTimer (leadGoneMs);
+        else
+            endLeadsGesture();
+    }
+    engine.answerTightness (word);
+}
+
+void SpinelProcessor::endLeadsGesture()
+{
+    stopTimer();
+    if (std::exchange (leadsGesture, false))
+        apvts.getParameter (params::tightness)->endChangeGesture();
+}
+
 bool SpinelProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     return layouts.inputBuses.size() == 1 && layouts.outputBuses.size() == 1
@@ -234,7 +284,11 @@ void SpinelProcessor::handleAsyncUpdate()
 {
     updateLatency();
     if (forgetUndo.exchange (false))
+    {
+        endLeadsGesture();
         undo.clearUndoHistory();
+    }
+    obeyLead();
     if (learnedChanged.exchange (false))
         updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
 }
@@ -306,6 +360,10 @@ void SpinelProcessor::setStateInformation (const void* data, int size)
         state.setProperty (stateTags::linkId, juce::String (link::formatLinkId (link::makeLinkId())), nullptr);
     state.setProperty (stateTags::name, cleanName (state[stateTags::name].toString()), nullptr);
     myzel::plugin::sessionState::restore (apvts, state);
+
+    // The session's Tightness stands, whatever the lead asked for just before.
+    if (const auto dropped = tightnessAsked.exchange (0); dropped != 0)
+        engine.answerTightness (dropped);
 
     role.store (state[stateTags::role].toString() == "lead" ? Role::lead : Role::dbl);
     applyRole();

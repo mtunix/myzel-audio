@@ -12,8 +12,9 @@ and `layoutVersion`: any change to the layout takes a new version, so two builds
 
 - **16 lead slots**: identity, name, sample rate, a Learn-all counter, and a ring of 2^18 mono frames
   (5.5 s at 48 kHz) addressed by song position.
-- **64 double slots**: name, the lead followed, and the status shown in the lead's list. No audio: a
-  double's own audio never leaves its process.
+- **64 double slots**: an identity (random, a new one with each claim), name, the lead followed, and what the lead's list shows: status,
+  Tightness, matches to check. Beside them the lead's request and the double's answer. No audio: a double's own audio never leaves its
+  process.
 
 A full segment, or one the system refuses, leaves an instance on its own: a lead still passes its audio, a double
 says "No lead".
@@ -33,6 +34,24 @@ leads and no choice it follows none and says so.
 
 A duplicated track carries its original's link ID: the second live lead with an ID is refused it and
 draws a new one (`setLinkId`).
+
+## Asking for a Tightness
+
+The value is the double's parameter; a lead only asks (Settled 30). `DoubleSlot::asked` holds the newest request in **one 64-bit word**:
+the value in tenths of a percent, whether the lead's gesture goes on (`held`), a count, and a 32-bit address mixed from the double's
+identity and the lead's.
+
+- **One word**, so no reader sees half a request and no order of writes matters. The newest wins; a double that polls every 60 ms needs
+  no other. The count tells a request from the same value asked before.
+- **The address** covers the races. The lead looks up the slot and then writes; between the two the slot may pass to another double, or the
+  double to another lead. The address then fits neither, and the request is dropped. So is one left in the slot by a crash. Two leads
+  can write one slot only in that moment; the later word stands, and the earlier lead's list goes back to the double's value.
+- **The answer**: the double puts every request it has dealt with, obeyed or not, into `answered`, after its Tightness. Until then
+  `listDoubles` gives the lead what it asked for, so its list does not jump back while the double catches up (60 ms, or the few seconds
+  matching takes).
+- **Only once**: a double obeys a request it has not seen. Sessions, roles and leads that come and go write none.
+
+`src/plugin/NOTES.md`, *A lead's request*, has the double's side.
 
 ## Order on the audio thread
 

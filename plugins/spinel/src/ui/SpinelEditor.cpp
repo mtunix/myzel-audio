@@ -24,6 +24,7 @@ SpinelEditor::SpinelEditor (SpinelProcessor& p)
       header (controller),
       timing (controller),
       doubles (controller),
+      allTightness (doubles.everyTightness(), "Tightness"),
       tightnessBinding (controller, params::tightness),
       tightness (tightnessBinding, "Tightness"),
       statusLine (controller),
@@ -38,10 +39,12 @@ SpinelEditor::SpinelEditor (SpinelProcessor& p)
     doublesPort.setScrollBarsShown (true, false);
     for (auto* c : std::initializer_list<juce::Component*> { &header, &role, &nameField, &follow, &status, &timing, &doublesPort, &tightness, &range, &clearEdits, &learn, &statusLine })
         addAndMakeVisible (c);
+    addAndMakeVisible (allTightness);
     addChildComponent (dialog);
     auto order = 1;
     for (auto* c : std::initializer_list<juce::Component*> { &header, &role, &nameField, &follow, &timing, &doublesPort, &tightness, &range, &clearEdits, &learn })
         c->setExplicitFocusOrder (order++);
+    allTightness.setExplicitFocusOrder (doublesPort.getExplicitFocusOrder());
 
     header.getSettings().onClick = [this] { showMenu (header.getSettings(), settingsMenu(), [this] (int r) { performSettingsItem (r); }); };
 
@@ -74,6 +77,8 @@ SpinelEditor::SpinelEditor (SpinelProcessor& p)
 
     tightness.setHelp (controller.help (params::tightness));
     tightness.setDiameter (50.0f, false);
+    allTightness.setTitle ("Tightness for all doubles");
+    allTightness.setDiameter (50.0f, false);
     range.setHelp (controller.help (params::range));
     range.setLabel ("Range", 0.0f, true);
     range.getIndex = [this] { return controller.choice (params::range); };
@@ -83,6 +88,7 @@ SpinelEditor::SpinelEditor (SpinelProcessor& p)
     learn.onClick = [this] { pressLearn(); };
 
     restoreWindowSize();
+    themeApplied();     // the shell applied it before there was anything here to colour
     animateFrame (0.0);
 }
 
@@ -103,7 +109,7 @@ void SpinelEditor::resized()
     header.setBounds (area.removeFromTop (headerHeight));
     statusLine.setBounds (area.removeFromBottom (statusHeight));
     trackRow = area.removeFromTop (trackRowHeight);
-    controlBar = area.removeFromBottom (isLead() ? 56 : controlBarHeight);
+    controlBar = area.removeFromBottom (controlBarHeight);
 
     auto row = trackRow.reduced (pad, 0).withSizeKeepingCentre (trackRow.getWidth() - 2 * pad, 26);
     const auto roleWidth = static_cast<int> (std::ceil (role.idealWidth()));
@@ -128,11 +134,16 @@ void SpinelEditor::resized()
     const auto centred = [&bar] (int width, int height) { return bar.removeFromRight (width).withSizeKeepingCentre (width, height); };
     learn.setBounds (centred (112, 32));
     bar.removeFromRight (10);
-    if (! isLead())
+    const auto knob = wb::RingKnob::heightFor (tightness.getDiameter(), false);
+    if (isLead())
+    {
+        allTightness.setBounds (centred (78, knob));
+        bar.removeFromRight (16);
+    }
+    else
     {
         clearEdits.setBounds (centred (static_cast<int> (std::ceil (clearEdits.idealWidth())), 26));
         bar.removeFromRight (16);
-        const auto knob = wb::RingKnob::heightFor (tightness.getDiameter(), false);
         tightness.setBounds (bar.removeFromLeft (78).withSizeKeepingCentre (78, knob));
         bar.removeFromLeft (14);
         const auto width = static_cast<int> (std::ceil (range.idealWidth())), height = static_cast<int> (std::ceil (range.idealHeight()));
@@ -165,6 +176,7 @@ void SpinelEditor::animateFrame (double timeSeconds)
         shownRole = now;
         const auto lead = isLead();
         doublesPort.setVisible (lead);
+        allTightness.setVisible (lead);
         for (auto* c : std::initializer_list<juce::Component*> { &follow, &timing, &tightness, &range, &clearEdits })
             c->setVisible (! lead);
         learn.setHelp (controller.help (lead ? "learnAll" : "learn"));
@@ -194,6 +206,8 @@ void SpinelEditor::enableLearn (bool enabled)
 
 void SpinelEditor::updateLead()
 {
+    doubles.update();
+    allTightness.update();
     if (sinceList < listSeconds)
         return;
     sinceList = 0.0;
@@ -206,10 +220,12 @@ void SpinelEditor::updateLead()
         const auto state = static_cast<learn::Status> (d.status);
         anyLearning = anyLearning || learn::isLearning (state);
         learned += state == learn::Status::learned ? 1 : 0;
-        rows.push_back ({ juce::String::fromUTF8 (d.name.c_str()), d.status });
+        rows.push_back ({ d.id, juce::String::fromUTF8 (d.name.c_str()), d.status, d.toCheck, d.tightness });
     }
     const auto count = static_cast<int> (rows.size());
-    doubles.show (std::move (rows));
+    doubles.show (rows);
+    allTightness.setEnabled (count > 0);
+    allTightness.setDimmed (count == 0);
     doubles.setSize (doublesPort.getMaximumVisibleWidth(), std::max (doublesPort.getHeight(), doubles.preferredHeight()));
 
     learn.setText (anyLearning ? "Stop" : "Learn all");
@@ -298,6 +314,9 @@ void SpinelEditor::themeApplied()
 {
     nameField.applyColourToAllText (wb::theme::current().text);
     nameField.applyFontToAllText (fonts->sans (wb::type::control));
+    auto& bar = doublesPort.getVerticalScrollBar();
+    bar.setColour (juce::ScrollBar::thumbColourId, wb::theme::current().line);
+    bar.setColour (juce::ScrollBar::trackColourId, juce::Colours::transparentBlack);
 }
 
 void SpinelEditor::helpShown (const juce::Component* source, const wb::HelpText& help, bool fromFocus)

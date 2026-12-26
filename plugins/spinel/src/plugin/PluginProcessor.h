@@ -20,7 +20,8 @@ enum class Role { lead, dbl };
 */
 class SpinelProcessor final : public juce::AudioProcessor,
                               private juce::AudioProcessorValueTreeState::Listener,
-                              private juce::AsyncUpdater
+                              private juce::AsyncUpdater,
+                              private juce::Timer
 {
 public:
     SpinelProcessor();
@@ -73,6 +74,8 @@ public:
 
     /** A lead asks every double that follows it. */
     void learnAll (bool start);
+    /** A lead asks one double, by its identity (link::DoubleInfo), for a Tightness; `held` while a gesture goes on. */
+    void askTightness (std::uint64_t doubleId, float percent, bool held);
     /** False if the segment is full or refused: this lead is on its own. */
     bool isLinked() const noexcept { return leadEndpoint != nullptr && leadEndpoint->isLinked(); }
 
@@ -89,6 +92,9 @@ public:
 private:
     void parameterChanged (const juce::String&, float) override;
     void handleAsyncUpdate() override;
+    void timerCallback() override { endLeadsGesture(); }
+    void obeyLead();
+    void endLeadsGesture();
     void process (juce::AudioBuffer<float>&, bool bypassed);
     void applyRole();
     void publishLinkId();
@@ -110,6 +116,8 @@ private:
     std::atomic<double> songSeconds { -1.0 };
     std::atomic<float> peak { 0.0f };
     std::atomic<bool> learnedChanged { false }, forgetUndo { false };
+    std::atomic<std::uint64_t> tightnessAsked { 0 };    // a double's: the lead's link::TightnessRequest still to be obeyed
+    bool leadsGesture = false;                          // the lead's gesture on the Tightness parameter is open here
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SpinelProcessor)
 };

@@ -9,7 +9,9 @@ learn	learn		what-the-status-says when-a-double-changes
 learnAll	learn		what-the-status-says
 clearEdits	controls	Clear edits	the-timing-display
 timing	the-timing-display		learn how-close-is-close-enough
-doubles	what-the-status-says		learn
+doubles	the-leads-window		what-the-status-says learn
+doubleTightness	the-leads-window		how-close-is-close-enough
+allTightness	the-leads-window		how-close-is-close-enough
 undo	controls	Undo, Redo
 redo	controls	Undo, Redo
 settings	window-and-theme

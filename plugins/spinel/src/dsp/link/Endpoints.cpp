@@ -161,8 +161,21 @@ std::vector<DoubleInfo> listDoubles (std::uint64_t leadId)
     std::vector<DoubleInfo> doubles;
     if (const auto* seg = segment(); seg != nullptr && leadId != 0)
         for (const auto& s : seg->doubles)
-            if (s.leadId.load (std::memory_order_acquire) == leadId && isLive (s.owner))
-                doubles.push_back ({ loadName (s.name), s.status.load (std::memory_order_relaxed) });
+        {
+            const auto id = s.id.load (std::memory_order_acquire);
+            if (id == 0 || s.leadId.load (std::memory_order_acquire) != leadId || ! isLive (s.owner))
+                continue;
+            DoubleInfo d { id, loadName (s.name), s.status.load (std::memory_order_relaxed), 0.0f, static_cast<int> (s.toCheck.load (std::memory_order_relaxed)) };
+            const auto answered = s.answered.load (std::memory_order_acquire);
+            d.tightness = s.tightness.load (std::memory_order_relaxed);
+            if (const auto asked = s.asked.load (std::memory_order_relaxed); asked != 0 && asked != answered)
+                if (const auto r = TightnessRequest::unpack (asked); r.address == TightnessRequest::addressFor (id, leadId))
+                    d.tightness = r.percent;
+            // The slot may have changed hands meanwhile.
+            std::atomic_thread_fence (std::memory_order_acquire);
+            if (s.id.load (std::memory_order_relaxed) == id)
+                doubles.push_back (std::move (d));
+        }
     return doubles;
 }
 
@@ -250,15 +263,39 @@ void LeadEndpoint::askToLearn (bool start) noexcept
     slot->learnCount.fetch_add (1, std::memory_order_release);
 }
 
+bool LeadEndpoint::askTightness (std::uint64_t doubleId, float percent, bool held) noexcept
+{
+    if (slot == nullptr || doubleId == 0)
+        return false;
+    const auto leadId = slot->linkId.load (std::memory_order_relaxed);
+    for (auto& s : segment()->doubles)
+        if (s.id.load (std::memory_order_acquire) == doubleId && s.leadId.load (std::memory_order_acquire) == leadId && isLive (s.owner))
+        {
+            // Should the slot change hands or the double its lead just now, the address keeps the request from being obeyed.
+            const auto last = TightnessRequest::unpack (s.asked.load (std::memory_order_relaxed));
+            s.asked.store (TightnessRequest { TightnessRequest::addressFor (doubleId, leadId), static_cast<std::uint16_t> (last.count + 1), held, percent }.pack(),
+                           std::memory_order_release);
+            return true;
+        }
+    return false;
+}
+
 DoubleEndpoint::DoubleEndpoint()
 {
     if (auto* seg = segment())
         for (auto& s : seg->doubles)
             if (claim (s.owner))
             {
+                s.id.store (0, std::memory_order_relaxed);
+                std::atomic_thread_fence (std::memory_order_release);
                 s.leadId.store (0, std::memory_order_relaxed);
                 s.status.store (0, std::memory_order_relaxed);
+                s.toCheck.store (0, std::memory_order_relaxed);
+                s.tightness.store (0.0f, std::memory_order_relaxed);
+                s.asked.store (0, std::memory_order_relaxed);
+                s.answered.store (0, std::memory_order_relaxed);
                 storeName (s.name, {});
+                s.id.store (id, std::memory_order_release);
                 activate (s.owner);
                 slot = &s;
                 return;
@@ -269,6 +306,7 @@ DoubleEndpoint::~DoubleEndpoint()
 {
     if (slot == nullptr)
         return;
+    slot->id.store (0, std::memory_order_relaxed);
     slot->leadId.store (0, std::memory_order_relaxed);
     release (slot->owner);
 }
@@ -279,12 +317,26 @@ void DoubleEndpoint::setName (const std::string& utf8)
         storeName (slot->name, utf8);
 }
 
-void DoubleEndpoint::publish (std::uint64_t leadId, std::uint32_t status) noexcept
+void DoubleEndpoint::publish (const DoubleState& state) noexcept
 {
     if (slot == nullptr)
         return;
-    slot->status.store (status, std::memory_order_relaxed);
-    slot->leadId.store (leadId, std::memory_order_release);
+    slot->status.store (state.status, std::memory_order_relaxed);
+    slot->toCheck.store (static_cast<std::uint32_t> (state.toCheck), std::memory_order_relaxed);
+    slot->tightness.store (state.tightness, std::memory_order_relaxed);
+    slot->answered.store (state.answered, std::memory_order_release);
+    slot->leadId.store (state.leadId, std::memory_order_release);
+}
+
+std::uint64_t DoubleEndpoint::takeRequest() noexcept
+{
+    const auto asked = slot == nullptr ? 0 : slot->asked.load (std::memory_order_acquire);
+    return asked == seen ? 0 : (seen = asked);
+}
+
+bool DoubleEndpoint::isAddressed (std::uint64_t request, std::uint64_t leadId) const noexcept
+{
+    return leadId != 0 && TightnessRequest::unpack (request).address == TightnessRequest::addressFor (id, leadId);
 }
 
 LeadView::LeadView (std::uint64_t linkId)

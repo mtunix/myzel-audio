@@ -287,6 +287,158 @@ void checkPlaying (Bench& bench)
     bench.stop();
 }
 
+bool near (float a, float b) { return std::abs (a - b) < 0.06f; }
+
+float tightnessOf (SpinelProcessor& p) { return p.getState().getRawParameterValue (params::tightness)->load(); }
+
+void checkLeadsTightness (Bench& bench)
+{
+    std::printf ("Tightness from the lead\n");
+    const auto count = static_cast<int> (bench.doubles.size());
+    for (int i = 0; i < count; ++i)
+        bench.dbl (i).getState().getParameter (params::tightness)->setValueNotifyingHost (0.8f);
+    Window w (*bench.lead, SpinelEditor::minWidth, SpinelEditor::minHeight);
+    auto& list = w->getDoubles();
+    auto& all = w->getAllTightness();
+    auto& undo = bench.lead->getUndoManager();
+    undo.clearUndoHistory();
+
+    // The doubles answer on the message thread, their windows closed.
+    const auto reach = [&] (const std::function<bool()>& done)
+    {
+        for (int i = 0; i < 500 && ! done(); ++i)
+        {
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+            w.frames (2);
+        }
+        return done();
+    };
+    const auto doublesAre = [&] (std::vector<float> want)
+    {
+        return reach ([&]
+        {
+            for (int i = 0; i < count; ++i)
+                if (! near (tightnessOf (bench.dbl (i)), want[static_cast<std::size_t> (i)]) || ! near (list.rows()[static_cast<std::size_t> (i)].tightness, want[static_cast<std::size_t> (i)]))
+                    return false;
+            return true;
+        });
+    };
+    const auto value = [&] (int row) { return list.tightnessOf (row).getBinding().text(); };
+    check (doublesAre ({ 80, 80, 80 }) && value (1) == "80 %" && all.getBinding().text() == "80 %", "every row and the knob show the doubles' value");
+
+    auto& second = list.tightnessOf (1);
+    second.openTextEntry();
+    second.commitEntryForTest ("62.5");
+    check (value (1) == "62.5 %" && doublesAre ({ 80, 62.5f, 80 }), "a value typed in a row reaches that double and no other");
+    check (all.getBinding().text() == "mixed" && near (all.getBinding().position() * 100.0f, 74.2f), "the knob says mixed and stands at the mean");
+    all.openTextEntry();
+    all.commitEntryForTest ("mixed");
+    check (doublesAre ({ 80, 62.5f, 80 }), "Return on the word mixed changes nothing");
+
+    second.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
+    second.keyPressed (juce::KeyPress (juce::KeyPress::upKey, juce::ModifierKeys::shiftModifier, 0));
+    second.endBurst();
+    check (doublesAre ({ 80, 63.7f, 80 }), "Up steps it by 1, with Shift by 0.2");
+    juce::MouseWheelDetails wheel {};
+    wheel.deltaY = -0.3f;
+    second.mouseWheelMove (makeEvent (second, second.getLocalBounds().getCentre().toFloat(), {}), wheel);
+    second.endBurst();
+    check (doublesAre ({ 80, 62.7f, 80 }), "the wheel by 1");
+    second.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
+    check (doublesAre ({ 80, 80, 80 }), "Delete resets it");
+    for (int i = 0; i < 4; ++i)
+        w->getController().undo();
+    check (! undo.canUndo() && doublesAre ({ 80, 80, 80 }), "each was one step in the lead's history");
+    w->getController().redo();
+    check (doublesAre ({ 80, 62.5f, 80 }), "redo asks again");
+
+    all.keyPressed (juce::KeyPress (juce::KeyPress::endKey));
+    check (all.getBinding().text() == "100 %" && value (0) == "100 %" && doublesAre ({ 100, 100, 100 }), "the knob sets every double");
+    w->getController().undo();
+    check (value (1) == "62.5 %" && doublesAre ({ 80, 62.5f, 80 }), "one undo gives each its own value back");
+    w->getController().redo();
+    check (doublesAre ({ 100, 100, 100 }), "and one redo sets them all again");
+    all.mouseDoubleClick (makeEvent (all, all.getLocalBounds().getCentre().toFloat(), {}));
+    check (doublesAre ({ 80, 80, 80 }), "a double-click on the knob resets all");
+
+    std::printf ("Tightness from the lead, dragging\n");
+    const auto dragEvent = [&] (juce::Component& c, float up)
+    {
+        const auto now = juce::Time::getCurrentTime();
+        const juce::Point<float> from (20.0f, 15.0f);
+        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), from.translated (0.0f, -up), {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, from, now, 1, up > 0.0f);
+    };
+    auto& third = list.tightnessOf (2);
+    undo.clearUndoHistory();
+    third.mouseDown (dragEvent (third, 0.0f));
+    third.mouseDrag (dragEvent (third, 24.0f));
+    check (value (2) == "90 %" && reach ([&] { return near (tightnessOf (bench.dbl (2)), 90.0f); }), "a drag is heard while it lasts");
+    bench.dbl (2).getState().getParameter (params::tightness)->setValueNotifyingHost (0.2f);
+    bench.dbl (0).setUserName ("Renamed");
+    check (reach ([&] { return list.rows()[0].name == "Renamed" && near (list.rows()[2].tightness, 20.0f); }) && &list.tightnessOf (2) == &third && value (2) == "90 %",
+           "the list is read again under it: the row and the user's value stay");
+    // The first double leaves: the dragged row moves up and stays the same double's.
+    bench.dbl (1).setChosenLead (bench.lead->getLinkId());
+    bench.dbl (2).setChosenLead (bench.lead->getLinkId());
+    bench.dbl (0).setRole (Role::lead);
+    check (reach ([&] { return list.rows().size() == 2; }) && &list.tightnessOf (1) == &third, "another double leaving moves the row, not the drag");
+    third.mouseDrag (dragEvent (third, 36.0f));
+    third.mouseUp (dragEvent (third, 36.0f));
+    check (value (1) == "95 %" && reach ([&] { return near (tightnessOf (bench.dbl (2)), 95.0f); }) && near (tightnessOf (bench.dbl (1)), 80.0f), "and it ends on its own double");
+    w->getController().undo();
+    check (! undo.canUndo() && reach ([&] { return near (tightnessOf (bench.dbl (2)), 80.0f); }), "as one step");
+
+    all.keyPressed (juce::KeyPress (juce::KeyPress::homeKey));
+    check (reach ([&] { return near (tightnessOf (bench.dbl (1)), 0.0f) && near (tightnessOf (bench.dbl (2)), 0.0f); }), "the knob sets the two that are left");
+    bench.dbl (1).setRole (Role::lead);
+    check (reach ([&] { return list.rows().size() == 1; }), "one more leaves");
+    w->getController().undo();
+    check (reach ([&] { return near (tightnessOf (bench.dbl (2)), 80.0f); }) && near (tightnessOf (bench.dbl (1)), 0.0f), "undo skips a double that has gone");
+
+    bench.dbl (2).setRole (Role::lead);
+    check (reach ([&] { return list.rows().empty(); }) && ! all.isEnabled() && all.isDimmed(), "with no doubles the knob rests");
+    for (int i = 0; i < count; ++i)
+    {
+        bench.dbl (i).setRole (Role::dbl);
+        bench.dbl (i).setChosenLead (0);
+        bench.dbl (i).getState().getParameter (params::tightness)->setValueNotifyingHost (0.8f);
+    }
+    bench.dbl (0).setUserName ("Double left");
+    check (bench.linked() && reach ([&] { return list.rows().size() == 3 && all.isEnabled(); }), "and wakes when they are back");
+
+    {
+        std::vector<ui::DoublesList::Row> many;
+        for (std::uint64_t i = 1; i <= 9; ++i)
+            many.push_back ({ i, "Double " + juce::String (static_cast<int> (i)), static_cast<std::uint32_t> (learn::Status::learned), 0, 80.0f });
+        w->addToDesktop (0);
+        list.show (many);
+        list.setSize (list.getWidth(), list.preferredHeight());
+        auto* port = list.findParentComponentOfClass<juce::Viewport>();
+        const auto shows = [&] (int row)
+        {
+            list.tightnessOf (row).grabKeyboardFocus();
+            return list.tightnessOf (row).hasKeyboardFocus (false) && port->getViewArea().contains (list.getLocalArea (&list.tightnessOf (row), list.tightnessOf (row).getLocalBounds()));
+        };
+        const auto last = shows (8);
+        check (last && shows (0), "a row reached by key scrolls into view");
+        w->removeFromDesktop();
+    }
+    check (reach ([&] { return list.rows().size() == 3; }), "and the list is the doubles' again");
+
+    std::printf ("Matches to check, in the lead\n");
+    auto known = *bench.dbl().getEngine().learned();
+    for (std::size_t i = 0; i < known.regions[0].points.size(); ++i)
+        known.regions[0].points[i].doubt = i % 9 == 4 ? 5.0 : 1.0;
+    // It plays another take since checkPlaying(): start again.
+    bench.dbl().prepareToPlay (Bench::rate, Bench::block);
+    bench.dbl().getEngine().setLearned (known);
+    const auto left = learn::numToCheck (known);
+    check (left > 1 && reach ([&] { return list.rows()[0].toCheck == left; }) && list.getDescription().contains (juce::String (left) + " to check"),
+           "a learned double's row says how many");
+    check (bench.lead->getEngine().status() != learn::Status::learned && near (tightnessOf (*bench.lead), 80.0f), "the lead's own Tightness was never touched");
+    undo.clearUndoHistory();
+}
+
 void checkHelp (Bench& bench)
 {
     std::printf ("Help\n");
@@ -329,7 +481,9 @@ int runUiSelfTest (const myzel::testing::ScratchSession&)
     checkLearn (bench);
     checkTiming (bench);
     checkPlaying (bench);
+    checkLeadsTightness (bench);
     checkHelp (bench);
+    kit::checkManualCard<SpinelEditor> (*bench.lead, { "The grown help card (F1), the lead", {}, "role", params::bypass, "allTightness", params::bypass, {}, { { 640, 360 }, { 860, 460 } } });
     kit::checkManualCard<SpinelEditor> (bench.dbl(), { "The grown help card (F1)", {}, "follow", params::tightness, params::tightness, params::bypass, {}, { { 640, 360 }, { 860, 460 } } });
     return failures;
 }

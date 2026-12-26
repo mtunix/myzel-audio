@@ -49,6 +49,8 @@ namespace
             { "clearEdits",      { "Clear edits", "Drops the points you moved and the sections you left alone; what was learned stays." } },
             { "timing",          { "Timing", "The lead above, this double below, a line for each match. Drag a point to correct it, drag across the double to leave a part alone." } },
             { "doubles",         { "Doubles", "The tracks that follow this lead, and what each is doing." } },
+            { "doubleTightness", { "Tightness", "How close this double is kept to the lead. It is the double's own setting." } },
+            { "allTightness",    { "Tightness for all", "Sets every double to one value; mixed: they differ now." } },
             { "undo",            { "Undo", "Takes back the last change." } },
             { "redo",            { "Redo", "Puts back what Undo took." } },
             { "settings",        { "Settings", "Theme, window size and help." } },

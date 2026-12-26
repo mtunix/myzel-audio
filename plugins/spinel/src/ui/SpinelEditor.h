@@ -5,6 +5,7 @@
 #include "common/ui/workbench/StatusLine.h"
 #include "dsp/link/Endpoints.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/DoublesList.h"
 #include "ui/Parts.h"
 #include "ui/TimingView.h"
 
@@ -45,6 +46,7 @@ public:
     ui::wb::Segmented& getRange() noexcept { return range; }
     ui::wb::MenuButton& getFollow() noexcept { return follow; }
     ui::wb::RingKnob& getTightness() noexcept { return tightness; }
+    ui::wb::RingKnob& getAllTightness() noexcept { return allTightness; }
     ui::wb::FilledButton& getLearn() noexcept { return learn; }
     ui::wb::ToolButton& getClearEdits() noexcept { return clearEdits; }
     juce::TextEditor& getNameField() noexcept { return nameField; }
@@ -81,6 +83,7 @@ private:
     ui::TimingView timing;
     ui::DoublesList doubles;
     juce::Viewport doublesPort;
+    ui::wb::RingKnob allTightness;
     ui::wb::ParameterBinding tightnessBinding;
     ui::wb::RingKnob tightness;
     ui::wb::Segmented range { "Range", { "100 ms", "250 ms", "500 ms" } };

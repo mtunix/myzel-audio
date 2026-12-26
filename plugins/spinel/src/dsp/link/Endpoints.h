@@ -30,8 +30,22 @@ struct LeadInfo
 
 struct DoubleInfo
 {
+    std::uint64_t id = 0;
     std::string name;
     std::uint32_t status = 0;
+    /** Percent: what this lead last asked for while the double has yet to answer, else the double's own. */
+    float tightness = 0.0f;
+    int toCheck = 0;
+};
+
+/** What a double tells its lead. */
+struct DoubleState
+{
+    std::uint64_t leadId = 0;
+    std::uint32_t status = 0;
+    float tightness = 0.0f;
+    int toCheck = 0;
+    std::uint64_t answered = 0;     // the last request (DoubleSlot::asked) this state takes into account
 };
 
 /** Every live lead, in slot order. Not the audio thread. */
@@ -57,6 +71,8 @@ public:
     void write (const float* const* channels, int numChannels, int numSamples, std::int64_t position) noexcept;
     /** Asks every double that follows to start or stop learning. */
     void askToLearn (bool start) noexcept;
+    /** Asks one double that follows for a Tightness; false if it is gone. `held` while the gesture goes on. One thread at a time. */
+    bool askTightness (std::uint64_t doubleId, float percent, bool held) noexcept;
 
 private:
     LeadSlot* slot = nullptr;
@@ -73,10 +89,16 @@ public:
     DoubleEndpoint& operator= (const DoubleEndpoint&) = delete;
 
     void setName (const std::string& utf8);
-    void publish (std::uint64_t leadId, std::uint32_t status) noexcept;
+    void publish (const DoubleState&) noexcept;
+
+    /** A TightnessRequest not seen before, whoever it is from and for; 0 for none. */
+    std::uint64_t takeRequest() noexcept;
+    /** Whether a request is that lead's to this double. */
+    bool isAddressed (std::uint64_t request, std::uint64_t leadId) const noexcept;
 
 private:
     DoubleSlot* slot = nullptr;
+    std::uint64_t id = makeLinkId(), seen = 0;
 };
 
 /** What a double sees of its lead. Any thread but the audio thread. */

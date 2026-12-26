@@ -57,6 +57,22 @@ Spinel keeps the timing it found, never the audio.
 | **Double not heard** | This track was silent while it listened. |
 | **Too short** | Less than a second was played. |
 
+## The lead's window
+
+The lead lists every double that follows it, with its status. You can do the rounds from here without opening the others.
+
+- **5 to check** behind *Learned* means that Spinel is unsure of five matches in that double. Open its window and look for the
+  dashed lines in the timing display. The number falls as you move them or leave their part alone.
+- **Tightness** in a row is that double's own. Drag it, turn the wheel over it, or double-click it and type a value.
+  Delete puts it back to 80.
+- **Tightness** beside *Learn all* sets every double to the same value. It says *mixed* while they differ, and changes nothing
+  until you move it.
+
+It is the same setting as in the double's window, and the double's track saves it. The double's window can stay closed.
+
+**Undo** in the lead takes back one move, of one double or of all, and gives each double the value it had. The double's own
+Undo has the step too.
+
 ## Controls
 
 | Control | Range | Default | What it does |

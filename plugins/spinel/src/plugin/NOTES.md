@@ -38,6 +38,15 @@ positions and no offset enters the match.
 `tightness` (0 to 100 %), `range` (100, 250, 500 ms) and `bypass`. Range changes the latency, so it is not
 automatable. Learn, roles, names and edits are not parameters.
 
+## A lead's request
+
+The worker finds it (`Engine::takeRequest`), the message thread sets the parameter (`obeyLead`, by `AsyncUpdater`), so it works with the window
+closed and never from the audio thread. The lead's gesture becomes one gesture here: it opens with the first request, ends with the
+one that is not `held`, or after 2 s without any, should the lead have gone. One undo step, one pass of touch automation. While
+matching, the worker looks again when it is done. A session loaded in the double drops a request still waiting: what was saved stands.
+
+A lead sends only from its window's controls and its history, never when a session opens. Its own `tightness` parameter stays unused.
+
 ## Session
 
 `SpinelState`, version 1: the parameters; `role`, `name`, `linkId`, `follows`; a `Learned` child with one `Region`

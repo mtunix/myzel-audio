@@ -72,7 +72,10 @@ void Engine::setActive (bool active)
         return;
     if (active)
     {
+        answered.store (0);
         endpoint = std::make_unique<link::DoubleEndpoint>();
+        // A lead that was a double before still knows its timing.
+        doing.store (learned()->regions.empty() ? Status::notLearned : Status::learned);
         startThread (juce::Thread::Priority::low);
         return;
     }
@@ -127,6 +130,7 @@ std::shared_ptr<const Engine::Playing> Engine::playing() const
 void Engine::setLearned (learn::Learned next)
 {
     const auto any = ! next.regions.empty();
+    toCheck.store (learn::numToCheck (next));
     {
         const std::scoped_lock lock (modelLock);
         model = std::make_shared<const learn::Learned> (std::move (next));
@@ -142,6 +146,7 @@ void Engine::setEdits (learn::Edits edits)
         const std::scoped_lock lock (modelLock);
         auto next = std::make_shared<learn::Learned> (*model);
         next->edits = std::move (edits);
+        toCheck.store (learn::numToCheck (*next));
         model = std::move (next);
     }
     changePlan();
@@ -212,11 +217,11 @@ void Engine::run()
             player.collect();
         }
         followLead();
+        takeRequest();
         listen();
         if (planMade.load() != planWanted.load())
             makePlan();
-        if (endpoint != nullptr)
-            endpoint->publish (resolvedLead.load(), static_cast<std::uint32_t> (status()));
+        publish (status());
         if (planMade.load() == planWanted.load())
             wait (take != nullptr ? 20 : 60);
     }
@@ -249,6 +254,30 @@ void Engine::followLead()
         learnCount = count;
         request.store (link::LeadView (id).learnWanted() ? Request::start : Request::stop);
     }
+}
+
+void Engine::takeRequest()
+{
+    const auto asked = endpoint->takeRequest();
+    if (asked == 0)
+        return;
+    if (onTightnessAsked != nullptr && endpoint->isAddressed (asked, resolvedLead.load()))
+        onTightnessAsked (asked);
+    else
+        answered.store (asked);
+}
+
+void Engine::answerTightness (std::uint64_t asked) noexcept
+{
+    answered.store (asked);
+    notify();
+}
+
+void Engine::publish (Status now) noexcept
+{
+    // In this order: a lead that reads an answer reads a Tightness at least as new.
+    const auto dealtWith = answered.load();
+    endpoint->publish ({ resolvedLead.load(), static_cast<std::uint32_t> (now), tightness.load(), toCheck.load(), dealtWith });
 }
 
 void Engine::listen()
@@ -350,8 +379,7 @@ void Engine::listen()
 void Engine::finishTake()
 {
     doing.store (Status::working);
-    if (endpoint != nullptr)
-        endpoint->publish (resolvedLead.load(), static_cast<std::uint32_t> (Status::working));
+    publish (Status::working);
     const auto done = std::move (take);
     done->lead.finish();
     done->dbl.finish();

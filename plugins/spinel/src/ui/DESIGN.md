@@ -16,7 +16,7 @@ One window for both roles; from 640 × 360, opening at 860 × 460, free aspect.
 | Header | 40 | cube, name, version; Undo, Redo, Bypass, ⚙ | the same |
 | Track | 44 | Role, Name | Role, Name, Follow, Sung / Aligned |
 | Body | the rest | the list of doubles | the timing display |
-| Controls | 56 / 96 | status, Learn all | Tightness, Range, status, Clear edits, Learn |
+| Controls | 96 | status, Tightness for all, Learn all | Tightness, Range, status, Clear edits, Learn |
 | Status line | 26 | the kit's | the kit's |
 
 **The header is Spinel's own** (`ui/Parts.h`), as Calcite's: the kit's always shows the preset browser and A/B, and Spinel has
@@ -72,9 +72,24 @@ readers get the chosen one's as the display's value.
 
 ## Doubles' list
 
-One row a double: name, lamp, status, what to do about it. Read from the segment four times a second. Lamp: filled in the accent
+`ui/DoublesList`. One row a double: name, lamp, status, what to do about it, its Tightness. Read from the segment four times a
+second. The names' column is as wide as they need, up to a third; in the
+narrowest rows less, so that no status is cut. Lamp: filled in the accent
 while learned or at work, a ring in `text` where something needs the user, a ring in `secondary` otherwise. No coral: that is
 Bypass's (`common/DESIGN.md`, *Lane palette*).
+
+**To check**: "5 to check" takes the place of "this double follows the lead", in the same quiet ink, and only when learned: before
+that something else comes first.
+
+**Tightness in a row** is the kit's `ValueField` (so a double-click types a value, Delete resets), its label left out in rows under
+700 px, where the words need the room. **For all**, the kit's knob beside Learn all, under the fields' column: the common value, or
+"mixed" with the notch at the mean. Its first move sets every double to where the knob then stands. No doubles: dimmed, disabled,
+a dash.
+
+Both edit a `RemoteTightness` through a `TightnessBinding`; no parameter of the lead's is involved. The double answers a moment later
+(`../dsp/link/NOTES.md`), so a gesture shows the user's value, and until the answer the list shows what was asked. A row is its
+double's by identity, not by place: a list that changes under a drag moves the row and keeps the gesture. Beginning a gesture ends
+an open one (a wheel burst lasts 400 ms), so two never overlap on one double.
 
 ## Learn
 
@@ -84,10 +99,12 @@ both windows.
 
 ## Undo
 
-Parameters and edits share one history (`KitHost`). Learn, role and name are no undo steps: Learn runs for as long as the song
+Parameters and edits share one history (`KitHost`). In the lead a gesture on one double's Tightness, or on all, is one step, which asks
+each double for the value it had; one that has gone is skipped. The double records the same gesture in its own history, and the lead's undo
+as a further step. Learn, role and name are no undo steps: Learn runs for as long as the song
 and ends on its own; an undo of it would throw away what cannot be had back without playing again.
 
 ## Self-test
 
 `SpinelUiSnapshot --selftest` runs the editor against real processors in a private segment (`tools/ui_snapshot/Bench.h`): the
-kit's shell, contrast and manual card, and Spinel's layout, roles, names, Follow, Learn, dragging, keyboard and Changed.
+kit's shell, contrast and manual card, and Spinel's layout, roles, names, Follow, Learn, dragging, keyboard, Changed, and the lead's Tightness and checks (`checkLeadsTightness`).

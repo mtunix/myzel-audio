@@ -42,8 +42,49 @@ void scene (SpinelProcessor& p, const juce::File& dir, const juce::String& name,
     saveScene (editor, dir, name.toRawUTF8(), retina);
 }
 
+void renderLeadScenes (const juce::File& dir)
+{
+    constexpr int w = SpinelEditor::defaultWidth, h = SpinelEditor::defaultHeight;
+    const auto listed = [] (Bench& bench) { bench.linked(); juce::Thread::sleep (200); };
+    {
+        Bench bench (1);
+        bench.learn();
+        listed (bench);
+        scene (*bench.lead, dir, "22-lead-one-double-dark", w, h, T::dark);
+        scene (*bench.lead, dir, "23-lead-one-double-minimum-light", SpinelEditor::minWidth, SpinelEditor::minHeight, T::light);
+    }
+    Bench bench (6);
+    bench.learn();
+    constexpr float values[] { 0.8f, 0.8f, 0.65f, 0.725f, 1.0f, 0.3f };
+    for (int i = 0; i < 6; ++i)
+    {
+        auto known = *bench.dbl (i).getEngine().learned();
+        for (auto& r : known.regions)
+            for (std::size_t k = 0; k < r.points.size(); ++k)
+                r.points[k].doubt = i % 2 == 0 && static_cast<int> (k) % 9 < i / 2 ? 5.0 : 1.0;
+        bench.dbl (i).getEngine().setLearned (i == 5 ? learn::Learned {} : known);
+        bench.dbl (i).getState().getParameter (params::tightness)->setValueNotifyingHost (values[i]);
+    }
+    listed (bench);
+    for (const auto theme : { T::dark, T::light })
+    {
+        const juce::String suffix = theme == T::dark ? "-dark" : "-light";
+        scene (*bench.lead, dir, "24-lead-six-doubles" + suffix, w, h, theme);
+        scene (*bench.lead, dir, "25-lead-six-minimum" + suffix, SpinelEditor::minWidth, SpinelEditor::minHeight, theme);
+    }
+    // Every status in the narrowest rows; the list is not read again within the scene's last frames.
+    scene (*bench.lead, dir, "26-lead-every-status-dark", SpinelEditor::minWidth, 600, T::dark, [] (SpinelEditor& e)
+    {
+        std::vector<ui::DoublesList::Row> rows;
+        for (std::uint32_t s = 1; s <= static_cast<std::uint32_t> (learn::Status::tooShort); ++s)
+            rows.push_back ({ s, s == 5 ? "A double with quite a long name" : "Harmony high", s, 12, 80.0f });
+        e.getDoubles().show (rows);
+    });
+}
+
 void renderScenes (const juce::File& dir)
 {
+    renderLeadScenes (dir);
     constexpr int w = SpinelEditor::defaultWidth, h = SpinelEditor::defaultHeight;
     {
         Bench bench (0);

@@ -51,6 +51,8 @@ namespace
             { "timing",          { "Timing", "The lead above, this double below, a line for each match. Drag a point to correct it, double-click to add one, drag across the double to leave a part alone." } },
             { "view",            { "View", "Sung: the double as recorded, to correct matches. Aligned: as you hear it." } },
             { "doubles",         { "Doubles", "The tracks that follow this lead, and what each is doing." } },
+            { "doubleTightness", { "Tightness", "How close this double is kept to the lead. It is the double's own setting." } },
+            { "allTightness",    { "Tightness for all", "Sets every double to one value; mixed: they differ now." } },
             { "undo",            { "Undo", "Takes back the last change." } },
             { "redo",            { "Redo", "Puts back what Undo took." } },
             { "settings",        { "Settings", "Theme, window size and help." } },

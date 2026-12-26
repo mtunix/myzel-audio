@@ -1,6 +1,8 @@
 #pragma once
 
 #include <atomic>
+#include <bit>
+#include <cmath>
 #include <cstdint>
 
 namespace spinel::link
@@ -17,7 +19,7 @@ inline constexpr std::int64_t ringFrames = std::int64_t { 1 } << ringBits;
 inline constexpr int nameBytes = 128;
 
 /** Bumped with any change below; part of the segment's name, so two layouts never share one. */
-inline constexpr int layoutVersion = 1;
+inline constexpr int layoutVersion = 2;
 
 enum class SlotState : std::uint64_t { free = 0, claiming = 1, active = 2 };
 
@@ -80,11 +82,47 @@ struct LeadSlot
     alignas (64) Ring ring;
 };
 
+/**
+    A lead's wish for one double's Tightness, as the one word it travels in: never read half-written, and it names
+    who asks whom, so a double ignores what was meant for the slot's last owner or comes from a lead it does not
+    follow (NOTES.md, Asking for a Tightness).
+*/
+struct TightnessRequest
+{
+    std::uint32_t address = 0;
+    std::uint16_t count = 0;    // 15 bits: tells a request from the same one before it
+    bool held = false;          // the lead's gesture goes on
+    float percent = 0.0f;       // in tenths, the parameter's own step
+
+    static std::uint32_t addressFor (std::uint64_t doubleId, std::uint64_t leadId) noexcept
+    {
+        const auto mixed = (doubleId ^ std::rotl (leadId * 0x9e3779b97f4a7c15ull, 31)) * 0xbf58476d1ce4e5b9ull;
+        return static_cast<std::uint32_t> (mixed >> 32);
+    }
+
+    /** Never 0, which is no request. */
+    std::uint64_t pack() const noexcept
+    {
+        const auto tenths = static_cast<std::uint64_t> (std::lround (std::fmin (std::fmax (percent, 0.0f), 100.0f) * 10.0f));
+        return (std::uint64_t { address } << 32) | (std::uint64_t { count & 0x7fffu } << 17) | (std::uint64_t { held } << 16) | (tenths + 1);
+    }
+    static TightnessRequest unpack (std::uint64_t word) noexcept
+    {
+        return { static_cast<std::uint32_t> (word >> 32), static_cast<std::uint16_t> ((word >> 17) & 0x7fffu), ((word >> 16) & 1u) != 0,
+                 static_cast<float> ((word & 0xffffu) - 1) / 10.0f };
+    }
+};
+
 struct DoubleSlot
 {
     Owner owner;
+    std::atomic<std::uint64_t> id;          // random, of this owner alone; 0 while the slot changes hands
     std::atomic<std::uint64_t> leadId;      // the lead it follows, 0 for none
     std::atomic<std::uint32_t> status;      // learn::Status
+    std::atomic<std::uint32_t> toCheck;     // matches the user should listen to
+    std::atomic<float> tightness;           // percent
+    std::atomic<std::uint64_t> asked;       // a lead's TightnessRequest, 0 for none
+    std::atomic<std::uint64_t> answered;    // the last one the double has dealt with, set after tightness
     Name name;
 };
 

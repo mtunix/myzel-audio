@@ -251,6 +251,17 @@ TEST_CASE ("Learn: silence and short takes are refused, and keep what was known"
     CHECK (rig.dbl.getEngine().learned() == known);
 }
 
+TEST_CASE ("Roles: a learned double that was a lead for a while is learned again", "[roles]")
+{
+    const Song song (5.0);
+    Pair rig (song);
+    learnSong (rig.lead, rig.dbl, song);
+    rig.dbl.setRole (Role::lead);
+    rig.dbl.setRole (Role::dbl);
+    CHECK (rig.dbl.getEngine().status() == Status::learned);
+    CHECK (waitUntil ([&] { const auto all = link::listDoubles (rig.lead.getLinkId()); return all.size() == 1 && all[0].status == static_cast<std::uint32_t> (Status::learned); }));
+}
+
 TEST_CASE ("Learn: one part again leaves the rest and the user's edits", "[learn]")
 {
     const Song song (12.0);

@@ -68,6 +68,9 @@ public:
 
     /** Called on the worker when Learn has changed what learned() holds. Set before setActive(). */
     std::function<void()> onLearned;
+    /** Called on the worker with a link::TightnessRequest from the lead followed; answerTightness() once it is dealt with. Set as above. */
+    std::function<void (std::uint64_t)> onTightnessAsked;
+    void answerTightness (std::uint64_t asked) noexcept;
 
     /** Tests: waits until the worker has nothing left to plan. */
     bool waitForPlan (int milliseconds);
@@ -100,6 +103,8 @@ private:
 
     void run() override;
     void followLead();
+    void takeRequest();
+    void publish (learn::Status) noexcept;
     void listen();
     void finishTake();
     void makePlan();
@@ -120,7 +125,8 @@ private:
 
     std::atomic<double> sampleRate { 0.0 };
     std::atomic<float> tightness { 80.0f };
-    std::atomic<int> range { 1 };
+    std::atomic<int> range { 1 }, toCheck { 0 };
+    std::atomic<std::uint64_t> answered { 0 };
     std::atomic<std::uint64_t> followed { 0 }, resolvedLead { 0 };
     std::uint64_t countedLead = 0;      // worker: whose Learn all is being watched, and its last count
     std::uint32_t learnCount = 0;

@@ -1,3 +1,4 @@
+#include "common/testing/ParameterTextChecks.h"
 #include "plugin/PluginProcessor.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -188,4 +189,33 @@ TEST_CASE ("Model names match the enum order", "[params]")
     CHECK (names[static_cast<int> (Model::reel)] == "Reel");
     CHECK (names[static_cast<int> (Model::valve)] == "Valve");
     CHECK (names[static_cast<int> (Model::fuzz)] == "Fuzz");
+}
+
+TEST_CASE ("What a control shows reads back as itself", "[params][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    UmberProcessor p;
+    myzel::testing::checkTextRoundTrips (p);
+}
+
+TEST_CASE ("Typed text parses with a decimal comma, and just above Off reads apart from it", "[params][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    UmberProcessor p;
+    const auto typed = [&p] (const char* id, const char* text) { return param (p, id).convertFrom0to1 (param (p, id).getValueForText (text)); };
+    const auto shown = [&p] (const char* id, float value) { return param (p, id).getText (param (p, id).convertTo0to1 (value), 32); };
+
+    CHECK_THAT (typed (params::output, "-3,5 dB"), WithinAbs (-3.5, 0.01));
+    CHECK_THAT (typed (params::drive, "4,5"), WithinAbs (4.5, 0.01));
+    CHECK_THAT (typed (params::mix, "35 %"), WithinAbs (35.0, 0.01));
+    CHECK_THAT (typed (params::tone, "DARK 2,5"), WithinAbs (-2.5, 0.01));
+    CHECK_THAT (typed (params::highCut, "8,5 KHZ"), WithinAbs (8500.0, 1.0));
+    CHECK_THAT (typed (params::highCut, "8,500 Hz"), WithinAbs (8500.0, 1.0));
+    CHECK_THAT (typed (params::lowCut, "20 Hz"), WithinAbs (params::lowCutMinHz, 1.0e-3));
+
+    CHECK (shown (params::lowCut, 20.3f) == "20.3 Hz");
+    CHECK (shown (params::lowCut, 21.0f) == "21 Hz");
+    CHECK (shown (params::highCut, 19998.0f) == "19.998 kHz");
+    CHECK (shown (params::output, 0.02f) == "0.0 dB");
+    CHECK (shown (params::output, -0.1f) == "-0.1 dB");
 }

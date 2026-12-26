@@ -1,10 +1,11 @@
-// The session a host saves on a thread of its own (issue #84): whole whatever the message thread is editing, and at
-// rest the bytes the live tree gives.
+// The session a host saves or restores on a thread of its own (issues #84, #101): whole whatever the message thread is
+// doing, and at rest the bytes the live tree gives.
 
 #include "plugin/PluginProcessor.h"
 
 #include "common/plugin/AbCompare.h"
 #include "common/testing/ProcessorHelpers.h"
+#include "common/testing/ScratchSession.h"
 #include "common/testing/SessionChecks.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -89,4 +90,63 @@ TEST_CASE ("Session: a host thread saving while the message thread edits always 
         }
     });
     CHECK (stateOf (p) == writtenAtRest (p));
+}
+
+TEST_CASE ("Session: a host thread restoring while editors open and close", "[processor][state][session][restore]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const myzel::testing::ScratchSession scratch ("UmberSessionTests");
+    UmberProcessor p;
+    myzel::testing::EditorOpener editor (p);
+
+    myzel::testing::checkRestoresOnAHostThread (p, [&] (int) { editor.toggle(); });
+}
+
+TEST_CASE ("Session: a host thread restoring while the message thread edits", "[processor][state][session][restore]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const myzel::testing::ScratchSession scratch ("UmberSessionTests");
+    UmberProcessor p;
+    myzel::plugin::AbCompare ab (p, p.getPresets());
+    const auto presets = (int) p.getPresets().getEntries().size();
+
+    myzel::testing::checkRestoresOnAHostThread (p, [&] (int i)
+    {
+        switch (i % 6)
+        {
+            case 0: p.getPresets().load ((i / 6) % presets); break;
+            case 1: ab.selectSlot (ab.getActiveSlot() == 0 ? 1 : 0); break;
+            case 2: p.getUndoManager().undo(); break;
+            case 3: p.getUndoManager().redo(); break;
+            case 4: p.getUiState().setProperty ("meterMode", i % 2, nullptr); break;
+            default:
+                auto& drive = myzel::testing::parameter (p, params::drive);
+                drive.beginChangeGesture();
+                drive.setValueNotifyingHost (0.01f * (float) (i % 100));
+                drive.endChangeGesture();
+                break;
+        }
+    });
+}
+
+TEST_CASE ("Session: a restore on another thread holds at once, and nothing after it is lost", "[processor][state][session][restore]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const myzel::testing::ScratchSession scratch ("UmberSessionTests");
+    UmberProcessor p;
+    myzel::testing::checkRestoreElsewhere (p, params::drive, [&p] (int i) { p.getPresets().load (1 + i); });
+}
+
+TEST_CASE ("Session: a value the host sets right after its restore stays", "[processor][state][session][restore]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    UmberProcessor p;
+    myzel::testing::checkValuesRightAfterRestores (p, params::drive);
+}
+
+TEST_CASE ("Session: two host threads restoring at once leave one session whole", "[processor][state][session][restore]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    UmberProcessor p;
+    myzel::testing::checkTwoRestoresAtOnce (p);
 }

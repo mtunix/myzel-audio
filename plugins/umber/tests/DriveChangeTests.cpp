@@ -14,6 +14,11 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
+#include <memory>
+#include <optional>
+#include <string_view>
+
 using namespace umber;
 using umber::dsp::ChainSettings;
 using umber::dsp::SaturatorChain;
@@ -55,11 +60,23 @@ namespace
         return b;
     }
 
+    /** One chain for all renders: preparing one takes longer than a render. */
+    SaturatorChain& restedChain()
+    {
+        static const auto chain = []
+        {
+            auto c = std::make_unique<SaturatorChain>();
+            c->prepare (rate, block, 2);
+            return c;
+        }();
+        chain->reset();
+        return *chain;
+    }
+
     /** a up to changeAt, then b. */
     juce::AudioBuffer<float> render (juce::AudioBuffer<float> audio, const ChainSettings& a, const ChainSettings& b)
     {
-        SaturatorChain chain;
-        chain.prepare (rate, block, 2);
+        auto& chain = restedChain();
         dsp::ChainMeters meters;
 
         for (int start = 0; start < length; start += block)
@@ -106,6 +123,21 @@ namespace
 
         const auto moved = render (in, a, b);
 
+        Burst worst;
+        for (int start = changeAt; start + window <= length; start += hop)
+            if (const auto db = toDb (power (moved, start) / std::max (power (heldA, start), power (heldB, start))); db > worst.db)
+            {
+                worst.db = db;
+                worst.atMs = 1000.0 * (start + window / 2 - changeAt) / rate;
+            }
+
+        // The limit is never below this, and the renders that raise it take most of the time.
+        if (worst.db < burstDb)
+        {
+            worst.overLimit = worst.db - burstDb;
+            return worst;
+        }
+
         juce::AudioBuffer<float> movedOff, heldOff;
         if (sheds || ! falls)
         {
@@ -132,8 +164,6 @@ namespace
             for (int start = changeAt; start + window <= length; start += hop)
                 startDb = std::max (startDb, circuitDb (start));
 
-        Burst worst;
-
         for (int start = changeAt; start + window <= length; start += hop)
         {
             const auto held = std::max (power (heldA, start), power (heldB, start));
@@ -146,12 +176,6 @@ namespace
                 limit = std::max (limit, toDb (power (heldB, start)) + circuitDb (start) + 1.0);
 
             worst.overLimit = std::max (worst.overLimit, now - limit);
-
-            if (const auto db = now - toDb (held); db > worst.db)
-            {
-                worst.db = db;
-                worst.atMs = 1000.0 * (start + window / 2 - changeAt) / rate;
-            }
         }
         return worst;
     }
@@ -229,44 +253,100 @@ TEST_CASE ("A big Drive or Slam change with Auto on does not burst", "[chain][au
     }
 }
 
-TEST_CASE ("Switching presets with Auto on does not burst", "[chain][autogain][drivechange][presets]")
+namespace
 {
-    // The gentlest and the hottest factory preset of every circuit, each to each.
-    std::vector<const ui::FactoryPreset*> presets;
-    for (int m = 0; m < numModels; ++m)
+    /** Changes of factory preset that are over the limit, and by how much. None is Auto's doing: with Auto off they
+        burst the same (PLAN.md, *Auto while Drive changes*). */
+    struct KnownBurst
     {
-        const ui::FactoryPreset* low = nullptr;
-        const ui::FactoryPreset* high = nullptr;
-        for (const auto& p : ui::factoryPresets())
-            if (p.model == m)
-            {
-                const auto db = SaturatorChain::driveDb (p.drive, p.slam);
-                if (low == nullptr || db <= SaturatorChain::driveDb (low->drive, low->slam))
-                    low = &p;
-                if (high == nullptr || db > SaturatorChain::driveDb (high->drive, high->slam))
-                    high = &p;
-            }
-        presets.push_back (low);
-        presets.push_back (high);
+        Signal signal;
+        std::string_view from, to;
+        double overLimit;
+    };
+
+    constexpr KnownBurst knownBursts[] {
+        { Signal::tone, "Radio Voice", "Snare Crack", 0.24 },
+        { Signal::tone, "Blown Speaker", "Snare Crack", 0.07 },
+        { Signal::noise, "Synth Fuzz Lead", "AM Transmitter", 0.25 },
+        { Signal::noise, "Blown Speaker", "AM Transmitter", 1.06 },
+    };
+
+    const KnownBurst* knownBurst (Signal signal, std::string_view from, std::string_view to)
+    {
+        for (const auto& k : knownBursts)
+            if (k.signal == signal && k.from == from && k.to == to)
+                return &k;
+        return nullptr;
     }
 
-    for (auto signal : { Signal::tone, Signal::noise })
+    /** The changes that come near the limit: out of every preset with Slam, into every Class A preset with Low Cut,
+        and between the gentlest and the hottest preset of every circuit. "[.report92]" measures all of them. */
+    std::vector<std::pair<size_t, size_t>> riskyChanges()
     {
-        const auto in = input (signal);
-        std::vector<juce::AudioBuffer<float>> held;
-        for (const auto* p : presets)
-            held.push_back (render (in, settingsFor (*p), settingsFor (*p)));
+        const auto presets = ui::factoryPresets();
+        std::vector<bool> extreme (presets.size(), false);
 
+        for (int m = 0; m < numModels; ++m)
+        {
+            std::optional<size_t> low, high;
+            const auto driveOf = [&] (size_t i) { return SaturatorChain::driveDb (presets[i].drive, presets[i].slam); };
+
+            for (size_t i = 0; i < presets.size(); ++i)
+                if (presets[i].model == m)
+                {
+                    if (! low || driveOf (i) <= driveOf (*low))
+                        low = i;
+                    if (! high || driveOf (i) > driveOf (*high))
+                        high = i;
+                }
+            extreme[*low] = extreme[*high] = true;
+        }
+
+        std::vector<std::pair<size_t, size_t>> changes;
         for (size_t a = 0; a < presets.size(); ++a)
             for (size_t b = 0; b < presets.size(); ++b)
-                if (a != b)
-                {
-                    const auto r = burst (in, settingsFor (*presets[a]), settingsFor (*presets[b]), held[a], held[b]);
-                    INFO (presets[a]->name << " to " << presets[b]->name << ", " << nameOf (signal) << ": " << r.db << " dB over at "
-                                           << r.atMs << " ms, " << r.overLimit << " dB over the limit");
-                    CHECK (r.overLimit < 0.0);
-                }
+            {
+                const bool classAWithLowCut = presets[b].model == static_cast<int> (Model::classA)
+                                              && ! params::isLowCutOff (presets[b].lowCutHz);
+                if (a != b && (presets[a].slam || classAWithLowCut || (extreme[a] && extreme[b])))
+                    changes.emplace_back (a, b);
+            }
+        return changes;
     }
+
+    void checkPresetChanges (Signal signal)
+    {
+        const auto in = input (signal);
+        const auto presets = ui::factoryPresets();
+
+        std::vector<juce::AudioBuffer<float>> held;
+        for (const auto& p : presets)
+            held.push_back (render (in, settingsFor (p), settingsFor (p)));
+
+        size_t known = 0;
+        for (const auto& [a, b] : riskyChanges())
+        {
+            const auto r = burst (in, settingsFor (presets[a]), settingsFor (presets[b]), held[a], held[b]);
+            const auto* k = knownBurst (signal, presets[a].name, presets[b].name);
+            known += k != nullptr ? 1 : 0;
+
+            INFO (presets[a].name << " to " << presets[b].name << ", " << nameOf (signal) << ": " << r.db << " dB over at " << r.atMs
+                                  << " ms, " << r.overLimit << " dB over the limit");
+            CHECK (r.overLimit < (k != nullptr ? k->overLimit + 0.05 : 0.0));
+        }
+
+        CHECK (known == (size_t) std::ranges::count (knownBursts, signal, &KnownBurst::signal));
+    }
+}
+
+TEST_CASE ("Switching presets with Auto on does not burst, tone", "[chain][autogain][drivechange][presets]")
+{
+    checkPresetChanges (Signal::tone);
+}
+
+TEST_CASE ("Switching presets with Auto on does not burst, noise", "[chain][autogain][drivechange][presets]")
+{
+    checkPresetChanges (Signal::noise);
 }
 
 TEST_CASE ("An ordinary Drive move with Auto on stays between the levels it passes", "[chain][autogain][drivechange]")
@@ -329,6 +409,62 @@ TEST_CASE ("Auto rises no faster than a hot circuit drains", "[chain][autogain][
         CHECK (rise < 4.5);
         CHECK (std::abs (toDb (power (moved, at (110.0)) / power (held, at (110.0)))) < 0.1);
     }
+}
+
+TEST_CASE ("A filter switched on from Off starts at its cutoff", "[chain][drivechange]")
+{
+    // Were the cutoff swept there, Low Cut would let the lows into the circuit and High Cut would mute the sound.
+    const auto in = input (Signal::tone);
+    const auto off = with (Model::desk, 1.0f, false);
+
+    auto check = [&] (const char* name, const ChainSettings& before, const ChainSettings& on)
+    {
+        SaturatorChain chain;
+        chain.prepare (rate, block, 2);
+        dsp::ChainMeters meters;
+        auto moved = in;
+        for (int start = 0; start < length; start += block)
+        {
+            juce::AudioBuffer<float> view (moved.getArrayOfWritePointers(), 2, start, block);
+            chain.process (view, start < changeAt / 4 ? before : start < changeAt ? off : on, false, meters);
+        }
+
+        const auto heldOff = render (in, off, off), heldOn = render (in, on, on);
+        double low = 200.0, high = -200.0;
+        for (int start = changeAt; start + window <= length; start += hop)
+        {
+            const auto now = toDb (power (moved, start));
+            const auto a = toDb (power (heldOff, start)), b = toDb (power (heldOn, start));
+            low = std::min (low, now - std::min (a, b));
+            high = std::max (high, now - (start < arrivedAt ? std::max (a, b) : b));
+        }
+
+        const auto bend = [] (const juce::AudioBuffer<float>& b)
+        {
+            const auto* x = b.getReadPointer (0);
+            float worst = 0.0f;
+            for (int i = changeAt; i < length; ++i)
+                worst = std::max (worst, std::abs (x[i] - 2.0f * x[i - 1] + x[i - 2]));
+            return worst;
+        };
+
+        INFO (name << ": " << low << " dB under the quieter setting, " << high << " dB over the louder one");
+        CHECK (low > -2.0);
+        CHECK (high < 0.5);
+        CHECK (bend (moved) < 1.5f * bend (heldOff));
+    };
+
+    auto highCut = off, highCutLow = off, lowCut = off, lowCutLow = off;
+    highCut.highCutHz = 12000.0f;
+    highCutLow.highCutHz = 2000.0f;
+    lowCut.lowCutHz = 350.0f;
+    lowCutLow.lowCutHz = 25.0f;
+
+    check ("High Cut 12 kHz, never on before", off, highCut);
+    check ("High Cut 12 kHz, last on at 2 kHz", highCutLow, highCut);
+    check ("Low Cut 350 Hz, never on before", off, lowCut);
+    check ("Low Cut 350 Hz, last on at 25 Hz", lowCutLow, lowCut);
+    check ("Low Cut 25 Hz, last on at 350 Hz", lowCut, lowCutLow);
 }
 
 TEST_CASE ("Drive and preset change report", "[.report92]")

@@ -87,8 +87,10 @@ public:
         fadeRamp.assign ((size_t) maxOsBlock, 1.0f);
         deltaRamp.assign ((size_t) maxOsBlock, 0.0f);
         modeRamp.assign ((size_t) maxOsBlock, 1.0f);
+        lcAmtRamp.assign ((size_t) maxOsBlock, 0.0f);
+        hcAmtRamp.assign ((size_t) maxOsBlock, 0.0f);
 
-        for (auto* v : { &lcHz, &lcQ, &lcAmt, &hcHz, &hcAmt, &tone, &emph, &bias, &autoOn })
+        for (auto* v : { &lcHz, &lcQ, &hcHz, &tone, &emph, &bias, &autoOn })
             v->assign (maxSubBlocks, 0.0);
 
         const auto t = SaturatorChain::transitionSeconds;
@@ -125,6 +127,10 @@ public:
         oversampler->reset();
         activeModel = previousModel = static_cast<int> (s.model);
         modelFadeRemaining = 0;
+
+        // A filter that is off keeps its last cutoff (targetsFor); after a reset there is none.
+        smLcHz.setCurrentAndTargetValue (params::lowCutMinHz);
+        smHcHz.setCurrentAndTargetValue (params::highCutMaxHz);
 
         const auto t = targetsFor (s);
         mainPath.setDrive (t.driveDb);
@@ -212,7 +218,6 @@ public:
             for (int sb = 0, start = 0; start < N; ++sb, start += subBlock)
             {
                 c.lowCut.setCoefficients (lcHz[(size_t) sb], lcQ[(size_t) sb], osRate);
-                const auto amount = lcAmt[(size_t) sb];
                 const int end = std::min (N, start + subBlock);
 
                 if (emphasisActive)
@@ -227,7 +232,7 @@ public:
                 {
                     const double in = x[i];
                     const double hp = c.lowCut.processHighpass (in);
-                    double v = (in + amount * (hp - in)) * path.driveRamp[(size_t) i];
+                    double v = (in + (double) lcAmtRamp[(size_t) i] * (hp - in)) * path.driveRamp[(size_t) i];
 
                     if (emphasisActive)
                         v = c.preEmphasis.process (v);
@@ -272,7 +277,6 @@ public:
             {
                 c.highCut.setCoefficients (hcHz[(size_t) sb], highCutQ, osRate);
                 c.tilt.setCoefficients (tonePivotHz, tone[(size_t) sb], toneMaxDb, osRate);
-                const auto amount = hcAmt[(size_t) sb];
                 const int end = std::min (N, start + subBlock);
 
                 for (int i = start; i < end; ++i)
@@ -286,7 +290,7 @@ public:
                     }
 
                     const double lp = c.highCut.processLowpass (y);
-                    y += amount * (lp - y);
+                    y += (double) hcAmtRamp[(size_t) i] * (lp - y);
                     y = c.tilt.process (y) * path.autoRamp[(size_t) i];
 
                     const double d = c.dry[(size_t) i];
@@ -351,8 +355,7 @@ private:
         t.sideDriveDb = sideDriveDb;
         t.autoOn   = s.autoGain ? 1.0f : 0.0f;
         t.mix      = juce::jlimit (0.0f, 1.0f, s.mix);
-        // When a filter is switched off it fades out at its last frequency, so turning it
-        // off/on never sweeps the cutoff audibly.
+        // A filter switched off fades out at its last frequency, so its cutoff does not sweep.
         t.lcHz     = lcOff ? smLcHz.getTargetValue() : s.lowCutHz;
         t.hcHz     = hcOff ? smHcHz.getTargetValue() : s.highCutHz;
         t.lcQ      = (float) (s.weight ? weightQ : lowCutQ);
@@ -363,9 +366,23 @@ private:
         t.bias     = biasAmount;
         t.delta    = s.delta ? 1.0f : 0.0f;
 
-        if (t.lcHz <= 0.0f) t.lcHz = params::lowCutMinHz;
-        if (t.hcHz <= 0.0f) t.hcHz = params::highCutMaxHz;
         return t;
+    }
+
+    static bool isOff (const juce::SmoothedValue<float>& filterAmount) noexcept
+    {
+        return ! filterAmount.isSmoothing() && myzel::dsp::isExactly (filterAmount.getTargetValue(), 0.0f);
+    }
+
+    /** A filter that was off fades in at its new cutoff. Swept there from its last one, Low Cut would let the lows
+        into the circuit meanwhile, and High Cut would mute more than it should. */
+    static void setCutoff (juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative>& cutoff, float target,
+                           const juce::SmoothedValue<float>& filterAmount) noexcept
+    {
+        if (isOff (filterAmount))
+            cutoff.setCurrentAndTargetValue (target);
+        else
+            cutoff.setTargetValue (target);
     }
 
     void updateTargets (const ChainSettings& s) noexcept
@@ -375,8 +392,14 @@ private:
         sidePath.setDrive (t.sideDriveDb);
         smAutoOn.setTargetValue (t.autoOn);
         mix.setTargetValue (t.mix);
-        smLcHz.setTargetValue (t.lcHz);
-        smHcHz.setTargetValue (t.hcHz);
+
+        // What Low Cut holds from its last cutoff would tick at the new one.
+        if (isOff (smLcAmt) && t.lcAmt > 0.0f)
+            for (auto& c : channels)
+                c.lowCut.reset();
+
+        setCutoff (smLcHz, t.lcHz, smLcAmt);
+        setCutoff (smHcHz, t.hcHz, smHcAmt);
         smLcQ.setTargetValue (t.lcQ);
         smLcAmt.setTargetValue (t.lcAmt);
         smHcAmt.setTargetValue (t.hcAmt);
@@ -465,6 +488,12 @@ private:
         for (int i = 0; i < N; ++i)
             mixRamp[(size_t) i] = mix.getNextValue();
 
+        for (int i = 0; i < N; ++i)
+        {
+            lcAmtRamp[(size_t) i] = smLcAmt.getNextValue();
+            hcAmtRamp[(size_t) i] = smHcAmt.getNextValue();
+        }
+
         deltaActive = smDelta.isSmoothing() || smDelta.getTargetValue() > 0.0f;
 
         if (deltaActive)
@@ -496,8 +525,6 @@ private:
             lcHz[(size_t) sb]  = smLcHz.skip (len);
             hcHz[(size_t) sb]  = smHcHz.skip (len);
             lcQ[(size_t) sb]   = smLcQ.skip (len);
-            lcAmt[(size_t) sb] = smLcAmt.skip (len);
-            hcAmt[(size_t) sb] = smHcAmt.skip (len);
             tone[(size_t) sb]  = smTone.skip (len);
             emph[(size_t) sb]  = smEmph.skip (len);
             bias[(size_t) sb]  = smBias.skip (len);
@@ -743,8 +770,8 @@ private:
     GainSmoother smLcHz, smHcHz;
     juce::SmoothedValue<float> mix, smLcQ, smLcAmt, smHcAmt, smTone, smEmph, smBias, smAutoOn, smDelta;
 
-    std::vector<float> mixRamp, fadeRamp, deltaRamp, modeRamp;
-    std::vector<double> lcHz, lcQ, lcAmt, hcHz, hcAmt, tone, emph, bias, autoOn;
+    std::vector<float> mixRamp, fadeRamp, deltaRamp, modeRamp, lcAmtRamp, hcAmtRamp;
+    std::vector<double> lcHz, lcQ, hcHz, tone, emph, bias, autoOn;
     Path mainPath, sidePath;
 
     bool deltaActive = false, smEmphActive = false, biasSubBlocksPending = false;

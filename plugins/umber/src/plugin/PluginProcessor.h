@@ -83,7 +83,10 @@ public:
     juce::UndoManager& getUndoManager() noexcept override { return undoManager; }
 
     /** Non-parameter UI state (e.g. editor scale) persisted with the session. */
-    juce::ValueTree getUiState() override { return apvts.state.getOrCreateChildWithName ("UI", nullptr); }
+    juce::ValueTree getUiState() override { return snapshot.tree().getOrCreateChildWithName ("UI", nullptr); }
+
+    /** What saves and restores the session on any thread. */
+    myzel::plugin::SessionSnapshot* getSession() noexcept override { return &snapshot; }
 
     /** Bumped whenever the saved-state format changes, so old sessions can be migrated. */
     static constexpr int stateVersion = 1;
@@ -96,7 +99,7 @@ private:
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::bypass, params::delta } };
-    myzel::plugin::SessionSnapshot snapshot { apvts };      // what getStateInformation reads
+    myzel::plugin::SessionSnapshot snapshot { apvts, &undoManager };      // what getStateInformation reads
     dsp::SaturatorChain chain;
     MeterValues meters;
     std::unique_ptr<myzel::plugin::PresetManager> presets;

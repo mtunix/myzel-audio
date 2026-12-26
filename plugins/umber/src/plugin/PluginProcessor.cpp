@@ -111,14 +111,14 @@ void UmberProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void UmberProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    const auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    const auto state = myzel::plugin::sessionState::read (snapshot, data, sizeInBytes);
 
     if (! state.isValid())
         return;
 
     // Future: migrate older state versions here, based on state[sessionState::versionId].
     // replaceState() loads a parameter the session lacks (one added since) at its default.
-    myzel::plugin::sessionState::restore (apvts, state);
+    myzel::plugin::sessionState::restore (snapshot, state);
 
     // A restored session starts with a fresh history. Hosts may call this off the message
     // thread, and UndoManager is message-thread only.

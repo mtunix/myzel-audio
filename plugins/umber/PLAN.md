@@ -22,6 +22,7 @@ are our own.
 | Auto follows the drive (#92, 2026-12-25, *to confirm by ear*) | Auto's gain is read from its table at the smoothed Drive, Bias and Emphasis, every 32 oversampled samples, for Mid and Side alike. It had a 50 ms ramp of its own beside Drive's 30 ms, so Drive arrived first and burst by 8 to 17 dB. Auto **rises by at most 0.4 dB per ms**: a hot circuit sheds its charge with about 22 ms (Valve's grid leak), and a faster Auto lifts that charge. The price is a deeper dip on big drops. Rejected: equal ramps (still +1.5 to +5.6 dB); following without the rise limit (Drive 9 to 1 on Valve then bursts more than before, 10 to 12 dB instead of 8) |
 | Each circuit keeps its own drive through a model switch (#92, 2026-12-25, *to confirm by ear*) | The outgoing circuit stays at its drive and Auto gain, the incoming one starts at the new ones, and each has its own de-emphasis and DC blocker. They shared one drive ramp, so a rested circuit was first charged by the old drive, up to 45 dB hotter. **Not done:** the same handover to a rested copy when the circuit stays the same (*Auto while Drive changes*) |
 | Sessions are saved from a published copy (#84, 2026-12-25, *to confirm*) | `getStateInformation` reads `common/plugin/SessionSnapshot`, never the live tree, which the message thread may be writing. The saved bytes are the same (`tests/SessionTests.cpp`) |
+| What a control shows reads back as itself (#103, 2026-12-26, *to confirm*) | Just inside Off a cut-off shows the decimals that tell it from Off ("20.3 Hz", "19.98 kHz"; "20 Hz" and "20 kHz" are Off), and an Output that rounds to 0 dB has no sign. Typed numbers take a decimal comma (`common/plugin/TypedNumber.h`). `UmberTests "[text]"` Text that says nothing leaves every parameter where it is, and a choice takes its names in any case (#107). |
 
 ## Controls
 
@@ -191,18 +192,38 @@ settings held on the same input. Before → after, in dB over it, the worse of t
   the input muted until Drive has arrived, and with Auto off from then on. A change of circuit gets only the 3 dB.
   With Drive arrived, the falling case therefore checks only that Auto is not above its final gain;
   the 0.4 dB per ms has a test of its own.
-- **Factory presets** (1406 pairs, tone / noise): over 3 dB 212 / 172 → 12 / 17. Those left above 5.5 dB go from a Slam
-  preset on Valve to a gentle one on Valve. Five pairs pass the limit above by up to 1.1 dB (up to 1.2 dB more than
-  before), all into AM Transmitter or Snare Crack; probably their Low Cut, which ramps in over 20 to 50 ms, not traced.
-  The test holds the gentlest and the hottest preset of every circuit against each other.
+- **Factory presets** (1406 pairs, tone / noise): over 3 dB 212 / 172 → 12 / 17, and 11 / 18 since the filters below.
+  Those left above 5.5 dB go from a Slam preset on Valve to a gentle one on Valve. The test covers the 411 pairs that come
+  near the limit; of the others none is closer than 1.2 dB.
+- **Four changes stay over the limit,** all into Class A, none of them through Auto (with Auto off they burst the same).
+  They are listed by name in the test:
+  - Into Snare Crack, tone, from Radio Voice (+0.24 dB) and Blown Speaker (+0.07): Low Cut comes down from 400 or 300 to
+    120 Hz while Weight comes on, and its bump passes the 220 Hz tone. The filters alone are 1.5 to 1.9 dB over; Class A,
+    driven harder by that, starts louder than it settles and adds the rest.
+  - Into AM Transmitter, noise, from Blown Speaker (+1.06) and Synth Fuzz Lead (+0.25): the rested Class A starts
+    louder than it settles. From Blown Speaker it is 4.5 dB over its settled level 24 ms after the change, 1.5 dB of
+    that from the filters, and settles in another 50 ms. The limit allows for such a start only when Drive rises, and
+    here it falls. A cure would have to change how Class A starts.
+- **A filter switched on from Off starts at its cutoff** (2026-12-26, *to confirm*). It swept there in 50 ms from its last
+  cutoff, and the first time after loading from 1 Hz, the default of JUCE's multiplicative smoother. So Low Cut let the
+  lows into the circuit for about 45 ms (Synth Fuzz Lead to AM Transmitter, tone: 3.4 dB over, now 0.3), and High Cut muted
+  the sound for about 20 ms, by 19 dB (tone) to 27 dB (noise), with no other change. Preset changes that dip more than
+  10 dB below the quieter setting: 487 → 20 of 2812. The filters' fades now run per sample; in steps of 32, Low Cut ticked.
+  Weight still glides, because at once its bump drives Class A harder. The price: 17 pairs burst more by 0.5 to 2.9 dB,
+  all under 3 dB (some were hidden by High Cut's hole), and 23 dip deeper, 22 of them by 0.5 to 3.7 dB and Synth Fuzz Lead
+  to Megaphone by 11 dB for about 15 ms, as Fuzz recovers. All but one of these with the tone only.
 - **What is left is the circuit draining.** Burnt Toast to Warm Blanket (Valve, Drive 9 + Slam to 3) bursts by 12.1 dB
   (tone) and 13.7 dB (noise), 12.2 and 13.8 before. Slam charges the grid capacitor and cuts the triode off; as it
   drains, the plate swings back. With Auto off and *silence* after the change the circuit alone gives the same pulse:
   1.10 peak at 61 ms, all of it below 60 Hz (Drive 9 + Slam to 3, no filters). Auto then lifts it, because Warm Blanket
   needs far more gain than Burnt Toast. High-passed at 60 Hz, that plain change is 0.3 dB over. So neither a crossfade
-  (there is none) nor the tone filters cause it. Class A cuts out for up to 0.2 s after a big drop, as before. A cure
-  would be a second, rested instance of each circuit to fade to on a big drop: about twice the circuits' memory and
-  preparation, in place of a real circuit's recovery.
+  (there is none) nor the tone filters cause it. Class A cuts out for up to 0.3 s after a big drop, as before. Turned by
+  hand (Valve, Drive 9 to 1 in 0.1 s or more, tone) the thump stays under 1 dB: only jumps cause it.
+- **A second, rested copy to fade to, as a prototype (#102, open):** a drop of 6 dB or more at once fades in 20 ms to a
+  rested instance of the same circuit. No thump, dip or hole is left in Burnt Toast to Warm Blanket, Drive 9 to 1 and
+  9 + Slam to 1 on Valve, and 9 + Slam to 1 on Class A (0.0 dB over). It costs 180 kB per stereo instance (1.5 MB
+  now) and a second preparation of every circuit (not timed), and gives up a real circuit's recovery. A drop to a
+  setting that is still hot gets Class A's loud start: 9 + Slam to 9 is 4.0 dB over, 0.4 today.
 - **Ordinary moves get steadier.** Drive 3 to 5 and back in 150 ms each, tone: the level moves by at most 0.09 dB in
   5 ms (0.28 before) and stays between the levels of the settings it passes. Drive 1 to 9 in 2 s: 0.04 dB (0.08 before).
 - **Big drops dip deeper**, and Auto arrives after about 65 ms instead of 50 (tone): Drive 9 to 1 on Valve by 9.0 dB

@@ -1,3 +1,4 @@
+#include "common/testing/ParameterTextChecks.h"
 #include "support/ProcessorHelpers.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -251,6 +252,9 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
     CHECK (textAt (p, params::focus, 70.0f) == "70 %");
     CHECK (textAt (p, params::release, 40.0f) == "40 ms");
     CHECK (textAt (p, params::release, 5.0f) == "5.0 ms");
+    CHECK (textAt (p, params::release, 9.96f) == "10 ms");
+    CHECK (textAt (p, params::release, 38.028f) == "38 ms");
+    CHECK (textAt (p, params::harshRelease, 299.6f) == "300 ms");
     CHECK (textAt (p, params::lookahead, 5.0f) == "5.0 ms");
     CHECK (textAt (p, params::keyHpf, 20.0f) == "Off");
     CHECK (textAt (p, params::keyHpf, 120.0f) == "120 Hz");
@@ -271,6 +275,8 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
     CHECK_THAT (valueForText (p, params::keyHpf, "off"), WithinAbs (20.0, 1.0e-3));
     CHECK_THAT (valueForText (p, params::keyHpf, "Off"), WithinAbs (20.0, 1.0e-3));
     CHECK_THAT (valueForText (p, params::release, "120 ms"), WithinRel (120.0f, 1.0e-5f));
+    for (const auto* text : { "0.2 s", "0,2 s", "0,200 S", "200", "200000 us" })
+        CHECK_THAT (valueForText (p, params::release, text), WithinRel (200.0f, 1.0e-5f));
     CHECK_THAT (valueForText (p, params::focus, "35 %"), WithinAbs (35.0, 1.0e-4));
     CHECK_THAT (valueForText (p, params::detectHigh, "99k"), WithinAbs (20000.0, 1.0e-2));   // clamped
     CHECK_THAT (valueForText (p, params::speedAuto, "Manual"), WithinAbs (0.0, 1.0e-6));
@@ -282,16 +288,25 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
     CHECK_THAT (valueForText (p, params::thresholdAbs, minus + "40"), WithinAbs (-40.0, 1.0e-4));
     CHECK_THAT (valueForText (p, params::detectLow, "4,5 kHz"), WithinRel (4500.0f, 1.0e-5f));
     CHECK_THAT (valueForText (p, params::detectLow, "4,5k"), WithinRel (4500.0f, 1.0e-5f));
+    CHECK_THAT (valueForText (p, params::detectLow, "4,500 Hz"), WithinRel (4500.0f, 1.0e-5f));
     CHECK_THAT (valueForText (p, params::harshWidth, "0,5"), WithinAbs (0.5, 1.0e-4));
     CHECK_THAT (valueForText (p, params::output, "-0,25 dB"), WithinAbs (-0.25, 1.0e-4));
 
     // Text that does not parse, or could be misread, leaves the value where it is.
     setParam (p, params::detectLow, 6000.0f);
-    for (const auto* text : { "bright", "", "k", "4,500 Hz", "4.5.1k", "5-3k", "1e4", "-", "+" })
+    for (const auto* text : { "bright", "", "k", "4.5.1k", "5-3k", "1e4", "-", "+" })
     {
         INFO ("'" << text << "'");
         CHECK_THAT (valueForText (p, params::detectLow, text), WithinRel (6000.0f, 1.0e-4f));
     }
+    for (const auto value : { 0.0f, 1.0f })
+        for (const auto* id : { params::harshOn, params::speedAuto, params::shape })
+        {
+            setParam (p, id, value);
+            for (const auto* text : { "abc", "-", "" })
+                CHECK_THAT (valueForText (p, id, text), WithinAbs (value, 1.0e-6));
+        }
+    CHECK_THAT (valueForText (p, params::shape, "spectral"), WithinAbs (1.0, 1.0e-6));
     setParam (p, params::range, 11.0f);
     CHECK_THAT (valueForText (p, params::range, "lots"), WithinAbs (11.0, 1.0e-3));
     setParam (p, params::output, 3.0f);
@@ -372,4 +387,11 @@ TEST_CASE ("Parameters: Key HPF is Off exactly where it reads Off", "[parameters
         INFO ("x = " << x);
         CHECK ((keyHpf.getText (x, 32) == "Off") == params::isKeyHpfOff (keyHpf.convertFrom0to1 (x)));
     }
+}
+
+TEST_CASE ("Parameters: what a control shows reads back as itself", "[parameters][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    HaliteProcessor p;
+    myzel::testing::checkTextRoundTrips (p);
 }

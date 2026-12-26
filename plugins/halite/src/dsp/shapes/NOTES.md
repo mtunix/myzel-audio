@@ -145,6 +145,13 @@ no stereo mode.
 - **Lanes.** A lane is a shape in a stereo mode (and, for Split, bell or shelf). Any change of it
   starts the other lane from rest, unheard, and crossfades what the two remove over 30 ms (raised
   cosine) once it can be heard, both running. A change while one waits or fades waits for its end.
+  - **Every fade starts and ends at its own sample, whatever the host's block size** (issue #108): what starts a
+    lane or a fade is decided at a chunk's first sample, and a chunk ends where the next such decision falls due
+    (the new lane complete, its mode's reductions at the output, a fade landing while another change waits). Until
+    the detector's first hop in a new mode is in, a chunk also starts at the sample that completes a hop: that hop
+    changes what the waiting lane reads. As first built the decisions fell on block and chunk edges: a Stereo change
+    rendered up to 0.2 apart at blocks of 1 to 441 and of 512 samples. *Measured*: bit-identical at 1, 16, 37, 441
+    and 512, with Stereo, Shape, both, Listen and the latency automated, every first shape, Normal and Live, Harsh on.
   - A lane that starts Spectral is handed the frame of input before it (from the dry delay) and is
     heard once its first frame's overlap-add is complete, one frame later (10.7 ms at 48 kHz); it
     takes the target of a Spectral lane it replaces (`spectral/NOTES.md`, *Crossfades*). No block
@@ -152,8 +159,7 @@ no stereo mode.
     frames of input before it in one block: 12 frames, 539 µs of a 333 µs block at 192 kHz).
   - After a **Stereo** change the new lane fades in once everything it removes is made of the new
     mode's reductions: once the detector's first hop in that mode has reached the output (the
-    look-ahead earlier than the audio: 7–11 ms at 48 kHz with 5 ms of look-ahead and 256-sample
-    chunks, Spectral a frame later). The outgoing lane holds its own mode's last reduction meanwhile (as first built,
+    look-ahead earlier than the audio, Spectral a frame later). The outgoing lane holds its own mode's last reduction meanwhile (as first built,
     both lanes read whichever mode the detector was in: about 5.6 ms after a change the outgoing
     lane, still at about 0.9 of the fade, cut a channel by a reduction that channel never had,
     7 dB within 1.3 ms; the reviewer's trace).

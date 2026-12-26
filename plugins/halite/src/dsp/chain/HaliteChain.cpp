@@ -248,8 +248,8 @@ void HaliteChain::process (float* const* channels, int numChannels, int numSampl
     publisher.playing = timeline.known && timeline.playing;
     displayFeed.noteTransport (displayFeed.clock() - samplePosition, publisher.playing);
 
-    for (int offset = 0; offset < numSamples; offset += chunk)
-        processChunk (channels, offset, std::min (chunk, numSamples - offset), numChannels, s, key, numKeyChannels);
+    for (int offset = 0; offset < numSamples;)
+        offset += processChunk (channels, offset, std::min (chunk, numSamples - offset), numChannels, s, key, numKeyChannels);
 
     publish();
 
@@ -260,9 +260,12 @@ void HaliteChain::process (float* const* channels, int numChannels, int numSampl
     chainStatus.latencySamples.store (latency, std::memory_order_relaxed);
 }
 
-void HaliteChain::processChunk (float* const* channels, int offset, int n, int numChannels, const ChainSettings& s,
-                                const float* const* key, int numKeyChannels) noexcept
+int HaliteChain::processChunk (float* const* channels, int offset, int n, int numChannels, const ChainSettings& s,
+                               const float* const* key, int numKeyChannels) noexcept
 {
+    // What starts a fade or a lane is decided here, at the chunk's first sample; the chunk then ends where the
+    // next such decision falls due, so the host's block size never moves one (NOTES.md, Crossfades).
+
     // A new latency fades out, switches while silent and fades back in once the lane is ready;
     // until the switch the detector keeps the look-ahead of the latency the audio has, so the
     // reductions stay lined up.
@@ -320,12 +323,56 @@ void HaliteChain::processChunk (float* const* channels, int offset, int n, int n
     }
     auto& current = lanes[(size_t) activeLane];
     auto& other = lanes[(size_t) (1 - activeLane)];
+
+    // The reductions, on the audio's clock: Normal reads the input hop of each delayed sample, Live
+    // (no delay) the hop before it, the newest one that is complete.
+    const auto start = samplePosition - latency - (latencyMode == LatencyMode::live ? Detector::hopSize : 0);
+
+    // A lane fades in once what it removes is complete and, after a Stereo change, once everything
+    // it removes is made of the new mode's reductions: the depths here, Spectral's frames a frame earlier.
+    if (changing)
+    {
+        auto wait = other.samplesUntilReady();
+        if (const auto mode = other.config().stereo; mode != current.config().stereo)
+            wait = std::max (wait, reductions.samplesUntilOnly (mode, other.config().shape == Shape::spectral ? start - latency : start));
+        if (wait > 0)
+        {
+            n = std::min (n, wait);
+        }
+        else
+        {
+            changing = false;
+            laneFade.moveTo (true);
+        }
+    }
+    if (laneFade.moving())
+        n = std::min (n, laneFade.remaining());
+    if (s.listen != listen)
+        n = std::min (n, listenFade.remaining());
+
+    // Back in after a change of latency, once the lane plays what it should.
+    if (latencyMode != s.detector.latency)
+        n = std::min (n, latencyGain.remaining());
+    else if (const auto wait = current.samplesUntilReady(); wait > 0)
+        n = std::min (n, wait);
+    else
+        latencyGain.moveTo (true);
+
     const auto otherRuns = changing || laneFade.moving();
 
     // The detector works in the stereo mode of the lane the chain is heading to.
     auto detectorSettings = s.detector;
     detectorSettings.latency = latencyMode;
     detectorSettings.stereo = (otherRuns ? other : current).config().stereo;
+
+    // Its first hop in a new mode changes what that lane reads from the sample that completes the hop on:
+    // a chunk starts there.
+    if (! reductions.newestIsIn (detectorSettings.stereo))
+    {
+        const auto beforeLast = Detector::hopSize - 1 - (int) (samplePosition & (Detector::hopSize - 1));
+        n = std::min (n, beforeLast > 0 ? beforeLast : Detector::hopSize);
+    }
+
     publisher.mode = detectorSettings.stereo;
     publisher.settings = &detectorSettings;
     publisher.feedOffset = displayFeed.clock() - samplePosition;
@@ -366,27 +413,6 @@ void HaliteChain::processChunk (float* const* channels, int offset, int n, int n
             harshTriggerDelay[c].process (harshTap[path].data(), harshTrigger[c].data(), n, latency);
         }
     }
-
-    // The reductions, on the audio's clock: Normal reads the input hop of each delayed sample, Live
-    // (no delay) the hop before it, the newest one that is complete.
-    const auto start = samplePosition - latency - (latencyMode == LatencyMode::live ? Detector::hopSize : 0);
-
-    // A lane fades in once what it removes is complete and, after a Stereo change, once everything
-    // it removes is made of the new mode's reductions: the depths here, Spectral's frames a frame earlier.
-    if (changing && other.ready())
-    {
-        const auto mode = other.config().stereo;
-        const auto from = other.config().shape == Shape::spectral ? start - latency : start;
-        if (mode == current.config().stereo || reductions.readsOnly (mode, from))
-        {
-            changing = false;
-            laneFade.moveTo (true);
-        }
-    }
-
-    // Back in after a change of latency, once the lane plays what it should.
-    if (latencyMode == s.detector.latency && current.ready())
-        latencyGain.moveTo (true);
 
     // Split designs its cut once per segment, for the segment's last sample: the depths run on to the
     // end of the segment that holds this chunk's last sample. Segments sit inside the hops of the
@@ -533,6 +559,7 @@ void HaliteChain::processChunk (float* const* channels, int offset, int n, int n
     displayFeed.spectral (running.config().shape == Shape::spectral ? &running.spectralShape() : nullptr, s.detector.detection, n);
 
     samplePosition += n;
+    return n;
 }
 
 } // namespace halite::dsp

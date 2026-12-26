@@ -42,13 +42,16 @@ public:
         std::atomic_thread_fence (std::memory_order_release);
     }
 
-    /** Writer, between begin (n) and end (n): n samples of one stream from the write position. */
-    void write (int stream, const float* source, int n) noexcept
+    /** Writer, between begin (n) and end (n): n samples of one stream from the write position, each through `read` (float to float). */
+    template <typename Read>
+    void write (int stream, const float* source, int n, Read read) noexcept
     {
         auto* s = streams[(size_t) stream].get();
         for (int i = 0; i < n; ++i)
-            s[(cursor + (std::uint64_t) i) & mask].store (source[i], std::memory_order_relaxed);
+            s[(cursor + (std::uint64_t) i) & mask].store (read (source[i]), std::memory_order_relaxed);
     }
+
+    void write (int stream, const float* source, int n) noexcept { write (stream, source, n, [] (float x) { return x; }); }
 
     /** Writer: the n samples begun are in every stream. */
     void end (int n) noexcept

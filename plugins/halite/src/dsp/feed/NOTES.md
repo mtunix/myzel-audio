@@ -76,6 +76,14 @@ Message-thread helpers, one owner each, no allocation after `prepare()`:
   and the Out meter are what the host receives. Both channels: the analyser averages their powers
   (a Side cut shows; a mono sum would hide it). The In and Out meters read the same streams on the
   message thread: the audio thread has no meter code.
+- **What is no signal** (issue #116): `DisplayFeed::audio`, the one place the display's audio passes, reads NaN and Inf
+  as silence and clamps the rest to ±16 (+24 dBFS), the detector's limits for its key. One infinite sample stood in the
+  meters for good, a NaN left them at the floor, 1e25 read over 300 dB after 10 s, and each stood in the Timeline for
+  its minute. Now the meters and the spectrum fall as after any loud click, back within six seconds down to −96 dB
+  (`BadSampleTests.cpp`); the audio is the same bit for bit. Viridian's rule, silence past +80 dBFS, was too wide here: what
+  Spectral sends for a frame after such a sample stays under it. Spectral's drawn target can stay off for longer, and rightly:
+  it is the one Spectral cuts to, whose learning waits until the voice gate has come down from a finite sample far past
+  the detector's limit (`SpectralAnalysis::learnFrame`; open).
 - **The spectrum's scale** is band power, not per-bin level: a sixth of an octave around each point
   (the width of Spectral's level estimate), in dB of mean square. Pink noise reads flat, a sine reads
   its mean square at any FFT size, and Spectral's target, made at 512 points, lands on the same scale
@@ -125,6 +133,6 @@ Tests: `HaliteTests_reduction "[feed]"` (streams bit for bit, a reader thread ag
 shared ring's own tests (`[ring]`),
 history against the chain's input and output, the output RMS (a sine 3 dB under its peak, silence, the
 louder channel by RMS, the removed part and Listen's signal left out, mono), events' stamps through play, stop and jump, the cut
-curves, Spectral's publication and its target's scale, the spectrum's and the meters' calibration);
+curves, Spectral's publication and its target's scale, the spectrum's and the meters' calibration; `BadSampleTests.cpp`, one sample that is no signal);
 `HaliteTests "[realtime]"` (the readers allocate nothing per frame; processBlock with the feed allocates
 nothing).

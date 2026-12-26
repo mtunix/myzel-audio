@@ -57,7 +57,8 @@ public:
     /**
         Audio thread: n samples leaving the chain, `dry` the latency-aligned input, `removed` what both
         bands remove from it, `out` what the plugin sends (1 or 2 channels each); `latency` the delay
-        `dry` has. Writes the sample streams, closes history records, and advances clock() by n.
+        `dry` has. Writes the sample streams, closes history records, and advances clock() by n. In
+        both NaN and Inf read as silence, and no sample as more than +24 dBFS (Detector::keyLimit).
     */
     void audio (const float* const* dry, const float* const* removed, const float* const* out, int numChannels, int n, int latency) noexcept;
 

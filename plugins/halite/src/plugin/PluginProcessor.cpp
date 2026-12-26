@@ -163,7 +163,7 @@ void HaliteProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void HaliteProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    auto state = myzel::plugin::sessionState::read (snapshot, data, sizeInBytes);
 
     if (! state.isValid())
         return;
@@ -175,7 +175,7 @@ void HaliteProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     // Future: migrate older state versions here, based on state[sessionState::versionId].
     addMissingDefaults (state, *this);
-    myzel::plugin::sessionState::restore (apvts, state);
+    myzel::plugin::sessionState::restore (snapshot, state);
     setLatencyMode (mode);
 
     // A restored session starts with a fresh history. Hosts may call this off the message thread,

@@ -7,6 +7,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
 #include <cstring>
 #include <functional>
 #include <memory>
@@ -26,6 +27,7 @@ struct ChainRun
     double rate = 48000.0;
     dsp::ChainSettings settings;
     std::vector<int> blocks { 512 };       // cycled
+    std::vector<int> changes;              // rising positions where a block starts whatever the size, as a host cuts at automation
     const Channels* key = nullptr;
     Automation automate;
 };
@@ -45,7 +47,9 @@ inline Channels runChain (const Channels& in, const ChainRun& run, dsp::HaliteCh
     size_t k = 0;
     for (int pos = 0; pos < n;)
     {
-        const auto len = std::min (run.blocks[k++ % run.blocks.size()], n - pos);
+        auto len = std::min (run.blocks[k++ % run.blocks.size()], n - pos);
+        if (const auto next = std::upper_bound (run.changes.begin(), run.changes.end(), pos); next != run.changes.end())
+            len = std::min (len, *next - pos);
         if (run.automate)
             run.automate (pos, s);
 

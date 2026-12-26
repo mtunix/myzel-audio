@@ -190,12 +190,20 @@ public:
         }
     }
 
-    /** Whether a render from input time `from` on, in `mode`, reads only hops made in it: the detector is in it, and its first hop has passed. */
-    bool readsOnly (StereoMode mode, std::int64_t from) const noexcept
+    /**
+        Samples from input time `from` on until a render in `mode` reads only hops made in it, 0 once it does. Before
+        the mode's first hop is in, one hop: none is read sooner than that after it came.
+    */
+    std::int64_t samplesUntilOnly (StereoMode mode, std::int64_t from) const noexcept
     {
         const auto& run = runs[(size_t) mode];
-        return any && newestMode == mode && run.seen && (from >> 5) - 2 >= run.first;
+        if (! newestIsIn (mode))
+            return hopSize;
+        return std::max<std::int64_t> ((run.first + 2) * hopSize - from, 0);
     }
+
+    /** Whether the newest hop was made in `mode`. */
+    bool newestIsIn (StereoMode mode) const noexcept { return any && newestMode == mode; }
 
     static float depthOf (float reductionDb) noexcept
     {
@@ -310,11 +318,14 @@ public:
         return largest;
     }
 
-    /** Whether a render from input time `from` on, in `mode`, reads only hops the detector made in it since it last changed mode. */
-    bool readsOnly (StereoMode mode, std::int64_t from) const noexcept
+    /** Samples from input time `from` on, or a part of them, until a render in `mode` reads only hops the detector made in it since it last changed mode; 0 once it does. */
+    int samplesUntilOnly (StereoMode mode, std::int64_t from) const noexcept
     {
-        return from >= boundary && tracks[(size_t) current].readsOnly (mode, from);
+        const auto wait = from < boundary ? boundary - from : tracks[(size_t) current].samplesUntilOnly (mode, from);
+        return (int) std::min<std::int64_t> (wait, std::numeric_limits<int>::max());
     }
+
+    bool newestIsIn (StereoMode mode) const noexcept { return tracks[(size_t) current].newestIsIn (mode); }
 
     /** Input time `t` on the hop grid of the track it reads: before the restart's boundary, the previous track's. */
     std::int64_t gridTime (std::int64_t t) const noexcept { return t < boundary ? t + shift : t; }

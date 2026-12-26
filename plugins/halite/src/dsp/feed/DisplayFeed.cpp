@@ -18,6 +18,16 @@ namespace
         return q * b > a ? q - 1 : q;
     }
 
+    /**
+        A sample as the display counts it, within the limits the detector reads its key in: one infinite sample or
+        NaN would stand in the meters for good, one of 1e25 for half a minute.
+    */
+    float measured (float x) noexcept
+    {
+        constexpr auto limit = (float) Detector::keyLimit;
+        return std::isfinite (x) ? std::clamp (x, -limit, limit) : 0.0f;
+    }
+
     // HaliteChain::frameSize () reaches 16384 points only above 768 kHz: the stage holds a frame of hops and a chunk.
     constexpr int largestFrame = 16384;
 }
@@ -149,8 +159,8 @@ void DisplayFeed::audio (const float* const* dry, const float* const* removed, c
     for (int c = 0; c < 2; ++c)
     {
         const auto source = std::min (c, channels - 1);
-        fifo.write (SampleFifo::inputStream (c), dry[source], n);
-        fifo.write (SampleFifo::outputStream (c), out[source], n);
+        fifo.write (SampleFifo::inputStream (c), dry[source], n, measured);
+        fifo.write (SampleFifo::outputStream (c), out[source], n, measured);
     }
     fifo.end (n);
 
@@ -189,10 +199,10 @@ void DisplayFeed::audio (const float* const* dry, const float* const* removed, c
             auto squares = 0.0;
             for (int j = i; j < end; ++j)
             {
-                const auto o = d[j] - r[j];
-                inputPeak = std::max (inputPeak, std::abs (d[j]));
+                const auto o = measured (d[j] - r[j]);
+                inputPeak = std::max (inputPeak, std::abs (measured (d[j])));
                 outputPeak = std::max (outputPeak, std::abs (o));
-                removedPeak = std::max (removedPeak, std::abs (r[j]));
+                removedPeak = std::max (removedPeak, std::abs (measured (r[j])));
                 squares += (double) o * o;
             }
             outputSquares[(size_t) c] += squares;

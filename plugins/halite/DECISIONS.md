@@ -946,3 +946,14 @@ review):
      the version in the order of Settled 136, so the bytes are the same: 81 sessions written by the old build save
      again byte for byte. Alternatives: a lock around every write to the tree (the preset manager, A/B and undo
      would all have to take it); saving on the message thread and waiting (a deadlock when the host holds it).
+176. **Stereo, Shape and Listen changes start their fades at a sample of their own, never at a block's edge** (issue
+     #108, 2026-12-26, to confirm): shapes/NOTES.md, *Crossfades*. Steady output is the same bit for bit and the goldens
+     are untouched; around a Stereo change the fade starts up to a chunk (256 samples) earlier than before. Alternative:
+     a fixed wait after each change, simpler, but as long as the longest look-ahead for every shape.
+177. **Release times are whole milliseconds from 10 ms up, and typed text goes through the shared reader** (issue #107,
+     2026-12-26, to confirm; common/DESIGN.md, `TypedNumber.h`): "0.2 s" is 200 ms, Shape takes "spectral", and "abc"
+     leaves a switch or a choice where it is. "4,500 Hz", refused before as possibly misread, is 4500 Hz as in the
+     other plugins; so a lone comma before three digits in a dB value is also a thousands separator.
+178. **The display reads audio within the detector's limits** (issue #116, 2026-12-26, to confirm): NaN and Inf as silence, the
+     rest clamped to +24 dBFS (feed/NOTES.md, *What is no signal*). A signal above +24 dBFS therefore reads +24 on
+     the meters. Alternative: silence past +80 dBFS as Viridian, which left the meters off for longer than four seconds.

@@ -160,8 +160,9 @@ private:
     void restart (std::int64_t timelinePosition) noexcept;
     LaneConfig laneConfigFor (const ChainSettings&, int numChannels) const noexcept;
     void startLane (int index, const LaneConfig&, const ShapeLane* learned) noexcept;
-    void processChunk (float* const* channels, int offset, int n, int numChannels, const ChainSettings&,
-                       const float* const* key, int numKeyChannels) noexcept;
+    /** Up to n samples; how many it took. */
+    int processChunk (float* const* channels, int offset, int n, int numChannels, const ChainSettings&,
+                      const float* const* key, int numKeyChannels) noexcept;
     void publish() noexcept;
 
     double sampleRate = 44100.0;

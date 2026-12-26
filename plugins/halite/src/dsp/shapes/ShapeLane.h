@@ -62,12 +62,12 @@ public:
         After start(), Spectral only: the frame of input before the next call (`history`,
         numChannels, frameSize samples each, ending where the next call's input begins) goes into
         its first analysis, so it analyses what a lane that ran all along would. No frame runs here;
-        its removed part is complete, and the lane ready(), one frame later (NOTES.md, Crossfades).
+        its removed part is complete one frame later (NOTES.md, Crossfades).
     */
     void fill (const float* const* history) noexcept;
 
-    /** Whether what it removes is complete: always, but for a Spectral lane in its first frame after fill(). */
-    bool ready() const noexcept { return laneConfig.shape != Shape::spectral || heard >= frame; }
+    /** Samples until what it removes is complete: 0, but for a Spectral lane in its first frame after fill(). */
+    int samplesUntilReady() const noexcept { return laneConfig.shape != Shape::spectral ? 0 : frame - heard; }
 
     /** The host's timeline restarted: Spectral finishes the frame in flight on its old grid and starts on the new one (SpectralShape::restart). */
     void restart (std::int64_t shift, std::int64_t boundary) noexcept;

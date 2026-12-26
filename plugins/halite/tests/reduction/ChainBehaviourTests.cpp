@@ -139,6 +139,70 @@ TEST_CASE ("Blocks: any block size gives the same output, bit for bit", "[blocks
         }
 }
 
+TEST_CASE ("Blocks: automation at fixed positions gives the same output at any block size, bit for bit", "[blocks][automation]")
+{
+    // Every fade starts and ends at its own sample, never at a block's edge: a change while another one
+    // waits or fades, and one taken back, are among the positions.
+    const auto rate = 44100.0;
+    const auto in = voiceWithEsses (rate, 1.3);
+    const std::vector<int> changes { 9001, 9702, 17003, 17131, 21013, 25999, 26770, 30011, 35537, 41011, 41500, 43003, 48017, 52001 };
+
+    const auto step = [&changes] (int pos) { return (int) (std::upper_bound (changes.begin(), changes.end(), pos) - changes.begin()); };
+    const auto stereoAt = [step] (int pos) { return static_cast<StereoMode> (step (pos) % numStereoModes); };
+    const auto shapeAfter = [step] (Shape first, int pos) { return static_cast<Shape> (((int) first + step (pos)) % 3); };
+
+    struct Case
+    {
+        const char* name;
+        std::function<void (int, Shape, dsp::ChainSettings&)> set;
+    };
+    const std::vector<Case> cases {
+        { "Stereo", [&] (int pos, Shape, dsp::ChainSettings& s) { s.detector.stereo = stereoAt (pos); } },
+        { "Shape", [&] (int pos, Shape first, dsp::ChainSettings& s) { s.shape = shapeAfter (first, pos); } },
+        { "Stereo and Shape", [&] (int pos, Shape first, dsp::ChainSettings& s)
+          {
+              s.detector.stereo = stereoAt (pos);
+              s.shape = shapeAfter (first, pos);
+          } },
+        { "Listen", [&] (int pos, Shape, dsp::ChainSettings& s) { s.listen = static_cast<Listen> (step (pos) % numListenModes); } },
+        { "Latency and Shape", [&] (int pos, Shape first, dsp::ChainSettings& s)
+          {
+              s.detector.latency = step (pos) % 3 == 1 ? LatencyMode::live : LatencyMode::normal;
+              s.shape = shapeAfter (first, pos);
+          } },
+    };
+
+    for (const auto& c : cases)
+        for (const auto shape : { Shape::split, Shape::wide, Shape::spectral })
+            for (const auto latency : { LatencyMode::normal, LatencyMode::live })
+                for (const auto lookahead : { 5.0f, 10.0f })
+                {
+                    ChainRun run;
+                    run.rate = rate;
+                    run.changes = changes;
+                    run.settings.shape = shape;
+                    run.settings.detector.latency = latency;
+                    run.settings.detector.lookaheadMs = lookahead;
+                    run.settings.detector.harshOn = true;
+                    run.automate = [&] (int pos, dsp::ChainSettings& s) { c.set (pos, shape, s); };
+
+                    run.blocks = { 512 };
+                    const auto reference = runChain (in, run);
+                    for (const auto size : { 1, 16, 37, 441 })
+                    {
+                        run.blocks = { size };
+                        const auto out = runChain (in, run);
+                        for (size_t channel = 0; channel < 2; ++channel)
+                        {
+                            INFO (c.name << ", first shape " << (int) shape << ", Live " << (latency == LatencyMode::live) << ", look-ahead " << lookahead
+                                         << ", blocks of " << size << ", channel " << channel << ": off by up to "
+                                         << largestDifference (out[channel], reference[channel]));
+                            CHECK (firstDifference (out[channel], reference[channel], 0) == -1);
+                        }
+                    }
+                }
+}
+
 TEST_CASE ("Stereo: Linked, Unlinked, Mid and Side", "[stereo]")
 {
     const auto rate = 48000.0;

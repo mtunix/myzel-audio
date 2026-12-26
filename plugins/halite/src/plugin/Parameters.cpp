@@ -1,5 +1,7 @@
 #include "plugin/Parameters.h"
 
+#include "common/plugin/TypedNumber.h"
+
 #include <cmath>
 #include <functional>
 #include <optional>
@@ -16,6 +18,7 @@ namespace
     using Layout = AudioProcessorValueTreeState::ParameterLayout;
     using ToText = std::function<String (float)>;
     using FromText = std::function<std::optional<float> (const String&)>;
+    using myzel::plugin::hertzIn, myzel::plugin::millisecondsIn, myzel::plugin::onlyNumberIn;
 
     ParameterID pid (const char* id) { return { id, versionHint }; }
 
@@ -39,57 +42,6 @@ namespace
     }
 
     NormalisableRange<float> linearRange (float min, float max) { return { min, max, 0.01f }; }
-
-    /** An optional sign (ASCII or U+2212, as the docs print it), digits with one decimal point or
-        comma, then only a unit. A comma before exactly three digits ("4,500") could be a thousands
-        separator, so it does not parse: text that could be misread leaves the value where it is. */
-    std::optional<float> numberIn (const String& typed)
-    {
-        const auto text = typed.replaceCharacter ((juce_wchar) 0x2212, '-');
-        const auto length = text.length();
-        auto i = 0;
-        String number;
-
-        if (i < length && (text[i] == '+' || text[i] == '-'))
-            number << (text[i++] == '-' ? "-" : "");
-
-        auto digits = 0, decimals = 0;
-        juce_wchar separator = 0;
-
-        for (; i < length; ++i)
-        {
-            const auto c = text[i];
-
-            if (CharacterFunctions::isDigit (c))
-            {
-                number << String::charToString (c);
-                ++digits;
-                decimals += separator != 0 ? 1 : 0;
-            }
-            else if ((c == '.' || c == ',') && separator == 0)
-            {
-                separator = c;
-                number << ".";
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        if (digits == 0 || (separator == ',' && decimals == 3) || text.substring (i).containsAnyOf ("0123456789+-.,"))
-            return std::nullopt;
-
-        return number.getFloatValue();
-    }
-
-    std::optional<float> hzIn (const String& text)
-    {
-        const auto value = numberIn (text);
-        if (value && text.containsChar ('k'))
-            return *value * 1000.0f;
-        return value;
-    }
 
     // The read-outs pick their precision from the value as rounded, not as stored, so that what
     // they show parses back to the same text ("9.996 kHz" reads "10.0 kHz", not "10.00 kHz").
@@ -116,53 +68,35 @@ namespace
         return (showSign && db > 0.0f ? "+" : "") + String (db, decimals) + " " + unit;
     }
 
-    String msText (float ms) { return String (ms, roundedTo (ms, 1) < 10.0f ? 1 : 0) + " ms"; }
+    /** Whole milliseconds from 10 ms up. */
+    String msText (float ms) { return (roundedTo (ms, 1) < 10.0f ? String (ms, 1) : String (roundToInt (ms))) + " ms"; }
 
-    /** Typed text that does not parse leaves the parameter where it is. */
     void addFloat (Layout& layout, const char* id, const char* name, NormalisableRange<float> range,
                    float defaultValue, const char* label, ToText toText, FromText fromText)
     {
-        const auto self = std::make_shared<const AudioParameterFloat*>();
-        auto parameter = std::make_unique<AudioParameterFloat> (
-            pid (id), name, range, defaultValue,
-            AudioParameterFloatAttributes()
-                .withLabel (label)
-                .withStringFromValueFunction ([toText] (float v, int) { return toText (v); })
-                .withValueFromStringFunction ([fromText, self] (const String& s)
-                {
-                    if (const auto v = fromText (s.trim().toLowerCase()))
-                        return *v;
-                    return (*self)->get();
-                }));
-        *self = parameter.get();
-        layout.add (std::move (parameter));
+        layout.add (myzel::plugin::floatParameter (pid (id), name, range, defaultValue,
+                                                   AudioParameterFloatAttributes()
+                                                       .withLabel (label)
+                                                       .withStringFromValueFunction ([toText] (float v, int) { return toText (v); }),
+                                                   fromText));
     }
 
     void addChoice (Layout& layout, const char* id, const char* name, const StringArray& choices, int defaultIndex)
     {
-        layout.add (std::make_unique<AudioParameterChoice> (pid (id), name, choices, defaultIndex));
+        layout.add (myzel::plugin::choiceParameter (pid (id), name, choices, defaultIndex));
     }
 
     void addBool (Layout& layout, const char* id, const char* name, bool defaultValue,
                   const char* offText = "Off", const char* onText = "On")
     {
-        const String off (offText), on (onText);
-        layout.add (std::make_unique<AudioParameterBool> (
-            pid (id), name, defaultValue,
-            AudioParameterBoolAttributes()
-                .withStringFromValueFunction ([off, on] (bool v, int) { return v ? on : off; })
-                .withValueFromStringFunction ([off, on] (const String& s)
-                {
-                    const auto t = s.trim().toLowerCase();
-                    return t == on.toLowerCase() || t == "on" || t == "1" || t == "true";
-                })));
+        layout.add (myzel::plugin::switchParameter (pid (id), name, defaultValue, offText, onText));
     }
 
     void addDb (Layout& layout, const char* id, const char* name, float min, float max, float defaultValue,
                 const char* unit = "dB", bool showSign = true)
     {
         addFloat (layout, id, name, linearRange (min, max), defaultValue, unit,
-                  [unit, showSign] (float v) { return dbText (v, unit, showSign); }, numberIn);
+                  [unit, showSign] (float v) { return dbText (v, unit, showSign); }, onlyNumberIn);
     }
 
     /** A reduction amount: unsigned, it only ever pulls down. */
@@ -173,13 +107,13 @@ namespace
 
     void addHz (Layout& layout, const char* id, const char* name, float min, float max, float defaultValue)
     {
-        addFloat (layout, id, name, logRange (min, max), defaultValue, "Hz", hzText, hzIn);
+        addFloat (layout, id, name, logRange (min, max), defaultValue, "Hz", hzText, hertzIn);
     }
 
     void addMs (Layout& layout, const char* id, const char* name, NormalisableRange<float> range, float defaultValue,
                 ToText toText = msText)
     {
-        addFloat (layout, id, name, range, defaultValue, "ms", std::move (toText), numberIn);
+        addFloat (layout, id, name, range, defaultValue, "ms", std::move (toText), millisecondsIn);
     }
 }
 
@@ -226,7 +160,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     addChoice (layout, detection, "Detection", detectionNames(), static_cast<int> (Detection::voice));
 
     addFloat (layout, focus, "Vowel Guard", linearRange (0.0f, 100.0f), focusDefault, "%",
-              [] (float v) { return String (roundToInt (v)) + " %"; }, numberIn);
+              [] (float v) { return String (roundToInt (v)) + " %"; }, onlyNumberIn);
 
     addBool (layout, speedAuto, "Speed Auto", true, "Manual", "Auto");
     addMs (layout, release, "Release", logRange (releaseMinMs, releaseMaxMs), releaseDefaultMs);
@@ -238,7 +172,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     addFloat (layout, keyHpf, "Key HPF", logRange (keyHpfMinHz, keyHpfMaxHz), keyHpfMinHz, "Hz",
               [] (float v) { return isKeyHpfOff (v) ? String ("Off") : hzText (v); },
-              [] (const String& s) { return s == "off" ? std::optional<float> (keyHpfMinHz) : hzIn (s); });
+              [] (const String& s) { return s == "off" ? std::optional<float> (keyHpfMinHz) : hertzIn (s); });
 
     addDb (layout, output, "Output", -outputRangeDb, outputRangeDb, 0.0f);
     addBool (layout, bypass, "Bypass", false);
@@ -252,7 +186,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     // Octaves are already logarithmic in frequency: a linear knob.
     addFloat (layout, harshWidth, "Harsh Width", linearRange (harshWidthMinOct, harshWidthMaxOct), harshWidthDefaultOct, "oct",
-              [] (float v) { return String (v, 2) + " oct"; }, numberIn);
+              [] (float v) { return String (v, 2) + " oct"; }, onlyNumberIn);
 
     addBool (layout, harshSpeedAuto, "Harsh Speed Auto", true, "Manual", "Auto");
     addMs (layout, harshRelease, "Harsh Release", logRange (harshReleaseMinMs, harshReleaseMaxMs), harshReleaseDefaultMs);

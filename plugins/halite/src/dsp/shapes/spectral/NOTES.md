@@ -20,7 +20,7 @@ the corpus numbers from `"[.corpus][spectral]"` on the m1 tune split.
 | `../../common/Stft.h` | periodic Hann analysis and synthesis at 75 % overlap, 1 / 1.5, overlap-add of what to remove; an output no frame wrote to reads exactly 0 |
 | `../../common/RealFft.h` | gained `inverse()` (the forward path is unchanged) |
 | `SpectralShape.{h,cpp}` | `SpectralAnalysis`: level estimate, targets, gains, the learning ring; `SpectralShape`: one or two `Stft`s on the timeline's frame grid, Linked or Unlinked gains, and a second engine for the frame in flight across a restart; `SpectralTuning`: the smoothing and learning constants the tests vary |
-| `../ShapeLane.{h,cpp}` | Spectral as the lane's third engine; `fill()` (the frame before its start), `ready()`, the restart, the target carried from lane to lane |
+| `../ShapeLane.{h,cpp}` | Spectral as the lane's third engine; `fill()` (the frame before its start), `samplesUntilReady()`, the restart, the target carried from lane to lane |
 | `../../chain/ReductionTrack.h` | the detector's Ess targets per hop beside its reductions; `ReductionClock`, the two tracks across a transport restart |
 | `../../chain/HaliteChain.{h,cpp}` | `Timeline`: the grids anchored at the first block, restarts on a transport start or jump; Spectral's start from the frame in the dry delay, heard once ready |
 | `../../detector/Detector.{h,cpp}`, `NoiseCues.h` | `anchor()`: hops and the periodicity cue's decimation on the timeline's grid; no constant or result changed |

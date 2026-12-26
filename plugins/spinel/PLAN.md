@@ -116,7 +116,7 @@ From a comparison with the market's usual aligner. Two halves, built side by sid
 | A1 | **Add a match by hand** (Settled 28): double-click beside the points, *Add a match here*, or A at the playhead. It lands on the line through that spot, so it changes nothing until moved; reset takes it out again | added, dragged, undone, saved and reset, by mouse and keyboard |
 | A2 | **Sung / Aligned** (Settled 29): a switch in the track row, or V. Aligned draws the double where it will be heard, from the plan that plays, with the lead's outline over it | the drawn shift equals the played one; Tightness and edits redraw it |
 | A3 | **Matches to check** in the status, with their number and key; until now only the menu showed the way | the number falls as they are settled |
-| A4 | **The view turns the page** when the playhead leaves it to the right while playing, never while a drag lasts or when the user looks elsewhere | self-test |
+| A4 | **The view turns the page** when the playhead leaves it while playing, never while a drag lasts or when the user looks elsewhere | self-test |
 | A5 | **Escape ends a drag** and puts the point back | self-test |
 
 **B, the lead's window** (`dsp/link`, `plugin`, `ui/Parts`, the editor's lead half)

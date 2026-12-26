@@ -167,6 +167,15 @@ TEST_CASE ("Room: none around a point the user moved, and it survives the sessio
     REQUIRE (back);
     CHECK (back->points[2].unsure());
     CHECK_FALSE (back->points[1].unsure());
+
+    learn::Learned known;
+    known.regions.push_back (*back);
+    CHECK (learn::numToCheck (known) == 1);
+    known.edits.leftAlone.push_back ({ back->points[2].dbl - 0.1 + back->startSeconds(), back->points[2].dbl + 0.1 + back->startSeconds() });
+    CHECK (learn::numToCheck (known) == 0);
+    known.edits = {};
+    known.edits.points.push_back ({ back->points[2].lead + back->startSeconds(), back->points[2].dbl + 0.01 + back->startSeconds() });
+    CHECK (learn::numToCheck (known) == 0);
     CHECK (back->room[500].earlier == 20);
     CHECK (back->room[999].later == 35);
 }

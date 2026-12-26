@@ -11,7 +11,6 @@ using analysis::framesPerSecond;
 
 namespace
 {
-    constexpr double replacesWithin = 0.080;        // seconds of the double an edited point stands for
     constexpr double leastApart = 0.030;
     constexpr std::uint32_t formatVersion = 3;
     constexpr double mostSeconds = 3600.0;
@@ -127,6 +126,22 @@ std::vector<match::Point> pointsWithEdits (const Region& region, const Edits& ed
         if (ordered.empty() || (p.lead >= ordered.back().lead + leastApart && p.dbl >= ordered.back().dbl + leastApart * 0.5))
             ordered.push_back (p);
     return ordered;
+}
+
+bool Edits::leavesAlone (double dbl) const noexcept
+{
+    return std::any_of (leftAlone.begin(), leftAlone.end(), [dbl] (const edit::Protected& s) { return dbl >= s.from && dbl <= s.to; });
+}
+
+int numToCheck (const Learned& known)
+{
+    std::ptrdiff_t count = 0;
+    for (const auto& r : known.regions)
+    {
+        const auto points = pointsWithEdits (r, known.edits);
+        count += std::count_if (points.begin(), points.end(), [&] (const match::Point& p) { return p.unsure() && ! known.edits.leavesAlone (p.dbl + r.startSeconds()); });
+    }
+    return static_cast<int> (count);
 }
 
 std::vector<match::Room> roomWithEdits (const Region& region, const Edits& edits)

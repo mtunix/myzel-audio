@@ -26,12 +26,16 @@ struct Region
     double endSeconds() const noexcept { return startSeconds() + seconds(); }
 };
 
+/** A learned match gives way to the user's this near it, on either side, in seconds. */
+inline constexpr double replacesWithin = 0.080;
+
 /** What the user changed by hand, in seconds of the song, whatever was learned there. */
 struct Edits
 {
     std::vector<match::Point> points;               // moved or added
     std::vector<edit::Protected> leftAlone;
     bool empty() const noexcept { return points.empty() && leftAlone.empty(); }
+    bool leavesAlone (double dbl) const noexcept;
 };
 
 /** Everything a double knows. Regions are in order and never overlap. */
@@ -46,6 +50,9 @@ void insertRegion (std::vector<Region>& regions, Region region);
 
 /** A region's points with the user's in place of what they replace, seconds from the region's start. */
 std::vector<match::Point> pointsWithEdits (const Region& region, const Edits& edits);
+
+/** Matches the matcher was unsure of and the user has neither settled nor left alone. */
+int numToCheck (const Learned& known);
 
 /** A region's room, with none around the user's points: those are meant exactly. */
 std::vector<match::Room> roomWithEdits (const Region& region, const Edits& edits);

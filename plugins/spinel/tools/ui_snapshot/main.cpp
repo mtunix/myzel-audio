@@ -97,6 +97,15 @@ void renderScenes (const juce::File& dir)
     scene (bench.dbl(), dir, "11-double-minimum-dark", SpinelEditor::minWidth, SpinelEditor::minHeight, T::dark);
     scene (*bench.lead, dir, "12-lead-minimum-light", SpinelEditor::minWidth, SpinelEditor::minHeight, T::light);
     scene (bench.dbl(), dir, "13-double-large-dark", 1400, 700, T::dark);
+    const auto aligned = [] (SpinelEditor& e) { e.getTiming().setAligned (true); };
+    scene (bench.dbl(), dir, "19-double-aligned-dark", w, h, T::dark, aligned);
+    scene (bench.dbl(), dir, "20-double-aligned-light", w, h, T::light, aligned);
+    scene (bench.dbl(), dir, "21-double-aligned-zoomed-dark", w, h, T::dark, [&aligned] (SpinelEditor& e)
+    {
+        aligned (e);
+        for (int i = 0; i < 5; ++i)
+            e.getTiming().keyPressed (juce::KeyPress ('+', {}, '+'));
+    });
     scene (bench.dbl(), dir, "14-double-zoomed-dark", w, h, T::dark, [] (SpinelEditor& e)
     {
         for (int i = 0; i < 6; ++i)

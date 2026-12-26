@@ -325,6 +325,52 @@ TEST_CASE ("Edits: what is left alone plays as recorded, a moved point is follow
     CHECK (std::abs (late[which] - 0.060) < 0.015);
 }
 
+TEST_CASE ("Edits: a match added on the line keeps the timing, and what is shown is what plays", "[edits]")
+{
+    const Song song (10.0);
+    Pair rig (song);
+    learnSong (rig.lead, rig.dbl, song);
+    setParam (rig.dbl, params::tightness, 100.0f);
+    rig.dbl.setNonRealtime (true);
+    const auto latency = rig.dbl.getLatencySamples();
+    auto& engine = rig.dbl.getEngine();
+    const auto render = [&]
+    {
+        Transport transport;
+        prepare (rig.dbl, song.rate);
+        auto out = playSong (rig.dbl, transport, song.dblAudio, 0, song.samples() + latency);
+        // Between two joins every sample is the recording's, as far away as the shown plan says.
+        const auto shown = engine.playing();
+        REQUIRE (shown != nullptr);
+        REQUIRE (shown->splices.size() > 5);
+        std::size_t compared = 0;
+        for (std::size_t n = 0; n + 1 < shown->splices.size(); ++n)
+        {
+            const auto& s = shown->splices[n];
+            const auto& next = shown->splices[n + 1];
+            for (auto t = std::max<std::int64_t> (s.at + s.fade, latency); t < next.at - next.fade; ++t, ++compared)
+                if (const auto from = t + s.after; from >= 0 && from < std::ssize (song.dblAudio) && ! juce::exactlyEqual (out[static_cast<std::size_t> (t + latency)], song.dblAudio[static_cast<std::size_t> (from)]))
+                    FAIL ("at sample " << t);
+        }
+        CHECK (compared > song.dblAudio.size() / 3);
+        return lateness (out, latency, song);
+    };
+
+    const auto before = render();
+    const auto points = engine.learned()->regions[0].points;
+    std::size_t widest = 1;
+    for (std::size_t n = 1; n < points.size(); ++n)
+        widest = points[n].lead - points[n - 1].lead > points[widest].lead - points[widest - 1].lead ? n : widest;
+    learn::Edits edits;
+    edits.points.push_back ({ 0.5 * (points[widest - 1].lead + points[widest].lead), 0.5 * (points[widest - 1].dbl + points[widest].dbl) });
+    engine.setEdits (edits);
+    CHECK (learn::pointsWithEdits (engine.learned()->regions[0], edits).size() == points.size() + 1);
+    const auto after = render();
+    REQUIRE (after.size() == before.size());
+    for (std::size_t n = 0; n < before.size(); ++n)
+        CHECK (std::abs (after[n] - before[n]) < 0.012);
+}
+
 TEST_CASE ("Session: what was learned comes back and plays the same, without the lead", "[state]")
 {
     const Song song (8.0);

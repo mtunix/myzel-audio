@@ -91,14 +91,23 @@ The lead is above, this double below, and each line joins a moment of the lead t
 upright line is in time. A slanted one is early or late.
 
 - **Move a match:** drag its point, on either side. Shift drags finely. A moved point becomes a diamond.
-- **Put it back:** double-click the point.
+- **Add a match:** double-click beside the points, or right-click and choose *Add a match here*. It starts on the line where
+  you put it, so nothing moves until you drag it. While the song plays, **A** adds one at the moment you hear.
+- **Put it back:** double-click the point. One you added goes again. Escape during a drag puts the point back too.
 - **Dashed lines** are matches Spinel is not sure of, often because the double sings something else there. Listen there first.
-  Most are right all the same, and a wrong one can be drawn like any other. **N** steps through them.
+  Most are right all the same, and a wrong one can be drawn like any other. **N** steps through them, and the status says how many
+  are left.
 - **Leave a part alone:** drag across the double. That part plays exactly as recorded. Right-click it to make it follow again.
 - **Zoom** with the wheel, move along the song with Shift and the wheel or by dragging the space between the lanes.
   Double-click the time at the top to see everything.
 
-From the keyboard: Left and Right step through the matches, N goes to the next dashed one, Up and Down move the chosen one
+**Sung or Aligned.** The switch at the top right, or **V**, changes what is drawn. *Sung* is the double as recorded: correct
+matches there. *Aligned* is the double as you hear it, with the lead's outline over it, so what is still loose shows as a gap.
+There you can choose a match and nudge it with the keys, but not drag it.
+
+Zoomed in, the display follows the song while it plays, unless you have moved away from the playhead.
+
+From the keyboard: Left and Right step through the matches, N goes to the next dashed one, A adds one, Up and Down move the chosen one
 by 5 ms (Shift: 1 ms), Delete puts it back, + and - zoom, Home shows everything.
 
 **When to help it.** Where the double sings other words than the lead, or holds a note the lead doesn't, there is no

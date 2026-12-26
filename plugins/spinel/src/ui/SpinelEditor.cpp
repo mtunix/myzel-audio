@@ -36,11 +36,11 @@ SpinelEditor::SpinelEditor (SpinelProcessor& p)
     setTitle ("Spinel");
     doublesPort.setViewedComponent (&doubles, false);
     doublesPort.setScrollBarsShown (true, false);
-    for (auto* c : std::initializer_list<juce::Component*> { &header, &role, &nameField, &follow, &status, &timing, &doublesPort, &tightness, &range, &clearEdits, &learn, &statusLine })
+    for (auto* c : std::initializer_list<juce::Component*> { &header, &role, &nameField, &follow, &view, &status, &timing, &doublesPort, &tightness, &range, &clearEdits, &learn, &statusLine })
         addAndMakeVisible (c);
     addChildComponent (dialog);
     auto order = 1;
-    for (auto* c : std::initializer_list<juce::Component*> { &header, &role, &nameField, &follow, &timing, &doublesPort, &tightness, &range, &clearEdits, &learn })
+    for (auto* c : std::initializer_list<juce::Component*> { &header, &role, &nameField, &follow, &view, &timing, &doublesPort, &tightness, &range, &clearEdits, &learn })
         c->setExplicitFocusOrder (order++);
 
     header.getSettings().onClick = [this] { showMenu (header.getSettings(), settingsMenu(), [this] (int r) { performSettingsItem (r); }); };
@@ -70,6 +70,9 @@ SpinelEditor::SpinelEditor (SpinelProcessor& p)
     follow.setHelp (controller.help ("follow"));
     follow.onClick = [this] { showMenu (follow, followMenu(), [this] (int item) { performFollowItem (item); }); };
 
+    view.setHelp (controller.help ("view"));
+    view.getIndex = [this] { return timing.isAligned() ? 1 : 0; };
+    view.setIndex = [this] (int i) { timing.setAligned (i == 1); };
     timing.showMenu = [this] (juce::PopupMenu menu, std::function<void (int)> chosen) { showMenu (timing, std::move (menu), std::move (chosen)); };
 
     tightness.setHelp (controller.help (params::tightness));
@@ -116,7 +119,9 @@ void SpinelEditor::resized()
     if (! isLead())
     {
         followLabel = row.removeFromLeft (44);
-        follow.setBounds (row.removeFromLeft (std::min (190, row.getWidth())));
+        const auto width = static_cast<int> (std::ceil (view.idealWidth()));
+        view.setBounds (row.removeFromRight (width));
+        follow.setBounds (row.removeFromLeft (std::min (190, row.getWidth() - 16)));
     }
 
     const auto body = area.reduced (pad, 0);
@@ -165,7 +170,7 @@ void SpinelEditor::animateFrame (double timeSeconds)
         shownRole = now;
         const auto lead = isLead();
         doublesPort.setVisible (lead);
-        for (auto* c : std::initializer_list<juce::Component*> { &follow, &timing, &tightness, &range, &clearEdits })
+        for (auto* c : std::initializer_list<juce::Component*> { &follow, &view, &timing, &tightness, &range, &clearEdits })
             c->setVisible (! lead);
         learn.setHelp (controller.help (lead ? "learnAll" : "learn"));
         sinceList = listSeconds;
@@ -190,6 +195,14 @@ void SpinelEditor::enableLearn (bool enabled)
     learn.setEnabled (enabled);
     // The kit's filled button draws no disabled state.
     learn.setAlpha (enabled ? 1.0f : 0.4f);
+}
+
+bool SpinelEditor::keyPressed (const juce::KeyPress& key)
+{
+    // The display's letters work wherever the focus is; its arrows need it.
+    if (! isLead() && ! dialog.isOpen() && juce::CharacterFunctions::isLetter (key.getTextCharacter()) && timing.keyPressed (key))
+        return true;
+    return EditorShell::keyPressed (key);
 }
 
 void SpinelEditor::updateLead()
@@ -224,19 +237,22 @@ void SpinelEditor::updateLead()
 
 void SpinelEditor::updateDouble()
 {
+    timing.update();
     auto& engine = processor.getEngine();
     const auto state = engine.status();
     auto text = describe (static_cast<std::uint32_t> (state));
     if (state == learn::Status::listening)
         text.detail = SpinelController::timeText (engine.secondsHeard()) + " heard; " + text.detail;
+    if (const auto unsettled = controller.numToCheck(); state == learn::Status::learned && unsettled > 0)
+        text.detail = juce::String (unsettled) + (unsettled == 1 ? " match to check: press N" : " matches to check: press N");
     status.show (text);
 
     learn.setText (learn::isLearning (state) ? (state == learn::Status::working ? "Working" : "Stop") : "Learn");
     enableLearn (state != learn::Status::noLead && state != learn::Status::working);
     clearEdits.setEnabled (controller.hasEdits());
-    timing.update();
     tightness.update();
     range.update();
+    view.update();
 
     if (sinceList >= listSeconds)
     {
@@ -323,9 +339,9 @@ void SpinelEditor::openHelp()
     wb::Dialog::Options o;
     o.title = "Using Spinel";
     o.message = "Put Spinel on the lead vocal and on each double. Press Learn (or Learn all in the lead), play the part once and stop: "
-                "the doubles now follow the lead. In the timing display, drag a point to correct a match and double-click it to put it back; drag across the "
+                "the doubles now follow the lead. In the timing display, drag a point to correct a match and double-click it to put it back; double-click beside the points to add one; drag across the "
                 "double to leave that part alone. The wheel zooms, Shift and the wheel move along the song. With the display in focus, Left and Right choose a "
-                "match, Up and Down move it, Delete resets it. Press F1 on any control for its part of the manual.";
+                "match, Up and Down move it, Delete resets it; N goes to the next one to check, V shows the result. Press F1 on any control for its part of the manual.";
     o.confirmLabel = "Close";
     o.withCancel = false;
     o.linkLabel = juce::String (juce::CharPointer_UTF8 ("Manual \xe2\x86\x97"));

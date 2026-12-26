@@ -32,6 +32,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
 
     // The self-test and the snapshots.
     ui::SpinelController& getController() noexcept { return controller; }
@@ -44,6 +45,7 @@ public:
     ui::wb::Segmented& getRole() noexcept { return role; }
     ui::wb::Segmented& getRange() noexcept { return range; }
     ui::wb::MenuButton& getFollow() noexcept { return follow; }
+    ui::wb::Segmented& getView() noexcept { return view; }
     ui::wb::RingKnob& getTightness() noexcept { return tightness; }
     ui::wb::FilledButton& getLearn() noexcept { return learn; }
     ui::wb::ToolButton& getClearEdits() noexcept { return clearEdits; }
@@ -77,6 +79,7 @@ private:
     ui::wb::Segmented role { "Role", { "Lead", "Double" } };
     juce::TextEditor nameField;
     ui::wb::MenuButton follow { "Follow" };
+    ui::wb::Segmented view { "View", { "Sung", "Aligned" } };
     ui::StatusLabel status;
     ui::TimingView timing;
     ui::DoublesList doubles;

@@ -14,7 +14,7 @@ One window for both roles; from 640 × 360, opening at 860 × 460, free aspect.
 | Row | Height | Lead | Double |
 |---|---|---|---|
 | Header | 40 | cube, name, version; Undo, Redo, Bypass, ⚙ | the same |
-| Track | 44 | Role, Name | Role, Name, Follow |
+| Track | 44 | Role, Name | Role, Name, Follow, Sung / Aligned |
 | Body | the rest | the list of doubles | the timing display |
 | Controls | 56 / 96 | status, Learn all | Tightness, Range, status, Clear edits, Learn |
 | Status line | 26 | the kit's | the kit's |
@@ -30,21 +30,28 @@ role at once).
 
 `ui/TimingView`. The lead's level above, the double's below, the matches as lines between them.
 
-- **Time** runs along the song, both lanes on the double's *input*: the double is drawn as recorded and stays so. The lines show
-  what is done to it. Drawing the result would hide the very thing being judged.
+- **Time** runs along the song, both lanes on the double's *input*: the double is drawn as recorded. The lines show what is done to it.
+- **Aligned** (the switch, or V; Settled 29) draws the double where it is heard, from the joins that play (`Engine::playing`), so with
+  Tightness's looseness and all, and the lead's outline over it in `text`: what is still loose shows as a gap between the two. The window
+  opens on *Sung*. Points are chosen and nudged there, not dragged: to move a word left one would drag its match right.
 - **Levels** come from what Learn kept (5 ms), 48 dB from a lane's loudest frame to its middle line, squared so speech shows its
   syllables. No waveform exists to draw: Spinel keeps no audio.
 - **A match** is in the accent when Tightness moves it, `secondary` when it stays as sung: turning the knob shows what it
   does. Moved by hand: a diamond instead of a dot, always in the accent. Shape carries it, not colour alone.
 - **To check**: where the matcher is unsure (`../dsp/match/NOTES.md`, *Doubt*) the line is dashed and its dots are rings, in
-  whichever colour it has. A hint where to listen; nothing plays differently. Moved by hand, it is decided and drawn whole.
+  whichever colour it has. A hint where to listen; nothing plays differently. Moved by hand it is decided and drawn whole; left alone
+  it is decided too. The status says how many there are while the double is learned, and the key.
 - **Left alone**: the accent's wash over the double's lane and the words under it; its matches at 40 %.
-- **The playhead** is a line in `text`, at the last block's song position.
+- **The playhead** is a line in `text`, at the last block's song position. When it leaves the view while playing, the view turns the page.
+  Not when the user had already scrolled away from it, and not during a drag.
 
 | Gesture | Does |
 |---|---|
 | Drag a point | moves it on that side; Shift a fifth; stops 30 ms from its neighbours, and at Range |
-| Double-click a point | back to what was learned |
+| Double-click a point | back to what was learned; one added by hand goes |
+| Double-click elsewhere, the menu, or A | adds a match on the line through that spot (A: at the playhead, stopped the middle of the view), so nothing moves yet. Within 80 ms of another that one is chosen instead |
+| V | Sung or Aligned |
+| Escape during a drag | puts the point back |
 | Drag across the double | leaves that part alone; touching sections join |
 | Drag elsewhere, Shift-wheel | moves along the song |
 | Wheel, pinch, + and - | zooms, about the pointer or the middle |
@@ -58,7 +65,9 @@ role at once).
 A drag is one undo step. While it lasts the edit is live (`preview`), so a playing double follows the hand; `commit` puts one
 step in the history.
 
-**In words**, top right: the match under the pointer, or the chosen one, "0:04.2, sung 38 ms late, moved by hand" (or "not sure"). Screen
+The letters N, A and V work wherever the focus is in a double's window (`SpinelEditor::keyPressed`), except in the name field.
+
+**In words**, top right: the match under the pointer, or the chosen one, "0:04.2, sung 38 ms late, set by hand" (or "not sure"). Screen
 readers get the chosen one's as the display's value.
 
 ## Doubles' list

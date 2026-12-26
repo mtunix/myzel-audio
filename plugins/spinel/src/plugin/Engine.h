@@ -58,6 +58,14 @@ public:
     /** Changes the user's edits, keeping what was learned. */
     void setEdits (learn::Edits);
 
+    /** The joins that play now, by song position; null before the first plan. For showing the result. */
+    struct Playing
+    {
+        edit::Plan splices;
+        double sampleRate = 0.0;
+    };
+    std::shared_ptr<const Playing> playing() const;
+
     /** Called on the worker when Learn has changed what learned() holds. Set before setActive(). */
     std::function<void()> onLearned;
 
@@ -108,6 +116,7 @@ private:
     std::unique_ptr<link::DoubleEndpoint> endpoint;
     mutable std::mutex modelLock;
     std::shared_ptr<const learn::Learned> model = std::make_shared<learn::Learned>();
+    std::shared_ptr<const Playing> shownPlan;
 
     std::atomic<double> sampleRate { 0.0 };
     std::atomic<float> tightness { 80.0f };

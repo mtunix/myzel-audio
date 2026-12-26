@@ -17,7 +17,7 @@ namespace
     constexpr float grabDistance = 9.0f;
     constexpr double shortestSection = 0.05;
     constexpr float loudestShown = 48.0f;       // dB from a lane's top to its middle line
-    enum { resetItem = 1, sectionItem, checkItem, fitItem };
+    enum { resetItem = 1, sectionItem, addItem, checkItem, fitItem };
 
     /** What the empty display says to do. */
     juce::String hintFor (learn::Status status)
@@ -83,8 +83,8 @@ double TimingView::timeAt (float x) const noexcept { return start + length * x /
 
 juce::Point<float> TimingView::handle (int point, bool ofLead) const noexcept
 {
-    const auto& p = controller.points()[static_cast<std::size_t> (point)].at;
-    return ofLead ? juce::Point<float> (xOf (p.lead), leadLane().getBottom()) : juce::Point<float> (xOf (p.dbl), doubleLane().getY());
+    const auto& p = controller.points()[static_cast<std::size_t> (point)];
+    return ofLead ? juce::Point<float> (xOf (p.at.lead), leadLane().getBottom()) : juce::Point<float> (xOf (aligned ? p.heard : p.at.dbl), doubleLane().getY());
 }
 
 void TimingView::fit()
@@ -95,6 +95,16 @@ void TimingView::fit()
     const auto from = regions.front().startSeconds(), to = regions.back().endSeconds();
     const auto edge = 0.03 * (to - from) + 0.1;
     setView (from - edge, to - from + 2.0 * edge);
+}
+
+void TimingView::setAligned (bool on)
+{
+    if (aligned == on)
+        return;
+    aligned = on;
+    hover = {};
+    setMouseCursor (juce::MouseCursor::NormalCursor);
+    repaint();
 }
 
 void TimingView::setView (double newStart, double newLength)
@@ -137,6 +147,7 @@ void TimingView::update()
     }
 
     const auto seconds = controller.getProcessor().getSongSeconds();
+    followPlayhead (seconds);
     const auto x = seconds < 0.0 ? -10.0f : std::round (xOf (seconds));
     if (! juce::exactlyEqual (x, playheadX))
     {
@@ -146,13 +157,26 @@ void TimingView::update()
     }
 }
 
-void TimingView::drawLane (juce::Graphics& g, juce::Rectangle<float> lane, bool lead) const
+void TimingView::followPlayhead (double seconds)
+{
+    // Only from a view it was in: whoever looks elsewhere is left there.
+    const auto shows = [this] (double s) { return s >= start && s < start + length; };
+    if (drag == Drag::none && seconds >= 0.0 && lastSeconds >= 0.0 && shows (lastSeconds) && ! shows (seconds))
+        setView (seconds - 0.05 * length, length);
+    lastSeconds = seconds;
+}
+
+void TimingView::drawLane (juce::Graphics& g, juce::Rectangle<float> lane, Take take) const
 {
     const auto& t = wb::theme::current();
     const auto clip = g.getClipBounds();
     const auto middle = lane.getCentreY(), half = lane.getHeight() * 0.5f - 1.0f;
-    g.setColour (t.zeroLine);
-    g.fillRect (lane.withY (std::floor (middle)).withHeight (1.0f));
+    const auto lead = take == Take::lead || take == Take::outline;
+    if (take != Take::outline)
+    {
+        g.setColour (t.zeroLine);
+        g.fillRect (lane.withY (std::floor (middle)).withHeight (1.0f));
+    }
 
     for (const auto& r : controller.learned().regions)
     {
@@ -162,13 +186,15 @@ void TimingView::drawLane (juce::Graphics& g, juce::Rectangle<float> lane, bool 
         for (int k = 0; k < count; ++k)
             loudest = std::max (loudest, levelAt (k));
 
-        g.setColour (t.signal);
+        g.setColour (take == Take::outline ? t.text : t.signal);
+        auto last = -1.0f;
         const auto from = std::max (clip.getX(), static_cast<int> (std::floor (xOf (r.startSeconds()))));
         const auto to = std::min (clip.getRight(), static_cast<int> (std::ceil (xOf (r.endSeconds()))));
         for (int x = from; x < to; ++x)
         {
             // The loudest frame under the pixel, or between two frames a straight line.
-            const auto a = (timeAt (static_cast<float> (x)) - r.startSeconds()) * framesPerSecond, b = (timeAt (static_cast<float> (x + 1)) - r.startSeconds()) * framesPerSecond;
+            const auto time = timeAt (static_cast<float> (x)), shift = take == Take::heard ? controller.sourceAt (time) - time : 0.0;
+            const auto a = (time + shift - r.startSeconds()) * framesPerSecond, b = a + length / std::max (1, getWidth()) * framesPerSecond;
             auto level = 0.0f;
             if (b - a < 1.0)
             {
@@ -181,7 +207,18 @@ void TimingView::drawLane (juce::Graphics& g, juce::Rectangle<float> lane, bool 
                     level = std::max (level, static_cast<float> (levelAt (k)));
             const auto height = std::clamp ((level - static_cast<float> (loudest) + loudestShown) / loudestShown, 0.0f, 1.0f);
             const auto h = std::max (0.5f, half * height * height);
-            g.fillRect (static_cast<float> (x), middle - h, 1.0f, 2.0f * h);
+            if (take == Take::outline)
+            {
+                // From the last height to this one, so a steep start stays one line.
+                const auto near = last < 0.0f ? h : std::min (last, h), far = std::max (last, h), tall = std::max (1.0f, far - near);
+                last = h;
+                if (far < 1.0f)
+                    continue;       // nothing but two lines through every pause
+                g.fillRect (static_cast<float> (x), middle - near - tall, 1.0f, tall);
+                g.fillRect (static_cast<float> (x), middle + near, 1.0f, tall);
+            }
+            else
+                g.fillRect (static_cast<float> (x), middle - h, 1.0f, 2.0f * h);
         }
     }
 }
@@ -228,13 +265,15 @@ void TimingView::paint (juce::Graphics& g)
     if (drag == Drag::section && moved)
         drawSection (std::min (dragTime, dragNow), std::max (dragTime, dragNow), true);
 
-    drawLane (g, lead, true);
-    drawLane (g, dbl, false);
+    drawLane (g, lead, Take::lead);
+    drawLane (g, dbl, aligned ? Take::heard : Take::dbl);
+    if (aligned)
+        drawLane (g, dbl, Take::outline);
 
     g.setFont (fonts->sans (wb::type::label));
     g.setColour (t.secondary);
     g.drawText ("Lead", juce::Rectangle<float> (8.0f, rulerHeight, 200.0f, titleHeight), juce::Justification::centredLeft, false);
-    g.drawText ("This double", juce::Rectangle<float> (8.0f, dbl.getBottom(), 200.0f, titleHeight), juce::Justification::centredLeft, false);
+    g.drawText (aligned ? "This double as you hear it, the lead's outline over it" : "This double", juce::Rectangle<float> (8.0f, dbl.getBottom(), 340.0f, titleHeight), juce::Justification::centredLeft, false);
     // What the pointer is on or the keyboard has chosen, in words.
     if (const auto words = hover.point >= 0 ? textOf (hover.point) : selected >= 0 || section >= 0 ? selectionText() : juce::String(); words.isNotEmpty())
     {
@@ -262,11 +301,10 @@ void TimingView::paint (juce::Graphics& g)
         if (std::max (a.x, b.x) < -10.0f || std::min (a.x, b.x) > width + 10.0f)
             continue;
         const auto& p = points[static_cast<std::size_t> (i)];
-        const auto still = std::any_of (alone.begin(), alone.end(), [&p] (const auto& s) { return p.at.dbl >= s.from && p.at.dbl <= s.to; });
-        const auto acts = ! still && std::abs (p.at.late()) > looseness;
+        const auto acts = ! p.alone && std::abs (p.at.late()) > looseness;
         const auto chosen = i == selected || i == hover.point;
         const auto ink = acts || p.edited || chosen ? t.accentText : t.secondary;
-        g.setColour (ink.withMultipliedAlpha (still ? 0.4f : 1.0f));
+        g.setColour (ink.withMultipliedAlpha (p.alone ? 0.4f : 1.0f));
         const juce::Line<float> line (a.translated (0.0f, 3.0f), b.translated (0.0f, -3.0f));
         constexpr float dashes[] { 4.0f, 4.0f };
         if (p.toCheck())
@@ -341,7 +379,7 @@ juce::String TimingView::textOf (int point) const
     const auto& p = controller.points()[static_cast<std::size_t> (point)];
     const auto ms = juce::roundToInt (1000.0 * p.at.late());
     return SpinelController::timeText (p.at.lead) + ", sung " + (ms == 0 ? juce::String ("in time") : juce::String (std::abs (ms)) + (ms > 0 ? " ms late" : " ms early"))
-         + (p.edited ? ", moved by hand" : p.toCheck() ? ", not sure" : "");
+         + (p.edited ? ", set by hand" : p.toCheck() ? ", not sure" : "");
 }
 
 juce::String TimingView::selectionText() const
@@ -360,7 +398,7 @@ void TimingView::mouseMove (const juce::MouseEvent& e)
     if (hit.point != hover.point || hit.lead != hover.lead)
     {
         hover = hit;
-        setMouseCursor (hit.point >= 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+        setMouseCursor (hit.point >= 0 && ! aligned ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
         repaint();
     }
 }
@@ -388,7 +426,7 @@ void TimingView::mouseDown (const juce::MouseEvent& e)
     {
         select (hit.point);
         dragged = controller.points()[static_cast<std::size_t> (hit.point)];
-        drag = hit.lead ? Drag::leadEnd : Drag::doubleEnd;
+        drag = aligned ? Drag::none : hit.lead ? Drag::leadEnd : Drag::doubleEnd;
     }
     else if (doubleLane().contains (e.position) && ! controller.learned().regions.empty())
     {
@@ -450,6 +488,8 @@ void TimingView::mouseDoubleClick (const juce::MouseEvent& e)
     }
     else if (ruler().contains (e.position))
         fit();
+    else if (! aligned)
+        addMatch (timeAt (e.position.x), downAt (e.position.y));
 }
 
 void TimingView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
@@ -477,22 +517,26 @@ void TimingView::openMenu (juce::Point<float> at)
     if (hit.point >= 0)
     {
         select (hit.point);
-        menu.addItem (resetItem, "Reset this point", controller.points()[static_cast<std::size_t> (hit.point)].edited);
+        menu.addItem (resetItem, "Back to what was learned", controller.points()[static_cast<std::size_t> (hit.point)].edited);
     }
     else if (here >= 0)
     {
         select (-1, here);
         menu.addItem (sectionItem, "Follow the lead here again");
     }
-    const auto& points = controller.points();
-    menu.addItem (checkItem, "Next match to check", std::any_of (points.begin(), points.end(), [] (const ShownPoint& p) { return p.toCheck(); }));
+    const auto seconds = timeAt (at.x), down = downAt (at.y);
+    if (hit.point < 0 && here < 0)
+        menu.addItem (addItem, "Add a match here", ! aligned && controller.matchThrough (seconds, down).has_value());
+    menu.addItem (checkItem, "Next match to check", controller.numToCheck() > 0);
     menu.addItem (fitItem, "Show everything");
     wb::addManualItem (menu, *this, getHelp());
     if (showMenu)
-        showMenu (std::move (menu), [this] (int item)
+        showMenu (std::move (menu), [this, seconds, down] (int item)
         {
             if (item == resetItem || item == sectionItem)
                 deleteSelected();
+            else if (item == addItem)
+                addMatch (seconds, down);
             else if (item == checkItem)
                 selectNextToCheck();
             else if (item == fitItem)
@@ -532,6 +576,40 @@ void TimingView::selectNextToCheck()
             select (i);
             return bringIntoView();
         }
+}
+
+double TimingView::downAt (float y) const noexcept
+{
+    const auto top = leadLane().getBottom(), bottom = doubleLane().getY();
+    return std::clamp (static_cast<double> ((y - top) / std::max (1.0f, bottom - top)), 0.0, 1.0);
+}
+
+void TimingView::addMatch (double seconds, double down)
+{
+    const auto at = controller.matchThrough (seconds, down);
+    if (! at || controller.learned().edits.leavesAlone (at->dbl))
+        return;
+    // One this near would give way to the new one: that one is meant.
+    auto nearest = -1;
+    auto distance = learn::replacesWithin;
+    const auto find = [&]
+    {
+        const auto& points = controller.points();
+        for (int i = 0; i < static_cast<int> (points.size()); ++i)
+            if (const auto d = std::min (std::abs (points[static_cast<std::size_t> (i)].at.lead - at->lead), std::abs (points[static_cast<std::size_t> (i)].at.dbl - at->dbl)); d < distance)
+            {
+                nearest = i;
+                distance = d;
+            }
+    };
+    find();
+    if (nearest < 0)
+    {
+        controller.apply (controller.withAdded (*at), "Add match");
+        find();
+    }
+    select (nearest);
+    repaint();
 }
 
 void TimingView::nudge (double seconds)
@@ -581,9 +659,29 @@ bool TimingView::keyPressed (const juce::KeyPress& key)
         selectNextToCheck();
         return true;
     }
+    if (key.getTextCharacter() == 'a' || key.getTextCharacter() == 'A')
+    {
+        // While it plays, the moment just heard; else the middle of the view.
+        const auto now = controller.getProcessor().getSongSeconds();
+        addMatch (now >= 0.0 ? now : start + 0.5 * length, 0.0);
+        return true;
+    }
+    if (key.getTextCharacter() == 'v' || key.getTextCharacter() == 'V')
+    {
+        setAligned (! aligned);
+        return true;
+    }
     if (code == juce::KeyPress::homeKey)
     {
         fit();
+        return true;
+    }
+    if (code == juce::KeyPress::escapeKey && moved && drag != Drag::none)
+    {
+        if (drag == Drag::leadEnd || drag == Drag::doubleEnd)
+            controller.cancel();
+        drag = Drag::none;
+        repaint();
         return true;
     }
     return false;

@@ -3,6 +3,7 @@
 #include "common/plugin/PresetManager.h"
 #include "common/ui/workbench/Controller.h"
 #include "dsp/learn/Learned.h"
+#include "plugin/Engine.h"
 
 #include <memory>
 #include <optional>
@@ -41,9 +42,10 @@ private:
 struct ShownPoint
 {
     match::Point at;
-    bool edited = false;
-    /** The matcher is unsure, and nobody has decided it by hand. */
-    bool toCheck() const noexcept { return at.unsure() && ! edited; }
+    bool edited = false, alone = false;
+    double heard = 0.0;     // where the double's side of it sounds, once moved
+    /** The matcher is unsure, and nobody has decided it by hand or left it alone. */
+    bool toCheck() const noexcept { return at.unsure() && ! edited && ! alone; }
 };
 
 /**
@@ -61,10 +63,14 @@ public:
     float step (const juce::String& id) const override;
     juce::String modeSummary() const override;
 
-    /** Re-reads what is learned if it changed; true if it did. */
+    /** Re-reads what is learned and what plays if they changed; true if they did. */
     bool refresh();
     const learn::Learned& learned() const noexcept { return *known; }
     const std::vector<ShownPoint>& points() const noexcept { return shown; }
+    /** The matches the user may want to look at. */
+    int numToCheck() const noexcept { return unsettled; }
+    /** The moment of the recorded double that sounds at a time of the song. */
+    double sourceAt (double seconds) const noexcept;
 
     /** A drag previews its edit and ends in one undo step (commit) or none (cancel). */
     void preview (learn::Edits);
@@ -74,6 +80,10 @@ public:
     /** The edits with the point moved: from where it stands to where it should, kept in order and in range. */
     learn::Edits withMoved (const ShownPoint& from, match::Point to) const;
     learn::Edits withoutPoint (const ShownPoint&) const;
+    /** The match that lies on the lines through a time, seen `down` of the way from the lead (0) to the double (1);
+        none outside what was learned. */
+    std::optional<match::Point> matchThrough (double seconds, double down) const;
+    learn::Edits withAdded (match::Point) const;
     learn::Edits withLeftAlone (double from, double to) const;
     learn::Edits withoutLeftAlone (int index) const;
     /** One edit as one undo step. */
@@ -85,9 +95,12 @@ public:
 
 private:
     void rebuild();
+    double heardAt (double source) const noexcept;
 
     SpinelProcessor& processor;
     std::shared_ptr<const learn::Learned> known;
+    std::shared_ptr<const Engine::Playing> plan;
+    int unsettled = 0;
     std::vector<ShownPoint> shown;
     std::optional<learn::Edits> beforePreview;
 

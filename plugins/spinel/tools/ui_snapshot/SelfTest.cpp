@@ -39,7 +39,7 @@ struct Window
     double clock = 0.0;
 };
 
-void drag (juce::Component& c, juce::Point<float> from, juce::Point<float> to)
+void drag (juce::Component& c, juce::Point<float> from, juce::Point<float> to, const std::function<void()>& beforeRelease = {})
 {
     const auto event = [&] (juce::Point<float> at)
     {
@@ -49,6 +49,8 @@ void drag (juce::Component& c, juce::Point<float> from, juce::Point<float> to)
     c.mouseDown (event (from));
     for (int i = 1; i <= 4; ++i)
         c.mouseDrag (event (from + (to - from) * (static_cast<float> (i) / 4.0f)));
+    if (beforeRelease != nullptr)
+        beforeRelease();
     c.mouseUp (event (to));
 }
 
@@ -232,7 +234,7 @@ void checkTiming (Bench& bench)
     const auto was = c.points()[1].at.dbl;
     timing.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
     check (std::abs (c.points()[1].at.dbl - was - 0.005) < 1.0e-6, "Up moves one 5 ms later");
-    check (timing.selectionText().contains ("moved by hand"), "a screen reader hears where it stands");
+    check (timing.selectionText().contains ("set by hand"), "a screen reader hears where it stands");
     timing.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
     check (! c.hasEdits(), "Delete resets it");
     {
@@ -251,7 +253,15 @@ void checkTiming (Bench& bench)
         timing.keyPressed (next);
         check (second > 4 && c.points()[static_cast<std::size_t> (second)].toCheck() && timing.selectedPoint() == second, "and on to the next, round the song");
         bench.dbl().getEngine().setEdits ({});
-        c.refresh();
+        w.frames (1);
+        check (w->getStatusLabel().shown().detail.startsWith ("2 matches to check"), "the status counts the matches to check");
+        w->keyPressed (next);
+        check (c.points()[static_cast<std::size_t> (timing.selectedPoint())].toCheck(), "N works wherever the focus is");
+        const auto& doubtful = c.points()[4].at;
+        c.apply (c.withLeftAlone (doubtful.dbl - 0.04, doubtful.dbl + 0.04), "Leave alone");
+        w.frames (1);
+        check (w->getStatusLabel().shown().detail.startsWith ("1 match to check"), "one left alone is settled");
+        c.clearEdits();
     }
     const auto whole = timing.viewLength();
     timing.keyPressed (juce::KeyPress ('+', {}, '+'));
@@ -307,6 +317,150 @@ void checkHelp (Bench& bench)
         check (cut.size() <= 4, ("help is cut short at the minimum size for: " + cut.joinIntoString (", ")).toRawUTF8());
     }
 }
+
+void checkAdding (Bench& bench)
+{
+    std::printf ("Adding a match\n");
+    Window w (bench.dbl());
+    auto& timing = w->getTiming();
+    auto& c = w->getController();
+    const auto points = c.points();
+    std::size_t gap = 1;
+    for (std::size_t i = 1; i < points.size(); ++i)
+        gap = points[i].at.lead - points[i - 1].at.lead > points[gap].at.lead - points[gap - 1].at.lead ? i : gap;
+    const auto &before = points[gap - 1].at, &after = points[gap].at;
+    const auto halfway = [&] (float down)
+    {
+        const auto top = timing.leadLane().getBottom(), bottom = timing.doubleLane().getY();
+        return juce::Point<float> (timing.xOf (0.5 * ((before.lead + after.lead) * (1.0 - down) + (before.dbl + after.dbl) * down)), top + down * (bottom - top));
+    };
+    for (const auto down : { 0.0f, 0.5f, 1.0f })
+    {
+        timing.mouseDoubleClick (makeEvent (timing, halfway (down).translated (0.0f, down < 0.5f ? -12.0f : down > 0.5f ? 12.0f : 0.0f), {}));
+        const auto at = timing.selectedPoint();
+        check (c.points().size() == points.size() + 1 && at == static_cast<int> (gap) && c.points()[gap].edited
+                   && std::abs (c.points()[gap].at.lead - 0.5 * (before.lead + after.lead)) < 0.02 && std::abs (c.points()[gap].at.late() - 0.5 * (before.late() + after.late())) < 0.004,
+               juce::String ("a double-click adds a match on the line, " + juce::String (down, 1) + " of the way down").toRawUTF8());
+        c.undo();
+        w.frames (1);
+        check (c.points().size() == points.size(), "undo takes it out");
+    }
+    c.redo();
+    w.frames (1);
+    timing.keyPressed (juce::KeyPress (juce::KeyPress::homeKey));
+    drag (timing, timing.handle (static_cast<int> (gap), false), timing.handle (static_cast<int> (gap), false).translated (3.0f, 0.0f));
+    check (c.points().size() == points.size() + 1 && c.points()[gap].at.dbl > 0.5 * (before.dbl + after.dbl), "it can be dragged like any other");
+    timing.mouseDoubleClick (makeEvent (timing, timing.handle (static_cast<int> (gap), false), {}));
+    check (c.points().size() == points.size() && ! c.hasEdits(), "a double-click on it takes it out");
+
+    timing.mouseDoubleClick (makeEvent (timing, timing.handle (3, true).translated (0.0f, -20.0f), {}));
+    check (! c.hasEdits() && timing.selectedPoint() == 3, "beside a match the match is chosen instead");
+    timing.mouseDoubleClick (makeEvent (timing, { timing.xOf (-0.2), 60.0f }, {}));
+    check (! c.hasEdits(), "outside what was learned nothing is added");
+
+    juce::PopupMenu menu;
+    const auto kept = timing.showMenu;
+    std::function<void (int)> choose;
+    timing.showMenu = [&] (juce::PopupMenu m, std::function<void (int)> chosen) { menu = std::move (m); choose = std::move (chosen); };
+    timing.mouseDown (makeEvent (timing, halfway (0.5f), juce::ModifierKeys::rightButtonModifier));
+    auto item = 0;
+    for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+        if (it.getItem().text == "Add a match here" && it.getItem().isEnabled)
+            item = it.getItem().itemID;
+    check (item != 0, "the menu offers it");
+    choose (item);
+    check (c.points().size() == points.size() + 1, "and adds it");
+    timing.showMenu = kept;
+    c.clearEdits();
+
+    const juce::KeyPress add ('a', {}, 'a');
+    while (timing.viewLength() > 1.0)
+        timing.keyPressed (juce::KeyPress ('+', {}, '+'));
+    timing.keyPressed (add);
+    check (timing.selectedPoint() >= 0 && c.points()[static_cast<std::size_t> (timing.selectedPoint())].at.dbl >= timing.viewStart() - 0.1, "A adds or chooses one in the middle of the view");
+    c.clearEdits();
+    timing.fit();
+
+    const auto from = timing.handle (5, false);
+    auto held = false;
+    drag (timing, from, from.translated (3.0f, 0.0f), [&]
+    {
+        held = c.hasEdits();
+        timing.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    });
+    check (held && ! c.hasEdits(), "Escape during a drag puts the point back");
+}
+
+void checkAligned (Bench& bench)
+{
+    std::printf ("Aligned\n");
+    Window w (bench.dbl());
+    auto& timing = w->getTiming();
+    auto& c = w->getController();
+    auto& engine = bench.dbl().getEngine();
+    c.setPlain (params::tightness, 100.0f);
+    check (engine.waitForPlan (20000), "the plan is made");
+    w.frames (2);
+    check (! timing.isAligned() && w->getView().chosenText() == "Sung", "the window opens on the double as sung");
+    const auto sung = timing.handle (3, false);
+    w->getView().setIndex (1);
+    w.frames (1);
+    check (timing.isAligned() && w->getView().chosenText() == "Aligned", "the switch shows the result");
+    std::vector<double> off, was;
+    for (const auto& p : c.points())
+    {
+        off.push_back (std::abs (p.heard - p.at.lead));
+        was.push_back (std::abs (p.at.late()));
+    }
+    const auto median = [] (std::vector<double> v) { std::nth_element (v.begin(), v.begin() + std::ssize (v) / 2, v.end()); return v[v.size() / 2]; };
+    check (median (off) < 0.008 && median (was) > 0.02, "at Tightness 100 the matches stand under each other");
+    const auto y = timing.handle (3, false);
+    check (std::abs (y.x - timing.handle (3, true).x) <= std::abs (sung.x - timing.handle (3, true).x) + 1.0f, "and are drawn so");
+    drag (timing, y, y.translated (8.0f, 0.0f));
+    timing.mouseDoubleClick (makeEvent (timing, { timing.xOf (5.0), timing.leadLane().getBottom() + 10.0f }, {}));
+    check (! c.hasEdits() && timing.selectedPoint() >= 0, "there a point is chosen, not dragged, and none is added");
+    timing.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
+    check (c.hasEdits(), "but nudged by key");
+    c.clearEdits();
+    c.setPlain (params::tightness, 0.0f);
+    engine.waitForPlan (20000);
+    w.frames (2);
+    check (std::all_of (c.points().begin(), c.points().end(), [] (const auto& p) { return std::abs (p.heard - p.at.dbl) < 1.0e-9; }), "Tightness 0 draws it as sung");
+    c.setPlain (params::tightness, params::defaultTightness);
+    engine.waitForPlan (20000);
+    w->keyPressed (juce::KeyPress ('v', {}, 'v'));
+    check (! timing.isAligned(), "V goes back");
+}
+
+void checkFollowing (Bench& bench)
+{
+    std::printf ("Following the playhead\n");
+    Window w (bench.dbl());
+    auto& timing = w->getTiming();
+    while (timing.viewLength() > 2.0)
+        timing.keyPressed (juce::KeyPress ('+', {}, '+'));
+    const auto shows = [&] (double s) { return s >= timing.viewStart() && s < timing.viewStart() + timing.viewLength(); };
+    const auto playTo = [&] (double s)
+    {
+        bench.play (s, s + 0.05);
+        w.frames (1);
+    };
+    const auto from = timing.viewStart() + 0.5 * timing.viewLength();
+    playTo (from);
+    const auto stood = timing.viewStart();
+    playTo (from + 0.2);
+    check (juce::exactlyEqual (stood, timing.viewStart()), "the view stands while the playhead is in it");
+    playTo (from + 2.0);
+    check (shows (from + 2.05) && timing.viewStart() > stood, "and turns the page when it leaves");
+    timing.keyPressed (juce::KeyPress (juce::KeyPress::homeKey));
+    while (timing.viewLength() > 2.0)
+        timing.keyPressed (juce::KeyPress ('+', {}, '+'));
+    playTo (1.0);
+    const auto elsewhere = timing.viewStart();
+    playTo (1.3);
+    check (! shows (1.35) && juce::exactlyEqual (elsewhere, timing.viewStart()), "a view that looks elsewhere is left there");
+    bench.stop();
+}
 } // namespace
 
 int runUiSelfTest (const myzel::testing::ScratchSession&)
@@ -328,6 +482,9 @@ int runUiSelfTest (const myzel::testing::ScratchSession&)
     checkFollow (bench);
     checkLearn (bench);
     checkTiming (bench);
+    checkAdding (bench);
+    checkAligned (bench);
+    checkFollowing (bench);
     checkPlaying (bench);
     checkHelp (bench);
     kit::checkManualCard<SpinelEditor> (bench.dbl(), { "The grown help card (F1)", {}, "follow", params::tightness, params::tightness, params::bypass, {}, { { 640, 360 }, { 860, 460 } } });

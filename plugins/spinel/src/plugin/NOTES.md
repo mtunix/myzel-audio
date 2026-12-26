@@ -20,6 +20,8 @@ match, plan. It sleeps 60 ms between rounds, 20 ms while listening.
 **Rendering offline**, a block waits (up to 30 s) for a plan being made, so a render does not depend on how fast the
 machine is. Live, the old plan plays until the new one is ready.
 
+`Engine::playing()` hands the display a copy of the joins last given to the player: what it draws as aligned is what plays.
+
 ## Listening
 
 Learn arms; the take starts with the song: at the start position if stopped, from here on if it was already playing.

@@ -4,6 +4,7 @@
 #include "plugin/Parameters.h"
 #include "plugin/PluginProcessor.h"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 
@@ -47,7 +48,8 @@ namespace
             { "learn",           { "Learn", "Press it, then play the part once: Spinel listens to both tracks and works out the timing when you stop." } },
             { "learnAll",        { "Learn all", "Every double in the list listens while you play the part once." } },
             { "clearEdits",      { "Clear edits", "Drops the points you moved and the sections you left alone; what was learned stays." } },
-            { "timing",          { "Timing", "The lead above, this double below, a line for each match. Drag a point to correct it, drag across the double to leave a part alone." } },
+            { "timing",          { "Timing", "The lead above, this double below, a line for each match. Drag a point to correct it, double-click to add one, drag across the double to leave a part alone." } },
+            { "view",            { "View", "Sung: the double as recorded, to correct matches. Aligned: as you hear it." } },
             { "doubles",         { "Doubles", "The tracks that follow this lead, and what each is doing." } },
             { "undo",            { "Undo", "Takes back the last change." } },
             { "redo",            { "Redo", "Puts back what Undo took." } },
@@ -93,7 +95,7 @@ juce::AudioProcessorValueTreeState& KitHost::getState() noexcept { return proces
 juce::UndoManager& KitHost::getUndoManager() noexcept { return processor.getUndoManager(); }
 
 SpinelController::SpinelController (SpinelProcessor& p, KitHost& kit)
-    : Controller (kit, kit.getPresets()), processor (p), known (p.getEngine().learned())
+    : Controller (kit, kit.getPresets()), processor (p), known (p.getEngine().learned()), plan (p.getEngine().playing())
 {
     rebuild();
 }
@@ -126,9 +128,11 @@ juce::String SpinelController::timeText (double seconds)
 bool SpinelController::refresh()
 {
     auto now = processor.getEngine().learned();
-    if (now == known)
+    auto plays = processor.getEngine().playing();
+    if (now == known && plays == plan)
         return false;
     known = std::move (now);
+    plan = std::move (plays);
     rebuild();
     return true;
 }
@@ -141,8 +145,36 @@ void SpinelController::rebuild()
         {
             const match::Point at { p.lead + r.startSeconds(), p.dbl + r.startSeconds(), p.doubt };
             const auto edited = std::any_of (known->edits.points.begin(), known->edits.points.end(), [&at] (const auto& e) { return same (e, at); });
-            shown.push_back ({ at, edited });
+            shown.push_back ({ at, edited, known->edits.leavesAlone (at.dbl), heardAt (at.dbl) });
         }
+    unsettled = learn::numToCheck (*known);
+}
+
+double SpinelController::sourceAt (double seconds) const noexcept
+{
+    if (plan == nullptr || plan->splices.empty())
+        return seconds;
+    const auto at = static_cast<std::int64_t> (std::llround (seconds * plan->sampleRate));
+    const auto next = std::upper_bound (plan->splices.begin(), plan->splices.end(), at, [] (std::int64_t t, const edit::Splice& s) { return t < s.at; });
+    return next == plan->splices.begin() ? seconds : seconds + std::prev (next)->after / plan->sampleRate;
+}
+
+double SpinelController::heardAt (double source) const noexcept
+{
+    if (plan == nullptr)
+        return source;
+    const auto from = static_cast<std::int64_t> (std::llround (source * plan->sampleRate));
+    int offset = 0;
+    for (const auto& s : plan->splices)
+    {
+        if (from < s.at + s.before)
+            break;
+        offset = s.after;
+        // Cut out by the join: it would have sounded there.
+        if (from < s.at + s.after)
+            return static_cast<double> (s.at) / plan->sampleRate;
+    }
+    return source - offset / plan->sampleRate;
 }
 
 void SpinelController::preview (learn::Edits edits)
@@ -188,6 +220,50 @@ learn::Edits SpinelController::withoutPoint (const ShownPoint& point) const
 {
     auto edits = known->edits;
     std::erase_if (edits.points, [&] (const auto& p) { return same (p, point.at); });
+    return edits;
+}
+
+std::optional<match::Point> SpinelController::matchThrough (double seconds, double down) const
+{
+    for (const auto& r : known->regions)
+    {
+        if (seconds <= r.startSeconds() || seconds >= r.endSeconds())
+            continue;
+        // Straight lines between the matches; before the first and after the last, their own lateness.
+        const auto lateAt = [&] (double lead)
+        {
+            const match::Point* before = nullptr;
+            const match::Point* after = nullptr;
+            for (const auto& p : shown)
+                if (p.at.dbl > r.startSeconds() && p.at.dbl < r.endSeconds())
+                {
+                    if (p.at.lead <= lead)
+                        before = &p.at;
+                    else if (after == nullptr)
+                        after = &p.at;
+                }
+            if (before == nullptr || after == nullptr)
+                return before != nullptr ? before->late() : after != nullptr ? after->late() : 0.0;
+            return before->late() + (after->late() - before->late()) * (lead - before->lead) / (after->lead - before->lead);
+        };
+        auto low = seconds - 1.0, high = seconds + 1.0;
+        for (int i = 0; i < 40; ++i)
+        {
+            const auto middle = 0.5 * (low + high);
+            (middle + down * lateAt (middle) < seconds ? low : high) = middle;
+        }
+        const auto lead = 0.5 * (low + high);
+        const match::Point at { lead, lead + lateAt (lead) };
+        if (std::min (at.lead, at.dbl) > r.startSeconds() && std::max (at.lead, at.dbl) < r.endSeconds())
+            return at;
+    }
+    return {};
+}
+
+learn::Edits SpinelController::withAdded (match::Point at) const
+{
+    auto edits = known->edits;
+    edits.points.push_back ({ at.lead, at.dbl });
     return edits;
 }
 

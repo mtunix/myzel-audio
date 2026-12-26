@@ -9,7 +9,8 @@ namespace spinel::ui
 /**
     The double's display (DESIGN.md, Timing): the lead's level above, the double's below, over the song's
     time, a line from each match to its partner. Points are dragged on either side; a drag across the
-    double's lane leaves that part alone. Everything also works from the keyboard.
+    double's lane leaves that part alone. Everything also works from the keyboard. Aligned, the double is
+    drawn where it is heard, for looking: points are then chosen and nudged, not dragged.
 */
 class TimingView final : public wb::Control
 {
@@ -19,6 +20,8 @@ public:
     void update() override;
     /** Shows everything learned, or the song's first seconds. */
     void fit();
+    void setAligned (bool);
+    bool isAligned() const noexcept { return aligned; }
 
     void paint (juce::Graphics&) override;
     void resized() override { repaint(); }
@@ -60,11 +63,17 @@ private:
     juce::String textOf (int point) const;
     void setView (double newStart, double newLength);
     void select (int point, int newSection = -1);
-    void drawLane (juce::Graphics&, juce::Rectangle<float>, bool lead) const;
+    /** What a lane shows: a take as recorded, the double as heard, or the lead's outline over that. */
+    enum class Take { lead, dbl, heard, outline };
+    void drawLane (juce::Graphics&, juce::Rectangle<float>, Take) const;
     void openMenu (juce::Point<float>);
     void deleteSelected();
     void nudge (double seconds);
     void selectNextToCheck();
+    /** Adds a match on the line through a spot, or chooses the one already there. */
+    void addMatch (double seconds, double down);
+    double downAt (float y) const noexcept;
+    void followPlayhead (double seconds);
     void bringIntoView();
 
     SpinelController& controller;
@@ -76,6 +85,8 @@ private:
     ShownPoint dragged;
     double dragTime = 0.0, dragNow = 0.0;
     float playheadX = -1.0f;
+    double lastSeconds = -1.0;
+    bool aligned = false;
     float shownTightness = -1.0f;
     bool moved = false;
     juce::String shownHint;

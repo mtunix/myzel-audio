@@ -118,6 +118,12 @@ std::shared_ptr<const learn::Learned> Engine::learned() const
     return model;
 }
 
+std::shared_ptr<const Engine::Playing> Engine::playing() const
+{
+    const std::scoped_lock lock (modelLock);
+    return shownPlan;
+}
+
 void Engine::setLearned (learn::Learned next)
 {
     const auto any = ! next.regions.empty();
@@ -409,9 +415,14 @@ void Engine::makePlan()
                 stretch.levels.push_back (f.level);
         }
 
+        auto shown = std::make_shared<Playing> (Playing { next->splices, rate });
         const std::scoped_lock lock (playerLock);
         if (std::abs (sampleRate.load() - rate) < 0.5)
+        {
             player.publish (std::move (next));
+            const std::scoped_lock forShow (modelLock);
+            shownPlan = std::move (shown);
+        }
     }
     planMade.store (wanted);
     planReady.signal();

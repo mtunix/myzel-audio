@@ -206,6 +206,12 @@ function(myzel_add_plugin name)
     if(TARGET MyzelLv2Bypass)
         add_test(NAME "${name} LV2 bypass" COMMAND MyzelLv2Bypass "$<TARGET_FILE:${name}_LV2>")
         set_tests_properties("${name} LV2 bypass" PROPERTIES SKIP_RETURN_CODE 77)
+
+        # JUCE's wrapper is the same in every plugin: two of them are enough.
+        if(name IN_LIST MYZEL_LV2_LIFECYCLE_PLUGINS)
+            add_test(NAME "${name} LV2 lifecycle" COMMAND MyzelLv2Bypass --lifecycle "$<TARGET_FILE:${name}_LV2>")
+            set_tests_properties("${name} LV2 lifecycle" PROPERTIES TIMEOUT 150)
+        endif()
     endif()
 
     # Tools and tests may compile the DSP sources on their own (e.g. a measurement tool).

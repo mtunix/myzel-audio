@@ -1,7 +1,11 @@
 /*
     MyzelLv2Bypass <bundle's .so>: hosts a built LV2 plugin and checks that a bypass set through the
-    parameter sticks while lv2:enabled still bypasses and resumes (cmake/patches/juce-lv2-bypass.patch).
+    parameter sticks while lv2:enabled still bypasses and resumes (cmake/patches/juce-lv2.patch).
     Exits 0 pass, 1 fail, 77 when the plugin has no bypass parameter.
+
+    MyzelLv2Bypass --lifecycle <bundle's .so>: creates and deletes instances, as a host closing and opening songs does,
+    while the plugin's message thread is at work on them: a changed parameter on its way into the state tree, and a
+    session restored just before (the same patch). A crash fails it; so does a create or a delete that hangs (2 minutes in all).
 */
 
 #include <lv2/atom/atom.h>
@@ -14,18 +18,25 @@
 #include <lv2/patch/patch.h>
 #include <lv2/urid/urid.h>
 
-#include <dlfcn.h>
+#include <lv2/state/state.h>
 
+#include <dlfcn.h>
+#include <unistd.h>
+
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <regex>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace
@@ -124,12 +135,14 @@ struct Plugin
     std::string bundle;
     std::string bypassUri;
     std::vector<Port> ports;
+    std::vector<std::string> parameterUris;
 };
 
-std::optional<Render> render (const Plugin& plugin, Mode mode)
+/** Creates an instance; null if the plugin refuses. */
+LV2_Handle instantiate (const Plugin& plugin)
 {
-    LV2_URID_Map map { nullptr, mapUri };
-    LV2_URID_Unmap unmap { nullptr, unmapUri };
+    static LV2_URID_Map map { nullptr, mapUri };
+    static LV2_URID_Unmap unmap { nullptr, unmapUri };
     int32_t maxBlock = blockSize, minBlock = 1;
     float rate = (float) sampleRate;
     const auto intType = mapUri (nullptr, LV2_ATOM__Int);
@@ -146,8 +159,14 @@ std::optional<Render> render (const Plugin& plugin, Mode mode)
         optionsFeature { LV2_OPTIONS__options, options }, boundedFeature { LV2_BUF_SIZE__boundedBlockLength, nullptr };
     const LV2_Feature* features[] { &mapFeature, &unmapFeature, &optionsFeature, &boundedFeature, nullptr };
 
+    return plugin.descriptor->instantiate (plugin.descriptor, sampleRate, plugin.bundle.c_str(), features);
+}
+
+std::optional<Render> render (const Plugin& plugin, Mode mode)
+{
+    LV2_URID_Map map { nullptr, mapUri };
     const auto* d = plugin.descriptor;
-    auto* handle = d->instantiate (d, sampleRate, plugin.bundle.c_str(), features);
+    auto* handle = instantiate (plugin);
     if (handle == nullptr)
         return std::nullopt;
 
@@ -257,6 +276,172 @@ std::optional<Render> render (const Plugin& plugin, Mode mode)
     return result;
 }
 
+//==============================================================================
+struct Stored
+{
+    std::string bytes;
+    uint32_t type = 0, flags = 0;
+};
+using Session = std::map<LV2_URID, Stored>;
+
+LV2_State_Status storeInto (LV2_State_Handle handle, uint32_t key, const void* value, size_t size, uint32_t type, uint32_t flags)
+{
+    (*static_cast<Session*> (handle))[key] = { std::string (static_cast<const char*> (value), size), type, flags };
+    return LV2_STATE_SUCCESS;
+}
+
+const void* retrieveFrom (LV2_State_Handle handle, uint32_t key, size_t* size, uint32_t* type, uint32_t* flags)
+{
+    const auto& session = *static_cast<const Session*> (handle);
+    const auto it = session.find (key);
+    if (it == session.end())
+        return nullptr;
+
+    *size = it->second.bytes.size();
+    *type = it->second.type;
+    *flags = it->second.flags;
+    return it->second.bytes.data();
+}
+
+/** An instance that plays blocks in place on buffers of its own. */
+struct Instance
+{
+    explicit Instance (const Plugin& p)
+        : plugin (p), handle (instantiate (p)), atomIn (atomCapacity / sizeof (uint64_t)), atomOut (atomCapacity / sizeof (uint64_t))
+    {
+        for (const auto& port : plugin.ports)
+        {
+            void* data = nullptr;
+            switch (port.kind)
+            {
+                case PortKind::audioIn:
+                case PortKind::audioOut:     data = audio.emplace_back (blockSize).data(); break;
+                case PortKind::controlIn:    data = atomIn.data(); break;
+                case PortKind::controlOut:   data = atomOut.data(); break;
+                case PortKind::latency:      data = &latency; break;
+                case PortKind::freeWheeling: data = &freeWheeling; break;
+                case PortKind::enabled:      data = &enabled; break;
+            }
+            if (handle != nullptr)
+                plugin.descriptor->connect_port (handle, port.index, data);
+        }
+        if (handle != nullptr && plugin.descriptor->activate != nullptr)
+            plugin.descriptor->activate (handle);
+    }
+
+    ~Instance()
+    {
+        if (handle == nullptr)
+            return;
+        if (plugin.descriptor->deactivate != nullptr)
+            plugin.descriptor->deactivate (handle);
+        plugin.descriptor->cleanup (handle);
+    }
+
+    /** One block that sets every parameter to `value`. */
+    void play (float newValue)
+    {
+        LV2_URID_Map map { nullptr, mapUri };
+        LV2_Atom_Forge forge;
+        lv2_atom_forge_init (&forge, &map);
+        lv2_atom_forge_set_buffer (&forge, reinterpret_cast<uint8_t*> (atomIn.data()), atomCapacity);
+        LV2_Atom_Forge_Frame sequence;
+        lv2_atom_forge_sequence_head (&forge, &sequence, 0);
+        for (const auto& uri : plugin.parameterUris)
+        {
+            LV2_Atom_Forge_Frame object;
+            lv2_atom_forge_frame_time (&forge, 0);
+            lv2_atom_forge_object (&forge, &object, 0, mapUri (nullptr, LV2_PATCH__Set));
+            lv2_atom_forge_key (&forge, mapUri (nullptr, LV2_PATCH__property));
+            lv2_atom_forge_urid (&forge, mapUri (nullptr, uri.c_str()));
+            lv2_atom_forge_key (&forge, mapUri (nullptr, LV2_PATCH__value));
+            lv2_atom_forge_float (&forge, newValue);
+            lv2_atom_forge_pop (&forge, &object);
+        }
+        lv2_atom_forge_pop (&forge, &sequence);
+
+        auto* out = reinterpret_cast<LV2_Atom*> (atomOut.data());
+        out->size = (uint32_t) (atomCapacity - sizeof (LV2_Atom));
+        out->type = mapUri (nullptr, LV2_ATOM__Chunk);
+        plugin.descriptor->run (handle, blockSize);
+    }
+
+    const LV2_State_Interface* state() const
+    {
+        return plugin.descriptor->extension_data != nullptr
+                 ? static_cast<const LV2_State_Interface*> (plugin.descriptor->extension_data (LV2_STATE__interface))
+                 : nullptr;
+    }
+
+    const Plugin& plugin;
+    LV2_Handle const handle;
+    std::vector<std::vector<float>> audio;
+    std::vector<uint64_t> atomIn, atomOut;
+    float latency = 0.0f, freeWheeling = 0.0f, enabled = 1.0f;
+};
+
+void sleepFor (int microseconds)
+{
+    std::this_thread::sleep_for (std::chrono::microseconds (microseconds));
+}
+
+int lifecycle (const Plugin& plugin)
+{
+    using Clock = std::chrono::steady_clock;
+    alarm (120);     // a hang ends as a failure, whoever runs it
+
+    Session session;
+    {
+        Instance i (plugin);
+        const auto* state = i.handle != nullptr ? i.state() : nullptr;
+        if (state == nullptr)
+        {
+            std::fprintf (stderr, "no instance, or one without a state\n");
+            return 2;
+        }
+        i.play (0.25f);
+        state->save (i.handle, storeInto, &session, LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE, nullptr);
+    }
+
+    // A restore reaches the message thread within the next millisecond, one instance after another, down to none: the
+    // plugin's message thread ends with the last.
+    constexpr int restores = 80;
+    for (int round = 0; round < restores; ++round)
+    {
+        std::vector<std::unique_ptr<Instance>> open;
+        for (int k = 0; k < 1 + round % 3; ++k)
+            open.push_back (std::make_unique<Instance> (plugin));
+        for (auto& i : open)
+        {
+            i->play (0.1f * (float) (round % 10));
+            i->state()->restore (i->handle, retrieveFrom, &session, 0, nullptr);
+            sleepFor (round * 7 % 1000);
+            i.reset();
+        }
+    }
+    std::printf ("  %d rounds of create, set, restore and delete\n", restores);
+
+    // A changed parameter goes into the state tree on a timer, a tenth of a second after the instance was created.
+    constexpr int waits = 4, together = 12;
+    for (int round = 0; round < waits; ++round)
+    {
+        std::vector<std::pair<Clock::time_point, std::unique_ptr<Instance>>> open;
+        for (int k = 0; k < together; ++k)
+        {
+            const auto created = Clock::now();
+            open.emplace_back (created, std::make_unique<Instance> (plugin));
+            open.back().second->play (0.1f * (float) (round % 10));
+        }
+        for (auto& [created, i] : open)
+        {
+            std::this_thread::sleep_until (created + std::chrono::milliseconds (98 + 2 * round));
+            i.reset();
+        }
+    }
+    std::printf ("  %d rounds of %d instances deleted as their parameters reach the state\n", waits, together);
+    return 0;
+}
+
 double rmsDifference (const std::vector<float>& a, const std::vector<float>& b)
 {
     double sum = 0.0;
@@ -268,13 +453,14 @@ double rmsDifference (const std::vector<float>& a, const std::vector<float>& b)
 
 int main (int argc, char** argv)
 {
-    if (argc != 2)
+    const auto cycling = argc == 3 && std::strcmp (argv[1], "--lifecycle") == 0;
+    if (argc != 2 && ! cycling)
     {
-        std::fprintf (stderr, "usage: %s <path to the LV2 bundle's .so>\n", argv[0]);
+        std::fprintf (stderr, "usage: %s [--lifecycle] <path to the LV2 bundle's .so>\n", argv[0]);
         return 2;
     }
 
-    const std::filesystem::path binary { argv[1] };
+    const std::filesystem::path binary { argv[argc - 1] };
     const auto bundleDir = binary.parent_path();
     const auto dsp = readFile (bundleDir / "dsp.ttl");
     const auto manifest = readFile (bundleDir / "manifest.ttl");
@@ -287,7 +473,7 @@ int main (int argc, char** argv)
     }
     const std::string uri = m[1];
 
-    if (dsp.find ("plug:bypass\n\ta lv2:Parameter") == std::string::npos)
+    if (! cycling && dsp.find ("plug:bypass\n\ta lv2:Parameter") == std::string::npos)
     {
         std::printf ("%s has no bypass parameter\n", uri.c_str());
         return 77;
@@ -299,6 +485,9 @@ int main (int argc, char** argv)
     plugin.bundle = bundleDir.string() + "/";
     plugin.bypassUri = std::string (m[1]) + "bypass";
     plugin.ports = parsePorts (dsp);
+    const std::regex parameter { R"(plug:(\S+)\n\ta lv2:Parameter)" };
+    for (std::sregex_iterator it { dsp.begin(), dsp.end(), parameter }, end; it != end; ++it)
+        plugin.parameterUris.push_back (std::string (m[1]) + std::string ((*it)[1]));
 
     // JUCE's plugin must not be unloaded while its statics live; the process exit cleans up.
     auto* lib = dlopen (binary.c_str(), RTLD_NOW | RTLD_LOCAL);
@@ -318,6 +507,9 @@ int main (int argc, char** argv)
         std::fprintf (stderr, "%s not in %s\n", uri.c_str(), binary.c_str());
         return 2;
     }
+
+    if (cycling)
+        return lifecycle (plugin);
 
     const auto reference = render (plugin, Mode::hostBypass);
     const auto processing = render (plugin, Mode::processing);

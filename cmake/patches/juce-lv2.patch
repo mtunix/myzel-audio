@@ -1,0 +1,118 @@
+--- a/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp
++++ b/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp
+@@ -58,7 +58,11 @@
+ #include "JuceLV2Defines.h"
+ #include <juce_audio_processors_headless/format_types/juce_LV2Common.h>
+ 
++#include <chrono>
++#include <condition_variable>
+ #include <fstream>
++#include <mutex>
++#include <thread>
+ 
+ #define JUCE_TURTLE_RECALL_URI "https://lv2-extensions.juce.com/turtle_recall"
+ 
+@@ -661,7 +665,15 @@
+ 
+                 if (auto* param = processor->getBypassParameter())
+                 {
+-                    param->setValueNotifyingHost (isEnabled ? 0.0f : 1.0f);
++                    // Forward only changes of lv2:enabled, so a bypass set through the parameter itself sticks.
++                    if (lastEnabled != isEnabled)
++                    {
++                        if (lastEnabled.has_value() || ! isEnabled)
++                            param->setValueNotifyingHost (isEnabled ? 0.0f : 1.0f);
++
++                        lastEnabled = isEnabled;
++                    }
++
+                     processor->processBlock (audio, midi);
+                 }
+                 else if (isEnabled)
+@@ -882,6 +894,7 @@
+                   processor->getTotalNumOutputChannels() };
+     lv2_shared::PatchSetHelper patchSetHelper { mapFeature, JucePlugin_LV2URI };
+     PlayHead playHead;
++    std::optional<bool> lastEnabled;
+     MidiBuffer midi;
+     AudioBuffer<float> audio;
+     std::atomic<bool> shouldSendStateChange { false };
+@@ -902,6 +915,56 @@
+ };
+ 
+ //==============================================================================
++#if JUCE_LINUX || JUCE_BSD
++/*  Holds the message thread while the host creates or deletes an instance on a thread of its own: the
++    processor's timers and async updates run on that thread and would meet one half built or half gone.
++
++    The wait for it is bounded. With an editor open the message thread is the host's UI thread, which the
++    host may be blocking until this very call returns; blocked there, it is not in the processor either.
++*/
++class ScopedMessageThreadHold
++{
++public:
++    ScopedMessageThreadHold()
++    {
++        if (MessageManager::getInstance()->isThisTheMessageThread())
++            return;
++
++        std::mutex mutex;
++        std::condition_variable condition;
++        auto finished = false;
++
++        std::thread timeout { [&]
++        {
++            std::unique_lock guard { mutex };
++
++            if (! condition.wait_for (guard, std::chrono::seconds (1), [&] { return finished; }))
++                lock.abort();
++        } };
++
++        lock.tryEnter();
++
++        {
++            const std::scoped_lock guard { mutex };
++            finished = true;
++        }
++
++        condition.notify_all();
++        timeout.join();
++    }
++
++private:
++    // In this order: the last instance's message thread is stopped once the lock is gone, or it would never end.
++    ScopedJuceInitialiser_GUI scopedJuceInitialiser;
++    SharedResourcePointer<detail::MessageThread> messageThread;
++    MessageManager::Lock lock;
++
++    JUCE_DECLARE_NON_COPYABLE (ScopedMessageThreadHold)
++    JUCE_DECLARE_NON_MOVEABLE (ScopedMessageThreadHold)
++};
++#endif
++
++//==============================================================================
+ struct RecallFeature
+ {
+     int (*doRecall) (const char*) = [] (const char* libraryPath) -> int
+@@ -1519,6 +1582,10 @@
+                 return nullptr;
+             }
+ 
++           #if JUCE_LINUX || JUCE_BSD
++            const ScopedMessageThreadHold hold;
++           #endif
++
+             return new LV2PluginInstance { sampleRate, *blockSize, pathToBundle, *mapFeature };
+         },
+         [] (LV2_Handle instance, uint32_t port, void* data)
+@@ -1533,6 +1600,10 @@
+         [] (LV2_Handle instance) { static_cast<LV2PluginInstance*> (instance)->deactivate(); },
+         [] (LV2_Handle instance)
+         {
++           #if JUCE_LINUX || JUCE_BSD
++            const ScopedMessageThreadHold hold;
++           #endif
++
+             JUCE_AUTORELEASEPOOL
+             {
+                 delete static_cast<LV2PluginInstance*> (instance);

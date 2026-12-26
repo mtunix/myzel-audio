@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "ui/EventView.h"
 #include "ui/GlassWidgets.h"
 #include "ui/InkcapController.h"
@@ -61,6 +62,7 @@ public:
 private:
     void timerCallback() override;
     void setFromGesture (float value01);
+    void endPress();
     void step (int direction, bool fine);
     int numSteps() const;
 
@@ -74,7 +76,8 @@ private:
     std::function<float()> reach;
     float value = 0.0f, reached = -1.0f;
     juce::String valueText;
-    bool hover = false, dragging = false, inWheelGesture = false, pressed = false;
+    myzel::ui::PressOwner press;
+    bool hover = false, dragging = false, fineDrag = false, inWheelGesture = false, pressed = false;
     float dragValue = 0.0f, lastX = 0.0f;
     float wheelAccumulator = 0.0f;
 

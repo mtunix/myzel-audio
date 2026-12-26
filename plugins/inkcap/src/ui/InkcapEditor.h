@@ -24,7 +24,8 @@ class InkcapProcessor;
 */
 class InkcapEditor final : public juce::AudioProcessorEditor,
                            public myzel::ui::TipManualHost,
-                           private juce::ValueTree::Listener
+                           private juce::ValueTree::Listener,
+                           private juce::AsyncUpdater
 {
 public:
     explicit InkcapEditor (InkcapProcessor&);
@@ -62,6 +63,7 @@ private:
 
     void applyScale (float newScale);
     void valueTreeRedirected (juce::ValueTree&) override;
+    void handleAsyncUpdate() override;
 
     InkcapProcessor& processor;
     myzel::ui::KitLookAndFeel lookAndFeel;              // declared first: outlives every child

@@ -1,5 +1,6 @@
 #include "ui/Display.h"
 
+#include "common/plugin/TypedNumber.h"
 #include "common/ui/KitLookAndFeel.h"
 #include "dsp/common/SeedCode.h"
 #include "plugin/PluginProcessor.h"
@@ -656,7 +657,7 @@ void Display::promptBpm()
     {
         if (safe == nullptr)
             return {};
-        const auto bpm = text.retainCharacters ("0123456789.").getFloatValue();
+        const auto bpm = myzel::plugin::numberAnywhereIn (text).value_or (0.0f);
         if (bpm < params::bpmMin || bpm > params::bpmMax)
             return "Choose a tempo from 40 to 240 BPM.";
         safe->controller.setPlain (params::bpm, bpm);

@@ -221,8 +221,23 @@ void XyPad::moveTo (float newDamage, float newChaos)
     update();
 }
 
+void XyPad::endDrag()
+{
+    press.release();
+    if (! dragging)
+        return;
+
+    dragging = false;
+    endGesture();
+    setMouseCursor (juce::MouseCursor::NormalCursor);
+}
+
 void XyPad::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    endDrag();
     if (e.mods.isPopupMenu() || e.getNumberOfClicks() > 1)
         return;
 
@@ -233,7 +248,9 @@ void XyPad::mouseDown (const juce::MouseEvent& e)
         endGesture();
     }
 
+    press.take (e);
     dragging = true;
+    fine = e.mods.isShiftDown();
     beginGesture();
 
     const auto t = travel();
@@ -248,11 +265,19 @@ void XyPad::mouseDown (const juce::MouseEvent& e)
 
 void XyPad::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! dragging)
+    if (! dragging || ! press.owns (e))
         return;
 
+    // A change of Shift goes on from where the puck stands, not from as far past the edge as the hand went.
+    if (e.mods.isShiftDown() != fine)
+    {
+        fine = ! fine;
+        dragDamage = juce::jlimit (0.0f, 1.0f, dragDamage);
+        dragChaos = juce::jlimit (0.0f, 1.0f, dragChaos);
+    }
+
     const auto t = travel();
-    const auto factor = e.mods.isShiftDown() ? metrics::fineFactor : 1.0f;
+    const auto factor = fine ? metrics::fineFactor : 1.0f;
     const auto delta = e.position - lastDrag;
     lastDrag = e.position;
 
@@ -262,14 +287,10 @@ void XyPad::mouseDrag (const juce::MouseEvent& e)
     moveTo (dragDamage, dragChaos);
 }
 
-void XyPad::mouseUp (const juce::MouseEvent&)
+void XyPad::mouseUp (const juce::MouseEvent& e)
 {
-    if (! dragging)
-        return;
-
-    dragging = false;
-    endGesture();
-    setMouseCursor (juce::MouseCursor::NormalCursor);
+    if (press.owns (e))
+        endDrag();
 }
 
 void XyPad::mouseMove (const juce::MouseEvent& e)
@@ -278,8 +299,11 @@ void XyPad::mouseMove (const juce::MouseEvent& e)
                                                                             : juce::MouseCursor::CrosshairCursor);
 }
 
-void XyPad::mouseDoubleClick (const juce::MouseEvent&)
+void XyPad::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
     beginGesture();
     moveTo (0.0f, 0.0f);
     endGesture();

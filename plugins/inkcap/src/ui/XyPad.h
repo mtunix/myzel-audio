@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/Drawing.h"
+#include "common/ui/PressOwner.h"
 #include "ui/InkcapController.h"
 #include "ui/Theme.h"
 
@@ -57,6 +58,7 @@ private:
     juce::Rectangle<float> travel() const;
     void beginGesture();
     void endGesture();
+    void endDrag();
     void moveTo (float newDamage, float newChaos);
     void nudge (float dDamage, float dChaos);
     void rebuildRings();
@@ -70,7 +72,8 @@ private:
     bool bypassed = false, anyOn = true;
     std::array<juce::Path, 2> rings;
 
-    bool dragging = false, inWheelGesture = false;
+    myzel::ui::PressOwner press;
+    bool dragging = false, fine = false, inWheelGesture = false;
     float dragDamage = 0.0f, dragChaos = 0.0f;
     juce::Point<float> lastDrag;
 

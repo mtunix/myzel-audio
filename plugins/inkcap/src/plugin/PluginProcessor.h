@@ -77,7 +77,10 @@ public:
     juce::UndoManager& getUndoManager() noexcept override { return undoManager; }
 
     /** Non-parameter UI state (see common/plugin/UiState.h and seedstate), saved with the session. */
-    juce::ValueTree getUiState() override { return apvts.state.getOrCreateChildWithName ("UI", nullptr); }
+    juce::ValueTree getUiState() override { return snapshot.tree().getOrCreateChildWithName ("UI", nullptr); }
+
+    /** What saves and restores the session on any thread. */
+    myzel::plugin::SessionSnapshot* getSession() noexcept override { return &snapshot; }
 
     /** Factory and user presets (message thread only). Lives here so the seed Lock works without an editor. */
     myzel::plugin::PresetManager& getPresets() noexcept { return *presets; }
@@ -129,8 +132,8 @@ private:
     juce::AudioProcessorValueTreeState apvts;
     ParameterRefs params;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, params::settingParameterIds() };
+    myzel::plugin::SessionSnapshot snapshot { apvts, &undoManager };      // before the seed, which reads the UI state through it
     SeedState seeds { *this };
-    myzel::plugin::SessionSnapshot snapshot { apvts };      // what getStateInformation reads
     std::unique_ptr<myzel::plugin::PresetManager> presets;
     dsp::InkcapChain chain;
 

@@ -75,6 +75,30 @@ int menuItemTicked (const juce::PopupMenu& menu, int id)
     return -1;
 }
 
+/**
+    Shift pressed, or let go, with a drag past the range's end: the value moves as soon as the pointer turns back.
+    `up` is the way the value grows.
+*/
+void checkShiftPastTheEnd (juce::Component& c, juce::RangedAudioParameter& parameter, juce::Point<float> from, juce::Point<float> up, const juce::String& name)
+{
+    const juce::ModifierKeys shift (juce::ModifierKeys::shiftModifier);
+    const auto to = [&] (float px, juce::ModifierKeys mods)
+    {
+        c.mouseDrag (makeEvent (c, from + up * px, mods, 1, true));
+        return parameter.getValue();
+    };
+    const auto original = parameter.getValue();
+    c.mouseDown (makeEvent (c, from, {}));
+    const auto top = to (2000.0f, {}), pressed = to (2000.0f, shift), down = to (1940.0f, shift);
+    check (near (top, 1.0f) && near (pressed, top) && down < top - 0.01f,
+           (name + ": Shift pressed past the end, it moves as the pointer turns back (" + juce::String (top, 3) + " to " + juce::String (down, 3) + ")").toRawUTF8());
+    const auto bottom = to (-6000.0f, shift), let = to (-6000.0f, {}), back = to (-5940.0f, {});
+    check (near (bottom, 0.0f) && near (let, bottom) && back > bottom + 0.05f,
+           (name + ": and let go there (" + juce::String (bottom, 3) + " to " + juce::String (back, 3) + ")").toRawUTF8());
+    c.mouseUp (makeEvent (c, from, {}, 1, true));
+    parameter.setValueNotifyingHost (original);
+}
+
 using myzel::ui::Tip;
 using myzel::ui::tipOf;
 
@@ -191,6 +215,17 @@ void checkPad (InkcapProcessor& p, InkcapEditor& editor)
     click (pad, pad.pointFor (0.8f, 0.3f));
     check (near (valueOf (p, params::damage), 80.0f, 0.1f) && near (valueOf (p, params::chaos), 30.0f, 0.1f),
            "a click away from the puck moves it there");
+
+    setParam (p, params::damage, 50.0f);
+    setParam (p, params::chaos, 50.0f);
+    pad.update();
+    checkOnePointer (pad, c.parameter (params::damage), pad.puckCentre(), { 4.0f, 0.0f }, "The pad");
+    pad.update();
+    checkShiftPastTheEnd (pad, c.parameter (params::damage), pad.puckCentre(), { 1.0f, 0.0f }, "Damage");
+    checkShiftPastTheEnd (pad, c.parameter (params::chaos), pad.puckCentre(), { 0.0f, -1.0f }, "Chaos");
+    setParam (p, params::damage, 80.0f);
+    setParam (p, params::chaos, 30.0f);
+    pad.update();
 
     dragBy (pad, pad.pointFor (0.8f, 0.3f), { 1000.0f, -1000.0f });
     check (near (valueOf (p, params::damage), 100.0f) && near (valueOf (p, params::chaos), 100.0f), "dragging past the edge stops at 100 %");
@@ -462,6 +497,22 @@ void checkModules (InkcapProcessor& p, InkcapEditor& editor)
         dragBy (row, row.barArea().getCentre(), { row.barArea().getWidth() * 0.2f, 0.0f });
         check (near (valueOf (p, params::crushAmount), 70.0f, 0.2f) && g.one(), "dragging a row sets its Amount, one gesture");
     }
+    checkOnePointer (row, c.parameter (params::crushAmount), row.barArea().getCentre(), { 8.0f, 0.0f }, "A module row");
+    checkShiftPastTheEnd (row, c.parameter (params::crushAmount), row.barArea().getCentre(), { 1.0f, 0.0f }, "A module row");
+    {
+        // A second finger's tap on the dot or the row, while the first holds the row.
+        const auto finger = secondPointer();
+        const auto bar = row.barArea().getCentre(), dot = row.dotArea().getCentre();
+        const auto on = valueOf (p, params::crushOn);
+        row.mouseDown (makeEvent (row, bar, {}));
+        for (const auto at : { dot, bar })
+        {
+            row.mouseDown (pointerAt (finger, row, at, at, false));
+            row.mouseUp (pointerAt (finger, row, at, at, false));
+        }
+        check (near (valueOf (p, params::crushOn), on) && d.getModuleList().isVisible(), "a second finger's tap on a held row does nothing");
+        row.mouseUp (makeEvent (row, bar.translated (0.0f, 400.0f), {}));
+    }
     row.openAmountEntry();
     row.getEntry().commitForTest ("33");
     check (near (valueOf (p, params::crushAmount), 33.0f), "the Amount takes a typed value");
@@ -499,6 +550,8 @@ void checkModules (InkcapProcessor& p, InkcapEditor& editor)
         tone->mouseDown (makeEvent (*tone, tone->barArea().getCentre(), juce::ModifierKeys::altModifier));
         tone->mouseUp (makeEvent (*tone, tone->barArea().getCentre(), juce::ModifierKeys::altModifier));
         check (near (valueOf (p, params::crushTone), 0.0f), "Alt-click returns a row to its default");
+        checkOnePointer (*tone, c.parameter (params::crushTone), tone->barArea().getCentre(), { 8.0f, 0.0f }, "A page's row");
+        checkShiftPastTheEnd (*tone, c.parameter (params::crushTone), tone->barArea().getCentre(), { 1.0f, 0.0f }, "A page's row");
     }
 
     page.getOnKey().onClick();
@@ -567,6 +620,15 @@ void checkModules (InkcapProcessor& p, InkcapEditor& editor)
         click (*sync, sync->getLocalBounds().toFloat().getCentre());
         frames (editor, 1);
         check (valueOf (p, params::warbleSync) > 0.5f, "a click on Sync switches it");
+        const auto finger = secondPointer();
+        const auto at = sync->barArea().getCentre();
+        sync->mouseDown (makeEvent (*sync, at, {}));
+        sync->mouseDown (pointerAt (finger, *sync, at, at, false));
+        sync->mouseUp (pointerAt (finger, *sync, at, at, false));
+        check (valueOf (p, params::warbleSync) > 0.5f, "a second finger's tap on it while it is held does nothing");
+        sync->mouseUp (makeEvent (*sync, at, {}));
+        check (valueOf (p, params::warbleSync) < 0.5f, "and the first's release switches it");
+        setParam (p, params::warbleSync, 1.0f);
         check (page.findRow (params::warbleRate)->getValueText().contains ("/"), "Rate then reads as a note value");
     }
     d.openModulePage (-1);
@@ -592,6 +654,12 @@ void checkModules (InkcapProcessor& p, InkcapEditor& editor)
     mix.mouseExit (makeEvent (mix, mix.knobArea().getCentre(), {}));
     mix.mouseDoubleClick (makeEvent (mix, mix.knobArea().getCentre(), {}, 2));
     check (near (valueOf (p, params::mix), 100.0f), "double-click returns MIX to its default");
+
+    setParam (p, params::mix, 50.0f);
+    mix.update();
+    checkOnePointer (mix, c.parameter (params::mix), mix.knobArea().getCentre(), { 0.0f, -10.0f }, "MIX");
+    checkShiftPastTheEnd (mix, c.parameter (params::mix), mix.knobArea().getCentre(), { 0.0f, -1.0f }, "MIX");
+    setParam (p, params::mix, 100.0f);
 
     auto& out = strip.getOutput();
     out.openTextEntry();
@@ -794,6 +862,38 @@ void checkTooltips (InkcapProcessor& p, InkcapEditor& editor)
 
 } // namespace
 
+// An editor closed in mid-drag ends the drag's gesture.
+void checkClosedMidDrag (InkcapProcessor& p)
+{
+    std::printf ("Closed in mid-drag\n");
+    resetParams (p);
+    const auto close = [&p] (const char* name, const char* id, const std::function<juce::Component* (InkcapEditor&)>& find, juce::Point<float> by)
+    {
+        Gestures g (p, id);
+        {
+            InkcapEditor editor (p);
+            frames (editor, 2);
+            auto& c = *find (editor);
+            const auto* pad = dynamic_cast<ui::XyPad*> (&c);
+            const auto from = pad != nullptr ? pad->puckCentre() : c.getLocalBounds().toFloat().getCentre();
+            c.mouseDown (makeEvent (c, from, {}));
+            c.mouseDrag (makeEvent (c, from + by, {}, 1, true));
+        }
+        check (g.one(), (juce::String (name) + ": the gesture ends (" + juce::String (g.recorder.begins) + " begun, " + juce::String (g.recorder.ends)
+                         + " ended)").toRawUTF8());
+    };
+    close ("the pad", params::damage, [] (InkcapEditor& e) { return &e.getDisplay().getPad(); }, { 20.0f, 0.0f });
+    close ("a module row", params::crushAmount, [] (InkcapEditor& e) { return &e.getDisplay().getModuleList().getRow (Module::crush); }, { 20.0f, 0.0f });
+    close ("a page's row", params::crushTone, [] (InkcapEditor& e)
+    {
+        e.getDisplay().openModulePage ((int) Module::crush);
+        frames (e, 1);
+        return e.getDisplay().getModulePage().findRow (params::crushTone);
+    }, { 20.0f, 0.0f });
+    close ("MIX", params::mix, [] (InkcapEditor& e) { return &e.getStrip().getMix(); }, { 0.0f, 20.0f });
+    resetParams (p);
+}
+
 int runUiSelfTest (const ScratchSession& scratch)
 {
     failures = 0;
@@ -826,6 +926,7 @@ int runUiSelfTest (const ScratchSession& scratch)
     checkTipManual (*editor, editor->getTipManual(), grown);
 
     editor.reset();
+    checkClosedMidDrag (p);
     std::printf ("%s: %d failure%s\n", failures == 0 ? "PASS" : "FAIL", failures, failures == 1 ? "" : "s");
     return failures;
 }

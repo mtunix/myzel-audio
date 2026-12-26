@@ -270,8 +270,24 @@ void StripKnob::setFromGesture (float value01)
     update();
 }
 
+void StripKnob::endDrag()
+{
+    press.release();
+    if (! dragging)
+        return;
+
+    dragging = false;
+    controller.endEdit (id);
+    if (! hover)
+        controller.setHint ({});
+}
+
 void StripKnob::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    endDrag();
     if (e.mods.isPopupMenu() || e.mods.isAltDown())
     {
         openTextEntry();
@@ -281,6 +297,7 @@ void StripKnob::mouseDown (const juce::MouseEvent& e)
     if (inWheelGesture)
         timerCallback();
 
+    press.take (e);
     dragging = true;
     dragValue = controller.normalised (id);
     lastY = e.position.y;
@@ -291,7 +308,7 @@ void StripKnob::mouseDown (const juce::MouseEvent& e)
 
 void StripKnob::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! dragging)
+    if (! dragging || ! press.owns (e))
         return;
 
     const auto factor = e.mods.isShiftDown() ? metrics::fineFactor : 1.0f;
@@ -303,18 +320,18 @@ void StripKnob::mouseDrag (const juce::MouseEvent& e)
 
 void StripKnob::mouseUp (const juce::MouseEvent& e)
 {
-    if (! dragging)
+    if (! dragging || ! press.owns (e))
         return;
 
-    dragging = false;
     e.source.enableUnboundedMouseMovement (false, true);
-    controller.endEdit (id);
-    if (! hover)
-        controller.setHint ({});
+    endDrag();
 }
 
-void StripKnob::mouseDoubleClick (const juce::MouseEvent&)
+void StripKnob::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
     controller.resetToDefault (id);
     update();
 }

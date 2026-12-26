@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/LockBadge.h"
+#include "common/ui/PressOwner.h"
 #include "ui/GlassWidgets.h"
 #include "ui/InkcapController.h"
 
@@ -79,6 +80,7 @@ private:
     void timerCallback() override;
     void showHint();
     void setFromGesture (float value01);
+    void endDrag();
 
     InkcapController& controller;
     const char* id;
@@ -86,6 +88,7 @@ private:
     juce::SharedResourcePointer<GlassFonts> fonts;
     TypedEntry entry;
 
+    myzel::ui::PressOwner press;
     float value = -1.0f, dragValue = 0.0f, lastY = 0.0f;
     bool hover = false, dragging = false, inWheelGesture = false, locked = false;
 };

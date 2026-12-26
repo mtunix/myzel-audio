@@ -104,7 +104,9 @@ seed) and the file keys on a hairline at y 298.
 Every edit is a host gesture and one undo step; settings (Bypass, Match, the fallback BPM) are
 gestures but never undo steps (PLAN.md, *Settled* 15). Shift is fine control everywhere (a
 fifth). Every display value takes typed entry by double-click (Return when focused); the
-parameter's own parser reads it, and text it does not understand changes nothing.
+parameter's own parser reads it, and text it does not understand changes nothing. The first pointer
+down on the pad, a row or a knob owns it, a second finger does nothing (common/DESIGN.md, *One
+pointer at a time*); Shift pressed or let go past a range's end goes on from the end.
 
 - **XY pad:** Damage →, Chaos ↑. Drag the puck from where it is (within 16 px), or press
   elsewhere to move it there and keep dragging; one gesture for each parameter and one undo
@@ -247,7 +249,8 @@ from the ⚙ menu and from the padlock (in step with each other; click, Space, R
 its hit area free of every other control, Tab after Mix, aside while Mix's text field is open), Match from the ⚙ menu, the tempo dialog; the seed (copy, paste a code and a word, empty
 text, undo and redo, Ctrl/Cmd+C and +V, a typed word, Reroll, the history, Lock across preset
 loads); module rows, pages, tabs, typed and dragged rows, the stepped rate, the switch row, the
-event view against `eventAt`; the strip's keys and knobs; the wear matrix; the browser (save
+event view against `eventAt`; the strip's keys and knobs; a second finger, Shift past the range's
+end and an editor closed in mid-drag on the pad, the rows and MIX; the wear matrix; the browser (save
 as, the user category, search, save, rename, a click that loads, delete, Escape); a restored
 session's page; the tooltips (each control's tip and its plain text, every tooltip in sections
 on the main page, each module page and the browser, the On/Off tags following *bypass*, Lock and

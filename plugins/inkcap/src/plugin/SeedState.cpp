@@ -28,7 +28,7 @@ SeedState::SeedState (myzel::plugin::PresetHost& h)
 
     // Held by the APVTS tree's own handle: a restored session redirects it, and this follows.
     host.getState().state.addListener (this);
-    sync();
+    follow (root());
 }
 
 SeedState::~SeedState()
@@ -38,7 +38,7 @@ SeedState::~SeedState()
 
 juce::ValueTree SeedState::root() const
 {
-    return host.getState().state;
+    return host.liveState();
 }
 
 SeedState::Entry SeedState::initial()
@@ -178,21 +178,22 @@ void SeedState::adopt (uint32_t newSeed, const juce::String& newLabel)
     state.setProperty (seedstate::seedLabel, newLabel, nullptr);
 }
 
-void SeedState::sync()
+void SeedState::follow (const juce::ValueTree& state)
 {
-    seed.store (parseProperty (root().getProperty (seedstate::seed)).value_or (dsp::seedcode::defaultSeed), std::memory_order_relaxed);
-    locked.store ((bool) host.getUiState().getProperty (seedstate::seedLock, false), std::memory_order_relaxed);
+    seed.store (parseProperty (state.getProperty (seedstate::seed)).value_or (dsp::seedcode::defaultSeed), std::memory_order_relaxed);
+    locked.store ((bool) state.getChildWithName ("UI").getProperty (seedstate::seedLock, false), std::memory_order_relaxed);
 }
 
 void SeedState::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property)
 {
-    if ((property == seedstate::seed && tree == root()) || property == seedstate::seedLock)
-        sync();
+    // Not root(): a waiting session is never taken in from inside the tree's own callback.
+    if (const auto& state = host.getState().state; (property == seedstate::seed && tree == state) || property == seedstate::seedLock)
+        follow (state);
 }
 
-void SeedState::valueTreeRedirected (juce::ValueTree&)
+void SeedState::valueTreeRedirected (juce::ValueTree& tree)
 {
-    sync();
+    follow (tree);
 }
 
 } // namespace inkcap

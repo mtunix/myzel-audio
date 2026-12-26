@@ -20,7 +20,7 @@ std::string rateText (int type, float percent)
 {
     const auto hz = clockHz (typeOf (type), positionOf (percent));
     char text[32];
-    if (hz < 10000.0)
+    if (readout::roundedTo (hz, 0.1) < 10000.0)
         std::snprintf (text, sizeof (text), "%.2f kHz", hz / 1000.0);
     else
         std::snprintf (text, sizeof (text), "%.1f kHz", hz / 1000.0);

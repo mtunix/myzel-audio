@@ -3,6 +3,7 @@
     which parameters are sound (presets, A/B, undo) and which are session settings.
 */
 
+#include "common/testing/ParameterTextChecks.h"
 #include "plugin/PluginProcessor.h"
 
 #include <catch2/catch_message.hpp>
@@ -188,6 +189,19 @@ TEST_CASE ("Parameters: read-outs and typed entry", "[parameters]")
     CHECK (textAt (p, params::roomSize, 50.0f) == "5.0 m");           // Room: the longest dimension
     CHECK (std::abs (plainFromText (p, params::roomSize, "5 m") - 50.0f) < 0.01f);
 
+    // A decimal comma, a printed minus, a thousands separator.
+    const auto minus = juce::String::charToString ((juce::juce_wchar) 0x2212);
+    CHECK (std::abs (plainFromText (p, params::output, "-3,5") + 3.5f) < 0.01f);
+    CHECK (std::abs (plainFromText (p, params::output, minus + "3.5 DB") + 3.5f) < 0.01f);
+    CHECK (std::abs (plainFromText (p, params::crushTone, minus + "40") + 40.0f) < 0.01f);
+    CHECK (std::abs (plainFromText (p, params::bitsRate, "26,0 kHz") - 50.0f) < 0.1f);
+    CHECK (std::abs (plainFromText (p, params::bitsRate, "26,000 Hz") - 50.0f) < 0.1f);
+
+    // "50 %" is Straight, so just above it Groove reads with a decimal.
+    CHECK (textAt (p, params::glitchGroove, 50.3f) == "50.3 %");
+    CHECK (textAt (p, params::glitchGroove, 51.0f) == "51 %");
+    CHECK (textAt (p, params::output, -0.02f) == "0.0 dB");
+
     // Text that does not parse leaves a control where it is: numbers, choices and switches.
     for (auto* parameter : p.getParameters())
     {
@@ -240,4 +254,29 @@ TEST_CASE ("Parameters: presets store the sound, not the session settings", "[pa
     CHECK (sound.contains (params::damage));
     CHECK (sound.contains (params::mix));
     CHECK (sound.contains (params::roomDuck));
+}
+
+TEST_CASE ("Parameters: what a control shows reads back as itself", "[parameters][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    InkcapProcessor p;
+    myzel::testing::checkTextRoundTrips (p);
+
+    // A module's own controls read through its Type, Warble's rate through Sync too.
+    for (const auto* id : params::typeIds)
+        for (int type = 1; type < param (p, id).getNumSteps(); ++type)
+        {
+            param (p, id).setValueNotifyingHost (param (p, id).convertTo0to1 ((float) type));
+            const auto prefix = juce::String (id).upToFirstOccurrenceOf ("Type", false, false);
+            for (auto* parameter : p.getParameters())
+                if (dynamic_cast<juce::AudioProcessorParameterWithID*> (parameter)->paramID.startsWith (prefix))
+                    myzel::testing::checkTextRoundTrip (*parameter, ", " + param (p, id).getCurrentValueAsText());
+        }
+
+    param (p, params::warbleSync).setValueNotifyingHost (1.0f);
+    for (int type = 0; type < param (p, params::warbleType).getNumSteps(); ++type)
+    {
+        param (p, params::warbleType).setValueNotifyingHost (param (p, params::warbleType).convertTo0to1 ((float) type));
+        myzel::testing::checkTextRoundTrip (param (p, params::warbleRate), ", synced, " + param (p, params::warbleType).getCurrentValueAsText());
+    }
 }

@@ -78,11 +78,17 @@ inline float percentFromText (std::string_view text)
     return std::isnan (value) ? -1.0f : (float) std::clamp (value, 0.0, 100.0);
 }
 
+// The read-outs pick their unit and precision from the number as printed, not as it is: 9.96 Hz reads
+// "10 Hz", which reads back as itself, where "10.0 Hz" would not.
+
+/** `value` rounded to a whole number of 1 / `scale`, as printf rounds it but for ties. */
+inline double roundedTo (double value, double scale) { return std::round (value * scale) / scale; }
+
 /** "8 ms", "49 ms", "1.20 s". */
 inline std::string secondsText (double seconds)
 {
     char text[32];
-    if (seconds < 1.0)
+    if (std::lround (seconds * 1000.0) < 1000)
         std::snprintf (text, sizeof (text), "%d ms", (int) std::lround (seconds * 1000.0));
     else
         std::snprintf (text, sizeof (text), "%.2f s", seconds);
@@ -108,9 +114,9 @@ inline double secondsFromText (std::string_view text)
 inline std::string hertzText (double hz)
 {
     char text[32];
-    if (hz < 1.0)
+    if (roundedTo (hz, 100.0) < 1.0)
         std::snprintf (text, sizeof (text), "%.2f Hz", hz);
-    else if (hz < 10.0)
+    else if (roundedTo (hz, 10.0) < 10.0)
         std::snprintf (text, sizeof (text), "%.1f Hz", hz);
     else
         std::snprintf (text, sizeof (text), "%d Hz", (int) std::lround (hz));

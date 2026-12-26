@@ -270,6 +270,10 @@ int InkcapProcessor::programFor (const juce::String& name, bool isUser) const no
 
 void InkcapProcessor::currentPresetChanged (const juce::String& name, bool isUser)
 {
+    // A program the host has set since stands until the message thread takes it in.
+    if (pendingProgram.load (std::memory_order_acquire) >= 0)
+        return;
+
     const auto program = programFor (name, isUser);
 
     if (currentProgram.exchange (program, std::memory_order_relaxed) != program)
@@ -288,7 +292,7 @@ void InkcapProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void InkcapProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    auto state = myzel::plugin::sessionState::read (snapshot, data, sizeInBytes);
 
     if (! state.isValid())
         return;
@@ -307,7 +311,10 @@ void InkcapProcessor::setStateInformation (const void* data, int sizeInBytes)
                                       (bool) ui.getProperty (myzel::plugin::uistate::presetUser, false)),
                           std::memory_order_relaxed);
 
-    myzel::plugin::sessionState::restore (apvts, state);
+    // Before the session is published: once it is, the message thread's own changes come after it.
+    if (! juce::MessageManager::existsAndIsCurrentThread())
+        seeds.follow (state);
+    myzel::plugin::sessionState::restore (snapshot, state);
 
     // A restored session starts with a fresh history. Hosts may call this off the message
     // thread, and UndoManager is message-thread only.

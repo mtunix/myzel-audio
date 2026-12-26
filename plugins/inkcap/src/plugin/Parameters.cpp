@@ -1,5 +1,7 @@
 #include "plugin/Parameters.h"
 
+#include "common/plugin/TypedNumber.h"
+
 #include <optional>
 
 namespace inkcap
@@ -16,13 +18,7 @@ namespace
 
     ParameterID pid (const String& id) { return { id, versionHint }; }
 
-    /** The number in a typed value, locale-free ("-40", "dark 40" -> 40, "62 %" -> 62); nothing without a digit. */
-    std::optional<float> numberIn (const String& text)
-    {
-        if (! text.containsAnyOf ("0123456789"))
-            return std::nullopt;
-        return text.retainCharacters ("0123456789.+-").getFloatValue();
-    }
+    using myzel::plugin::numberAnywhereIn;
 
     using Format = std::function<String (float)>;
     using Parse = std::function<std::optional<float> (const String&)>;
@@ -31,25 +27,15 @@ namespace
     std::unique_ptr<AudioParameterFloat> number (const char* id, const String& name, NormalisableRange<float> range,
                                                  float def, const String& label, Format format, Parse parse)
     {
-        const auto self = std::make_shared<const AudioParameterFloat*>();
-        auto parameter = std::make_unique<AudioParameterFloat> (
-            pid (id), name, range, def,
-            FloatAttrs().withLabel (label)
-                .withStringFromValueFunction ([format] (float v, int) { return format (v); })
-                .withValueFromStringFunction ([parse, self] (const String& s)
-                {
-                    if (const auto v = parse (s))
-                        return *v;
-                    return (*self)->get();
-                }));
-        *self = parameter.get();
-        return parameter;
+        return myzel::plugin::floatParameter (pid (id), name, range, def,
+                                              FloatAttrs().withLabel (label).withStringFromValueFunction ([format] (float v, int) { return format (v); }),
+                                              [parse] (const String& s) { return parse (myzel::plugin::plainNumber (s)); });
     }
 
     std::unique_ptr<AudioParameterFloat> percent (const char* id, const String& name, float def)
     {
         return number (id, name, { 0.0f, 100.0f, 0.01f }, def, "%",
-                       [] (float v) { return String (roundToInt (v)) + " %"; }, numberIn);
+                       [] (float v) { return String (roundToInt (v)) + " %"; }, numberAnywhereIn);
     }
 
     /** -100 .. +100 around a neutral middle: "Dark 40", "Neutral", "Bright 40" (or another pair of words). */
@@ -61,19 +47,14 @@ namespace
         return number (id, name, { -100.0f, 100.0f, 0.01f }, 0.0f, "%",
                        [low, mid, high] (float v)
                        {
-                           if (std::abs (v) < 0.5f)
+                           const auto rounded = roundToInt (std::abs (v));
+                           if (rounded == 0)
                                return mid;
-                           return (v < 0.0f ? low : high) + " " + String (roundToInt (std::abs (v)));
+                           return (v < 0.0f ? low : high) + " " + String (rounded);
                        },
-                       [low, mid] (const String& s) -> std::optional<float>
+                       [low, mid] (const String& s)
                        {
-                           const auto t = s.trim();
-                           if (t.equalsIgnoreCase (mid))
-                               return 0.0f;
-                           const auto magnitude = numberIn (t);
-                           if (! magnitude)
-                               return std::nullopt;
-                           return (t.startsWithIgnoreCase (low) || t.startsWith ("-")) ? -std::abs (*magnitude) : std::abs (*magnitude);
+                           return s == mid.toLowerCase() ? 0.0f : myzel::plugin::sidedNumberIn (s, low.toLowerCase());
                        });
     }
 
@@ -101,46 +82,14 @@ namespace
                        });
     }
 
-    /**
-        A choice whose typed entry matches a name without regard to case or surrounding space,
-        and leaves the choice where it is for anything else (JUCE's own parser picks the first).
-    */
     std::unique_ptr<AudioParameterChoice> choice (const String& id, const String& name, const StringArray& names, int def)
     {
-        const auto self = std::make_shared<const AudioParameterChoice*>();
-        auto parameter = std::make_unique<AudioParameterChoice> (
-            pid (id), name, names, def,
-            AudioParameterChoiceAttributes().withValueFromStringFunction ([names, self] (const String& s)
-            {
-                const auto t = s.trim();
-                for (int i = 0; i < names.size(); ++i)
-                    if (t.equalsIgnoreCase (names[i]))
-                        return i;
-                return (*self)->getIndex();
-            }));
-        *self = parameter.get();
-        return parameter;
+        return myzel::plugin::choiceParameter (pid (id), name, names, def);
     }
 
-    /** On/Off, yes/no, true/false, 1/0 in any case; anything else leaves the switch where it is. */
     std::unique_ptr<AudioParameterBool> toggle (const String& id, const String& name, bool def)
     {
-        const auto self = std::make_shared<const AudioParameterBool*>();
-        auto parameter = std::make_unique<AudioParameterBool> (
-            pid (id), name, def,
-            AudioParameterBoolAttributes().withValueFromStringFunction ([self] (const String& s)
-            {
-                const auto t = s.trim();
-                for (const auto* word : { "on", "yes", "true", "1" })
-                    if (t.equalsIgnoreCase (word))
-                        return true;
-                for (const auto* word : { "off", "no", "false", "0" })
-                    if (t.equalsIgnoreCase (word))
-                        return false;
-                return (*self)->get();
-            }));
-        *self = parameter.get();
-        return parameter;
+        return myzel::plugin::switchParameter (pid (id), name, def);
     }
 
     std::unique_ptr<AudioParameterBool> moduleOn (Module m)
@@ -232,11 +181,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
                 percent (chaos, "Chaos", 25.0f),
                 percent (mix, "Mix", 100.0f),
                 number (output, "Output", { -outputRangeDb, outputRangeDb, 0.01f }, 0.0f, "dB",
-                        [] (float v) { return (v > 0.005f ? "+" : "") + String (v, 1) + " dB"; }, numberIn),
+                        [] (float v)
+                        {
+                            // What rounds to zero has no sign.
+                            const auto text = String (std::abs (v), 1);
+                            return (text == "0.0" ? "" : v > 0.0f ? "+" : "-") + text + " dB";
+                        },
+                        numberAnywhereIn),
                 toggle (bypass, "Bypass", false),
                 toggle (match, "Match", true),
                 number (bpm, "BPM", { bpmMin, bpmMax, 0.01f }, 120.0f, "BPM",
-                        [] (float v) { return String (v, 1) + " BPM"; }, numberIn));
+                        [] (float v) { return String (v, 1) + " BPM"; }, numberAnywhereIn));
 
     {
         auto type = moduleType (Module::glitch);
@@ -246,12 +201,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
                            choice (glitchRate, "Glitch Rate", glitchRateNames(), defaultGlitchRate),
                            std::move (length),
                            number (glitchGroove, "Glitch Groove", { grooveMin, grooveMax, 0.01f }, grooveMin, "%",
-                                   [] (float v) { return v < grooveMin + 0.05f ? String ("Straight") : String (roundToInt (v)) + " %"; },
+                                   [] (float v)
+                                   {
+                                       if (v < grooveMin + 0.05f)
+                                           return String ("Straight");
+                                       // "50 %" reads back as Straight, so just above it takes a decimal, or two.
+                                       auto text = String (roundToInt (v));
+                                       for (int decimals = 1; decimals <= 2 && text.getFloatValue() < grooveMin + 0.05f; ++decimals)
+                                           text = String (v, decimals);
+                                       return text + " %";
+                                   },
                                    [] (const String& s) -> std::optional<float>
                                    {
                                        if (s.trim().equalsIgnoreCase ("straight"))
                                            return grooveMin;
-                                       return numberIn (s);
+                                       return numberAnywhereIn (s);
                                    })));
     }
 

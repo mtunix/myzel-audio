@@ -199,8 +199,25 @@ void ValueRow::setFromGesture (float value01)
     update();
 }
 
+void ValueRow::endPress()
+{
+    press.release();
+    pressed = false;
+    if (! dragging)
+        return;
+
+    dragging = false;
+    controller.endEdit (id);
+    repaint();
+}
+
 void ValueRow::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    endPress();
+    press.take (e);
     pressed = true;
 
     if (e.mods.isAltDown())
@@ -218,6 +235,7 @@ void ValueRow::mouseDown (const juce::MouseEvent& e)
         timerCallback();
 
     dragging = true;
+    fineDrag = e.mods.isShiftDown();
     dragValue = controller.normalised (id);
     lastX = e.position.x;
     controller.beginEdit (id);
@@ -226,10 +244,17 @@ void ValueRow::mouseDown (const juce::MouseEvent& e)
 
 void ValueRow::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! dragging)
+    if (! dragging || ! press.owns (e))
         return;
 
-    const auto factor = e.mods.isShiftDown() ? metrics::fineFactor : 1.0f;
+    // A change of Shift goes on from where the value stands, not from as far past its end as the hand went.
+    if (e.mods.isShiftDown() != fineDrag)
+    {
+        fineDrag = ! fineDrag;
+        dragValue = juce::jlimit (0.0f, 1.0f, dragValue);
+    }
+
+    const auto factor = fineDrag ? metrics::fineFactor : 1.0f;
     dragValue += (e.position.x - lastX) / juce::jmax (40.0f, barArea().getWidth()) * factor;
     dragValue = juce::jlimit (-0.25f, 1.25f, dragValue);
     lastX = e.position.x;
@@ -238,25 +263,21 @@ void ValueRow::mouseDrag (const juce::MouseEvent& e)
 
 void ValueRow::mouseUp (const juce::MouseEvent& e)
 {
+    if (! press.owns (e))
+        return;
+
     if (kind == Kind::toggle && pressed && getLocalBounds().toFloat().contains (e.position) && e.getNumberOfClicks() == 1)
     {
         controller.toggle (id);
         update();
     }
 
-    pressed = false;
-
-    if (! dragging)
-        return;
-
-    dragging = false;
-    controller.endEdit (id);
-    repaint();
+    endPress();
 }
 
-void ValueRow::mouseDoubleClick (const juce::MouseEvent&)
+void ValueRow::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (kind != Kind::toggle)
+    if (kind != Kind::toggle && ! press.blocks (e))
         openTextEntry();
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "ui/GlassWidgets.h"
 #include "ui/InkcapController.h"
 
@@ -50,6 +51,7 @@ public:
 
 private:
     juce::String describe() const;
+    void endPress();
 
     InkcapController& controller;
     const Module module;
@@ -62,6 +64,8 @@ private:
 
     enum class Press { none, dot, row, number, drag };
     Press press = Press::none;
+    myzel::ui::PressOwner owner;
+    bool fine = false;
     juce::Point<float> pressPoint;
     float dragAmount = 0.0f;
     float lastX = 0.0f;

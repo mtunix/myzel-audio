@@ -1,5 +1,6 @@
 #include "ui/InkcapEditor.h"
 
+#include "common/plugin/SessionSnapshot.h"
 #include "common/plugin/UiState.h"
 #include "plugin/PluginProcessor.h"
 
@@ -83,6 +84,7 @@ InkcapEditor::InkcapEditor (InkcapProcessor& p)
 
 InkcapEditor::~InkcapEditor()
 {
+    cancelPendingUpdate();
     processor.getState().state.removeListener (this);
     controller->getPresets().onChange = nullptr;
     controller->setHint ({});
@@ -146,6 +148,16 @@ bool InkcapEditor::keyPressed (const juce::KeyPress& key)
 }
 
 void InkcapEditor::valueTreeRedirected (juce::ValueTree&)
+{
+    // A session a host restored off the message thread is taken in here, perhaps in the middle of an edit: followed a
+    // message later.
+    if (! myzel::plugin::SessionSnapshot::isAdopting())
+        handleAsyncUpdate();
+    else
+        triggerAsyncUpdate();
+}
+
+void InkcapEditor::handleAsyncUpdate()
 {
     // The host restored a session while the editor is open: re-read its pages and values.
     face.display.sessionRestored();

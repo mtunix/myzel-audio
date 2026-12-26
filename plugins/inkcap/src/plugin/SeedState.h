@@ -91,6 +91,9 @@ public:
     /** Gives a saved state without a valid seed (older or damaged) the initial one. Any thread: touches only that tree. */
     static void repair (juce::ValueTree& savedState);
 
+    /** The seed and Lock of a restored state, at once: the live tree may take it in later (SessionSnapshot). Any thread but the audio thread. */
+    void follow (const juce::ValueTree& restored);
+
     /**
         After a preset or A/B: a seed that is not a code (a hand-edited or damaged preset) becomes
         the fresh instance's seed without a word, as a preset without one, so the line never shows
@@ -106,7 +109,6 @@ private:
     void valueTreeRedirected (juce::ValueTree&) override;
 
     juce::ValueTree root() const;
-    void sync();
     void remember (const Entry&);
 
     myzel::plugin::PresetHost& host;

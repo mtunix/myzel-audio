@@ -40,8 +40,15 @@ ModuleRow::ModuleRow (InkcapController& c, Module m)
 ModuleRow::~ModuleRow()
 {
     // The editor can close mid-drag: the host must still see the gesture end.
+    endPress();
+}
+
+void ModuleRow::endPress()
+{
     if (press == Press::drag)
         controller.endEdit (params::amountIds[(size_t) module]);
+    press = Press::none;
+    owner.release();
 }
 
 juce::Rectangle<float> ModuleRow::dotArea() const
@@ -151,6 +158,11 @@ void ModuleRow::paint (juce::Graphics& g)
 
 void ModuleRow::mouseDown (const juce::MouseEvent& e)
 {
+    if (owner.blocks (e))
+        return;
+
+    endPress();
+    owner.take (e);
     press = dotArea().contains (e.position) ? Press::dot
           : amountArea().expanded (8.0f, 0.0f).contains (e.position) ? Press::number
           : Press::row;
@@ -160,6 +172,9 @@ void ModuleRow::mouseDown (const juce::MouseEvent& e)
 
 void ModuleRow::mouseDrag (const juce::MouseEvent& e)
 {
+    if (! owner.owns (e))
+        return;
+
     if ((press == Press::row || press == Press::number) && e.position.getDistanceFrom (pressPoint) > dragThreshold)
     {
         // The drag counts from where the press was, so crossing the threshold loses nothing.
@@ -167,13 +182,21 @@ void ModuleRow::mouseDrag (const juce::MouseEvent& e)
         dragAmount = controller.normalised (params::amountIds[(size_t) module]);
         controller.beginEdit (params::amountIds[(size_t) module]);
         lastX = pressPoint.x;
+        fine = e.mods.isShiftDown();
         repaint();
     }
 
     if (press != Press::drag)
         return;
 
-    const auto factor = e.mods.isShiftDown() ? metrics::fineFactor : 1.0f;
+    // A change of Shift goes on from where the Amount stands, not from as far past its end as the hand went.
+    if (e.mods.isShiftDown() != fine)
+    {
+        fine = ! fine;
+        dragAmount = juce::jlimit (0.0f, 1.0f, dragAmount);
+    }
+
+    const auto factor = fine ? metrics::fineFactor : 1.0f;
     dragAmount += (e.position.x - lastX) / barArea().getWidth() * factor;
     lastX = e.position.x;
 
@@ -184,12 +207,14 @@ void ModuleRow::mouseDrag (const juce::MouseEvent& e)
 
 void ModuleRow::mouseUp (const juce::MouseEvent& e)
 {
+    if (! owner.owns (e))
+        return;
+
     const auto was = press;
-    press = Press::none;
+    endPress();
 
     if (was == Press::drag)
     {
-        controller.endEdit (params::amountIds[(size_t) module]);
         repaint();
         return;
     }
@@ -207,7 +232,7 @@ void ModuleRow::mouseUp (const juce::MouseEvent& e)
 
 void ModuleRow::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (amountArea().expanded (8.0f, 0.0f).contains (e.position))
+    if (! owner.blocks (e) && amountArea().expanded (8.0f, 0.0f).contains (e.position))
         openAmountEntry();
 }
 

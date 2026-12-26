@@ -331,3 +331,8 @@ rather than reading it whole; new entries are appended here.
 64. **A session is saved from a published copy of the state tree** (issue #84, to confirm): a host may save on any
     thread, and copying the live tree there while the message thread edited it crashed. `getStateInformation` writes
     `SessionSnapshot`'s copy (common/DESIGN.md, *Presets, A/B, session*); the bytes are the same.
+65. **What a control shows reads back as itself** (issue #103, 2026-12-26, to confirm; `InkcapTests "[text]"`, every
+    module and Type). The precision of times and rates follows the number as printed ("1.00 Hz", never "1.0 Hz"). A
+    bipolar control that rounds to 0 shows its middle word ("Neutral", "Steady") instead of "Dark 0". Just above
+    Straight, Groove shows a decimal ("50.3 %"), as "50 %" is Straight. What rounds to 0 dB has no sign. Typed numbers
+    take a decimal comma and a printed minus (`common/plugin/TypedNumber.h`).

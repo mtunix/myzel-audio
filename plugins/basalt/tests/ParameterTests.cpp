@@ -1,3 +1,4 @@
+#include "common/testing/ParameterTextChecks.h"
 #include "support/ProcessorHelpers.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -463,9 +464,11 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
     const auto minus = juce::String::charToString ((juce::juce_wchar) 0x2212);
     CHECK_THAT (valueForText (p, params::output, minus + "6 dB"), WithinAbs (-6.0, 1.0e-4));
 
+    CHECK_THAT (valueForText (p, params::keyBellFreq, "4,500 Hz"), WithinRel (4500.0f, 1.0e-5f));
+
     // Text that does not parse, or could be misread, leaves the value where it is.
     setParam (p, params::keyBellFreq, 3000.0f);
-    for (const auto* text : { "bright", "", "k", "4,500 Hz", "4.5.1k", "5-3k", "1e4", "-", "+" })
+    for (const auto* text : { "bright", "", "k", "4.5.1k", "5-3k", "1e4", "-", "+" })
     {
         INFO ("'" << text << "'");
         CHECK_THAT (valueForText (p, params::keyBellFreq, text), WithinRel (3000.0f, 1.0e-4f));
@@ -652,4 +655,11 @@ TEST_CASE ("Parameters: the 1.1 models hold their places and run as Clean in v1"
         CHECK (isOffered (m) == (i < 6));
         CHECK (runningModel (m) == (i < 6 ? m : Model::clean));
     }
+}
+
+TEST_CASE ("Parameters: what a control shows reads back as itself", "[parameters][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    BasaltProcessor p;
+    myzel::testing::checkTextRoundTrips (p);
 }

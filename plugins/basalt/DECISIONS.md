@@ -205,7 +205,7 @@ hold the measurements):
     always running (the side chain's key EQ ran unheard whenever the bus was on) and silence when
     the bus is off.
 59. **The key is taken sane:** a NaN or an infinity reads as 0 and the key is clamped to ±10⁶
-    before the key EQ and the detectors; the audio and the dry path pass what they are given
+    (±10 since Settled 100) before the key EQ and the detectors; the audio and the dry path pass what they are given
     *(M1 review, to confirm)*. Rejected: nothing (one +∞ sample crashed the host; one NaN switched
     compression off for good) and sanitising the audio (the plugin passes its input on).
 60. **Delays:** Normal delays the audio by round(10 ms·fs) plus Character's integer delay; the
@@ -397,3 +397,17 @@ After the reviews of 2026-12-25 (five independent ones: DSP, Learn and state, ed
     that follows the level does. What changed is when silence stops the computing (`src/dsp/character/NOTES.md`, *Rest*).
 97. **An unknown text for a choice parameter changes nothing**, and names are read in any case *(confirmed 2026-12-25)*. Rejected:
     the first choice, which a mistyped "optoo" silently was.
+98. **Typed numbers go through the shared reader** (`common/plugin/TypedNumber.h`, issue #107, 2026-12-26, to confirm). "4,500 Hz",
+    refused before as possibly misread, is 4500 Hz as in the other plugins; so a lone comma before three digits in a dB
+    value is also a thousands separator.
+99. **An engine keeps the settings it was heard with through a switch** (issue #111, 2026-12-26, to confirm): its parameters, Gain,
+    Auto Gain, Mix and Output. What the controls say belongs to the model, key and stereo mode they ask for, so a knob turned
+    in the warm-up or the fade is heard with the incoming one, and the incoming one starts at the level heard, its dry part
+    included (extends 92). Both engines shared one set, and a preset loaded over Upward burst by up to 21.8 dB. The chain keeps what both
+    engines share: look-ahead, key EQ, Character, Listen, Bypass, latency. Rejected: holding only the parameters and the
+    make-up (Parallel crush, at Mix 40 % and Output 2.5 dB, still dipped by up to 9 dB) and a key line per engine (the shared key EQ
+    costs at most 2.1 dB between factory presets, `src/dsp/dynamics/MEASURED.md`, *Preset switches*).
+100. **The key stops at +20 dBFS** (issue #113, 2026-12-26, to confirm), not +120 (59): past that a single broken sample lit Opto's memory
+    for more than 10 s. A key at or under +20 dBFS renders as before, to the bit, in every model; one over it reads as +20.
+    Rejected: a clamp in Opto alone (after the key EQ, whose high-pass rings on for tens of milliseconds after such a sample),
+    a cap on the memory (its light stays bright long enough to fill any cap that ordinary levels need) and +24 dBFS (more left over at a hard knee).

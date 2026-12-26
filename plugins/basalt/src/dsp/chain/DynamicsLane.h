@@ -27,6 +27,26 @@ struct LaneConfig
     dynamics::StereoLayout layout() const noexcept { return dynamics::layoutFor (stereo, numChannels); }
 };
 
+/** What an engine is heard with: its parameters, and the levels after it that were set for it. */
+struct EngineSettings
+{
+    dynamics::ModelParams params;
+    float gainDb = 0.0f;
+    bool autoGain = false;
+    float mix = 1.0f;           // 0 … 1
+    float outputDb = 0.0f;
+
+    /** Auto Gain's make-up for a model on these settings, 0 with Auto Gain off. */
+    double autoGainDb (const dynamics::DynamicsModel& model) const noexcept { return autoGain ? dynamics::autoGainDb (model, params) : 0.0; }
+};
+
+/**
+    The reduction `to` starts at so that the level heard, dry part included, stays where `from` left
+    it at `reductionDb` (Settled 92).
+*/
+double carriedOver (double reductionDb, const dynamics::DynamicsModel& from, const EngineSettings& fromSettings,
+                    const dynamics::DynamicsModel& to, const EngineSettings& toSettings) noexcept;
+
 /**
     How long a model follows the key from rest before it is heard: its settleMs() plus the
     look-ahead window, in samples.
@@ -40,6 +60,9 @@ int warmUpSamples (const dynamics::DynamicsModel&, const dynamics::ModelParams&,
     reductions crossfade in dB over 30 ms with both processing (Settled 33; models/vca/NOTES.md,
     Switching detectors; dynamics/NOTES.md, The chain). A different key or stereo mode needs
     another lane (BasaltChain).
+
+    Each engine keeps the settings it was last asked for with, so one that fades out stays as it was
+    heard while the settings already belong to the next.
 */
 class DynamicsLane
 {
@@ -54,7 +77,7 @@ public:
     void prepare (double sampleRate);
 
     /** Releases every model and takes the configuration; the lane is unheard until seed(). */
-    void start (const LaneConfig&) noexcept;
+    void start (const LaneConfig&, const EngineSettings& = {}) noexcept;
 
     /** Starts the configuration's engine at these reductions, one per detector channel. */
     void seed (const double* reductionDb) noexcept;
@@ -65,19 +88,19 @@ public:
     /**
         Asks for an engine before a block: a different one starts its warm-up, unless a crossfade
         is running (it waits for the end); a change during a warm-up restarts it, or cancels it
-        when the engine heard is asked for again. `lookahead` is the tap's look-ahead now. The new
-        engine starts `seedOffsetDb` over the reduction applied: what its make-up adds to the old one's.
+        when the engine heard is asked for again. The settings are that engine's alone.
+        `lookahead` is the tap's look-ahead now. The new engine starts at the level heard (carriedOver).
     */
-    void request (int engine, const dynamics::ModelParams&, double lookahead, double seedOffsetDb = 0.0) noexcept;
+    void request (int engine, const EngineSettings&, double lookahead) noexcept;
+
+    /** Asks for nothing new: a switch under way carries on, every engine on the settings it has. */
+    void carryOn (double lookahead) noexcept { request (targetEngine(), targetSettings(), lookahead); }
 
     /** The reductions and gains for n ≤ maxSamples samples of key; `lookahead` is the tap's per sample. */
-    void process (const dynamics::ModelParams&, const double* lookahead, int n) noexcept;
-
-    /** request(), then process(). */
-    void process (const dynamics::ModelParams&, const double* lookahead, int n, int engine) noexcept;
+    void process (const double* lookahead, int n) noexcept;
 
     /** Unheard: the engine runs only its key-only states (a lane warming up for a key or stereo switch). */
-    void follow (const dynamics::ModelParams&, const double* lookahead, int n) noexcept;
+    void follow (const double* lookahead, int n) noexcept;
 
     /**
         Samples until the lane's next decision (a warm-up's end, a crossfade's end); a block that
@@ -95,6 +118,9 @@ public:
     const dynamics::DynamicsModel& heardModel() const noexcept { return *models[(size_t) heard]; }
     const dynamics::DynamicsModel& targetModel() const noexcept { return *models[(size_t) targetEngine()]; }
 
+    const EngineSettings& heardSettings() const noexcept { return settings; }
+    const EngineSettings& targetSettings() const noexcept { return switching() ? nextSettings : settings; }
+
     /** Whether two engines' reductions crossfade now; asked before process(). */
     bool crossfading() const noexcept { return incoming >= 0; }
 
@@ -108,9 +134,6 @@ public:
     /** The reduction applied at the last sample processed, per detector channel. */
     const double* lastApplied() const noexcept { return last.data(); }
 
-    /** How long this lane's engine must follow() before it is seeded and heard. */
-    double settleMs (const dynamics::ModelParams& p) const noexcept { return models[(size_t) heard]->settleMs (p); }
-
 private:
     dynamics::ModelParams paramsFor (const dynamics::ModelParams&) const noexcept;
     dynamics::KeyBlock keyBlock (const double* lookahead, int n) const noexcept;
@@ -123,6 +146,7 @@ private:
     double rate = 48000.0;
     int numDetectors = 2;
     int heard = 0, incoming = -1, warming = -1, warmUpLeft = 0;
+    EngineSettings settings, nextSettings;      // the engine heard's, and the one's warming up or coming in
     Crossfade fade;
 
     Doubles keys {}, applied {}, incomingReductions {};

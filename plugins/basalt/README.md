@@ -80,6 +80,7 @@ build/plugins/basalt/tests/BasaltTests "[measure]"                    # BasaltMe
 build/plugins/basalt/tests/BasaltTests "[manual]"                     # the embedded manual: every control's section, table row and anchor
 build/plugins/basalt/tests/BasaltTests "[learn]"                      # the capture, the solver, the button's states and its undo step
 build/plugins/basalt/tests/BasaltTests "[presets]"                    # the factory presets, their round trip, the mix lock
+build/plugins/basalt/tests/BasaltTests "[.pairs]" -c "noise at -50 dB"  # bursts and dips of every preset pair (also -35, -20, "drums"; local only)
 build/plugins/basalt/tests/BasaltTests "[feed]"                       # the display's feed from the audio thread
 build/plugins/basalt/tests/BasaltTests "[.perf]"                      # CPU against the budget, every model and stereo mode at 48 kHz (local only)
 build/plugins/basalt/tests/BasaltTests "[.corpus]"                    # the committed excerpts' reduction statistics (local only)

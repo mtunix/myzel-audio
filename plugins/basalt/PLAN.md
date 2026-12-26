@@ -689,6 +689,11 @@ starts it (Settled 11).
   >   colour. Learn listens to your track and sets the threshold for the amount you ask for.
   >   [Manual](plugins/basalt/docs/MANUAL.md)
 
+- **After M5 (2026-12-26):** a preset loaded over another model no longer bursts (#111, Settled 99), and one huge
+  sample no longer holds Opto down (#113, Settled 100). `BasaltTests "[.pairs]"` reports every pair of factory presets
+  (`src/dsp/dynamics/MEASURED.md`, *Preset switches*). A jump of Threshold within one model, with Auto Gain on, stays
+  open (#112).
+
 ### Held click rows (issue #1)
 
 14 knob rows of the clicks gate miss −60 dB at 48 kHz (dB at 44.1 / 48 / 96 kHz; Normal and Live alike unless

@@ -24,7 +24,10 @@ inline constexpr double windowCapacityMs = 15.0;
 /** A Look-ahead change glides the key tap over this long. */
 inline constexpr double lookaheadGlideMs = 50.0;
 
-/** The largest key magnitude the detectors see, +120 dBFS: its square stays finite. */
+/** The loudest key the chain lets in, +20 dBFS: past it a single sample would hold Opto's memory for seconds. */
+inline constexpr double keyCeiling = 10.0;
+
+/** The largest key magnitude a model takes by itself, +120 dBFS: its square stays finite. */
 inline constexpr double keyLimit = 1.0e6;
 
 /**
@@ -34,11 +37,11 @@ inline constexpr double keyLimit = 1.0e6;
 */
 inline double saneKey (double x) noexcept
 {
-    return std::isfinite (x) ? std::clamp (x, -keyLimit, keyLimit) : 0.0;
+    return std::isfinite (x) ? std::clamp (x, -keyCeiling, keyCeiling) : 0.0;
 }
 
 /**
-    |k| as saneKey leaves it, for a model's own level path (VCA, FET, Vari-mu): a model driven
+    |k| within keyLimit, a NaN as 0, for a model's own level path (VCA, FET, Vari-mu): a model driven
     without the chain cannot hold a NaN or an infinity in a window or a state either.
 */
 inline double saneMagnitude (double k) noexcept

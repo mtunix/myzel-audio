@@ -64,9 +64,11 @@ struct ChainSettings
     dB), a key source or stereo mode between two lanes (the audio), Character's placement or its
     switch between two wet paths (the audio). The incoming model or lane first follows the key
     unheard until its level states have settled, then starts at the reduction applied (Settled 33,
-    56); an incoming wet path fills its filters unheard. A change of latency fades out, switches and fades in, 10 ms
-    each way. Every decision falls on a chunk's first sample and a chunk ends where the next is
-    due, so the output does not depend on the host's block size.
+    56). Until that fade ends the outgoing one keeps the settings it was heard with, Gain, Auto Gain,
+    Mix and Output included; the controls already belong to the incoming one (Settled 99). An
+    incoming wet path fills its filters unheard. A change of latency fades out, switches and fades
+    in, 10 ms each way. Every decision falls on a chunk's first sample and a chunk ends where the
+    next is due, so the output does not depend on the host's block size.
 */
 class BasaltChain
 {
@@ -192,20 +194,29 @@ private:
 
     LaneConfig configFor (const ChainSettings&, int numChannels, bool keyAvailable) const noexcept;
     double lookaheadTarget (const ChainSettings&) const noexcept;
-    static double autoGainFor (const ChainSettings&, const dynamics::ModelParams&, const dynamics::DynamicsModel&) noexcept;
-    static float makeupFor (const ChainSettings&, double autoDb) noexcept;
+    static EngineSettings engineSettingsFor (const ChainSettings&) noexcept;
+    static float makeupFor (const EngineSettings&, double autoDb) noexcept;
+
+    /** An engine heard over this chunk and the settings it is heard with. */
+    struct Voice
+    {
+        const dynamics::DynamicsModel* model = nullptr;
+        EngineSettings settings;
+    };
 
     /** A model fading in over this chunk: its weight per sample, on the reductions or on the lanes' audio. */
     struct ModelFade
     {
-        const dynamics::DynamicsModel* incoming = nullptr;
+        Voice incoming;
         const float* weight = nullptr;
         bool ofAudio = false;
     };
 
-    /** Gain and Auto Gain, after the wet path; across a model switch each side has its own make-up. */
-    void applyMakeup (float* const* audio, int numChannels, int n, const ChainSettings&, const dynamics::ModelParams&,
-                      const dynamics::DynamicsModel& heard, const ModelFade&) noexcept;
+    /** The levels that go with an engine, its make-up, Mix and Output: across a model switch each side has its own. */
+    void setEngineLevels (const Voice& heard, const ModelFade&) noexcept;
+
+    /** A gain after the engine: the heard side's, or across a model switch the two sides' blended. */
+    static void applyLevel (GainSmoother& heard, GainSmoother& incoming, float* const* audio, int numChannels, int n, const ModelFade&) noexcept;
     void tapKey (const DynamicsLane&, double delay, std::array<double, 2>& out) const noexcept;
 
     double sampleRate = 48000.0;
@@ -246,8 +257,8 @@ private:
     Crossfade listenFade;                               // from listenBefore to listen
     Crossfade bypassFade;
     GainSmoother makeupGain, mixAmount, outputGain;
-    GainSmoother makeupIncoming;                        // of the model fading in
-    bool makeupFading = false;
+    GainSmoother makeupIncoming, mixIncoming, outputIncoming;   // of the model fading in
+    bool levelsFading = false;
     float autoGainDb = 0.0f;
 
     ChainMeters chainMeters;

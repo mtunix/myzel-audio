@@ -89,8 +89,12 @@ The audio is delayed by the constant latency; the key is delayed by that latency
   key); External takes the side-chain bus. A mono key feeds both detector channels; a mono
   main bus with a stereo key sums the key to mono, (L + R)/2 (**Basalt's design**).
 - **The key is taken sane** (M1, review): a NaN or an infinity reads as 0 and the key is clamped to
-  ±10⁶ (+120 dBFS, so its square stays finite) before the key EQ, for every source; the audio and
-  the dry path pass whatever comes in (`saneKey`, Halite's `ShapeLane::sane`). Measured before the
+  ±10 (+20 dBFS, `keyCeiling`; ±10⁶ until 2026-12-26) before the key EQ, for every source; the audio and
+  the dry path pass whatever comes in (`saneKey`, Halite's `ShapeLane::sane`).
+  **Why so low** (#113, Settled 100): one sample at +60 dBFS lit the Opto's memory for seconds (13.5 dB
+  too much a second later at Threshold −22, and at +120 dBFS 18.2 dB); at +20 dBFS it leaves nothing measurable
+  with a knee of 6 dB. The clamp sits before the key EQ because a high-pass rings on after a huge sample. A
+  model driven alone still takes up to 10⁶ (`saneMagnitude`). Measured before the
   rule (the review, through the processor, defaults with Threshold −30): one +∞ sample crashed the
   host (C² = ∞/∞ = NaN, the h table indexed with NaN); one NaN left the RMS half and, with a key
   EQ stage on, all compression off for good (+9.0 and +19.5 dB over the clean render a second
@@ -798,6 +802,13 @@ M1, checked by `BasaltTests "[chain]"`, `tests/ChainTests.cpp`):
     6 dB apart, then a release below Threshold: 0 samples differ once the lane is heard.
   - One change at a time: a change during a fade waits for it; one during the warm-up restarts or
     cancels it.
+  - **Each engine keeps its own settings** (#111, Settled 99; `EngineSettings`). The controls belong to the
+    engine and lane they ask for: a knob turned in the warm-up or the fade is the incoming engine's,
+    the outgoing one stays as it was heard, Gain, Auto Gain, Mix and Output included. An incoming engine
+    keeps its own too once a third is asked for. Before, one set fed both, and a preset
+    loaded over Upward gave its lift the new Range and Gain for the whole warm-up (+19.7 dB for 225 ms). The
+    look-ahead, the key EQ, Character and Listen are the chain's and change at once: both engines read one key
+    line and one tap. Figures: `MEASURED.md`, *Preset switches*.
 - **Decisions fall on the same samples whatever the host's blocks** (review): the chain works in
   chunks of at most 256 samples, takes every decision (a switch, a warm-up's end, a fade's end)
   at a chunk's start, and ends each chunk where the next decision is due. Before, a warm-up
@@ -818,8 +829,9 @@ M1, checked by `BasaltTests "[chain]"`, `tests/ChainTests.cpp`):
   `autoGainDb` of each engine at the target curve. While two are heard each keeps its own and they blend with the
   reductions' weight, and the incoming engine is seeded at the applied reduction plus the difference of the two
   make-ups, so the *net* level carries over: with one make-up for both a switch dipped or jumped by that difference
-  (review), up to 10 dB between Clean and Upward); Mix against the aligned dry path
-  (two 8 ms poles); Listen (30 ms crossfade: Output, Key, or **Delta = the aligned input − the gain
+  (review), up to 10 dB between Clean and Upward; Gain, Mix and Output differ the same way between two
+  presets, so each engine has its own and the seed takes their difference too, `carriedOver`); Mix against the
+  aligned dry path (two 8 ms poles); Listen (30 ms crossfade: Output, Key, or **Delta = the aligned input − the gain
   cell's output**, before Gain and Mix); Output (two 8 ms poles); Bypass (a 20 ms raised cosine to
   the aligned input); the latency fade (10 ms out, switch, 10 ms in).
 - **The idle identity:** every stage leaves the samples alone at exactly unity (Mix at exactly

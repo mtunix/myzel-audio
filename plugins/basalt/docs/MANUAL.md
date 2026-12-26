@@ -182,7 +182,8 @@ pointer.
 
 All six are built from the published behaviour of their families: detector, curve, attack and release.
 They are not copies of a unit, and none adds distortion of its own beyond what a fast compressor does to
-a waveform. Switching crossfades over 30 ms and moves no control.
+a waveform. Switching crossfades over 30 ms and moves no control. The old model
+keeps the settings it was heard with until the new one takes over.
 
 More notes on the controls:
 

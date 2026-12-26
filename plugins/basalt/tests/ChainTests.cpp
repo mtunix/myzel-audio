@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <random>
@@ -283,6 +284,38 @@ TEST_CASE ("Chain: the key is the input, the side chain, or the input when the s
     }
 }
 
+TEST_CASE ("Chain: one sample of any size is forgotten within a second", "[chain][key]")
+{
+    // Opto's memory took what a broken sample lit it with: +60 dBFS left it 6 dB down for 10 s.
+    const auto n = samples (2.5), at = samples (1.0);
+    const Channels calm { sine (220.0, n, gainOf (-15.0)) };
+    for (const auto model : { Model::clean, Model::vca, Model::fet, Model::opto, Model::variMu, Model::upward })
+        for (const auto highPass : { false, true })
+        {
+            auto s = compressing();
+            s.model = model;
+            s.key = KeySource::external;
+            s.thresholdDb = -22.0;      // the lowest an Opto factory preset has
+            s.kneeDb = 6.0;
+            s.releaseMs = 80.0;
+            s.autoRelease = true;
+            s.keyEq.highPass = highPass;
+            s.keyEq.highPassHz = 90.0;
+            const auto undisturbed = reductionOf (render (s, probes (1, n), calm));
+            for (const auto db : { 20.0, 40.0, 60.0, 90.0, 120.0, 400.0 })
+            {
+                auto key = calm;
+                key[0][(size_t) at] = db > 200.0 ? std::numeric_limits<float>::max() : gainOf (db);
+                const auto hit = reductionOf (render (s, probes (1, n), key));
+                auto worst = 0.0;
+                for (size_t i = (size_t) (at + samples (1.0)); i < hit.size(); ++i)
+                    worst = std::max (worst, std::abs (hit[i] - undisturbed[i]));
+                INFO ("model " << (int) model << ", a sample at " << db << " dBFS, high-pass " << highPass);
+                CHECK (worst < 1.0);
+            }
+        }
+}
+
 TEST_CASE ("Chain: the key EQ shapes what the detector hears, never the audio", "[chain][key]")
 {
     // Release 300 ms over 3 s: the filters' onset transients have long gone by the end.
@@ -539,6 +572,151 @@ TEST_CASE ("Chain: with Auto Gain a model and a lane changing together do not de
         INFO ("blocks of " << block);
         CHECK (firstDifference (render (s, in, {}, { block }, automate).out, reference.out) == -1);
     }
+}
+
+namespace
+{
+    /** Two sounds apart in everything an engine is heard with. */
+    ChainSettings quietLift()
+    {
+        ChainSettings s;
+        s.model = Model::upward;
+        s.thresholdDb = -15.0;
+        s.inverseRatio = 1.0 / 1.5;
+        s.rangeDb = 4.0;
+        s.floorDb = -60.0;
+        s.gainDb = -1.0f;
+        s.mix = 0.8;
+        s.outputDb = -3.0f;
+        return s;
+    }
+
+    ChainSettings loudSqueeze (Model model)
+    {
+        auto s = compressing();
+        s.model = model;
+        s.thresholdDb = -36.0;
+        s.inverseRatio = 0.05;
+        s.attackMs = 1.0;
+        s.autoGain = true;
+        s.gainDb = 4.0f;
+        return s;
+    }
+}
+
+TEST_CASE ("Chain: the outgoing engine keeps what it was heard with until the incoming one fades in", "[chain][switch]")
+{
+    constexpr int block = 64;
+    const auto n = samples (1.5), at = samples (0.75) / block * block;
+    const Channels in { noise (n, 0.01f, 81u), noise (n, 0.01f, 82u) };
+    const auto before = render (quietLift(), in, {}, { block });
+
+    for (const auto stereo : { StereoMode::linked, StereoMode::mid })
+    {
+        INFO ("stereo mode " << (int) stereo);
+        const auto change = [&] (int turnedAt, double turnedTo)
+        {
+            return render (quietLift(), in, {}, { block }, [=] (int pos, ChainSettings& s)
+            {
+                if (pos < at)
+                    return;
+                s = loudSqueeze (Model::opto);     // it warms up for 15 ms at this Attack
+                s.stereo = stereo;
+                if (pos >= turnedAt)
+                    s.gainDb = (float) turnedTo;
+            });
+        };
+
+        // Bit for bit as if nothing had been asked for, through the whole warm-up.
+        const auto switched = change (n, 0.0);
+        const auto first = firstDifference (switched.out, before.out);
+        CHECK (first >= at + samples (0.015));
+
+        // A knob turned in the warm-up is the incoming model's: nothing is heard of it before the fade.
+        const auto turned = change (at + 2 * block, -8.0);
+        CHECK (firstDifference (turned.out, before.out) == first);
+        CHECK (firstDifference (turned.out, switched.out) >= first);
+        const auto last = (size_t) n - 1;
+        CHECK_THAT (20.0 * std::log10 (std::abs ((double) turned.out[0][last] / switched.out[0][last])), WithinAbs (-12.0, 0.01));
+    }
+}
+
+TEST_CASE ("Chain: a second switch in the warm-up or the fade leaves every engine its own settings", "[chain][switch]")
+{
+    // Upward lifts a quiet key by 4 dB, FET and VCA add 20 dB of make-up: Upward with their gains, or the
+    // first of them with Upward's lift on top, would pass both.
+    constexpr int block = 48;
+    const auto n = samples (2.0), at = samples (1.0);
+    const Channels in { carrier (n, gainOf (-50.0)) };
+    const auto lift = quietLift(), fet = loudSqueeze (Model::fet), vca = loudSqueeze (Model::vca);
+
+    const auto levelOf = [&] (const Rendered& r, int i) { return 20.0 * std::log10 (std::abs ((double) r.out[0][(size_t) i])); };
+    const auto high = std::max ({ levelOf (render (lift, in), n - 1), levelOf (render (fet, in), n - 1), levelOf (render (vca, in), n - 1) });
+    const auto low = std::min ({ levelOf (render (lift, in), n - 1), levelOf (render (fet, in), n - 1), levelOf (render (vca, in), n - 1) });
+    REQUIRE (high - low > 10.0);
+
+    for (const auto& third : { lift, vca })
+        for (int later = 0; later <= samples (0.1); later += block * 5)
+        {
+            INFO ("to model " << (int) third.model << " " << 1000.0 * later / rate << " ms after the first switch");
+            const auto r = render (lift, in, {}, { block }, [&] (int pos, ChainSettings& s) { s = pos < at ? lift : (pos < at + later ? fet : third); });
+            auto top = -200.0, bottom = 200.0;
+            for (int i = at; i < n; ++i)
+            {
+                top = std::max (top, levelOf (r, i));
+                bottom = std::min (bottom, levelOf (r, i));
+            }
+            CHECK (top < high + 1.0);
+            CHECK (bottom > low - 1.0);
+            CHECK_THAT (levelOf (r, n - 1), WithinAbs (levelOf (render (third, in), n - 1), 0.05));
+        }
+}
+
+TEST_CASE ("Chain: whole sounds switched in a warm-up or a fade do not depend on the block size", "[chain][switch][blocks]")
+{
+    constexpr int grid = 1344;
+    const auto n = 40 * grid;
+    const Channels in { noise (n, 0.5f, 83u), sine (220.0, n, 0.3f) };
+    auto mid = loudSqueeze (Model::fet);
+    mid.stereo = StereoMode::mid;
+    mid.mix = 0.4;
+    const ChainSettings sounds[] { quietLift(), loudSqueeze (Model::vca), mid, loudSqueeze (Model::opto), quietLift(), loudSqueeze (Model::vca) };
+    const Automation automate = [&] (int pos, ChainSettings& s)
+    {
+        const auto step = pos / grid;
+        s = sounds[step < 10 ? 0 : step < 11 ? 1 : step < 13 ? 2 : step < 16 ? 3 : step < 25 ? 4 : 5];
+    };
+    const auto reference = render (sounds[0], in, {}, { 1 }, automate);
+    for (const auto block : { 7, 448, grid })
+    {
+        INFO ("blocks of " << block);
+        CHECK (firstDifference (render (sounds[0], in, {}, { block }, automate).out, reference.out) == -1);
+    }
+}
+
+TEST_CASE ("Chain: Gain, Mix and Output still glide after a switch of model", "[chain][switch]")
+{
+    // The incoming side's smoothers become the heard ones when a switch lands.
+    constexpr int block = 64;
+    const auto n = samples (1.5), at = samples (1.0) / block * block;
+    for (const auto model : { Model::clean, Model::vca })
+        for (const auto knob : { 0, 1, 2 })
+        {
+            INFO ("model " << (int) model << ", knob " << knob);
+            ChainSettings s;
+            s.thresholdDb = 0.0;
+            const auto r = render (s, probes (1, n), {}, { block }, [&] (int pos, ChainSettings& x)
+            {
+                x.model = pos >= samples (0.3) ? model : Model::clean;
+                x.gainDb = knob == 0 && pos >= at ? 12.0f : (knob == 1 ? 12.0f : 0.0f);
+                x.mix = knob == 1 && pos >= at ? 0.0 : 1.0;
+                x.outputDb = knob == 2 && pos >= at ? 12.0f : 0.0f;
+            });
+            auto step = 0.0f;
+            for (int i = at; i < n; ++i)
+                step = std::max (step, std::abs (std::abs (r.out[0][(size_t) i]) - std::abs (r.out[0][(size_t) i - 1])));
+            CHECK (step < 0.01f * probe * 4.0f);
+        }
 }
 
 TEST_CASE ("Fades: a crossfade turned round lands where remaining() says", "[chain][blocks]")
@@ -929,8 +1107,10 @@ TEST_CASE ("Lane: a new engine warms up unheard, then crossfades over 30 ms, see
                 for (int i = 0; i < DynamicsLane::maxSamples; ++i)
                     l->key (c)[i] = i % 2 == 0 ? a : -a;
 
-        lane.process (p, la.data(), DynamicsLane::maxSamples, b >= switchAt ? 1 : 0);
-        reference.process (p, la.data(), DynamicsLane::maxSamples, 0);
+        lane.request (b >= switchAt ? 1 : 0, { p }, 0.0);
+        lane.process (la.data(), DynamicsLane::maxSamples);
+        reference.request (0, { p }, 0.0);
+        reference.process (la.data(), DynamicsLane::maxSamples);
 
         if (b >= switchAt && switchedAfter < 0 && ! lane.switching())
             switchedAfter = (b - switchAt + 1) * DynamicsLane::maxSamples;
@@ -989,8 +1169,8 @@ TEST_CASE ("Lane: only the engine heard runs, until another is asked for", "[cha
         for (int c = 0; c < 2; ++c)
             std::fill (lane.key (c), lane.key (c) + DynamicsLane::maxSamples, 0.1);
         const auto n = std::min (DynamicsLane::maxSamples, lane.samplesToDecision());
-        lane.request (engine, p, 0.0);
-        lane.process (p, la.data(), std::min (n, lane.samplesToDecision()));
+        lane.request (engine, { p }, 0.0);
+        lane.process (la.data(), std::min (n, lane.samplesToDecision()));
     };
 
     for (int b = 0; b < 100; ++b)

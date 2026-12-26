@@ -117,3 +117,31 @@ NOTES (*Through the processor (M2)*). What concerns the core:
   every knob starting at its second value passed Bell Gain but turned Threshold's start loud
   instead (Opto −51.4 to −57.2, Vari-mu −52.7 to −58.3 dB). The fix is the gate's (`PLAN.md`,
   *Held click rows*).
+
+## Preset switches
+
+`BasaltTests "[.pairs]"` (2026-12-26, issue #111): every ordered pair of the 32 factory presets, switched after 1.5 s, on
+pink noise at −50, −35 and −20 dBFS RMS and on the committed kick, snare and overheads mixed to −3 dBFS peak. A burst is what a
+9 ms window has over the louder of the two presets held still, a dip what it lacks under the quieter. Pairs over 2 dB, and the
+worst:
+
+| 832 pairs that change engine | Bursts before | after | Dips before | after |
+|---|---|---|---|---|
+| noise −50 dB | 50, 21.8 dB | 0, 0.8 dB | 56, 9.3 dB | 1, 2.1 dB |
+| noise −35 dB | 31, 9.8 dB | 0, 1.8 dB | 96, 14.7 dB | 0, 0.8 dB |
+| noise −20 dB | 51, 10.6 dB | 0, 1.9 dB | 211, 14.7 dB | 2, 2.6 dB |
+| drums | 118, 11.3 dB | 12, 3.2 dB | 221, 15.2 dB | 20, 4.9 dB |
+
+What is left, each checked by changing the named setting alone:
+
+- **Drums:** the incoming engine starts at the level heard and moves on at its own Release. Pump → Slow glue starts inside
+  Pump's duck and climbs out at 600 ms (−4.9 dB; −0.3 dB with Release 60 ms); Slow glue → Pump starts high while the Pump held
+  still is in a duck of its own (+3.2 dB; +1.2 dB with Release 40 ms).
+- **Mix:** Parallel crush (40 %) → Everything up −2.6 dB and → Quiet detail −2.2 dB, halfway through the fade: Mix blends as a
+  share and the wet gain in dB, so two equal levels sag between them (−0.7 dB with Mix 40 % on both sides).
+- **The key EQ,** shared by both engines: Everything up → Backing stack −2.1 dB, the new 120 Hz high-pass taking the
+  key under Upward's Floor (0.0 dB without it).
+
+The 160 pairs on one engine change no engine, so nothing here touches them, except where the stereo mode changes too (Centre hold's
+bursts at −20 dB went, 6.0 dB before): up to +5.0 dB (Init → Pump) and −5.6 dB (Parallel crush → Picked bass) stay, a jump of
+Threshold, Gain, Mix and Auto Gain within one model (#112).

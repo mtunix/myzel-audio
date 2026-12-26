@@ -1012,7 +1012,7 @@ TEST_CASE ("Upward: look-ahead removes the lift early with the same shape", "[up
 TEST_CASE ("Upward: a sane key keeps the reduction finite and recovers", "[upward][sanity]")
 {
     // The chain takes the key sane (saneKey, Settled 59): a NaN or an infinity reads as silence,
-    // anything else is clamped to ±10⁶. Through it, every reduction stays finite, and the model
+    // anything else is clamped to ±10. Through it, every reduction stays finite, and the model
     // lifts the next quiet passage as if nothing had happened.
     const auto p = params (-30.0, 0.0, 6.0, 40.0, -70.0, 1.0, 50.0, true);
     auto key = carrierAt (-50.0, samplesFor (0.5, rate));

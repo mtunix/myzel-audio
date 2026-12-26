@@ -314,6 +314,11 @@ measured in *Measured in M2*):
   its own cell, so at Link 100 % both cells see the same conductance and stay bit-identical from a
   reset (one computation drives both while they are equal), and at Link 0 % Linked is Unlinked to
   the bit. Between, each cell's memory follows its own linked level.
+- **One huge sample** (#113, Settled 100): S charges with the light, so a sample far over full scale left S full
+  for its discharge time. The chain lets no key past +20 dBFS (core *Key path and key EQ*); the cell's laws
+  are untouched. What is left a second after one such sample, at 48 kHz, Release 150 ms: nothing at Knee 6 down to
+  Threshold −60; at Knee 0 0.2 dB at Threshold −18, 0.9 to 1.1 dB at −22, 2.7 to 3.5 dB at −30. With the key EQ's bell at
+  +18 dB and 16 kHz it can still be up to 15 dB, as with that key at +20 dBFS before.
 - **Curve changes** fade as the core's: the new law's cell starts from a copy of the running
   cell's F and S (conductances, not moved), the two reductions blended over 20 ms. A Ratio jump
   at a steady level therefore reaches the new curve in the fade's 20 ms (G* does not depend on

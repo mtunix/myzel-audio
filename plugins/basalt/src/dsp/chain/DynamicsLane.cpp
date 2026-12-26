@@ -16,6 +16,24 @@ int warmUpSamples (const DynamicsModel& model, const ModelParams& p, double look
     return (int) std::ceil (model.settleMs (p) * 0.001 * sampleRate) + (int) std::ceil (lookahead) + 1;
 }
 
+double carriedOver (double reductionDb, const DynamicsModel& from, const EngineSettings& a, const DynamicsModel& to, const EngineSettings& b) noexcept
+{
+    using myzel::dsp::isExactly;
+
+    const auto autoFrom = a.autoGainDb (from), autoTo = b.autoGainDb (to);
+    const auto sameWet = reductionDb + (autoTo - autoFrom + (double) (b.gainDb - a.gainDb) + (double) (b.outputDb - a.outputDb));
+    if ((isExactly (a.mix, b.mix) && (isExactly (a.mix, 1.0f) || isExactly (a.outputDb, b.outputDb))) || isExactly (b.mix, 0.0f))
+        return sameWet;
+
+    // Another Mix: the wet part that gives the same sum with the new dry part. It stops at -20 dB where the
+    // dry part alone is louder already, and never asks for more lift than the wet level had.
+    constexpr auto quietest = 0.1;
+    const auto linear = [] (double db) { return std::pow (10.0, 0.05 * db); };
+    const auto sum = (1.0 - a.mix + a.mix * linear (autoFrom + a.gainDb - reductionDb)) * linear ((double) (a.outputDb - b.outputDb));
+    const auto wet = std::max ((sum - (1.0 - b.mix)) / b.mix, quietest);
+    return std::max (autoTo + b.gainDb - 20.0 * std::log10 (wet), std::min (sameWet, 0.0));
+}
+
 void DynamicsLane::install (int engine, std::unique_ptr<DynamicsModel> model)
 {
     models[(size_t) engine] = std::move (model);
@@ -29,12 +47,13 @@ void DynamicsLane::prepare (double sampleRate)
             m->prepare (sampleRate);
 
     fade.setLength (std::max (1, (int) std::lround (fadeSeconds * sampleRate)));
-    start (lane);
+    start (lane, settings);
 }
 
-void DynamicsLane::start (const LaneConfig& c) noexcept
+void DynamicsLane::start (const LaneConfig& c, const EngineSettings& s) noexcept
 {
     lane = c;
+    settings = s;
     stereoLayout = c.layout();
     numDetectors = stereoLayout.detectorChannels;
     heard = models[(size_t) c.engine] != nullptr ? c.engine : 0;
@@ -74,9 +93,9 @@ KeyBlock DynamicsLane::keyBlock (const double* lookahead, int n) const noexcept
     return k;
 }
 
-void DynamicsLane::follow (const ModelParams& params, const double* lookahead, int n) noexcept
+void DynamicsLane::follow (const double* lookahead, int n) noexcept
 {
-    models[(size_t) heard]->follow (paramsFor (params), keyBlock (lookahead, n));
+    models[(size_t) heard]->follow (paramsFor (settings.params), keyBlock (lookahead, n));
 }
 
 int DynamicsLane::samplesToDecision() const noexcept
@@ -88,24 +107,32 @@ int DynamicsLane::samplesToDecision() const noexcept
     return INT_MAX;
 }
 
-void DynamicsLane::request (int engine, const ModelParams& params, double lookahead, double seedOffsetDb) noexcept
+void DynamicsLane::request (int engine, const EngineSettings& s, double lookahead) noexcept
 {
-    if (incoming >= 0)
-        return;
-
     const auto wanted = engine >= 0 && engine < maxEngines && models[(size_t) engine] != nullptr ? engine : heard;
+
+    if (incoming >= 0)
+    {
+        if (wanted == incoming)
+            nextSettings = s;
+        return;
+    }
 
     if (wanted == heard)
     {
         warming = -1;
+        settings = s;
+        return;
     }
-    else if (wanted != warming)
+
+    nextSettings = s;
+    if (wanted != warming)
     {
         // Only the heard engine runs, so a new one starts from rest and follows the key unheard
         // until its key-only states read it (dynamics/NOTES.md, The chain).
         warming = wanted;
         models[(size_t) warming]->reset();
-        warmUpLeft = warmUpSamples (*models[(size_t) warming], paramsFor (params), lookahead, rate);
+        warmUpLeft = warmUpSamples (*models[(size_t) warming], paramsFor (s.params), lookahead, rate);
     }
     else if (warmUpLeft <= 0)
     {
@@ -113,33 +140,26 @@ void DynamicsLane::request (int engine, const ModelParams& params, double lookah
         warming = -1;
         auto start = last;
         for (auto& r : start)
-            r += seedOffsetDb;
+            r = carriedOver (r, *models[(size_t) heard], settings, *models[(size_t) incoming], nextSettings);
         models[(size_t) incoming]->seed (start.data(), numDetectors);
         fade.jumpTo (false);
         fade.moveTo (true);
     }
 }
 
-void DynamicsLane::process (const ModelParams& params, const double* lookahead, int n, int engine) noexcept
-{
-    request (engine, params, lookahead != nullptr ? lookahead[0] : 0.0);
-    process (params, lookahead, n);
-}
-
-void DynamicsLane::process (const ModelParams& params, const double* lookahead, int n) noexcept
+void DynamicsLane::process (const double* lookahead, int n) noexcept
 {
     using myzel::dsp::isExactly;
 
-    const auto p = paramsFor (params);
     const auto key = keyBlock (lookahead, n);
 
     std::array<double*, maxDetectorChannels> out { applied[0].data(), applied[1].data() };
-    models[(size_t) heard]->process (p, key, out.data());
+    models[(size_t) heard]->process (paramsFor (settings.params), key, out.data());
 
     if (incoming >= 0)
     {
         std::array<double*, maxDetectorChannels> in { incomingReductions[0].data(), incomingReductions[1].data() };
-        models[(size_t) incoming]->process (p, key, in.data());
+        models[(size_t) incoming]->process (paramsFor (nextSettings.params), key, in.data());
 
         for (int i = 0; i < n; ++i)
         {
@@ -156,13 +176,14 @@ void DynamicsLane::process (const ModelParams& params, const double* lookahead, 
         if (fade.atOne())
         {
             heard = incoming;
+            settings = nextSettings;
             incoming = -1;
             fade.jumpTo (false);
         }
     }
     else if (warming >= 0)
     {
-        models[(size_t) warming]->follow (p, key);
+        models[(size_t) warming]->follow (paramsFor (nextSettings.params), key);
         warmUpLeft -= n;
     }
 

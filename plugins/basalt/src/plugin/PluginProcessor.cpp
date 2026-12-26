@@ -160,12 +160,7 @@ juce::AudioProcessorEditor* BasaltProcessor::createEditor()
 // and the latency mode from their atomics. The format is sessionState::write's plus the latency mode.
 void BasaltProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto state = snapshot.copy();
-
-    for (auto* p : getParameters())
-        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
-            if (auto child = state.getChildWithProperty ("id", ranged->getParameterID()); child.isValid())
-                child.setProperty ("value", ranged->convertFrom0to1 (ranged->getValue()), nullptr);
+    auto state = snapshot.copyWithParameters();
 
     // A restored tree carries the version already; re-added in one order, a reloaded session saves the same bytes.
     state.removeProperty (myzel::plugin::sessionState::versionId, nullptr);
@@ -178,7 +173,7 @@ void BasaltProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void BasaltProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    auto state = myzel::plugin::sessionState::read (snapshot, data, sizeInBytes);
 
     if (! state.isValid())
         return;
@@ -193,7 +188,7 @@ void BasaltProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     // Future: migrate older state versions here, based on state[sessionState::versionId].
     addMissingDefaults (state, *this);
-    myzel::plugin::sessionState::restore (apvts, state);
+    myzel::plugin::sessionState::restore (snapshot, state);
     setLatencyMode (mode);
 
     // A restored session starts with a fresh history and without a Learn begun before it. Hosts may

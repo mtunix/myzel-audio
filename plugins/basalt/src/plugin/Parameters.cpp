@@ -1,9 +1,10 @@
 #include "plugin/Parameters.h"
 
+#include "common/plugin/TypedNumber.h"
+
 #include <cmath>
 #include <functional>
 #include <optional>
-#include <string>
 
 namespace basalt
 {
@@ -17,6 +18,7 @@ namespace
     using Layout = AudioProcessorValueTreeState::ParameterLayout;
     using ToText = std::function<String (float)>;
     using FromText = std::function<std::optional<float> (const String&)>;
+    using myzel::plugin::hertzIn, myzel::plugin::millisecondsIn, myzel::plugin::onlyNumberIn;
 
     ParameterID pid (const char* id) { return { id, versionHint }; }
 
@@ -73,94 +75,11 @@ namespace
 
     NormalisableRange<float> linearRange (float min, float max) { return { min, max, 0.01f }; }
 
-    /** A CLAP host's text arrives as UTF-8 read byte by byte ("\u00e2\u0088\u009e" for \u221e): put it back together. */
-    String decoded (const String& text)
-    {
-        std::string bytes;
-        for (auto c = text.getCharPointer(); ! c.isEmpty(); ++c)
-        {
-            if (*c > 0xff)
-                return text;
-            bytes += (char) (juce::uint8) *c;
-        }
-        return CharPointer_UTF8::isValidString (bytes.data(), (int) bytes.size()) ? String::fromUTF8 (bytes.data(), (int) bytes.size()) : text;
-    }
-
-    /** An optional sign (ASCII or U+2212, as the docs print it), digits with one decimal point or
-        comma, then only a unit. A comma before exactly three digits ("4,500") could be a thousands
-        separator, so it does not parse: text that could be misread leaves the value where it is. */
-    std::optional<float> numberIn (const String& typed)
-    {
-        const auto text = typed.replaceCharacter ((juce_wchar) 0x2212, '-');
-        const auto length = text.length();
-        auto i = 0;
-        String number;
-
-        if (i < length && (text[i] == '+' || text[i] == '-'))
-            number << (text[i++] == '-' ? "-" : "");
-
-        auto digits = 0, decimals = 0;
-        juce_wchar separator = 0;
-
-        for (; i < length; ++i)
-        {
-            const auto c = text[i];
-
-            if (CharacterFunctions::isDigit (c))
-            {
-                number << String::charToString (c);
-                ++digits;
-                decimals += separator != 0 ? 1 : 0;
-            }
-            else if ((c == '.' || c == ',') && separator == 0)
-            {
-                separator = c;
-                number << ".";
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        if (digits == 0 || (separator == ',' && decimals == 3) || text.substring (i).containsAnyOf ("0123456789+-.,"))
-            return std::nullopt;
-
-        return number.getFloatValue();
-    }
-
-    std::optional<float> hzIn (const String& text)
-    {
-        const auto value = numberIn (text);
-        if (value && text.containsChar ('k'))
-            return *value * 1000.0f;
-        return value;
-    }
-
-    /** Milliseconds, or the unit typed: "µs" or "us", "ms", "s". */
-    std::optional<float> msIn (const String& text)
-    {
-        const auto value = numberIn (text);
-        if (! value)
-            return value;
-        // The micro sign or the Greek mu, as a keyboard gives either.
-        const auto t = text.trimEnd();
-        if (t.endsWith ("us") || t.endsWith (String::charToString ((juce_wchar) 0x00b5) + "s")
-            || t.endsWith (String::charToString ((juce_wchar) 0x03bc) + "s"))
-            return *value * 0.001f;
-        if (t.endsWith ("ms"))
-            return value;
-        if (t.endsWithChar ('s'))
-            return *value * 1000.0f;
-        return value;
-    }
-
     const String infinity = String::charToString ((juce_wchar) 0x221e);
 
     /** "4", "4:1", "4 : 1", or ∞ as "∞" or "inf". Above 20 the nearer of 20 and ∞ by slope (1 / ratio). */
-    std::optional<float> ratioIn (const String& typed)
+    std::optional<float> ratioIn (String text)
     {
-        auto text = typed.trim();
         if (text.startsWith (infinity) || text.startsWith ("inf"))
             return ratioInfinity;
 
@@ -171,7 +90,7 @@ namespace
             text = text.upToFirstOccurrenceOf (":", false, false).trimEnd();
         }
 
-        const auto value = numberIn (text);
+        const auto value = onlyNumberIn (text);
         if (! value || *value <= ratioMax)
             return value;
         return *value < 2.0f * ratioMax ? ratioMax : ratioInfinity;
@@ -242,39 +161,19 @@ namespace
         return String (v, isEnd (roundedTo (v, 1)) ? 2 : 1) + " %";
     }
 
-    /** Typed text that does not parse leaves the parameter where it is. */
     void addFloat (Layout& layout, const char* id, const char* name, NormalisableRange<float> range,
                    float defaultValue, const char* label, ToText toText, FromText fromText)
     {
-        const auto self = std::make_shared<const AudioParameterFloat*>();
-        auto parameter = std::make_unique<AudioParameterFloat> (
-            pid (id), name, range, defaultValue,
-            AudioParameterFloatAttributes()
-                .withLabel (label)
-                .withStringFromValueFunction ([toText] (float v, int) { return toText (v); })
-                .withValueFromStringFunction ([fromText, self] (const String& s)
-                {
-                    if (const auto v = fromText (decoded (s).trim().toLowerCase()))
-                        return *v;
-                    return (*self)->get();
-                }));
-        *self = parameter.get();
-        layout.add (std::move (parameter));
+        layout.add (myzel::plugin::floatParameter (pid (id), name, range, defaultValue,
+                                                   AudioParameterFloatAttributes()
+                                                       .withLabel (label)
+                                                       .withStringFromValueFunction ([toText] (float v, int) { return toText (v); }),
+                                                   fromText));
     }
 
-    /** A choice by name, in any case; anything else leaves it where it is (JUCE alone would take the first). */
     void addChoice (Layout& layout, const char* id, const char* name, const StringArray& choices, int defaultIndex)
     {
-        const auto self = std::make_shared<const AudioParameterChoice*>();
-        auto parameter = std::make_unique<AudioParameterChoice> (
-            pid (id), name, choices, defaultIndex,
-            AudioParameterChoiceAttributes().withValueFromStringFunction ([choices, self] (const String& s)
-            {
-                const auto index = choices.indexOf (decoded (s).trim(), true);
-                return index >= 0 ? index : (*self)->getIndex();
-            }));
-        *self = parameter.get();
-        layout.add (std::move (parameter));
+        layout.add (myzel::plugin::choiceParameter (pid (id), name, choices, defaultIndex));
     }
 
     /** Its own words, or on/off, 1/0, true/false; anything else leaves the switch where it is. */
@@ -308,7 +207,7 @@ namespace
                 const char* unit = "dB", bool showSign = true)
     {
         addFloat (layout, id, name, linearRange (min, max), defaultValue, unit,
-                  [unit, showSign] (float v) { return dbText (v, unit, showSign); }, numberIn);
+                  [unit, showSign] (float v) { return dbText (v, unit, showSign); }, onlyNumberIn);
     }
 
     /** An amount that only ever goes one way (Knee, Range, Drive, Target): unsigned. */
@@ -319,12 +218,12 @@ namespace
 
     void addHz (Layout& layout, const char* id, const char* name, float min, float max, float defaultValue)
     {
-        addFloat (layout, id, name, logRange (min, max), defaultValue, "Hz", hzText, hzIn);
+        addFloat (layout, id, name, logRange (min, max), defaultValue, "Hz", hzText, hertzIn);
     }
 
     void addPercent (Layout& layout, const char* id, const char* name, float defaultValue)
     {
-        addFloat (layout, id, name, linearRange (0.0f, 100.0f), defaultValue, "%", percentText, numberIn);
+        addFloat (layout, id, name, linearRange (0.0f, 100.0f), defaultValue, "%", percentText, onlyNumberIn);
     }
 }
 
@@ -368,8 +267,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     addDb (layout, threshold, "Threshold", thresholdMinDb, 0.0f, thresholdDefaultDb, "dBFS");
     addFloat (layout, ratio, "Ratio", ratioRange(), ratioDefault, "", ratioText, ratioIn);
     addAmount (layout, knee, "Knee", 0.0f, kneeMaxDb, kneeDefaultDb);
-    addFloat (layout, attack, "Attack", logRange (attackMinMs, attackMaxMs), attackDefaultMs, "ms", timeText, msIn);
-    addFloat (layout, release, "Release", logRange (releaseMinMs, releaseMaxMs), releaseDefaultMs, "ms", timeText, msIn);
+    addFloat (layout, attack, "Attack", logRange (attackMinMs, attackMaxMs), attackDefaultMs, "ms", timeText, millisecondsIn);
+    addFloat (layout, release, "Release", logRange (releaseMinMs, releaseMaxMs), releaseDefaultMs, "ms", timeText, millisecondsIn);
     addBool (layout, autoRelease, "Auto Release", true);
     addAmount (layout, range, "Range", 0.0f, rangeMaxDb, rangeDefaultDb);
     addDb (layout, floor, "Floor", floorMinDb, floorMaxDb, floorDefaultDb, "dBFS");
@@ -385,21 +284,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     addAmount (layout, target, "Target", targetMinDb, targetMaxDb, targetDefaultDb);
 
     addFloat (layout, lookahead, "Look-ahead", linearRange (0.0f, lookaheadMaxMs), 0.0f, "ms",
-              [] (float v) { return String (v, 2) + " ms"; }, msIn);
+              [] (float v) { return String (v, 2) + " ms"; }, millisecondsIn);
     addChoice (layout, stereo, "Stereo", stereoModeNames(), static_cast<int> (StereoMode::linked));
     addPercent (layout, link, "Stereo Link", 100.0f);
     addChoice (layout, key, "Key", keySourceNames(), static_cast<int> (KeySource::internal));
 
     addFloat (layout, keyHpf, "Key HPF", logRange (keyHpfMinHz, keyHpfMaxHz), keyHpfMinHz, "Hz",
               [] (float v) { return isKeyHpfOff (v) ? String ("Off") : hzText (v); },
-              [] (const String& s) { return s == "off" ? std::optional<float> (keyHpfMinHz) : hzIn (s); });
+              [] (const String& s) { return s == "off" ? std::optional<float> (keyHpfMinHz) : hertzIn (s); });
     addFloat (layout, keyLpf, "Key LPF", logRange (keyLpfMinHz, keyLpfMaxHz), keyLpfMaxHz, "Hz",
               [] (float v) { return isKeyLpfOff (v) ? String ("Off") : hzText (v); },
-              [] (const String& s) { return s == "off" ? std::optional<float> (keyLpfMaxHz) : hzIn (s); });
+              [] (const String& s) { return s == "off" ? std::optional<float> (keyLpfMaxHz) : hertzIn (s); });
     addHz (layout, keyBellFreq, "Key Bell Freq", keyBellMinHz, keyBellMaxHz, keyBellDefaultHz);
     addDb (layout, keyBellGain, "Key Bell Gain", -keyBellRangeDb, keyBellRangeDb, 0.0f);
     addFloat (layout, keyBellQ, "Key Bell Q", logRange (keyBellQMin, keyBellQMax), keyBellQDefault, "",
-              [] (float v) { return String (v, 2); }, numberIn);
+              [] (float v) { return String (v, 2); }, onlyNumberIn);
 
     addChoice (layout, listen, "Listen", listenNames(), static_cast<int> (Listen::output));
     addDb (layout, output, "Output", -outputRangeDb, outputRangeDb, 0.0f);

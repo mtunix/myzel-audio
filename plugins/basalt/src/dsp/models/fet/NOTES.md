@@ -295,7 +295,7 @@ Where this file left a choice open, or the code found it incomplete (**Basalt's 
   the louder neighbour, the same as the key held at 20:1 (*Measured in M2*). Settled, the lag is
   a whole number of samples and reads one sample.
 - **The key's magnitude is taken sane in the model too:** a NaN reads 0, anything past 10⁶
-  (+120 dBFS) reads 10⁶, as the chain's `saneKey`, so a model driven without the chain cannot
+  (+120 dBFS) reads 10⁶ (the chain's `saneKey` stops at 10), so a model driven without the chain cannot
   hold a NaN in its pre-hold window (the running maximum's wedge keeps one until it expires).
 - **Cost measures:** the held peak's level is cached while the window's maximum repeats, and in a
   steady block (no fade, no glide) a held peak below the knee's foot skips the log (the demand is

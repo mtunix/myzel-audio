@@ -111,7 +111,7 @@ TEST_CASE ("Opto: nothing goes denormal, and the cell lands on exactly 0, withou
 
 TEST_CASE ("Opto: no key or setting the chain can hand it gives a NaN", "[opto][realtime]")
 {
-    // The chain clamps the key to ±10⁶ and reads NaN and infinity as 0 (saneKey). Every corner of
+    // The chain clamps the key to ±10 and reads NaN and infinity as 0 (saneKey); this one goes to ±10⁶. Every corner of
     // the knobs on such keys: the reduction stays finite and within Range.
     Signal key;
     append (key, carrier (keyLimit, samplesFor (0.5, rate)));

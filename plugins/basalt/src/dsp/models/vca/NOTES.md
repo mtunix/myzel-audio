@@ -364,7 +364,7 @@ Where this file left a choice open, or the engine needed one (**Basalt's design*
   RMS at slow Attack is heard that much later. Rejected: 3·τ_RMS, which leaves 5 % of an older,
   louder passage's power in the reading.
 - **The model takes any key:** a NaN reads as silence and ±∞ as the key's limit 10⁶ before the
-  detectors, as `saneKey` does in the chain (Settled 59), at one compare a sample.
+  detectors (`saneKey` in the chain stops at 10, Settled 100), at one compare a sample.
 - **Cost measures as Clean's:** Peak caches the reduction of a held window maximum and skips the
   log below the knee's foot, T_eff − W/2; RMS skips it below the foot's mean square.
 

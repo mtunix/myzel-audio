@@ -89,7 +89,7 @@ where one vowel runs into the next (`src/dsp/match/NOTES.md`, *Labels*).
 ## Milestones
 
 - **M0, prototype: done, go** (2026-12-26). `HISTORY.md`.
-- **M1:** the plugin: link, Learn, alignment, sessions, a basic window.
+- **M1, the plugin: done** (2026-12-26): link, Learn, alignment, sessions, the generic window. `HISTORY.md`.
 - **M2:** the workbench editor.
 - **M3:** manual, host tests, release preparation.
 

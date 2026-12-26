@@ -138,6 +138,42 @@ std::size_t closestVoice (const Features& lead, const std::vector<Features>& dbl
     return best;
 }
 
+std::vector<Point> matchTakes (const analysis::TakeAnalysis& lead, const analysis::TakeAnalysis& dbl, const MatchOptions& options)
+{
+    const auto leadFeatures = lead.features (0);
+    std::vector<Features> perVoice;
+    for (std::size_t v = 0; v < dbl.numVoices(); ++v)
+        perVoice.push_back (dbl.features (v));
+    if (leadFeatures.size() == 0 || perVoice.front().size() == 0)
+        return {};
+
+    constexpr int enough = 60 * framesPerSecond;
+    auto voice = std::size_t { 0 };
+    if (leadFeatures.size() <= enough)
+        voice = closestVoice (leadFeatures, perVoice, options);
+    else
+    {
+        // From half a second before the lead first sounds.
+        const auto loud = peakOf (leadFeatures) - 30.0;
+        const auto first = std::find_if (leadFeatures.levelDb.begin(), leadFeatures.levelDb.end(), [loud] (float db) { return db > loud; });
+        const auto from = std::clamp (static_cast<int> (first - leadFeatures.levelDb.begin()) - framesPerSecond / 2, 0, leadFeatures.size() - enough);
+        const auto part = [from] (const Features& f)
+        {
+            Features p;
+            const auto a = std::min (from, f.size()), b = std::min (from + enough, f.size());
+            p.shape.assign (f.shape.begin() + a, f.shape.begin() + b);
+            p.levelDb.assign (f.levelDb.begin() + a, f.levelDb.begin() + b);
+            p.onset.assign (f.onset.begin() + a, f.onset.begin() + b);
+            return p;
+        };
+        std::vector<Features> parts;
+        for (const auto& f : perVoice)
+            parts.push_back (part (f));
+        voice = closestVoice (part (leadFeatures), parts, options);
+    }
+    return matchPoints (leadFeatures, perVoice[voice], options);
+}
+
 std::vector<Point> matchPoints (const Features& lead, const Features& dbl, const MatchOptions& options)
 {
     std::vector<Point> points;

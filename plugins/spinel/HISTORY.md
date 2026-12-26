@@ -17,3 +17,18 @@
 - Judged by measurement. Nobody has listened yet; the kit is `m0/listen/` in the local cache.
 
 Test material, none of it in the repository: VCTK 0.92 and VocalSet (both CC BY 4.0).
+
+## M1, the plugin (2026-12-26)
+
+- **Built:** the link (`src/dsp/link`), the streaming analysis (byte-identical points and plan to M0's on
+  take-sung-13), the live player, the worker, sessions. The window is JUCE's generic one.
+- **Shared memory** moved out of Calcite into `common/link`. All 79 Calcite cases pass; its sources only delegate.
+- **Tests:** 16 cases. One found a real fault: the first join after a section left alone began its fade up to 6 ms inside it.
+  Joins now keep half the longest fade away (`edit/Plan.cpp`).
+- **REAPER 7** (VST3, headless, dummy audio, private config; Learn all pressed through the segment by a helper, since Learn is no
+  parameter): learned during live playback, saved, reopened, rendered offline. One pair with known truth, 20 words, Tightness 80:
+  median distance 91 ms before, 15.5 ms after (the looseness Tightness 80 allows is 15 ms), signed median -3.4 ms, so the
+  host's latency compensation puts no offset in the match. The same figures as `SpinelAlign` offline, and with the double's track
+  above the lead's. The worst word stays 74 ms off, offline too: the matcher's error, not the host's.
+- A render started mid-take equals the whole render from 35 ms in; before that the material was never played to the plugin.
+- **Not covered:** a live loop or seek in REAPER (the tests drive both), other hosts, other formats, macOS, Windows.

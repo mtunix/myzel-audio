@@ -91,6 +91,14 @@ The circuit stages take every component value from the caller (`ClassAComponents
 no values of their own: a field left out is NaN, `complete()` says whether all are set, and
 `prepare()` asserts it.
 
+## Shared memory between plugins
+
+`common/link/SharedMemory` (`MyzelLink`, no JUCE, namespace `myzel::link`): maps a named, zero-filled segment that the
+instances of a plugin share across processes, reserves pages before a slot is used (a full `/dev/shm` fails there and
+not on an audio thread), and says whether the process that claimed a slot is still alive. The layout, the slots and
+their rules are the plugin's own. Used by Calcite (`plugins/calcite/src/dsp/NOTES.md`) and Spinel
+(`plugins/spinel/src/dsp/link/NOTES.md`).
+
 ## Theme: one kit, each plugin's colours
 
 `ui/Theme.h` declares what the kit draws with; each plugin **defines** it in its `ui/Theme.cpp`

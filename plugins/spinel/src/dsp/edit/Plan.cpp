@@ -343,12 +343,14 @@ Plan makePlan (const std::vector<match::Point>& points, const std::vector<Splice
     auto alone = leftAlone;
     std::sort (alone.begin(), alone.end(), [] (const Protected& a, const Protected& b) { return a.from < b.from; });
     const auto count = static_cast<int> (frames.size());
+    // Half of a join's fade lies either side of it: none may reach into what is left alone.
+    const auto clear = 0.5 * longestFade;
     int begin = 0;
     for (const auto& p : alone)
     {
-        const auto from = std::clamp (static_cast<int> (std::floor (p.from * framesPerSecond)), begin, count);
+        const auto from = std::clamp (static_cast<int> (std::floor ((p.from - clear) * framesPerSecond)), begin, count);
         search.run (begin, from, plan);
-        begin = std::clamp (static_cast<int> (std::ceil (p.to * framesPerSecond)), from, count);
+        begin = std::clamp (static_cast<int> (std::ceil ((p.to + clear) * framesPerSecond)), from, count);
     }
     search.run (begin, count, plan);
     return plan;

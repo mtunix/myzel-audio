@@ -132,16 +132,16 @@ int main (int argc, char** argv)
     }
     const auto rate = static_cast<double> (dbl->sampleRate);
     const auto leadMono = monoOf (*lead), dblMono = monoOf (*dbl);
-    const auto leadFeatures = analysis::computeFeatures (leadMono.data(), lead->frames(), rate);
-    std::vector<analysis::Features> perVoice;
-    for (const auto voice : match::voices)
-        perVoice.push_back (analysis::computeFeatures (dblMono.data(), dbl->frames(), rate, voice));
-    const auto& dblFeatures = perVoice[match::closestVoice (leadFeatures, perVoice, { options.range, {} })];
-    auto points = usePoints.empty() ? match::matchPoints (leadFeatures, dblFeatures, { options.range, {} }) : std::vector<match::Point>();
+    analysis::TakeAnalysis leadTake (rate, analysis::TakeAnalysis::Kind::lead), dblTake (rate, analysis::TakeAnalysis::Kind::dbl);
+    leadTake.push (leadMono.data(), lead->frames());
+    dblTake.push (dblMono.data(), dbl->frames());
+    leadTake.finish();
+    dblTake.finish();
+    auto points = usePoints.empty() ? match::matchTakes (leadTake, dblTake, { options.range, {} }) : std::vector<match::Point>();
     if (std::ifstream f (usePoints); ! usePoints.empty())
         for (match::Point p; f >> p.lead >> p.dbl;)
             points.push_back (p);
-    const auto frames = analysis::computeSpliceFrames (dblMono.data(), dbl->frames(), rate);
+    const auto& frames = dblTake.spliceFrames();
     const auto plan = edit::makePlan (points, frames, {}, rate, options);
 
     if (! pointsFile.empty())

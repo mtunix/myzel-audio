@@ -1,0 +1,23 @@
+# Spinel: built from the repository root (see ../../CMakeLists.txt), which sets up the dependencies, the
+# shared compile settings and the MYZEL_* options. Layout and targets: cmake/MyzelPlugin.cmake.
+#   src/dsp/link      the segment leads and doubles share (common/link)
+#   src/dsp/analysis  a take's features and where it can be joined
+#   src/dsp/match     which moment of the double belongs to which of the lead
+#   src/dsp/edit      the joins that move it there
+#   src/dsp/play      a double's audio path
+#   src/dsp/learn     what a double knows, and its bytes in the session
+#   src/plugin        processor, parameters, session state, the worker (NOTES.md)
+#   tools/align       SpinelAlign: the same, offline, on two WAV files
+project(Spinel VERSION 0.1.0 LANGUAGES C CXX)
+
+# No Standalone: it needs a host's song position. Keyboard focus: the name field.
+myzel_add_plugin(Spinel
+    PLUGIN_NAME "Spinel"
+    CODE Spnl
+    VST3_CATEGORIES Fx Tools
+    CLAP_FEATURES audio-effect utility mono stereo
+    LV2_CLASS UtilityPlugin
+    DSP_LIBRARIES MyzelLink
+    NO_STANDALONE
+    KEYBOARD_FOCUS
+    GENERIC_EDITOR)

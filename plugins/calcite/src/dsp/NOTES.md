@@ -12,7 +12,8 @@ match*, Agreed 15–17). Code: `link/` (segment, slots, rings), `loudness/` (the
 
 Tap and Switch are separate binaries (`.vst3`, `.clap`, `.lv2` each, loaded `RTLD_LOCAL`), so a
 C++ static in one is invisible to the other even in one process (*Host study*, PLAN.md). They meet
-in one named OS shared-memory segment per user:
+in one named OS shared-memory segment per user, mapped by `common/link/SharedMemory` (shared with Spinel; the
+slots and their rules are Calcite's own, `link/Segment`):
 
 - **Name:** `/myzel-calcite-<layout>-<uid>` (`shm_open`, Linux and macOS; macOS allows 31
   characters), `Local\MyzelCalcite-<layout>` (`CreateFileMapping`, Windows: per login session).

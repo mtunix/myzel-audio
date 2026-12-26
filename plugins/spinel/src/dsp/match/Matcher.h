@@ -42,9 +42,11 @@ struct MatchOptions
     at the same moment of the song. */
 std::vector<int> matchFrames (const analysis::Features& lead, const analysis::Features& dbl, const MatchOptions& options, double* costOut = nullptr);
 
-/** The voices tried for the double, and the one of its analyses (one per voice) that fits the lead best. */
-inline constexpr std::array<double, 5> voices { 0.84, 0.92, 1.0, 1.09, 1.19 };
+/** Which of the double's analyses (analysis::voices) fits the lead best, judged on up to a minute of singing. */
 std::size_t closestVoice (const analysis::Features& lead, const std::vector<analysis::Features>& dbl, const MatchOptions& options);
+
+/** Both of the above for two finished analyses that start at the same moment. */
+std::vector<Point> matchTakes (const analysis::TakeAnalysis& lead, const analysis::TakeAnalysis& dbl, const MatchOptions& options);
 
 /** The syllable starts and phrase ends of the double with their partners in the lead (NOTES.md, Points),
     in order, seconds from the takes' start. */

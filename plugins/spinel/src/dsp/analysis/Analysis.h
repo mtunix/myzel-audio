@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace spinel::analysis
@@ -31,8 +32,62 @@ struct SpliceFrame
     std::uint8_t noise = 0;                         // 255 in an s or a breath, where no lag can match and none needs to
 };
 
-/** `voice` moves the bands up (above 1) or down: another singer's formants sit elsewhere. */
-Features computeFeatures (const float* audio, int numSamples, double sampleRate, double voice = 1.0);
-std::vector<SpliceFrame> computeSpliceFrames (const float* audio, int numSamples, double sampleRate);
+/** The voices a double is analysed in: the bands moved down or up, as another singer's formants are. */
+inline constexpr std::array<double, 5> voices { 0.84, 0.92, 1.0, 1.09, 1.19 };
+inline constexpr int numBands = 26;             // wide enough at the bottom to blur a voice's harmonics together
+
+/**
+    Analyses a take as it is played, keeping only the last 80 ms of its audio. push() the audio in any
+    blocks, then finish() once. The result depends on the audio only, never on the blocks.
+*/
+class TakeAnalysis
+{
+public:
+    enum class Kind { lead, dbl };      // a double also gets the other voices and the splice frames
+
+    TakeAnalysis (double sampleRate, Kind);
+    ~TakeAnalysis();
+
+    void push (const float* audio, int numSamples);
+    void finish();
+
+    std::int64_t numSamples() const noexcept { return received; }
+    int numFrames() const noexcept;
+    /** After finish(). A lead has one voice, its own. */
+    Features features (std::size_t voice) const;
+    std::size_t numVoices() const noexcept { return logBands.size(); }
+    const std::vector<SpliceFrame>& spliceFrames() const noexcept { return splices; }
+    /** The level alone, dBFS + 100. */
+    std::vector<std::uint8_t> levels() const;
+
+private:
+    struct Tables;
+
+    float sampleAt (std::int64_t position) const noexcept;
+    void run (bool last);
+    void featureFrame (int frame);
+    void spliceFrame (int frame);
+
+    double sampleRate;
+    Kind kind;
+    std::unique_ptr<Tables> tables;
+    std::vector<float> recent;                  // the audio from `recentStart` on
+    std::int64_t recentStart = 0, received = 0;
+    std::vector<std::vector<std::array<float, numBands>>> logBands;     // per voice, per frame
+    std::vector<float> windowLevels;
+    std::vector<double> centreLevels;
+    std::vector<SpliceFrame> splices;
+    bool finished = false;
+};
+
+/** The level of a splice frame from the mean power of the 10 ms around it: what the player compares
+    a live double with (play/Player.h). */
+double spliceLevelDb (double meanPower) noexcept;
+
+/** The first sample of frame k's hop, and its centre. */
+inline std::int64_t frameCentre (std::int64_t frame, double sampleRate) noexcept
+{
+    return static_cast<std::int64_t> (static_cast<double> (frame) * sampleRate / framesPerSecond + 0.5);
+}
 
 } // namespace spinel::analysis

@@ -1,7 +1,8 @@
 #include "switch/Parameters.h"
 
+#include "common/plugin/TypedNumber.h"
+
 #include <cmath>
-#include <optional>
 
 namespace calcite
 {
@@ -16,49 +17,6 @@ namespace
     using Layout = AudioProcessorValueTreeState::ParameterLayout;
 
     ParameterID pid (const char* id, int hint = versionHint) { return { id, hint }; }
-
-    /** An optional sign (ASCII or U+2212, as the docs print it), digits with one decimal point or
-        comma, then only a unit. A comma before exactly three digits ("4,500") could be a thousands
-        separator, so it does not parse: text that could be misread leaves the value where it is. */
-    std::optional<float> numberIn (const String& typed)
-    {
-        const auto text = typed.replaceCharacter ((juce_wchar) 0x2212, '-');
-        const auto length = text.length();
-        auto i = 0;
-        String number;
-
-        if (i < length && (text[i] == '+' || text[i] == '-'))
-            number << (text[i++] == '-' ? "-" : "");
-
-        auto digits = 0, decimals = 0;
-        juce_wchar separator = 0;
-
-        for (; i < length; ++i)
-        {
-            const auto c = text[i];
-
-            if (CharacterFunctions::isDigit (c))
-            {
-                number << String::charToString (c);
-                ++digits;
-                decimals += separator != 0 ? 1 : 0;
-            }
-            else if ((c == '.' || c == ',') && separator == 0)
-            {
-                separator = c;
-                number << ".";
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        if (digits == 0 || (separator == ',' && decimals == 3) || text.substring (i).containsAnyOf ("0123456789+-.,"))
-            return std::nullopt;
-
-        return number.getFloatValue();
-    }
 
     float roundedTo (float value, int decimals)
     {
@@ -78,20 +36,11 @@ namespace
     /** Linear in dB, 0.1 dB steps. Typed text that does not parse leaves it where it is. */
     void addDb (Layout& layout, const char* id, const String& name, float min, float max, float defaultValue, int hint)
     {
-        const auto self = std::make_shared<const AudioParameterFloat*>();
-        auto parameter = std::make_unique<AudioParameterFloat> (
-            pid (id, hint), name, NormalisableRange<float> { min, max, dbStep }, defaultValue,
-            AudioParameterFloatAttributes()
-                .withLabel ("dB")
-                .withStringFromValueFunction ([] (float v, int) { return dbText (v); })
-                .withValueFromStringFunction ([self] (const String& s)
-                {
-                    if (const auto v = numberIn (s.trim().toLowerCase()))
-                        return *v;
-                    return (*self)->get();
-                }));
-        *self = parameter.get();
-        layout.add (std::move (parameter));
+        layout.add (myzel::plugin::floatParameter (pid (id, hint), name, NormalisableRange<float> { min, max, dbStep }, defaultValue,
+                                                   AudioParameterFloatAttributes()
+                                                       .withLabel ("dB")
+                                                       .withStringFromValueFunction ([] (float v, int) { return dbText (v); }),
+                                                   myzel::plugin::onlyNumberIn));
     }
 
     /** A two-state switch with its own words for off and on; those, on/off, 1/0 and true/false

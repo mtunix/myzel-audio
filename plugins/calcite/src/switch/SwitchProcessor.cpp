@@ -60,6 +60,7 @@ SwitchProcessor::SwitchProcessor()
     for (const auto& id : params::referenceIds)
         apvts.state.setProperty (id, juce::String(), nullptr);
     apvts.state.setProperty (params::anyTrack, false, nullptr);
+    snapshot.onAdopted = [this] (bool) { followPlacement (apvts.state); };
     refreshLink();
     startTimerHz (4);
 }
@@ -72,8 +73,9 @@ SwitchProcessor::~SwitchProcessor()
 void SwitchProcessor::prepareToPlay (double newRate, int maximumBlockSize)
 {
     sampleRate = newRate;
-    anyTrackSamples = anyTrackDelayFor (newRate, maximumBlockSize);
-    engine.prepare (newRate, maximumBlockSize, getMainBusNumOutputChannels(), anyTrackSamples);
+    const auto delay = anyTrackDelayFor (newRate, maximumBlockSize);
+    anyTrackSamples.store (delay);
+    engine.prepare (newRate, maximumBlockSize, getMainBusNumOutputChannels(), delay);
     applyPlacement();
 }
 
@@ -83,20 +85,23 @@ int SwitchProcessor::anyTrackDelayFor (double rate, int maximumBlockSize)
     return std::max (maximumBlockSize, (int) std::ceil (anyTrackSeconds * rate));
 }
 
-bool SwitchProcessor::isAnyTrack() const
-{
-    return (bool) apvts.state.getProperty (params::anyTrack, false);
-}
-
 void SwitchProcessor::setAnyTrack (bool on)
 {
-    apvts.state.setProperty (params::anyTrack, on, nullptr);
+    const myzel::plugin::SessionSnapshot::Edit edit (&snapshot);
+    snapshot.tree().setProperty (params::anyTrack, on, nullptr);
+    anyTrack.store (on, std::memory_order_relaxed);
+    applyPlacement();
+}
+
+void SwitchProcessor::followPlacement (const juce::ValueTree& state)
+{
+    anyTrack.store ((bool) state.getProperty (params::anyTrack, false), std::memory_order_relaxed);
     applyPlacement();
 }
 
 void SwitchProcessor::applyPlacement()
 {
-    const auto delay = isAnyTrack() ? anyTrackSamples : 0;
+    const auto delay = isAnyTrack() ? anyTrackSamples.load() : 0;
     delaySamples.store (delay, std::memory_order_relaxed);
     if (getLatencySamples() != delay)
         setLatencySamples (delay);
@@ -120,9 +125,9 @@ void SwitchProcessor::setUnplaced (const juce::String& linkId, bool unplaced)
 
     // Absent while empty, so a session without one keeps the bytes it always had.
     if (ids.isEmpty())
-        apvts.state.removeProperty (params::unplacedTaps, nullptr);
+        snapshot.tree().removeProperty (params::unplacedTaps, nullptr);
     else
-        apvts.state.setProperty (params::unplacedTaps, ids.joinIntoString (" "), nullptr);
+        snapshot.tree().setProperty (params::unplacedTaps, ids.joinIntoString (" "), nullptr);
 }
 
 void SwitchProcessor::forgetTemporaryIds (const std::vector<link::TapInfo>& taps)
@@ -140,7 +145,7 @@ void SwitchProcessor::forgetTemporaryIds (const std::vector<link::TapInfo>& taps
             const juce::String id (link::formatLinkId (n.linkId));
             for (int k = 0; k < numReferences; ++k)
                 if (getReferenceId (k) == id)
-                    apvts.state.setProperty (params::referenceIds[k], juce::String(), nullptr);
+                    snapshot.tree().setProperty (params::referenceIds[k], juce::String(), nullptr);
             setUnplaced (id, false);
         }
         return true;
@@ -149,6 +154,7 @@ void SwitchProcessor::forgetTemporaryIds (const std::vector<link::TapInfo>& taps
 
 void SwitchProcessor::refreshLink()
 {
+    const myzel::plugin::SessionSnapshot::Edit edit (&snapshot);
     const auto taps = link::listTaps();
     forgetTemporaryIds (taps);
     std::array<std::uint64_t, numReferences> held {};
@@ -265,6 +271,7 @@ juce::String SwitchProcessor::getReferenceId (int reference) const
 
 void SwitchProcessor::setReferenceId (int reference, const juce::String& linkId)
 {
+    const myzel::plugin::SessionSnapshot::Edit edit (&snapshot);
     const auto id = link::isValidId (linkId) ? linkId : juce::String();
 
     // Noted before it leaves its slot: a save in between has it in both places, which loads as before the change.
@@ -274,8 +281,8 @@ void SwitchProcessor::setReferenceId (int reference, const juce::String& linkId)
     if (id.isNotEmpty())
         for (int k = 0; k < numReferences; ++k)
             if (k != reference && getReferenceId (k) == id)
-                apvts.state.setProperty (params::referenceIds[k], juce::String(), nullptr);
-    apvts.state.setProperty (params::referenceIds[reference], id, nullptr);
+                snapshot.tree().setProperty (params::referenceIds[k], juce::String(), nullptr);
+    snapshot.tree().setProperty (params::referenceIds[reference], id, nullptr);
     setUnplaced (id, false);
 }
 
@@ -287,7 +294,7 @@ void SwitchProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void SwitchProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    auto state = myzel::plugin::sessionState::read (snapshot, data, sizeInBytes);
 
     if (! state.isValid())
         return;
@@ -317,11 +324,16 @@ void SwitchProcessor::setStateInformation (const void* data, int sizeInBytes)
     state.setProperty (params::anyTrack, state.getProperty (params::anyTrack).toString() == "1", nullptr);
     repairUnplacedTaps (state);
 
-    myzel::plugin::sessionState::restore (apvts, state);
-    applyPlacement();
+    // Off the message thread before the session is published: once it is, the message thread's own changes come after it.
+    const auto onMessageThread = juce::MessageManager::existsAndIsCurrentThread();
+    if (! onMessageThread)
+        followPlacement (state);
+    myzel::plugin::sessionState::restore (snapshot, state);
+    if (onMessageThread)
+        followPlacement (state);
 
     // Off the message thread the timer pairs it at its next tick: refreshLink edits the state tree.
-    if (juce::MessageManager::existsAndIsCurrentThread())
+    if (onMessageThread)
         refreshLink();
 }
 

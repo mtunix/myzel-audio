@@ -1,5 +1,6 @@
 // Calcite Switch: parameters, buses, identity on Mix, its session state (PLAN.md, The two plugins).
 
+#include "common/testing/ParameterTextChecks.h"
 #include "support/Helpers.h"
 #include "switch/SwitchProcessor.h"
 #include "tap/TapProcessor.h"
@@ -102,6 +103,13 @@ TEST_CASE ("Switch: read-outs and typed values", "[switch][parameters]")
     setParam (p.getState(), params::trims[0], 2.0f);
     CHECK_THAT (trim->convertFrom0to1 (trim->getValueForText ("loud")), WithinAbs (2.0, 1.0e-5));
     CHECK (juce::exactlyEqual (listen->getValueForText ("maybe"), 0.0f));
+}
+
+TEST_CASE ("Switch: what a control shows reads back as itself", "[switch][parameters][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    SwitchProcessor p;
+    myzel::testing::checkTextRoundTrips (p);
 }
 
 TEST_CASE ("Switch: buses are Input and Output, mono -> mono or stereo -> stereo", "[switch][buses]")

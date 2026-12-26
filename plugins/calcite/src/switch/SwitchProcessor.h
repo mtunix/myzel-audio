@@ -81,13 +81,13 @@ public:
 
     /** Placement (PLAN.md, Placement): Master bus (false, no latency) or Any track (true: the mix and
         the reference anyTrackDelay() samples late, reported as latency). State, not a parameter.
-        Message thread. */
-    bool isAnyTrack() const;
+        Any thread; setting it: message thread. */
+    bool isAnyTrack() const noexcept { return anyTrack.load (std::memory_order_relaxed); }
     void setAnyTrack (bool);
 
     /** Any track's delay: 20 ms, or the host's largest block if that is longer. */
-    int anyTrackDelay() const noexcept { return anyTrackSamples; }
-    double anyTrackDelayMs() const noexcept { return 1000.0 * anyTrackSamples / sampleRate; }
+    int anyTrackDelay() const noexcept { return anyTrackSamples.load(); }
+    double anyTrackDelayMs() const noexcept { return 1000.0 * anyTrackSamples.load() / sampleRate; }
     static int anyTrackDelayFor (double sampleRate, int maximumBlockSize);
     static constexpr double anyTrackSeconds = 0.02;
 
@@ -106,6 +106,7 @@ private:
     void timerCallback() override { refreshLink(); }
     switching::Settings readSettings() noexcept;
     void applyPlacement();
+    void followPlacement (const juce::ValueTree& state);
     void forgetTemporaryIds (const std::vector<link::TapInfo>& taps);
     juce::StringArray getUnplacedTaps() const;
     void setUnplaced (const juce::String& linkId, bool unplaced);
@@ -116,8 +117,9 @@ private:
     switching::SwitchEngine engine;
 
     double sampleRate = 48000.0;
-    int anyTrackSamples = anyTrackDelayFor (48000.0, 512);
+    std::atomic<int> anyTrackSamples { anyTrackDelayFor (48000.0, 512) };   // a prepare on the host's thread writes it, Placement reads it
     std::atomic<int> delaySamples { 0 };
+    std::atomic<bool> anyTrack { false };       // the tree's, which a prepare on the host's thread must not read
 
     /** Taps met that have not played yet: the link ID of one still loading may be a temporary one. Message thread. */
     struct Newcomer

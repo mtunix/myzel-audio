@@ -237,6 +237,10 @@ each change; Switch takes the parameters from their atomics, and writes one only
 as the APVTS does, so the bytes are the ones the live tree gives at rest. The race is a string freed while it is
 copied: a test has to write new strings, not copies of one it holds.
 
+A host may restore on any thread too (common/DESIGN.md, *Restoring on any thread*; issue #101). The live tree follows on
+the message thread; Tap's link ID and name and Switch's Placement and latency are taken from the restored state at once,
+before the session is published.
+
 ## From the review (M1)
 
 An independent review of `link/`, `switching/`, `loudness/` and the processors found eight things,

@@ -73,7 +73,8 @@ public:
     static constexpr int stateVersion = 1;
 
 private:
-    void publishLinkId();
+    /** Claims the state's link ID for this Tap, giving the state a new one where a live Tap has it. */
+    void publishLinkId (juce::ValueTree state);
 
     void storeSendLevels (const juce::AudioBuffer<float>&, int channels) noexcept;
 

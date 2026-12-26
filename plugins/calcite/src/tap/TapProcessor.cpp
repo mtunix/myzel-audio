@@ -29,15 +29,18 @@ TapProcessor::TapProcessor()
 {
     apvts.state.setProperty (tapState::name, tapState::defaultName, nullptr);
     apvts.state.setProperty (tapState::linkId, link::makeId(), nullptr);
-    publishLinkId();
+    publishLinkId (apvts.state);
     endpoint.setName (tapState::defaultName);
+
+    // A rename that a restore on another thread ran into lost to it.
+    snapshot.onAdopted = [this] (bool) { endpoint.setName (getTapName().toStdString()); };
 }
 
-void TapProcessor::publishLinkId()
+void TapProcessor::publishLinkId (juce::ValueTree state)
 {
     // A clash means a second live Tap carries this ID (a duplicated track): this one takes a new one.
-    while (! endpoint.setLinkId (*link::parseLinkId (getLinkId().toStdString())))
-        apvts.state.setProperty (tapState::linkId, link::makeId(), nullptr);
+    while (! endpoint.setLinkId (*link::parseLinkId (state.getProperty (tapState::linkId).toString().toStdString())))
+        state.setProperty (tapState::linkId, link::makeId(), nullptr);
 }
 
 void TapProcessor::prepareToPlay (double sampleRate, int)
@@ -126,7 +129,7 @@ juce::String TapProcessor::getTapName() const
 
 void TapProcessor::setTapName (const juce::String& name)
 {
-    apvts.state.setProperty (tapState::name, cleanName (name), nullptr);
+    snapshot.tree().setProperty (tapState::name, cleanName (name), nullptr);
     endpoint.setName (getTapName().toStdString());
 }
 
@@ -150,19 +153,21 @@ void TapProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void TapProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    auto state = myzel::plugin::sessionState::read (snapshot, data, sizeInBytes);
 
     if (! state.isValid())
         return;
 
     // A damaged or missing ID keeps this instance's own; a Switch then has to be pointed at it again.
     if (! link::isValidId (state.getProperty (tapState::linkId).toString()))
-        state.setProperty (tapState::linkId, getLinkId(), nullptr);
+        state.setProperty (tapState::linkId, snapshot.copy().getProperty (tapState::linkId), nullptr);
 
     state.setProperty (tapState::name, cleanName (state.getProperty (tapState::name).toString()), nullptr);
-    myzel::plugin::sessionState::restore (apvts, state);
-    publishLinkId();
-    endpoint.setName (getTapName().toStdString());
+    publishLinkId (state);
+
+    // Before the session is published: once it is, the message thread may rename.
+    endpoint.setName (state.getProperty (tapState::name).toString().toStdString());
+    myzel::plugin::sessionState::restore (snapshot, state);
 }
 
 } // namespace calcite

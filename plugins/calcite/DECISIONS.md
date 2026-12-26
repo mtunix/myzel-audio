@@ -274,3 +274,5 @@ the alternative left.
 59. **The session is saved from a published copy** (`SessionSnapshot`, issue #84; to confirm), as Galena
     (its Settled 81) and Basalt do. The bytes at rest are the same as before. Alternative: a lock around every
     write of the state tree (the APVTS's own is private).
+60. **Typed Trims go through the shared reader** (`common/plugin/TypedNumber.h`, issue #107, 2026-12-26, to confirm): a lone
+    comma before three digits ("4,500"), refused before, is a thousands separator as in the other plugins.

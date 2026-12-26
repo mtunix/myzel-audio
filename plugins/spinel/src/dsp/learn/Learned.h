@@ -52,6 +52,7 @@ void insertRegion (std::vector<Region>& regions, Region region);
 std::vector<match::Point> pointsWithEdits (const Region& region, const Edits& edits);
 
 /** Matches the matcher was unsure of and the user has neither settled nor left alone. */
+bool sameEdits (const Edits&, const Edits&) noexcept;
 int numToCheck (const Learned& known);
 
 /** A region's room, with none around the user's points: those are meant exactly. */

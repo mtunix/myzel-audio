@@ -106,7 +106,8 @@ move are drawn in amber and the ones that stay are grey.
 The lead is above, this double below, and each line joins a moment of the lead to the same moment in the double. An
 upright line is in time. A slanted one is early or late.
 
-- **Move a match:** drag its point, on either side. Shift drags finely. A moved point becomes a diamond.
+- **Move a match:** drag its point, on either side. Shift drags finely. A moved point becomes a diamond, and a
+  match Spinel found closer than 80 ms to it gives way.
 - **Add a match:** double-click beside the points, or right-click and choose *Add a match here*. It starts on the line where
   you put it, so nothing moves until you drag it. While the song plays, **A** adds one at the moment you hear.
 - **Put it back:** double-click the point. One you added goes again. Escape during a drag puts the point back too.

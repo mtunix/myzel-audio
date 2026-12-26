@@ -22,6 +22,7 @@ public:
     void fit();
     void setAligned (bool);
     bool isAligned() const noexcept { return aligned; }
+    bool isDragging() const noexcept { return drag != Drag::none; }
 
     void paint (juce::Graphics&) override;
     void resized() override { repaint(); }
@@ -39,8 +40,8 @@ public:
     std::function<void (juce::PopupMenu, std::function<void (int)>)> showMenu;
 
     // For the editor's words and the self-test.
-    int selectedPoint() const noexcept { return selected; }
-    int selectedSection() const noexcept { return section; }
+    int selectedPoint() const noexcept;
+    int selectedSection() const noexcept;
     juce::String selectionText() const;
     double viewStart() const noexcept { return start; }
     double viewLength() const noexcept { return length; }
@@ -63,6 +64,8 @@ private:
     juce::String textOf (int point) const;
     void setView (double newStart, double newLength);
     void select (int point, int newSection = -1);
+    void changed();
+    void endDrag();
     /** What a lane shows: a take as recorded, the double as heard, or the lead's outline over that. */
     enum class Take { lead, dbl, heard, outline };
     void drawLane (juce::Graphics&, juce::Rectangle<float>, Take) const;
@@ -79,13 +82,16 @@ private:
     SpinelController& controller;
     double start = 0.0, length = 10.0;
     bool fitted = false;
-    int selected = -1, section = -1;
+    // By what they are, not by index: the lists change with every edit, undo and Learn.
+    std::optional<match::Point> chosen;
+    std::optional<edit::Protected> chosenSection;
     Hit hover;
     Drag drag = Drag::none;
     ShownPoint dragged;
     double dragTime = 0.0, dragNow = 0.0;
     float playheadX = -1.0f;
     double lastSeconds = -1.0;
+    bool following = false;     // the playhead has been in the view since the user last moved it
     bool aligned = false;
     float shownTightness = -1.0f;
     bool moved = false;

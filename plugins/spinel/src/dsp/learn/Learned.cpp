@@ -121,11 +121,20 @@ std::vector<match::Point> pointsWithEdits (const Region& region, const Edits& ed
     }
     std::sort (points.begin(), points.end(), [] (const match::Point& a, const match::Point& b) { return a.lead < b.lead; });
 
+    // A point put exactly leastApart from its neighbour stays, whatever the region's start does to the last digit.
+    constexpr auto rounding = 1.0e-6;
     std::vector<match::Point> ordered;
     for (const auto& p : points)
-        if (ordered.empty() || (p.lead >= ordered.back().lead + leastApart && p.dbl >= ordered.back().dbl + leastApart * 0.5))
+        if (ordered.empty() || (p.lead >= ordered.back().lead + leastApart - rounding && p.dbl >= ordered.back().dbl + leastApart * 0.5 - rounding))
             ordered.push_back (p);
     return ordered;
+}
+
+bool sameEdits (const Edits& a, const Edits& b) noexcept
+{
+    const auto close = [] (double x, double y) { return std::abs (x - y) < 1.0e-9; };
+    return std::equal (a.points.begin(), a.points.end(), b.points.begin(), b.points.end(), [&] (const auto& p, const auto& q) { return close (p.lead, q.lead) && close (p.dbl, q.dbl); })
+        && std::equal (a.leftAlone.begin(), a.leftAlone.end(), b.leftAlone.begin(), b.leftAlone.end(), [&] (const auto& p, const auto& q) { return close (p.from, q.from) && close (p.to, q.to); });
 }
 
 bool Edits::leavesAlone (double dbl) const noexcept

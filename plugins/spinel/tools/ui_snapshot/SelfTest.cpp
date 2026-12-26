@@ -543,6 +543,111 @@ void checkAdding (Bench& bench)
     check (held && ! c.hasEdits(), "Escape during a drag puts the point back");
 }
 
+void checkHolding (Bench& bench)
+{
+    std::printf ("Holding on to a match\n");
+    auto& engine = bench.dbl().getEngine();
+    auto& undo = bench.dbl().getUndoManager();
+    {
+        Window w (bench.dbl());
+        auto& timing = w->getTiming();
+        auto& c = w->getController();
+        const auto points = c.points();
+        std::size_t gap = 1;
+        for (std::size_t i = 1; i < points.size(); ++i)
+            gap = points[i].at.lead - points[i - 1].at.lead > points[gap].at.lead - points[gap - 1].at.lead ? i : gap;
+        const auto &before = points[gap - 1].at, &after = points[gap].at;
+        timing.mouseDoubleClick (makeEvent (timing, { timing.xOf (0.5 * (before.lead + after.lead)), timing.leadLane().getBottom() - 12.0f }, {}));
+        check (timing.selectedPoint() == static_cast<int> (gap), "a match is added and chosen");
+        c.undo();
+        w.frames (1);
+        check (timing.selectedPoint() < 0, "undone, nothing else is chosen in its place");
+        timing.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
+        check (! c.hasEdits(), "and a key moves nothing");
+
+        timing.mouseDown (makeEvent (timing, timing.handle (8, false), {}));
+        timing.mouseUp (makeEvent (timing, timing.handle (8, false), {}));
+        const auto eighth = c.points()[8].at;
+        timing.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
+        c.undo();
+        w.frames (1);
+        check (timing.selectedPoint() == 8 && std::abs (c.points()[8].at.dbl - eighth.dbl) < 1.0e-9, "a nudge undone keeps its match chosen");
+
+        // Slowly past the next match: it stops before it, however many steps the pointer takes.
+        const auto free = [&] (std::size_t i)
+        {
+            const auto apart = [&] (std::size_t k) { return std::min (points[k + 1].at.lead - points[k].at.lead, points[k + 1].at.dbl - points[k].at.dbl); };
+            return apart (i - 1) > 0.09 && apart (i) > 0.09 && points[i + 1].at.dbl - 0.03 - points[i].at.lead < 0.25;
+        };
+        std::size_t held = 1;
+        while (held + 2 < points.size() && ! free (held))
+            ++held;
+        const auto index = static_cast<int> (held);
+        const auto next = points[held + 1].at;
+        const auto from = timing.handle (index, false);
+        const juce::KeyPress undoKey ('z', juce::ModifierKeys::commandModifier, 0), add ('a', {}, 'a');
+        auto deaf = true, back = true;
+        timing.mouseDown (makeEvent (timing, from, {}));
+        const auto dragTo = [&] (float x)
+        {
+            const auto now = juce::Time::getCurrentTime();
+            timing.mouseDrag (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { x, from.y }, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &timing, &timing, now, from, now, 1, true));
+        };
+        const auto far = timing.xOf (next.dbl) + 30.0f;
+        for (auto x = from.x + 3.0f; x < far; x += 1.0f)
+            dragTo (x);
+        check (free (held), "a match has room on both sides");
+        const auto stopped = c.learned().edits.points.back().dbl;
+        const auto one = c.learned().edits.points.size() == 1;
+        for (const auto& key : { undoKey, add, juce::KeyPress (juce::KeyPress::rightKey), juce::KeyPress (juce::KeyPress::upKey) })
+            deaf = deaf && w->keyPressed (key) | timing.keyPressed (key) && c.learned().edits.points.size() == 1 && juce::exactlyEqual (c.learned().edits.points.back().dbl, stopped);
+        dragTo (from.x + 0.01f);
+        back = c.points().size() == points.size();
+        timing.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+        check (one && std::abs (stopped - (next.dbl - 0.030)) < 1.0e-6, "a slow drag stops before the next match");
+        check (deaf, "keys leave a drag alone");
+        check (back && ! c.hasEdits(), "dragged back, everything is as it was");
+
+        // A session loaded under a drag is not touched by its end.
+        for (const auto escape : { true, false })
+        {
+            timing.mouseDown (makeEvent (timing, timing.handle (index, false), {}));
+            dragTo (from.x + 6.0f);
+            engine.setEdits ({ {}, { { 1.0, 1.5 } } });
+            if (escape)
+                timing.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+            timing.mouseUp (makeEvent (timing, from, {}));
+            check (engine.learned()->edits.points.empty() && engine.learned()->edits.leftAlone.size() == 1, escape ? "Escape leaves a loaded session's edits" : "so does letting go");
+            engine.setEdits ({});
+            c.refresh();
+        }
+
+        // Narrower than some match is late: it can come nearer, and never jumps.
+        std::size_t latest = 0;
+        for (std::size_t i = 0; i < c.points().size(); ++i)
+            latest = std::abs (c.points()[i].at.late()) > std::abs (c.points()[latest].at.late()) ? i : latest;
+        const auto late = c.points()[latest];
+        const auto far200 = c.withMoved (late, { late.at.lead, late.at.lead + (late.at.late() > 0.0 ? 0.24 : -0.24) });
+        c.setPlain (params::range, 0.0f);
+        const ui::ShownPoint stands { far200.at, true };
+        engine.setEdits (far200.edits);
+        c.refresh();
+        const auto nearer = c.withMoved (stands, { stands.at.lead, stands.at.dbl - (stands.at.late() > 0.0 ? 0.005 : -0.005) });
+        check (std::abs (std::abs (nearer.at.dbl - stands.at.dbl) - 0.005) < 1.0e-9, "a narrower Range never throws a match about");
+        c.setPlain (params::range, static_cast<float> (params::defaultRange));
+        engine.setEdits ({});
+        engine.waitForPlan (20000);
+        c.refresh();
+
+        undo.clearUndoHistory();
+        timing.mouseDown (makeEvent (timing, timing.handle (index, false), {}));
+        dragTo (from.x + 6.0f);
+    }
+    check (! engine.learned()->edits.empty() && undo.canUndo(), "a window closed during a drag leaves one undo step");
+    undo.undo();
+    check (engine.learned()->edits.empty(), "that takes it back");
+}
+
 void checkAligned (Bench& bench)
 {
     std::printf ("Aligned\n");
@@ -574,6 +679,10 @@ void checkAligned (Bench& bench)
     timing.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
     check (c.hasEdits(), "but nudged by key");
     c.clearEdits();
+    c.setPlain (params::bypass, 1.0f);
+    w.frames (1);
+    check (std::all_of (c.points().begin(), c.points().end(), [] (const auto& p) { return std::abs (p.heard - p.at.dbl) < 1.0e-9; }), "bypassed it is drawn as sung, as it then plays");
+    c.setPlain (params::bypass, 0.0f);
     c.setPlain (params::tightness, 0.0f);
     engine.waitForPlan (20000);
     w.frames (2);
@@ -594,7 +703,9 @@ void checkFollowing (Bench& bench)
     const auto shows = [&] (double s) { return s >= timing.viewStart() && s < timing.viewStart() + timing.viewLength(); };
     const auto playTo = [&] (double s)
     {
-        bench.play (s, s + 0.05);
+        // The host is the latency ahead of what is heard.
+        const auto ahead = bench.dbl().getLatencySamples() / bench.dbl().getSampleRate();
+        bench.play (s + ahead, s + ahead + 0.05);
         w.frames (1);
     };
     const auto from = timing.viewStart() + 0.5 * timing.viewLength();
@@ -604,6 +715,11 @@ void checkFollowing (Bench& bench)
     check (juce::exactlyEqual (stood, timing.viewStart()), "the view stands while the playhead is in it");
     playTo (from + 2.0);
     check (shows (from + 2.05) && timing.viewStart() > stood, "and turns the page when it leaves");
+    check (std::abs (bench.dbl().getSongSeconds() - from - 2.05) < 0.02, "the playhead stands at what is heard");
+    bench.stop();
+    w.frames (1);
+    playTo (1.0);
+    check (shows (1.0), "played again from elsewhere, the view goes along");
     timing.keyPressed (juce::KeyPress (juce::KeyPress::homeKey));
     while (timing.viewLength() > 2.0)
         timing.keyPressed (juce::KeyPress ('+', {}, '+'));
@@ -635,6 +751,7 @@ int runUiSelfTest (const myzel::testing::ScratchSession&)
     checkLearn (bench);
     checkTiming (bench);
     checkAdding (bench);
+    checkHolding (bench);
     checkAligned (bench);
     checkFollowing (bench);
     checkPlaying (bench);

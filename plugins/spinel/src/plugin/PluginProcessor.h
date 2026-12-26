@@ -83,7 +83,7 @@ public:
     const Engine& getEngine() const noexcept { return engine; }
 
     /** The song position of the last block, in seconds; negative while stopped. Any thread. */
-    double getSongSeconds() const noexcept { return songSeconds.load (std::memory_order_relaxed); }
+    double getSongSeconds() const noexcept;
     /** The last block's peak. Any thread. */
     float getPeak() const noexcept { return peak.load (std::memory_order_relaxed); }
 

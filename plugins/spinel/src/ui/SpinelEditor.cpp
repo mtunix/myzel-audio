@@ -211,6 +211,8 @@ void SpinelEditor::enableLearn (bool enabled)
 
 bool SpinelEditor::keyPressed (const juce::KeyPress& key)
 {
+    if (timing.isDragging())
+        return timing.keyPressed (key);
     // The display's letters work wherever the focus is; its arrows need it.
     if (! isLead() && ! dialog.isOpen() && juce::CharacterFunctions::isLetter (key.getTextCharacter()) && timing.keyPressed (key))
         return true;

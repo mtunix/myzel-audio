@@ -103,7 +103,7 @@ juce::String TightnessBinding::text() const
     if (std::any_of (all.begin(), all.end(), [&] (const auto& v) { return ! same (v->percent, all.front()->percent); }))
         return "mixed";
     const auto& p = controller.parameter (params::tightness);
-    return p.getText (p.convertTo0to1 (all.front()->percent), 16) + " %";
+    return p.getText (p.convertTo0to1 (all.front()->percent), 16);
 }
 
 void TightnessBinding::begin()

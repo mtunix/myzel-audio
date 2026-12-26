@@ -87,6 +87,28 @@ juce::Point<float> TimingView::handle (int point, bool ofLead) const noexcept
     return ofLead ? juce::Point<float> (xOf (p.at.lead), leadLane().getBottom()) : juce::Point<float> (xOf (aligned ? p.heard : p.at.dbl), doubleLane().getY());
 }
 
+int TimingView::selectedPoint() const noexcept
+{
+    if (! chosen)
+        return -1;
+    const auto& points = controller.points();
+    const auto near = [] (double a, double b) { return std::abs (a - b) < 1.0e-6; };
+    // Moved or put back by an undo, a match keeps one of its sides.
+    const auto find = [&] (auto&& fits) { const auto it = std::find_if (points.begin(), points.end(), fits); return it == points.end() ? -1 : static_cast<int> (it - points.begin()); };
+    if (const auto exact = find ([&] (const ShownPoint& p) { return near (p.at.lead, chosen->lead) && near (p.at.dbl, chosen->dbl); }); exact >= 0)
+        return exact;
+    return find ([&] (const ShownPoint& p) { return near (p.at.lead, chosen->lead) || near (p.at.dbl, chosen->dbl); });
+}
+
+int TimingView::selectedSection() const noexcept
+{
+    if (! chosenSection)
+        return -1;
+    const auto& alone = controller.learned().edits.leftAlone;
+    const auto it = std::find_if (alone.begin(), alone.end(), [this] (const auto& s) { return std::abs (s.from - chosenSection->from) < 1.0e-6 && std::abs (s.to - chosenSection->to) < 1.0e-6; });
+    return it == alone.end() ? -1 : static_cast<int> (it - alone.begin());
+}
+
 void TimingView::fit()
 {
     const auto& regions = controller.learned().regions;
@@ -115,6 +137,7 @@ void TimingView::setView (double newStart, double newLength)
         return;
     start = newStart;
     length = newLength;
+    following = lastSeconds >= start && lastSeconds < start + length;
     repaint();
 }
 
@@ -127,10 +150,6 @@ void TimingView::update()
         if (any && hadNothing)
             fit();
         fitted = any;
-        if (selected >= static_cast<int> (controller.points().size()))
-            selected = -1;
-        if (section >= static_cast<int> (controller.learned().edits.leftAlone.size()))
-            section = -1;
         repaint();
     }
 
@@ -159,11 +178,14 @@ void TimingView::update()
 
 void TimingView::followPlayhead (double seconds)
 {
-    // Only from a view it was in: whoever looks elsewhere is left there.
-    const auto shows = [this] (double s) { return s >= start && s < start + length; };
-    if (drag == Drag::none && seconds >= 0.0 && lastSeconds >= 0.0 && shows (lastSeconds) && ! shows (seconds))
-        setView (seconds - 0.05 * length, length);
     lastSeconds = seconds;
+    if (seconds < 0.0 || drag != Drag::none)
+        return;
+    // Whoever has moved the view elsewhere is left there until the playhead comes by.
+    if (seconds >= start && seconds < start + length)
+        following = true;
+    else if (following)
+        setView (seconds - 0.05 * length, length);
 }
 
 void TimingView::drawLane (juce::Graphics& g, juce::Rectangle<float> lane, Take take) const
@@ -260,6 +282,7 @@ void TimingView::paint (juce::Graphics& g)
         g.drawRect (area, isSelected ? 1.5f : 1.0f);
     };
     const auto& alone = controller.learned().edits.leftAlone;
+    const auto selected = selectedPoint(), section = selectedSection();
     for (int i = 0; i < static_cast<int> (alone.size()); ++i)
         drawSection (alone[static_cast<std::size_t> (i)].from, alone[static_cast<std::size_t> (i)].to, i == section);
     if (drag == Drag::section && moved)
@@ -302,18 +325,18 @@ void TimingView::paint (juce::Graphics& g)
             continue;
         const auto& p = points[static_cast<std::size_t> (i)];
         const auto acts = ! p.alone && std::abs (p.at.late()) > looseness;
-        const auto chosen = i == selected || i == hover.point;
-        const auto ink = acts || p.edited || chosen ? t.accentText : t.secondary;
+        const auto lit = i == selected || i == hover.point;
+        const auto ink = acts || p.edited || lit ? t.accentText : t.secondary;
         g.setColour (ink.withMultipliedAlpha (p.alone ? 0.4f : 1.0f));
         const juce::Line<float> line (a.translated (0.0f, 3.0f), b.translated (0.0f, -3.0f));
         constexpr float dashes[] { 4.0f, 4.0f };
         if (p.toCheck())
-            g.drawDashedLine (line, dashes, 2, chosen ? 2.0f : 1.0f);
+            g.drawDashedLine (line, dashes, 2, lit ? 2.0f : 1.0f);
         else
-            g.drawLine (line, chosen ? 2.0f : 1.0f);
+            g.drawLine (line, lit ? 2.0f : 1.0f);
         for (const auto& c : { a, b })
         {
-            const auto size = chosen ? 9.0f : 6.0f;
+            const auto size = lit ? 9.0f : 6.0f;
             const auto dot = juce::Rectangle<float> (size, size).withCentre (c);
             if (p.edited)
             {
@@ -363,10 +386,17 @@ int TimingView::sectionAt (double seconds) const
 
 void TimingView::select (int point, int newSection)
 {
-    if (selected == point && section == newSection)
-        return;
-    selected = point;
-    section = newSection;
+    chosen.reset();
+    chosenSection.reset();
+    if (point >= 0)
+        chosen = controller.points()[static_cast<std::size_t> (point)].at;
+    if (newSection >= 0)
+        chosenSection = controller.learned().edits.leftAlone[static_cast<std::size_t> (newSection)];
+    changed();
+}
+
+void TimingView::changed()
+{
     if (auto* handler = getAccessibilityHandler())
         handler->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
     repaint();
@@ -384,11 +414,10 @@ juce::String TimingView::textOf (int point) const
 
 juce::String TimingView::selectionText() const
 {
-    if (selected >= 0)
-        return textOf (selected);
-    const auto& alone = controller.learned().edits.leftAlone;
-    if (section >= 0 && section < static_cast<int> (alone.size()))
-        return "Left alone, " + SpinelController::timeText (alone[static_cast<std::size_t> (section)].from) + " to " + SpinelController::timeText (alone[static_cast<std::size_t> (section)].to);
+    if (const auto point = selectedPoint(); point >= 0)
+        return textOf (point);
+    if (selectedSection() >= 0)
+        return "Left alone, " + SpinelController::timeText (chosenSection->from) + " to " + SpinelController::timeText (chosenSection->to);
     return juce::String (controller.points().size()) + " matches";
 }
 
@@ -416,6 +445,7 @@ void TimingView::mouseExit (const juce::MouseEvent& e)
 void TimingView::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
+    controller.refresh();
     moved = false;
     drag = Drag::none;
     if (e.mods.isPopupMenu())
@@ -453,14 +483,10 @@ void TimingView::mouseDrag (const juce::MouseEvent& e)
 
     auto to = dragged.at;
     (drag == Drag::leadEnd ? to.lead : to.dbl) += (dragNow - dragTime) * (e.mods.isShiftDown() ? 0.2 : 1.0);
-    // From where it stood when the drag began, whatever the preview has made of it since.
-    const auto current = selected >= 0 && selected < static_cast<int> (controller.points().size()) ? controller.points()[static_cast<std::size_t> (selected)] : dragged;
-    auto edits = controller.withMoved (current, to);
-    const auto target = edits.points.back();
-    controller.preview (std::move (edits));
-    for (int i = 0; i < static_cast<int> (controller.points().size()); ++i)
-        if (std::abs (controller.points()[static_cast<std::size_t> (i)].at.dbl - target.dbl) < 1.0e-6)
-            selected = i;
+    controller.refresh();
+    auto move = controller.withMoved (dragged, to);
+    controller.preview (std::move (move.edits));
+    chosen = move.at;
     repaint();
 }
 
@@ -546,12 +572,13 @@ void TimingView::openMenu (juce::Point<float> at)
 
 void TimingView::deleteSelected()
 {
-    if (selected >= 0 && selected < static_cast<int> (controller.points().size()))
+    controller.refresh();
+    if (const auto selected = selectedPoint(); selected >= 0)
     {
         if (const auto point = controller.points()[static_cast<std::size_t> (selected)]; point.edited)
             controller.apply (controller.withoutPoint (point), "Reset point");
     }
-    else if (section >= 0)
+    else if (const auto section = selectedSection(); section >= 0)
     {
         controller.apply (controller.withoutLeftAlone (section), "Follow again");
         select (-1);
@@ -561,7 +588,9 @@ void TimingView::deleteSelected()
 
 void TimingView::bringIntoView()
 {
-    const auto at = controller.points()[static_cast<std::size_t> (selected)].at.dbl;
+    if (! chosen)
+        return;
+    const auto at = chosen->dbl;
     if (at < start || at > start + length)
         setView (at - 0.5 * length, length);
 }
@@ -569,9 +598,9 @@ void TimingView::bringIntoView()
 void TimingView::selectNextToCheck()
 {
     const auto& points = controller.points();
-    const auto count = static_cast<int> (points.size());
+    const auto count = static_cast<int> (points.size()), selected = selectedPoint();
     for (int k = 1; k <= count; ++k)
-        if (const auto i = (std::max (-1, selected) + k) % count; points[static_cast<std::size_t> (i)].toCheck())
+        if (const auto i = (selected + k) % count; points[static_cast<std::size_t> (i)].toCheck())
         {
             select (i);
             return bringIntoView();
@@ -614,19 +643,28 @@ void TimingView::addMatch (double seconds, double down)
 
 void TimingView::nudge (double seconds)
 {
-    if (selected < 0 || selected >= static_cast<int> (controller.points().size()))
+    controller.refresh();
+    const auto selected = selectedPoint();
+    if (selected < 0)
         return;
     const auto point = controller.points()[static_cast<std::size_t> (selected)];
-    controller.apply (controller.withMoved (point, { point.at.lead, point.at.dbl + seconds }), "Move point");
-    if (auto* handler = getAccessibilityHandler())
-        handler->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
-    repaint();
+    auto move = controller.withMoved (point, { point.at.lead, point.at.dbl + seconds });
+    controller.apply (std::move (move.edits), "Move point");
+    chosen = move.at;
+    changed();
 }
 
 bool TimingView::keyPressed (const juce::KeyPress& key)
 {
     const auto code = key.getKeyCode();
-    const auto count = static_cast<int> (controller.points().size());
+    if (drag != Drag::none)
+    {
+        // The drag has the matches until it ends; an undo under it would take away what it holds.
+        if (code == juce::KeyPress::escapeKey)
+            endDrag();
+        return true;
+    }
+    const auto count = static_cast<int> (controller.points().size()), selected = selectedPoint();
     if (key.getModifiers().isCommandDown() || key.getModifiers().isAltDown())
         return false;
     if (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey)
@@ -676,15 +714,18 @@ bool TimingView::keyPressed (const juce::KeyPress& key)
         fit();
         return true;
     }
-    if (code == juce::KeyPress::escapeKey && moved && drag != Drag::none)
-    {
-        if (drag == Drag::leadEnd || drag == Drag::doubleEnd)
-            controller.cancel();
-        drag = Drag::none;
-        repaint();
-        return true;
-    }
     return false;
+}
+
+void TimingView::endDrag()
+{
+    if (moved && (drag == Drag::leadEnd || drag == Drag::doubleEnd))
+    {
+        controller.cancel();
+        chosen = dragged.at;
+    }
+    drag = Drag::none;
+    repaint();
 }
 
 } // namespace spinel::ui

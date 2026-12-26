@@ -168,6 +168,17 @@ TEST_CASE ("Room: none around a point the user moved, and it survives the sessio
     CHECK (back->points[2].unsure());
     CHECK_FALSE (back->points[1].unsure());
 
+    // Two points put as near as a drag allows both stay, wherever the region starts.
+    for (int i = 0; i < 2000; ++i)
+    {
+        learn::Region far;
+        far.sampleRate = 48000.0;
+        far.start = 4801 * i;
+        far.frames.resize (600);
+        const auto lead = far.startSeconds() + 1.0 + 0.0013 * i / 3.0;
+        CHECK (learn::pointsWithEdits (far, { { { lead, lead }, { lead + 0.030, lead + 0.030 } }, {} }).size() == 2);
+    }
+
     learn::Learned known;
     known.regions.push_back (*back);
     CHECK (learn::numToCheck (known) == 1);

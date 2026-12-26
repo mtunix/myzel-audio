@@ -262,6 +262,13 @@ void SpinelProcessor::prepareToPlay (double sampleRate, int)
     updateLatency();
 }
 
+double SpinelProcessor::getSongSeconds() const noexcept
+{
+    const auto at = songSeconds.load (std::memory_order_relaxed);
+    // The host holds the other tracks back by the latency: that much earlier is what is heard.
+    return at < 0.0 || getSampleRate() <= 0.0 ? -1.0 : std::max (0.0, at - getLatencySamples() / getSampleRate());
+}
+
 void SpinelProcessor::updateLatency()
 {
     const auto rate = getSampleRate();
@@ -362,6 +369,7 @@ void SpinelProcessor::setStateInformation (const void* data, int size)
     myzel::plugin::sessionState::restore (apvts, state);
 
     // The session's Tightness stands, whatever the lead asked for just before.
+    engine.dropRequest();
     if (const auto dropped = tightnessAsked.exchange (0); dropped != 0)
         engine.answerTightness (dropped);
 

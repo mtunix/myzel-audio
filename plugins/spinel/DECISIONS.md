@@ -45,8 +45,8 @@ Agreed with the user on 2026-12-25 (three rounds of questions).
 26. **Uncertainty decides where joins go** (2026-12-26): where the network cannot tell two moments apart, a listener cannot either.
     `src/dsp/match/NOTES.md`, *Room*. Session format 3.
 27. **Matches to check are marked, not changed** (2026-12-26): dashed in the display where the network is unsure. 8 stands.
-28. **Matches can be added, not only moved** (2026-12-26). A new one starts on the line it is put on: no sound changes before it is
-    moved. The session keeps it as any point set by hand; there is no second kind.
+28. **Matches can be added, not only moved** (2026-12-26). A new one starts on the line it is put on, so the timing stays until
+    it is moved; at most a join nearby shifts a little. The session keeps it as any point set by hand; there is no second kind.
 29. **The result can be shown** (2026-12-26; the display's first rule was to draw the double as recorded only). A switch, opening on
     *Sung*: that is where matches are judged and dragged. *Aligned* is for looking; there a drag on a point would have to move the opposite
     way, so points are only chosen and nudged by key.

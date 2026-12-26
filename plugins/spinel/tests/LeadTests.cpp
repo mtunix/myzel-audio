@@ -202,6 +202,14 @@ TEST_CASE ("Lead: opening a session sends nothing and takes nothing", "[link][st
     restore (s.dbl, dblState);
     CHECK (close (s.tightness(), 33.0f));
     REQUIRE (s.answered());
+    // Nor one the double's worker has not even seen.
+    for (int i = 0; i < 10; ++i)
+    {
+        s.lead.askTightness (s.id, 90.0f, false);
+        restore (s.dbl, dblState);
+        s.play ({ { "answered", [&] { return s.answered(); } } });
+        CHECK (close (s.tightness(), 33.0f));
+    }
     const auto word = slotOf (s.id)->asked.load();
 
     restore (s.lead, leadState);

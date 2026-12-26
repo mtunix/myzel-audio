@@ -102,6 +102,12 @@ SpinelController::SpinelController (SpinelProcessor& p, KitHost& kit)
     rebuild();
 }
 
+SpinelController::~SpinelController()
+{
+    // The window closed during a drag: what is heard now can still be undone.
+    commit ("Move point");
+}
+
 HelpText SpinelController::help (const juce::String& id) const
 {
     if (const auto it = texts().find (id); it != texts().end())
@@ -127,12 +133,18 @@ juce::String SpinelController::timeText (double seconds)
     return juce::String (tenths / 600) + ":" + juce::String (tenths / 10 % 60).paddedLeft ('0', 2) + "." + juce::String (tenths % 10);
 }
 
-bool SpinelController::refresh()
+bool SpinelController::refresh() { return reread (false); }
+
+bool SpinelController::reread (bool ownEdit)
 {
-    auto now = processor.getEngine().learned();
-    auto plays = processor.getEngine().playing();
+    const auto& engine = processor.getEngine();
+    auto now = engine.learned();
+    // Bypassed, or where the take has changed, the double plays as sung.
+    auto plays = plain (params::bypass) > 0.5f || engine.status() == learn::Status::changed ? nullptr : engine.playing();
     if (now == known && plays == plan)
         return false;
+    if (! ownEdit && ! learn::sameEdits (now->edits, known->edits))
+        beforePreview.reset();
     known = std::move (now);
     plan = std::move (plays);
     rebuild();
@@ -184,25 +196,25 @@ void SpinelController::preview (learn::Edits edits)
     if (! beforePreview)
         beforePreview = known->edits;
     processor.getEngine().setEdits (std::move (edits));
-    refresh();
+    reread (true);
 }
 
 void SpinelController::commit (const juce::String& name)
 {
-    if (! beforePreview)
+    refresh();
+    const auto before = std::exchange (beforePreview, std::nullopt);
+    if (! before || learn::sameEdits (*before, known->edits))
         return;
-    const auto after = known->edits;
     getUndoManager().beginNewTransaction (name);
-    getUndoManager().perform (new EditAction (processor.getEngine(), *beforePreview, after));
-    beforePreview.reset();
+    getUndoManager().perform (new EditAction (processor.getEngine(), *before, known->edits));
     refresh();
 }
 
 void SpinelController::cancel()
 {
-    if (beforePreview)
-        processor.getEngine().setEdits (*beforePreview);
-    beforePreview.reset();
+    refresh();
+    if (const auto before = std::exchange (beforePreview, std::nullopt))
+        processor.getEngine().setEdits (*before);
     refresh();
 }
 
@@ -269,38 +281,34 @@ learn::Edits SpinelController::withAdded (match::Point at) const
     return edits;
 }
 
-learn::Edits SpinelController::withMoved (const ShownPoint& from, match::Point to) const
+SpinelController::Move SpinelController::withMoved (const ShownPoint& from, match::Point to) const
 {
-    // Between its neighbours, inside its region, no further apart than the range.
-    auto low = match::Point { 0.0, 0.0 }, high = match::Point { 1.0e9, 1.0e9 };
+    auto edits = beforePreview ? *beforePreview : known->edits;
+    const auto side = std::abs (to.dbl - from.at.dbl) >= std::abs (to.lead - from.at.lead) ? &match::Point::dbl : &match::Point::lead;
+    const auto other = side == &match::Point::dbl ? &match::Point::lead : &match::Point::dbl;
     for (const auto& r : known->regions)
-        if (from.at.dbl >= r.startSeconds() && from.at.dbl <= r.endSeconds())
-        {
-            low = { r.startSeconds(), r.startSeconds() };
-            high = { r.endSeconds(), r.endSeconds() };
-        }
-    for (const auto& p : shown)
     {
-        if (same (p.at, from.at))
+        auto points = learn::pointsWithEdits (r, edits);
+        for (auto& p : points)
+            p = { p.lead + r.startSeconds(), p.dbl + r.startSeconds(), p.doubt };
+        const auto it = std::find_if (points.begin(), points.end(), [&from] (const auto& p) { return same (p, from.at); });
+        if (it == points.end())
             continue;
-        if (p.at.lead < from.at.lead)
-            low = { std::max (low.lead, p.at.lead), std::max (low.dbl, p.at.dbl) };
-        else if (p.at.lead > from.at.lead)
-            high = { std::min (high.lead, p.at.lead), std::min (high.dbl, p.at.dbl) };
-    }
-    const auto within = [] (double v, double a, double b) { return b - a < 2.0 * leastApart ? 0.5 * (a + b) : std::clamp (v, a + leastApart, b - leastApart); };
-    const auto range = params::rangeSeconds[static_cast<std::size_t> (juce::roundToInt (processor.getState().getRawParameterValue (params::range)->load()))];
-    const auto movedDouble = std::abs (to.dbl - from.at.dbl) > std::abs (to.lead - from.at.lead);
-    to.lead = within (to.lead, low.lead, high.lead);
-    to.dbl = within (to.dbl, low.dbl, high.dbl);
-    if (movedDouble)
-        to.dbl = std::clamp (to.dbl, to.lead - range, to.lead + range);
-    else
-        to.lead = std::clamp (to.lead, to.dbl - range, to.dbl + range);
 
-    auto edits = withoutPoint (from);
-    edits.points.push_back (to);
-    return edits;
+        // Only this side moves. Where it stands now is always allowed, also beyond a Range made narrower since.
+        const auto stands = from.at.*side;
+        const auto range = std::max (std::abs (from.at.late()), params::rangeSeconds[static_cast<std::size_t> (juce::roundToInt (processor.getState().getRawParameterValue (params::range)->load()))]);
+        const auto before = it == points.begin() ? r.startSeconds() : (*std::prev (it)).*side, after = std::next (it) == points.end() ? r.endSeconds() : (*std::next (it)).*side;
+        const auto low = std::min (stands, std::max (before + leastApart, from.at.*other - range));
+        const auto high = std::max (stands, std::min (after - leastApart, from.at.*other + range));
+        auto at = from.at;
+        at.*side = std::clamp (to.*side, low, high);
+        std::erase_if (edits.points, [&from] (const auto& p) { return same (p, from.at); });
+        edits.points.push_back ({ at.lead, at.dbl });
+        return { std::move (edits), at };
+    }
+    // Learned again or replaced since: there is nothing left to move.
+    return { std::move (edits), from.at };
 }
 
 learn::Edits SpinelController::withLeftAlone (double from, double to) const

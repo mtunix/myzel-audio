@@ -121,7 +121,7 @@ void renderScenes (const juce::File& dir)
     {
         auto& c = e.getController();
         const auto point = c.points()[c.points().size() / 3];
-        c.apply (c.withMoved (point, { point.at.lead, point.at.dbl + 0.03 }), "Move point");
+        c.apply (c.withMoved (point, { point.at.lead, point.at.dbl + 0.03 }).edits, "Move point");
         c.apply (c.withLeftAlone (6.4, 8.1), "Leave alone");
         e.getTiming().keyPressed (juce::KeyPress (juce::KeyPress::rightKey));
     };

@@ -113,7 +113,7 @@ From a comparison with the market's usual aligner. Two halves, built side by sid
 
 | | What | Done when |
 |---|---|---|
-| A1 | **Add a match by hand** (Settled 28): double-click beside the points, *Add a match here*, or A at the playhead. It lands on the line through that spot, so it changes nothing until moved; reset takes it out again | added, dragged, undone, saved and reset, by mouse and keyboard |
+| A1 | **Add a match by hand** (Settled 28): double-click beside the points, *Add a match here*, or A at the playhead. It lands on the line through that spot, so the timing stays until it is moved; reset takes it out again | added, dragged, undone, saved and reset, by mouse and keyboard |
 | A2 | **Sung / Aligned** (Settled 29): a switch in the track row, or V. Aligned draws the double where it will be heard, from the plan that plays, with the lead's outline over it | the drawn shift equals the played one; Tightness and edits redraw it |
 | A3 | **Matches to check** in the status, with their number and key; until now only the menu showed the way | the number falls as they are settled |
 | A4 | **The view turns the page** when the playhead leaves it while playing, never while a drag lasts or when the user looks elsewhere | self-test |
@@ -123,7 +123,7 @@ From a comparison with the market's usual aligner. Two halves, built side by sid
 
 | | What | Done when |
 |---|---|---|
-| B1 | **Each double's Tightness in its row**, to be changed there (Settled 30) | the double's parameter follows, its window closed or in another process |
+| B1 | **Each double's Tightness in its row**, to be changed there (Settled 30) | the double's parameter follows, its window closed or in another process (tested with two processes) |
 | B2 | **Tightness for all**, a knob beside Learn all: one value for every double; differing ones show as *mixed* until it is moved | one undo step in the lead brings every old value back |
 | B3 | **Matches to check** per row, so the lead says which double to open | |
 

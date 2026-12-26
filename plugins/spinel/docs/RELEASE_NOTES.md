@@ -11,8 +11,9 @@ timing. How to use it: the [manual](MANUAL.md).
 - **Learn** in a double, or **Learn all** in the lead. One phrase can be learned again on its own.
 - **Live:** the double is aligned while the song plays and in every render. No files are written, no audio is stored.
 - **Tightness** as a limit on how loose the double may stay; words inside it are untouched.
-- **The timing display:** drag a match, add one, leave a part alone, and switch between the double as sung and as you hear it. Both survive learning again, with undo. Matches
-  Spinel is not sure of are dashed.
+- **The timing display:** drag a match, add one, or leave a part alone; what you set survives learning again, with undo. Matches
+  Spinel is not sure of are dashed. A switch shows the double as sung or as you hear it.
+- **The lead's window** lists the doubles, how many matches to check each has, and sets Tightness for one or all of them.
 - **Harmonies and other singers:** a small neural network, trained for this alone, hears the same word in different voices. It is
   part of the plugin and runs on your machine; nothing is sent anywhere.
 - **A new take is noticed** and played as recorded until it is learned.
@@ -41,4 +42,4 @@ widely, the marks were wrong more often than not, so those two rows say little. 
 
 - Listened to on test recordings only, not yet on doubles from a real song.
 - Tried in REAPER 7 on Linux only (VST3, CLAP and LV2). Not in other hosts, not on Windows or macOS.
-- Two plugins in separate processes at once, a sandboxed host, a screen reader.
+- Learning across two processes, a host that sandboxes its plugins, a screen reader.

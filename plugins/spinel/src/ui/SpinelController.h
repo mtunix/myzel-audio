@@ -56,6 +56,7 @@ class SpinelController final : public wb::Controller
 {
 public:
     SpinelController (SpinelProcessor&, KitHost&);
+    ~SpinelController() override;
 
     SpinelProcessor& getProcessor() noexcept { return processor; }
 
@@ -72,13 +73,19 @@ public:
     /** The moment of the recorded double that sounds at a time of the song. */
     double sourceAt (double seconds) const noexcept;
 
-    /** A drag previews its edit and ends in one undo step (commit) or none (cancel). */
+    /** A drag previews its edit and ends in one undo step (commit) or none (cancel). A session loaded meanwhile ends it: its edits stand. */
     void preview (learn::Edits);
     void commit (const juce::String& name);
     void cancel();
 
-    /** The edits with the point moved: from where it stands to where it should, kept in order and in range. */
-    learn::Edits withMoved (const ShownPoint& from, match::Point to) const;
+    struct Move
+    {
+        learn::Edits edits;
+        match::Point at;
+    };
+    /** The edits with one side of a point moved, kept between its neighbours and in range. While previewing, `from` and the
+        neighbours are those from before it, so a drag depends on where it is and not on how it got there. */
+    Move withMoved (const ShownPoint& from, match::Point to) const;
     learn::Edits withoutPoint (const ShownPoint&) const;
     /** The match that lies on the lines through a time, seen `down` of the way from the lead (0) to the double (1);
         none outside what was learned. */
@@ -94,6 +101,7 @@ public:
     static juce::String timeText (double seconds);
 
 private:
+    bool reread (bool ownEdit);
     void rebuild();
     double heardAt (double source) const noexcept;
 

@@ -13,8 +13,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (std::make_unique<AudioParameterFloat> (
         ParameterID { tightness, versionHint }, "Tightness", NormalisableRange<float> (0.0f, 100.0f, 0.1f), defaultTightness,
         AudioParameterFloatAttributes()
-            .withLabel ("%")
-            .withStringFromValueFunction ([] (float v, int) { return std::abs (v - std::round (v)) < 0.05f ? String (roundToInt (v)) : String (v, 1); })
+            .withStringFromValueFunction ([] (float v, int) { return (std::abs (v - std::round (v)) < 0.05f ? String (roundToInt (v)) : String (v, 1)) + " %"; })
             .withValueFromStringFunction ([] (const String& text) { return text.replaceCharacter (',', '.').retainCharacters ("0123456789.").getFloatValue(); })));
 
     layout.add (std::make_unique<AudioParameterChoice> (

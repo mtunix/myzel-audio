@@ -258,6 +258,7 @@ void Engine::followLead()
 
 void Engine::takeRequest()
 {
+    const std::scoped_lock lock (requestLock);
     const auto asked = endpoint->takeRequest();
     if (asked == 0)
         return;
@@ -265,6 +266,15 @@ void Engine::takeRequest()
         onTightnessAsked (asked);
     else
         answered.store (asked);
+}
+
+void Engine::dropRequest()
+{
+    const std::scoped_lock lock (requestLock);
+    if (endpoint == nullptr)
+        return;
+    if (const auto asked = endpoint->takeRequest(); asked != 0)
+        answerTightness (asked);
 }
 
 void Engine::answerTightness (std::uint64_t asked) noexcept

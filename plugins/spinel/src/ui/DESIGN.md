@@ -32,7 +32,7 @@ role at once).
 
 - **Time** runs along the song, both lanes on the double's *input*: the double is drawn as recorded. The lines show what is done to it.
 - **Aligned** (the switch, or V; Settled 29) draws the double where it is heard, from the joins that play (`Engine::playing`), so with
-  Tightness's looseness and all, and the lead's outline over it in `text`: what is still loose shows as a gap between the two. The window
+  Tightness's looseness and all (bypassed or changed, it is drawn as sung, as it then plays), and the lead's outline over it in `text`: what is still loose shows as a gap between the two. The window
   opens on *Sung*. Points are chosen and nudged there, not dragged: to move a word left one would drag its match right.
 - **Levels** come from what Learn kept (5 ms), 48 dB from a lane's loudest frame to its middle line, squared so speech shows its
   syllables. No waveform exists to draw: Spinel keeps no audio.
@@ -42,12 +42,15 @@ role at once).
   whichever colour it has. A hint where to listen; nothing plays differently. Moved by hand it is decided and drawn whole; left alone
   it is decided too. The status says how many there are while the double is learned, and the key.
 - **Left alone**: the accent's wash over the double's lane and the words under it; its matches at 40 %.
-- **The playhead** is a line in `text`, at the last block's song position. When it leaves the view while playing, the view turns the page.
-  Not when the user had already scrolled away from it, and not during a drag.
+- **The playhead** is a line in `text`, at the last block's song position. It stands at what is heard, the plugin's latency behind the host's position. When it leaves the
+  view while playing, the view turns the page: not during a drag, and after the user moved the view elsewhere not until it comes by.
+- **The selection and a drag** hold the match itself, never its place in the list, which changes with every edit, undo and Learn. While a
+  drag lasts, keys but Escape do nothing. A session loaded meanwhile ends it; a window closed meanwhile keeps it as one undo step.
+- **Known:** a match dragged more than 80 ms away on *both* sides counts as another one, and the learned one is shown again in its old place.
 
 | Gesture | Does |
 |---|---|
-| Drag a point | moves it on that side; Shift a fifth; stops 30 ms from its neighbours, and at Range |
+| Drag a point | moves it on that side; Shift a fifth; stops 30 ms from where its neighbours stood when the drag began, and at Range. A learned neighbour within 80 ms of where it is let go gives way |
 | Double-click a point | back to what was learned; one added by hand goes |
 | Double-click elsewhere, the menu, or A | adds a match on the line through that spot (A: at the playhead, stopped the middle of the view), so nothing moves yet. Within 80 ms of another that one is chosen instead |
 | V | Sung or Aligned |

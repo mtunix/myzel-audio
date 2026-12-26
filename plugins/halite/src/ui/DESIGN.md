@@ -604,6 +604,8 @@ the playhead moved repaints two strips 7 px wide.
 Measured at 200 % with the snapshot tool on 2026-12-26, on a busy machine (load 8 to 12), so not a reading against the budget of 5 %:
 playing 3.6 to 6.7 % of a core at 60 fps, half of what the Timeline took in the same run (7.9 to 13.5 %); while a block is dragged 16 to 17 %, for as
 long as the hand moves. Most of that is reading the columns, the overview and painting the whole view.
+Again on 2026-12-27 with one other core busy (load 4): playing 7.2 %, the Timeline 9.1 % (4.1–4.5 % when it was gated), a drag 17.8 %.
+A reading on a quiet machine is open.
 
 ## Performance
 

@@ -577,7 +577,7 @@ Halite's amber and Harsh became the tools lane's palette, defined in the kit (`c
   every control; double-click resets a knob and opens typed entry on a value; full keyboard focus
   order; every control in the accessibility tree; the status line explains whatever has focus.
 - **UI state keys** (frozen since M4): `displayView`, `selectedBand`,
-  `eventsShown`, `advancedOpen`, `timelineZoom`, `cloudZoom`.
+  `eventsShown`, `advancedOpen`, `timelineZoom`, `cloudZoom`; with Blocks `blocksZoom`, `blocksFollow`.
 - **Rendering:** the timeline scrolls by blitting a cached image and drawing only the new columns;
   the Cloud adds dots, it doesn't redraw; the spectrum is redrawn at 30 fps; nothing repaints the
   whole window per frame. A `[.perf]` UI check keeps the editor under 3 % of a core at 200 % on
@@ -676,6 +676,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **M4c, the Navy restyle (2026-11-16).**
 - **Vowel Guard 50 % (issue #35, 2026-12-07): the M3 gates re-read at the new default.**
 - **F1 grows the help into its manual section (#74), 2026-12-16: built, awaiting the maintainer's look at the cards.**
+- **Blocks (2026-12-26): one gain per ess from a scan of the song, edited by hand; built and run in REAPER, not yet heard or run in Logic.**
 
 ## Measurement and quality gates
 
@@ -805,11 +806,12 @@ Moved to `REFERENCES.md`.
 ```
 plugins/halite/
   CMakeLists.txt       project() + myzel_add_plugin(Halite …)
-  src/plugin/          Processor, parameters, buses, state (latency mode), presets (FactoryPresets), Learn on the message thread (LearnControl)
+  src/plugin/          Processor, parameters, buses, state (latency mode), presets (FactoryPresets), Learn and Blocks' scan on the message thread (LearnControl, ScanControl; SongState: the song in the session)
   src/dsp/common/      EventRing, RealFft (M1); Stft (M2)
   src/dsp/detector/    Detector, noise cues, the offline probe (NOTES.md); Learn (M3)
   src/dsp/shapes/      the time-domain shapes and the lanes the chain crossfades (NOTES.md); split/ (NOTES.md); spectral/ (NOTES.md)
   src/dsp/chain/       HaliteChain: latency, the reductions on the audio's clock, stereo, Listen, Bypass, Output
+  src/dsp/blocks/      Blocks (NOTES.md): the finder, the player in the chain, the song's edits
   src/dsp/feed/        the display feed (NOTES.md): sample streams, history, Spectral's cut; the spectrum, meters, cut curves (M4)
   src/ui/              the workbench editor, its kit and parts, themes, fonts (assets/fonts), DESIGN.md
   tests/               unit, identity, gates, golden, perf; corpus/ (committed excerpts, ATTRIBUTION.md); golden/ (the recorded renders, ATTRIBUTION.md)

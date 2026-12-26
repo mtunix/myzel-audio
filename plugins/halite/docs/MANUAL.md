@@ -445,9 +445,14 @@ fix by hand: cut the region, crossfade it, pull it down. Halite listens to the s
 Range set all of them, and you correct the few that are wrong.
 
 Both share every control except **Shape**, which Blocks keeps for itself. It starts on **Wide**,
-which turns the whole signal down, exactly as pulling down a cut region does. The Harsh band and
+which turns the whole signal down, just as pulling down a cut region does. The Harsh band and
 Listen work as in Live. Your session keeps the scan and every edit. A block belongs to a place in
-the song: if you move the recording there, scan again.
+the song: if you move the recording there, scan again. (**Live** here is the way of working; the **Live**
+under ⚙ › *Latency* is another thing, and both ways work in either latency.)
+
+**Put Halite first in the chain**, before compressors, EQs and gain rides. Blocks compares what plays with what it
+scanned. A plain change of level does not matter, but a new compressor or a steep low cut in front of it
+can make the same recording look like another one, and those places then ask for a new scan.
 
 ### Scan
 
@@ -471,6 +476,8 @@ A scan needs to know where in the song it is. If the view says that there is no 
 the host's transport; a host that never gives one can only use Live.
 
 ### The block view
+
+![Blocks: every ess with its cut, one of them trimmed](screenshots/40-blocks-dark.png)
 
 The song runs from left to right in its own time. The waveform shows what Halite leaves, with the
 part it removes in amber; each block's cut hangs from the top, as deep as it cuts. The thin line is
@@ -533,6 +540,9 @@ other settings than now: its blocks go on working, on the older reading.
 - **A reverb that hisses:** put Halite on the reverb return, Key External, and feed the dry vocal to
   the side chain.
 
+- **A lead vocal that has to be right:** Blocks. Edit the recording first, then scan it, set Threshold and Range until
+  most blocks are right, and correct the rest by hand.
+
 ## Measured, not claimed
 
 Halite was tuned on labelled public speech and singing corpora (VCTK and VocalSet, with
@@ -551,6 +561,8 @@ Unless noted, the figures below are read on the other half, speakers Halite was 
   (0.000 dB); Split stays within 0.1 dB outside it on 99 % of esses.
 - **Idle is identity:** with nothing to remove, the output is the delayed input, bit for bit, in
   every shape, stereo mode and latency.
+- **Blocks finds the esses:** 98 % of /s/ and 92 % of all six sibilants get a block. Half of the blocks start within
+  11 ms and end within 10 ms of the labelled ess.
 
 ## Limits and known issues
 
@@ -566,6 +578,14 @@ Unless noted, the figures below are read on the other half, speakers Halite was 
   −60 dBFS. A voice whose body stays 20 dB or more above it reads the same when its level changes
   (measured: 10 dB quieter changes nothing); a quieter voice reads less sibilant, and Halite catches
   less. Raise the gain before Halite.
+- **Blocks cuts a few things that are no esses:** about three a minute in the tuning recordings, mostly the release
+  of a "t", sometimes a breath. Turn those blocks off. A weak "zh" or "j" may get no block: double-click there.
+- **Blocks does not follow an edit in the host.** Move, stretch or replace the recording and the places that changed are
+  marked and left to Live until you scan again. In a word spoken twice with the same loudness it may not notice. With an external key it hears the main input only:
+  after a change of the side chain, scan again.
+- **The scan belongs to the project.** Halite's own presets and A/B leave it alone. A preset loaded in the host's own menu, or the
+  host's undo, brings back whatever state it holds, and that may be another scan or none.
+- **In Logic, save after editing blocks.** Logic is not told that blocks changed, so if nothing else in the project did, it may close without asking.
 - **Live latency** lets the first milliseconds of an ess through, and has no Spectral.
 - **Spectral** needs about 2 seconds of voice after a start or a jump (*The three shapes*).
 - **Hosts:** pluginval passes at its strictest level on the VST3 and the LV2, clap-validator on the

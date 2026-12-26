@@ -961,9 +961,12 @@ review):
      No plugin format can cut a host's regions; the same edit as a gain curve needs none. A layer over Live, not a manual mode:
      every ess starts with the cut Threshold and Range give it, and Live works wherever no valid block does. A session setting,
      not a parameter, so presets, A/B and automation never touch it. Alternatives: two outputs (esses, the rest) for the host's
-     own strip silence; blocks written as automation, which would move with regions; ARA, which Logic runs under Rosetta only.
+     own strip silence; blocks written as automation, which would move with regions; ARA, which Logic, by all we found, loads under Rosetta only (not confirmed by Apple).
 180. **A block's fade is as fine as the detector's hop** (2026-12-26, to confirm). Blocks replace the reductions per 32-sample hop,
      so every shape, stereo mode, latency and the display work on them unchanged. The price is a fade up to 9e-4 of the peak off the
      raised cosine the plan asked to meet within 1e-4. Alternative: a gain per sample beside the reductions, for Wide alone.
 181. **A block's level is what S reaches for 20 ms in total,** not its peak (2026-12-26, to confirm): short bursts (the release of a
      /t/) no longer cut as deep as an ess, and at the same Threshold a block comes closer to Live (`src/dsp/blocks/NOTES.md`, *The level*).
+182. **The host is told when blocks change** (2026-12-26): `updateHostDisplay` with the non-parameter state flag, once per step and per scan.
+     JUCE's AU wrapper drops that flag, so Logic is not told (the manual says so). Open: forward it in the JUCE patch, as
+     a change of the state property; that touches every plugin and needs a Mac to test.

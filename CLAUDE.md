@@ -9,7 +9,7 @@ for every plugin:
 | `plugins/mulberry/` | Mulberry, an echo (eight delay machines) | `PLAN.md`, `src/ui/DESIGN.md`, `docs/MANUAL.md`, `docs/RELEASE_NOTES.md` |
 | `plugins/umber/`    | Umber, an analog-modelled saturator (five models) | `PLAN.md`, `src/ui/DESIGN.md`, `docs/MANUAL.md`, `docs/RELEASE_NOTES.md` |
 | `plugins/viridian/` | Viridian, a circuit-modelled analogue EQ (five models; unreleased) | `PLAN.md`, `src/ui/DESIGN.md`, `docs/MANUAL.md`, `docs/RELEASE_NOTES.md`, `src/dsp/models/<m>/NOTES.md` |
-| `plugins/halite/`   | Halite, a de-esser with an optional Harsh band (three shapes; workbench editor) | `PLAN.md`, `src/ui/DESIGN.md`, `docs/MANUAL.md`, `docs/RELEASE_NOTES.md`, `src/dsp/detector/NOTES.md`, `src/dsp/shapes/NOTES.md` (with `split/` and `spectral/` NOTES), `src/dsp/feed/NOTES.md` |
+| `plugins/halite/`   | Halite, a de-esser with an optional Harsh band (three shapes; workbench editor) | `PLAN.md`, `src/ui/DESIGN.md`, `docs/MANUAL.md`, `docs/RELEASE_NOTES.md`, `src/dsp/detector/NOTES.md`, `src/dsp/shapes/NOTES.md` (with `split/` and `spectral/` NOTES), `src/dsp/blocks/NOTES.md`, `src/dsp/feed/NOTES.md` |
 | `plugins/basalt/`   | Basalt, a compressor (six models in v1, three more frozen in place for 1.1; Character section, Learn; workbench editor; unreleased) | `PLAN.md`, `src/ui/DESIGN.md`, `docs/MANUAL.md`, `docs/RELEASE_NOTES.md`, `src/dsp/models/<m>/NOTES.md`, `src/dsp/dynamics/NOTES.md`, `src/dsp/character/NOTES.md`, `src/dsp/learn/NOTES.md`, `src/dsp/feed/NOTES.md` (the display's feed) |
 | `plugins/agate/`    | Agate, a sampler (groups and zones, analysis on drop, Flex, multi-out; the tools lane's first instrument; workbench editor; unreleased) | `PLAN.md`, `src/ui/DESIGN.md`, `docs/MANUAL.md`, `docs/RELEASE_NOTES.md`, `src/plugin/NOTES.md` (hosting, parameters, state), `src/dsp/<area>/NOTES.md` (player, stream, engine, flex, analysis, build), `src/formats/NOTES.md`, `tools/content/README.md` (the factory library) |
 | `plugins/inkcap/`   | Inkcap, a colour-and-damage effect (six modules, seeded chaos; glass-face editor; unreleased) | `PLAN.md`, `src/ui/DESIGN.md`, `docs/MANUAL.md`, `src/dsp/common/NOTES.md` (seeds, clock), `src/dsp/chain/NOTES.md` (module interface, telemetry), `src/dsp/modules/<m>/NOTES.md` |
@@ -55,6 +55,7 @@ Protocol, at the start of any task touching code:
    | `src/dsp/chain/` (Inkcap) | `src/dsp/chain/NOTES.md` |
    | `src/dsp/detector/` (Halite) | `src/dsp/detector/NOTES.md` |
    | `src/dsp/shapes/`, `src/dsp/chain/` (Halite) | `src/dsp/shapes/NOTES.md`, and `split/NOTES.md` or `spectral/NOTES.md` for that shape |
+   | `src/dsp/blocks/`, `src/plugin/ScanControl`, `SongState` (Halite) | `src/dsp/blocks/NOTES.md` |
    | `src/dsp/models/<name>/` (Basalt) | that model's `NOTES.md` and `src/dsp/dynamics/NOTES.md` (the shared core) |
    | `src/dsp/dynamics/` (Basalt) | `src/dsp/dynamics/NOTES.md`, and every model's `NOTES.md` (each model builds on it) |
    | `src/dsp/character/` (Basalt) | `src/dsp/character/NOTES.md` |
@@ -166,6 +167,7 @@ files you touched.
 | one Viridian model (`src/dsp/models/<m>/`) | `cmake --build build-dev --target ViridianTests_<m>` + `build-dev/plugins/viridian/tests/ViridianTests_<m>` |
 | Halite detector (`src/dsp/detector/`) | `cmake --build build-dev --target HaliteTests_detector` + `build-dev/plugins/halite/tests/HaliteTests_detector "[tag]"` |
 | Halite shapes (`src/dsp/shapes/`) | `cmake --build build-dev --target HaliteTests_reduction` + `build-dev/plugins/halite/tests/HaliteTests_reduction "[tag]"` |
+| Halite blocks (`src/dsp/blocks/`) | `cmake --build build-dev --target HaliteTests_blocks` + `build-dev/plugins/halite/tests/HaliteTests_blocks "[tag]"` (`[finder]`, `[player]`, `[songedit]`); the scan and the session: `HaliteTests "[scan]"`; found esses and edges: `HaliteMeasure blocks` (full corpus) |
 | Basalt dynamics core and models (`src/dsp/dynamics/`, `src/dsp/models/`) | `cmake --build build-dev --target BasaltTests_dynamics` + `build-dev/plugins/basalt/tests/BasaltTests_dynamics "[tag]"` (`-s` prints the measured figures) |
 | one Basalt model from M2 (`src/dsp/models/<m>/`: vca, fet, opto, varimu, upward) | `cmake --build build-dev --target BasaltTests_<m>` + `build-dev/plugins/basalt/tests/BasaltTests_<m> "[tag]"` (the core and that model only; `"[.perf]"` reports its cost) |
 | Basalt Character (`src/dsp/character/`) | `cmake --build build-dev --target BasaltTests_character` + `build-dev/plugins/basalt/tests/BasaltTests_character`; through the chain `BasaltMeasure character --quick`, `aliasing --quick` |

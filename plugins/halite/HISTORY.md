@@ -657,6 +657,20 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
   moves the real pointer from Range over the padding onto the link and clicks it); the card placed from its
   control on every resize, closed when the control hides, never under its compact height; its value follows the
   control while open.
+- **Blocks (2026-12-26): one gain per ess from a scan of the song, edited by hand; built and run in REAPER, not yet heard or run in Logic.**
+  (Settled 179–182; PLAN.md, *Blocks*; `src/dsp/blocks/NOTES.md`; `src/ui/DESIGN.md`, *Blocks*.) New: `src/dsp/blocks` (finder, player, song edits),
+  `ScanControl` and `SongState` in `src/plugin`, the block view and its sidebar, `HaliteMeasure blocks`, `HaliteTests_blocks`. Live is
+  untouched: the goldens hold, and the 43 old editor scenes differ only in the toolbar strip with Live | Blocks (and the help dialog's new sentence).
+  Gates: *Blocks*, Gates in PLAN.md; missed are the ends of blocks (87.0 % within 35 ms on holdout, 90 asked) and the fades (9e-4, 1e-4 asked).
+  An independent review found seven defects, all fixed with tests (a rescan of changed audio kept its first half second; the host was not told of
+  edits; marks came back during a rescan; in Allround steady hiss held blocks back until the stop; a block drawn during an undone scan; a drag
+  across a scan's end; Live's first hop after a jump); thread, address and undefined-behaviour sanitizers clean.
+  **REAPER on Linux** (VST3, real mouse clicks): scan of 20 s of speech, 37 blocks, one dragged, loop, seek, save; a fresh REAPER rendered the session
+  offline without the editor: every block's cut as shown to 0.05 dB, residual 7.5e-9, bit-identical outside the blocks, a render from
+  4.37 s bit-identical to the whole one. One assertion failed once in a full run under load and was not captured; about twenty later runs and the
+  sanitizers did not bring it back.
+  Open: listening (a blind kit of eight voices was made for a mix engineer), Logic, macOS and Windows, the editor's CPU while a block is
+  dragged (16–17 % of a core at 200 % on a busy machine), a play rate slightly over 1 (NOTES, *Where it acts*).
 
 ## UI restyle: Navy (M4c, done 2026-11-16)
 

@@ -107,4 +107,6 @@ In `DECISIONS.md`.
 1. Name: trademark registers by hand. Root `LEGAL.md` (local) has the open questions.
 2. A listening pass by ear, on real lead and double pairs. M0 was judged by measurement only.
 3. The word-start gate on harmonies.
-4. Bitwig, Ardour, plugins in separate processes, Windows, macOS.
+4. Two projects at once: a lead in another host or project makes a new song's first Spinel a Double of it. Leads in the same
+   process are no answer alone: a host may give each plugin its own process.
+5. Bitwig, Ardour, plugins in separate processes, Windows, macOS.

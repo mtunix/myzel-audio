@@ -107,8 +107,10 @@ right match, and Spinel won't guess that for you. Leave such a part alone.
 A double finds its lead by itself while there is only one. With several leads in a session (a main vocal and a
 backing group, say), choose one under **Follow**. The choice is saved with the session.
 
-Spinel finds the other tracks even when the host runs plugins in separate processes. Two open sessions can see each
-other's leads: choose under **Follow** if that happens.
+Spinel finds the other tracks even when the host runs plugins in separate processes. 
+
+**Two projects open at once** can see each other. If another project already has a lead, the first Spinel in a new one starts as a
+Double and follows that other song. Set its Role to **Lead**, and choose your lead under **Follow** in each double.
 
 ## When a double changes
 

@@ -31,6 +31,11 @@ The goal was 90 % within 20 ms, and the harmonies miss it. They are the exact me
 performance is the same on both sides. For two people the word marks were set by a program and are uncertain themselves, so
 some of the misses are the marks'. The recordings are from VCTK and VocalSet (both CC BY 4.0).
 
+### Known issue
+
+- With another project open that has a lead, a new project's first Spinel starts as a Double of that one. Set its Role to Lead
+  (the manual's *Names and following*).
+
 ### Not yet verified
 
 - Nobody has judged it by ear on real doubles from a song. The figures above are all there is.

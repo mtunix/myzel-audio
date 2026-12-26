@@ -56,3 +56,5 @@ Test material, none of it in the repository: VCTK 0.92 and VocalSet (both CC BY 
 - **Gate:** every target and test of Spinel and Calcite, the two plugins that compile a file this work changed. The other plugins
   were configured, not rebuilt.
 - Registered as in development (README, CLAUDE.md, NOTICE). Not in the installers, the changelog or the website.
+- **Found by accident:** REAPER run beside pluginval learned nothing, since pluginval's instance held the user's one Lead and both of
+  REAPER's became its Doubles. Alone, the final build gives M1's figures again (91 ms before, 15.5 after). PLAN.md, *Open* 4.

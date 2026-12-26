@@ -507,7 +507,8 @@ bar; it takes the same gestures.
   matching swatch (plus the pre-delay when there is room), between the Decay value and Freeze;
 - two **handles** on the floor: the decay handle (solid) one RT60 after the pre-delay, where the
   straight mid line meets the floor, and the pre-delay handle (open; hidden while Pre-delay is
-  synced). Drag sideways (Shift ×0.1), double-click resets; one host gesture per drag. The time
+  synced). Drag sideways (Shift ×0.1), double-click resets; one host gesture per drag, one pointer
+  at a time (common/DESIGN.md). A change of Shift goes on from where the handle stands. The time
   axis holds still during a drag and rescales on release;
 - **bypassed:** the plot dims and an amber **BYPASSED · DRY ONLY** badge replaces the RT60s; the
   handles hide and the WET meter turns grey;
@@ -541,7 +542,7 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 cmake --build build-ui --target CeruleanUiSnapshot
 xvfb-run -a -s "-screen 0 3000x2000x24" build-ui/plugins/cerulean/tools/CeruleanUiSnapshot_artefacts/Release/CeruleanUiSnapshot <scratch dir>
 … CeruleanUiSnapshot --selftest    # panel: drag/fine/reset/wheel/detent/a11y/relabel/sync/freeze/deck/undo/presets/A-B/key sizes and lamp placement/duck strip/mix lock/scale/tips/manual view contrast/grown Tip;
-                                 # studio: switching/persistence/default view, sliders, typed values, relabel/sync, freeze, tempo, meters, tips
+                                 # studio: switching/persistence/default view, sliders, typed values, relabel/sync, freeze, tempo, meters, tips, the tail's handles (second finger, Shift, gone in mid-drag)
 … CeruleanUiSnapshot <dir> --tips  # the tooltip sheet: tooltips.png, tooltips@2x.png
 … CeruleanUiSnapshot --leakcheck   # open/close the editor 8× (use a Debug build for the leak detector)
 ```

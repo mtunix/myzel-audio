@@ -374,6 +374,16 @@ docs/                  MANUAL.md, screenshots
 8. **The reported tail** (issue #95, 2026-12-25; **to confirm**): pre-delay + 1.5 × Decay + 2 s, plus Billow's 6 s. The
    factor is 1.1 × Low End where that is more (2×: 2.2), as the low band then rings longest: Plate at Decay 10 s
    needs 21.6 s. On Echo the repeats' own trail to −60 dB (`EchoEngine::trailSeconds`, `algorithms/echo/NOTES.md`)
-   takes the Decay term's place where it is longer, instead of a fixed 6 s on top.
+   takes the Decay term's place where it is longer, instead of a fixed 6 s on top. Two algorithms ring longer than
+   their Decay (issue #103, 2026-12-26; **to confirm**; measured over Decay, both characters, Low End and Size):
+   Nimbus' allpasses ring up to 5.5 s at Density and Distance 100 % whatever the Decay, so its Decay term is at
+   least 5 s; Halo's climb feeds the tail to up to 2.1 × Decay (3.5 × with Low End at 2×), so its term is doubled.
+   That is generous at a low Amount or Interval. Alternative: a rule that follows Halo's Amount, Interval and Decay.
 9. **The session a host saves is `SessionSnapshot`'s copy**, never the live tree, as a host may ask on any thread
    (issue #84, 2026-12-25; `common/DESIGN.md`, *Presets, A/B, session*).
+10. **What a control shows reads back as itself** (issue #103, 2026-12-26; **to confirm**; `CeruleanTests "[text]"`).
+    Every text now has a parser that knows its unit, a decimal comma and a printed minus (Duck Amount and Duck Release had
+    none). Unit and precision follow the number as printed ("10 ms", never "10.0 ms"). Just above Off, Input Low Cut
+    shows "20.3 Hz", as "20 Hz" is Off. What rounds to 0 dB has no sign. Which comma
+    is a decimal: `common/plugin/TypedNumber.h`. Text that says nothing leaves every
+    parameter where it is, and a choice takes its names in any case (issue #107).

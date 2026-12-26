@@ -1,5 +1,6 @@
 #include "plugin/Parameters.h"
 
+#include "common/plugin/TypedNumber.h"
 #include "dsp/AlgorithmInfo.h"
 #include "dsp/Mappings.h"
 
@@ -34,22 +35,46 @@ namespace
 {
     using namespace juce;
     using FloatAttrs = AudioParameterFloatAttributes;
+    using myzel::plugin::choiceParameter, myzel::plugin::floatParameter, myzel::plugin::switchParameter;
+    using myzel::plugin::numberIn, myzel::plugin::plainNumber;
 
     ParameterID pid (const char* id) { return { id, versionHint }; }
 
-    String formatHz (float hz)
+    /** The value with `decimals` places, or as many more as it takes that the number typed back is not
+        the word beside it: just above Off, Low Cut reads "20.3 Hz", as "20 Hz" is Off. */
+    template <typename IsWord>
+    String numberBeside (float value, int decimals, IsWord&& isWord)
     {
-        return hz >= 1000.0f ? String (hz / 1000.0f, hz >= 10000.0f ? 1 : 2) + " kHz"
-                             : String (roundToInt (hz)) + " Hz";
+        auto text = decimals > 0 ? String (value, decimals) : String (roundToInt (value));
+        while (decimals < 6 && isWord (text.getFloatValue()))
+            text = String (value, ++decimals);
+        return text;
     }
 
-    float parseHz (const String& text, float offValue)
+    // The read-outs pick their unit and precision from the number as printed, so what they show reads
+    // back as itself (9.996 kHz is "10.0 kHz", not "10.00 kHz").
+    String formatHz (float hz, bool (*isOff) (float))
     {
-        const auto t = text.trim().toLowerCase();
-        if (t == "off")
+        if (roundToInt (hz) < 1000)
+            return numberBeside (hz, 0, isOff) + " Hz";
+        const auto khz = hz / 1000.0f;
+        const auto decimals = String (khz, 2).getFloatValue() < 10.0f ? 2 : 1;
+        return numberBeside (khz, decimals, [isOff] (float k) { return isOff (k * 1000.0f); }) + " kHz";
+    }
+
+    /** What rounds to zero has no sign. */
+    String formatDb (float db)
+    {
+        const auto text = String (std::abs (db), 1);
+        return (text == "0.0" ? "" : db > 0.0f ? "+" : "-") + text + " dB";
+    }
+
+    std::optional<float> parseHz (const String& text, float offValue)
+    {
+        if (text == "off")
             return offValue;
-        const auto value = t.getFloatValue();
-        return t.contains ("k") ? value * 1000.0f : value;
+        const auto value = numberIn (text);
+        return value && text.containsChar ('k') ? *value * 1000.0f : value;
     }
 
     NormalisableRange<float> frequencyRange (float min, float max, float centre)
@@ -70,29 +95,37 @@ namespace
 
     FloatAttrs percentAttrs()
     {
-        return FloatAttrs().withLabel ("%").withStringFromValueFunction ([] (float v, int)
-        {
-            return String (roundToInt (v)) + " %";
-        });
+        return FloatAttrs().withLabel ("%")
+            .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " %"; });
     }
 
     String formatSeconds (float s)
     {
-        if (s < 1.0f)
+        if (roundToInt (s * 1000.0f) < 1000)
             return String (roundToInt (s * 1000.0f)) + " ms";
-        return String (s, s < 10.0f ? 2 : 1) + " s";
+        return String (s, String (s, 2).getFloatValue() < 10.0f ? 2 : 1) + " s";
     }
 
-    float parseSeconds (const String& text)
+    std::optional<float> parseSeconds (const String& text)
     {
-        const auto t = text.trim().toLowerCase();
-        const auto value = t.getFloatValue();
-        return t.endsWith ("ms") ? value / 1000.0f : value;
+        const auto value = numberIn (text);
+        return value && text.endsWith ("ms") ? *value / 1000.0f : value;
+    }
+
+    /** Milliseconds, or seconds when the unit says so. */
+    std::optional<float> parseMs (const String& text)
+    {
+        const auto value = numberIn (text);
+        return value && text.endsWith ("s") && ! text.endsWith ("ms") ? *value * 1000.0f : value;
     }
 
     String formatMs (float ms)
     {
-        return ms < 1000.0f ? String (ms, ms < 10.0f ? 1 : 0) + " ms" : String (ms / 1000.0f, 2) + " s";
+        if (const auto tenths = String (ms, 1); tenths.getFloatValue() < 10.0f)
+            return tenths + " ms";
+        if (roundToInt (ms) < 1000)
+            return String (roundToInt (ms)) + " ms";
+        return String (ms / 1000.0f, 2) + " s";
     }
 
     String formatMultiplier (float x) { return String (x, 2) + "x"; }
@@ -200,7 +233,7 @@ juce::String characterText (Algorithm a, bool isParamB, float percent)
 float characterPercentFromText (Algorithm a, bool isParamB, const juce::String& typed)
 {
     using namespace juce;
-    const auto text = typed.trim();
+    const auto text = plainNumber (typed).trim();
 
     if (text.isEmpty())
         return -1.0f;
@@ -295,31 +328,32 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     auto percent = [&] (const char* id, const char* name, float def)
     {
-        layout.add (std::make_unique<AudioParameterFloat> (
-            pid (id), name, NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, def, percentAttrs()));
+        layout.add (floatParameter (
+            pid (id), name, NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, def, percentAttrs(), numberIn));
     };
 
     // Front panel ------------------------------------------------------------
-    layout.add (std::make_unique<AudioParameterChoice> (
+    layout.add (choiceParameter (
         pid (algorithm), "Algorithm", algorithmNames(), static_cast<int> (Algorithm::hall)));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (decay), "Decay", logRange (decayMinS, decayMaxS), 3.0f,
         FloatAttrs().withLabel ("s")
-            .withStringFromValueFunction ([] (float v, int) { return formatSeconds (v); })
-            .withValueFromStringFunction ([] (const String& s) { return parseSeconds (s); })));
+            .withStringFromValueFunction ([] (float v, int) { return formatSeconds (v); }),
+        parseSeconds));
 
-    layout.add (std::make_unique<AudioParameterBool> (pid (freeze), "Freeze", false));
+    layout.add (switchParameter (pid (freeze), "Freeze", false));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (preDelay), "Pre-delay", frequencyRange (0.0f, preDelayMaxMs, 80.0f), 20.0f,
         FloatAttrs().withLabel ("ms")
-            .withStringFromValueFunction ([] (float v, int) { return formatMs (v); })));
+            .withStringFromValueFunction ([] (float v, int) { return formatMs (v); }),
+        parseMs));
 
     percent (size, "Size", 50.0f);
     percent (mod, "Mod", 35.0f);
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (tone), "Tone",
         NormalisableRange<float> { -toneRange, toneRange, 0.01f }, 0.0f,
         FloatAttrs().withStringFromValueFunction ([] (float v, int)
@@ -327,39 +361,33 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
             if (std::abs (v) < 0.05f)
                 return String ("Flat");
             return (v < 0.0f ? "Dark " : "Bright ") + String (std::abs (v), 1);
-        })
-        .withValueFromStringFunction ([] (const String& s)
-        {
-            const auto t = s.trim().toLowerCase();
-            if (t == "flat")
-                return 0.0f;
-            const auto magnitude = std::abs (t.retainCharacters ("0123456789.").getFloatValue());
-            return (t.startsWith ("dark") || t.startsWith ("-")) ? -magnitude : magnitude;
-        })));
+        }),
+        [] (const String& s) { return s == "flat" ? 0.0f : myzel::plugin::sidedNumberIn (s, "dark"); }));
 
     percent (paramA, "Param A", 50.0f);
     percent (paramB, "Param B", 50.0f);
     percent (mix, "Mix", 35.0f);
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (output), "Output",
         NormalisableRange<float> { -outputRangeDb, outputRangeDb, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("dB").withStringFromValueFunction ([] (float v, int)
-        {
-            return (v > 0.005f ? "+" : "") + String (v, 1) + " dB";
-        })));
+        FloatAttrs().withLabel ("dB")
+            .withStringFromValueFunction ([] (float v, int) { return formatDb (v); }),
+        numberIn));
 
-    layout.add (std::make_unique<AudioParameterBool> (pid (duck), "Duck", false));
-    layout.add (std::make_unique<AudioParameterBool> (pid (wetOnly), "Wet Only", false));
-    layout.add (std::make_unique<AudioParameterBool> (pid (bypass), "Bypass", false));
+    layout.add (switchParameter (pid (duck), "Duck", false));
+    layout.add (switchParameter (pid (wetOnly), "Wet Only", false));
+    layout.add (switchParameter (pid (bypass), "Bypass", false));
 
     // Advanced drawer ---------------------------------------------------------
     {
         NormalisableRange<float> range { lowEndMin, lowEndMax };
         range.setSkewForCentre (1.0f);
-        layout.add (std::make_unique<AudioParameterFloat> (
+        layout.add (floatParameter (
             pid (lowEnd), "Low End", range, 1.0f,
-            FloatAttrs().withStringFromValueFunction ([] (float v, int) { return formatMultiplier (v); })));
+            FloatAttrs()
+                .withStringFromValueFunction ([] (float v, int) { return formatMultiplier (v); }),
+            numberIn));
     }
 
     percent (diffusion, "Diffusion", 75.0f);
@@ -367,63 +395,75 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     {
         NormalisableRange<float> range { modRateMin, modRateMax };
         range.setSkewForCentre (1.0f);
-        layout.add (std::make_unique<AudioParameterFloat> (
+        layout.add (floatParameter (
             pid (modRate), "Mod Rate", range, 1.0f,
-            FloatAttrs().withStringFromValueFunction ([] (float v, int) { return formatMultiplier (v); })));
+            FloatAttrs()
+                .withStringFromValueFunction ([] (float v, int) { return formatMultiplier (v); }),
+            numberIn));
     }
 
-    layout.add (std::make_unique<AudioParameterFloat> (
-        pid (width), "Width", NormalisableRange<float> { 0.0f, widthMax, 0.01f }, 100.0f, percentAttrs()));
+    layout.add (floatParameter (
+        pid (width), "Width", NormalisableRange<float> { 0.0f, widthMax, 0.01f }, 100.0f, percentAttrs(), numberIn));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (inLowCut), "Input Low Cut", frequencyRange (inLowCutMinHz, inLowCutMaxHz, 100.0f), inLowCutMinHz,
         FloatAttrs().withLabel ("Hz")
-            .withStringFromValueFunction ([] (float v, int) { return isInLowCutOff (v) ? String ("Off") : formatHz (v); })
-            .withValueFromStringFunction ([] (const String& s) { return parseHz (s, inLowCutMinHz); })));
+            .withStringFromValueFunction ([] (float v, int) { return isInLowCutOff (v) ? String ("Off") : formatHz (v, isInLowCutOff); }),
+        [] (const String& s) { return parseHz (s, inLowCutMinHz); }));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (inHighCut), "Input High Cut", frequencyRange (inHighCutMinHz, inHighCutMaxHz, 5000.0f), inHighCutMaxHz,
         FloatAttrs().withLabel ("Hz")
-            .withStringFromValueFunction ([] (float v, int) { return isInHighCutOff (v) ? String ("Off") : formatHz (v); })
-            .withValueFromStringFunction ([] (const String& s) { return parseHz (s, inHighCutMaxHz); })));
+            .withStringFromValueFunction ([] (float v, int) { return isInHighCutOff (v) ? String ("Off") : formatHz (v, isInHighCutOff); }),
+        [] (const String& s) { return parseHz (s, inHighCutMaxHz); }));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (duckAmount), "Duck Amount", NormalisableRange<float> { 0.0f, duckAmountMaxDb, 0.01f }, 3.0f,
-        FloatAttrs().withLabel ("dB").withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withLabel ("dB")
+            .withStringFromValueFunction ([] (float v, int) { return v < 0.05f ? String ("0 dB") : formatDb (-v); }),
+        [] (const String& s) -> std::optional<float>
         {
-            return v < 0.05f ? String ("0 dB") : "-" + String (v, 1) + " dB";
-        })));
+            if (const auto v = numberIn (s))
+                return std::abs (*v);
+            return std::nullopt;
+        }));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (duckThreshold), "Duck Threshold", NormalisableRange<float> { duckThresholdMin, 0.0f, 0.01f }, -40.0f,
-        FloatAttrs().withLabel ("dB").withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " dB"; })));
+        FloatAttrs().withLabel ("dB")
+            .withStringFromValueFunction ([] (float v, int) { return formatDb (v); }),
+        numberIn));
 
     {
         NormalisableRange<float> range { duckReleaseMinMs, duckReleaseMaxMs };
         range.setSkewForCentre (300.0f);
-        layout.add (std::make_unique<AudioParameterFloat> (
+        layout.add (floatParameter (
             pid (duckRelease), "Duck Release", range, 300.0f,
-            FloatAttrs().withLabel ("ms").withStringFromValueFunction ([] (float v, int) { return formatMs (v); })));
+            FloatAttrs().withLabel ("ms")
+                .withStringFromValueFunction ([] (float v, int) { return formatMs (v); }),
+            parseMs));
     }
 
-    layout.add (std::make_unique<AudioParameterBool> (pid (preDelaySync), "Pre-delay Sync", false));
-    layout.add (std::make_unique<AudioParameterChoice> (
+    layout.add (switchParameter (pid (preDelaySync), "Pre-delay Sync", false));
+    layout.add (choiceParameter (
         pid (preDelayNote), "Pre-delay Note", noteValueNames(), static_cast<int> (NoteValue::n1_16)));
-    layout.add (std::make_unique<AudioParameterBool> (pid (echoSync), "Echo Sync", false));
-    layout.add (std::make_unique<AudioParameterChoice> (
+    layout.add (switchParameter (pid (echoSync), "Echo Sync", false));
+    layout.add (choiceParameter (
         pid (echoNote), "Echo Note", noteValueNames(), static_cast<int> (NoteValue::n1_8D)));
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (floatParameter (
         pid (bpm), "BPM", NormalisableRange<float> { bpmMin, bpmMax, 0.01f }, 120.0f,
-        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " BPM"; })));
+        FloatAttrs()
+            .withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " BPM"; }),
+        numberIn));
 
-    layout.add (std::make_unique<AudioParameterChoice> (
+    layout.add (choiceParameter (
         pid (freezeMode), "Freeze Mode", StringArray { "Latch", "Momentary" }, static_cast<int> (FreezeMode::latch)));
 
-    layout.add (std::make_unique<AudioParameterBool> (pid (trails), "Trails", true));
+    layout.add (switchParameter (pid (trails), "Trails", true));
 
     // Added after v0.1 ---------------------------------------------------------
-    layout.add (std::make_unique<AudioParameterBool> (pid (freezeLayer), "Freeze Layer", false));
+    layout.add (switchParameter (pid (freezeLayer), "Freeze Layer", false));
 
     return layout;
 }

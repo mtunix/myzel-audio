@@ -257,6 +257,42 @@ TEST_CASE ("Processor: with Low End up the tail covers the low band, which rings
     }
 }
 
+TEST_CASE ("Processor: the reported tail covers every algorithm at the ends of its characters", "[processor][tail]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+
+    const auto check = [] (Algorithm algorithm, float decay, float a, float b, float lowEnd, double atMost)
+    {
+        CeruleanProcessor p;
+        setParam (p, params::algorithm, (float) algorithm);
+        setParam (p, params::decay, decay);
+        setParam (p, params::paramA, a);
+        setParam (p, params::paramB, b);
+        setParam (p, params::lowEnd, lowEnd);
+        setParam (p, params::size, 100.0f);
+
+        const auto reported = p.getTailLengthSeconds();
+        const auto needed = measuredTail (p, reported + 0.5, true);
+        INFO (info (algorithm).name << ", Decay " << decay << " s, A " << a << " %, B " << b << " %, Low End " << lowEnd << "x: "
+              << needed << " s to -60 dB, " << reported << " s reported");
+        CHECK (reported >= needed);
+        CHECK (reported <= atMost * needed);
+    };
+
+    // At the shortest Decay the diffusers' own ringing is all there is.
+    constexpr auto anyLength = 1000.0;
+    for (int algorithm = 0; algorithm < numAlgorithms; ++algorithm)
+        for (const auto a : { 0.0f, 100.0f })
+            for (const auto b : { 0.0f, 100.0f })
+                check (static_cast<Algorithm> (algorithm), 0.1f, a, b, 2.0f, anyLength);
+
+    // Among the worst of a survey over Decay, both characters, Low End and Size (Settled 8).
+    check (Algorithm::nimbus, 0.6f, 100.0f, 100.0f, 0.5f, 1.5);
+    check (Algorithm::nimbus, 2.0f, 100.0f, 100.0f, 2.0f, 1.5);
+    check (Algorithm::halo, 10.0f, 100.0f, 50.0f, 1.0f, 1.75);
+    check (Algorithm::halo, 10.0f, 100.0f, 50.0f, 1.5f, 1.75);
+}
+
 TEST_CASE ("Processor: the tail follows a synced Echo Time and Pre-delay at the host's last tempo", "[processor][tail]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;

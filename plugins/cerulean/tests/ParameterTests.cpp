@@ -1,3 +1,4 @@
+#include "common/testing/ParameterTextChecks.h"
 #include "dsp/Mappings.h"
 #include "plugin/PluginProcessor.h"
 
@@ -82,4 +83,55 @@ TEST_CASE ("Parameters: Param A/B read out per algorithm", "[parameters]")
         CHECK (legendA.isNotEmpty());
         CHECK (legendB.isNotEmpty());
     }
+}
+
+TEST_CASE ("Parameters: what a control shows reads back as itself", "[parameters][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    CeruleanProcessor p;
+    myzel::testing::checkTextRoundTrips (p);
+
+    // Param A and B as the editor shows them; a host sees the plain percentage.
+    for (int a = 0; a < numAlgorithms; ++a)
+        for (const auto isParamB : { false, true })
+        {
+            const auto algorithm = static_cast<Algorithm> (a);
+            myzel::testing::checkTextRoundTrip (juce::String (info (algorithm).name) + (isParamB ? " B" : " A"),
+                                                [&] (float x) { return params::characterText (algorithm, isParamB, 100.0f * x); },
+                                                [&] (const juce::String& s) { return params::characterPercentFromText (algorithm, isParamB, s) / 100.0f; },
+                                                { 0.5f });
+        }
+}
+
+TEST_CASE ("Parameters: typed text parses with or without units, with a comma, a printed minus, in any case", "[parameters][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    CeruleanProcessor p;
+    const auto minus = juce::String::charToString ((juce::juce_wchar) 0x2212);
+    const auto typed = [&p] (const char* id, const juce::String& text)
+    {
+        auto* rp = p.getState().getParameter (id);
+        return rp->convertFrom0to1 (rp->getValueForText (text));
+    };
+    const auto near = [] (float a, float b) { return std::abs (a - b) <= 1.0e-3f * std::max (1.0f, std::abs (b)); };
+
+    for (const auto* text : { "1.5", "1.5 s", "1,5 S", "1500 ms" })
+        CHECK (near (typed (params::decay, text), 1.5f));
+    for (const auto* text : { "250", "250 ms", "250MS", "0.25 s", "0,25 s" })
+        CHECK (near (typed (params::preDelay, text), 250.0f));
+    CHECK (near (typed (params::duckRelease, "1.20 s"), 1200.0f));
+    for (const auto* text : { "1500", "1500 Hz", "1.5k", "1,5 KHZ", "1,500 Hz" })
+        CHECK (near (typed (params::inHighCut, text), 1500.0f));
+    CHECK (near (typed (params::inLowCut, "OFF"), params::inLowCutMinHz));
+    CHECK (near (typed (params::inLowCut, "20 Hz"), params::inLowCutMinHz));
+    CHECK (near (typed (params::inHighCut, "off"), params::inHighCutMaxHz));
+    CHECK (near (typed (params::tone, "dark 3,5"), -3.5f));
+    CHECK (near (typed (params::tone, minus + "3.5"), -3.5f));
+    CHECK (near (typed (params::tone, "FLAT"), 0.0f));
+    CHECK (near (typed (params::output, "-3,5"), -3.5f));
+    CHECK (near (typed (params::output, minus + "3.5 dB"), -3.5f));
+    CHECK (near (typed (params::duckAmount, "-6.0 dB"), 6.0f));
+    CHECK (near (typed (params::duckAmount, "6"), 6.0f));
+    CHECK (near (typed (params::lowEnd, "1,50X"), 1.5f));
+    CHECK (near (params::characterPercentFromText (Algorithm::hall, false, "35,5 %"), 35.5f));
 }

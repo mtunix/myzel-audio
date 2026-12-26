@@ -1,5 +1,6 @@
 #include "ui/StudioPanel.h"
 
+#include "common/plugin/TypedNumber.h"
 #include "common/ui/LockBadge.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/Texts.h"
@@ -14,7 +15,7 @@ namespace
     {
         return [&p] (const juce::String& text)
         {
-            const auto t = text.trim().toLowerCase();
+            const auto t = myzel::plugin::plainNumber (text).trim().toLowerCase();
 
             if (! t.containsAnyOf ("0123456789"))
                 return -1.0f;
@@ -161,10 +162,8 @@ void StudioPanel::buildControls()
         auto& amountParam = controller.parameter (params::duckAmount);
         amount.setTextToValue ([&amountParam] (const juce::String& text)
         {
-            if (! text.containsAnyOf ("0123456789"))
-                return -1.0f;
-
-            return amountParam.convertTo0to1 (std::abs (text.getFloatValue()));
+            const auto db = myzel::plugin::numberIn (text);
+            return db ? amountParam.convertTo0to1 (std::abs (*db)) : -1.0f;
         });
     }
     addSlider (params::duckThreshold, "THRESHOLD", paramRow (3, 1), tips::duckThreshold());

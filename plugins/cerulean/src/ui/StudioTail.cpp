@@ -25,7 +25,7 @@ namespace
             return juce::String (juce::roundToInt (s * 1000.0f)) + " ms";
 
         const auto whole = std::abs (s - std::round (s)) < 0.001f;
-        return juce::String (s, whole ? 0 : 1) + " s";
+        return (whole ? juce::String (juce::roundToInt (s)) : juce::String (s, 1)) + " s";
     }
 
     juce::String formatRt (float s)
@@ -85,6 +85,11 @@ StudioTail::StudioTail()
     setTip (*this, tips::tailGraph());
 }
 
+StudioTail::~StudioTail()
+{
+    endDrag();
+}
+
 void StudioTail::attachHandles (juce::RangedAudioParameter& decay, juce::RangedAudioParameter& preDelay, juce::UndoManager* um)
 {
     decayParam = &decay;
@@ -96,10 +101,7 @@ void StudioTail::attachHandles (juce::RangedAudioParameter& decay, juce::RangedA
 void StudioTail::setPreDelayDraggable (bool canDrag)
 {
     if (! canDrag && dragged == Handle::preDelay)
-    {
-        preDelayAttachment->endGesture();
-        dragged = Handle::none;
-    }
+        endDrag();
 
     preDelayDraggable = canDrag;
     repaint();
@@ -313,17 +315,37 @@ void StudioTail::setHovered (Handle h)
 void StudioTail::mouseMove (const juce::MouseEvent& e) { setHovered (handleAt (e.position)); }
 void StudioTail::mouseExit (const juce::MouseEvent&)   { if (dragged == Handle::none) setHovered (Handle::none); }
 
+float StudioTail::timeAt (float x) const noexcept
+{
+    return span * (x - plotArea().getX()) / plotArea().getWidth();
+}
+
+void StudioTail::endDrag()
+{
+    if (auto* att = attachmentFor (dragged))
+        att->endGesture();
+
+    dragged = Handle::none;
+    press.release();
+}
+
 void StudioTail::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    endDrag();
     const auto h = handleAt (e.position);
     auto* att = attachmentFor (h);
 
     if (att == nullptr || e.mods.isPopupMenu())
         return;
 
+    press.take (e);
     dragged = h;
-    dragStartValue = h == Handle::decay ? shape.decaySeconds : shape.preDelayMs;
-    dragStartTime = span * (e.position.x - plotArea().getX()) / plotArea().getWidth();
+    dragStartValue = dragValue = h == Handle::decay ? shape.decaySeconds : shape.preDelayMs;
+    dragStartTime = timeAt (e.position.x);
+    fine = e.mods.isShiftDown();
     att->beginGesture();
     repaint();
 }
@@ -332,22 +354,32 @@ void StudioTail::mouseDrag (const juce::MouseEvent& e)
 {
     auto* att = attachmentFor (dragged);
 
-    if (att == nullptr)
+    if (att == nullptr || ! press.owns (e))
         return;
 
-    const auto t = span * (e.position.x - plotArea().getX()) / plotArea().getWidth();
-    const auto delta = (t - dragStartTime) * (e.mods.isShiftDown() ? 0.1f : 1.0f);
+    const auto t = timeAt (e.position.x);
+
+    // Pressing Shift or letting go moves nothing: the drag goes on from where the handle stands.
+    if (e.mods.isShiftDown() != fine)
+    {
+        fine = ! fine;
+        dragStartValue = dragValue;
+        dragStartTime = t;
+        return;
+    }
+
+    const auto delta = (t - dragStartTime) * (fine ? 0.1f : 1.0f);
     auto& param = dragged == Handle::decay ? *decayParam : *preDelayParam;
-    const auto value = dragged == Handle::decay ? dragStartValue + delta : dragStartValue + delta * 1000.0f;
-    att->setValueAsPartOfGesture (param.getNormalisableRange().snapToLegalValue (value));
+    dragValue = param.getNormalisableRange().snapToLegalValue (dragged == Handle::decay ? dragStartValue + delta : dragStartValue + delta * 1000.0f);
+    att->setValueAsPartOfGesture (dragValue);
 }
 
 void StudioTail::mouseUp (const juce::MouseEvent& e)
 {
-    if (auto* att = attachmentFor (dragged))
-        att->endGesture();
+    if (press.blocks (e))
+        return;
 
-    dragged = Handle::none;
+    endDrag();
 
     // Rescale the axis to the new decay.
     span = tail::spanSeconds (shape);
@@ -359,7 +391,7 @@ void StudioTail::mouseUp (const juce::MouseEvent& e)
 
 void StudioTail::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.mods.isRightButtonDown())
+    if (e.mods.isRightButtonDown() || press.blocks (e))
         return;
 
     const auto h = handleAt (e.position);

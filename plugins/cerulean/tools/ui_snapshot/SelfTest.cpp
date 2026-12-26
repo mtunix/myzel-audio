@@ -93,6 +93,60 @@ juce::StringArray tooltipsWithoutSections (juce::Component& root)
     return missing;
 }
 
+
+// Shift in mid-drag moves nothing by itself, and past the range's end a handle moves as soon as the pointer turns back.
+void checkShiftMidDrag (CeruleanProcessor& p, CeruleanEditor& editor, const char* id, juce::Point<float> from)
+{
+    auto& graph = editor.getStudioPanel().getTail();
+    const juce::ModifierKeys shift (juce::ModifierKeys::shiftModifier);
+    const auto to = [&] (float dx, juce::ModifierKeys mods)
+    {
+        graph.mouseDrag (makeEvent (graph, from.translated (dx, 0.0f), mods, 1, true));
+        frames (editor, 1);
+        return valueOf (p, id);
+    };
+    const auto say = [id] (bool ok, const juce::String& what) { check (ok, ("tail graph, " + juce::String (id) + ": " + what).toRawUTF8()); };
+
+    graph.mouseDown (makeEvent (graph, from, {}));
+    const auto plain = to (20.0f, {}), pressed = to (20.0f, shift), fine = to (60.0f, shift), let = to (60.0f, {}), on = to (70.0f, {});
+    say (juce::exactlyEqual (pressed, plain) && juce::exactlyEqual (let, fine),
+         "pressing Shift in mid-drag and letting go move nothing (" + juce::String (plain, 3) + " to " + juce::String (pressed, 3) + ", " + juce::String (fine, 3)
+             + " to " + juce::String (let, 3) + ")");
+    say (fine > plain && on - let > fine - plain, "with it the handle moves a tenth as far");
+
+    const auto end = to (-2000.0f, {}), there = to (-2000.0f, shift), back = to (-1940.0f, shift);
+    say (juce::exactlyEqual (end, there) && back > end, "Shift pressed past the range's end, it moves as the pointer turns back (" + juce::String (end, 3) + " to " + juce::String (back, 3) + ")");
+    graph.mouseUp (makeEvent (graph, from, {}, 1, true));
+}
+
+// The studio view closed or switched away from in mid-drag ends the drag's gesture.
+void checkGoneMidDrag (CeruleanProcessor& processor)
+{
+    std::printf ("Tail graph gone in mid-drag\n");
+    resetParams (processor);
+    auto& decay = *processor.getState().getParameter (params::decay);
+
+    for (const auto switched : { false, true })
+    {
+        GestureRecorder r;
+        decay.addListener (&r);
+        {
+            CeruleanEditor editor (processor);
+            editor.setView (ui::ViewMode::studio);
+            frames (editor, 2);
+            auto& graph = editor.getStudioPanel().getTail();
+            const auto from = *graph.getDecayHandle();
+            graph.mouseDown (makeEvent (graph, from, {}));
+            graph.mouseDrag (makeEvent (graph, from.translated (10.0f, 0.0f), {}, 1, true));
+            if (switched)
+                editor.setView (ui::ViewMode::panel);
+        }
+        decay.removeListener (&r);
+        check (r.begins == 1 && r.ends == 1, (juce::String (switched ? "the view switched" : "the editor closed") + " in mid-drag: the gesture ends ("
+                                              + juce::String (r.begins) + " begun, " + juce::String (r.ends) + " ended)").toRawUTF8());
+    }
+    resetParams (processor);
+}
 }
 
 int runUiSelfTest (const ScratchSession& scratch)
@@ -717,6 +771,11 @@ int runUiSelfTest (const ScratchSession& scratch)
 
         auto& preDelay = *studio.findSlider (params::preDelay);
         check (preDelay.commitText ("0.2 s") && std::abs (valueOf (processor, params::preDelay) - 200.0f) < 0.5f, "pre-delay accepts seconds");
+        check (preDelay.commitText ("0,125 s") && std::abs (valueOf (processor, params::preDelay) - 125.0f) < 0.5f,
+               "and a decimal comma");
+        check (studio.findSlider (params::duckRelease)->commitText ("0,35 s")
+                   && std::abs (valueOf (processor, params::duckRelease) - 350.0f) < 0.5f,
+               "as Duck's release does");
         check (studio.findSlider (params::duckAmount)->commitText ("-18") && std::abs (valueOf (processor, params::duckAmount) - 18.0f) < 0.01f,
                "duck amount reads -18 dB as 18 dB of ducking");
         check (studio.findSlider (params::output)->commitText ("+3 dB") && std::abs (valueOf (processor, params::output) - 3.0f) < 0.01f,
@@ -907,6 +966,20 @@ int runUiSelfTest (const ScratchSession& scratch)
                 setParam (processor, params::decay, 3.0f);
             }
 
+            {
+                auto& decayParameter = *processor.getState().getParameter (params::decay);
+                auto& preDelayParameter = *processor.getState().getParameter (params::preDelay);
+                setParam (processor, params::preDelay, 60.0f);
+                frames (*editor, 1);
+                checkOnePointer (tailGraph, decayParameter, *tailGraph.getDecayHandle(), { 4.0f, 0.0f }, "Tail graph's Decay handle");
+                checkOnePointer (tailGraph, preDelayParameter, *tailGraph.getPreDelayHandle(), { 2.0f, 0.0f }, "Tail graph's Pre-delay handle");
+                checkShiftMidDrag (processor, *editor, params::decay, *tailGraph.getDecayHandle());
+                checkShiftMidDrag (processor, *editor, params::preDelay, *tailGraph.getPreDelayHandle());
+                setParam (processor, params::preDelay, 20.0f);
+                setParam (processor, params::decay, 3.0f);
+                frames (*editor, 1);
+            }
+
             setParam (processor, params::bypass, 1.0f);
             frames (*editor, 1);
             check (tailGraph.getShape().bypassed && ! tailGraph.getDecayHandle().has_value(), "bypassed: the graph says so and hides its handles");
@@ -926,6 +999,7 @@ int runUiSelfTest (const ScratchSession& scratch)
                                                     .lockableIds = ui::presetFormat().lockableIds,
                                                     .setDeckOpen = [&editor] (bool open) { editor->getMainPanel().setAdvancedOpen (open); } });
     editor.reset();
+    checkGoneMidDrag (processor);
 
     std::printf ("%s: %d failure(s)\n", failures == 0 ? "PASSED" : "FAILED", failures);
     return failures;

@@ -145,6 +145,12 @@ double CeruleanProcessor::getTailLengthSeconds() const
 
     if (s.algorithm == Algorithm::echo)
         seconds = std::max (seconds, dsp::EchoEngine::trailSeconds (s.engine.paramB, s.engine.echoTimeMs, s.engine.tone));
+    // Nimbus' allpasses ring for up to 5.5 s, however short Decay; Halo's climb feeds the tail for up to twice
+    // as long (Settled 8).
+    else if (s.algorithm == Algorithm::nimbus)
+        seconds = std::max (seconds, 5.0);
+    else if (s.algorithm == Algorithm::halo)
+        seconds *= 2.0;
 
     return seconds + 0.001 * (double) s.preDelayMs + 2.0 + (double) info (s.algorithm).extraTailSeconds;
 }
@@ -265,6 +271,10 @@ int CeruleanProcessor::programFor (const juce::String& name, bool isUser) const 
 
 void CeruleanProcessor::currentPresetChanged (const juce::String& name, bool isUser)
 {
+    // A program the host has set since stands until the message thread takes it in.
+    if (pendingProgram.load (std::memory_order_acquire) >= 0)
+        return;
+
     const auto program = programFor (name, isUser);
 
     if (currentProgram.exchange (program, std::memory_order_relaxed) != program)
@@ -289,7 +299,7 @@ void CeruleanProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     startWet.stateRestored();
 
-    const auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    const auto state = myzel::plugin::sessionState::read (snapshot, data, sizeInBytes);
 
     if (! state.isValid())
         return;
@@ -305,7 +315,7 @@ void CeruleanProcessor::setStateInformation (const void* data, int sizeInBytes)
     currentProgram.store (programFor (ui.getProperty ("presetName").toString(), (bool) ui.getProperty ("presetIsUser", false)),
                           std::memory_order_relaxed);
 
-    myzel::plugin::sessionState::restore (apvts, state);
+    myzel::plugin::sessionState::restore (snapshot, state);
 
     // A restored session starts with a fresh history. Hosts may call this off the message
     // thread, and UndoManager is message-thread only.

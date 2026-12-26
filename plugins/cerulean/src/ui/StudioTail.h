@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/Drawing.h"
+#include "common/ui/PressOwner.h"
 #include "ui/Theme.h"
 #include "ui/StudioTheme.h"
 #include "ui/TailModel.h"
@@ -34,6 +35,7 @@ class StudioTail final : public juce::Component,
 {
 public:
     StudioTail();
+    ~StudioTail() override;
 
     void setShape (const TailShape& shape);
 
@@ -85,6 +87,8 @@ private:
     Handle handleAt (juce::Point<float> p) const;
     juce::ParameterAttachment* attachmentFor (Handle h) const;
     void setHovered (Handle h);
+    float timeAt (float x) const noexcept;
+    void endDrag();
 
     juce::SharedResourcePointer<Fonts> fonts;
     TailShape shape;
@@ -102,7 +106,10 @@ private:
     juce::RangedAudioParameter* preDelayParam = nullptr;
     bool preDelayDraggable = true;
     Handle hovered = Handle::none, dragged = Handle::none;
-    float dragStartValue = 0.0f, dragStartTime = 0.0f;
+    myzel::ui::PressOwner press;
+    float dragStartValue = 0.0f, dragStartTime = 0.0f;      // where the drag began, or Shift last changed
+    float dragValue = 0.0f;                                 // what the drag last set
+    bool fine = false;
     float headLeft = 0.0f, headRight = -1.0f;
 
     drawing::CachedLayer staticLayer;

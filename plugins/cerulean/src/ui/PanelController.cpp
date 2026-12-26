@@ -81,7 +81,7 @@ juce::String PanelController::noteLengthText (int noteIndex) const
     const auto bpm = juce::jlimit (20.0, 999.0, currentBpm());
     const auto ms = 60000.0 / bpm * noteValueInBeats (static_cast<NoteValue> (note));
     const auto wholeBpm = std::abs (bpm - std::round (bpm)) < 0.05;
-    return juce::String (juce::roundToInt (ms)) + " ms at " + juce::String (bpm, wholeBpm ? 0 : 1) + " BPM";
+    return juce::String (juce::roundToInt (ms)) + " ms at " + (wholeBpm ? juce::String (juce::roundToInt (bpm)) : juce::String (bpm, 1)) + " BPM";
 }
 
 int PanelController::noteIndexFromText (const juce::String& text)

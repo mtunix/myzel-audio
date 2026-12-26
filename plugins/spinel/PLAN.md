@@ -35,7 +35,7 @@ are. **Tightness** says how much of the natural looseness may stay.
 | Control | Where | What |
 |---|---|---|
 | Role | both | Lead or Double |
-| Name | Lead | what the doubles see |
+| Name | both | what the other Spinels call it |
 | Follow | Double | which lead; a sole lead is picked by itself |
 | Learn | Double | listens while the song plays, then works out the timing |
 | Learn all | Lead | the same for every double that follows it |
@@ -66,7 +66,7 @@ Plan     points + splice frames + Tightness ► joins         (worker thread)
 | Gate | Target | M0 |
 |---|---|---|
 | Word starts at Tightness 100 | 90 % within 20 ms of the lead | **missed on harmonies**, see below |
-| Harm | a word already within 20 ms is not moved further out | not gated yet |
+| Harm | a word already within 20 ms is not moved further out (over 20 ms and by more than 5) | 0.5 % of words at Tightness 100, 4.3 % at 80 (exact truth); see below |
 | Tightness 0 | bit-identical, delayed | met (tool) |
 | Joins | sounding joins whose sides correlate under 0.5: at most 0.25 a second on same-singer takes | 0.23 |
 
@@ -83,6 +83,11 @@ once, after the constants were fixed; the tuning half chose them, so it flatters
 | Two people, sung | 53 / 69 % | 56 / 69, 78 / 83, 58 / 72 % |
 | One singer's two takes (all looked at) | 74 / 82 % | the same pairs in both |
 
+**Harm**, measured after M1 on the tuning half (`score.py` over `SpinelAlign`), Tightness 100 / 80, of all words: one recording with
+known shifts 0.5 / 4.3 % (395 words); two people, speech 8.1 / 11.1 % (422); two people, sung 6.2 / 6.9 % (144); one singer's
+two takes 12.8 / 14.1 % (234). At 80 a word may end up to 15 ms off by design, so a small error more counts as harm. How much of the
+last three is the labels' own error is not known.
+
 Two-person and two-take truths come from a speech aligner's labels, which are themselves unsure
 where one vowel runs into the next (`src/dsp/match/NOTES.md`, *Labels*).
 
@@ -90,7 +95,7 @@ where one vowel runs into the next (`src/dsp/match/NOTES.md`, *Labels*).
 
 - **M0, prototype: done, go** (2026-12-26). `HISTORY.md`.
 - **M1, the plugin: done** (2026-12-26): link, Learn, alignment, sessions, the generic window. `HISTORY.md`.
-- **M2:** the workbench editor.
+- **M2, the workbench editor: done** (2026-12-26). `HISTORY.md`, `src/ui/DESIGN.md`.
 - **M3:** manual, host tests, release preparation.
 
 ## Settled

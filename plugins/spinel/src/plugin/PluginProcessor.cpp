@@ -233,6 +233,8 @@ void SpinelProcessor::parameterChanged (const juce::String& id, float value)
 void SpinelProcessor::handleAsyncUpdate()
 {
     updateLatency();
+    if (forgetUndo.exchange (false))
+        undo.clearUndoHistory();
     if (learnedChanged.exchange (false))
         updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
 }
@@ -301,6 +303,13 @@ void SpinelProcessor::setStateInformation (const void* data, int size)
     role.store (state[stateTags::role].toString() == "lead" ? Role::lead : Role::dbl);
     applyRole();
     engine.setLearned (std::move (known));
+
+    // The history belongs to the session before; UndoManager is the message thread's.
+    forgetUndo.store (true);
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        handleAsyncUpdate();
+    else
+        triggerAsyncUpdate();
 }
 
 } // namespace spinel

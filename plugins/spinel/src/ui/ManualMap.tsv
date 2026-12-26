@@ -1,0 +1,15 @@
+# Control ID	anchor	row	see also (anchors, space-separated); docs/MANUALS.md
+tightness	controls	Tightness	how-close-is-close-enough
+range	controls	Range	latency
+bypass	controls	Bypass	latency
+role	lead-and-double		names-and-following
+name	controls	Name	names-and-following
+follow	names-and-following		lead-and-double
+learn	learn		what-the-status-says when-a-double-changes
+learnAll	learn		what-the-status-says
+clearEdits	controls	Clear edits	the-timing-display
+timing	the-timing-display		learn how-close-is-close-enough
+doubles	what-the-status-says		learn
+undo	controls	Undo, Redo
+redo	controls	Undo, Redo
+settings	window-and-theme

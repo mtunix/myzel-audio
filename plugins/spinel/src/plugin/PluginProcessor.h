@@ -1,7 +1,9 @@
 #pragma once
 
+#include "common/plugin/ParameterUndo.h"
 #include "common/plugin/SessionSnapshot.h"
 #include "plugin/Engine.h"
+#include "plugin/Parameters.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -52,6 +54,8 @@ public:
     void updateTrackProperties (const TrackProperties&) override;
 
     juce::AudioProcessorValueTreeState& getState() noexcept { return apvts; }
+    /** The parameters' and the edits' one history; the editor writes the edits' steps. */
+    juce::UndoManager& getUndoManager() noexcept { return undo; }
 
     // Message thread from here on, unless said otherwise.
     Role getRole() const noexcept { return role.load(); }
@@ -91,7 +95,9 @@ private:
     void publishName();
     void updateLatency();
 
-    juce::AudioProcessorValueTreeState apvts;
+    juce::UndoManager undo;
+    juce::AudioProcessorValueTreeState apvts;       // no undo manager of its own: see ParameterUndoRecorder
+    myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undo, { params::bypass } };
     myzel::plugin::SessionSnapshot snapshot { apvts };
 
     std::atomic<Role> role { Role::dbl };
@@ -103,7 +109,7 @@ private:
     std::atomic<float>* bypassValue = nullptr;
     std::atomic<double> songSeconds { -1.0 };
     std::atomic<float> peak { 0.0f };
-    std::atomic<bool> learnedChanged { false };
+    std::atomic<bool> learnedChanged { false }, forgetUndo { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SpinelProcessor)
 };

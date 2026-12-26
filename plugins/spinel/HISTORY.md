@@ -32,3 +32,14 @@ Test material, none of it in the repository: VCTK 0.92 and VocalSet (both CC BY 
   above the lead's. The worst word stays 74 ms off, offline too: the matcher's error, not the host's.
 - A render started mid-take equals the whole render from 35 ms in; before that the material was never played to the plugin.
 - **Not covered:** a live loop or seek in REAPER (the tests drive both), other hosts, other formats, macOS, Windows.
+
+## M2, the workbench editor (2026-12-26)
+
+- **Built:** one window for both roles (`src/ui/DESIGN.md`): the timing display with draggable matches and parts left alone, the
+  lead's list of doubles, the manual's sections in the help card. Parameters and edits share one undo history.
+- **Self-test:** 99 checks in both themes, run six times in a row without a failure. It found an undo that did not reach the
+  parameters (now `ParameterUndoRecorder`, as the siblings).
+- **Looked at:** 17 scenes, both roles, both themes, 640 × 360 to 1400 × 700. Fixed from the pictures: advice cut short at the
+  minimum size, labels cut at the display's edge, Learn looking active while disabled, one hint for every empty state.
+- A full repaint of the double's window takes 2.4 ms warm at 860 × 460.
+- **Not covered:** a screen reader, a real mouse in a host.

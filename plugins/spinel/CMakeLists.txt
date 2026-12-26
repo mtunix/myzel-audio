@@ -7,6 +7,7 @@
 #   src/dsp/play      a double's audio path
 #   src/dsp/learn     what a double knows, and its bytes in the session
 #   src/plugin        processor, parameters, session state, the worker (NOTES.md)
+#   src/ui            the workbench editor (DESIGN.md)
 #   tools/align       SpinelAlign: the same, offline, on two WAV files
 project(Spinel VERSION 0.1.0 LANGUAGES C CXX)
 
@@ -19,5 +20,6 @@ myzel_add_plugin(Spinel
     LV2_CLASS UtilityPlugin
     DSP_LIBRARIES MyzelLink
     NO_STANDALONE
-    KEYBOARD_FOCUS
-    GENERIC_EDITOR)
+    KEYBOARD_FOCUS)
+
+target_link_libraries(SpinelShared INTERFACE MyzelWorkbench)

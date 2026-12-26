@@ -102,8 +102,7 @@ where one vowel runs into the next (`src/dsp/match/NOTES.md`, *Labels*).
 - **M2, the workbench editor: done** (2026-12-26). `HISTORY.md`, `src/ui/DESIGN.md`.
 - **M3, manual, validation, host tests: done** (2026-12-26). `HISTORY.md`. Not released: *Open* comes first.
 - **M4, a network for the matching, fewer joins: done** (2026-12-26). `HISTORY.md`.
-
-- **M5, correcting and steering: in work** (2026-12-26). Below.
+- **M5, correcting and steering: done** (2026-12-26). Below, and `HISTORY.md`.
 
 ## M5: correcting and steering
 

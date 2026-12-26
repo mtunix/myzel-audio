@@ -76,3 +76,19 @@ After the maintainer's listening pass on the kit ("quite good"; wanted: more pre
   91 ms before, 16.0 after (first matcher 15.5), the worst word 49 ms off (74).
 - **The kit's ten passages**, Tightness 80, by the labels: mean 31 → 29 ms, words over 50 ms off 25 → 21 of 178, joins 679 → 465.
   Better in most, not in all (`src/dsp/match/NOTES.md`, *Known mistakes*). The blind A/B kit awaits the maintainer's ears.
+
+## M5, correcting and steering (2026-12-26)
+
+From a comparison with the market's usual aligner. PLAN.md, *M5* has the parts; Settled 28 to 30 the decisions.
+
+- **The double's window:** matches added by hand, *Sung / Aligned*, matches to check in the status, a view that follows, Escape.
+- **The lead's window:** each double's Tightness, one knob for all, matches to check per double. The link's layout is version 2.
+- **The review** (an agent that wrote none of it) found nine defects, most shown by running them. Fixed: the selection and a drag went by place in
+  the list and could act on another match; a match set by hand could vanish 30 ms from its neighbour, or under a narrower Range; the playhead
+  and A stood ahead of what is heard by the latency; a window closed or a session loaded during a drag; a lead's request beating a loaded
+  session; the view not following after a stop; *Aligned* while bypassed; a slow drag passing over matches. Left as it is: a match moved over
+  80 ms on both sides (`src/ui/DESIGN.md`, *Known*).
+- **Found on the way:** a learned double that was a lead for a while said "Not learned".
+- **Gate:** 121 tests of Spinel and Calcite (one skipped: CalciteTap's LV2 bypass), 198 editor checks, pluginval 10 (VST3, LV2),
+  clap-validator (32 pass, 11 skipped, one warning as before). REAPER 7: learned, saved, reopened and rendered, 91 ms before, 16.0 after,
+  the worst word 49 ms off, as in M4; loop and seek in VST3, CLAP and LV2, each obeying a Tightness asked for from another process.

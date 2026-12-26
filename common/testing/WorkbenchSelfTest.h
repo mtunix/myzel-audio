@@ -399,7 +399,8 @@ void checkManualCard (Processor& p, const ManualCardSpec& spec)
     editor->keyPressed (f1);
     expect (urls.size() == 1 && urls[0] == detail::url (sectionLink.anchor), text ("F1 again opens the section online", urls.isEmpty() ? juce::String ("nothing") : urls[0]));
     card.getFullManualLink().triggerClick();
-    pump (30);
+    for (int tries = 0; tries < 60 && urls.size() < 2; ++tries)     // the click is a message; a busy machine brings it late
+        pump (30);
     expect (urls.size() == 2 && urls[1] == urls[0] && help.isOpen(), "Full manual ↗ opens it too, and the card stays");
 
     if (auto links = card.getSeeAlsoLinks(); ! links.empty())

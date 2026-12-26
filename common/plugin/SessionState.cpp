@@ -7,24 +7,10 @@ namespace myzel::plugin::sessionState
 
 namespace
 {
-    /** The saved tree, with a parameter value that is not finite replaced by its default. */
-    juce::ValueTree withFiniteValues (const juce::AudioProcessorValueTreeState& apvts, const juce::ValueTree& saved)
+    juce::ValueTree readAs (const juce::Identifier& type, const void* data, int sizeInBytes)
     {
-        auto state = saved;
-
-        for (auto* p : apvts.processor.getParameters())
-            if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
-                if (const auto child = saved.getChildWithProperty ("id", ranged->getParameterID());
-                    child.isValid() && ! std::isfinite ((float) child.getProperty ("value")))
-                {
-                    if (state == saved)
-                        state = saved.createCopy();
-
-                    state.getChildWithProperty ("id", ranged->getParameterID())
-                        .setProperty ("value", ranged->convertFrom0to1 (ranged->getDefaultValue()), nullptr);
-                }
-
-        return state;
+        const auto xml = juce::AudioProcessor::getXmlFromBinary (data, sizeInBytes);
+        return xml != nullptr && xml->hasTagName (type) ? juce::ValueTree::fromXml (*xml) : juce::ValueTree();
     }
 }
 
@@ -46,14 +32,38 @@ void write (juce::ValueTree state, int version, juce::MemoryBlock& destData)
         juce::AudioProcessor::copyXmlToBinary (*xml, destData);
 }
 
+juce::ValueTree read (const SessionSnapshot& snapshot, const void* data, int sizeInBytes)
+{
+    return readAs (snapshot.getType(), data, sizeInBytes);
+}
+
 juce::ValueTree read (const juce::AudioProcessorValueTreeState& apvts, const void* data, int sizeInBytes)
 {
-    const auto xml = juce::AudioProcessor::getXmlFromBinary (data, sizeInBytes);
+    return readAs (apvts.state.getType(), data, sizeInBytes);
+}
 
-    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
-        return {};
+juce::ValueTree withFiniteValues (const juce::AudioProcessorValueTreeState& apvts, const juce::ValueTree& saved)
+{
+    auto state = saved;
 
-    return juce::ValueTree::fromXml (*xml);
+    for (auto* p : apvts.processor.getParameters())
+        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
+            if (const auto child = saved.getChildWithProperty ("id", ranged->getParameterID());
+                child.isValid() && ! std::isfinite ((float) child.getProperty ("value")))
+            {
+                if (state == saved)
+                    state = saved.createCopy();
+
+                state.getChildWithProperty ("id", ranged->getParameterID())
+                    .setProperty ("value", ranged->convertFrom0to1 (ranged->getDefaultValue()), nullptr);
+            }
+
+    return state;
+}
+
+void restore (SessionSnapshot& snapshot, const juce::ValueTree& state)
+{
+    snapshot.restore (state);
 }
 
 void restore (juce::AudioProcessorValueTreeState& apvts, const juce::ValueTree& saved)

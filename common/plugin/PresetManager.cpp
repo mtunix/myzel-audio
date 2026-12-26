@@ -54,7 +54,7 @@ namespace
     private:
         bool swapTo (const juce::ValueTree& document)
         {
-            auto child = host.getState().state.getOrCreateChildWithName (type, nullptr);
+            auto child = host.liveState().getOrCreateChildWithName (type, nullptr);
             host.presetDocumentChanging();
             child.copyPropertiesAndChildrenFrom (document, nullptr);
             host.presetDocumentChanged();
@@ -217,10 +217,15 @@ PresetManager::PresetManager (PresetHost& h, PresetFormat f)
       format (std::move (f))
 {
     scanUserPresets();
+
+    if (auto* session = host.getSession())
+        session->onAdopted = [this] (bool replacedAnEdit) { sessionAdopted (replacedAnEdit); };
 }
 
 PresetManager::~PresetManager()
 {
+    if (auto* session = host.getSession())
+        session->onAdopted = nullptr;
     reader.reset();
 }
 
@@ -368,11 +373,11 @@ juce::ValueTree PresetManager::capture() const
             t.setProperty (juce::Identifier (id), p->convertFrom0to1 (p->getValue()), nullptr);
 
     for (const auto& s : format.stateProperties)
-        t.setProperty (s.id, apvts.state.getProperty (s.id, s.defaultValue), nullptr);
+        t.setProperty (s.id, host.liveState().getProperty (s.id, s.defaultValue), nullptr);
 
     if (format.document.has_value())
     {
-        const auto child = apvts.state.getChildWithName (format.document->childType);
+        const auto child = host.liveState().getChildWithName (format.document->childType);
         t.appendChild (child.isValid() ? child.createCopy() : juce::ValueTree (format.document->childType), nullptr);
     }
 
@@ -383,7 +388,7 @@ bool PresetManager::documentDiffers (const juce::ValueTree& snapshot) const
 {
     const auto& type = format.document->childType;
     const auto wanted = snapshot.getChildWithName (type);
-    const auto current = host.getState().state.getChildWithName (type);
+    const auto current = host.liveState().getChildWithName (type);
     return ! (current.isValid() && current.isEquivalentTo (wanted.isValid() ? wanted : juce::ValueTree (type)));
 }
 
@@ -392,7 +397,7 @@ void PresetManager::replaceDocument (const juce::ValueTree& snapshot)
     const auto& type = format.document->childType;
     const auto wanted = snapshot.getChildWithName (type);
     auto after = wanted.isValid() ? wanted.createCopy() : juce::ValueTree (type);
-    const auto current = host.getState().state.getChildWithName (type);
+    const auto current = host.liveState().getChildWithName (type);
 
     // An A/B switch between two sounds of one instrument rebuilds nothing.
     if (current.isValid() && current.isEquivalentTo (after))
@@ -402,8 +407,23 @@ void PresetManager::replaceDocument (const juce::ValueTree& snapshot)
     host.getUndoManager().perform (new DocumentSwap (host, type, std::move (before), std::move (after)));
 }
 
+void PresetManager::sessionAdopted (bool replacedAnEdit)
+{
+    // What the host was told of an edit the restore ran into, told again from the session.
+    host.mixLockChanged (isMixLocked());
+    host.currentPresetChanged (getCurrentName(), isCurrentUserPreset());
+
+    if (replacedAnEdit && format.document.has_value())
+    {
+        host.presetDocumentChanging();
+        host.presetDocumentChanged();
+    }
+}
+
 void PresetManager::apply (const juce::ValueTree& snapshot, const juce::String& undoName)
 {
+    const SessionSnapshot::Edit edit (host.getSession());
+
     // A sound applied meanwhile (A/B, a compiled preset) wins over a document still being read.
     if (! delivering)
     {
@@ -442,8 +462,8 @@ void PresetManager::apply (const juce::ValueTree& snapshot, const juce::String& 
         if (isStateLocked (s.lockId))
             continue;
 
-        if (const auto target = snapshot.getProperty (s.id, s.defaultValue); apvts.state.getProperty (s.id) != target)
-            apvts.state.setProperty (s.id, target, &host.getUndoManager());
+        if (const auto target = snapshot.getProperty (s.id, s.defaultValue); host.liveState().getProperty (s.id) != target)
+            host.liveState().setProperty (s.id, target, &host.getUndoManager());
     }
 
     if (format.document.has_value())
@@ -457,6 +477,7 @@ void PresetManager::load (int index)
     if (! juce::isPositiveAndBelow (index, (int) entries.size()))
         return;
 
+    const SessionSnapshot::Edit edit (host.getSession());
     const auto e = entries[(size_t) index];
 
     if (format.document.has_value() && e.file != juce::File())
@@ -521,6 +542,7 @@ bool PresetManager::deliver()
         return false;
     }
 
+    const SessionSnapshot::Edit edit (host.getSession());
     const auto& r = done->request;
     {
         const juce::ScopedValueSetter<bool> guard (delivering, true);
@@ -741,7 +763,7 @@ bool PresetManager::isModified() const
                 return true;
 
         for (const auto& s : format.stateProperties)
-            if (! isStateLocked (s.lockId) && apvts.state.getProperty (s.id, s.defaultValue) != baseline.getProperty (s.id, s.defaultValue))
+            if (! isStateLocked (s.lockId) && host.liveState().getProperty (s.id, s.defaultValue) != baseline.getProperty (s.id, s.defaultValue))
                 return true;
 
         return baseline.getProperty (uistate::documentRevision).toString() != revisionText (host.documentRevision());
@@ -768,7 +790,7 @@ bool PresetManager::isModified() const
     }
 
     for (const auto& s : format.stateProperties)
-        if (! isStateLocked (s.lockId) && apvts.state.getProperty (s.id, s.defaultValue) != values.getProperty (s.id, s.defaultValue))
+        if (! isStateLocked (s.lockId) && host.liveState().getProperty (s.id, s.defaultValue) != values.getProperty (s.id, s.defaultValue))
             return true;
 
     return false;

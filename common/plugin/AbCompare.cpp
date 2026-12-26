@@ -41,6 +41,7 @@ void AbCompare::storeInto (int slot)
 
 void AbCompare::selectSlot (int slot)
 {
+    const SessionSnapshot::Edit edit (host.getSession());
     slot = juce::jlimit (0, 1, slot);
     const auto active = getActiveSlot();
 

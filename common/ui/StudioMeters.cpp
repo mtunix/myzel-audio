@@ -2,6 +2,9 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
+#include <cmath>
+
 namespace myzel::ui
 {
 
@@ -17,6 +20,12 @@ namespace
             return juce::String::fromUTF8 ("\xe2\x88\x92\xe2\x88\x9e");   // minus infinity
 
         return (db > 0.05f ? "+" : "") + juce::String (db, 1);
+    }
+
+    /** An infinity would stay in the ballistics for good, and a peak of 1e25 take half a minute to fall. */
+    float dbForLevel (float gain)
+    {
+        return std::isfinite (gain) ? std::min (juce::Decibels::gainToDecibels (gain, -120.0f), StudioMeters::highestDb) : -120.0f;
     }
 }
 
@@ -75,8 +84,8 @@ float StudioMeters::yForDb (float db, juce::Rectangle<float> bar) const noexcept
 
 void StudioMeters::advance (Level& c, float rms, float peak, float dt)
 {
-    const auto rmsDb = juce::Decibels::gainToDecibels (rms, -120.0f);
-    const auto peakDb = juce::Decibels::gainToDecibels (peak, -120.0f);
+    const auto rmsDb = dbForLevel (rms);
+    const auto peakDb = dbForLevel (peak);
 
     c.levelDb = rmsDb >= c.levelDb ? rmsDb : c.levelDb + (rmsDb - c.levelDb) * (1.0f - std::exp (-dt / releaseSeconds));
 

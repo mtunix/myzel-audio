@@ -190,8 +190,9 @@ void EditorShell::timerCallback()
 //==============================================================================
 void EditorShell::valueTreeRedirected (juce::ValueTree&)
 {
-    // Hosts may restore a session off the message thread (JUCE's LV2 wrapper does); the editor follows on it.
-    if (juce::MessageManager::existsAndIsCurrentThread())
+    // A session a host restored off the message thread (JUCE's LV2 wrapper does) is taken in here, perhaps in the
+    // middle of an edit or of this editor's constructor: followed a message later.
+    if (! plugin::SessionSnapshot::isAdopting())
         sessionRestored();
     else
         triggerAsyncUpdate();

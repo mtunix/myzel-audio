@@ -121,7 +121,7 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 | `Drawing` | cached layers, the 4-unit grid snap, legends, screws, recesses, grooves, shadows, grain, glow |
 | `PanelArtwork` | the static front panel from a spec (knob scales, wells, grooves, legends) |
 | `Knob` | rotary control: drag/fine/wheel/keys/typed entry (Alt, Ctrl or Cmd-click; a right-click too, or, where its Tip has a manual entry, a menu with **Type a value...** and **<Name> in the manual**, F1), re-bindable, accessibility; takes the mouse down to just above its printed title (`getHitBounds`: the title's centre less 8 px), so the title's row is the panel's; double-click and Delete return to the parameter's default, or to the view's reset value (`setResetValue`, asked at the gesture, as Slider's double-click return value: Mulberry's A and B, the machine's starting point); disabled, it answers no gesture and keeps its tip and manual entry (JUCE itself sends a disabled component the mouse) |
-| `PressOwner` | which pointer holds a control or a handle (*One pointer at a time*, below): the knob, the studio's slider, the workbench's knobs and fields, the displays of Halite, Galena and Basalt |
+| `PressOwner` | which pointer holds a control or a handle (*One pointer at a time*, below): the knob, the studio's slider, the workbench's knobs and fields, the displays of every plugin that has draggable ones |
 | `LampButton` | console key, a select key (LED bar) or a toggle key (round lamp); square, wide, compact; latching or momentary; Space or Return clicks it; takes the mouse on the key and 4 px around it (`getHitBounds`), not on the rest of its margin (shadow, focus ring) |
 | `ValueBubble` | the value read-out while hovering or dragging (above large knobs, over a deck knob's printed value); one per panel, a child of the panel, and a knob converts its anchor into the bubble's parent, so knobs nested deeper (the decks' trays) place it right |
 | `HeaderButton`, `PresetDisplay`, `HeaderBar` | the header rail (`HeaderConfig` per plugin) |
@@ -331,7 +331,7 @@ layer over the view:
 - `PresetManager::onChange` (header and padlock) and the session listener: a session restored
   by the host refreshes the header, calls the view's `sessionRestored()` and then follows the
   session's view. Restored on another thread, it touches no component there: the editor follows on
-  the message thread, as the workbench's shell does (issue #93).
+  the message thread, as the workbench's shell does (issue #93; *Restoring on any thread*).
 
 A view keeps only its own controls and per-frame work; it calls `refreshHeader` when it changes
 something the header shows. Switching is immediate (the header is not part of the view it
@@ -347,7 +347,8 @@ machine: a value the plugin picked); `setAccessibleValueText` gives screen reade
 than the printed one ("Valve (by machine)"); both off by default; `StudioToggle`
 chips/switches/blocks/segments; `SelectorRow` lists), `StudioMeters` (level bars
 plus an optional gain-reduction bar, configured per plugin; `reductionDbForGain` and
-`minimumShownDb` are the bar's conversion and cut-off, which the panels' `ReductionStrip` shares) and `studio::drawCard`. Card layout
+`minimumShownDb` are the bar's conversion and cut-off, which the panels' `ReductionStrip` shares; a level that is
+not finite counts as none and one past +40 dBFS (`highestDb`) as that, so no bad sample stands in it for good) and `studio::drawCard`. Card layout
 is the plugin's; the grid (12 px gutters, selector column left, output column right) is shared.
 
 ## Workbench
@@ -926,13 +927,74 @@ in their self-tests.
   latency mode). `copyWithParameters()` is the published tree with every parameter's value as it is now, since the
   APVTS writes an automated value into the tree only on its timer; at rest the bytes are those of the live tree.
   `testing/SessionChecks.h` has the tests every plugin's session cases use. `sessionState::write (apvts, …)` reads the
-  live tree and is for tests.
+  live tree and is for tests. It also takes a restore on any thread (*Restoring on any thread* below).
 - `UiState.h`: the shared UI state keys (scale, view, preset name, A/B, mix lock; a document
   preset's file and baseline).
 - `SettingsFile`: the user's settings, never the session's: `userApplicationDataDirectory/Myzel
   Audio/<plugin>/<plugin>.settings`, opened afresh by every reader so open instances agree. The
   default view (`viewPreference`), Start Wet and the workbench's `UserSettings` keep their keys
   there; `ScratchSession` redirects it.
+- `TypedNumber.h`: typed text and the parameters that read it, for every plugin (issues #103, #107; *to confirm*). Tested in
+  Mulberry's `TypedNumberTests.cpp`.
+  - **The number** (`plainNumber`): a printed minus or dash is a '-', a decimal comma a point. With a comma and a point the
+    last one is the decimal ("1.000,5", "1,000.5"). A comma alone separates thousands only after one to three digits that
+    are not just zeros and before exactly three ("1,000 Hz"; "0,125 s" and "1000,125" are decimals), so "19,998 kHz" is
+    19998 kHz. A CLAP host's text arrives as UTF-8 read byte by byte; `decodedText` puts it back together first.
+  - **Readers**, each nothing where there is no number: `numberIn` (at the start), `numberAnywhereIn`, `sidedNumberIn`
+    ("dark 3.5" is negative), and the strict `onlyNumberIn`, `hertzIn` (a k is kilohertz) and `millisecondsIn` (µs, ms, s),
+    which refuse a second number or sign ("5-3", "1e4"). Words are the parameter's own.
+  - **Parameters:** `floatParameter`, `choiceParameter`, `switchParameter` leave the value where it is when the text says
+    nothing; JUCE alone takes 0, the first choice or Off. A choice takes its names in any case, a switch its own two words,
+    on/off, yes/no, true/false or a number. A read-out never prints `String (x, 0)`: in JUCE that is as many decimals as
+    x needs ("38.028 ms"), not none; `String (roundToInt (x))` is.
+
+### Restoring on any thread
+
+A host may restore a session on a thread of its own, with the editor open or not, a message loop running or not, and its
+message thread blocked until the restore returns (issue #101; *to confirm*). So `sessionState::restore (snapshot, state)`
+never waits for the message thread, and the live state tree and its listener list belong to that thread alone:
+
+- **On the message thread** a restore is what it was: `replaceState()`, the listeners called before it returns.
+- **On any other thread** the parameters are set and the restored tree is published before it returns, so the sound is
+  right and a save holds the session at once, to the byte. The live tree waits: the message thread takes the session in
+  (*adopts* it) in its next message, with the parameters' values as they are by then (automation since the restore stays;
+  a value that arrives during the adoption is noted, atomics only, and set again if the adoption has set it back), clears
+  the undo history given to the snapshot, and calls `onAdopted`. An editor follows an adoption a message later
+  (`SessionSnapshot::isAdopting()`), since it may happen inside an edit or the editor's own constructor.
+- **An edit made after the restore is never lost.** A parameter keeps the value it has when the session is adopted. A write
+  to the tree adopts first: `SessionSnapshot::tree()` does, and every writer gets the tree there (`getUiState()`,
+  `PresetHost::liveState()`, Agate's `getInstrument()`), never from `getState().state`. `lostWrites()` counts the writes
+  that went around it, and `checkRestoreElsewhere` checks that there are none. (The undo step of such an edit goes with
+  the old history.)
+- **An edit the restore runs into loses whole**, the restore being the newer: a preset load or an A/B recall is a
+  `SessionSnapshot::Edit`, and an undo step belongs to the history the restore ends. The parameters they set get the
+  session's values back at the adoption.
+- **The newest restore wins**, also of two on two host threads at once, parameter by parameter; one that waits is dropped
+  with the processor. With no message loop at all it waits for good, and sound and saves are still the session's.
+- **A damaged value** (no finite number) becomes the parameter's default on every thread (`withFiniteValues`).
+- **While a restore sets its parameters** a save on any thread gets the restored session whole.
+- **State that is no parameter** is taken from the restored `state` in `setStateInformation`, never from the live tree. What
+  mirrors the tree is set before the restore publishes it, so an adoption or an edit on the message thread always comes
+  after it: Galena's oversampling and Inkcap's seed (`follow`), Calcite's link ID, name and Placement, the mix lock and the
+  program. The latency modes, which the tree does not hold, and Agate's instrument document follow it. Switch's slots stay
+  with its timer.
+
+A new plugin gives the snapshot its undo manager, returns `snapshot.tree()`'s child from `getUiState()` and the snapshot from
+`getSession()`.
+
+Rejected: a lock around `replaceState()` and the listener list, since the message thread reads and writes the tree without
+one all over the plugins, and a lock held while listeners and the host are called can deadlock with a host that waits; a
+listener that lives as long as the processor and hands restores to the editors, which leaves the same reads and writes; and
+replacing the tree on the message thread while the host's thread waits, which hangs a host that blocks it.
+
+Left: JUCE has no compare-and-set for a parameter, so of two values set within the same few nanoseconds (the adoption's
+second look at one and the host's next) the older can stay until the host sends another. JUCE keeps the reported latency in a plain `int`, which a restore and a change of it on the message thread at the same
+moment both write (seen by ThreadSanitizer in Calcite's Switch); the next adoption writes it again.
+
+A processor's timers and messages run on the message thread, so that thread must not be at work while the processor is
+created or deleted. JUCE's LV2 wrapper on Linux did both on the host's thread and crashed (issue #118; *to confirm*); our
+patch (`cmake/patches/juce-lv2.patch`) holds the message thread meanwhile, for a second at most: with an editor open it is
+the host's own UI thread, which the host may be blocking. The "LV2 lifecycle" tests check it.
 
 ## Start Wet
 
@@ -992,7 +1054,8 @@ by `tools/release.py screenshots <id>` (`docs/RELEASING.md`, *The screenshots*).
 | File | Role |
 |---|---|
 | `UiTestKit` | `check`, mouse events and drags, gesture recorder, parameter helpers, `saveSnapshot`, `focusRepaints` (whether keyboard focus changes how part of a component paints: a disc knob's read-out and label must not; the focus returns to where it was), `brightRows` (where a lit key's LED and label caps sit, for placement checks), `stripPixels` (what a `ReductionStrip` draws in its parent's render: the lit run, anything lit outside its window, the unlit window's brightness) |
-| `SessionChecks` | a session saved on another thread (*Presets, A/B, session*): `checkSavesWhileEditing` (2 s of saves while the plugin's own edits run, each one whole), `checkSaveLeavesTheTree` (an automated value is in the save, the live tree untouched), called from each plugin's `SessionTests.cpp` |
+| `SessionChecks` | a session saved on another thread (*Presets, A/B, session*): `checkSavesWhileEditing` (2 s of saves while the plugin's own edits run, each one whole), `checkSaveLeavesTheTree` (an automated value is in the save, the live tree untouched); one restored on another thread: `checkRestoreElsewhere` (step by step, no message loop: the save right after, a second restore, automation, edits and a preset load after it, one in the middle of an A/B recall and of a preset load) and `checkRestoresOnAHostThread` (2 s of restores while the message loop runs the plugin's edits or opens and closes its editor). Called from each plugin's `SessionTests.cpp` |
+| `ParameterTextChecks` | text, value, text (issue #103): `checkTextRoundTrips` reads every parameter of a processor at its ends, its default, 100 even steps and both sides of every place where the text changes its form (Off, a unit, a decimal less), types each text back in, also as the CLAP wrapper hands it over (UTF-8 read byte by byte), and checks the second text equals the first. Issue #107 adds: no text with three decimals or more (unless beside a whole number that means something, "0.001 st") and no more than two counts of decimals for numbers of one size, text that says nothing leaves the value where it stands, and a choice takes its names in any case. `checkTextRoundTrip` takes one parameter, or a pair of functions for a text the editor makes itself. A text that follows another parameter is checked once per value of that one. Called from each plugin's `[text]` test |
 | `ScratchSession` | redirects every file written for the user (user presets, the settings file) to a fresh temp folder, and deletes it afterwards. Create it before any processor: the `PresetManager` scans its folder when it is built |
 | `SnapshotTool` | the tool's `main()` (`runSnapshotTool`): arguments, `--selftest` (exit 1 on a failure), the 8× `--leakcheck`, scenes and timing, `--tips` (only the tooltip sheet: `saveTipSheet` draws the plugin's representative tips with the real `KitLookAndFeel` into `tooltips.png` and `tooltips@2x.png`), all in a scratch session. The plugin brings its scenes, meter seeding, self-test and tips |
 | `StartWetChecks` | Start Wet's cases through a send effect's processor (return track, other tracks, Always and Never, restores in every order, a prepare on another thread, later track changes, outside a wrapper), called from each plugin's `StartWetTests.cpp` |

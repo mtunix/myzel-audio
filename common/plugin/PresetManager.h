@@ -1,5 +1,7 @@
 #pragma once
 
+#include "common/plugin/SessionSnapshot.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <cstdint>
@@ -20,7 +22,17 @@ public:
     virtual juce::AudioProcessorValueTreeState& getState() noexcept = 0;
     virtual juce::UndoManager& getUndoManager() noexcept = 0;
 
-    /** The session's UI state (see UiState.h). */
+    /** The processor's snapshot, which takes in a session the host restored on another thread; none in a bare test host. */
+    virtual SessionSnapshot* getSession() noexcept { return nullptr; }
+
+    /** Message thread: the state tree to read and write, such a session taken in first. Never getState().state for that. */
+    juce::ValueTree liveState()
+    {
+        auto* session = getSession();
+        return session != nullptr ? session->tree() : getState().state;
+    }
+
+    /** The session's UI state (see UiState.h), a child of liveState(). */
     virtual juce::ValueTree getUiState() = 0;
 
     /** Called after a preset or A/B slot was applied (e.g. start a fresh engine so the old sound rings out). */
@@ -230,6 +242,7 @@ private:
     class Reader;
 
     void notify();
+    void sessionAdopted (bool replacedAnEdit);
     juce::File fileFor (const juce::String& name) const;
     juce::ValueTree readPresetFile (const juce::File& file) const;
     juce::ValueTree snapshotFromFactory (const FactorySnapshot& preset) const;

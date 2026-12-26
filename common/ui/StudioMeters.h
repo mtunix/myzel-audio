@@ -17,7 +17,8 @@ namespace myzel::ui
     Levels come from the processor's lock-free meter values (RMS per block, peaks as "max since
     last read", which takePeak() resets). The bars use a fast attack and a ~300 ms release; peaks
     hold for 1.5 s, then fall. A peak over 0 dBFS turns its read-out red until the meters are
-    clicked. The scale is cached; the bars repaint only when they move.
+    clicked. A level that is not finite counts as none, one past highestDb as highestDb, so a bad
+    sample does not stand in the meter for good. The scale is cached; the bars repaint only when they move.
 */
 class StudioMeters final : public juce::Component,
                            public juce::SettableTooltipClient
@@ -60,6 +61,7 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
 
     static constexpr float topDb = 6.0f, floorDb = -60.0f, reductionRangeDb = 24.0f;
+    static constexpr float highestDb = 40.0f;
 
     /** Less reduction than this (dB) shows as none, here and on the panels' ReductionStrip. */
     static constexpr float minimumShownDb = 0.05f;

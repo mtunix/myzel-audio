@@ -235,6 +235,24 @@ void checkTiming (Bench& bench)
     check (timing.selectionText().contains ("moved by hand"), "a screen reader hears where it stands");
     timing.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
     check (! c.hasEdits(), "Delete resets it");
+    {
+        auto known = *bench.dbl().getEngine().learned();
+        for (std::size_t i = 0; i < known.regions[0].points.size(); ++i)
+            known.regions[0].points[i].doubt = i == 4 || i == 7 ? 5.0 : 1.0;
+        bench.dbl().getEngine().setLearned (known);
+        c.refresh();
+        const juce::KeyPress next ('n', {}, 'n');
+        timing.keyPressed (next);
+        check (timing.selectedPoint() == 4 && timing.selectionText().contains ("not sure"), "N goes to the next match to check");
+        timing.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
+        check (! c.points()[4].toCheck() && ! timing.selectionText().contains ("not sure"), "one moved by hand needs no check");
+        timing.keyPressed (next);
+        const auto second = timing.selectedPoint();
+        timing.keyPressed (next);
+        check (second > 4 && c.points()[static_cast<std::size_t> (second)].toCheck() && timing.selectedPoint() == second, "and on to the next, round the song");
+        bench.dbl().getEngine().setEdits ({});
+        c.refresh();
+    }
     const auto whole = timing.viewLength();
     timing.keyPressed (juce::KeyPress ('+', {}, '+'));
     check (timing.viewLength() < whole, "+ zooms in");

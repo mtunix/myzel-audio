@@ -69,3 +69,5 @@ After the maintainer's listening pass on the kit ("quite good"; wanted: more pre
   flattered the network. New: resynthesised pairs with honest held notes, and two tests without labels (`src/dsp/match/NOTES.md`).
 - **Speed:** after Learn, a 3-minute song is matched in about 2 s and planned in 2 to 3 s (i7-7700K, busy).
 - **Tests:** the network's file, its reach, matching at three rates, room and edits, the 40 ms lag.
+- **Matches to check** (Settled 27): dashed lines, N steps through them. On real voices other words are marked four to ten times as
+  often as the same ones; a wrong match of the same words is marked about half the time.

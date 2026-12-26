@@ -11,7 +11,8 @@ timing. How to use it: the [manual](MANUAL.md).
 - **Learn** in a double, or **Learn all** in the lead. One phrase can be learned again on its own.
 - **Live:** the double is aligned while the song plays and in every render. No files are written, no audio is stored.
 - **Tightness** as a limit on how loose the double may stay; words inside it are untouched.
-- **The timing display:** drag a match, leave a part alone. Both survive learning again, with undo.
+- **The timing display:** drag a match, leave a part alone. Both survive learning again, with undo. Matches
+  Spinel is not sure of are dashed.
 - **Harmonies and other singers:** a small neural network, trained for this alone, hears the same word in different voices. It is
   part of the plugin and runs on your machine; nothing is sent anywhere.
 - **A new take is noticed** and played as recorded until it is learned.

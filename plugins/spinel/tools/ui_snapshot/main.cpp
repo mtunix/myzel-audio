@@ -86,6 +86,12 @@ void renderScenes (const juce::File& dir)
     };
     scene (bench.dbl(), dir, "09-double-edited-dark", w, h, T::dark, edit);
     bench.play (2.0, 4.0);
+    auto known = *bench.dbl().getEngine().learned();
+    for (auto& r : known.regions)
+        for (std::size_t i = 0; i < r.points.size(); ++i)
+            r.points[i].doubt = i % 9 == 4 ? 5.0 : 1.0;
+    bench.dbl().getEngine().setLearned (known);
+    scene (bench.dbl(), dir, "18-double-to-check-dark", w, h, T::dark);
     scene (bench.dbl(), dir, "10-double-playing-light", w, h, T::light);
     bench.stop();
     scene (bench.dbl(), dir, "11-double-minimum-dark", SpinelEditor::minWidth, SpinelEditor::minHeight, T::dark);

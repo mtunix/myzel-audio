@@ -28,6 +28,23 @@ goes. Constants: `MatchTuning`.
 How far each frame could shift and be less likely by no more than 0.5, up to 60 ms each way. The planner lets it stray that far for
 nothing, so joins gather where nobody could tell. The session keeps it. Around a point the user moved there is none.
 
+## Doubt
+
+The evidence's mean cost along the line within 150 ms of a point. From 4 up the display marks the match (`Point::unsure`); nothing
+else uses it (Settled 8 stands: Spinel decides nothing about what does not match).
+
+**The double sings something else**, real voices, share of matches marked (another sentence, or another part of the song):
+
+| | the same words | other words |
+|---|---|---|
+| Two people, speech | 10 % | 70 % |
+| Two people, sung | 7 % | 43 % |
+| One singer's takes | 4 % | 41 % |
+
+**The same words, matched wrongly:** a weaker sign. On the triples below, a word counts as marked when any of its three matches is:
+21 % are, and of those 24 % close their loop over 60 ms off, against 9 % of all. They hold 21 of the 39 such words. 37 of the 39 are
+speech, so for singing this says nothing. The 4 was chosen on these triples.
+
 ## Measured
 
 Points against the exact truth, before any join, and after planning at Tightness 100 (joins per word). *Before* is version 0.1.0's

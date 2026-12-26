@@ -64,6 +64,8 @@ private:
     void openMenu (juce::Point<float>);
     void deleteSelected();
     void nudge (double seconds);
+    void selectNextToCheck();
+    void bringIntoView();
 
     SpinelController& controller;
     double start = 0.0, length = 10.0;

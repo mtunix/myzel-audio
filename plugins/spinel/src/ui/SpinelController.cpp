@@ -139,7 +139,7 @@ void SpinelController::rebuild()
     for (const auto& r : known->regions)
         for (const auto& p : learn::pointsWithEdits (r, known->edits))
         {
-            const match::Point at { p.lead + r.startSeconds(), p.dbl + r.startSeconds() };
+            const match::Point at { p.lead + r.startSeconds(), p.dbl + r.startSeconds(), p.doubt };
             const auto edited = std::any_of (known->edits.points.begin(), known->edits.points.end(), [&at] (const auto& e) { return same (e, at); });
             shown.push_back ({ at, edited });
         }

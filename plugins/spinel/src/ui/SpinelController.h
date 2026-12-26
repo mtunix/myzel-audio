@@ -42,6 +42,8 @@ struct ShownPoint
 {
     match::Point at;
     bool edited = false;
+    /** The matcher is unsure, and nobody has decided it by hand. */
+    bool toCheck() const noexcept { return at.unsure() && ! edited; }
 };
 
 /**

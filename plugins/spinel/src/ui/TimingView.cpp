@@ -17,7 +17,7 @@ namespace
     constexpr float grabDistance = 9.0f;
     constexpr double shortestSection = 0.05;
     constexpr float loudestShown = 48.0f;       // dB from a lane's top to its middle line
-    enum { resetItem = 1, sectionItem, fitItem };
+    enum { resetItem = 1, sectionItem, checkItem, fitItem };
 
     /** What the empty display says to do. */
     juce::String hintFor (learn::Status status)
@@ -267,7 +267,12 @@ void TimingView::paint (juce::Graphics& g)
         const auto chosen = i == selected || i == hover.point;
         const auto ink = acts || p.edited || chosen ? t.accentText : t.secondary;
         g.setColour (ink.withMultipliedAlpha (still ? 0.4f : 1.0f));
-        g.drawLine ({ a.translated (0.0f, 3.0f), b.translated (0.0f, -3.0f) }, chosen ? 2.0f : 1.0f);
+        const juce::Line<float> line (a.translated (0.0f, 3.0f), b.translated (0.0f, -3.0f));
+        constexpr float dashes[] { 4.0f, 4.0f };
+        if (p.toCheck())
+            g.drawDashedLine (line, dashes, 2, chosen ? 2.0f : 1.0f);
+        else
+            g.drawLine (line, chosen ? 2.0f : 1.0f);
         for (const auto& c : { a, b })
         {
             const auto size = chosen ? 9.0f : 6.0f;
@@ -279,6 +284,8 @@ void TimingView::paint (juce::Graphics& g)
                 diamond.addRectangle (dot);
                 g.fillPath (diamond, juce::AffineTransform::rotation (juce::MathConstants<float>::pi * 0.25f, c.x, c.y));
             }
+            else if (p.toCheck())
+                g.drawEllipse (dot.reduced (0.5f), 1.5f);
             else
                 g.fillEllipse (dot);
         }
@@ -334,7 +341,7 @@ juce::String TimingView::textOf (int point) const
     const auto& p = controller.points()[static_cast<std::size_t> (point)];
     const auto ms = juce::roundToInt (1000.0 * p.at.late());
     return SpinelController::timeText (p.at.lead) + ", sung " + (ms == 0 ? juce::String ("in time") : juce::String (std::abs (ms)) + (ms > 0 ? " ms late" : " ms early"))
-         + (p.edited ? ", moved by hand" : "");
+         + (p.edited ? ", moved by hand" : p.toCheck() ? ", not sure" : "");
 }
 
 juce::String TimingView::selectionText() const
@@ -477,6 +484,8 @@ void TimingView::openMenu (juce::Point<float> at)
         select (-1, here);
         menu.addItem (sectionItem, "Follow the lead here again");
     }
+    const auto& points = controller.points();
+    menu.addItem (checkItem, "Next match to check", std::any_of (points.begin(), points.end(), [] (const ShownPoint& p) { return p.toCheck(); }));
     menu.addItem (fitItem, "Show everything");
     wb::addManualItem (menu, *this, getHelp());
     if (showMenu)
@@ -484,6 +493,8 @@ void TimingView::openMenu (juce::Point<float> at)
         {
             if (item == resetItem || item == sectionItem)
                 deleteSelected();
+            else if (item == checkItem)
+                selectNextToCheck();
             else if (item == fitItem)
                 fit();
         });
@@ -502,6 +513,25 @@ void TimingView::deleteSelected()
         select (-1);
     }
     repaint();
+}
+
+void TimingView::bringIntoView()
+{
+    const auto at = controller.points()[static_cast<std::size_t> (selected)].at.dbl;
+    if (at < start || at > start + length)
+        setView (at - 0.5 * length, length);
+}
+
+void TimingView::selectNextToCheck()
+{
+    const auto& points = controller.points();
+    const auto count = static_cast<int> (points.size());
+    for (int k = 1; k <= count; ++k)
+        if (const auto i = (std::max (-1, selected) + k) % count; points[static_cast<std::size_t> (i)].toCheck())
+        {
+            select (i);
+            return bringIntoView();
+        }
 }
 
 void TimingView::nudge (double seconds)
@@ -527,9 +557,7 @@ bool TimingView::keyPressed (const juce::KeyPress& key)
             return true;
         const auto forward = code == juce::KeyPress::rightKey;
         select (selected < 0 ? (forward ? 0 : count - 1) : std::clamp (selected + (forward ? 1 : -1), 0, count - 1));
-        const auto at = controller.points()[static_cast<std::size_t> (selected)].at.dbl;
-        if (at < start || at > start + length)
-            setView (at - 0.5 * length, length);
+        bringIntoView();
         return true;
     }
     if (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey)
@@ -546,6 +574,11 @@ bool TimingView::keyPressed (const juce::KeyPress& key)
     {
         const auto next = std::clamp (length * (key.getTextCharacter() == '+' ? 0.7 : 1.0 / 0.7), shortestView, longestView);
         setView (start + 0.5 * (length - next), next);
+        return true;
+    }
+    if (key.getTextCharacter() == 'n' || key.getTextCharacter() == 'N')
+    {
+        selectNextToCheck();
         return true;
     }
     if (code == juce::KeyPress::homeKey)

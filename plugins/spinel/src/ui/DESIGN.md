@@ -36,6 +36,8 @@ role at once).
   syllables. No waveform exists to draw: Spinel keeps no audio.
 - **A match** is in the accent when Tightness moves it, `secondary` when it stays as sung: turning the knob shows what it
   does. Moved by hand: a diamond instead of a dot, always in the accent. Shape carries it, not colour alone.
+- **To check**: where the matcher is unsure (`../dsp/match/NOTES.md`, *Doubt*) the line is dashed and its dots are rings, in
+  whichever colour it has. A hint where to listen; nothing plays differently. Moved by hand, it is decided and drawn whole.
 - **Left alone**: the accent's wash over the double's lane and the words under it; its matches at 40 %.
 - **The playhead** is a line in `text`, at the last block's song position.
 
@@ -47,6 +49,7 @@ role at once).
 | Drag elsewhere, Shift-wheel | moves along the song |
 | Wheel, pinch, + and - | zooms, about the pointer or the middle |
 | Left, Right | chooses a match and brings it into view |
+| N, or the menu | the next match to check, round the song |
 | Up, Down | moves it 5 ms (Shift 1 ms), later is up |
 | Delete | resets the chosen match, or follows again in the chosen section |
 | Home, double-click the ruler | shows everything |
@@ -55,7 +58,7 @@ role at once).
 A drag is one undo step. While it lasts the edit is live (`preview`), so a playing double follows the hand; `commit` puts one
 step in the history.
 
-**In words**, top right: the match under the pointer, or the chosen one, "0:04.2, sung 38 ms late, moved by hand". Screen
+**In words**, top right: the match under the pointer, or the chosen one, "0:04.2, sung 38 ms late, moved by hand" (or "not sure"). Screen
 readers get the chosen one's as the display's value.
 
 ## Doubles' list

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
 
 namespace spinel::match
 {
@@ -16,6 +17,7 @@ namespace
     constexpr float floorBelowPeakDb = 45.0f, phraseDb = -30.0f;
     constexpr int phraseGap = 12;           // frames below phraseDb between two phrases
     constexpr int beyondEnds = 100;         // frames an outermost point speaks for
+    constexpr int doubtReach = 30;          // frames on either side of a point
 
     /** Levels against the take's peak, and where sounds start. */
     struct Take
@@ -269,21 +271,39 @@ namespace
         double pointCost;
     };
 
+    /** The shift at every lead frame: straight lines between the points, and the outermost ones' beyond them. */
+    std::vector<double> shiftsAlong (const std::vector<Knot>& knots, int frames)
+    {
+        std::vector<double> shifts;
+        std::size_t n = 0;
+        for (int i = 0; i < frames; ++i)
+        {
+            while (n + 1 < knots.size() && knots[n + 1].frame <= i)
+                ++n;
+            const auto& a = knots[n];
+            const auto between = i > a.frame && n + 1 < knots.size();
+            shifts.push_back (between ? a.shift + (knots[n + 1].shift - a.shift) * (i - a.frame) / (knots[n + 1].frame - a.frame) : a.shift);
+        }
+        return shifts;
+    }
+
+    std::vector<double> costAlong (const std::vector<Knot>& knots, const Evidence& evidence)
+    {
+        auto along = shiftsAlong (knots, evidence.frames());
+        for (int i = 0; i < evidence.frames(); ++i)
+            along[static_cast<std::size_t> (i)] = static_cast<double> (evidence.between (i, static_cast<float> (along[static_cast<std::size_t> (i)])));
+        return along;
+    }
+
     std::vector<Room> findRoom (const std::vector<Knot>& knots, const Evidence& evidence, const MatchTuning& t)
     {
         std::vector<Room> room (static_cast<std::size_t> (evidence.frames()));
         const auto most = static_cast<int> (t.mostRoom * framesPerSecond);
         constexpr auto msPerFrame = 1000 / framesPerSecond;
-        std::size_t n = 0;
+        const auto shifts = shiftsAlong (knots, evidence.frames());
         for (int i = 0; i < evidence.frames(); ++i)
         {
-            while (n + 1 < knots.size() && knots[n + 1].frame <= i)
-                ++n;
-            const auto& a = knots[n];
-            auto shift = a.shift;
-            if (i > a.frame && n + 1 < knots.size())
-                shift += (knots[n + 1].shift - a.shift) * (i - a.frame) / (knots[n + 1].frame - a.frame);
-            const auto centre = std::clamp (static_cast<int> (std::lround (shift)), -evidence.range(), evidence.range());
+            const auto centre = std::clamp (static_cast<int> (std::lround (shifts[static_cast<std::size_t> (i)])), -evidence.range(), evidence.range());
             const auto limit = evidence.at (i, centre) + static_cast<float> (t.roomCost);
             const auto reach = [&] (int direction)
             {
@@ -311,9 +331,14 @@ Match matchTakes (const analysis::TakeAnalysis& leadTake, const analysis::TakeAn
     Settling (knots, evidence, options.tuning.pointCost).run();
 
     Match match;
-    for (const auto& k : knots)
-        match.points.push_back ({ static_cast<double> (k.frame) / framesPerSecond, (k.frame + k.shift) / framesPerSecond });
     match.room = findRoom (knots, evidence, options.tuning);
+    const auto along = costAlong (knots, evidence);
+    for (const auto& k : knots)
+    {
+        const auto from = along.begin() + std::clamp (k.frame - doubtReach, 0, evidence.frames()), to = along.begin() + std::clamp (k.frame + doubtReach, 0, evidence.frames());
+        match.points.push_back ({ static_cast<double> (k.frame) / framesPerSecond, (k.frame + k.shift) / framesPerSecond,
+                                  from == to ? 0.0 : std::accumulate (from, to, 0.0) / static_cast<double> (to - from) });
+    }
     return match;
 }
 

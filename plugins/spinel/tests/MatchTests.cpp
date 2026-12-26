@@ -104,6 +104,34 @@ TEST_CASE ("Match: finds every syllable at every rate, and leaves room in vowels
     }
 }
 
+// Other words need real voices to tell (src/dsp/match/NOTES.md, Doubt): this singer's five vowels are too alike.
+TEST_CASE ("Match: a passage the double leaves out is doubtful, one it sings is not", "[match]")
+{
+    const auto line = makeLine (0.4, 12.0, 8);
+    // Loose, or the matcher needs no points between the ends.
+    const auto loose = loosen (line, 0.08, 3);
+    auto missing = loose;
+    std::erase_if (missing, [] (const Syllable& s) { return s.start > 5.0 && s.start < 8.0; });
+    const auto lead = analysed (sing (line, 12.0, 48000.0), 48000.0, TakeAnalysis::Kind::lead);
+    const auto doubtIn = [&lead] (const std::vector<float>& audio, double from, double to)
+    {
+        double sum = 0.0;
+        int count = 0;
+        for (const auto& p : match::matchTakes (lead, analysed (audio, 48000.0, TakeAnalysis::Kind::dbl), {}).points)
+            if (p.lead > from && p.lead < to)
+            {
+                sum += p.doubt;
+                ++count;
+            }
+        REQUIRE (count > 0);
+        return sum / count;
+    };
+    const auto same = doubtIn (sing (loose, 12.0, 48000.0, 0.3f), 5.3, 7.7), without = doubtIn (sing (missing, 12.0, 48000.0), 5.3, 7.7);
+    CAPTURE (same, without);
+    CHECK (same < 3.0);
+    CHECK (without >= 4.0);
+}
+
 TEST_CASE ("Match: takes with nothing in them", "[match]")
 {
     const std::vector<float> silence (48000, 0.0f), nothing;
@@ -123,7 +151,7 @@ TEST_CASE ("Room: none around a point the user moved, and it survives the sessio
     region.start = 48000;
     region.frames.resize (1000);
     region.leadLevels.resize (1000, 80);
-    region.points = { { 1.0, 1.05 }, { 2.0, 2.1 }, { 3.0, 3.02 }, { 4.0, 4.0 } };
+    region.points = { { 1.0, 1.05 }, { 2.0, 2.1 }, { 3.0, 3.02, 4.5 }, { 4.0, 4.0 } };
     region.room.assign (1000, { 20, 35 });
 
     learn::Edits edits;
@@ -137,6 +165,8 @@ TEST_CASE ("Room: none around a point the user moved, and it survives the sessio
     const auto bytes = learn::toBytes (region);
     const auto back = learn::fromBytes (bytes.data(), bytes.size());
     REQUIRE (back);
+    CHECK (back->points[2].unsure());
+    CHECK_FALSE (back->points[1].unsure());
     CHECK (back->room[500].earlier == 20);
     CHECK (back->room[999].later == 35);
 }

@@ -13,8 +13,11 @@ struct Point
 {
     double lead = 0.0;
     double dbl = 0.0;
+    double doubt = 0.0;     // the evidence's cost around it; none for a point moved by hand
     /** How late the double is, in seconds; negative when early. */
     double late() const noexcept { return dbl - lead; }
+    /** Worth a listen, not wrong: most marked matches are right (NOTES.md, Doubt). */
+    bool unsure() const noexcept { return doubt >= 4.0; }
 };
 
 /** How far a frame's shift could move, earlier and later, and still be as likely: in a held vowel a lot, on a

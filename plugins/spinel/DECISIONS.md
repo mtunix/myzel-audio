@@ -44,3 +44,4 @@ Agreed with the user on 2026-12-25 (three rounds of questions).
     Built in because it won: 99 to 100 % of points within 20 ms on the exact tuning pairs, fewer joins. `src/dsp/net/NOTES.md`.
 26. **Uncertainty decides where joins go** (2026-12-26): where the network cannot tell two moments apart, a listener cannot either.
     `src/dsp/match/NOTES.md`, *Room*. Session format 3.
+27. **Matches to check are marked, not changed** (2026-12-26): dashed in the display where the network is unsure. 8 stands.

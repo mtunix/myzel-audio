@@ -92,12 +92,14 @@ upright line is in time. A slanted one is early or late.
 
 - **Move a match:** drag its point, on either side. Shift drags finely. A moved point becomes a diamond.
 - **Put it back:** double-click the point.
+- **Dashed lines** are matches Spinel is not sure of, often because the double sings something else there. Listen there first.
+  Most are right all the same, and a wrong one can be drawn like any other. **N** steps through them.
 - **Leave a part alone:** drag across the double. That part plays exactly as recorded. Right-click it to make it follow again.
 - **Zoom** with the wheel, move along the song with Shift and the wheel or by dragging the space between the lanes.
   Double-click the time at the top to see everything.
 
-From the keyboard: Left and Right step through the matches, Up and Down move the chosen one by 5 ms (Shift: 1 ms),
-Delete puts it back, + and - zoom, Home shows everything.
+From the keyboard: Left and Right step through the matches, N goes to the next dashed one, Up and Down move the chosen one
+by 5 ms (Shift: 1 ms), Delete puts it back, + and - zoom, Home shows everything.
 
 **When to help it.** Where the double sings other words than the lead, or holds a note the lead doesn't, there is no
 right match, and Spinel won't guess that for you. Leave such a part alone.

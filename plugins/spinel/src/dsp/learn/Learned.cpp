@@ -15,6 +15,7 @@ namespace
     constexpr double leastApart = 0.030;
     constexpr std::uint32_t formatVersion = 3;
     constexpr double mostSeconds = 3600.0;
+    constexpr double doubtSteps = 16.0;
     constexpr std::size_t bytesPerFrame = 3 * analysis::numLags + 6;     // lags and matches, level, change, noise, lead level, room
 
     /** The frames from `from` up to `to` of a region, as a region. */
@@ -30,7 +31,7 @@ namespace
         const auto shift = static_cast<double> (from) / framesPerSecond;
         for (const auto& p : r.points)
             if (p.lead > shift && p.dbl > shift && std::max (p.lead, p.dbl) < static_cast<double> (to) / framesPerSecond)
-                out.points.push_back ({ p.lead - shift, p.dbl - shift });
+                out.points.push_back ({ p.lead - shift, p.dbl - shift, p.doubt });
         return out;
     }
 
@@ -176,6 +177,7 @@ std::vector<std::uint8_t> toBytes (const Region& region)
     {
         w.f64 (p.lead);
         w.f64 (p.dbl);
+        w.bytes.push_back (static_cast<std::uint8_t> (std::clamp (p.doubt * doubtSteps, 0.0, 255.0) + 0.5));
     }
     const auto column = [&] (auto get) { for (const auto& f : region.frames) w.bytes.push_back (static_cast<std::uint8_t> (get (f))); };
     for (std::size_t i = 0; i < analysis::numLags; ++i)
@@ -206,7 +208,7 @@ std::optional<Region> fromBytes (const std::uint8_t* data, std::size_t size)
     region.start = static_cast<std::int64_t> (r.u64());
     const std::size_t frames = r.u32(), points = r.u32();
     if (! r.ok || ! (region.sampleRate >= 8000.0 && region.sampleRate <= 1.0e6) || std::abs (static_cast<double> (region.start)) > 1.0e14
-        || static_cast<double> (frames) > mostSeconds * framesPerSecond || points > frames || r.left != points * 16 + frames * bytesPerFrame)
+        || static_cast<double> (frames) > mostSeconds * framesPerSecond || points > frames || r.left != points * 17 + frames * bytesPerFrame)
         return {};
 
     const auto length = static_cast<double> (frames) / framesPerSecond;
@@ -214,10 +216,11 @@ std::optional<Region> fromBytes (const std::uint8_t* data, std::size_t size)
     {
         const auto lead = r.f64();
         const auto dbl = r.f64();
+        const auto doubt = r.u8() / doubtSteps;
         if (! (lead >= 0.0 && lead <= length + 1.0 && dbl >= 0.0 && dbl <= length + 1.0)
             || (! region.points.empty() && lead <= region.points.back().lead))
             return {};
-        region.points.push_back ({ lead, dbl });
+        region.points.push_back ({ lead, dbl, doubt });
     }
     region.frames.resize (frames);
     const auto column = [&] (auto set) { for (auto& f : region.frames) set (f, r.u8()); };

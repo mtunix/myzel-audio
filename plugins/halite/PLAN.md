@@ -370,6 +370,58 @@ Settled 54–56):
   of them, centred on the plan's rule read from the labels (+0.12 dB); no tune capture of the sung
   VocalSet vowels sets one (holdout, read before the fix: 0.3 %).
 
+## Blocks
+
+Halite's second way of working (2026-12-26, from a mix engineer's advice: the usual fix is to cut each ess out,
+crossfade it and pull it down by hand, and it is tedious). **Scan** plays the song once and lays a **block** on every
+ess, each with one steady gain; the user corrects the few that are wrong. It is automatic until touched, and the live
+detector works wherever no valid block does, so it is a layer over Live, never an empty manual mode. What it does to
+the audio, its rules and its parts: `src/dsp/blocks/NOTES.md`.
+
+A plugin cannot cut a host's regions, in any format. It need not: for one unmoved recording a cut, a crossfade and a
+gain are one gain curve. Not in it: real regions, a split into two tracks, blocks written as automation, ARA, moving blocks
+along with a moved region (the plugin notices and asks for a new scan).
+
+| Block | Its cut | Looks |
+|---|---|---|
+| **auto** | what Threshold and Range make of its level, the S it reaches for 20 ms in all | filled, its cut in a chip |
+| **trimmed** | the same and the user's trim | the trim beside the cut |
+| **off** | none | hollow |
+
+### The view
+
+- **Live | Blocks** leads the display toolbar. In Blocks the Timeline and Cloud tabs give way, the main view is the
+  **block view**, the sidebar lists blocks, Learn's button is **Scan**, Shape edits Blocks' own shape. Everything else stays.
+- **The block view** has song time across: an overview strip of the whole scanned song with the visible window on it, the
+  waveform with the removed part in the accent, the blocks' cuts hanging from the top on the Timeline's scale with their
+  fades drawn true, S and the threshold line as in the Timeline, the playhead, time in `m:ss`. Unscanned stretches are
+  hatched and say that Live works there; a place whose audio changed is marked in caution.
+- **Mouse:** drag a block up or down for its trim (Shift fine), its edge for its length; several selected blocks move together;
+  double-click a block to reset it, an empty place to add one; drag over an empty place to select; right-click for
+  the menu. The wheel scrolls, with Ctrl it zooms at the pointer; the overview strip drags the window.
+- **Keys:** Left and Right step through the blocks, Up and Down trim 0.5 dB (Shift 0.1), Delete removes or turns off,
+  Return resets, Ctrl + A selects all, Escape lets go. Every edit is one undo step.
+- **Follow** (in freeze's place): the view turns the page with the playhead; it lets go when the user scrolls away.
+- **Scan** has four faces: *Scan*; *Play the song* while it waits; *Scanning 1:12*, blocks appearing as they are found; and *Scan
+  again* in caution when settings the blocks depend on have changed.
+- **Empty:** one sentence in the view says what to do: press Scan, then play the song.
+
+### Gates
+
+| Gate | Target | Measured |
+|---|---|---|
+| Blocks off | bit-identical to Live, goldens untouched | met |
+| A block (Wide) against the same edit done by hand on the samples | 1e-6 of peak on plateaus, 1e-4 in fades; outside blocks the aligned input exactly | plateaus 5e-8, outside exact; **fades missed:** 9e-4 at 44.1 and 48 kHz, 1.6e-4 at 96 kHz |
+| Esses with a block (labelled speech, holdout) | 95 % of /s/, 90 % of all sibilants | 98.5 %, 92.2 % |
+| Edges (holdout) | median within 12 ms, 90 % within 35 ms of the labels | starts 10.5 ms, 91.3 %; ends 9.5 ms, **87.0 %, missed** |
+| Clicks | the click gate's -60 dB, at edges, edits, mode changes, starts and loops | -76 dB or lower in Wide |
+| Any block size | the same output, bit for bit | met |
+| Audio that was scanned | never taken for changed | none on 135 recordings, with other gains, noise and rates |
+
+The fade misses because the chain keeps one gain per 32 samples and joins them by a smooth curve: the fade is a little rounder than
+a raised cosine, without a step (Settled 180). The ends miss with every setting tried; the labels' own ends are no closer to the
+sound (`src/dsp/blocks/NOTES.md`, *Measured*).
+
 ## Signal flow
 
 ```

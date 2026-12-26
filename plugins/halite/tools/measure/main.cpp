@@ -8,8 +8,10 @@
 //     HaliteMeasure --vary threshold=-12,-9,-6 --vary cue=periodicity,flatness
 //                                                one line per combination (JSON lines with --json)
 //     HaliteMeasure --reduction --data committed the reduction gates through the chain, every shape (Reduction.cpp)
+//     HaliteMeasure blocks                       the scan's blocks against the labels, and renders to listen to (Blocks.cpp)
 //     HaliteMeasure --help                       every option and key
 
+#include "Blocks.h"
 #include "LearnMeasure.h"
 #include "Reduction.h"
 
@@ -33,6 +35,7 @@ using namespace halite;
 namespace
 {
     constexpr auto usage = R"(HaliteMeasure [options]
+HaliteMeasure blocks [options]      Blocks: the scan's blocks against the labels, and renders to listen to (blocks --help)
 
 Data
   --data LIST        vctk, vocalset, librispeech, committed, synthetic, cymbals (default vctk,vocalset,synthetic)
@@ -996,6 +999,9 @@ Learn constants (LearnTuning, with --learn): captureSeconds, floorDb, floorAbsDb
 
 int main (int argc, char** argv)
 {
+    if (argc > 1 && std::string (argv[1]) == "blocks")
+        return blockmeasure::run (argc - 2, argv + 2);
+
     juce::StringArray args;
     for (int i = 1; i < argc; ++i)
         args.add (argv[i]);

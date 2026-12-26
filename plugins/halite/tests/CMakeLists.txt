@@ -43,3 +43,15 @@ myzel_prebuilt_juce(HaliteTests_reduction dsp)
 target_compile_definitions(HaliteTests_reduction PRIVATE
     HALITE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 catch_discover_tests(HaliteTests_reduction TEST_PREFIX "reduction: ")
+
+# Blocks tests: tests/blocks/*.cpp (src/dsp/blocks and the chain that plays them), without the plugin.
+file(GLOB HALITE_BLOCKS_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/blocks/*.cpp)
+if(HALITE_BLOCKS_TESTS)
+    add_executable(HaliteTests_blocks ${HALITE_BLOCKS_TESTS} ${CMAKE_CURRENT_SOURCE_DIR}/support/Corpus.cpp)
+    target_include_directories(HaliteTests_blocks PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
+    target_link_libraries(HaliteTests_blocks PRIVATE HaliteDsp MyzelGates MyzelAllocations Catch2::Catch2WithMain)
+    myzel_prebuilt_juce(HaliteTests_blocks dsp)
+    target_compile_definitions(HaliteTests_blocks PRIVATE
+        HALITE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    catch_discover_tests(HaliteTests_blocks TEST_PREFIX "blocks: ")
+endif()

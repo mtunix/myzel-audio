@@ -65,10 +65,11 @@ other one), undo and redo, the **latency** read-out (`10.7 ms` or `Live`; click 
 
 ### Display toolbar
 
+**Live | Blocks** switches between Halite's two ways of working (*Blocks* below). In Live,
 **Timeline | Cloud** switch the main view. Then the legend, the **zoom** (Timeline 2, 4, 6, 8 or
 10 s, default 6; Cloud 10, 20, 30, 45 or 60 s, default 30), **freeze** (holds the display while the
 audio runs on; the button shows a play mark to return to live) and, at the right end, the events
-sidebar's toggle.
+sidebar's toggle. In Blocks the zoom is the song view's and **Follow** takes freeze's place.
 
 ### Timeline
 
@@ -434,6 +435,86 @@ is one undo step; press it again to start over.
   peak. Move Threshold from there by ear.
 - In Allround, Learn sets the dBFS threshold. It assumes the source is soloed: on a voice it cannot
   tell an ess from a vowel's top end and sets a lower threshold than a voice needs.
+
+## Blocks
+
+**Live | Blocks**, at the left end of the display toolbar, switches between Halite's two ways of
+working. **Live** cuts whatever plays, as it comes. **Blocks** is for the esses you would otherwise
+fix by hand: cut the region, crossfade it, pull it down. Halite listens to the song once and lays a
+**block** on every ess; each block is one steady cut with short fades at its edges. Threshold and
+Range set all of them, and you correct the few that are wrong.
+
+Both share every control except **Shape**, which Blocks keeps for itself. It starts on **Wide**,
+which turns the whole signal down, exactly as pulling down a cut region does. The Harsh band and
+Listen work as in Live. Your session keeps the scan and every edit. A block belongs to a place in
+the song: if you move the recording there, scan again.
+
+### Scan
+
+In Blocks the **Scan** button takes Learn's place.
+
+1. Press **Scan**. While the host stands still the button reads *Play the song*.
+2. Play the song from the start. The button counts what it has heard (*Scanning 1:12*), and the blocks
+   appear as it goes. Meanwhile Live works wherever there is no block yet.
+3. Stop the host, or press the button again. The status line says what was found: *42 esses found*.
+
+A scan needs only the part you play: a second one adds to the first, or replaces it where both
+heard the song. Your edits stay: blocks you trimmed, moved, drew or turned off keep that
+through a new scan (*42 esses found, 3 changes kept*), as long as their ess is still there.
+
+The button reads **Scan again** when something the scan depends on has changed since: Detection, the Detect range,
+Vowel Guard, Stereo or the side chain. The blocks keep working until you do, except after a change of
+Detection: its levels do not compare, so Live takes over until the song is scanned again. Threshold,
+Range and Shape need no new scan.
+
+A scan needs to know where in the song it is. If the view says that there is no song position from the host, start
+the host's transport; a host that never gives one can only use Live.
+
+### The block view
+
+The song runs from left to right in its own time. The waveform shows what Halite leaves, with the
+part it removes in amber; each block's cut hangs from the top, as deep as it cuts. The thin line is
+the sibilance and the dashed one the threshold, as in the Timeline. A block goes by the level its ess holds, not by the
+highest tip of that line, so a short tip over the threshold is not cut. The strip above shows the whole
+song with a mark for every block.
+
+| Block | Looks |
+|---|---|
+| Cutting | Amber, with its cut in a chip (−6.0) |
+| Trimmed by you | The trim beside the cut (−8.0 and −2.0), and a line where the cut would be without it |
+| Turned off | Hollow, *off* |
+| Under the threshold | A short grey mark at the top: found, but not cut |
+
+| To | Do |
+|---|---|
+| Cut more or less | Drag the block down or up; Shift moves finely |
+| Make it longer or shorter | Drag its left or right edge |
+| Select several | Drag over an empty place, or Ctrl/Cmd-click; Shift-click takes all in between. They then move together |
+| Reset a block | Double-click it |
+| Add a block | Double-click an empty place: the block goes on the ess around it |
+| Turn a block off, delete your own, type a trim | Right-click |
+| Move along the song | Mouse wheel, or drag the window in the strip above |
+| Zoom | Ctrl/Cmd and the wheel, or the zoom button: 2 to 60 s, or **Fit** for the whole song |
+
+With the view in keyboard focus (click it), Left and Right step through the blocks, Up and Down trim by 0.5 dB (Shift
+0.1 dB), a digit or minus types a trim, Delete turns a block off (or deletes one you drew), Return resets it,
+Ctrl/Cmd + A selects all and Escape lets go of the selection, or of a drag, which then never happened.
+Every edit is one undo step.
+
+**Follow**, beside the zoom, turns the page as the song plays. Scroll away while it plays and it lets go; click it
+to return to the playhead.
+
+Hatched stretches are not scanned, and Live works there. A stretch marked in coral plays other audio than was
+scanned; Live works there too, until you scan it again. A dashed coral line under the song marks what was scanned with
+other settings than now: its blocks go on working, on the older reading.
+
+### The blocks sidebar
+
+- **Totals:** how many blocks cut, their average cut, and how many you trimmed or turned off.
+- **The list:** every block of the song: its time, its level (what the sibilance reaches for 20 ms), its cut and your trim. Click a row to go there; Ctrl/Cmd-click and Shift-click select several, and the
+  arrow keys, Page Up/Down, Home and End step through it. Delete, Return and Escape work as in the view.
+- **All levels:** how strong the esses of the whole song are, against the threshold, and how much of the song is
+  scanned. Set Threshold so that the line sits left of the esses that bother you.
 
 ## Tips
 

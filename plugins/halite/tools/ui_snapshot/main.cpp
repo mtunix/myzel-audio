@@ -3,7 +3,8 @@
     self-test (headless with xvfb-run).
 
     Usage: HaliteUiSnapshot <output dir> [--leakcheck] [--selftest]; HALITE_TIMING_ONLY=1 skips the scenes,
-    HALITE_TIMING_ONLY=window runs only the real window's timing (it needs a screen of 2560 x 1600)
+    HALITE_TIMING_ONLY=window runs only the real window's timing (it needs a screen of 2560 x 1600);
+    HALITE_SCENES=<text> renders the scenes whose names have it and times nothing, HALITE_SELFTEST_ONLY=blocks runs Blocks' checks alone
 */
 
 #include "common/ui/workbench/UserSettings.h"
@@ -12,7 +13,9 @@
 #include "ui/UiState.h"
 
 #include "Programme.h"
+#include "ScannedSong.h"
 #include "SelfTest.h"
+#include "SelfTestParts.h"
 
 #include "common/testing/ManualScenes.h"
 #include "common/testing/SnapshotTool.h"
@@ -297,6 +300,232 @@ std::vector<Scene> scenes()
     return s;
 }
 
+
+//==============================================================================
+/** Blocks' scenes: the programme scanned as a song (or on its way there), the editor opened on it. */
+struct BlocksScene
+{
+    juce::String name;
+    int width = 1200, height = 720;
+    ui::ThemeChoice theme = ui::ThemeChoice::dark;
+    double seconds = 40.0;                                          // of song scanned; 0: nothing
+    double playhead = 14.2;                                         // where the host stands, or plays
+    bool playing = false;
+    std::function<void (HaliteProcessor&, ScannedSong&)> setup;     // after the scan
+    std::function<void (HaliteEditor&, ScannedSong&)> after;
+};
+
+void runBlocksScene (const BlocksScene& scene, const juce::File& dir)
+{
+    ui::userSettings::setTheme (scene.theme);
+    ui::userSettings::setWindowSize ({ scene.width, scene.height });
+    auto owned = std::make_unique<HaliteProcessor>();
+    auto& processor = *owned;
+    resetParams (processor);
+    processor.getScan().setOn (true);
+
+    ScannedSong song (processor);
+    if (scene.seconds > 0.0)
+    {
+        song.scan (scene.seconds);
+        song.playTo (scene.playhead, true);
+    }
+    else
+    {
+        Programme idle;
+        idle.prepare (processor);
+        idle.play (processor, 2.0);
+    }
+    if (scene.setup != nullptr)
+        scene.setup (processor, song);
+
+    auto editor = std::make_unique<HaliteEditor> (processor);
+    editor->setVisible (true);
+    runFrames (*editor, 60);
+    if (scene.seconds > 0.0 && ! scene.playing)
+        song.stop();
+    runFrames (*editor, 2, 1.0);
+    if (scene.after != nullptr)
+        scene.after (*editor, song);
+    runFrames (*editor, 2, 1.1);
+    saveScene (*editor, dir, scene.name.toRawUTF8(), false);
+
+    const auto& t = editor->getBlocks().totals();
+    std::printf ("  %d blocks (%d cutting), %.1f s scanned\n", t.blocks, t.cutting, t.scannedSeconds);
+    editor.reset();
+}
+
+/** The blocks in view that cut and are wide enough to look at, in order of time. */
+std::vector<halite::dsp::blocks::Block> cuttingInView (HaliteEditor& e, double least = 2.0)
+{
+    std::vector<halite::dsp::blocks::Block> found;
+    auto& m = e.getBlocks();
+    for (const auto& b : m.blocks())
+        if (b.start > m.start() + 0.02 * m.span() && b.end < m.start() + 0.92 * m.span() && (double) m.cutOf (b) >= least)
+            found.push_back (b);
+    return found;
+}
+
+/** What a user leaves behind: one trimmed deeper and selected, one off, one trimmed the other way. */
+void handleSome (HaliteEditor& e)
+{
+    auto& m = e.getBlocks();
+    const auto shown = cuttingInView (e);
+    if (shown.size() < 3)
+        return;
+    m.scan().setOff (std::array { shown[0].id }, true);
+    m.scan().setTrim (std::array { shown[2].id }, 1.5f);
+    m.scan().setTrim (std::array { shown[1].id }, -2.0f);
+    m.select ({ shown[1].id }, shown[1].id);
+}
+
+std::vector<BlocksScene> blocksScenes()
+{
+    using T = ui::ThemeChoice;
+    std::vector<BlocksScene> s;
+    auto add = [&] (const juce::String& name, int w, int h, T theme, std::function<void (HaliteEditor&, ScannedSong&)> after) -> BlocksScene&
+    {
+        BlocksScene b;
+        b.name = name;
+        b.width = w;
+        b.height = h;
+        b.theme = theme;
+        b.after = std::move (after);
+        s.push_back (std::move (b));
+        return s.back();
+    };
+
+    for (const auto theme : { T::dark, T::light })
+    {
+        const juce::String suffix = theme == T::dark ? "-dark" : "-light";
+        add ("40-blocks" + suffix, 1200, 720, theme, [] (HaliteEditor& e, ScannedSong&) { handleSome (e); });
+
+        // Three taken together, held in mid-drag.
+        add ("41-blocks-drag" + suffix, 1200, 720, theme, [] (HaliteEditor& e, ScannedSong&)
+        {
+            using halite::selftest::dragEvent;
+            auto& m = e.getBlocks();
+            auto& v = e.getBlocksView();
+            const auto shown = cuttingInView (e);
+            if (shown.size() < 4)
+                return;
+            m.select ({ shown[1].id, shown[2].id, shown[3].id }, shown[2].id);
+            runFrames (e, 1, 1.05);
+            const juce::Point<float> from { v.songMap().xOf (0.5 * (shown[2].start + shown[2].end)), v.cutBottom (shown[2]) };
+            v.mouseMove (dragEvent (v, from, from, {}, false));
+            v.mouseDown (dragEvent (v, from, from, {}, false));
+            v.mouseDrag (dragEvent (v, from, from.translated (0.0f, 10.0f), {}, true));
+            v.mouseDrag (dragEvent (v, from, from.translated (0.0f, 24.0f), {}, true));
+        });
+
+        auto& far = add ("42-blocks-song" + suffix, 1200, 720, theme, [] (HaliteEditor& e, ScannedSong&)
+        {
+            handleSome (e);
+            e.getBlocks().setZoom (0.0f);
+        });
+        far.seconds = 240.0;
+        far.playhead = 95.0;
+
+        add ("43-blocks-close" + suffix, 1200, 720, theme, [] (HaliteEditor& e, ScannedSong&)
+        {
+            handleSome (e);
+            const auto b = *e.getBlocks().primary();
+            e.getBlocks().setZoom (2.0f);
+            e.getBlocks().scrollTo (b.start - 0.7);
+        });
+
+        auto& scanning = add ("44-blocks-scanning" + suffix, 1200, 720, theme, [] (HaliteEditor& e, ScannedSong& song)
+        {
+            for (int i = 0; i < 40; ++i)
+            {
+                song.play (0.25);
+                runFrames (e, 1, 2.0 + 0.25 * i);
+            }
+        });
+        scanning.seconds = 0.0;
+        scanning.setup = [] (HaliteProcessor& p, ScannedSong& song)
+        {
+            p.getScan().start();
+            song.begin (0.0);
+            song.play (22.0);
+        };
+
+        add ("45-blocks-empty" + suffix, 1200, 720, theme, nullptr).seconds = 0.0;
+        add ("46-blocks-minimum" + suffix, 720, 420, theme, [] (HaliteEditor& e, ScannedSong&) { handleSome (e); });
+        add ("47-blocks-minimum-list" + suffix, 720, 420, theme, [] (HaliteEditor& e, ScannedSong&)
+        {
+            handleSome (e);
+            e.toggleSidebar();
+        });
+    }
+
+    add ("48-blocks-armed-dark", 1200, 720, T::dark, [] (HaliteEditor& e, ScannedSong&) { e.getBlocks().scan().start(); }).seconds = 0.0;
+    add ("49-blocks-scan-again-dark", 1200, 720, T::dark, [] (HaliteEditor& e, ScannedSong&)
+    {
+        handleSome (e);
+        setParam (e.getController().getProcessor(), params::detectLow, 5200.0f);
+    });
+    // The other Detection needs a new scan: part of the song has it, Live works in the rest.
+    add ("50-blocks-other-unit-light", 1200, 720, T::light, [] (HaliteEditor& e, ScannedSong& song)
+    {
+        setParam (e.getController().getProcessor(), params::detection, 1.0f);
+        e.getBlocks().scan().start();
+        song.begin (12.0);
+        song.play (6.0);
+        song.stop();
+        e.getBlocks().setZoom (10.0f);
+        e.getBlocks().scrollTo (10.0);
+    });
+    // Other audio than was scanned plays from 0:12 on.
+    add ("51-blocks-changed-dark", 1200, 720, T::dark, [] (HaliteEditor& e, ScannedSong& song)
+    {
+        song.begin (10.0);
+        song.play (6.0);
+        song.stop();
+        e.getBlocks().setZoom (10.0f);
+        e.getBlocks().scrollTo (8.0);
+    });
+    auto& split = add ("52-blocks-split-harsh-light", 1200, 720, T::light, [] (HaliteEditor& e, ScannedSong&) { handleSome (e); });
+    split.playing = true;
+    split.setup = [] (HaliteProcessor& p, ScannedSong&)
+    {
+        harsh (p);
+        p.getScan().setShape (halite::Shape::split);
+    };
+    add ("53-blocks-wrapped-dark", 860, 600, T::dark, [] (HaliteEditor& e, ScannedSong& song)
+    {
+        handleSome (e);
+        e.getBlocks().scan().start();
+        song.begin (0.0);
+        song.play (12.0);
+    });
+    // Audio and no song position; and a song scanned again in part after Detect Low moved.
+    add ("54-blocks-no-position-dark", 1200, 720, T::dark, [] (HaliteEditor& e, ScannedSong&)
+    {
+        auto& p = e.getController().getProcessor();
+        p.getScan().start();
+        Programme idle;
+        idle.prepare (p);
+        for (int i = 0; i < 20; ++i)
+        {
+            idle.play (p, 0.25);
+            runFrames (e, 15, 2.0 + 0.25 * i);
+        }
+    }).seconds = 0.0;
+    for (const auto theme : { T::dark, T::light })
+        add (juce::String ("55-blocks-older-settings-") + (theme == T::dark ? "dark" : "light"), 1200, 720, theme, [] (HaliteEditor& e, ScannedSong& song)
+        {
+            setParam (e.getController().getProcessor(), params::detectLow, 5200.0f);
+            e.getBlocks().scan().start();
+            song.begin (0.0);
+            song.play (12.6);
+            song.stop();
+            e.getBlocks().setZoom (10.0f);
+            e.getBlocks().scrollTo (8.0);
+        });
+    return s;
+}
+
 // The help card's manual section (common/DESIGN.md, Manual, The section view) on the workbench's card: 460 px wide, at
 // most 60 % of the default window tall.
 void renderManualScenes (const juce::File& dir)
@@ -521,6 +750,99 @@ void timeDisplay (ui::DisplayView view)
                  uiBudgetPercent);
 }
 
+/** The same for Blocks: a four-minute song with the playhead crossing the view at 200 %, then one block dragged, which draws the
+    whole view anew each frame. */
+void timeBlocks()
+{
+    ui::userSettings::setTheme (ui::ThemeChoice::dark);
+    ui::userSettings::setWindowSize ({ 1200, 720 });
+    auto owned = std::make_unique<HaliteProcessor>();
+    auto& processor = *owned;
+    resetParams (processor);
+    ScannedSong song (processor);
+    song.scan (240.0);
+    song.playTo (20.0, true);
+
+    auto editor = std::make_unique<HaliteEditor> (processor);
+    editor->setVisible (true);
+    auto& view = editor->getBlocksView();
+    auto& spectrum = editor->getSpectrum();
+    auto& meters = editor->getMeters();
+    constexpr float scale = 2.0f;
+    auto time = 0.0;
+
+    auto run = [&] (const char* what, int frames, bool withAudio, const std::function<void (int)>& before)
+    {
+        struct Target
+        {
+            juce::Component* part;
+            std::function<juce::RectangleList<int>()> area;
+            juce::Image image;
+            double ms = 0.0;
+            int paints = 0;
+        };
+        auto metersPainted = meters.frameRepaints();
+        std::vector<Target> targets;
+        targets.push_back ({ &view, [&] { return view.takeAskedArea(); }, {} });
+        targets.push_back ({ &spectrum, [&] { return spectrum.takeAskedArea(); }, {} });
+        targets.push_back ({ &meters, [&] { return std::exchange (metersPainted, meters.frameRepaints()) != meters.frameRepaints() ? juce::RectangleList<int> (meters.getLocalBounds())
+                                                                                                                                   : juce::RectangleList<int>(); }, {} });
+        for (auto& t : targets)
+            t.image = juce::Image (juce::Image::ARGB, juce::roundToInt ((float) t.part->getWidth() * scale), juce::roundToInt ((float) t.part->getHeight() * scale), true);
+
+        auto clockMs = 0.0;
+        for (int i = -30; i < frames; ++i)
+        {
+            if (withAudio)
+                song.play (1.0 / 60.0);
+            const auto t0 = cpuMs();
+            before (i);
+            editor->animateFrame (time += 1.0 / 60.0);
+            if (i >= 0)
+                clockMs += cpuMs() - t0;
+            for (auto& t : targets)
+            {
+                const auto area = t.area();
+                if (area.isEmpty())
+                    continue;
+                const auto start = cpuMs();
+                for (const auto& r : area)
+                    t.image.clear ((r.toFloat() * scale).getSmallestIntegerContainer());
+                {
+                    juce::Graphics g (t.image);
+                    g.addTransform (juce::AffineTransform::scale (scale));
+                    g.reduceClipRegion (area);
+                    t.part->paintEntireComponent (g, true);
+                }
+                if (i >= 0)
+                {
+                    t.ms += cpuMs() - start;
+                    ++t.paints;
+                }
+            }
+        }
+        auto paintMs = 0.0;
+        for (const auto& t : targets)
+        {
+            paintMs += t.ms;
+            std::printf ("  %s: %d repaints in %d frames, %.3f ms each\n", t.part->getTitle().toRawUTF8(), t.paints, frames, t.paints > 0 ? t.ms / t.paints : 0.0);
+        }
+        std::printf ("display, Blocks at 200 %%, %s: frame clock %.3f ms + repaints %.3f ms per frame = %.2f %% of a core at 60 fps (budget: under %.0f %%)\n", what,
+                     clockMs / frames, paintMs / frames, (clockMs + paintMs) / frames * 6.0, uiBudgetPercent);
+    };
+
+    run ("playing", 600, true, [] (int) {});
+    song.stop();
+    const auto shown = cuttingInView (*editor);
+    if (shown.empty())
+        return;
+    const auto x = view.songMap().xOf (0.5 * (shown[0].start + shown[0].end)), y = view.cutBottom (shown[0]);
+    using halite::selftest::dragEvent;
+    view.mouseDown (dragEvent (view, { x, y }, { x, y }, {}, false));
+    run ("a block dragged", 120, false, [&] (int i) { view.mouseDrag (dragEvent (view, { x, y }, { x, y + 20.0f + (float) (i & 31) }, {}, true)); });
+    view.mouseUp (dragEvent (view, { x, y }, { x, y }, {}, true));
+}
+
 /**
     The same check in a real window: the editor on the desktop at a global scale, its own frame clock driving
     it and the window repainting what asked, while a second thread plays the programme in real time as a
@@ -625,18 +947,28 @@ int main (int argc, char* argv[])
             // HALITE_TIMING_ONLY=1: the timing alone, without the scenes.
             if (juce::SystemStats::getEnvironmentVariable ("HALITE_TIMING_ONLY", {}).isNotEmpty())
                 return;
-            renderManualScenes (dir);
+            // HALITE_SCENES=blocks: only the scenes with that in their name.
+            const auto only = juce::SystemStats::getEnvironmentVariable ("HALITE_SCENES", {});
+            if (only.isEmpty())
+                renderManualScenes (dir);
             for (const auto& scene : scenes())
-                runScene (scene, dir);
+                if (scene.name.contains (only))
+                    runScene (scene, dir);
+            for (const auto& scene : blocksScenes())
+                if (scene.name.contains (only))
+                    runBlocksScene (scene, dir);
         },
         .timeRendering = []
         {
+            if (juce::SystemStats::getEnvironmentVariable ("HALITE_SCENES", {}).isNotEmpty())
+                return;
             // HALITE_TIMING_ONLY=window: the real window's timing alone (run it with a screen of 2560 x 1600 or more).
             if (juce::SystemStats::getEnvironmentVariable ("HALITE_TIMING_ONLY", {}) != "window")
             {
                 timeRendering();
                 timeDisplay (ui::DisplayView::timeline);
                 timeDisplay (ui::DisplayView::cloud);
+                timeBlocks();
             }
             const auto fullGHz = busyClockGHz();
             timeWindow (ui::DisplayView::timeline, 2.0f, fullGHz);

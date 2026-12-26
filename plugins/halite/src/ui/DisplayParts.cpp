@@ -2,6 +2,7 @@
 
 #include "plugin/PluginProcessor.h"
 #include "ui/DisplayScales.h"
+#include "ui/SidebarParts.h"
 
 #include <limits>
 
@@ -10,46 +11,61 @@ namespace halite::ui
 
 namespace
 {
-    juce::Font caps (const Fonts& fonts, float px)
-    {
-        return fonts.sansMedium (px).withExtraKerningFactor (0.08f);
-    }
+    using parts::caps, parts::inset, parts::levelText, parts::textHandler;
 
-    const juce::String dash (juce::CharPointer_UTF8 ("\xe2\x80\x94"));
+    const juce::String dash = parts::dash();
     const juce::String inside (juce::CharPointer_UTF8 ("\xc2\xb7"));
-    constexpr float inset = 14.0f;
-
-    /** A read-only text for screen readers (totals, the histogram, the list's marked row). */
-    class TextValue final : public juce::AccessibilityTextValueInterface
-    {
-    public:
-        explicit TextValue (std::function<juce::String()> f) : read (std::move (f)) {}
-
-        bool isReadOnly() const override { return true; }
-        juce::String getCurrentValueAsString() const override { return read(); }
-        void setValueAsString (const juce::String&) override {}
-
-    private:
-        std::function<juce::String()> read;
-    };
-
-    std::unique_ptr<juce::AccessibilityHandler> textHandler (juce::Component& c, juce::AccessibilityRole role, std::function<juce::String()> value,
-                                                             juce::AccessibilityActions actions = {})
-    {
-        return std::make_unique<juce::AccessibilityHandler> (c, role, std::move (actions),
-                                                             juce::AccessibilityHandler::Interfaces { std::make_unique<TextValue> (std::move (value)) });
-    }
-
-    /** "+9.4 dB" over the voice in Voice, "−23.1 dBFS" in Allround. */
-    juce::String levelText (float db, Detection d)
-    {
-        return scales::signedDb (db) + (d == Detection::voice ? " dB" : " dBFS");
-    }
 
     /** What the sidebar spans: the last minute, or the time since a reset inside it. */
     juce::String period (const DisplayModel& m)
     {
         return m.sidebarWasReset() ? "since the reset" : "in the last minute";
+    }
+}
+
+namespace parts
+{
+    void drawPeakBars (juce::Graphics& g, juce::Rectangle<float> area, const int* bars, int count, juce::Range<float> axis, float threshold)
+    {
+        const auto& t = theme::current();
+
+        // Bars, each over its share of the axis; those over the threshold in the accent. A few esses stay short.
+        const auto tallest = std::max (5, *std::max_element (bars, bars + count));
+        const auto pitch = area.getWidth() / (float) count;
+        const auto barWidth = std::max (2.0f, std::round (pitch - 2.6f));
+        for (int b = 0; b < count; ++b)
+        {
+            if (bars[b] == 0)
+                continue;
+            const auto h = std::max (2.0f, std::round ((float) bars[b] / (float) tallest * (area.getHeight() - 4.0f)));
+            const auto centre = axis.getStart() + ((float) b + 0.5f) * axis.getLength() / (float) count;
+            const auto x = std::round (area.getX() + (float) b * pitch + 0.5f * (pitch - barWidth));
+            g.setColour (centre >= threshold ? t.accentFill : t.signal);
+            g.fillRoundedRectangle (x, area.getBottom() - h, barWidth, h, 1.0f);
+        }
+
+        // The threshold across it, held at the axis' edge when it lies beyond; knocked out of the bars by a pixel
+        // of panel each side, since in Dark the line and the accent's fill are one colour.
+        const auto at = area.getX() + (threshold - axis.getStart()) / axis.getLength() * area.getWidth();
+        const auto tx = juce::jlimit (area.getX(), area.getRight() - 2.0f, std::round (at) - 1.0f);
+        g.setColour (t.panel);
+        g.fillRect (tx - 1.0f, area.getY() - 2.0f, 4.0f, area.getHeight() + 2.0f);
+        g.setColour (t.accentText);
+        g.fillRect (tx, area.getY() - 2.0f, 2.0f, area.getHeight() + 3.0f);
+
+        g.setColour (t.line);
+        g.fillRect (area.getX(), area.getBottom(), area.getWidth(), 1.0f);
+    }
+
+    void drawPeakAxis (juce::Graphics& g, const Fonts& fonts, juce::Rectangle<float> area, juce::Range<float> axis)
+    {
+        g.setColour (theme::current().secondary);
+        g.setFont (fonts.mono (type::meter));
+        const auto labels = area.withY (area.getBottom() + 4.0f).withHeight (11.0f);
+        auto whole = [] (float db) { return withMinus ((db > 0.0f ? "+" : "") + juce::String (juce::roundToInt (db))); };
+        g.drawText (whole (axis.getStart()), labels, juce::Justification::centredLeft, false);
+        g.drawText (whole (axis.getStart() + 0.5f * axis.getLength()), labels, juce::Justification::centred, false);
+        g.drawText (whole (axis.getEnd()), labels, juce::Justification::centredRight, false);
     }
 }
 
@@ -236,10 +252,7 @@ EventList::EventList (HaliteController& c, DisplayModel& m)
 
 juce::String EventList::clockText (double seconds)
 {
-    const auto centis = (std::int64_t) std::floor (std::abs (seconds) * 100.0 + 1.0e-6);
-    const auto text = juce::String (centis / 6000) + ":" + juce::String ((int) ((centis / 100) % 60)).paddedLeft ('0', 2) + "."
-                      + juce::String ((int) (centis % 100)).paddedLeft ('0', 2);
-    return seconds < 0.0 && centis > 0 ? withMinus ("-" + text) : text;
+    return scales::clockText (seconds);
 }
 
 std::array<juce::String, 3> EventList::textsOf (const DisplayModel::Row& r)
@@ -708,33 +721,9 @@ void LearnHistogram::paint (juce::Graphics& g)
 
     const auto area = barsArea();
     const auto range = axis();
-    auto xOf = [&] (float db) { return area.getX() + (db - range.getStart()) / range.getLength() * area.getWidth(); };
 
-    // Bars, each over its share of the axis; those over the threshold in the accent. A few esses stay short.
-    const auto tallest = std::max (5, *std::max_element (shownBars.begin(), shownBars.end()));
-    const auto pitch = area.getWidth() / (float) numBars;
-    const auto barWidth = std::max (2.0f, std::round (pitch - 2.6f));
-    for (int b = 0; b < numBars; ++b)
-    {
-        if (shownBars[(size_t) b] == 0)
-            continue;
-        const auto h = std::max (2.0f, std::round ((float) shownBars[(size_t) b] / (float) tallest * (area.getHeight() - 4.0f)));
-        const auto centre = range.getStart() + ((float) b + 0.5f) * range.getLength() / (float) numBars;
-        const auto x = std::round (area.getX() + (float) b * pitch + 0.5f * (pitch - barWidth));
-        g.setColour (centre >= shownThreshold ? t.accentFill : t.signal);
-        g.fillRoundedRectangle (x, area.getBottom() - h, barWidth, h, 1.0f);
-    }
+    parts::drawPeakBars (g, area, shownBars.data(), numBars, range, shownThreshold);
 
-    // The threshold across it, held at the axis' edge when it lies beyond; knocked out of the bars by a pixel
-    // of panel each side, since in Dark the line and the accent's fill are one colour.
-    const auto tx = juce::jlimit (area.getX(), area.getRight() - 2.0f, std::round (xOf (shownThreshold)) - 1.0f);
-    g.setColour (t.panel);
-    g.fillRect (tx - 1.0f, area.getY() - 2.0f, 4.0f, area.getHeight() + 2.0f);
-    g.setColour (t.accentText);
-    g.fillRect (tx, area.getY() - 2.0f, 2.0f, area.getHeight() + 3.0f);
-
-    g.setColour (t.line);
-    g.fillRect (area.getX(), area.getBottom(), area.getWidth(), 1.0f);
     if (shownMode == Mode::listening && shownProgressPx > 0)
     {
         g.setColour (t.accentText);
@@ -742,15 +731,7 @@ void LearnHistogram::paint (juce::Graphics& g)
     }
 
     if (getHeight() >= 80)
-    {
-        g.setColour (t.secondary);
-        g.setFont (fonts->mono (type::meter));
-        const auto labels = area.withY (area.getBottom() + 4.0f).withHeight (11.0f);
-        auto whole = [] (float db) { return withMinus ((db > 0.0f ? "+" : "") + juce::String (juce::roundToInt (db))); };
-        g.drawText (whole (range.getStart()), labels, juce::Justification::centredLeft, false);
-        g.drawText (whole (range.getStart() + 0.5f * range.getLength()), labels, juce::Justification::centred, false);
-        g.drawText (whole (range.getEnd()), labels, juce::Justification::centredRight, false);
-    }
+        parts::drawPeakAxis (g, *fonts, area, range);
 
     // A message where the bars say nothing yet, or say too little.
     auto message = [&] (const juce::String& first, const juce::String& second)

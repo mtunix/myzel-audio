@@ -6,6 +6,8 @@
 #include "common/ui/workbench/PresetMenus.h"
 #include "common/ui/workbench/StatusLine.h"
 #include "plugin/LearnControl.h"
+#include "ui/BlocksSidebar.h"
+#include "ui/BlocksView.h"
 #include "ui/ControlBar.h"
 #include "ui/DisplayParts.h"
 #include "ui/DisplayToolbar.h"
@@ -44,6 +46,7 @@ public:
     static constexpr int dockWidth = 1000;          // narrower: the sidebar collapses, the toggle opens it as an overlay
     static constexpr int compactHeight = 600;       // lower: smaller knobs and rails
     static constexpr int minSpectrum = 120;
+    static constexpr int minBlocksSpectrum = 84;    // in Blocks the song view takes more
     static constexpr int defaultWidth = 1200, defaultHeight = 720;
 
     static constexpr ui::WindowSize windowSizes[] { { "S", 960, 576 }, { "M", 1200, 720 }, { "L", 1440, 864 }, { "XL", 1680, 1008 } };
@@ -59,6 +62,9 @@ public:
     ui::MeterStrip& getMeters() noexcept { return meters; }
     ui::DisplayModel& getModel() noexcept { return model; }
     ui::EventsSidebar& getSidebar() noexcept { return sidebar; }
+    ui::BlocksModel& getBlocks() noexcept { return blocks; }
+    ui::BlocksView& getBlocksView() noexcept { return mainView.getBlocks(); }
+    ui::BlocksSidebar& getBlocksSidebar() noexcept { return blocksSidebar; }
     ui::AdvancedRow& getAdvanced() noexcept { return advanced; }
     ui::ControlBar& getControlBar() noexcept { return controlBar; }
     ui::StatusLine& getStatusLine() noexcept { return statusLine; }
@@ -95,10 +101,13 @@ private:
     juce::PopupMenu latencyMenu() const;
     void computeLayout();
     void followLearn();
+    void followScan();
+    void followMode();
 
     HaliteProcessor& processor;
     std::unique_ptr<ui::HaliteController> controller;      // outlives the parts
     ui::DisplayModel model;                                 // the parts' one reader of the display feed
+    ui::BlocksModel blocks;                                 // the scanned song, its selection and the part in view
 
     ui::Header header;
     ui::DisplayToolbar toolbar;
@@ -106,6 +115,7 @@ private:
     ui::SpectrumView spectrum;
     ui::MeterStrip meters;
     ui::EventsSidebar sidebar;
+    ui::BlocksSidebar blocksSidebar;
     ui::AdvancedRow advanced;
     ui::ControlBar controlBar;
     ui::StatusLine statusLine;
@@ -115,6 +125,9 @@ private:
     Layout layout;
     bool overlayOpen = false;
     LearnState shownLearn = LearnState::idle;
+    ScanState shownScan = ScanState::ready;
+    bool shownLack = false;
+    bool shownBlocks = false;
 
     juce::VBlankAttachment vblank;
 

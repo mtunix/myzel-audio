@@ -59,8 +59,8 @@ peak, the histogram's bars under the threshold and an ess left alone in the Clou
 
 The self-test computes the WCAG ratio of every text and read-out pairing the editor draws: the lane palette's
 pairs, which the kit lists and every workbench self-test checks (`theme::contrastPairs`, `checkContrast`), and
-Halite's own four (`theme::ownContrastPairs`: a solo's letter dimmed or hovered on its well, text on the dimmed
-Harsh chip, the histogram's bars on the panel): 86 pairs in Dark and 87 in Light, text and values at 4.5:1 or
+Halite's own six (`theme::ownContrastPairs`: a solo's letter dimmed or hovered on its well, text on the dimmed
+Harsh chip, the histogram's bars on the panel, Follow's sign lit, a changed place in the overview): 88 pairs in Dark and 89 in Light, text and values at 4.5:1 or
 more, focus rings, the accent's lines and the display's lines and bars at 3:1 or more. Closest: Dark, the histogram's bars under the threshold on the
 panel 3.17:1, the waveform on the background 3.29:1 and text on the Harsh fill (chips) 4.77:1; Light, the
 waveform on the canvas 3.14:1, the RMS bar on its track 3.81:1, the accent's ink on a track 4.94:1 and
@@ -98,7 +98,7 @@ Inside the display: spectrum = 45 % of what the main view and spectrum share, he
 320 px; the main view keeps the rest and never less than 72 px with the Advanced row closed. With the
 row open in a window too low for both, the spectrum gives way down to 72 px and the main view to 48 px
 (the self-test holds these at every size and state). At 1200 × 720: main view 268, spectrum 220, as the
-mock.
+mock. In Blocks the shares differ (*Blocks*, Layout).
 
 ### Grid and spacing
 
@@ -144,7 +144,7 @@ session.
   sections, the current one ticked; Save for a changed user preset, Save as…, Rename…, Delete…). A
   right-click on A/B offers *Copy A to B*, or *B to A* with B active, and the status line confirms it; the
   slots are UI state as in the family's header, so a copy is no undo step.
-- **Display toolbar** (`DisplayToolbar`): Timeline | Cloud tabs (`displayView`), the legend (Output,
+- **Display toolbar** (`DisplayToolbar`): the mode Live | Blocks (*Blocks* below has what changes there), Timeline | Cloud tabs (`displayView`), the legend (Output,
   Removed, Sibilance, Harsh; in Cloud its sentence, with the before and after marks drawn as the plot's dots), zoom (`6 s ▾`: 2, 4, 6, 8, 10 s; Cloud 10, 20,
   30, 45, 60 s), freeze (not stored: every editor opens live; held, it takes the accent, a `selectedTint`
   fill with an `accentText` border, and shows a play mark, since the plain "on" fill is 1.1:1 on Light's
@@ -236,6 +236,11 @@ type or values.
 | `advancedOpen` | bool | false | the Advanced row |
 | `timelineZoom` | float s | 6 | 2 … 10 |
 | `cloudZoom` | float s | 30 | 10 … 60 |
+| `blocksZoom` | float s | 6 | 0.5 …, 0: the whole song (Fit) |
+| `blocksFollow` | bool | true | Blocks' Follow |
+
+`blocksZoom` and `blocksFollow` came with Blocks (2026-12-26). Live | Blocks and Blocks' shape are session settings of
+`ScanControl`, not UI state.
 
 A session restored while the editor is open re-lays it out at once (`sessionRestored`, from the kit's
 `EditorShell::followSession`); restored off the message thread (JUCE's LV2 wrapper calls `setStateInformation`
@@ -501,6 +506,105 @@ under 80 px (the minimum window's overlay is 194 px tall: totals, header, two ro
   each part repaints only when what it shows changed. A list row is an opaque image cached by its values,
   so a new row moves the others by a copy and no text is drawn again.
 
+## Blocks
+
+Halite's second way of working (PLAN.md, *Blocks*; the model is `ScanControl`, the rule for a cut `dsp::blocks::cutDb`).
+**Live | Blocks** leads the toolbar; everything of Live is untouched while Live is on.
+
+### Layout
+
+| Part | In Blocks |
+|---|---|
+| toolbar | the mode, the legend (Output, Removed, Sibilance, Off), zoom (Fit, 2, 4, 6, 10, 30, 60 s), **Follow** in Freeze's place, the sidebar toggle; the Timeline and Cloud tabs give way |
+| main view | `BlocksView`; the spectrum under it takes 34 % (at least 84 px) instead of 45 % (120): the song is what the hands are on. At 1200 × 720 it has 322 px, the spectrum 166 |
+| sidebar | `BlocksSidebar` in the events sidebar's bounds, docked or overlay alike |
+| control bar | Scan in Learn's bounds; Shape shows and sets the scan's shape. Wrapped, *Scanning 10:12* needs 110 px, which it takes from Listen (down to 110) |
+| status line | the mode summary starts with *Blocks* |
+
+Inside `BlocksView` (`scales::BlocksGeometry`): the overview strip on top (11 % of the height, 16 to 32 px; none under
+84 px), then the Timeline's own geometry, so the waveform, the cut (24 dB in 40 % of the plot), S and the threshold sit
+where a user of the Timeline looks for them, then the time axis, song positions in `m:ss` (tenths while a step is
+under a second).
+
+### What is drawn
+
+Colour says who did it: **amber** is what Halite takes out, **`text`** what the user changed, `signal` what is there and
+left alone, `caution` what no longer fits.
+
+| Thing | Drawn as |
+|---|---|
+| waveform | the Timeline's (`WavePainter`): the removed part between the scanned peak and what the cut leaves. The song's columns are 5 ms peaks: with several to a pixel each gets its own cut and the pixel the largest of both, so a cut ess beside a louder vowel does not colour the vowel; with several pixels to a column, straight lines between their middles. The core is the peaks' average over 40 ms |
+| a cutting block | its cut hangs from the top in its true fade shape (10 ms raised cosine, linear in gain), closed by a 2 px `accentText` edge: the thing to grab. Never thinner than 2 px |
+| trimmed | beside the cut's chip (`−8.0`) a second one in `raised` with the trim (`−2.0`), and a `text` line where the cut would be without it |
+| off | hollow, the outline of the cut it would take, in `secondary`, with an *off* chip |
+| under the threshold | a 3 px `signal` mark at the top, no chip |
+| hovered, selected | a tint over the whole height (8 and 15 % of the accent), a rounded grip on the lower edge; selected also its edges and a `text` ring on the chip |
+| S, threshold | as in the Timeline, in the scan's unit. S may poke over the line briefly without a cut: the level counts, not the tip; S only while a second has 40 px or more: with less, an ess's S is a spike of a pixel or two |
+| not scanned | hatched, moving with the song, *Not scanned: Live works here* where it fits (not while a scan runs); scanned in the other Detection: the same over its waveform, *Other Detection: Live works here* |
+| older settings | a dashed `caution` line over the axis and in the overview, *Other settings: scan again* where it fits, no wash, since the blocks work on. All of the song when a setting moved since the last scan, else what `Song::outdated` holds (`BlocksModel::olderPlaces`) |
+| changed place | a 10 % `caution` wash, a bar over the axis, *Audio changed: scan again* where it fits |
+| playhead | `text`, 1 px; `accentText`, 2 px, while scanning |
+
+**Chips** never overlap each other. Placed in this order, one that does not fit is left out: the primary selected
+block's, the hovered one's, the selected (up to eight), the touched, the cutting. When blocks lie closer than 30 px on average only
+the first three remain, so with the whole song in view they are ticks; in a plot under 90 px only those and the touched
+ones; under 56 px only the primary's and the hovered one's.
+
+**The overview** shows the song's peaks, every block as a tick as deep as its cut (cutting, touched, off, quiet, in the
+colours above), changed places at its foot, and the window: framed, the rest dimmed.
+
+**Empty** the view is one sentence (*Press Scan, then play the song: every ess becomes a block you can drag up or
+down*), without the threshold line. Turned on while the song plays and nothing is scanned, Blocks starts to scan at once. When Scan has waited
+through 4 s of audio (over −60 dBFS) and the host has never given a song position, the sentence becomes `BlocksView::noPosition`; over a scanned song it is the 3 s caution pill.
+
+### Under the hand
+
+One pointer at a time (`PressOwner`), one gesture one undo step (`ScanControl::beginEdit` … `endEdit`), Escape takes
+a drag back, an editor closed mid-drag keeps it. What a press takes hold of, in this order: the overview, the threshold's
+chip, an edge (5 px outside, up to 5 px inside; only for a block of 10 px or more), a cut's lower edge (±5 px), the threshold line, a block's
+body anywhere in its height (narrower ones reach 5 px to either side, the nearest wins), else an empty place. The pointer's
+shape says which.
+
+- **Trim:** pixels over the cut's own scale (at least 2.5 px a dB in low views), in tenths, Shift a fifth as far. A
+  drag stops where the last selected block has lost its cut or reached 24 dB, so the way back is felt at
+  once. A block that is off comes back on, from the outline it showed. Several move by the same amount.
+- **Edges:** `ScanControl::setEdges` holds them at the neighbours and at the shortest block (15 ms).
+- **Click** selects, Ctrl / Cmd toggles, Shift takes all in between, an empty place lets go; a drag from there selects what it
+  crosses (with Shift or Ctrl, added). **Double-click** resets a block; beside the blocks it draws one on the ess around the
+  pointer (S within 12 dB of its peak there), else 80 ms.
+- **Keys:** as in PLAN.md, and a digit, + or − opens the trim's typed entry; Home and End go to the first and the last. Held or
+  repeated Up and Down within 0.4 s are one undo step; Undo in the middle of them takes the whole back.
+- **Zoom** 0.5 s to the whole song, at the pointer; zoomed out past the song it becomes Fit. The window stops half a view past the
+  song's ends. **Follow** turns the page when the playhead leaves it (the new one starts 5 % before it) and lets go when
+  the user scrolls it out of view while it plays; it does not turn under a drag.
+- While dragging, the status line reads the value (*Trim −5.5 dB on 3 blocks; the one you hold cuts 13.5 dB*).
+
+### Scan
+
+`ScanButton`: *Scan* filled while nothing is scanned, bordered after; *Play the song* and *Scanning 1:12* (with a dot) in the
+accent's ink on `selectedTint`, a click stops; *Scan again* in `caution`. When a scan ends the status line says *42 esses
+found, 3 changes kept* for 3 s; changes lost because the recording there is another one also show as a caution pill in
+the view, since the status line has no colour.
+
+### The blocks sidebar
+
+Totals (blocks that cut, their average, how many trimmed or off), the list (TIME, LEVEL, CUT, TRIM; 24 px rows; the
+selection is the view's, a chosen block comes into view with it; while a scan runs and nothing is selected it follows the newest block), and
+*ALL LEVELS*: the levels of all blocks (`levelOf`, what S holds for 20 ms, so never called a peak) on Learn's axis against the threshold, with how much of the song is scanned. A block last
+scanned in the other Detection has no level in this one: an em dash, and no bar. The parts read again when
+the model's or the selection's generation moves, so they cost nothing while the song plays.
+
+### Drawing and cost
+
+The plot and the overview are opaque images, drawn anew when the window, the size, the theme or the model's generation
+changes; blocks' tints, edges, chips, threshold and playhead are painted over them. An edit or a moved threshold draws only
+the pixel columns it changed (`drawPlot (sameView)`; the self-test holds this equal to a whole redraw). A frame in which only
+the playhead moved repaints two strips 7 px wide.
+
+Measured at 200 % with the snapshot tool on 2026-12-26, on a busy machine (load 8 to 12), so not a reading against the budget of 5 %:
+playing 3.6 to 6.7 % of a core at 60 fps, half of what the Timeline took in the same run (7.9 to 13.5 %); while a block is dragged 16 to 17 %, for as
+long as the hand moves. Most of that is reading the columns, the overview and painting the whole view.
+
 ## Performance
 
 The editor's budget at 200 % on Linux is **5 % of a core at the full clock** (M4b; it replaced a first budget of 3 %,
@@ -617,13 +721,18 @@ Ess band (the spectrum's chips side by side), the
 sidebar 3 s after a reset with the pointer on the totals, the dialogs, typed entry and hover help, a knob in keyboard focus (the large Threshold; a small one on the
 compact rails), the host playing from 0:42 (song positions in the list), Learn listening, learned and with too few esses, the
 grown manual card (`34-manual-*`: Shape's section with Split marked and Range's row, Dark and Light, at the default
-and the minimum size); first, apart from the
+and the minimum size), Blocks (`40-` to `55-blocks-*`, on the programme scanned as a song by `ScannedSong.h`: the default zoom with a
+trimmed block selected, one off and some under the threshold; three selected in mid-drag; four minutes in one view; 2 s;
+scanning; empty; the minimum size, with the overlay; armed; a scan that no longer holds; one in the other Detection's
+unit; other audio at a scanned place; Split with Harsh; the wrapped bar while scanning; no song position from the host; scanned
+again in part with other settings);
+first, apart from the
 editor, the help card's manual section on the 460 px card (`manual-*`: *The three shapes* with Split marked, Dark with @2x and Light;
 scrolled at 240 px with Spectral marked, under both fades; Wide marked at 240 px, scrolled into view by the
 view itself; the Threshold row; a sample of the whole subset in both themes; common/DESIGN.md, *Manual*,
 *The section view*); then the timing in
 *Performance* (`HALITE_TIMING_ONLY=1` runs the timing alone, `HALITE_TIMING_ONLY=window` the real window's
-alone; the window timing runs only on a screen of 2560 × 1600 or more, the documented setup, and is skipped on
+alone, `HALITE_SCENES=<text>` renders only the scenes with that text in their name and times nothing; the window timing runs only on a screen of 2560 × 1600 or more, the documented setup, and is skipped on
 any other, so a plain `xvfb-run -a` never prints a window figure; it prints the message thread's cycles, its
 clock and the share of a core at the full clock, which need performance cores on a hybrid CPU). `--selftest` checks: the window
 (default size, limits, no aspect, sizes in ⚙, the size a user setting and not in the session); contrast
@@ -641,7 +750,7 @@ the desktop with a knob in keyboard focus (it drops the focus first: a part hand
 status line already gone); wheel, Shift, double-click,
 typed entry, arrow keys, Delete, Home, Speed's Auto, Delete inside an arrow burst (Up, Delete, Up: the
 default and one step); the focus order and accessible names and values; the
-six UI state keys by name, through a session in a new instance and restored into an open one, also from
+six older UI state keys by name (Blocks' two in its own part), through a session in a new instance and restored into an open one, also from
 another thread (the editor follows on the message thread); the theme as a user setting; presets (save,
 replace, step, rename, delete), A/B and its right-click copy, undo and redo; the display (the model
 mirroring the history, its esses and events; the Timeline scrolling without a full redraw and equal to one;
@@ -670,7 +779,15 @@ Manual › F1 and the card it grows), ⚙ › Help's Manual ↗, Learn, Live; th
 (`checkManualCard`: every control mapped, F1 by pointer and focus, closing, the press reaching the knob, the
 right-click item, placement at 720 × 420 and 1200 × 720, contrast); the manual's section view (every section of the embedded manual on the 460 px card within 432 px,
 Split's row found and marked in *The three shapes*, drawn whole, the Threshold row as a definition list after its
-"(Voice)" line, every text and the focus ring at their contrast in Dark and Light).
+"(Voice)" line, every text and the focus ring at their contrast in Dark and Light); and Blocks (`BlocksSelfTest.cpp`,
+`HALITE_SELFTEST_ONLY=blocks` alone): Live and back with a shape each and nothing of Live moved; every face of Scan on the
+real processor under a transport, a host without a song position, older settings marked, what the status line says after a scan,
+changes kept and lost; trims (exact, one undo step back
+and forth, Shift, Escape, both ends, several at once, a second finger, a block that is off, the editor closed in
+mid-drag), edges, the threshold line; clicks, marquee, keys and their bursts, double-clicks, the menu, typed
+trims, the list and the view selecting each other, accessible values; the wheel, zoom, Fit, the overview, Follow;
+cuts drawn at their depth, chips apart at every zoom, an edit drawn as a whole redraw would, a playing frame
+repainting two strips, nothing repainted while nothing moves; the layout at every size; the session.
 
 ```sh
 cmake --build build-dev --target HaliteUiSnapshot
@@ -698,7 +815,12 @@ re-renders them through oxipng (`docs/RELEASING.md`, *The screenshots*).
 | `DisplayToolbar`, `ControlBar` (and `AdvancedRow`) | the parts |
 | `DisplayModel` | the display's one reader of the feed: history mirror, events, ess candidates, cut, meters, spectrum, freeze |
 | `DisplayScales` | the display's mappings and hit-testing, apart from any component (`tests/DisplayTests.cpp`) |
-| `MainView` (`TimelineView.cpp`, `CloudView.cpp`) | the main view: Timeline, Cloud, their threshold lines |
+| `MainView` (`TimelineView.cpp`, `CloudView.cpp`) | the main view: Timeline, Cloud, their threshold lines; in Blocks it shows `BlocksView` |
+| `WaveColumns` | the two-tone waveform with the removed part, the cut and S, one physical column at a time: the Timeline's and the block view's |
+| `BlocksModel` | what Blocks' parts share: the scanned song with its cuts now, the window on it, Follow, the selection, the edits |
+| `BlocksView` | the block view: overview, waveform, blocks, chips, threshold, playhead, the hand on them |
+| `BlocksSidebar` | `BlocksTotals`, `BlockList`, `LevelsHistogram` |
+| `SidebarParts.h` | what both sidebars draw alike: caps, peak bars and their axis, accessible text values |
 | `SpectrumView`, `MeterStrip` | the spectrum, the meters |
 | `DisplayParts` | the events sidebar: `EventTotals`, `EventList`, `LearnHistogram` |
 

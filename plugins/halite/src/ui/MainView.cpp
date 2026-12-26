@@ -2,6 +2,7 @@
 
 #include "common/ui/workbench/Widgets.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/BlocksView.h"
 
 namespace halite::ui
 {
@@ -35,7 +36,7 @@ Band ThresholdLines::primary() const
 
 float ThresholdLines::valueOf (Band b) const
 {
-    return controller.plain (controller.thresholdId (b));
+    return controller.plain (idOf (b));
 }
 
 float ThresholdLines::lineY (Band b) const
@@ -45,7 +46,7 @@ float ThresholdLines::lineY (Band b) const
 
 HelpText ThresholdLines::helpFor (Band b) const
 {
-    return withHint (ui::helpFor (controller.thresholdId (b)), "drag the line, or double-click to type");
+    return withHint (ui::helpFor (idOf (b)), "drag the line, or double-click to type");
 }
 
 void ThresholdLines::paint (juce::Graphics& g, const scales::DbAxis& a, float left, float right)
@@ -53,7 +54,7 @@ void ThresholdLines::paint (juce::Graphics& g, const scales::DbAxis& a, float le
     axis = a;
     const auto& t = theme::current();
     const auto selected = primary();
-    const auto unit = controller.detection() == Detection::voice ? juce::String (" dB") : juce::String (" dBFS");
+    const auto unit = unitNow() == Detection::voice ? juce::String (" dB") : juce::String (" dBFS");
 
     // The other band's line first, quieter and without a chip.
     for (const auto b : { selected == Band::ess ? Band::harsh : Band::ess, selected })
@@ -141,7 +142,7 @@ void ThresholdLines::mouseDrag (const juce::MouseEvent& e)
     {
         if (e.getDistanceFromDragStart() < 3)
             return;
-        dragId = controller.thresholdId (*dragging);
+        dragId = idOf (*dragging);
         controller.beginEdit (dragId);
     }
 
@@ -218,7 +219,7 @@ void ThresholdLines::openEntry (Band b)
     f.setColour (juce::CaretComponent::caretColourId, t.focus);
     f.setFont (fonts->mono (type::control));
     f.setTitle (helpFor (b).title + " value");
-    f.setText (controller.text (controller.thresholdId (b)), false);
+    f.setText (controller.text (idOf (b)), false);
 
     auto area = chips[(size_t) b];
     if (area.isEmpty())
@@ -244,7 +245,7 @@ void ThresholdLines::finishEntry (bool commit)
     entry->setVisible (false);
 
     if (commit)
-        controller.setFromText (controller.thresholdId (entryBand), typed);
+        controller.setFromText (idOf (entryBand), typed);
 
     owner.repaint();
 }
@@ -341,14 +342,17 @@ void HistoryView::mouseDoubleClick (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-MainView::MainView (HaliteController& c, DisplayModel& m)
-    : controller (c), timeline (c, m), cloud (c, m)
+MainView::MainView (HaliteController& c, DisplayModel& m, BlocksModel& b)
+    : controller (c), timeline (c, m), cloud (c, m), blocks (std::make_unique<BlocksView> (c, b))
 {
     setTitle ("Main view");
     setOpaque (true);
     addAndMakeVisible (timeline);
     addChildComponent (cloud);
+    addChildComponent (*blocks);
 }
+
+MainView::~MainView() = default;
 
 HistoryView& MainView::current() noexcept
 {
@@ -357,16 +361,22 @@ HistoryView& MainView::current() noexcept
 
 void MainView::update()
 {
+    const auto inBlocks = controller.isBlocks();
     const auto isCloud = controller.getDisplayView() == DisplayView::cloud;
-    timeline.setVisible (! isCloud);
-    cloud.setVisible (isCloud);
-    current().update();
+    blocks->setVisible (inBlocks);
+    timeline.setVisible (! inBlocks && ! isCloud);
+    cloud.setVisible (! inBlocks && isCloud);
+    if (inBlocks)
+        blocks->update();
+    else
+        current().update();
 }
 
 void MainView::resized()
 {
     timeline.setBounds (getLocalBounds());
     cloud.setBounds (getLocalBounds());
+    blocks->setBounds (getLocalBounds());
 }
 
 } // namespace halite::ui

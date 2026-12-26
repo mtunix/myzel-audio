@@ -75,6 +75,47 @@ struct TimelineGeometry
     static constexpr float topLine = 8.0f, axisHeight = 18.0f;
 };
 
+/** Blocks' areas: the overview strip across the top (none in a view too low for it), then the Timeline's own. */
+struct BlocksGeometry
+{
+    juce::Rectangle<float> overview;
+    TimelineGeometry timeline;
+
+    static BlocksGeometry forBounds (juce::Rectangle<float> bounds, Detection) noexcept;
+
+    static constexpr float lowest = 84.0f;      // a lower view has no overview
+};
+
+/** Song time onto a plot's physical pixels: pixel p spans p · secondsPerPixel on, so a scrolled view samples the song alike. */
+struct SongMap
+{
+    double secondsPerPixel = 0.01;
+    std::int64_t firstPixel = 0;    // at the plot's left edge
+    int pixels = 1;
+    float scale = 1.0f;             // physical to logical px
+
+    static SongMap make (double start, double span, float width, float scale) noexcept;
+
+    /** Logical px from the plot's left edge, and back. */
+    float xOf (double seconds) const noexcept { return (float) (seconds / secondsPerPixel - (double) firstPixel) / scale; }
+    double secondsAt (float x) const noexcept { return ((double) firstPixel + (double) (x * scale)) * secondsPerPixel; }
+    double pixelsPerSecond() const noexcept { return 1.0 / (secondsPerPixel * (double) scale); }
+
+    bool operator== (const SongMap&) const = default;
+};
+
+/** The step between a time axis's marks (from 0.1 s up) that keeps labels at least `apart` px from each other. */
+double timeStep (double pixelsPerSecond, float apart) noexcept;
+
+/** A mark of such an axis: "1:12", with tenths while the step is under a second. */
+juce::String songTimeLabel (double seconds, double step);
+
+/** A block's fade: how much of its cut stands `seconds` from its start, `length` long (dsp::blocks::fadeSeconds). */
+double blockFade (double seconds, double length) noexcept;
+
+/** The cut in dB where `share` of a crossfade to it is done: the crossfade is linear in gain, as cutting audio by hand is. */
+float fadedCutDb (float cutDb, double share) noexcept;
+
 /** The Cloud's areas: dB up the left, the zoom window along the bottom (mock D and E). */
 struct CloudGeometry
 {
@@ -153,6 +194,9 @@ inline constexpr float cutMeterDb = 24.0f;
 
 /** "−1 s" … "now": a time label for seconds before the right edge (U+2212 for the minus). */
 juce::String secondsLabel (int secondsBack);
+
+/** m:ss.cc of a time in seconds (a minus sign before the host's pre-roll). */
+juce::String clockText (double seconds);
 
 /** A dB read-out with its sign, one decimal, U+2212 for the minus ("+6.0", "−17.5"). */
 juce::String signedDb (float db);

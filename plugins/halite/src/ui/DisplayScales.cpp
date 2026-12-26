@@ -1,5 +1,6 @@
 #include "ui/DisplayScales.h"
 
+#include "dsp/blocks/Blocks.h"
 #include "dsp/feed/SpectrumAnalyser.h"
 #include "plugin/Parameters.h"
 
@@ -85,6 +86,65 @@ TimelineGeometry TimelineGeometry::forBounds (juce::Rectangle<float> bounds, Det
     g.harshPxPerDb = h * 0.16f / params::harshRangeMaxDb;
     g.sibilance = sibilanceAxis (detection, g.plot.getY() + h * 0.12f, g.plot.getBottom() - h * 0.04f);
     return g;
+}
+
+BlocksGeometry BlocksGeometry::forBounds (juce::Rectangle<float> bounds, Detection detection) noexcept
+{
+    BlocksGeometry g;
+    if (bounds.getHeight() >= lowest)
+        g.overview = bounds.removeFromTop (std::round (juce::jlimit (16.0f, 32.0f, bounds.getHeight() * 0.11f)));
+    g.timeline = TimelineGeometry::forBounds (bounds, detection);
+    return g;
+}
+
+SongMap SongMap::make (double start, double span, float width, float scale) noexcept
+{
+    SongMap m;
+    m.scale = scale;
+    m.pixels = std::max (1, juce::roundToInt (width * scale));
+    m.secondsPerPixel = std::max (1.0e-6, span / (double) m.pixels);
+    m.firstPixel = std::llround (start / m.secondsPerPixel);
+    return m;
+}
+
+double timeStep (double pixelsPerSecond, float apart) noexcept
+{
+    for (const auto step : { 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0 })
+        if (step * pixelsPerSecond >= (double) apart)
+            return step;
+    auto step = 600.0;
+    while (step * pixelsPerSecond < (double) apart && step < 1.0e6)
+        step *= 2.0;
+    return step;
+}
+
+juce::String songTimeLabel (double seconds, double step)
+{
+    const auto tenths = (std::int64_t) std::llround (std::abs (seconds) * 10.0);
+    auto text = juce::String (tenths / 600) + ":" + juce::String ((int) (tenths / 10 % 60)).paddedLeft ('0', 2);
+    if (step < 1.0)
+        text << "." << juce::String ((int) (tenths % 10));
+    return seconds < 0.0 && tenths > 0 ? minusSign + text : text;
+}
+
+double blockFade (double seconds, double length) noexcept
+{
+    constexpr auto fade = dsp::blocks::fadeSeconds, half = 0.5 * fade;
+    auto edge = [] (double t)
+    {
+        return t <= -half ? 0.0 : t >= half ? 1.0 : 0.5 + 0.5 * std::sin (juce::MathConstants<double>::pi * t / fade);
+    };
+    return edge (seconds) * edge (length - seconds);
+}
+
+float fadedCutDb (float cutDb, double share) noexcept
+{
+    if (cutDb <= 0.0f || share <= 0.0)
+        return 0.0f;
+    if (share >= 1.0)
+        return cutDb;
+    const auto gain = 1.0 - share * (1.0 - std::pow (10.0, -0.05 * (double) cutDb));
+    return (float) (-20.0 * std::log10 (gain));
 }
 
 CloudGeometry CloudGeometry::forBounds (juce::Rectangle<float> bounds, Detection detection) noexcept
@@ -219,6 +279,14 @@ double harshWidthFor (double centreHz, double edgeHz) noexcept
 juce::String secondsLabel (int secondsBack)
 {
     return secondsBack == 0 ? juce::String ("now") : minusSign + juce::String (std::abs (secondsBack)) + " s";
+}
+
+juce::String clockText (double seconds)
+{
+    const auto centis = (std::int64_t) std::floor (std::abs (seconds) * 100.0 + 1.0e-6);
+    const auto text = juce::String (centis / 6000) + ":" + juce::String ((int) ((centis / 100) % 60)).paddedLeft ('0', 2) + "."
+                      + juce::String ((int) (centis % 100)).paddedLeft ('0', 2);
+    return seconds < 0.0 && centis > 0 ? minusSign + text : text;
 }
 
 juce::String signedDb (float db)

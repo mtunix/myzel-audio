@@ -20,8 +20,37 @@ private:
 };
 
 /**
+    Scan, in Learn's place in Blocks (PLAN.md, Blocks, The view). What it is doing reads from its face: the filled Scan
+    before the first one, a quiet one once the song is known, "Play the song" while it waits for the host, the time
+    heard so far while it listens (a click stops it), "Scan again" in caution when the scan no longer fits.
+*/
+class ScanButton final : public HelpedButton
+{
+public:
+    ScanButton();
+
+    enum class Face
+    {
+        scan,
+        scanned,
+        armed,
+        scanning,
+        again
+    };
+
+    void show (Face, const juce::String& text);
+    Face getFace() const noexcept { return face; }
+    const juce::String& getText() const noexcept { return text; }
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+
+private:
+    Face face = Face::scan;
+    juce::String text { "Scan" };
+};
+
+/**
     The control bar (PLAN.md, Parts): the band selector, the selected band's controls, Shape and
-    Detection, Learn and Listen, More. Three arrangements by width (DESIGN.md, Breakpoints): wide
+    Detection, Learn (Scan in Blocks) and Listen, More. Three arrangements by width (DESIGN.md, Breakpoints): wide
     (labels beside the segmented controls), medium (labels above, tighter gaps) and wrapped (two rows,
     below about 900 px).
 */
@@ -64,6 +93,7 @@ public:
     Segmented& getShape() noexcept { return shape; }
     Segmented& getDetection() noexcept { return detection; }
     FilledButton& getLearn() noexcept { return learn; }
+    ScanButton& getScan() noexcept { return scan; }
     MenuButton& getListen() noexcept { return listen; }
     MoreButton& getMore() noexcept { return more; }
 
@@ -80,6 +110,7 @@ private:
     Sizes sizes() const;
     int widthFor (Mode) const;
     void showBand (Band);
+    void updateScan();
 
     HaliteController& controller;
 
@@ -93,6 +124,7 @@ private:
     ValueField low, high, freq, width;
     Segmented shape, detection;
     FilledButton learn { "Learn" };
+    ScanButton scan;
     MenuButton listen { "Listen" };
     MoreButton more;
 
@@ -104,6 +136,7 @@ private:
     int pillsWidth() const { return std::max (essPill.idealWidth(), harshPill.idealWidth()); }
 
     static constexpr int fieldsWidth = 120, fieldLabelWidth = 40, fieldBoxWidth = 72;
+    static constexpr int scanWidth = 110;
 };
 
 /**

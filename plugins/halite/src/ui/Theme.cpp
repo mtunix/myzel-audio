@@ -18,6 +18,8 @@ std::vector<ContrastPair> ownContrastPairs (const Tokens& t)
         { "a dimmed lit Harsh solo's letter on its well", t.secondText, t.track, text },
         { "a hovered solo's letter on its well", t.text, t.track, text },
         { "text on the dimmed Harsh chip (Harsh off)", t.text, dimmedHarshChip, text },
+        { "Follow's sign on its lit button", t.accentText, t.trackActive == t.raised ? t.track : t.trackActive, graphic },
+        { "a changed place's mark in the overview", t.caution, t.canvas, graphic },
         { "histogram bars under the threshold on panel", t.signal, t.panel, graphic },
     };
 }

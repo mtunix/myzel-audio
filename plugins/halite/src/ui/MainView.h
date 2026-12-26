@@ -58,6 +58,9 @@ public:
     /** The Cloud's dots are esses: it shows the Ess line alone, whichever band is selected. */
     void setEssOnly (bool e) noexcept { essOnly = e; }
 
+    /** The unit of the levels the lines are drawn against, where it is not Detection's now (Blocks: the scan's). */
+    std::function<Detection()> unitOf;
+
     /** The band whose line carries the chip. */
     Band primary() const;
 
@@ -65,6 +68,8 @@ public:
 
 private:
     bool shows (Band) const;
+    Detection unitNow() const { return unitOf != nullptr ? unitOf() : controller.detection(); }
+    const char* idOf (Band b) const { return controller.thresholdId (b, unitNow()); }
     void finishEntry (bool commit);
     void endDrag();
 
@@ -246,23 +251,29 @@ private:
     Band shownBand = Band::ess;
 };
 
-/** The main view: the Timeline or the Cloud, as `displayView` says. */
+class BlocksModel;
+class BlocksView;
+
+/** The main view: the Timeline or the Cloud, as `displayView` says; in Blocks the song with its blocks. */
 class MainView final : public juce::Component
 {
 public:
-    MainView (HaliteController&, DisplayModel&);
+    MainView (HaliteController&, DisplayModel&, BlocksModel&);
+    ~MainView() override;
 
     void update();
     void resized() override;
 
     TimelineView& getTimeline() noexcept { return timeline; }
     CloudView& getCloud() noexcept { return cloud; }
+    BlocksView& getBlocks() noexcept { return *blocks; }
     HistoryView& current() noexcept;
 
 private:
     HaliteController& controller;
     TimelineView timeline;
     CloudView cloud;
+    std::unique_ptr<BlocksView> blocks;
 };
 
 } // namespace halite::ui

@@ -1,7 +1,7 @@
 #include "ui/MainView.h"
 
-#include "common/ui/workbench/Raster.h"
 #include "dsp/detector/Levels.h"
+#include "ui/WaveColumns.h"
 
 namespace halite::ui
 {
@@ -128,34 +128,8 @@ void TimelineView::drawColumns (juce::Image::BitmapData& bits, const scales::Tim
                                 std::int64_t firstColumn, std::int64_t lastColumn, std::int64_t endCol, int columns, float scale,
                                 const std::function<bool (int)>& isGrid)
 {
-    const auto& t = theme::current();
     const auto left = endCol - columns + 1;
     const auto& axis = geo.sibilance;
-    const auto top = geo.plot.getY();
-
-    // In the image's physical rows.
-    auto row = [&] (float y) { return (y - top) * scale; };
-    const auto lineHalf = 0.65f * scale;
-    const auto cutPx = geo.cutPxPerDb * scale, harshPx = geo.harshPxPerDb * scale;
-    const auto centre = row (geo.centreY), halfHeight = geo.halfHeight * scale, bottom = row (geo.plot.getBottom());
-
-    const auto essRemoved = t.accentFill.withAlpha (0.9f).getPixelARGB();
-    const auto harshRemoved = t.secondFill.withAlpha (0.9f).getPixelARGB();
-    const auto cutFill = t.accentFill.withAlpha (0.85f).getPixelARGB();
-    const auto harshFill = t.secondFill.withAlpha (0.6f).getPixelARGB();
-    const auto signal = t.signal.getPixelARGB(), core = t.signalCore.getPixelARGB();
-    const auto background = t.background.getPixelARGB(), grid = t.grid.getPixelARGB();
-
-    // Light's Ess fill reads 1.7:1 on the paper, so its removed part and its hanging cut take an ink edge one logical
-    // px wide; Harsh's deeper fill reads alone as a broad area (PLAN.md, N7; Settled 155, 158).
-    const auto removedEdge = t.removedEdge.getPixelARGB();
-    const auto edged = t.removedEdge.getAlpha() > 0;
-    const auto edgeWidth = scale;
-
-    // Under 4 px of half-height the core and the peak merge: the column is one tone.
-    const auto coreFrom = 4.0f * scale;
-
-    auto span = [&] (int x, float y0, float y1, juce::PixelARGB colour) { raster::blendSpan (bits, x, y0, y1, colour); };
 
     auto recordsOf = [&] (std::int64_t c)
     {
@@ -170,18 +144,9 @@ void TimelineView::drawColumns (juce::Image::BitmapData& bits, const scales::Tim
 
     // S, one value a column (its loudest record), so hop-to-hop jitter inside a column draws no solid blob.
     // NaN where S is unknown or under the axis: the line shows only what a threshold can reach.
-    constexpr auto none = std::numeric_limits<float>::quiet_NaN();
-
-    struct Column
-    {
-        bool any = false;
-        float in = 0.0f, out = 0.0f, rms = 0.0f, cut = 0.0f, harsh = 0.0f;
-        float s = std::numeric_limits<float>::quiet_NaN();
-    };
-
     auto summarise = [&] (std::int64_t c)
     {
-        Column col;
+        WaveColumn col;
         const auto [a, b] = recordsOf (c);
         for (auto r = a; r < b; ++r)
         {
@@ -189,7 +154,7 @@ void TimelineView::drawColumns (juce::Image::BitmapData& bits, const scales::Tim
             col.any = true;
             col.in = std::max (col.in, rec.inputPeak);
             col.out = std::max (col.out, rec.outputPeak);
-            col.rms = std::max (col.rms, rec.outputRms);
+            col.core = std::max (col.core, rec.outputRms);
             col.cut = std::max (col.cut, rec.essDb);
             col.harsh = std::max (col.harsh, rec.harshDb);
             if (known (rec.sibilanceDb) && rec.sibilanceDb >= axis.lowDb && (std::isnan (col.s) || rec.sibilanceDb > col.s))
@@ -198,99 +163,10 @@ void TimelineView::drawColumns (juce::Image::BitmapData& bits, const scales::Tim
         return col;
     };
 
-    auto inHalfOf = [&] (const Column& col) { return std::min (col.in, 1.0f) * halfHeight; };
-    auto outHalfOf = [&] (const Column& col) { return std::max (std::min (col.out, 1.0f) * halfHeight, 0.5f); };
-
-    // The half-height of a column's edged removed part, or none. A part thinner than the edge would be edge alone,
-    // a dark cap on a vowel's peak, so it has none.
-    auto edgeHalfOf = [&] (const Column& col)
-    {
-        const auto inHalf = inHalfOf (col);
-        return edged && col.any && col.harsh <= col.cut && inHalf - outHalfOf (col) >= edgeWidth ? inHalf : none;
-    };
-
-    auto cutDepthOf = [&] (const Column& col) { return std::min (col.cut, 24.0f) * cutPx; };
-
-    // The hanging cut takes the same edge along its lower outline, where it is at least as deep as the edge.
-    auto cutEdgeOf = [&] (const Column& col)
-    {
-        const auto depth = cutDepthOf (col);
-        return edged && col.any && depth >= edgeWidth ? depth : none;
-    };
-
-    // The line fades out over the axis' bottom 12 dB (in Voice, under Learn's −24 dB ess floor), so a vowel's
-    // low S stays quiet and the line never ends in a bare stroke at the floor.
-    const auto sLine = t.text.withAlpha (0.85f).getPixelARGB();
-    const auto fadeTop = row (axis.yOf (axis.lowDb + 12.0f)), fadeBottom = row (axis.yOf (axis.lowDb));
-
-    const auto first = summarise (firstColumn - 1);
-    auto previousS = first.s;
-    auto previousEdge = edgeHalfOf (first);
-    auto previousCutEdge = cutEdgeOf (first);
-
+    WavePainter painter (bits, geo, scale);
+    painter.startAfter (summarise (firstColumn - 1));
     for (auto c = firstColumn; c <= lastColumn; ++c)
-    {
-        const auto x = ringIndex (c, columns);
-        raster::fillColumn (bits, x, isGrid ((int) (c - left)) ? grid : background);
-
-        const auto col = summarise (c);
-        const auto before = std::exchange (previousS, col.s);
-        const auto edgeHalf = edgeHalfOf (col);
-        const auto edgeBefore = std::exchange (previousEdge, edgeHalf);
-        const auto cutEdge = cutEdgeOf (col);
-        const auto cutEdgeBefore = std::exchange (previousCutEdge, cutEdge);
-        if (! col.any)
-            continue;
-
-        if (col.cut > 0.0f)
-            span (x, 0.0f, cutDepthOf (col), cutFill);
-
-        if (! std::isnan (cutEdge))
-        {
-            const auto deeper = std::isnan (cutEdgeBefore) ? cutEdge : std::max (cutEdge, cutEdgeBefore);
-            const auto shallower = std::isnan (cutEdgeBefore) ? cutEdge : std::min (cutEdge, cutEdgeBefore);
-            span (x, shallower - edgeWidth, deeper, removedEdge);
-        }
-
-        // The removed part takes the colour of the band that took more here (PLAN.md, Colours: Harsh is the deeper accent).
-        const auto inHalf = inHalfOf (col), outHalf = outHalfOf (col);
-        if (inHalf > outHalf)
-            span (x, centre - inHalf, centre + inHalf, col.harsh > col.cut ? harshRemoved : essRemoved);
-
-        // The edge joins the column before inside a removed run, so a steep flank stays outlined; the peak covers its inner side.
-        if (! std::isnan (edgeHalf))
-        {
-            const auto outer = std::isnan (edgeBefore) ? edgeHalf : std::max (edgeHalf, edgeBefore);
-            const auto inner = std::isnan (edgeBefore) ? edgeHalf : std::min (edgeHalf, edgeBefore);
-            span (x, centre - outer, centre - inner + edgeWidth, removedEdge);
-            span (x, centre + inner - edgeWidth, centre + outer, removedEdge);
-        }
-
-        // The peak around its RMS core, each pixel drawn once but for the two the core's edges share.
-        const auto coreHalf = outHalf >= coreFrom ? std::min (std::min (col.rms, 1.0f) * halfHeight, outHalf) : 0.0f;
-        if (coreHalf > 0.0f)
-        {
-            span (x, centre - outHalf, std::ceil (centre - coreHalf), signal);
-            span (x, std::floor (centre + coreHalf), centre + outHalf, signal);
-            span (x, centre - coreHalf, centre + coreHalf, core);
-        }
-        else
-        {
-            span (x, centre - outHalf, centre + outHalf, signal);
-        }
-
-        if (col.harsh > 0.0f)
-            span (x, bottom - std::min (col.harsh, 12.0f) * harshPx, bottom, harshFill);
-
-        // The line joins the column before it; where it rises from or falls under the floor it runs to the floor,
-        // fading out on the way.
-        if (! std::isnan (col.s) || ! std::isnan (before))
-        {
-            const auto y = std::isnan (col.s) ? fadeBottom : row (axis.yOf (col.s));
-            const auto yBefore = std::isnan (before) ? fadeBottom : row (axis.yOf (before));
-            raster::blendSpanFading (bits, x, std::min (y, yBefore) - lineHalf, std::max (y, yBefore) + lineHalf, sLine, fadeTop, fadeBottom);
-        }
-    }
+        painter.draw (ringIndex (c, columns), summarise (c), isGrid ((int) (c - left)));
 }
 
 void TimelineView::paint (juce::Graphics& g)

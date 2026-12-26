@@ -1,4 +1,5 @@
 #include "SelfTest.h"
+#include "SelfTestParts.h"
 
 #include "Programme.h"
 
@@ -22,51 +23,8 @@ namespace
 {
 using namespace myzel::testing;
 using namespace halite;
+using namespace halite::selftest;
 using ui::Band;
-
-void frames (HaliteEditor& editor, int n)
-{
-    static double t = 0.0;
-    for (int i = 0; i < n; ++i)
-        editor.animateFrame (t += 1.0 / 60.0);
-}
-
-void pump (int ms)
-{
-    juce::MessageManager::getInstance()->runDispatchLoopUntil (ms);
-}
-
-bool near (float a, float b, float tolerance = 0.002f) { return std::abs (a - b) <= tolerance; }
-
-/** A mouse event whose drag started at `start` (the kit's makeEvent starts every event where it is). */
-juce::MouseEvent dragEvent (juce::Component& c, juce::Point<float> start, juce::Point<float> pos, juce::ModifierKeys mods, bool dragged)
-{
-    const auto now = juce::Time::getCurrentTime();
-    return { juce::Desktop::getInstance().getMainMouseSource(), pos, mods, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-             &c, &c, now, start, now, 1, dragged };
-}
-
-void dragBy (juce::Component& c, juce::Point<float> delta, juce::ModifierKeys mods = {})
-{
-    const auto from = c.getLocalBounds().toFloat().getCentre();
-    c.mouseDown (dragEvent (c, from, from, mods, false));
-    for (int i = 1; i <= 4; ++i)
-        c.mouseDrag (dragEvent (c, from, from + delta * ((float) i / 4.0f), mods, true));
-    c.mouseUp (dragEvent (c, from, from + delta, mods, true));
-}
-
-void wheel (juce::Component& c, float deltaY, juce::ModifierKeys mods = {})
-{
-    juce::MouseWheelDetails w {};
-    w.deltaY = deltaY;
-    c.mouseWheelMove (makeEvent (c, c.getLocalBounds().toFloat().getCentre(), mods), w);
-}
-
-void click (juce::Button& b)
-{
-    b.triggerClick();
-    pump (20);
-}
 
 /** Gestures on several parameters at once. */
 struct Gestures
@@ -110,36 +68,6 @@ juce::String stateXml (HaliteProcessor& p)
     return {};
 }
 
-/** Collects pass or fail per invariant over many cases, and prints one line per invariant. */
-struct Invariants
-{
-    struct Result
-    {
-        int cases = 0, failed = 0;
-        juce::String first;
-    };
-
-    void expect (const char* what, bool ok, const juce::String& where)
-    {
-        auto& r = results[what];
-        ++r.cases;
-        if (! ok && r.failed++ == 0)
-            r.first = where;
-    }
-
-    void report()
-    {
-        for (const auto& [what, r] : results)
-        {
-            const auto line = what + juce::String (" (") + juce::String (r.cases) + " cases"
-                            + (r.failed > 0 ? ", " + juce::String (r.failed) + " failed, first: " + r.first : juce::String()) + ")";
-            check (r.failed == 0, line.toRawUTF8());
-        }
-    }
-
-    std::map<juce::String, Result> results;
-};
-
 //==============================================================================
 void checkWindow (HaliteProcessor& p, HaliteEditor& editor)
 {
@@ -150,46 +78,6 @@ void checkWindow (HaliteProcessor& p, HaliteEditor& editor)
 }
 
 //==============================================================================
-std::vector<juce::Component*> directChildren (juce::Component& c)
-{
-    std::vector<juce::Component*> v;
-    for (auto* child : c.getChildren())
-        if (child->isVisible() && ! child->getBounds().isEmpty())
-            v.push_back (child);
-    return v;
-}
-
-bool overlaps (juce::Rectangle<int> a, juce::Rectangle<int> b)
-{
-    return a.getIntersection (b).getWidth() > 0 && a.getIntersection (b).getHeight() > 0;
-}
-
-void checkPart (Invariants& inv, const char* what, juce::Component& part, const juce::String& where)
-{
-    const auto local = part.getLocalBounds();
-    const auto kids = directChildren (part);
-    auto inside = true, apart = true;
-    juce::String detail;
-
-    for (size_t i = 0; i < kids.size(); ++i)
-    {
-        if (! local.contains (kids[i]->getBounds()))
-        {
-            inside = false;
-            detail = kids[i]->getTitle() + " " + kids[i]->getBounds().toString();
-        }
-
-        for (size_t j = i + 1; j < kids.size(); ++j)
-            if (overlaps (kids[i]->getBounds(), kids[j]->getBounds()))
-            {
-                apart = false;
-                detail = kids[i]->getTitle() + " / " + kids[j]->getTitle();
-            }
-    }
-
-    inv.expect ((juce::String (what) + ": every control inside, none overlapping").toRawUTF8(), inside && apart, where + " " + detail);
-}
-
 void checkLayout (HaliteProcessor& p, HaliteEditor& editor)
 {
     std::printf ("Layout at every size\n");
@@ -1073,26 +961,6 @@ void checkPresets (HaliteProcessor& p, HaliteEditor& editor, const ScratchSessio
 }
 
 //==============================================================================
-/** A drag from one point to another in four steps, as one press. */
-void dragFromTo (juce::Component& c, juce::Point<float> from, juce::Point<float> to, juce::ModifierKeys mods = {})
-{
-    c.mouseDown (dragEvent (c, from, from, mods, false));
-    for (int i = 1; i <= 4; ++i)
-        c.mouseDrag (dragEvent (c, from, from + (to - from) * ((float) i / 4.0f), mods, true));
-    c.mouseUp (dragEvent (c, from, to, mods, true));
-}
-
-void clickAt (juce::Component& c, juce::Point<float> at)
-{
-    c.mouseDown (dragEvent (c, at, at, {}, false));
-    c.mouseUp (dragEvent (c, at, at, {}, false));
-}
-
-juce::Image snapshotOf (juce::Component& c)
-{
-    return c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
-}
-
 /** The Ess line dragged with Shift going down and up on the way: the value holds still each time and goes on from there. */
 void checkShiftMidDrag (HaliteProcessor& p, ui::HistoryView& view, const ui::scales::DbAxis& axis, const juce::String& name)
 {
@@ -1170,77 +1038,9 @@ void checkSecondFinger (HaliteProcessor& p, ui::HistoryView& view, const juce::S
     snapshotOf (view);
 }
 
-/** Pixels whose channels differ by more than `tolerance` levels. */
-int pixelsApart (const juce::Image& a, const juce::Image& b, int tolerance = 2)
-{
-    if (a.getBounds() != b.getBounds())
-        return a.getWidth() * a.getHeight() + 1;
-
-    auto apart = 0;
-    for (int y = 0; y < a.getHeight(); ++y)
-        for (int x = 0; x < a.getWidth(); ++x)
-        {
-            const auto p = a.getPixelAt (x, y), q = b.getPixelAt (x, y);
-            if (std::abs (p.getRed() - q.getRed()) > tolerance || std::abs (p.getGreen() - q.getGreen()) > tolerance
-                || std::abs (p.getBlue() - q.getBlue()) > tolerance || std::abs (p.getAlpha() - q.getAlpha()) > tolerance)
-                ++apart;
-        }
-    return apart;
-}
-
 juce::String percent (float scale)
 {
     return juce::String (juce::roundToInt (scale * 100.0f)) + " %";
-}
-
-/**
-    A part repainted only where the frame clock asked, frame after frame, as JUCE's Linux window does (each asked
-    rectangle's physical pixels cleared, then painted under a clip of them), against the same part painted whole at
-    the end. The part sits a point in from the image's corner, on a half pixel at 150 %, as a part of the editor can.
-    Returns the pixels apart (exactly) and the share of the part the frames asked for.
-*/
-template <typename Part>
-std::pair<int, double> repaintedWhereAsked (Part& part, int n, const std::function<void()>& frame, float scale)
-{
-    const auto bounds = part.getLocalBounds();
-    const auto toImage = juce::AffineTransform::translation (1.0f, 1.0f).scaled (scale);
-    juce::Image shown (juce::Image::ARGB, juce::roundToInt ((float) (bounds.getWidth() + 2) * scale),
-                       juce::roundToInt ((float) (bounds.getHeight() + 2) * scale), true);
-
-    auto paint = [&] (juce::Image& into, const juce::RectangleList<int>& area)
-    {
-        juce::RectangleList<int> pixels;
-        for (const auto& r : area)
-            pixels.add (r.toFloat().transformedBy (toImage).getSmallestIntegerContainer());
-        for (const auto& r : pixels)
-            into.clear (r);
-        juce::Graphics g (into);
-        g.reduceClipRegion (pixels);
-        g.addTransform (toImage);
-        part.paintEntireComponent (g, true);
-    };
-
-    // Twice whole first: a paint that builds a part's cached layers is followed by a whole repaint.
-    for (int i = 0; i < 2; ++i)
-    {
-        frame();
-        part.takeAskedArea();
-        paint (shown, bounds);
-    }
-
-    auto asked = 0.0;
-    for (int i = 0; i < n; ++i)
-    {
-        frame();
-        const auto area = part.takeAskedArea();
-        for (const auto& r : area)
-            asked += (double) r.getWidth() * r.getHeight();
-        paint (shown, area);
-    }
-
-    juce::Image whole (juce::Image::ARGB, shown.getWidth(), shown.getHeight(), true);
-    paint (whole, bounds);
-    return { pixelsApart (shown, whole, 0), asked / ((double) n * bounds.getWidth() * bounds.getHeight()) };
 }
 
 void checkDisplay (HaliteProcessor& p, HaliteEditor& editor)
@@ -2273,6 +2073,14 @@ int runUiSelfTest (const ScratchSession& scratch)
 {
     failures = 0;
 
+    // HALITE_SELFTEST_ONLY=blocks: Blocks' checks alone, for the edit loop.
+    if (juce::SystemStats::getEnvironmentVariable ("HALITE_SELFTEST_ONLY", {}) == "blocks")
+    {
+        runBlocksSelfTest();
+        std::printf ("%s: %d failure%s (Blocks alone)\n", failures == 0 ? "PASS" : "FAIL", failures, failures == 1 ? "" : "s");
+        return failures;
+    }
+
     auto processor = std::make_unique<HaliteProcessor>();
     auto& p = *processor;
     p.setPlayConfigDetails (2, 2, 48000.0, 512);
@@ -2281,7 +2089,8 @@ int runUiSelfTest (const ScratchSession& scratch)
     workbench::checkShell<HaliteEditor> (p, { "Window, theme and keys (the kit's shell)", {}, 1200, 720, 720, 420, true, params::range });
     workbench::checkManualCard<HaliteEditor> (p, { "The grown help card (F1)", {}, params::shape, params::range, params::threshold, "freeze",
                                                    { "meterIn", "meterOut", "meterCut", "totals", "eventList", "learnHistogram", "learnHistogramDone",
-                                                     "spectrumEss", "spectrumHarsh" },
+                                                     "spectrumEss", "spectrumHarsh", "blocksView", "blockKeys", "block", "blockEdge", "blocksOverview",
+                                                     "blocksTotals", "blocksList", "blocksLevels", "scanAgain", "blocksZoom", "blocksEvents" },
                                                    { { HaliteEditor::minWidth, HaliteEditor::minHeight }, { HaliteEditor::defaultWidth, HaliteEditor::defaultHeight } } });
     workbench::checkStatusLink<HaliteEditor> (p, { "The status line's Manual link, by hand", {},
                                                    { HaliteEditor::defaultWidth, HaliteEditor::defaultHeight }, params::range,
@@ -2306,6 +2115,7 @@ int runUiSelfTest (const ScratchSession& scratch)
     checkManualSection();
 
     editor.reset();
+    runBlocksSelfTest();
     std::printf ("%s: %d failure%s\n", failures == 0 ? "PASS" : "FAIL", failures, failures == 1 ? "" : "s");
     return failures;
 }

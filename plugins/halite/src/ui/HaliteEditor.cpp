@@ -21,12 +21,14 @@ HaliteEditor::HaliteEditor (HaliteProcessor& p)
       processor (p),
       controller (std::make_unique<HaliteController> (p)),
       model (*controller),
+      blocks (*controller),
       header (*controller, params::bypass),
       toolbar (*controller),
-      mainView (*controller, model),
+      mainView (*controller, model, blocks),
       spectrum (*controller, model),
       meters (model),
       sidebar (*controller, model),
+      blocksSidebar (blocks),
       advanced (*controller),
       controlBar (*controller),
       statusLine (*controller),
@@ -37,7 +39,7 @@ HaliteEditor::HaliteEditor (HaliteProcessor& p)
     header.setLatencyText ([this] { return controller->latencyText(); });
     setTitle ("Halite");
 
-    for (auto* c : std::initializer_list<juce::Component*> { &header, &toolbar, &mainView, &spectrum, &meters, &sidebar, &advanced,
+    for (auto* c : std::initializer_list<juce::Component*> { &header, &toolbar, &mainView, &spectrum, &meters, &sidebar, &blocksSidebar, &advanced,
                                                              &controlBar, &statusLine })
         addAndMakeVisible (c);
     addChildComponent (dialog);
@@ -45,14 +47,18 @@ HaliteEditor::HaliteEditor (HaliteProcessor& p)
     // Keyboard order follows the window top to bottom; the Advanced row sits above the bar it extends.
     header.setExplicitFocusOrder (1);
     toolbar.setExplicitFocusOrder (2);
-    spectrum.setExplicitFocusOrder (3);
-    sidebar.setExplicitFocusOrder (4);
-    advanced.setExplicitFocusOrder (5);
-    controlBar.setExplicitFocusOrder (6);
+    mainView.setExplicitFocusOrder (3);
+    spectrum.setExplicitFocusOrder (4);
+    sidebar.setExplicitFocusOrder (5);
+    blocksSidebar.setExplicitFocusOrder (6);
+    advanced.setExplicitFocusOrder (7);
+    controlBar.setExplicitFocusOrder (8);
 
     header.onLatencyMenu = [this] { showMenu (header.getLatency(), latencyMenu(), [this] (int r) { performSettingsItem (r); }); };
     toolbar.onZoomMenu = [this] { showMenu (toolbar.getZoom(), zoomMenu(), [this] (int r) { performZoomItem (r); }); };
     toolbar.onToggleSidebar = [this] { toggleSidebar(); };
+    toolbar.onFollow = [this] { blocks.setFollowing (! controller->isFollowing()); };
+    controller->closeBlockEdit = [this] { blocks.closeBurst(); };
     toolbar.onFreeze = [this] { model.setFrozen (! model.isFrozen()); };
 
     controller->addListener (this);
@@ -62,6 +68,8 @@ HaliteEditor::HaliteEditor (HaliteProcessor& p)
     restoreWindowSize();
 
     shownLearn = processor.getLearn().state();
+    shownScan = processor.getScan().state();
+    shownBlocks = controller->isBlocks();
     animateFrame (0.0);
 }
 
@@ -102,10 +110,12 @@ void HaliteEditor::computeLayout()
     l.toolbar = area.removeFromTop (l.compact ? 30 : 32);
     l.meters = area.removeFromRight (MeterStrip::width);
 
-    // The spectrum takes 45 % down to its minimum; the main view keeps the rest, and never less than 72 px
-    // (with the Advanced row open in a minimum window, the spectrum gives way to 72 px as well).
+    // The spectrum takes 45 % down to its minimum, in Blocks 34 %: there the song view is what the hands are on. The
+    // main view keeps the rest, and never less than 72 px (with the Advanced row open in a minimum window, the
+    // spectrum gives way to 72 px as well).
     const auto avail = area.getHeight();
-    auto spectrumHeight = juce::jlimit (minSpectrum, 320, juce::roundToInt (avail * 0.45));
+    const auto inBlocks = controller->isBlocks();
+    auto spectrumHeight = juce::jlimit (inBlocks ? minBlocksSpectrum : minSpectrum, 320, juce::roundToInt (avail * (inBlocks ? 0.34 : 0.45)));
     if (avail - spectrumHeight < 72)
         spectrumHeight = std::max (72, avail - 72);
     spectrumHeight = std::min (spectrumHeight, avail);
@@ -139,11 +149,15 @@ void HaliteEditor::resized()
     advanced.setVisible (! layout.advanced.isEmpty());
     advanced.setBounds (layout.advanced);
 
-    sidebar.setVisible (isSidebarShowing());
+    const auto inBlocks = controller->isBlocks();
+    sidebar.setVisible (isSidebarShowing() && ! inBlocks);
     sidebar.setOverlay (layout.sidebarOverlay);
     sidebar.setBounds (layout.sidebar);
+    blocksSidebar.setVisible (isSidebarShowing() && inBlocks);
+    blocksSidebar.setOverlay (layout.sidebarOverlay);
+    blocksSidebar.setBounds (layout.sidebar);
     if (layout.sidebarOverlay)
-        sidebar.toFront (false);
+        (inBlocks ? static_cast<juce::Component&> (blocksSidebar) : sidebar).toFront (false);
 
     toolbar.setSidebarShowing (isSidebarShowing());
     dialog.setBounds (getLocalBounds());
@@ -174,20 +188,66 @@ void HaliteEditor::animateFrame (double timeSeconds)
 
     controller->tick ((float) dt);
     followLearn();
+    followMode();
     model.update (dt);
+    if (shownBlocks)
+    {
+        blocks.update (dt);
+        blocks.hear (model.meter (0).peakDb, dt);
+        getBlocksView().tick (dt);
+    }
+    followScan();
 
     header.update();
     toolbar.setFrozen (model.isFrozen());
+    toolbar.setBlocksZoomText (blocks.zoomText());
     toolbar.update();
     mainView.update();
     spectrum.update();
     meters.update (dt);
     if (sidebar.isVisible())
         sidebar.update (dt);
+    if (blocksSidebar.isVisible())
+        blocksSidebar.update();
     controlBar.update();
     if (advanced.isVisible())
         advanced.update();
     statusLine.update();
+}
+
+void HaliteEditor::followMode()
+{
+    if (controller->isBlocks() == shownBlocks)
+        return;
+
+    // Blocks has no Freeze of its own: the spectrum and the meters run on there.
+    shownBlocks = ! shownBlocks;
+    model.setFrozen (false);
+    getBlocksView().cancelDrag();
+    blocks.closeBurst();
+    resized();
+}
+
+void HaliteEditor::followScan()
+{
+    const auto& scan = processor.getScan();
+    const auto previous = std::exchange (shownScan, scan.state());
+    if (const auto lacks = shownBlocks && blocks.lacksPosition(); lacks != std::exchange (shownLack, lacks) && lacks && ! scan.song().empty())
+        getBlocksView().showWarning (BlocksView::noPosition);
+    if (previous != ScanState::scanning || shownScan != ScanState::ready || ! shownBlocks)
+        return;
+
+    const auto& r = scan.report();
+    auto text = r.found == 0 ? juce::String ("No esses found") : juce::String (r.found) + (r.found == 1 ? " ess found" : " esses found");
+    if (r.kept > 0)
+        text << ", " << r.kept << (r.kept == 1 ? " change kept" : " changes kept");
+    if (r.lost > 0)
+    {
+        const auto lost = juce::String (r.lost) + (r.lost == 1 ? " change" : " changes") + " lost: the recording there is another one";
+        text << "; " << lost;
+        getBlocksView().showWarning (lost);
+    }
+    controller->flash ("Scan", text + ".");
 }
 
 void HaliteEditor::followLearn()
@@ -269,6 +329,8 @@ bool HaliteEditor::dismiss()
 {
     if (dialog.isOpen())
         dialog.close();
+    else if (getBlocksView().cancelDrag())
+        return true;
     else if (overlayOpen)
         toggleSidebar();
     else
@@ -305,6 +367,21 @@ bool HaliteEditor::performSettingsSection (int id)
 
 juce::PopupMenu HaliteEditor::zoomMenu() const
 {
+    if (controller->isBlocks())
+    {
+        juce::PopupMenu m;
+        const auto shown = controller->getBlocksZoom();
+        auto id = 1;
+        for (const auto zoom : HaliteController::blocksZooms)
+        {
+            m.addItem (id++, zoom > 0.0f ? juce::String (juce::roundToInt (zoom)) + " s" : juce::String ("Fit the whole song"), true,
+                       juce::approximatelyEqual (zoom, shown));
+            if (zoom <= 0.0f)
+                m.addSeparator();
+        }
+        return m;
+    }
+
     const auto view = controller->getDisplayView();
     const auto current = controller->getZoom (view);
     const auto* zooms = view == DisplayView::cloud ? HaliteController::cloudZooms : HaliteController::timelineZooms;
@@ -317,6 +394,13 @@ juce::PopupMenu HaliteEditor::zoomMenu() const
 
 void HaliteEditor::performZoomItem (int id)
 {
+    if (controller->isBlocks())
+    {
+        if (id >= 1 && id <= (int) std::size (HaliteController::blocksZooms))
+            blocks.setZoom (HaliteController::blocksZooms[id - 1]);
+        return;
+    }
+
     const auto view = controller->getDisplayView();
     const auto* zooms = view == DisplayView::cloud ? HaliteController::cloudZooms : HaliteController::timelineZooms;
 
@@ -331,7 +415,8 @@ void HaliteEditor::openHelp()
     o.message = "Drag a knob or a field up or down; Shift drags finely and the wheel steps. Double-click a knob to reset it, "
                 "or a field to type a value; right-click either for both. Tab moves between controls, the arrow keys change "
                 "them and Return types a value. In the display, drag the threshold line or the spectrum's handles; click an ess "
-                "in the events list to find it, and Learn to set Threshold from the next 8 seconds. The status line explains "
+                "in the events list to find it, and Learn to set Threshold from the next 8 seconds. In Blocks, Scan listens to the song "
+                "once; then every ess is a block you drag up or down. The status line explains "
                 "whatever is under the pointer or in focus; F1 opens its part of the manual.";
     o.confirmLabel = "Close";
     o.withCancel = false;

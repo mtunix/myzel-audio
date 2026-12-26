@@ -57,8 +57,57 @@ Detection HaliteController::detection() const
     return (Detection) juce::jlimit (0, numDetections - 1, choice (params::detection));
 }
 
+void HaliteController::undo()
+{
+    if (closeBlockEdit != nullptr)
+        closeBlockEdit();
+    Controller::undo();
+}
+
+void HaliteController::redo()
+{
+    if (closeBlockEdit != nullptr)
+        closeBlockEdit();
+    Controller::redo();
+}
+
+bool HaliteController::canUndo()
+{
+    return Controller::canUndo() || processor.getScan().isEditing();
+}
+
+bool HaliteController::isBlocks() const
+{
+    return processor.getScan().isOn();
+}
+
+void HaliteController::setBlocks (bool on)
+{
+    auto& scan = processor.getScan();
+    if (on == scan.isOn())
+        return;
+
+    if (closeBlockEdit != nullptr)
+        closeBlockEdit();
+    scan.setOn (on);
+    if (on && scan.song().empty() && ! scan.isActive() && scan.playhead().playing)
+        scan.start();
+    notifyUiChanged();
+}
+
+void HaliteController::setShape (Shape s)
+{
+    if (isBlocks())
+        processor.getScan().setShape (s);
+    else
+        setPlain (params::shape, (float) s);
+}
+
 Shape HaliteController::shape() const
 {
+    if (isBlocks())
+        return processor.getScan().shape();
+
     return (Shape) juce::jlimit (0, numShapes - 1, choice (params::shape));
 }
 
@@ -72,9 +121,9 @@ LatencyMode HaliteController::latency() const
     return processor.getLatencyMode();
 }
 
-const char* HaliteController::thresholdId (Band band) const
+const char* HaliteController::thresholdId (Band band, Detection unit) const
 {
-    const auto relative = detection() == Detection::voice;
+    const auto relative = unit == Detection::voice;
 
     if (band == Band::harsh)
         return relative ? params::harshThreshold : params::harshThresholdAbs;
@@ -102,7 +151,7 @@ juce::String HaliteController::modeSummary() const
     if (live && shape() == Shape::spectral)
         shapeText = "Split (Spectral needs Normal latency)";
 
-    auto s = params::detectionNames()[(int) detection()] + dot + shapeText + dot
+    auto s = (isBlocks() ? "Blocks" + dot : juce::String()) + params::detectionNames()[(int) detection()] + dot + shapeText + dot
            + params::stereoModeNames()[juce::jlimit (0, numStereoModes - 1, choice (params::stereo))];
 
     s << dot << (live ? juce::String ("Live, no look-ahead")
@@ -180,6 +229,27 @@ void HaliteController::setZoom (DisplayView v, float seconds)
         ui().setProperty (uistate::timelineZoom, juce::jlimit (2.0f, 10.0f, seconds), nullptr);
 
     notifyUiChanged();
+}
+
+float HaliteController::getBlocksZoom() const
+{
+    const auto seconds = (float) ui().getProperty (uistate::blocksZoom, 6.0f);
+    return seconds > 0.0f ? juce::jlimit (minBlocksZoom, maxBlocksZoom, seconds) : 0.0f;
+}
+
+void HaliteController::setBlocksZoom (float seconds)
+{
+    ui().setProperty (uistate::blocksZoom, seconds > 0.0f ? juce::jlimit (minBlocksZoom, maxBlocksZoom, seconds) : 0.0f, nullptr);
+}
+
+bool HaliteController::isFollowing() const
+{
+    return (bool) ui().getProperty (uistate::blocksFollow, true);
+}
+
+void HaliteController::setFollowing (bool follow)
+{
+    ui().setProperty (uistate::blocksFollow, follow, nullptr);
 }
 
 } // namespace halite::ui

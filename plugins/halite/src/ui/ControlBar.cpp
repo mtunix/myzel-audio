@@ -1,6 +1,7 @@
 #include "ui/ControlBar.h"
 
 #include "plugin/PluginProcessor.h"
+#include "ui/DisplayScales.h"
 
 namespace halite::ui
 {
@@ -55,6 +56,69 @@ void MoreButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
         g.setColour (ink);
         g.setFont (fonts->sans (type::button));
         g.drawText ("More", content, juce::Justification::centred, false);
+    }
+
+    if (hasKeyboardFocus (false))
+        draw::focusRing (g, area, draw::buttonCorner);
+}
+
+//==============================================================================
+ScanButton::ScanButton()
+    : HelpedButton ("Scan")
+{
+    setHelp (helpFor ("scan"));
+}
+
+void ScanButton::show (Face f, const juce::String& t)
+{
+    if (f == face && t == text)
+        return;
+
+    // Screen readers hear each new face; the running time only when asked for it.
+    if (f != face)
+    {
+        setTitle (f == Face::scanning ? "Stop scanning" : t);
+        setHelp (helpFor (f == Face::again ? "scanAgain" : "scan"));
+    }
+    face = f;
+    text = t;
+    repaint();
+}
+
+void ScanButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
+{
+    const auto& t = theme::current();
+    const auto area = getLocalBounds().toFloat().reduced (0.5f);
+    const auto filled = face == Face::scan;
+    const auto waiting = face == Face::armed || face == Face::scanning;
+    const auto caution = face == Face::again;
+
+    auto fill = filled ? t.accentFill : waiting ? t.selectedTint : caution ? t.surface.interpolatedWith (t.caution, 0.14f) : draw::buttonFill (t, false, down);
+    if (filled && (down || highlighted))
+        fill = down ? fill.darker (0.12f) : fill.brighter (0.06f);
+    g.setColour (fill);
+    g.fillRoundedRectangle (area, draw::buttonCorner);
+    if (! filled)
+    {
+        g.setColour (caution ? t.caution : waiting ? t.accentText : highlighted ? t.zeroLine : t.line);
+        g.drawRoundedRectangle (area, draw::buttonCorner, 1.0f);
+    }
+
+    const auto font = fonts->sansSemiBold (type::button);
+    g.setFont (font);
+    g.setColour (filled ? t.onAccent : caution ? t.caution : waiting ? t.accentText : t.text);
+    if (face == Face::scanning)
+    {
+        // A dot as a recorder's before the words.
+        const auto w = textWidth (font, text), dot = 7.0f, gap = 6.0f;
+        auto content = area.withSizeKeepingCentre (std::min (area.getWidth() - 6.0f, w + dot + gap + 2.0f), area.getHeight());
+        g.fillEllipse (content.removeFromLeft (dot).withSizeKeepingCentre (dot, dot));
+        content.removeFromLeft (gap);
+        g.drawText (text, content, juce::Justification::centredLeft, false);
+    }
+    else
+    {
+        g.drawText (text, area, juce::Justification::centred, false);
     }
 
     if (hasKeyboardFocus (false))
@@ -138,7 +202,7 @@ ControlBar::ControlBar (HaliteController& c)
 
     shape.setHelp (helpFor (params::shape));
     shape.getIndex = [this] { return (int) controller.shape(); };
-    shape.setIndex = [this] (int i) { controller.setPlain (params::shape, (float) i); };
+    shape.setIndex = [this] (int i) { controller.setShape ((Shape) i); };
     shape.isItemDimmed = [this] (int i) { return i == (int) Shape::spectral && controller.latency() == LatencyMode::live; };
 
     detection.setHelp (helpFor (params::detection));
@@ -147,6 +211,15 @@ ControlBar::ControlBar (HaliteController& c)
 
     learn.setHelp (helpFor ("learn"));
     learn.onClick = [this] { controller.getProcessor().getLearn().start(); };
+
+    scan.onClick = [this]
+    {
+        auto& s = controller.getProcessor().getScan();
+        if (s.isActive())
+            s.stop();
+        else
+            s.start();
+    };
 
     listen.setHelp (helpFor (params::listen));
     listen.onClick = [this]
@@ -163,14 +236,14 @@ ControlBar::ControlBar (HaliteController& c)
 
     for (auto* comp : std::initializer_list<juce::Component*> { &essPill, &harshPill, &essThreshold, &essRange, &vowelGuard, &low, &high,
                                                                 &harshThreshold, &harshRange, &harshSpeed, &freq, &width,
-                                                                &shape, &detection, &learn, &listen, &more })
+                                                                &shape, &detection, &learn, &scan, &listen, &more })
         addAndMakeVisible (comp);
 
     // Tab runs left to right; the default order (top to bottom first) would jump between the bar's columns.
     auto order = 1;
     for (auto* comp : std::initializer_list<juce::Component*> { &essPill, &harshPill, &essThreshold, &harshThreshold, &essRange, &harshRange,
                                                                 &vowelGuard, &harshSpeed, &low, &freq, &high, &width, &shape, &detection,
-                                                                &learn, &listen, &more })
+                                                                &learn, &scan, &listen, &more })
         comp->setExplicitFocusOrder (order++);
 
     showBand (controller.getBand());
@@ -331,6 +404,7 @@ void ControlBar::resized()
 
         const auto column = wide ? 132 : 112;
         learn.setBounds (right - column, cy - 32, column, 28);
+        scan.setBounds (learn.getBounds());
         listen.setBounds (right - column, cy + 4, column, 28);
         return;
     }
@@ -363,6 +437,17 @@ void ControlBar::resized()
     listen.setBounds (right - listenWidth, cy2 - 14, listenWidth, 28);
     right -= listenWidth + 6;
     learn.setBounds (right - 80, cy2 - 14, 80, 28);
+
+    // "Scanning 1:12" is wider than Learn's faces: what it lacks it takes from Listen.
+    const auto lacking = std::max (0, scanWidth - (right - x));
+    const auto wanted = std::max (scanWidth, 80);
+    if (controller.isBlocks())
+    {
+        const auto taken = std::min (lacking, listenWidth - 110);
+        listen.setBounds (listen.getBounds().withTrimmedLeft (taken));
+        right += taken;
+    }
+    scan.setBounds (right - std::min (wanted, right - x), cy2 - 14, std::min (wanted, right - x), 28);
 }
 
 void ControlBar::update()
@@ -389,6 +474,8 @@ void ControlBar::update()
     shape.update();
     detection.update();
 
+    updateScan();
+
     auto& learner = controller.getProcessor().getLearn();
     if (learner.state() == LearnState::listening)
     {
@@ -408,6 +495,34 @@ void ControlBar::update()
     harshPill.getSolo().setLit (listening == (int) Listen::harshTrigger);
     harshPill.getSolo().setDimmed (! controller.harshOn());
     more.setOpen (controller.isAdvancedOpen());
+}
+
+void ControlBar::updateScan()
+{
+    const auto blocks = controller.isBlocks();
+    learn.setVisible (! blocks);
+    if (scan.isVisible() != blocks)
+    {
+        scan.setVisible (blocks);
+        if (mode == Mode::wrapped)
+            resized();
+    }
+    if (! blocks)
+        return;
+
+    using Face = ScanButton::Face;
+    const auto& s = controller.getProcessor().getScan();
+    switch (s.state())
+    {
+        case ScanState::armed:    scan.show (Face::armed, "Play the song"); break;
+        case ScanState::scanning: scan.show (Face::scanning, "Scanning " + scales::songTimeLabel (std::floor (s.secondsScanned()), 1.0)); break;
+        case ScanState::ready:
+            if (s.needsScan())
+                scan.show (Face::again, "Scan again");
+            else
+                scan.show (s.song().empty() ? Face::scan : Face::scanned, "Scan");
+            break;
+    }
 }
 
 juce::PopupMenu ControlBar::listenMenu() const

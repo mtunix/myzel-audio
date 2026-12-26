@@ -97,6 +97,8 @@ target decides which bins give it up:
   the target at the current body level (its 10 ms level over the detector's body band). It binds
   only where the band cannot lose what is asked from the bins that stick out (*Measured*, the side
   chain and the floor); without it such a frame cut every bin to Range, the voice's air with it.
+- In Blocks a trim may ask for more than Range: `lower_k` then goes down to what is asked
+  (`SpectralSettings::pastEssRange`), or the band could not lose it. Live never sets it.
 
 Two consequences, *measured* in *M3*: (1) the band's own bins lose what the detector asks within
 0.10 dB at every depth to 24 dB, Range permitting, as Split's steep cut does; (2) `B`, which also

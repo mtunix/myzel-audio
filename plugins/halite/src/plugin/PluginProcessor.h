@@ -6,6 +6,7 @@
 #include "dsp/chain/HaliteChain.h"
 #include "plugin/LearnControl.h"
 #include "plugin/Parameters.h"
+#include "plugin/ScanControl.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -86,6 +87,10 @@ public:
     /** Learn (PLAN.md, Learn): a button, not a parameter; message thread. */
     LearnControl& getLearn() noexcept { return learnControl; }
 
+    /** Blocks (PLAN.md, Blocks): Scan, the song and its edits, and whether they play; message thread. */
+    ScanControl& getScan() noexcept { return scanControl; }
+    const ScanControl& getScan() const noexcept { return scanControl; }
+
     /** Bumped whenever the saved-state format changes, so old sessions can be migrated. */
     static constexpr int stateVersion = 1;
 
@@ -100,6 +105,7 @@ private:
     std::unique_ptr<myzel::plugin::PresetManager> presets;
     dsp::HaliteChain chain;
     LearnControl learnControl { apvts, chain.learn() };
+    ScanControl scanControl { chain, undoManager, [this] { return readSettings(); } };
     std::atomic<bool> pendingUndoClear { false };
     std::atomic<int> latencyMode { static_cast<int> (LatencyMode::normal) };
     std::atomic<double> preparedRate { 0.0 };

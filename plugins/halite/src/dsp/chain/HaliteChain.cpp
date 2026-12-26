@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 
 namespace halite::dsp
 {
@@ -12,6 +13,8 @@ namespace halite::dsp
 namespace
 {
     int samplesFor (double seconds, double rate) noexcept { return std::max (1, (int) std::lround (seconds * rate)); }
+
+    Shape shapeOf (const ChainSettings& s) noexcept { return s.blocksOn ? s.blockShape : s.shape; }
 
     bool hearsTrigger (Listen l) noexcept { return l == Listen::essTrigger || l == Listen::harshTrigger; }
 
@@ -60,7 +63,9 @@ void HaliteChain::prepare (double newSampleRate, int /*maximumBlockSize*/, int /
     sampleRate = newSampleRate;
     detector.prepare (sampleRate);
     learner.prepare (sampleRate);
+    player.prepare (sampleRate);
     publisher.ring = &eventRing;
+    publisher.player = &player;
     publisher.reductions = &reductions;
     publisher.learn = &learner;
     publisher.feed = &displayFeed;
@@ -109,17 +114,51 @@ void HaliteChain::reset() noexcept
 
 void HaliteChain::Publisher::hop (const DetectorFrame& f) noexcept
 {
+    if (std::exchange (leading, false) && makeLead (f.position, f.reductionPosition, f.numReductions))
+        for (const auto& before : lead)
+            reductions->push (before, mode);
+
     last = f;
     any = true;
+    player->hop (last, renderDelay);
     for (size_t r = 0; r < 2; ++r)
     {
-        essMax[r] = std::max (essMax[r], f.reductions[r].essDb);
-        harshMax[r] = std::max (harshMax[r], f.reductions[r].harshDb);
+        essMax[r] = std::max (essMax[r], last.reductions[r].essDb);
+        harshMax[r] = std::max (harshMax[r], last.reductions[r].harshDb);
     }
 
-    reductions->push (f, mode);
-    learn->hop (f, *settings);
-    feed->hop (f, feedOffset);
+    reductions->push (last, mode);
+    learn->hop (last, *settings);
+    feed->hop (last, feedOffset);
+}
+
+bool HaliteChain::Publisher::makeLead (std::int64_t position, std::int64_t reductionPosition, int numReductions) noexcept
+{
+    auto cuts = false;
+    for (size_t i = 0; i < lead.size(); ++i)
+    {
+        const auto back = (std::int64_t) (lead.size() - i) * Detector::hopSize;
+        auto& f = lead[i];
+        f = {};
+        f.position = position - back;
+        f.reductionPosition = reductionPosition - back;
+        f.numReductions = numReductions;
+        player->hop (f, renderDelay);
+        cuts = cuts || f.reductions[0].essDb > 0.0f;
+    }
+    return cuts;
+}
+
+void HaliteChain::Publisher::finish (std::int64_t end) noexcept
+{
+    if (leading || player->following() < 1.0f)
+        return;
+    while (last.reductionPosition < end)
+    {
+        last.reductionPosition += Detector::hopSize;
+        player->hop (last, renderDelay);
+        reductions->push (last, mode);
+    }
 }
 
 void HaliteChain::publish() noexcept
@@ -158,7 +197,8 @@ LaneConfig HaliteChain::laneConfigFor (const ChainSettings& s, int numChannels) 
     // Settings that make no difference to a lane do not start a crossfade. Spectral needs the
     // Normal latency the audio has; in Live, Split runs.
     LaneConfig c;
-    c.shape = s.shape == Shape::spectral && latencyMode == LatencyMode::live ? Shape::split : s.shape;
+    const auto chosen = shapeOf (s);
+    c.shape = chosen == Shape::spectral && latencyMode == LatencyMode::live ? Shape::split : chosen;
     c.numChannels = numChannels;
     c.stereo = numChannels == 2 ? s.detector.stereo : StereoMode::linked;
     const auto top = std::max (s.detector.detectLowHz, s.detector.detectHighHz);
@@ -207,7 +247,22 @@ void HaliteChain::prime (const ChainSettings& s, int numChannels, const Timeline
     listenFade.jumpTo (true);
     bypassFade.jumpTo (s.bypass);
     outputGain.jumpTo (juce::Decibels::decibelsToGain (s.outputDb));
+    publisher.mode = c.stereo;
+    if (startBlocks())
+        for (const auto& before : publisher.lead)
+            reductions.push (before, publisher.mode);
     primed = true;
+}
+
+bool HaliteChain::startBlocks() noexcept
+{
+    // A start inside a block has its gain at once, though the render reads up to three hops before the first one.
+    // Normal makes them with that hop, whose look-ahead they share; Live plays its audio before the hop is complete.
+    player.restart();
+    publisher.renderDelay = renderDelay (latencyMode);
+    publisher.leading = latencyMode != LatencyMode::live;
+    const auto firstEnd = ((samplePosition >> 5) + 1) * Detector::hopSize;
+    return ! publisher.leading && publisher.makeLead (firstEnd, firstEnd, 1);
 }
 
 void HaliteChain::restart (std::int64_t timelinePosition) noexcept
@@ -215,8 +270,15 @@ void HaliteChain::restart (std::int64_t timelinePosition) noexcept
     // The audio in the delay keeps the reductions it had; the detector and Spectral's analysis
     // start afresh on the grids of the new position, and the target from its warm start.
     const auto shift = samplePosition - timelinePosition;
-    reductions.restart (timelinePosition, shift);
+    if (latencyMode != LatencyMode::live)
+        publisher.finish (samplePosition);
     samplePosition = timelinePosition;
+    // Live has no audio in the delay and reads a hop back: with a block here, that hop is the new track's too.
+    const auto led = startBlocks();
+    reductions.restart (led ? timelinePosition - Detector::hopSize : timelinePosition, shift);
+    if (led)
+        for (const auto& before : publisher.lead)
+            reductions.push (before, publisher.mode);
     detector.reset();
     detector.anchor (samplePosition);
 
@@ -235,9 +297,13 @@ void HaliteChain::process (float* const* channels, int numChannels, int numSampl
 
     numChannels = std::min (numChannels, 2);
     numKeyChannels = key != nullptr ? std::clamp (numKeyChannels, 0, 2) : 0;
+    player.beginBlock (s.blocksOn, timeline.known && timeline.playing, s.detector);
+
+    // Blocks need the song's position, not only its jumps: strays that add up count as one.
+    const auto strayed = [&] (std::int64_t expected) { return std::abs (timeline.position - expected) > jumpTolerance; };
     if (! primed)
         prime (s, numChannels, timeline);
-    else if (timeline.known && timeline.playing && (! wasPlaying || std::abs (timeline.position - expectedPosition) > jumpTolerance))
+    else if (timeline.known && timeline.playing && (! wasPlaying || strayed (expectedPosition) || (s.blocksOn && strayed (samplePosition))))
         restart (timeline.position);
 
     if (timeline.known)
@@ -254,7 +320,7 @@ void HaliteChain::process (float* const* channels, int numChannels, int numSampl
     publish();
 
     const auto& running = runningLane().config();
-    const auto fallback = s.shape == Shape::spectral && latencyMode == LatencyMode::live ? ShapeFallback::live : ShapeFallback::none;
+    const auto fallback = shapeOf (s) == Shape::spectral && latencyMode == LatencyMode::live ? ShapeFallback::live : ShapeFallback::none;
     chainStatus.shape.store ((int) running.shape, std::memory_order_relaxed);
     chainStatus.fallback.store ((int) fallback, std::memory_order_relaxed);
     chainStatus.latencySamples.store (latency, std::memory_order_relaxed);
@@ -374,6 +440,7 @@ int HaliteChain::processChunk (float* const* channels, int offset, int n, int nu
     }
 
     publisher.mode = detectorSettings.stereo;
+    publisher.renderDelay = renderDelay (latencyMode);
     publisher.settings = &detectorSettings;
     publisher.feedOffset = displayFeed.clock() - samplePosition;
 
@@ -381,6 +448,8 @@ int HaliteChain::processChunk (float* const* channels, int offset, int n, int nu
     std::array<const float*, 2> side {};
     for (int c = 0; c < numKeyChannels; ++c)
         side[(size_t) c] = key[c] + offset;
+
+    player.input (in.data(), numChannels, n, samplePosition);
 
     BandTaps taps;
     if (triggers)
@@ -453,7 +522,7 @@ int HaliteChain::processChunk (float* const* channels, int offset, int n, int nu
     laneInput.position = samplePosition;
     laneInput.grid = grid;
     laneInput.spectral = { s.detector.detection, s.detector.rangeDb, s.detector.harshRangeDb, s.detector.harshOn,
-                           detector.reductionDelaySamples() };
+                           detector.reductionDelaySamples(), s.blocksOn };
 
     const auto run = [&] (int index)
     {

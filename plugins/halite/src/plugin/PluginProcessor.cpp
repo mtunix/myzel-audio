@@ -55,6 +55,7 @@ void HaliteProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
 {
     const auto mode = getLatencyMode();
     preparedRate.store (sampleRate);
+    scanControl.collect();
     chain.prepare (sampleRate, maximumBlockSize, getMainBusNumOutputChannels(), mode);
     setLatencySamples (dsp::HaliteChain::latencySamples (mode, sampleRate));
 }
@@ -122,6 +123,8 @@ dsp::ChainSettings HaliteProcessor::readSettings() const noexcept
     s.listen = static_cast<Listen> (juce::jlimit (0, numListenModes - 1, index (params.listen)));
     s.outputDb = params.output->load();
     s.bypass = params.bypass->get();
+    s.blocksOn = scanControl.isOn();
+    s.blockShape = scanControl.shape();
     return s;
 }
 
@@ -149,8 +152,8 @@ juce::AudioProcessorEditor* HaliteProcessor::createEditor()
     return new HaliteEditor (*this);
 }
 
-// A host may save on any thread: the session is the published copy of the tree, never the live one, and the latency
-// mode, which lives in an atomic, joins only what is saved.
+// A host may save on any thread: the session is the published copy of the tree, never the live one. The
+// latency mode and Blocks, which the tree does not hold, join only what is saved.
 void HaliteProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = snapshot.copyWithParameters();
@@ -158,6 +161,7 @@ void HaliteProcessor::getStateInformation (juce::MemoryBlock& destData)
     // A restored tree carries the version already; re-added in one order, a reloaded session saves the same bytes.
     state.removeProperty (myzel::plugin::sessionState::versionId, nullptr);
     state.setProperty (sessionKeys::latencyMode, latencyMode.load(), nullptr);
+    scanControl.save (state);
     myzel::plugin::sessionState::write (state, stateVersion, destData);
 }
 
@@ -175,6 +179,7 @@ void HaliteProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     // Future: migrate older state versions here, based on state[sessionState::versionId].
     addMissingDefaults (state, *this);
+    scanControl.restore (state);
     myzel::plugin::sessionState::restore (snapshot, state);
     setLatencyMode (mode);
 

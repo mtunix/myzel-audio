@@ -2,6 +2,7 @@
 
 #include "common/dsp/Fades.h"
 #include "dsp/Modes.h"
+#include "dsp/blocks/BlockPlayer.h"
 #include "dsp/chain/DelayLine.h"
 #include "dsp/chain/ReductionTrack.h"
 #include "dsp/common/EventRing.h"
@@ -29,6 +30,8 @@ struct ChainSettings
     Listen listen = Listen::output;
     float outputDb = 0.0f;
     bool bypass = false;
+    bool blocksOn = false;          // Blocks (src/dsp/blocks/NOTES.md): the scanned blocks cut the Ess band
+    Shape blockShape = Shape::wide; // the shape while it is on
 };
 
 /**
@@ -117,6 +120,10 @@ public:
     Learn& learn() noexcept { return learner; }
     const Learn& learn() const noexcept { return learner; }
 
+    /** Blocks' player: the message thread publishes plans to it and reads whether it follows them. */
+    blocks::BlockPlayer& blockPlayer() noexcept { return player; }
+    const blocks::BlockPlayer& blockPlayer() const noexcept { return player; }
+
     /** The lane that runs now (tests): a change waiting for its lane, or a fade, ends in it. */
     const ShapeLane& runningLane() const noexcept { return lanes[(size_t) (changing || laneFade.moving() ? 1 - activeLane : activeLane)]; }
 
@@ -129,12 +136,22 @@ public:
     static constexpr double outputMs = 8.0;             // each of the Output smoother's two poles
     static constexpr std::int64_t jumpTolerance = 32;   // samples a host's position may stray by without counting as a jump
 
+    /**
+        Samples from a hop's end (DetectorFrame::reductionPosition) to the audio its reduction is centred on: the
+        B-spline of ReductionTrack::render puts hop h's value at sample 32 h + 47, Live reads a hop later.
+    */
+    static constexpr int renderDelay (LatencyMode mode) noexcept
+    {
+        return Detector::hopSize / 2 - 1 + (mode == LatencyMode::live ? Detector::hopSize : 0);
+    }
+
 private:
     static constexpr int chunk = ShapeLane::maxSamples;
 
     struct Publisher final : DetectorObserver
     {
         EventRing* ring = nullptr;
+        blocks::BlockPlayer* player = nullptr;
         ReductionClock* reductions = nullptr;
         Learn* learn = nullptr;
         DisplayFeed* feed = nullptr;
@@ -144,7 +161,14 @@ private:
         DetectorFrame last;
         std::array<float, 2> essMax {}, harshMax {};
         bool any = false;
+        int renderDelay = 0;                            // of the latency the audio has
+        bool leading = false;                           // the next hop is the first after a start
+        std::array<DetectorFrame, 3> lead;              // the hops before it, as the blocks have them
 
+        /** Fills `lead` for a first hop ending at `position`, its reductions at `reductionPosition`; false if no block cuts there. */
+        bool makeLead (std::int64_t position, std::int64_t reductionPosition, int numReductions) noexcept;
+        /** The hops the look-ahead has not brought yet, up to `end`, where the blocks play: the audio in the delay still needs them. */
+        void finish (std::int64_t end) noexcept;
         void hop (const DetectorFrame&) noexcept override;
         void event (const EssEvent& e) noexcept override
         {
@@ -158,6 +182,8 @@ private:
 
     void prime (const ChainSettings&, int numChannels, const Timeline&) noexcept;
     void restart (std::int64_t timelinePosition) noexcept;
+    /** Blocks start at samplePosition too; true if Live needs `lead` in the reductions before the first hop. */
+    bool startBlocks() noexcept;
     LaneConfig laneConfigFor (const ChainSettings&, int numChannels) const noexcept;
     void startLane (int index, const LaneConfig&, const ShapeLane* learned) noexcept;
     /** Up to n samples; how many it took. */
@@ -175,6 +201,7 @@ private:
     Publisher publisher;
     EventRing eventRing;
     Learn learner;
+    blocks::BlockPlayer player;
     DisplayFeed displayFeed;
     DetectorMeters detectorMeters;
     ChainStatus chainStatus;

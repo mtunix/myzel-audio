@@ -287,7 +287,9 @@ void SpectralAnalysis::frame (const float* const* re, const float* const* im, in
 
     if (essDepth > 0.0f)
     {
-        const auto deepest = deepestFor (settings.essRangeDb);
+        auto deepest = deepestFor (settings.essRangeDb);
+        if (const auto asked = (1.0 - (double) essDepth) * (1.0 - (double) essDepth); settings.pastEssRange && asked < deepest * (1.0 - 1.0e-5))
+            deepest = asked;
         if (settings.detection == Detection::voice)
         {
             // In Voice no bin is cut below the voice's own top end: the target at the current body level.

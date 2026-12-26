@@ -18,6 +18,7 @@ struct SpectralSettings
     float essRangeDb = 8.0f, harshRangeDb = 4.0f;
     bool harsh = false;                         // the Harsh band runs (on, or still letting go)
     int reductionDelay = 0;                     // how far the detector's reductions trail the key, in samples
+    bool pastEssRange = false;                  // Blocks: a trim may ask for more than Range, and then a bin may lose as much
 };
 
 /** Spectral's smoothing against musical noise (spectral/NOTES.md); the plugin runs the defaults, the tests vary them. */

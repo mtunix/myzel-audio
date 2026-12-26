@@ -15,6 +15,7 @@ for every plugin:
 | `plugins/inkcap/`   | Inkcap, a colour-and-damage effect (six modules, seeded chaos; glass-face editor; unreleased) | `PLAN.md`, `src/ui/DESIGN.md`, `docs/MANUAL.md`, `src/dsp/common/NOTES.md` (seeds, clock), `src/dsp/chain/NOTES.md` (module interface, telemetry), `src/dsp/modules/<m>/NOTES.md` |
 | `plugins/galena/`   | Galena, a clipper (four modes, oversampling; workbench editor) | `PLAN.md`, `src/ui/DESIGN.md`, `docs/MANUAL.md`, `docs/RELEASE_NOTES.md`, `src/dsp/clip/NOTES.md`, `src/dsp/feed/NOTES.md` (the scope and meters' feed) |
 | `plugins/calcite/`  | Calcite Tap and Calcite Switch, a reference A/B pair for the master bus (two plugins from one folder; workbench editors) | `PLAN.md`, `src/dsp/NOTES.md`, `src/ui/DESIGN.md`, `docs/MANUAL.md`, `docs/RELEASE_NOTES.md` |
+| `plugins/spinel/`   | Spinel, a vocal aligner (lead and doubles linked through shared memory, Learn, live joins; workbench editor; unreleased) | `PLAN.md`, `src/ui/DESIGN.md`, `docs/MANUAL.md`, `docs/RELEASE_NOTES.md`, `src/plugin/NOTES.md` (roles, the worker, session), `src/dsp/<area>/NOTES.md` (link, match, edit, play, learn) |
 | `common/`           | shared code: UI kit, the tools lane's workbench kit (`ui/workbench`), two-view editor, presets, session state, DSP blocks, test helpers | `common/DESIGN.md` |
 
 Stack: C++20, JUCE 9, CMake + CPM, Catch2. Shared dependencies, compile settings and vendor IDs
@@ -28,7 +29,7 @@ intent from surrounding code alone; the docs record decisions the code doesn't s
 
 Protocol, at the start of any task touching code:
 
-1. Identify which plugin(s) the task touches — `cerulean`, `mulberry`, `umber`, `viridian`, `halite`, `basalt`, `agate`, `inkcap`, `galena`, `calcite`, or the shared root.
+1. Identify which plugin(s) the task touches — `cerulean`, `mulberry`, `umber`, `viridian`, `halite`, `basalt`, `agate`, `inkcap`, `galena`, `calcite`, `spinel`, or the shared root.
 2. Read that plugin's `PLAN.md` (decisions, controls, signal flow, quality gates, milestones and
    where each stands). Its companions beside it are read on demand, never whole up front; a section
    moved into one keeps a stub heading in PLAN.md that says where it went:
@@ -66,6 +67,8 @@ Protocol, at the start of any task touching code:
    | `src/dsp/clip/`, `src/dsp/chain/` (Galena) | `src/dsp/clip/NOTES.md` |
    | `src/dsp/feed/` (Galena) | `src/dsp/feed/NOTES.md` |
    | `src/dsp/` (Calcite: link, loudness, switching) | `src/dsp/NOTES.md` |
+   | `src/dsp/<area>/` (Spinel: link, match (with analysis), edit, play, learn) | that area's `NOTES.md`; `src/plugin/NOTES.md` for the worker that runs them |
+   | `common/link/` | Calcite's `src/dsp/NOTES.md` and Spinel's `src/dsp/link/NOTES.md`: both plugins' tests |
    | Parameters, presets, user-facing behaviour | `docs/MANUAL.md` |
    | `common/` (anything shared) | `common/DESIGN.md`, plus in **every** plugin's `src/ui/DESIGN.md` the sections on what you change (grep for it) |
    | Build, CI, packaging | root `DEVELOPMENT.md`, root `CMakeLists.txt`, `cmake/MyzelPlugin.cmake`, `tools/` |
@@ -179,10 +182,11 @@ files you touched.
 | Inkcap chain (`src/dsp/chain/`, `Module.h`) | `--target InkcapTests_chain InkcapMeasure` + `build-dev/plugins/inkcap/tests/InkcapTests_chain`, `build-dev/plugins/inkcap/tools/InkcapMeasure all --quick` |
 | Galena, anything under `src/` | `cmake --build build-dev --target GalenaTests` + `build-dev/plugins/galena/tests/GalenaTests "[tag]"` (`[parameters]`, `[buses]`, `[identity]`, `[processor]`, `[state]`, `[presets]`, `[latency]`, `[realtime]`, `[clip]` (`[adaa]`), `[engine]`, `[chain]`, `[input]`, `[learn]`, `[feed]`, `[gates]`, `[golden]`, `[measure]`; `"[.perf]"` the cost); DSP changes: `--target GalenaMeasure` + `build-dev/plugins/galena/tools/GalenaMeasure <gate> --quick --jobs 2` (`selftest`, `ceiling`, `residue`, `aliasing`, `passband`, `autogain`, `delta`, `clicks`, `latency`, `determinism`; `all` without `--quick` the full grids, about 2 min; `perf --cpu 4` alone, void above load average 2); goldens re-recorded only for an intended sound change (`GALENA_UPDATE_GOLDEN=1 … "[golden]"`); the editor (`src/ui/`): `--target GalenaUiSnapshot` + `xvfb-run -a build-dev/plugins/galena/tools/GalenaUiSnapshot_artefacts/Release/GalenaUiSnapshot <scratch dir> --selftest`, then the same without `--selftest` and look at the PNGs |
 | Calcite, anything under `src/` (both plugins) | `cmake --build build-dev --target CalciteTests` + `build-dev/plugins/calcite/tests/CalciteTests "[tag]"` (`[tap]`, `[switch]`, `[pairing]`, `[fidelity]`, `[handover]`, `[placement]`, `[status]`, `[loudness]`, `[clicks]`, `[render]`, `[realtime]`; `"[.perf]"` the cost) |
+| Spinel, anything under `src/` | `cmake --build build-dev --target SpinelTests` + `build-dev/plugins/spinel/tests/SpinelTests "[tag]"` (`[roles]`, `[identity]`, `[learn]`, `[edits]`, `[determinism]`, `[transport]`, `[changed]`, `[state]`, `[realtime]`, `[manual]`); one pair offline: `SpinelAlign lead.wav double.wav out.wav` |
 | chain, processor, parameters, presets | `--target <Name>Tests` + `build-dev/plugins/<name>/tests/<Name>Tests "<test name or [tag]>"` |
 | `src/ui/` | `--target <Name>UiSnapshot` + `xvfb-run -a …/<Name>UiSnapshot <scratch dir> --selftest`, then look at the PNGs (Basalt's wants `xvfb-run -a -s "-screen 0 4000x2600x24"`; Calcite's `CalciteUiSnapshot` covers both editors; Agate's wants `xvfb-run -a -s "-screen 0 4000x2600x24"`, `AGATE_CHECKS_ONLY=<owner>` for one view's checks, `AGATE_TIMING_ONLY=1` the timing) |
 | `common/ui/` | every plugin: self-tests, and `tools/ui_diff.py <plugin> build-dev <baseline>` (record the baseline before the change) |
-| `common/ui/workbench/` | every plugin that links `MyzelWorkbench` (Halite, Calcite, Galena, Agate, Basalt): its self-test and `tools/ui_diff.py <plugin>` against a baseline recorded before the change |
+| `common/ui/workbench/` | every plugin that links `MyzelWorkbench` (Halite, Calcite, Galena, Agate, Basalt, Spinel): its self-test and `tools/ui_diff.py <plugin>` against a baseline recorded before the change |
 | one plugin, done | `cmake --build build-dev` + `ctest --test-dir build-dev/plugins/<name> --output-on-failure -j` |
 | root CMake, `tools/`, shared code | the full gate |
 

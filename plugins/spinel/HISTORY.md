@@ -43,3 +43,16 @@ Test material, none of it in the repository: VCTK 0.92 and VocalSet (both CC BY 
   minimum size, labels cut at the display's edge, Learn looking active while disabled, one hint for every empty state.
 - A full repaint of the double's window takes 2.4 ms warm at 860 × 460.
 - **Not covered:** a screen reader, a real mouse in a host.
+
+## M3, validation (2026-12-26)
+
+- **pluginval 1.0.4** at strictness 10: the VST3 and the LV2 pass.
+- **clap-validator 0.4.1**: 44 tests, 32 pass, 11 skipped, none fail, one warning (`state-invalid-random`, the wrapper's, as the
+  siblings'). It first failed `state-reproducibility-binary`: loading added an empty name. The session is now saved in one fixed
+  order without empty properties, with a test.
+- **REAPER 7**, headless with the windows open, each of VST3, CLAP and LV2: Learn all during playback, a one-second loop for four
+  seconds, a seek while playing; the double stays "Learned" throughout, and removing both plugins frees their slots.
+- **Package:** `tools/package.sh spinel` makes the tarball.
+- **Gate:** every target and test of Spinel and Calcite, the two plugins that compile a file this work changed. The other plugins
+  were configured, not rebuilt.
+- Registered as in development (README, CLAUDE.md, NOTICE). Not in the installers, the changelog or the website.

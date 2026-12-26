@@ -280,7 +280,14 @@ void SpinelProcessor::process (juce::AudioBuffer<float>& buffer, bool bypassed)
 // A host may save on any thread: from the published copy and the engine's own, never the live tree.
 void SpinelProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto state = snapshot.copyWithParameters();
+    const auto live = snapshot.copyWithParameters();
+    // One order whatever was set first, and nothing empty: the same session is the same bytes.
+    juce::ValueTree state (live.getType());
+    for (const auto& id : { stateTags::role, stateTags::name, stateTags::linkId, stateTags::follows })
+        if (live[id].toString().isNotEmpty())
+            state.setProperty (id, live[id], nullptr);
+    for (const auto& child : live)
+        state.appendChild (child.createCopy(), nullptr);
     state.appendChild (learnedToTree (*engine.learned()), nullptr);
     myzel::plugin::sessionState::write (state, stateVersion, destData);
 }

@@ -34,5 +34,5 @@ some of the misses are the marks'. The recordings are from VCTK and VocalSet (bo
 ### Not yet verified
 
 - Nobody has judged it by ear on real doubles from a song. The figures above are all there is.
-- Tried in REAPER on Linux as a VST3 only. Not in other hosts, not on Windows or macOS.
+- Tried in REAPER 7 on Linux only (VST3, CLAP and LV2). Not in other hosts, not on Windows or macOS.
 - Two plugins in separate processes at once, a sandboxed host, a screen reader.

@@ -264,7 +264,7 @@ TEST_CASE ("Learn: one part again leaves the rest and the user's edits", "[learn
     learnSong (rig.lead, rig.dbl, song, 4 * 48000, 3 * 48000);
     const auto known = rig.dbl.getEngine().learned();
     REQUIRE (known->regions.size() == 3);
-    CHECK (known->regions[1].startSeconds() == 4.0);
+    CHECK (juce::exactlyEqual (known->regions[1].startSeconds(), 4.0));
     CHECK (std::abs (known->regions[1].seconds() - 3.0) < 0.02);
     CHECK (known->regions[0].endSeconds() <= 4.0);
     CHECK (known->regions[2].startSeconds() >= 7.0 - 0.01);
@@ -349,7 +349,7 @@ TEST_CASE ("Session: what was learned comes back and plays the same, without the
     restore (again, saved);
     CHECK (again.getRole() == Role::dbl);
     CHECK (again.getDisplayName() == "Double left");
-    CHECK (plainValue (again, params::tightness) == 90.0f);
+    CHECK (juce::exactlyEqual (plainValue (again, params::tightness), 90.0f));
     CHECK (again.getEngine().learned()->edits.leftAlone.size() == 1);
     CHECK (again.getEngine().status() == Status::learned);
     again.setNonRealtime (true);
@@ -357,6 +357,27 @@ TEST_CASE ("Session: what was learned comes back and plays the same, without the
     Transport transport;
     CHECK (playSong (again, transport, song.dblAudio, 0, song.samples()) == before);
     CHECK (stateOf (again) == saved);
+}
+
+TEST_CASE ("Session: loading and saving again gives the same bytes, whatever was set first", "[state]")
+{
+    SpinelProcessor first, second;
+    const auto save = [] (SpinelProcessor& p) { juce::MemoryBlock block; p.getStateInformation (block); return block; };
+    const auto sameAgain = [&]
+    {
+        const auto saved = save (first);
+        second.setStateInformation (saved.getData(), static_cast<int> (saved.getSize()));
+        return save (second) == saved;
+    };
+    first.setRole (Role::dbl);
+    CHECK (sameAgain());
+    first.setChosenLead (0x1234);
+    first.setUserName ("Left");
+    setParam (first, params::tightness, 33.0f);
+    CHECK (sameAgain());
+    first.setUserName ({});
+    first.setChosenLead (0);
+    CHECK (sameAgain());
 }
 
 TEST_CASE ("Session: damaged data restores what it can and never crashes", "[state]")

@@ -364,7 +364,7 @@ The tools lane's face: a flat, software-style display that is the whole window,
 freely resizable, in a dark and a light theme, with the Navy canvas and the **lane palette** every tool shares
 (*Lane palette* below): no tool brings a colour of its own. The kit lives in `ui/workbench/` (`myzel::workbench`, target `MyzelWorkbench`), built in
 Halite and moved here when the second tool needed it (Galena M2, step 1, 2026-12-10), pixel for pixel:
-`tools/ui_diff.py halite` showed no difference. Halite, Calcite, Galena, Agate and Basalt use it. A workbench plugin keeps its editor (layout, reflow, frame clock, menus), its displays,
+`tools/ui_diff.py halite` showed no difference. Halite, Calcite, Galena, Agate, Basalt and Spinel use it. A workbench plugin keeps its editor (layout, reflow, frame clock, menus), its displays,
 its toolbar and meters, its help texts and its UI state; it does not use `PluginEditor`, the panel
 widgets or the studio view.
 

@@ -42,10 +42,10 @@ Fonts
 The editors embed fonts under the SIL Open Font License 1.1, which comes with each of them:
 Inter, Copyright 2016-2023 The Inter Project Authors, and JetBrains Mono Regular, Copyright 2020
 The JetBrains Mono Project Authors (both in common/ui/assets/fonts/OFL.txt), in every plugin with
-the kit's editor (Cerulean, Umber, Mulberry, Inkcap, Halite, Galena, Calcite);
+the kit's editor (Cerulean, Umber, Mulberry, Inkcap, Halite, Galena, Calcite, Spinel);
 JetBrains Mono Medium (plugins/inkcap/src/ui/assets/fonts/OFL.txt) in Inkcap. The workbench kit
 carries its own copies of Inter 4.1 and JetBrains Mono Medium 2.304
-(common/ui/workbench/assets/fonts/OFL.txt), in Halite, Calcite and Galena.
+(common/ui/workbench/assets/fonts/OFL.txt), in Halite, Calcite, Galena and Spinel.
 The fonts are embedded unmodified, with their own copyright and licence metadata; they are not sold on
 their own. The installers and the release tarballs carry these licences in LICENSES.txt, beside
 this notice and the AGPL.

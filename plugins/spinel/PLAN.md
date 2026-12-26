@@ -96,7 +96,7 @@ where one vowel runs into the next (`src/dsp/match/NOTES.md`, *Labels*).
 - **M0, prototype: done, go** (2026-12-26). `HISTORY.md`.
 - **M1, the plugin: done** (2026-12-26): link, Learn, alignment, sessions, the generic window. `HISTORY.md`.
 - **M2, the workbench editor: done** (2026-12-26). `HISTORY.md`, `src/ui/DESIGN.md`.
-- **M3:** manual, host tests, release preparation.
+- **M3, manual, validation, host tests: done** (2026-12-26). `HISTORY.md`. Not released: *Open* comes first.
 
 ## Settled
 
@@ -107,3 +107,4 @@ In `DECISIONS.md`.
 1. Name: trademark registers by hand. Root `LEGAL.md` (local) has the open questions.
 2. A listening pass by ear, on real lead and double pairs. M0 was judged by measurement only.
 3. The word-start gate on harmonies.
+4. Bitwig, Ardour, plugins in separate processes, Windows, macOS.

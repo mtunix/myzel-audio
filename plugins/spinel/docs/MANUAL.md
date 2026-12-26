@@ -12,6 +12,8 @@ the double with the lead's timing. It moves words in time and changes nothing el
 4. Play it again: the doubles now follow the lead.
 5. If the doubles sound too glued, turn **Tightness** down.
 
+![The lead's window after Learn all](screenshots/08-lead-learned-dark.png)
+
 Save the session and the timing is saved with it. You don't have to learn again.
 
 **Put Spinel before** compressors, tuning and reverb. It joins audio at the voice's own periods, and it finds them best

@@ -137,12 +137,12 @@ int main (int argc, char** argv)
     dblTake.push (dblMono.data(), dbl->frames());
     leadTake.finish();
     dblTake.finish();
-    auto points = usePoints.empty() ? match::matchTakes (leadTake, dblTake, { options.range, {} }) : std::vector<match::Point>();
+    auto [points, room] = usePoints.empty() ? match::matchTakes (leadTake, dblTake, { options.range, {} }) : match::Match();
     if (std::ifstream f (usePoints); ! usePoints.empty())
         for (match::Point p; f >> p.lead >> p.dbl;)
             points.push_back (p);
     const auto& frames = dblTake.spliceFrames();
-    const auto plan = edit::makePlan (points, frames, {}, rate, options);
+    const auto plan = edit::makePlan (points, room, frames, {}, rate, options);
 
     if (! pointsFile.empty())
     {

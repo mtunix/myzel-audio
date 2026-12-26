@@ -364,7 +364,10 @@ void Engine::finishTake()
     region.frames = done->dbl.spliceFrames();
     region.leadLevels = leadLevels;
     region.leadLevels.resize (region.frames.size(), 0);
-    region.points = match::matchTakes (done->lead, done->dbl, { params::rangeSeconds[static_cast<std::size_t> (range.load())], {} });
+    auto match = match::matchTakes (done->lead, done->dbl, { params::rangeSeconds[static_cast<std::size_t> (range.load())], {} });
+    region.points = std::move (match.points);
+    region.room = std::move (match.room);
+    region.room.resize (region.frames.size());
 
     auto next = *learned();
     learn::insertRegion (next.regions, std::move (region));
@@ -395,7 +398,7 @@ void Engine::makePlan()
             for (const auto& p : known->edits.leftAlone)
                 if (p.to > region.startSeconds() && p.from < region.endSeconds())
                     alone.push_back ({ p.from - region.startSeconds(), p.to - region.startSeconds() });
-            for (auto join : edit::makePlan (learn::pointsWithEdits (region, known->edits), region.frames, alone, rate, options))
+            for (auto join : edit::makePlan (learn::pointsWithEdits (region, known->edits), learn::roomWithEdits (region, known->edits), region.frames, alone, rate, options))
             {
                 join.at += region.start;
                 next->splices.push_back (join);

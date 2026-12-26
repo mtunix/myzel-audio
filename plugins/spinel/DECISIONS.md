@@ -37,5 +37,10 @@ Agreed with the user on 2026-12-25 (three rounds of questions).
     sung, on the holdout. Judged good enough to build on, not to call the gate met.
 23. **Heard and approved** (2026-12-26, the maintainer, on the listening kit): splices sound good (21 stands), and
     Tightness 80 is good enough and stays the default (closes 16).
-24. **Joins of up to 40 ms** (2026-12-26): about a third fewer of them. Regions learned before (format 1) are not
+24. **Joins of up to 40 ms** (2026-12-26): about a third fewer of them. Regions learned before are not
     read; learn again. `src/dsp/edit/NOTES.md`.
+25. **A neural network after all** (2026-12-26, the maintainer's wish; replaces 17): a small one of our own, trained for this
+    question only, in plain C++ with its weights in the plugin (378 KB). No library, no download, nothing leaves the machine.
+    Built in because it won: 99 to 100 % of points within 20 ms on the exact tuning pairs, fewer joins. `src/dsp/net/NOTES.md`.
+26. **Uncertainty decides where joins go** (2026-12-26): where the network cannot tell two moments apart, a listener cannot either.
+    `src/dsp/match/NOTES.md`, *Room*. Session format 3.

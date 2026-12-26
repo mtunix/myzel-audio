@@ -29,8 +29,8 @@ namespace
     class Search
     {
     public:
-        Search (const std::vector<match::Point>& pointsIn, const std::vector<SpliceFrame>& framesIn, double rate, double loosenessIn, double shareIn, double rangeIn, const PlanTuning& tuningIn)
-            : tuning (tuningIn), points (pointsIn), frames (framesIn), sampleRate (rate), hop (rate / framesPerSecond), perMs (rate / 1000.0),
+        Search (const std::vector<match::Point>& pointsIn, const std::vector<match::Room>& roomIn, const std::vector<SpliceFrame>& framesIn, double rate, double loosenessIn, double shareIn, double rangeIn, const PlanTuning& tuningIn)
+            : tuning (tuningIn), points (pointsIn), room (roomIn), frames (framesIn), sampleRate (rate), hop (rate / framesPerSecond), perMs (rate / 1000.0),
               looseness (loosenessIn * 1000.0), share (shareIn), reach (static_cast<int> (std::ceil (rangeIn * 1000.0))),
               quietFrom (framesIn.size(), -1), quietTo (framesIn.size(), -1)
         {
@@ -110,8 +110,9 @@ namespace
             {
                 const auto source = sourceFrame (begin + i, offset);
                 const auto loud = loudness (source);
-                const auto away = std::abs (offset / perMs - wish[static_cast<std::size_t> (i)]);
-                const auto outside = std::max (0.0, away - looseness) / 10.0;
+                const auto shifted = offset / perMs - wish[static_cast<std::size_t> (i)];
+                const auto away = std::abs (shifted);
+                const auto outside = std::max (0.0, away - allowed (begin + i, shifted > 0.0)) / 10.0;
                 return (loud * tuning.stray * outside * outside + (0.1 + loud) * tuning.offCentre * away) / framesPerSecond;
             };
 
@@ -123,8 +124,8 @@ namespace
                 ahead[dwell].assign (width, {});
 
                 const auto centre = wish[static_cast<std::size_t> (i)];
-                auto low = static_cast<int> (std::floor (centre - looseness - strayBeyond * 1000.0)) + reach;
-                auto high = static_cast<int> (std::ceil (centre + looseness + strayBeyond * 1000.0)) + reach;
+                auto low = static_cast<int> (std::floor (centre - allowed (begin + i, false) - strayBeyond * 1000.0)) + reach;
+                auto high = static_cast<int> (std::ceil (centre + allowed (begin + i, true) + strayBeyond * 1000.0)) + reach;
                 // Both ends of the stretch hold no shift, so no shift stays within reach everywhere.
                 low = std::clamp (std::min (low, reach), 0, 2 * reach);
                 high = std::clamp (std::max (high, reach), 0, 2 * reach);
@@ -175,6 +176,10 @@ namespace
                         if (i > 0 && join (begin + i, c.offset, move, offset, cost))
                         {
                             cost += c.cost;
+                            // Nearly every join ends where another way already stands for less; no need to sum its lateness.
+                            const auto to = bucketOf (offset);
+                            if (to < 0 || to > 2 * reach || cost >= now[static_cast<std::size_t> (to)].cost)
+                                continue;
                             for (int d = 0; d < dwell && i + d < length; ++d)
                                 cost += frameCost (i + d, offset);
                             offer (dwell, offset, cost, b, move);
@@ -212,6 +217,13 @@ namespace
             return f == nullptr ? 0.0 : std::clamp ((static_cast<double> (f->level) - gapLevel) / 25.0, 0.0, 1.0);
         }
 
+        /** What a frame may be off by at no cost, in ms: the user's looseness, or more where nobody could tell. */
+        double allowed (int frame, bool later) const noexcept
+        {
+            const auto k = static_cast<std::size_t> (frame);
+            return k < room.size() ? std::max (looseness, static_cast<double> (later ? room[k].later : room[k].earlier)) : looseness;
+        }
+
         int gapOffset (int bucket, double wished) const
         {
             const auto ms = std::abs (bucket - reach - wished) <= 0.5 ? wished : static_cast<double> (bucket - reach);
@@ -242,7 +254,9 @@ namespace
                     change = std::max (change, static_cast<int> (f->change));
             const auto mismatch = 1.0 - here->match[which] / 255.0;
             const auto tonal = 1.0 - 0.8 * here->noise / 255.0;
-            cost = tuning.join + (tuning.mismatch * mismatch * tonal + tuning.change * change / 255.0) * (0.15 + loudness (k));
+            // From a quiet place into a loud one is as plain as the loud one.
+            const auto loud = std::max (loudness (k), loudness (k + static_cast<int> (std::lround (lag / hop))));
+            cost = tuning.join + (tuning.mismatch * mismatch * tonal + tuning.change * change / 255.0) * (0.15 + loud);
             after = offset + (forward ? lag : -lag);
             return true;
         }
@@ -313,6 +327,7 @@ namespace
 
         const PlanTuning& tuning;
         const std::vector<match::Point>& points;
+        const std::vector<match::Room>& room;
         const std::vector<SpliceFrame>& frames;
         double sampleRate, hop, perMs, looseness, share;
         int reach, gapLevel = 0;
@@ -331,7 +346,7 @@ double correction (double late, double tightness) noexcept
     return late - std::clamp (late, -allowed, allowed);
 }
 
-Plan makePlan (const std::vector<match::Point>& points, const std::vector<SpliceFrame>& frames,
+Plan makePlan (const std::vector<match::Point>& points, const std::vector<match::Room>& room, const std::vector<SpliceFrame>& frames,
                const std::vector<Protected>& leftAlone, double sampleRate, const PlanOptions& options)
 {
     Plan plan;
@@ -339,7 +354,7 @@ Plan makePlan (const std::vector<match::Point>& points, const std::vector<Splice
         return plan;
 
     const auto looseness = options.proportional ? leastLooseness : std::clamp (allowedLooseness (options.tightness), leastLooseness, options.range);
-    const Search search (points, frames, sampleRate, looseness, options.proportional ? options.tightness : 1.0, options.range, options.tuning);
+    const Search search (points, room, frames, sampleRate, looseness, options.proportional ? options.tightness : 1.0, options.range, options.tuning);
 
     // Every stretch between what is left alone starts and ends with no shift.
     auto alone = leftAlone;

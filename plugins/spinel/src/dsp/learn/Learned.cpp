@@ -13,9 +13,9 @@ namespace
 {
     constexpr double replacesWithin = 0.080;        // seconds of the double an edited point stands for
     constexpr double leastApart = 0.030;
-    constexpr std::uint32_t formatVersion = 2;
+    constexpr std::uint32_t formatVersion = 3;
     constexpr double mostSeconds = 3600.0;
-    constexpr std::size_t bytesPerFrame = 3 * analysis::numLags + 4;     // lags and matches, level, change, noise, lead level
+    constexpr std::size_t bytesPerFrame = 3 * analysis::numLags + 6;     // lags and matches, level, change, noise, lead level, room
 
     /** The frames from `from` up to `to` of a region, as a region. */
     Region cut (const Region& r, int from, int to)
@@ -26,6 +26,7 @@ namespace
         out.frames.assign (r.frames.begin() + from, r.frames.begin() + to);
         out.leadLevels.assign (r.leadLevels.begin() + std::min<std::ptrdiff_t> (from, std::ssize (r.leadLevels)),
                                r.leadLevels.begin() + std::min<std::ptrdiff_t> (to, std::ssize (r.leadLevels)));
+        out.room.assign (r.room.begin() + std::min<std::ptrdiff_t> (from, std::ssize (r.room)), r.room.begin() + std::min<std::ptrdiff_t> (to, std::ssize (r.room)));
         const auto shift = static_cast<double> (from) / framesPerSecond;
         for (const auto& p : r.points)
             if (p.lead > shift && p.dbl > shift && std::max (p.lead, p.dbl) < static_cast<double> (to) / framesPerSecond)
@@ -127,6 +128,26 @@ std::vector<match::Point> pointsWithEdits (const Region& region, const Edits& ed
     return ordered;
 }
 
+std::vector<match::Room> roomWithEdits (const Region& region, const Edits& edits)
+{
+    auto room = region.room;
+    const auto points = pointsWithEdits (region, edits);
+    const auto isLearned = [&region] (const match::Point& p)
+    {
+        return std::any_of (region.points.begin(), region.points.end(), [&p] (const match::Point& q) { return ! (p.lead < q.lead) && ! (q.lead < p.lead) && ! (p.dbl < q.dbl) && ! (q.dbl < p.dbl); });
+    };
+    for (std::size_t n = 0; n < points.size(); ++n)
+    {
+        if (isLearned (points[n]))
+            continue;
+        const auto from = n > 0 ? points[n - 1].lead : 0.0, to = n + 1 < points.size() ? points[n + 1].lead : region.seconds();
+        const auto last = std::min (room.size(), static_cast<std::size_t> (std::max (0.0, to) * framesPerSecond) + 1);
+        for (auto k = static_cast<std::size_t> (std::max (0.0, from) * framesPerSecond); k < last; ++k)
+            room[k] = {};
+    }
+    return room;
+}
+
 Region atSampleRate (const Region& region, double sampleRate)
 {
     auto r = region;
@@ -168,6 +189,10 @@ std::vector<std::uint8_t> toBytes (const Region& region)
     column ([] (const auto& f) { return f.noise; });
     for (std::size_t i = 0; i < region.frames.size(); ++i)
         w.bytes.push_back (i < region.leadLevels.size() ? region.leadLevels[i] : std::uint8_t { 0 });
+    for (std::size_t i = 0; i < region.frames.size(); ++i)
+        w.bytes.push_back (i < region.room.size() ? region.room[i].earlier : std::uint8_t { 0 });
+    for (std::size_t i = 0; i < region.frames.size(); ++i)
+        w.bytes.push_back (i < region.room.size() ? region.room[i].later : std::uint8_t { 0 });
     return w.bytes;
 }
 
@@ -208,6 +233,11 @@ std::optional<Region> fromBytes (const std::uint8_t* data, std::size_t size)
     region.leadLevels.resize (frames);
     for (auto& v : region.leadLevels)
         v = r.u8();
+    region.room.resize (frames);
+    for (auto& v : region.room)
+        v.earlier = r.u8();
+    for (auto& v : region.room)
+        v.later = r.u8();
     return r.ok ? std::optional (std::move (region)) : std::nullopt;
 }
 

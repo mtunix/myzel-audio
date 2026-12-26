@@ -58,3 +58,14 @@ Test material, none of it in the repository: VCTK 0.92 and VocalSet (both CC BY 
 - Registered as in development (README, CLAUDE.md, NOTICE). Not in the installers, the changelog or the website.
 - **Found by accident:** REAPER run beside pluginval learned nothing, since pluginval's instance held the user's one Lead and both of
   REAPER's became its Doubles. Alone, the final build gives M1's figures again (91 ms before, 15.5 after). PLAN.md, *Open* 4.
+
+## M4, the network and fewer joins (2026-12-26)
+
+After the maintainer's listening pass on the kit ("quite good"; wanted: more precise, fewer artefacts, a model).
+
+- **Joins up to 40 ms** (Settled 24), priced by their louder side. **The network** (Settled 25) and **room** (Settled 26).
+- **Tried and dropped:** ready-made speech models, learning from real pairs, the first matcher's distance beside the network's.
+- **The measuring was wrong too.** The labels on real pairs understated the first matcher, and a first set of resynthesised pairs
+  flattered the network. New: resynthesised pairs with honest held notes, and two tests without labels (`src/dsp/match/NOTES.md`).
+- **Speed:** after Learn, a 3-minute song is matched in about 2 s and planned in 2 to 3 s (i7-7700K, busy).
+- **Tests:** the network's file, its reach, matching at three rates, room and edits, the 40 ms lag.

@@ -11,74 +11,87 @@ namespace spinel::analysis
 namespace
 {
     constexpr double windowSeconds = 0.025;
-    constexpr double lowestHz = 120.0, highestHz = 7000.0;
-    constexpr double soundingBelowPeakDb = 40.0;
     constexpr double reachSeconds = 0.058;      // the audio a frame needs on either side of its centre
 
     double melOf (double hz) { return 2595.0 * std::log10 (1.0 + hz / 700.0); }
     double hzOf (double mel) { return 700.0 * (std::pow (10.0, mel / 2595.0) - 1.0); }
 
-    std::size_t fftSizeFor (int window)
-    {
-        std::size_t size = 512;
-        while (size < static_cast<std::size_t> (window))
-            size <<= 1;
-        return size;
-    }
+    /** Fine enough to tell the lowest bands apart, whatever the rate. */
+    std::size_t fftSizeFor (double rate) { return rate <= 24000.0 ? 2048 : rate <= 50000.0 ? 4096 : 8192; }
 
-    /** Triangular mel bands over the FFT's bins. */
-    struct Bands
+    struct Weight
     {
-        Bands (std::size_t fftSize, double sampleRate, double voice)
-        {
-            const auto low = melOf (lowestHz), high = melOf (std::min (highestHz, 0.48 * sampleRate / voices.back()));
-            for (int b = 0; b < numBands; ++b)
-            {
-                const auto edge = [&] (int k) { return voice * hzOf (low + (high - low) * k / (numBands + 1)); };
-                const auto from = edge (b), centre = edge (b + 1), to = edge (b + 2);
-                for (std::size_t bin = 1; bin < fftSize / 2; ++bin)
-                {
-                    const auto hz = static_cast<double> (bin) * sampleRate / static_cast<double> (fftSize);
-                    if (hz > from && hz < to)
-                        weights[static_cast<std::size_t> (b)].push_back ({ bin, hz < centre ? (hz - from) / (centre - from) : (to - hz) / (to - centre) });
-                }
-            }
-        }
-        std::array<std::vector<std::pair<std::size_t, double>>, numBands> weights;
+        std::size_t bin;
+        double value;
     };
+
+    /** Triangular mel bands over the FFT's bins, each summing to one. */
+    std::array<std::vector<Weight>, numBands> melBands (std::size_t fftSize, double sampleRate)
+    {
+        std::array<std::vector<Weight>, numBands> bands;
+        const auto low = melOf (lowestHz), high = melOf (highestHz);
+        const auto edge = [&] (std::size_t k) { return hzOf (low + (high - low) * static_cast<double> (k) / (numBands + 1)); };
+        for (std::size_t b = 0; b < numBands; ++b)
+        {
+            const auto from = edge (b), centre = edge (b + 1), to = edge (b + 2);
+            double sum = 0.0;
+            for (std::size_t bin = 1; bin <= fftSize / 2; ++bin)
+            {
+                const auto hz = static_cast<double> (bin) * sampleRate / static_cast<double> (fftSize);
+                if (hz <= from || hz >= to)
+                    continue;
+                bands[b].push_back ({ bin, hz < centre ? (hz - from) / (centre - from) : (to - hz) / (to - centre) });
+                sum += bands[b].back().value;
+            }
+            for (auto& w : bands[b])
+                w.value /= sum;
+        }
+        return bands;
+    }
 }
 
 struct TakeAnalysis::Tables
 {
-    Tables (double rate, Kind kind)
-        : window (static_cast<int> (std::lround (windowSeconds * rate))), fft (fftSizeFor (window)), hann (static_cast<std::size_t> (window)),
-          spectrum (fft.size()), power (fft.size() / 2), step (std::max (1, static_cast<int> (rate / 12000.0))),
-          reach (static_cast<int> (std::ceil (reachSeconds * rate)) + 2 * step)
+    explicit Tables (double rate)
+        : window (2 * static_cast<int> (std::lround (0.5 * windowSeconds * rate))), size (fftSizeFor (rate)), fft (size / 2),
+          hann (static_cast<std::size_t> (window)), half (size / 2), power (size / 2 + 1), turns (size / 2 + 1), bands (melBands (size, rate)),
+          step (std::max (1, static_cast<int> (rate / 12000.0))), reach (static_cast<int> (std::ceil (reachSeconds * rate)) + 2 * step)
     {
         const auto pi = std::acos (-1.0);
         for (int i = 0; i < window; ++i)
         {
             hann[static_cast<std::size_t> (i)] = 0.5 - 0.5 * std::cos (2.0 * pi * (i + 0.5) / window);
+            windowSum += hann[static_cast<std::size_t> (i)];
             windowPower += hann[static_cast<std::size_t> (i)] * hann[static_cast<std::size_t> (i)];
         }
-        if (kind == Kind::lead)
-            bands.emplace_back (fft.size(), rate, 1.0);
-        else
-            for (const auto voice : voices)
-                bands.emplace_back (fft.size(), rate, voice);
-        for (std::size_t c = 0; c < numCoefficients; ++c)
-            for (std::size_t b = 0; b < numBands; ++b)
-                cosines[c][b] = std::cos (pi * static_cast<double> (c + 1) * (static_cast<double> (b) + 0.5) / numBands);
+        for (std::size_t k = 0; k < turns.size(); ++k)
+            turns[k] = std::polar (1.0, -2.0 * pi * static_cast<double> (k) / static_cast<double> (size));
+    }
+
+    /** The spectrum of a real signal, packed as `half` holds it: even samples real, odd ones imaginary. */
+    void transform()
+    {
+        fft.forward (half.data());
+        const auto n = half.size();
+        for (std::size_t k = 0; k <= n; ++k)
+        {
+            const auto a = half[k % n], b = std::conj (half[(n - k) % n]);
+            const auto even = 0.5 * (a + b), odd = 0.5 * (a - b);           // odd still turned by a quarter
+            const auto t = turns[k];
+            const std::complex<double> turned (odd.imag() * t.real() + odd.real() * t.imag(), odd.imag() * t.imag() - odd.real() * t.real());
+            power[k] = std::norm (even + turned);
+        }
     }
 
     int window;
+    std::size_t size;
     Fft fft;
     std::vector<double> hann;
-    double windowPower = 0.0;
-    std::vector<std::complex<double>> spectrum;
+    double windowSum = 0.0, windowPower = 0.0;
+    std::vector<std::complex<double>> half;
     std::vector<double> power;
-    std::vector<Bands> bands;
-    std::array<std::array<double, numBands>, numCoefficients> cosines {};
+    std::vector<std::complex<double>> turns;
+    std::array<std::vector<Weight>, numBands> bands;
     int step, reach;                        // lags are searched at about 12 kHz, `step` samples each
     std::vector<double> coarse, fine;       // the audio around a splice frame, at both rates
 };
@@ -89,10 +102,11 @@ double spliceLevelDb (double meanPower) noexcept
 }
 
 TakeAnalysis::TakeAnalysis (double rate, Kind k)
-    : sampleRate (rate), kind (k), tables (std::make_unique<Tables> (rate, k)), logBands (tables->bands.size())
+    : sampleRate (rate), kind (k), tables (std::make_unique<Tables> (rate))
 {
 }
 
+TakeAnalysis::TakeAnalysis (TakeAnalysis&&) noexcept = default;
 TakeAnalysis::~TakeAnalysis() = default;
 
 int TakeAnalysis::numFrames() const noexcept { return static_cast<int> (windowLevels.size()); }
@@ -151,29 +165,25 @@ void TakeAnalysis::featureFrame (int frame)
 {
     auto& t = *tables;
     const auto begin = frameCentre (frame, sampleRate) - t.window / 2;
-    std::fill (t.spectrum.begin(), t.spectrum.end(), std::complex<double> {});
+    std::fill (t.half.begin(), t.half.end(), std::complex<double> {});
     double power = 0.0;
     for (int i = 0; i < t.window; ++i)
     {
         const auto x = static_cast<double> (sampleAt (begin + i)) * t.hann[static_cast<std::size_t> (i)];
-        t.spectrum[static_cast<std::size_t> (i)] = x;
+        auto& cell = t.half[static_cast<std::size_t> (i / 2)];
+        cell = i % 2 == 0 ? std::complex<double> (x, 0.0) : std::complex<double> (cell.real(), x);
         power += x * x;
     }
     windowLevels.push_back (static_cast<float> (10.0 * std::log10 (power / t.windowPower + 1.0e-10)));
-    t.fft.forward (t.spectrum.data());
-    for (std::size_t bin = 0; bin < t.power.size(); ++bin)
-        t.power[bin] = std::norm (t.spectrum[bin]);
+    t.transform();
 
-    for (std::size_t v = 0; v < t.bands.size(); ++v)
+    auto& out = bandFrames.emplace_back();
+    for (std::size_t b = 0; b < numBands; ++b)
     {
-        auto& out = logBands[v].emplace_back();
-        for (std::size_t b = 0; b < numBands; ++b)
-        {
-            double sum = 0.0;
-            for (const auto& [bin, weight] : t.bands[v].weights[b])
-                sum += weight * t.power[bin];
-            out[b] = static_cast<float> (std::log10 (sum / (t.windowPower * t.window) + 1.0e-10));
-        }
+        double sum = 0.0;
+        for (const auto& w : t.bands[b])
+            sum += w.value * t.power[w.bin];
+        out[b] = static_cast<float> (10.0 * std::log10 (sum / (t.windowSum * t.windowSum) + 1.0e-12));
     }
 }
 
@@ -265,64 +275,22 @@ std::vector<std::uint8_t> TakeAnalysis::levels() const
     return out;
 }
 
-Features TakeAnalysis::features (std::size_t voice) const
+std::vector<float> TakeAnalysis::onsets() const
 {
-    Features f;
-    f.levelDb = windowLevels;
-    const auto& bands = logBands[voice];
-    const auto frames = bands.size();
-    f.shape.resize (frames);
-    f.onset.assign (frames, 0.0f);
-    if (frames == 0)
-        return f;
-
-    // Every band is floored, so noise far below the voice looks like silence, whatever the room.
-    auto loudest = -10.0f;
-    for (const auto& frame : bands)
-        loudest = std::max (loudest, *std::max_element (frame.begin(), frame.end()));
-    const auto floor = loudest - 5.0f;
-    const auto bandAt = [&] (std::size_t k, std::size_t b) { return static_cast<double> (std::max (bands[k][b], floor)); };
-
-    for (std::size_t k = 0; k < frames; ++k)
-        for (std::size_t c = 0; c < numCoefficients; ++c)
-        {
-            double sum = 0.0;
-            for (std::size_t b = 0; b < numBands; ++b)
-                sum += bandAt (k, b) * tables->cosines[c][b];
-            f.shape[k][c] = static_cast<float> (sum);
-        }
-
-    // Mean and spread over the sounding frames taken out: another voice, microphone or distance.
-    const auto quietest = static_cast<double> (*std::max_element (f.levelDb.begin(), f.levelDb.end())) - soundingBelowPeakDb;
-    for (std::size_t c = 0; c < numCoefficients; ++c)
-    {
-        double sum = 0.0, squares = 0.0;
-        int count = 0;
-        for (std::size_t k = 0; k < frames; ++k)
-            if (f.levelDb[k] > quietest)
-            {
-                const double v = f.shape[k][c];
-                sum += v;
-                squares += v * v;
-                ++count;
-            }
-        if (count < 2)
-            continue;
-        const auto mean = sum / count;
-        const auto spread = std::sqrt (std::max (1.0e-6, squares / count - mean * mean));
-        for (auto& frame : f.shape)
-            frame[c] = static_cast<float> ((frame[c] - mean) / spread);
-    }
-
-    // An onset: the bands' rise against 20 ms earlier, summed, on the same floor.
-    for (std::size_t k = 4; k < frames; ++k)
+    std::vector<float> out (bandFrames.size(), 0.0f);
+    // Every band is floored 50 dB under the loudest, so noise far below the voice looks like silence.
+    auto floor = -120.0f;
+    for (const auto& frame : bandFrames)
+        floor = std::max (floor, *std::max_element (frame.begin(), frame.end()) - 50.0f);
+    // The bands' rise against 20 ms earlier.
+    for (std::size_t k = 4; k < bandFrames.size(); ++k)
     {
         double rise = 0.0;
         for (std::size_t b = 0; b < numBands; ++b)
-            rise += std::max (0.0, bandAt (k, b) - bandAt (k - 4, b));
-        f.onset[k] = static_cast<float> (rise / (numBands * 1.5));
+            rise += std::max (0.0f, std::max (bandFrames[k][b], floor) - std::max (bandFrames[k - 4][b], floor));
+        out[k] = static_cast<float> (rise / (numBands * 15.0));
     }
-    return f;
+    return out;
 }
 
 } // namespace spinel::analysis

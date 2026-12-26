@@ -25,6 +25,10 @@ The website's audio demos (site/audio) are processed from cuts of the AlbumDB mu
 and the Guitar-TECHS electric guitar recordings; they keep their licence, CC BY 4.0, and the
 ATTRIBUTION.md in that folder names the sources.
 
+Spinel's matching network (plugins/spinel/src/dsp/net/spinel.net) was trained by us on recordings from
+the LibriSpeech corpus (V. Panayotov, G. Chen, D. Povey, S. Khudanpur) and VocalSet (J. Wilkins, P.
+Seetharaman, A. Wahl, B. Pardo), both CC BY 4.0, resynthesised. It contains no audio from them.
+
 Third-party code
 
 Agate contains Bungee, Copyright 2020-2026 Parabola Research Limited, under the Mozilla Public

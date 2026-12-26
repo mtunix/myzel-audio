@@ -41,7 +41,7 @@ struct PlanTuning
     double mismatch = 20.0;     // times how badly its two sides match
     double change = 4.0;        // times how much the level changes there
     double gapJoin = 0.3;       // one in the quiet
-    double stray = 50.0;        // per second, 10 ms outside the looseness; grows with the square
+    double stray = 100.0;       // per second, 10 ms outside the looseness; grows with the square
     double offCentre = 0.02;    // per second and ms inside it, so the middle wins a tie
 };
 
@@ -54,8 +54,8 @@ struct PlanOptions
 };
 
 /** Points and splice frames in seconds and frames from the learned stretch's start; the plan in samples
-    from there. */
-Plan makePlan (const std::vector<match::Point>& points, const std::vector<analysis::SpliceFrame>& frames,
+    from there. `room` is how far each frame may stray for nothing, as far as it goes: none where it ends. */
+Plan makePlan (const std::vector<match::Point>& points, const std::vector<match::Room>& room, const std::vector<analysis::SpliceFrame>& frames,
                const std::vector<Protected>& leftAlone, double sampleRate, const PlanOptions& options);
 
 } // namespace spinel::edit

@@ -17,8 +17,8 @@ What is in this version and what is not yet verified: [release notes](docs/RELEA
 
 - **Learn once.** While the song plays, each double hears itself and the lead, through memory the instances share. It keeps
   the timing it found in the session, never the audio.
-- **Matching** compares how the two takes sound, not how loud they are: the double's voice is fitted to the lead's first, so
-  harmonies and other singers can be matched too.
+- **Matching** is done by a small neural network trained to hear the same word in different voices, so harmonies and other singers
+  can be matched too. It runs on your machine, inside the plugin, in a few seconds after Learn.
 - **Joins, not stretching.** A word moves by leaving out or repeating whole periods of the voice, or a little of a pause. Between
   joins the output is the recording, sample for sample.
 - **Tightness** says how loose the double may stay. A word that is close enough is not touched.

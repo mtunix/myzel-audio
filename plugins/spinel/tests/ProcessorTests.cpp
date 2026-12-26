@@ -397,7 +397,7 @@ TEST_CASE ("Session: damaged data restores what it can and never crashes", "[sta
             damaged[static_cast<std::size_t> (rng.uniformFloat (0.0f, 0.999f) * static_cast<float> (std::min<std::size_t> (damaged.size(), k % 2 == 0 ? 60 : damaged.size())))]
                 = static_cast<std::uint8_t> (rng.uniformFloat (0.0f, 255.9f));
         if (const auto r = learn::fromBytes (damaged.data(), damaged.size()))
-            edit::makePlan (r->points, r->frames, {}, r->sampleRate, {});
+            edit::makePlan (r->points, r->room, r->frames, {}, r->sampleRate, {});
     }
 
     auto tree = treeOf (stateOf (rig.dbl));

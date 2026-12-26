@@ -1,0 +1,142 @@
+// The network and the matcher around it, without the plugin (src/dsp/net/NOTES.md, src/dsp/match/NOTES.md).
+
+#include "support/Singer.h"
+
+#include "SpinelNet.h"
+#include "dsp/learn/Learned.h"
+#include "dsp/match/Matcher.h"
+#include "dsp/net/Net.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+
+using namespace spinel;
+using namespace spinel::testing;
+using analysis::TakeAnalysis;
+
+namespace
+{
+    TakeAnalysis analysed (const std::vector<float>& audio, double rate, TakeAnalysis::Kind kind)
+    {
+        TakeAnalysis take (rate, kind);
+        take.push (audio.data(), static_cast<int> (audio.size()));
+        take.finish();
+        return take;
+    }
+
+    double worst (const net::Vectors& a, const net::Vectors& b)
+    {
+        double most = 0.0;
+        for (std::size_t i = 0; i < std::min (a.values.size(), b.values.size()); ++i)
+            most = std::max (most, std::abs (static_cast<double> (a.values[i]) - b.values[i]));
+        return most;
+    }
+}
+
+TEST_CASE ("Net: the shipped weights load, damaged ones never do", "[net]")
+{
+    REQUIRE (net::Net::shipped().valid());
+    CHECK (net::Net::shipped().run ({}).numFrames() == 0);
+
+    const auto* data = SpinelNet::spinel_net;
+    const auto size = static_cast<std::size_t> (SpinelNet::spinel_netSize);
+    for (std::size_t length = 0; length < size; length += 1 + size / 97)
+        CHECK_FALSE (net::Net (data, length).valid());
+    std::vector<char> longer (data, data + size);
+    longer.push_back (0);
+    CHECK_FALSE (net::Net (longer.data(), longer.size()).valid());
+    for (std::size_t byte = 0; byte < 28; ++byte)
+    {
+        std::vector<char> wrong (data, data + size);
+        wrong[byte] = static_cast<char> (wrong[byte] ^ 0x55);
+        CHECK_FALSE (net::Net (wrong.data(), wrong.size()).valid());
+    }
+}
+
+TEST_CASE ("Net: one frame depends on what is near it, not on how long the take is", "[net]")
+{
+    const auto line = makeLine (0.3, 9.0, 5);
+    const auto take = analysed (sing (line, 9.0, 48000.0), 48000.0, TakeAnalysis::Kind::lead);
+    const auto bands = net::prepared (take.bands());
+    const auto whole = net::Net::shipped().run (bands);
+    REQUIRE (whole.numFrames() == take.numFrames());
+
+    const auto part = net::Net::shipped().run ({ bands.begin(), bands.begin() + 1200 });
+    auto same = part, start = whole;
+    same.values.resize (static_cast<std::size_t> (900 * part.size));
+    start.values.resize (same.values.size());
+    CHECK (worst (same, start) < 1.0e-4);
+}
+
+TEST_CASE ("Match: finds every syllable at every rate, and leaves room in vowels only", "[match]")
+{
+    const auto line = makeLine (0.4, 11.0, 8);
+    const auto loose = loosen (line, 0.120, 21);
+    for (const auto rate : { 44100.0, 48000.0, 96000.0 })
+    {
+        const auto lead = analysed (sing (line, 11.0, rate), rate, TakeAnalysis::Kind::lead);
+        const auto dbl = analysed (sing (loose, 11.0, rate, 0.2f), rate, TakeAnalysis::Kind::dbl);
+        const auto match = match::matchTakes (lead, dbl, {});
+        REQUIRE (match.points.size() > 5);
+        REQUIRE (match.room.size() == static_cast<std::size_t> (lead.numFrames()));
+
+        int close = 0;
+        double atStarts = 0.0, inVowels = 0.0;
+        for (std::size_t i = 0; i < line.size(); ++i)
+        {
+            const auto t = line[i].start;
+            auto b = std::find_if (match.points.begin(), match.points.end(), [t] (const match::Point& p) { return p.lead > t; });
+            auto late = b == match.points.end() ? match.points.back().late() : b->late();
+            if (b != match.points.begin() && b != match.points.end())
+            {
+                const auto a = std::prev (b);
+                late = a->late() + (b->late() - a->late()) * (t - a->lead) / (b->lead - a->lead);
+            }
+            close += std::abs (late - (loose[i].start - t)) < 0.020 ? 1 : 0;
+            const auto roomAt = [&match] (double seconds) { const auto& r = match.room[static_cast<std::size_t> (seconds * analysis::framesPerSecond)]; return r.earlier + r.later; };
+            atStarts += roomAt (t);
+            inVowels += roomAt (t + 0.6 * line[i].length);
+        }
+        CAPTURE (rate, close, line.size(), atStarts, inVowels);
+        CHECK (close >= static_cast<int> (line.size()) - 2);
+        CHECK (inVowels > atStarts);
+    }
+}
+
+TEST_CASE ("Match: takes with nothing in them", "[match]")
+{
+    const std::vector<float> silence (48000, 0.0f), nothing;
+    for (const auto* a : { &silence, &nothing })
+        for (const auto* b : { &silence, &nothing })
+        {
+            const auto match = match::matchTakes (analysed (*a, 48000.0, TakeAnalysis::Kind::lead), analysed (*b, 48000.0, TakeAnalysis::Kind::dbl), {});
+            for (const auto& p : match.points)
+                CHECK (std::abs (p.late()) < 0.010);
+        }
+}
+
+TEST_CASE ("Room: none around a point the user moved, and it survives the session", "[match][state]")
+{
+    learn::Region region;
+    region.sampleRate = 48000.0;
+    region.start = 48000;
+    region.frames.resize (1000);
+    region.leadLevels.resize (1000, 80);
+    region.points = { { 1.0, 1.05 }, { 2.0, 2.1 }, { 3.0, 3.02 }, { 4.0, 4.0 } };
+    region.room.assign (1000, { 20, 35 });
+
+    learn::Edits edits;
+    edits.points.push_back ({ 3.0, 3.15 });       // song seconds: 2.0 in the region
+    const auto room = learn::roomWithEdits (region, edits);
+    CHECK (room[100].later == 35);
+    CHECK (room[210].later == 0);
+    CHECK (room[590].earlier == 0);
+    CHECK (room[700].earlier == 20);
+
+    const auto bytes = learn::toBytes (region);
+    const auto back = learn::fromBytes (bytes.data(), bytes.size());
+    REQUIRE (back);
+    CHECK (back->room[500].earlier == 20);
+    CHECK (back->room[999].later == 35);
+}

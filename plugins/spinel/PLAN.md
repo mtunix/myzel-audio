@@ -26,7 +26,7 @@ are. **Tightness** says how much of the natural looseness may stay.
 | Roles | One plugin, **Lead** or **Double**; the first inserted is the Lead (Settled 4, 18) |
 | Link | Shared memory between instances, as Calcite's (Settled 4) |
 | Method | Learn a timing map, then play the live track through a look-ahead delay (Settled 3) |
-| Matching | Spectral shape and dynamic time warping, no neural network (Settled 17) |
+| Matching | A small neural network of our own hears which moments are the same (Settled 25), then dynamic programming |
 | Moving audio | Splices at whole pitch periods; Bungee compared and not used (Settled 21) |
 | Sections that do not match | The user marks them; Spinel never decides it (Settled 8) |
 
@@ -57,8 +57,8 @@ Lead     in ──────────────────────�
 
 Double   in ─► history ─► read at song time + offset ─► out   (latency: Range + 40 ms)
              └► mono ► while learning
-Learn    both monos ► analysis ► matching ► points          (worker thread)
-Plan     points + splice frames + Tightness ► joins         (worker thread)
+Learn    both monos ► analysis ► network ► matching ► points + room     (worker thread)
+Plan     points + room + splice frames + Tightness ► joins              (worker thread)
 ```
 
 ## Quality gates
@@ -88,6 +88,10 @@ known shifts 0.5 / 4.3 % (395 words); two people, speech 8.1 / 11.1 % (422); two
 two takes 12.8 / 14.1 % (234). At 80 a word may end up to 15 ms off by design, so a small error more counts as harm. How much of the
 last three is the labels' own error is not known.
 
+**Now** (the network, Settled 25): 99 to 100 % of the matcher's points within 20 ms on the exact tuning pairs, 90 to 99 % of words after
+planning, a quarter fewer sounding joins. The holdout, run once more: harmonies 80.7 % in speech and 85.4 % sung, so the gate is
+**still missed** there. `src/dsp/match/NOTES.md`, *Measured*.
+
 Two-person and two-take truths come from a speech aligner's labels, which are themselves unsure
 where one vowel runs into the next (`src/dsp/match/NOTES.md`, *Labels*).
 
@@ -97,6 +101,7 @@ where one vowel runs into the next (`src/dsp/match/NOTES.md`, *Labels*).
 - **M1, the plugin: done** (2026-12-26): link, Learn, alignment, sessions, the generic window. `HISTORY.md`.
 - **M2, the workbench editor: done** (2026-12-26). `HISTORY.md`, `src/ui/DESIGN.md`.
 - **M3, manual, validation, host tests: done** (2026-12-26). `HISTORY.md`. Not released: *Open* comes first.
+- **M4, a network for the matching, fewer joins: done** (2026-12-26). `HISTORY.md`.
 
 ## Settled
 

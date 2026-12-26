@@ -17,39 +17,42 @@ struct Point
     double late() const noexcept { return dbl - lead; }
 };
 
-/** The matcher's constants, found on M0's tuning half (NOTES.md, Matching). */
+/** How far a frame's shift could move, earlier and later, and still be as likely: in a held vowel a lot, on a
+    consonant hardly at all. The planner puts its joins where there is room (NOTES.md, Room). */
+struct Room
+{
+    std::uint8_t earlier = 0, later = 0;        // milliseconds
+};
+
+/** The matcher's constants (NOTES.md, Tuning). Costs are the evidence's: about -log likelihood. */
 struct MatchTuning
 {
-    double levelWeight = 0.09;      // per dB of level difference, both relative to their take's peak
-    double slopeWeight = 1.0;      // the shape's movement counts beside the shape itself
-    double onsetWeight = 0.3;       // a start against a start
-    double stepPenalty = 0.48;      // for each frame the shift moves
-    double restPenalty = 0.0015;     // for each frame of shift, so silence drifts back to none
-    double higherWeight = 0.25;      // the last coefficient's weight against the first's
+    double onsetWeight = 0.1;       // a start against a start
+    double stepPenalty = 0.8;       // for each frame the shift moves
+    double restPenalty = 0.0015;    // for each frame of shift, so silence drifts back to none
     double snapFrames = 3.0;        // how far a start may settle from the path
-    double snapPenalty = 0.03;     // per frame of it
+    double snapPenalty = 0.03;      // per frame of it
     double onsetThreshold = 0.02;
-    double bend = 0.0045;            // seconds the path may leave the line between two points before it gets one of its own
+    double bend = 0.0045;           // seconds the path may leave the line between two points before it gets one of its own
+    double pointCost = 8.0;         // what a point has to explain to stay
+    double roomCost = 0.5;          // how much less likely a shift may be and still count as room
+    double mostRoom = 0.060;        // seconds
 };
 
 struct MatchOptions
 {
-    double range = 0.25;    // seconds: the largest shift considered
+    double range = 0.25;            // seconds: the largest shift considered
     MatchTuning tuning {};
 };
 
-/** For every frame of the lead, how many frames later (or earlier) the double sings it. Both takes start
-    at the same moment of the song. */
-std::vector<int> matchFrames (const analysis::Features& lead, const analysis::Features& dbl, const MatchOptions& options, double* costOut = nullptr);
+struct Match
+{
+    std::vector<Point> points;      // in order, seconds from the takes' start
+    std::vector<Room> room;         // for every frame of the lead
+};
 
-/** Which of the double's analyses (analysis::voices) fits the lead best, judged on up to a minute of singing. */
-std::size_t closestVoice (const analysis::Features& lead, const std::vector<analysis::Features>& dbl, const MatchOptions& options);
-
-/** Both of the above for two finished analyses that start at the same moment. */
-std::vector<Point> matchTakes (const analysis::TakeAnalysis& lead, const analysis::TakeAnalysis& dbl, const MatchOptions& options);
-
-/** The syllable starts and phrase ends of the double with their partners in the lead (NOTES.md, Points),
-    in order, seconds from the takes' start. */
-std::vector<Point> matchPoints (const analysis::Features& lead, const analysis::Features& dbl, const MatchOptions& options);
+/** Two finished analyses that start at the same moment of the song. Allocates, and takes a second or so for a
+    minute of singing. */
+Match matchTakes (const analysis::TakeAnalysis& lead, const analysis::TakeAnalysis& dbl, const MatchOptions& options);
 
 } // namespace spinel::match

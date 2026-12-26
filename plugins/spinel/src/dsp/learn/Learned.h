@@ -19,6 +19,7 @@ struct Region
     std::vector<analysis::SpliceFrame> frames;      // the double, every 5 ms
     std::vector<std::uint8_t> leadLevels;           // the lead, dBFS + 100, every 5 ms
     std::vector<match::Point> points;
+    std::vector<match::Room> room;                  // every 5 ms
 
     double startSeconds() const noexcept { return static_cast<double> (start) / sampleRate; }
     double seconds() const noexcept { return static_cast<double> (frames.size()) / analysis::framesPerSecond; }
@@ -45,6 +46,9 @@ void insertRegion (std::vector<Region>& regions, Region region);
 
 /** A region's points with the user's in place of what they replace, seconds from the region's start. */
 std::vector<match::Point> pointsWithEdits (const Region& region, const Edits& edits);
+
+/** A region's room, with none around the user's points: those are meant exactly. */
+std::vector<match::Room> roomWithEdits (const Region& region, const Edits& edits);
 
 /** The region at another sample rate: the same moments, lags in the new samples. */
 Region atSampleRate (const Region& region, double sampleRate);

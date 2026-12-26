@@ -2,6 +2,7 @@
 
 #include "common/testing/PortableRandom.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 

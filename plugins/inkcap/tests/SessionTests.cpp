@@ -171,7 +171,7 @@ TEST_CASE ("Session: the editor follows a session taken in a message later, neve
     p.getUiState();
     CHECK (shown() == listShown);
     juce::MessageManager::callAsync ([] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
-    juce::MessageManager::getInstance()->runDispatchLoop();
+    myzel::testing::runMessageLoop();
     CHECK (shown() == pageShown);
     p.editorBeingDeleted (window.get());
 }

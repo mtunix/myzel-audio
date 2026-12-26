@@ -16,12 +16,28 @@
 #include <utility>
 #include <vector>
 
+#if JUCE_MAC
+namespace juce
+{
+    extern void initialiseNSApplication();      // juce_MessageManager_mac.mm; JUCE's own start of an application calls it
+}
+#endif
+
 /**
     A host may ask for the session on any thread (issue #84), and restore one on any thread (issue #101). What
     every plugin's session tests check, with the plugin's own edits.
 */
 namespace myzel::testing
 {
+
+/** Runs the message loop until stopDispatchLoop(). A Mac's is NSApp's, which a test program has to create: without it the loop returns at once. */
+inline void runMessageLoop()
+{
+   #if JUCE_MAC
+    juce::initialiseNSApplication();
+   #endif
+    juce::MessageManager::getInstance()->runDispatchLoop();
+}
 
 /** What a save lacks, whatever the message thread was doing: it parses, holds every parameter with a value, and its version. */
 inline juce::String problemInSession (const juce::MemoryBlock& saved, const juce::AudioProcessor& p)
@@ -204,7 +220,7 @@ void checkRestoresOnAHostThread (Processor& p, const std::function<void (int)>& 
     std::thread host;
     std::function<void (int)> run = [&] (int i)
     {
-        // Only once the loop runs: a busy Mac can take seconds to start it.
+        // From inside the loop, so that no restore is over before it runs.
         if (i == 0)
             host = std::thread (restoreInTurn);
         if (! running.load())
@@ -222,7 +238,8 @@ void checkRestoresOnAHostThread (Processor& p, const std::function<void (int)>& 
         juce::MessageManager::callAsync ([&run, i] { run (i + 1); });
     };
     juce::MessageManager::callAsync ([&run] { run (0); });
-    juce::MessageManager::getInstance()->runDispatchLoop();
+    runMessageLoop();
+    REQUIRE (host.joinable());
     host.join();
 
     INFO ("first problem: " << firstProblem << "; restores " << restores << ", compared " << compared << ", steps " << steps.load());
@@ -365,7 +382,7 @@ void checkValuesRightAfterRestores (Processor& p, const char* id, int rounds = 2
         }
         juce::MessageManager::callAsync ([] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
     });
-    juce::MessageManager::getInstance()->runDispatchLoop();
+    runMessageLoop();
     host.join();
 
     INFO (lost << " of " << rounds << " values lost");

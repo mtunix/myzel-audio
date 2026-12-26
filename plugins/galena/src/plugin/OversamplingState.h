@@ -39,10 +39,6 @@ public:
     /** The settings in effect. Any thread. */
     OversamplingSettings current() const noexcept;
 
-    /** Writes the settings in effect into a saved state (getStateInformation, any thread): the atomics are
-        the session's truth, never the live tree a host thread must not read (PLAN.md, Settled 81). */
-    void writeTo (juce::ValueTree& savedState) const;
-
     void setLive (int factorIndex);
     void setRender (int factorIndex);
     void setFilter (OversamplingFilter);
@@ -52,6 +48,9 @@ public:
 
     /** Gives a saved state's missing or unreadable values their defaults. Any thread: touches only that tree. */
     static void repair (juce::ValueTree& savedState);
+
+    /** The settings of a state about to be restored off the message thread, where the live tree takes it in later (SessionSnapshot). */
+    void follow (const juce::ValueTree& restored);
 
     /** After a preset or A/B: unreadable values become their defaults, in the load's undo step. */
     void repairAfterPreset();
@@ -66,7 +65,6 @@ private:
     void set (const juce::Identifier& key, int value, const juce::String& undoName);
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
     void valueTreeRedirected (juce::ValueTree&) override;
-    void sync();
 
     myzel::plugin::PresetHost& host;
     std::atomic<int> live { OversamplingSettings {}.live };

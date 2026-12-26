@@ -36,7 +36,7 @@ OversamplingState::OversamplingState (myzel::plugin::PresetHost& h)
 
     // On the APVTS's own handle, not a copy: a restored session redirects it, and this follows.
     host.getState().state.addListener (this);
-    sync();
+    follow (host.getState().state);
 }
 
 OversamplingState::~OversamplingState()
@@ -66,14 +66,6 @@ OversamplingSettings OversamplingState::current() const noexcept
     return s;
 }
 
-void OversamplingState::writeTo (juce::ValueTree& savedState) const
-{
-    const auto s = current();
-    savedState.setProperty (stateKeys::osLive, s.live, nullptr);
-    savedState.setProperty (stateKeys::osRender, s.render, nullptr);
-    savedState.setProperty (stateKeys::osFilter, static_cast<int> (s.filter), nullptr);
-}
-
 void OversamplingState::setLive (int factorIndex)
 {
     set (stateKeys::osLive, juce::jlimit (0, numOversamplingFactors - 1, factorIndex), "Live oversampling");
@@ -93,7 +85,7 @@ void OversamplingState::set (const juce::Identifier& key, int value, const juce:
 {
     jassert (juce::MessageManager::existsAndIsCurrentThread());
 
-    auto state = host.getState().state;
+    auto state = host.liveState();
     if (state.getProperty (key) == juce::var (value))
         return;
 
@@ -119,15 +111,14 @@ void OversamplingState::repair (juce::ValueTree& savedState)
 
 void OversamplingState::repairAfterPreset()
 {
-    auto state = host.getState().state;
+    auto state = host.liveState();
     for (const auto& k : keys())
         if (! parse (state.getProperty (k.id), k.count).has_value())
             state.setProperty (k.id, k.defaultValue, &host.getUndoManager());
 }
 
-void OversamplingState::sync()
+void OversamplingState::follow (const juce::ValueTree& state)
 {
-    const auto state = host.getState().state;
     live.store (valueOf (state, keys()[0]), std::memory_order_relaxed);
     render.store (valueOf (state, keys()[1]), std::memory_order_relaxed);
     const auto previousFilter = filter.exchange (valueOf (state, keys()[2]), std::memory_order_relaxed);
@@ -139,12 +130,12 @@ void OversamplingState::sync()
 void OversamplingState::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property)
 {
     if (tree == host.getState().state && (property == stateKeys::osLive || property == stateKeys::osRender || property == stateKeys::osFilter))
-        sync();
+        follow (tree);
 }
 
-void OversamplingState::valueTreeRedirected (juce::ValueTree&)
+void OversamplingState::valueTreeRedirected (juce::ValueTree& tree)
 {
-    sync();
+    follow (tree);
 }
 
 } // namespace galena

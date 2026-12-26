@@ -65,7 +65,10 @@ public:
     juce::UndoManager& getUndoManager() noexcept override { return undoManager; }
 
     /** Non-parameter UI state (common/plugin/UiState.h), saved with the session. */
-    juce::ValueTree getUiState() override { return apvts.state.getOrCreateChildWithName ("UI", nullptr); }
+    juce::ValueTree getUiState() override { return snapshot.tree().getOrCreateChildWithName ("UI", nullptr); }
+
+    /** What saves and restores the session on any thread. */
+    myzel::plugin::SessionSnapshot* getSession() noexcept override { return &snapshot; }
 
     void presetApplied() override { oversampling.repairAfterPreset(); }
 
@@ -110,7 +113,7 @@ private:
     ParameterRefs params;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undoManager, { params::delta, params::bypass } };
     OversamplingState oversampling { *this };
-    myzel::plugin::SessionSnapshot snapshot { apvts };         // after the oversampling state, which repairs the tree first
+    myzel::plugin::SessionSnapshot snapshot { apvts, &undoManager };         // after the oversampling state, which repairs the tree first
     std::unique_ptr<myzel::plugin::PresetManager> presets;
     dsp::GalenaChain chain;
     dsp::LearnPeak learn;

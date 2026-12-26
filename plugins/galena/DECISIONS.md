@@ -259,8 +259,8 @@ taken: the editor is built on them unchanged, one additive kit change apart (89)
     state come from their atomics** (*Open* 3). `SessionSnapshot` (`src/plugin/`; since Basalt's M4 `common/plugin/`) listens to the APVTS state
     tree and, after every change on the thread that made it, publishes a deep copy, swapped in under a lock that
     guards the swap alone. `getStateInformation` (any thread) never reads the live tree: it copies the published
-    tree, writes every parameter's value from the parameter (as the APVTS's own flush does) and `osLive`,
-    `osRender`, `osFilter` from `OversamplingState`'s atomics, and the version, so the bytes are those of
+    tree, writes every parameter's value from the parameter (as the APVTS's own flush does) and the version (until issue
+    #101 also `osLive`, `osRender`, `osFilter` from `OversamplingState`'s atomics; the copy holds them already), so the bytes are those of
     `sessionState::write` at rest (`SessionSnapshotTests`: at rest, after a preset with text values, after
     undo, after a restore). The safety is structural: the host's thread never touches the live tree, only a
     published copy no one writes. The concurrent case in the tests (a host thread saving in a loop while the
@@ -595,3 +595,6 @@ rest taken under the user's delegation:
      cover, off the pointer's spot or their top edge, where nothing beside them holds a card with its section.
      Alternatives: a clickable small card (it would take presses meant for the scope and the knobs under it); Mode
      linking *The four modes*; the card never covering the scope, compact instead.
+127. **Typed text goes through the shared reader** (`common/plugin/TypedNumber.h`, issue #107, 2026-12-26, to confirm): Mode
+     takes its names in any case and keeps its place on any other text. A lone comma before three digits ("4,500"), refused
+     before, is a thousands separator as in the other plugins.

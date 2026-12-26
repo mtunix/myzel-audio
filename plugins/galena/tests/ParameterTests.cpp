@@ -1,3 +1,4 @@
+#include "common/testing/ParameterTextChecks.h"
 #include "support/ProcessorHelpers.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -234,7 +235,7 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
 
     // Text that does not parse, or could be misread, leaves the value where it is.
     setParam (p, params::output, -4.0f);
-    for (const auto* text : { "loud", "", "-", "+", "1e1", "1.2.3", "4,500" })
+    for (const auto* text : { "loud", "", "-", "+", "1e1", "1.2.3" })
     {
         INFO ("'" << text << "'");
         CHECK_THAT (valueForText (p, params::output, text), WithinAbs (-4.0, 1.0e-5));
@@ -356,4 +357,11 @@ TEST_CASE ("Parameters: Auto Gain's amount is -Ceiling - Input dB", "[parameters
     CHECK (juce::exactlyEqual (params::autoGainDb (-6.0f, 10.0f), -4.0f));
     CHECK (juce::exactlyEqual (params::autoGainDb (-24.0f, -24.0f), 48.0f));
     CHECK (juce::exactlyEqual (params::autoGainDb (0.0f, 24.0f), -24.0f));
+}
+
+TEST_CASE ("Parameters: what a control shows reads back as itself", "[parameters][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    GalenaProcessor p;
+    myzel::testing::checkTextRoundTrips (p);
 }

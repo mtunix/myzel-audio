@@ -114,14 +114,8 @@ juce::AudioProcessorEditor* GalenaProcessor::createEditor()
 // A host may save on any thread: read the published copy, never the live tree (PLAN.md, Settled 81).
 void GalenaProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto state = snapshot.copy();
+    auto state = snapshot.copyWithParameters();
 
-    for (auto* p : getParameters())
-        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
-            if (auto child = state.getChildWithProperty ("id", ranged->getParameterID()); child.isValid())
-                child.setProperty ("value", ranged->convertFrom0to1 (ranged->getValue()), nullptr);
-
-    oversampling.writeTo (state);
     state.setProperty (myzel::plugin::sessionState::versionId, stateVersion, nullptr);
 
     if (const auto xml = state.createXml())
@@ -130,7 +124,7 @@ void GalenaProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void GalenaProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    auto state = myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    auto state = myzel::plugin::sessionState::read (snapshot, data, sizeInBytes);
 
     if (! state.isValid())
         return;
@@ -138,7 +132,10 @@ void GalenaProcessor::setStateInformation (const void* data, int sizeInBytes)
     // Future: migrate older state versions here, based on state[sessionState::versionId].
     OversamplingState::repair (state);
     addMissingDefaults (state, *this);
-    myzel::plugin::sessionState::restore (apvts, state);
+    // Before the session is published: once it is, the message thread's own changes come after it.
+    if (! juce::MessageManager::existsAndIsCurrentThread())
+        oversampling.follow (state);
+    myzel::plugin::sessionState::restore (snapshot, state);
 
     // A restored session starts with a fresh history. Hosts may call this off the message thread,
     // and UndoManager is message-thread only.

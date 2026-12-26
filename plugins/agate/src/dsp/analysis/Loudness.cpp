@@ -39,9 +39,11 @@ namespace
     */
     std::pair<Biquad, Biquad> kWeighting (double fs)
     {
-        Biquad shelf {}, highPass {};
+        // Below twice the shelf's corner the transform has no stable shelf, and the file nothing for it to raise.
+        Biquad shelf { 1.0, 0.0, 0.0, 0.0, 0.0 }, highPass {};
+        if (const double f0 = 1681.974450955533; fs > 2.0 * f0)
         {
-            const double f0 = 1681.974450955533, g = 3.999843853973347, q = 0.7071752369554196;
+            const double g = 3.999843853973347, q = 0.7071752369554196;
             const auto k = std::tan (std::numbers::pi * f0 / fs);
             const auto vh = std::pow (10.0, g / 20.0);
             const auto vb = std::pow (vh, 0.4996667741545416);

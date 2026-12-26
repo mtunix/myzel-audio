@@ -1,5 +1,8 @@
 #include "dsp/analysis/AudioFile.h"
 
+#include "dsp/stream/CleanSamples.h"
+#include "dsp/stream/HeldLength.h"
+
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <cmath>
@@ -218,6 +221,7 @@ std::optional<Audio> readAudio (const juce::File& file, std::int64_t start, std:
         why = file.existsAsFile() ? "the file is not a format Agate reads" : "the file is missing";
         return std::nullopt;
     }
+    stream::boundLength (*reader);
     info.rate = reader->sampleRate;
     info.channels = (int) reader->numChannels;
     info.frames = reader->lengthInSamples;
@@ -227,6 +231,13 @@ std::optional<Audio> readAudio (const juce::File& file, std::int64_t start, std:
     if (info.rate <= 0.0 || info.channels <= 0)
     {
         why = "the file has no audio";
+        return std::nullopt;
+    }
+
+    if (! (info.rate >= minAnalysisRate && info.rate <= maxAnalysisRate))
+    {
+        why = "its sample rate is " + juce::String ((juce::int64) info.rate) + " Hz; the analysis works from "
+            + juce::String ((int) minAnalysisRate) + " Hz to " + juce::String ((int) maxAnalysisRate / 1000) + " kHz";
         return std::nullopt;
     }
 
@@ -259,7 +270,11 @@ std::optional<Audio> readAudio (const juce::File& file, std::int64_t start, std:
             return std::nullopt;
         }
         for (int c = 0; c < info.channels; ++c)
-            std::memcpy (audio.channels[(std::size_t) c].data() + done, buffer.getReadPointer (c), (std::size_t) n * sizeof (float));
+        {
+            auto* const dest = audio.channels[(std::size_t) c].data() + done;
+            std::memcpy (dest, buffer.getReadPointer (c), (std::size_t) n * sizeof (float));
+            stream::cleanSamples (dest, n);
+        }
         done += n;
     }
 

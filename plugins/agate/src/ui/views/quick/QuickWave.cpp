@@ -4,6 +4,8 @@
 #include "ui/Theme.h"
 #include "ui/views/quick/QuickParts.h"
 
+#include <utility>
+
 namespace agate::ui::quick
 {
 
@@ -492,8 +494,38 @@ void QuickWave::audition (int slice)
         onAudition (slice, true);
 }
 
+void QuickWave::endAudition()
+{
+    if (! std::exchange (auditioning, false))
+        return;
+    if (onAudition != nullptr)
+        onAudition (auditionSlice, false);
+}
+
+void QuickWave::endPress()
+{
+    if (dragging && pressedMarker.has_value() && onMarker != nullptr)
+        onMarker (pressedMarker->first, pressedMarker->second, frameOf (pressedMarker->first, pressedMarker->second), Phase::end);
+    dragging = false;
+    pressedMarker.reset();
+    press.release();
+    pressSource.reset();
+    if (! isTimerRunning())
+        endAudition();
+}
+
+void QuickWave::frame()
+{
+    if (pressSource.has_value() && ! pressSource->isDragging())
+        endPress();
+}
+
 void QuickWave::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+    endPress();
+
     if (shown.message.isNotEmpty() || shown.frames <= 0)
         return;
 
@@ -503,8 +535,10 @@ void QuickWave::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    press.take (e);
+    if (e.source.isDragging())
+        pressSource = e.source;
     pressedMarker = markerAt (e.position);
-    dragging = false;
 
     if (pressedMarker.has_value() && e.mods.isAltDown() && pressedMarker->first == Marker::slice)
     {
@@ -525,7 +559,7 @@ void QuickWave::mouseDown (const juce::MouseEvent& e)
 
 void QuickWave::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! pressedMarker.has_value() || onMarker == nullptr)
+    if (! pressedMarker.has_value() || ! press.owns (e) || onMarker == nullptr)
         return;
 
     if (! dragging)
@@ -542,26 +576,19 @@ void QuickWave::mouseDrag (const juce::MouseEvent& e)
     onMarker (pressedMarker->first, pressedMarker->second, f, Phase::move);
 }
 
-void QuickWave::mouseUp (const juce::MouseEvent&)
+void QuickWave::mouseUp (const juce::MouseEvent& e)
 {
-    if (dragging && pressedMarker.has_value() && onMarker != nullptr)
-        onMarker (pressedMarker->first, pressedMarker->second, frameOf (pressedMarker->first, pressedMarker->second), Phase::end);
-    else if (pressedMarker.has_value() && pressedMarker->first == Marker::slice && onSelect != nullptr)
-        onSelect (pressedMarker->second);
+    if (! press.owns (e))
+        return;
 
-    dragging = false;
-    pressedMarker.reset();
-    if (auditioning && ! isTimerRunning())
-    {
-        auditioning = false;
-        if (onAudition != nullptr)
-            onAudition (auditionSlice, false);
-    }
+    if (! dragging && pressedMarker.has_value() && pressedMarker->first == Marker::slice && onSelect != nullptr)
+        onSelect (pressedMarker->second);
+    endPress();
 }
 
 void QuickWave::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (shown.mode != engine::QuickMode::slice || e.mods.isPopupMenu() || ! canvasArea().contains (e.position) || markerAt (e.position).has_value())
+    if (press.blocks (e) || shown.mode != engine::QuickMode::slice || e.mods.isPopupMenu() || ! canvasArea().contains (e.position) || markerAt (e.position).has_value())
         return;
     auto f = frameAt (e.position.x);
     if (snap != nullptr)
@@ -626,12 +653,7 @@ bool QuickWave::keyPressed (const juce::KeyPress& key)
 void QuickWave::timerCallback()
 {
     stopTimer();
-    if (auditioning)
-    {
-        auditioning = false;
-        if (onAudition != nullptr)
-            onAudition (auditionSlice, false);
-    }
+    endAudition();
 }
 
 void QuickWave::showMenu (juce::Point<float> at)

@@ -10,6 +10,7 @@
 #include "dsp/analysis/Loudness.h"
 #include "dsp/analysis/Onsets.h"
 #include "dsp/analysis/Pitch.h"
+#include "support/ClaimedLength.h"
 #include "support/ScratchFolder.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -19,6 +20,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <limits>
 #include <numbers>
 #include <thread>
 
@@ -560,4 +562,84 @@ TEST_CASE ("Reading a file stops at a cancel", "[analysis][jobs]")
     CHECK_FALSE (readAudio (file, 0, -1, info, why, CancelToken { &cancelled }).has_value());
     CHECK (why == "cancelled");
     CHECK (readAudio (file, 0, -1, info, why).has_value());
+}
+
+TEST_CASE ("A file at a sample rate the analysis cannot work at is refused with the reason", "[analysis][jobs][rates]")
+{
+    Stages stages;
+    addPitchStages (stages);
+    addTimeStages (stages);
+    auto service = std::make_shared<Service> (stages, 1, nullptr);
+    Client client (service);
+
+    myzel::testing::PortableRandom rng (3);
+    const auto x = kit::tone (kit::ToneKind::harmonic, 220.0, 44100.0, rng);
+    const std::vector<float> audio (x.begin(), x.begin() + 40000);
+
+    for (const auto rate : { 1.0, 20.0, 99.0, 100.0, 300.0, 400.0, 999.0, 3000.0, 768000.0, 1.0e6, 60.0e6, 100.0e6 })
+    {
+        INFO (rate << " Hz");
+        juce::TemporaryFile temp (".wav");
+        writeWav (temp.getFile(), rate < 100.0 ? std::vector<float> (audio.begin(), audio.begin() + 1500) : audio, rate);
+        std::optional<JobResult> got;
+        int delivered = 0;
+        client.submit (requestFor (temp.getFile(), JobKind::pitch | JobKind::loudness | JobKind::crop | JobKind::onsets | JobKind::loop),
+                       [&] (const JobResult& r) { got = r; });
+        REQUIRE (deliverUntil (client, delivered, 1));
+        const auto works = rate >= 100.0 && rate <= 1.0e6;
+        CHECK ((got->status == JobResult::Status::done) == works);
+        if (works)
+            CHECK (std::isfinite (got->loudness->integrated));
+        else
+            CHECK (got->why.contains ("sample rate"));
+    }
+}
+
+TEST_CASE ("The analysis reads NaN, infinity and huge values as 0", "[analysis][jobs][badsamples]")
+{
+    const auto inf = std::numeric_limits<float>::infinity();
+    juce::AudioBuffer<float> audio (2, 1000);
+    for (int i = 0; i < 1000; ++i)
+        for (int c = 0; c < 2; ++c)
+            audio.setSample (c, i, 0.25f);
+    const std::pair<int, float> bad[] { { 10, std::numeric_limits<float>::quiet_NaN() }, { 20, inf }, { 30, -inf }, { 40, 3.0e38f } };
+    for (const auto& [at, v] : bad)
+        audio.setSample (0, at, v);
+
+    juce::TemporaryFile temp (".wav");
+    {
+        std::unique_ptr<juce::OutputStream> out (temp.getFile().createOutputStream().release());
+        juce::WavAudioFormat wav;
+        auto writer = wav.createWriterFor (out, juce::AudioFormatWriterOptions {}.withSampleRate (48000.0).withNumChannels (2).withBitsPerSample (32)
+                                                    .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
+        REQUIRE (writer != nullptr);
+        REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, 1000));
+    }
+
+    const auto read = kit::loadFile (temp.getFile());
+    REQUIRE (read.has_value());
+    for (const auto& [at, v] : bad)
+    {
+        CHECK (juce::exactlyEqual (read->channels[0][(std::size_t) at], 0.0f));
+        CHECK (juce::exactlyEqual (read->channels[1][(std::size_t) at], 0.25f));
+        CHECK (juce::exactlyEqual (read->mono[(std::size_t) at], 0.125f));
+    }
+    CHECK (juce::exactlyEqual (read->mono[11], 0.25f));
+}
+
+TEST_CASE ("The analysis reads what a file holds, whatever its header claims", "[analysis][jobs][claimed]")
+{
+    // Within the 30 minutes the analysis takes: 29 of them claimed, a thousand frames there.
+    const auto bytes = agate::testing::claimingRf64 (1000, 48000 * 60 * 29);
+    juce::TemporaryFile temp (".wav");
+    REQUIRE (temp.getFile().replaceWithData (bytes.getData(), bytes.getSize()));
+
+    FileInfo info;
+    juce::String why;
+    const auto audio = readAudio (temp.getFile(), 0, -1, info, why);
+    REQUIRE (audio.has_value());
+    REQUIRE (info.frames >= 1000);
+    CHECK (info.frames <= (std::int64_t) bytes.getSize() / 4);
+    CHECK ((std::int64_t) audio->mono.size() == info.frames);
+    CHECK (juce::exactlyEqual (audio->channels[0][999], 1000.0f / 32768.0f));
 }

@@ -1,6 +1,7 @@
 #include "plugin/BrowserPreview.h"
 
 #include "dsp/stream/FrameReader.h"
+#include "dsp/stream/HeldLength.h"
 #include "formats/AgateDocument.h"
 #include "formats/BrowserFiles.h"
 #include "formats/Import.h"
@@ -55,7 +56,10 @@ namespace
         juce::AudioFormatManager formats;
         formats.registerBasicFormats();
         std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
-        if (reader == nullptr || reader->sampleRate <= 0.0 || reader->lengthInSamples <= 0)
+        if (reader == nullptr)
+            return std::nullopt;
+        stream::boundLength (*reader);
+        if (reader->sampleRate <= 0.0 || reader->lengthInSamples <= 0)
             return std::nullopt;
 
         engine::SampleInfo info;

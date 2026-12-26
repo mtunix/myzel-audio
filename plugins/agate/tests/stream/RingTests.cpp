@@ -8,6 +8,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <cstdio>
+#include <limits>
 #include <random>
 
 using namespace agate::stream;
@@ -540,4 +541,17 @@ TEST_CASE ("Ring: a pool for slow files reports the memory it holds, at least 81
     REQUIRE (pool != nullptr);
     CHECK (pool->ringFrames() == 8192);
     CHECK (rig.port->memoryBytes (*pool) == (long long) rings * 2 * 2 * (8192 + ringGuardFrames) * (long long) sizeof (float));
+}
+
+TEST_CASE ("Ring: no sample rate in a header makes a longer ring than a 768 kHz file's", "[ring][rates]")
+{
+    // Unchanged for the rates files have.
+    CHECK (ringFramesFor (44100.0) == 32768);
+    CHECK (ringFramesFor (96000.0) == 65536);
+    CHECK (ringFramesFor (768000.0) == 524288);
+
+    for (const auto rate : { 1.0e6, 100.0e6, 2147483647.0, 1.0e300, std::numeric_limits<double>::infinity() })
+        CHECK (ringFramesFor (rate) == 524288);
+    for (const auto rate : { 0.0, 1.0, 400.0, -1.0, std::numeric_limits<double>::quiet_NaN() })
+        CHECK (ringFramesFor (rate) == 8192);
 }

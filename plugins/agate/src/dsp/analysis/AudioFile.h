@@ -16,6 +16,13 @@ namespace agate::analysis
 /** Files longer than this are refused with a reason (NOTES.md, Jobs). */
 inline constexpr double maxAnalysisSeconds = 30.0 * 60.0;
 
+/**
+    Files at other rates are refused with a reason: the stages' frames, hops and transforms are times
+    at the file's rate (the shortest hop 10 ms), which vanish at a header's 1 Hz and take gigabytes at
+    its 100 MHz.
+*/
+inline constexpr double minAnalysisRate = 100.0, maxAnalysisRate = 1048576.0;
+
 struct FileInfo
 {
     double rate = 0.0;

@@ -1,6 +1,7 @@
 #include "formats/BrowserInfo.h"
 
 #include "dsp/analysis/AudioFile.h"
+#include "dsp/stream/HeldLength.h"
 #include "formats/Fingerprint.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -364,6 +365,7 @@ namespace
             return;
         }
 
+        stream::boundLength (*reader);
         info.rate = reader->sampleRate;
         info.bits = (int) reader->bitsPerSample;
         info.channels = (int) reader->numChannels;

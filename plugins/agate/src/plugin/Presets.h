@@ -84,6 +84,7 @@ public:
     /** The processor's one history of every edit, cleared when a document load applies (Settled 34). */
     juce::UndoManager& getUndoManager() noexcept override;
     juce::ValueTree getUiState() override;
+    myzel::plugin::SessionSnapshot* getSession() noexcept override;
     void presetDocumentChanging() override;
     void presetDocumentChanged() override;
 

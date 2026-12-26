@@ -1,5 +1,6 @@
 // The Sidebar's scenes and self-test checks (src/ui/DESIGN.md, Sidebar; Snapshot tool).
 
+#include "OnePointer.h"
 #include "Programme.h"
 #include "Registry.h"
 
@@ -687,6 +688,33 @@ namespace
         rig.frames (2);
     }
 
+    void checkPointers (Rig& rig)
+    {
+        std::printf ("Sidebar: one pointer at a time on a list\n");
+        auto& m = rig.model();
+        auto& groups = sidebarOf (rig.editor()).getGroups();
+        auto& list = groups.getGroupList();
+        m.selectGroups ({ "g00000003" });
+        rig.frames (2);
+        const auto& order = groups.groupRows();
+        const auto row = (int) (std::find (order.begin(), order.end(), "g00000003") - order.begin());
+        const auto from = list.cellArea (list.rowArea (row), GroupsPanel::gKeys).getCentre().toFloat();
+        checkOnePointer (rig, { list, from, { 0.0f, -6.0f }, [&m] { return (double) m.findZone ("z00000006").second->keyLo; }, nullptr }, "A list's cell");
+
+        // A second finger's tap on another row, while the first holds this one.
+        using myzel::testing::pointerAt;
+        const auto mouse = juce::Desktop::getInstance().getMainMouseSource(), finger = myzel::testing::secondPointer();
+        const auto other = list.cellArea (list.rowArea (row > 0 ? row - 1 : row + 1), GroupsPanel::gName).getCentre().toFloat();
+        m.selectGroups ({ "g00000003" });
+        rig.frames (1);
+        list.mouseDown (pointerAt (mouse, list, from, from, false));
+        list.mouseDown (pointerAt (finger, list, other, other, false));
+        list.mouseUp (pointerAt (finger, list, other, other, false));
+        check (m.selectedGroups() == std::vector<juce::String> { "g00000003" }, "a second finger's tap on another row selects nothing");
+        list.mouseUp (pointerAt (mouse, list, from, from, false));
+        rig.processor().getUndoManager().clearUndoHistory();
+    }
+
     const CheckRegistration checks { "sidebar", [] (Rig& rig)
     {
         auto& sidebar = sidebarOf (rig.editor());
@@ -696,6 +724,7 @@ namespace
         checkKeysAndCache (rig);
         checkBrowser (rig);
         checkLargeFolder (rig);
+        checkPointers (rig);
         rig.model().setUiValue (uistate::sidebarMode, "browser");
         rig.frames (2);
         check (sidebar.getWidth() == 360, "the Browser is 360 px wide (" + juce::String (sidebar.getWidth()) + ")");

@@ -1,6 +1,7 @@
 #include "formats/Multisample.h"
 
 #include "dsp/engine/InstrumentModel.h"
+#include "dsp/stream/HeldLength.h"
 #include "formats/Fingerprint.h"
 #include "formats/Json.h"
 #include "formats/PackReport.h"
@@ -534,13 +535,17 @@ namespace
                     wav.createReaderFor (new juce::SubregionStream (samples.archiveStream, entry->dataOffset, entry->size, false), true));
                 if (reader == nullptr)
                     return std::nullopt;
+                stream::boundLength (*reader);
                 return reader->lengthInSamples;
             }
 
             juce::AudioFormatManager formats;
             formats.registerBasicFormats();
             std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (samples.archive.getChildFile (normalised)));
-            return reader != nullptr ? std::optional<std::int64_t> (reader->lengthInSamples) : std::nullopt;
+            if (reader == nullptr)
+                return std::nullopt;
+            stream::boundLength (*reader);
+            return reader->lengthInSamples;
         }
 
         void readSample (const juce::XmlElement& e)
@@ -1180,6 +1185,7 @@ Export exportFile (const engine::Instrument& instrument, const std::vector<Sampl
                     if (reader != nullptr)
                     {
                         e.entry = uniqueName (name, taken);
+                        stream::boundLength (*reader);
                         e.frames = reader->lengthInSamples;
                         e.ok = true;
                         entries.push_back (zip::Source::ofFile (e.entry, location.file));
@@ -1202,6 +1208,7 @@ Export exportFile (const engine::Instrument& instrument, const std::vector<Sampl
                     if (header != nullptr)
                     {
                         e.entry = uniqueName (name, taken);
+                        stream::boundLength (*header);
                         e.frames = header->lengthInSamples;
                         e.ok = true;
                         entries.push_back (zip::Source::ofData (e.entry, bytes->getData(), (std::int64_t) bytes->getSize()));
@@ -1223,6 +1230,7 @@ Export exportFile (const engine::Instrument& instrument, const std::vector<Sampl
             return e;
         }
 
+        stream::boundLength (*reader);
         auto wav = std::make_unique<juce::MemoryBlock>();
         if (! convertToWav (*reader, *wav))
         {

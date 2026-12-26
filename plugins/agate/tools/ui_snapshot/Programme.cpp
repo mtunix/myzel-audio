@@ -2,6 +2,9 @@
 
 #include "support/ProcessorRig.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
+#include <cmath>
 #include <tuple>
 
 namespace agate::snapshot
@@ -127,6 +130,22 @@ juce::MidiBuffer phrase (double rate)
         for (int i = 0; i < 4; ++i)
             note (3, chords[c][i] + 12, 60 + 10 * i, 2.4 * c + 0.3 * i + 0.15, 2.4 * c + 0.3 * i + 0.4);
     return midi;
+}
+
+juce::File slowFile()
+{
+    const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("agate-snapshot").getChildFile ("Slow header.wav");
+    file.getParentDirectory().createDirectory();
+    file.deleteFile();
+    juce::AudioBuffer<float> audio (1, 48000);
+    for (int i = 0; i < audio.getNumSamples(); ++i)
+        audio.setSample (0, i, 0.5f * std::exp (-0.0001f * (float) i) * (float) std::sin (0.03 * i));
+
+    std::unique_ptr<juce::OutputStream> out (file.createOutputStream().release());
+    juce::WavAudioFormat wav;
+    if (const auto writer = wav.createWriterFor (out, juce::AudioFormatWriterOptions {}.withSampleRate (400.0).withNumChannels (1).withBitsPerSample (16)))
+        writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
+    return file;
 }
 
 } // namespace agate::snapshot

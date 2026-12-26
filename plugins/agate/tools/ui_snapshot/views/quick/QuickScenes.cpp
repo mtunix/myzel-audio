@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 
+#include "OnePointer.h"
 #include "Programme.h"
 #include "Registry.h"
 
@@ -637,6 +638,298 @@ namespace
         broken.deleteFile();
     }
 
+    /** A binding that only counts its gestures. */
+    struct CountingBinding final : wb::ValueBinding
+    {
+        wb::HelpText help() const override { return ui::helpFor ("quickSensitivity"); }
+        float position() const override { return at; }
+        float defaultPosition() const override { return 0.5f; }
+        void begin() override { ++begins; }
+        void setPosition (float p) override { at = p; }
+        void end() override { ++ends; }
+        juce::String text() const override { return juce::String (at, 2); }
+        void setFromText (const juce::String&) override {}
+        float step() const override { return 0.05f; }
+        juce::StringArray parameterIds() const override { return {}; }
+
+        float at = 0.5f;
+        int begins = 0, ends = 0;
+    };
+
+    void checkPointers (Rig& rig)
+    {
+        std::printf ("Quick: one pointer at a time\n");
+        using myzel::testing::pointerAt;
+        auto& m = rig.model();
+        load (rig, Shape::slice);
+        m.setUiValue (uistate::snap, false);
+        rig.frames (2);
+        auto& wave = quickOf (rig.editor()).getWave();
+        const auto markers = [&] { return build::sliceMarkers (rig.model().instrument()); };
+        const auto before = markers();
+        const auto grab = juce::Point<float> (wave.xOf (before[5]), wave.canvasArea().getY() + 3.0f);
+        checkOnePointer (rig, { wave, grab, { 4.0f, 0.0f }, [&] { return (double) markers()[5]; }, [&] { waitFor (rig, [&] { return idle (rig) && markers() == before; }); } },
+                         "Quick's slice marker");
+
+        // While the first finger holds a marker, a second one's tap on a slice selects and plays nothing, and its double tap adds no marker.
+        const auto mouse = juce::Desktop::getInstance().getMainMouseSource(), finger = myzel::testing::secondPointer();
+        const auto y = wave.canvasArea().getCentreY();
+        const auto between = juce::Point<float> ((wave.xOf (before[10]) + wave.xOf (before[11])) * 0.5f, y);
+        const auto sounding = [&]
+        {
+            rig.play (0.05);
+            for (int k = 0; k < 128; ++k)
+                if (m.telemetry().keyHeld (k))
+                    return true;
+            return false;
+        };
+        const auto selected = m.selectedZones();
+        wave.mouseDown (pointerAt (mouse, wave, grab, grab, false));
+        wave.mouseDown (pointerAt (finger, wave, between, between, false));
+        const auto played = sounding();
+        wave.mouseUp (pointerAt (finger, wave, between, between, false));
+        wave.mouseDoubleClick (pointerAt (finger, wave, between, between, false, 2));
+        check (! played && m.selectedZones() == selected && markers() == before, "a second finger's taps on a held wave select, play and add nothing");
+        wave.mouseUp (pointerAt (mouse, wave, grab, grab, false));
+
+        // A slice held to hear it, its release lost.
+        auto heard = false;
+        myzel::testing::pressAndLoseRelease ([&]
+        {
+            wave.mouseDown (pointerAt (mouse, wave, between, between, false));
+            heard = sounding();
+        });
+        rig.play (0.05);
+        check (heard && ! sounding(), "a slice whose release got lost stops by itself");
+        myzel::testing::pointerDrag (finger, wave, between, between);
+        m.setUiValue (uistate::snap, true);
+        rig.processor().getUndoManager().clearUndoHistory();
+
+        // The slider under a click: one gesture per press, and one that ends with the slider.
+        CountingBinding binding;
+        const auto counts = [&] { return " (" + juce::String (binding.at, 2) + "; " + juce::String (binding.begins) + " begun, " + juce::String (binding.ends) + " ended)"; };
+        auto slider = std::make_unique<ui::quick::QuickSlider> (binding, "Test");
+        slider->setSize (200, 32);
+        const auto at = [&] (float x) { return juce::Point<float> (x, slider->trackArea().getCentreY()); };
+        slider->mouseDown (pointerAt (mouse, *slider, at (60.0f), at (60.0f), false));
+        const auto held = binding.at;
+        myzel::testing::pointerDrag (finger, *slider, at (150.0f), at (160.0f));
+        slider->mouseDoubleClick (pointerAt (finger, *slider, at (150.0f), at (150.0f), false, 2));
+        check (juce::exactlyEqual (binding.at, held) && binding.begins == 1 && binding.ends == 0, "Quick's slider: a second finger changes nothing" + counts());
+        slider->mouseWheelMove (pointerAt (mouse, *slider, at (60.0f), at (60.0f), false), { 0.0f, 0.5f, false, false, false });
+        slider->mouseDrag (pointerAt (mouse, *slider, at (60.0f), at (90.0f), true));
+        slider->mouseUp (pointerAt (mouse, *slider, at (60.0f), at (90.0f), true));
+        check (binding.at > held && binding.begins == 1 && binding.ends == 1, "and the first goes on, one gesture, the wheel in between too" + counts());
+        for (const auto& next : { mouse, finger })
+        {
+            binding.begins = binding.ends = 0;
+            myzel::testing::pressAndLoseRelease ([&] { slider->mouseDown (pointerAt (mouse, *slider, at (60.0f), at (60.0f), false)); });
+            myzel::testing::pointerDrag (next, *slider, at (100.0f), at (120.0f));
+            check (binding.at > 0.5f && binding.begins == 2 && binding.ends == 2, juce::String ("a press whose release got lost blocks no later one, ")
+                                                                                      + (next == mouse ? "the mouse's" : "a finger's") + counts());
+        }
+        binding.begins = binding.ends = 0;
+        slider->mouseDown (pointerAt (mouse, *slider, at (60.0f), at (60.0f), false));
+        slider.reset();
+        check (binding.begins == 1 && binding.ends == 1, "a slider gone in mid-drag ends its gesture" + counts());
+    }
+
+    void checkFlexRate (Rig& rig)
+    {
+        std::printf ("Quick: Flex on a file whose rate it does not work at\n");
+        load (rig, Shape::loop);
+        auto& q = quickOf (rig.editor());
+        q.dropFiles ({ slowFile().getFullPathName() });
+        rig.frames (3);
+        waitFor (rig, [&] { return idle (rig) && ! zonesOf (rig.model().instrument()).empty(); });
+        const auto on = [&] { return zonesOf (rig.model().instrument()).front().flex.has_value() && zonesOf (rig.model().instrument()).front().flex->enabled; };
+        if (on())
+            q.getFlexSwitch().triggerClick();
+        Rig::pump (20);
+        rig.frames (2);
+        const auto quiet = ! on() && ! q.modeSummary().contains ("Flex");
+        q.getFlexSwitch().triggerClick();
+        Rig::pump (20);
+        rig.frames (2);
+        check (quiet && on() && q.modeSummary().startsWith ("Flex works from") && q.modeSummary().contains ("400 Hz"),
+               "the status line says why Flex is not playing: " + q.modeSummary());
+        rig.processor().getUndoManager().clearUndoHistory();
+    }
+
+    /** A sound held in the waveform while the instrument changes under it: after the release, and for a hidden view before it, nothing sounds. */
+    void checkHeldSound (Rig& rig)
+    {
+        std::printf ("Quick: a sound held while the instrument changes\n");
+        using myzel::testing::pointerAt;
+        auto& m = rig.model();
+        const auto mouse = juce::Desktop::getInstance().getMainMouseSource();
+        const auto keys = [&]
+        {
+            rig.play (0.05);
+            juce::StringArray down;
+            for (int k = 0; k < 128; ++k)
+                if (m.telemetry().keyHeld (k))
+                    down.add (juce::String (k));
+            return down;
+        };
+        const auto silent = [&]
+        {
+            for (int i = 0; i < 60; ++i)
+            {
+                rig.play (0.05);
+                if (m.telemetry().voices.empty())
+                    return true;
+            }
+            return false;
+        };
+        const auto root = [&] { return rig.model().instrument().groups.front().zones.front().rootKey; };
+
+        const auto held = [&] (Shape shape, const juce::String& what, const std::function<void()>& before, const std::function<void()>& during, bool hides = false)
+        {
+            load (rig, shape);
+            before();
+            waitFor (rig, [&] { return idle (rig); });
+            settle (rig.editor());
+            auto& wave = quickOf (rig.editor()).getWave();
+            const auto canvas = wave.canvasArea();
+            const auto at = juce::Point<float> (canvas.getX() + 0.27f * canvas.getWidth(), canvas.getCentreY());      // clear of the loop's markers
+            wave.mouseDown (pointerAt (mouse, wave, at, at, false));
+            const auto pressed = keys();
+            during();
+            waitFor (rig, [&] { return idle (rig); });
+            const auto after = keys();
+            wave.mouseUp (pointerAt (mouse, wave, at, at, false));
+            const auto left = keys();
+            const auto quiet = silent();
+            check (pressed.size() == 1 && left.isEmpty() && quiet && (! hides || after.isEmpty()),
+                   what + " (held " + pressed.joinIntoString (" ") + ", then " + after.joinIntoString (" ") + ", after the release "
+                       + (left.isEmpty() ? juce::String ("none") : left.joinIntoString (" ")) + (quiet ? ")" : ", voices play on)"));
+        };
+        const auto nothing = [] {};
+        const auto setRoot = [&] (int key)
+        {
+            m.edit ("Set root", [key] (engine::Instrument& i) { i.groups.front().zones.front().rootKey = key; });
+        };
+
+        held (Shape::loop, "Ctrl+Z of the root during a press leaves nothing sounding",
+              [&] { rig.processor().getUndoManager().clearUndoHistory(); setRoot (67); },
+              [&]
+              {
+                  rig.editor().keyPressed (juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0));
+                  if (! waitFor (rig, [&] { return root() == 60; }, 1000))
+                      check (false, "Ctrl+Z takes the root back");
+              });
+        held (Shape::loop, "a root set during a press leaves nothing sounding", nothing, [&] { setRoot (72); });
+        held (Shape::slice, "slices moved to other keys during a press leave nothing sounding", nothing,
+              [&]
+              {
+                  m.edit ("Move slices", [] (engine::Instrument& i)
+                  {
+                      for (auto& z : i.groups.front().zones)
+                          z.rootKey = z.keyLo = z.keyHi = z.rootKey + 24;
+                  });
+              });
+        held (Shape::slice, "slices cut anew during a press leave nothing sounding", nothing,
+              [&]
+              {
+                  while (build::sliceMarkers (m.instrument()).size() > 3 && quickOf (rig.editor()).deleteMarker (1))
+                      rig.frames (1);
+              });
+        held (Shape::loop, "a sound removed during a press leaves nothing sounding", nothing,
+              [&] { m.edit ("Clear the sound", [] (engine::Instrument& i) { i.groups.front().zones.clear(); build::dropUnusedSamples (i); }); });
+        held (Shape::loop, "a file dropped during a press leaves nothing sounding", nothing,
+              [&] { quickOf (rig.editor()).dropFiles ({ breakFile().getSiblingFile ("vsco-PSBassoon_A#1_v2_1.flac").getFullPathName() }); });
+        held (Shape::loop, "another instrument loaded during a press leaves nothing sounding", nothing,
+              [&] { rig.processor().setInstrumentData (quickInstrument (Shape::slice), {}); testing::waitUntilSettled (rig.processor()); });
+        held (Shape::loop, "leaving the view during a press stops its sound", nothing, [&] { m.setView (engine::UiView::map); rig.frames (2); }, true);
+
+        m.setView (engine::UiView::quick);
+        rig.processor().getUndoManager().clearUndoHistory();
+    }
+
+    /** Two edits between two frames: the second starts from the instrument the first left (issue #117). */
+    void checkEditsBetweenFrames (Rig& rig)
+    {
+        std::printf ("Quick: edits with no frame in between\n");
+        auto& m = rig.model();
+        auto& history = rig.processor().getUndoManager();
+        const auto markers = [&] { return build::sliceMarkers (m.instrument()); };
+        const auto fresh = [&]() -> QuickView&
+        {
+            load (rig, Shape::slice);
+            settle (rig.editor());
+            history.clearUndoHistory();
+            return quickOf (rig.editor());
+        };
+        const auto idOf = [&] (int slice) { return m.instrument().groups.front().zones[quickOf (rig.editor()).quick()->slices[(size_t) slice]].id; };
+
+        {
+            auto& q = fresh();
+            auto expected = markers();
+            const auto first = q.deleteMarker (3), second = q.deleteMarker (3);
+            expected.erase (expected.begin() + 3, expected.begin() + 5);
+            check (first && second && markers() == expected, "two deletes remove two markers and leave the others where they were");
+            check (q.getWave().content().markers == expected && q.getWave().content().selected == 2, "the wave shows what the second delete left");
+            const auto* focus = m.focusZone();
+            check (focus != nullptr && focus->id == idOf (2), "the slice before the last deleted marker is selected");
+        }
+        {
+            auto& q = fresh();
+            const auto before = markers();
+            auto& wave = q.getWave();
+            wave.onSelect (5);
+            rig.frames (1);
+            const juce::KeyPress del (juce::KeyPress::deleteKey);
+            auto expected = before;
+            expected.erase (expected.begin() + 4, expected.begin() + 6);
+            check (wave.keyPressed (del) && wave.keyPressed (del) && markers() == expected, "Delete twice removes the selected slice's marker, then the one before it");
+        }
+        {
+            auto& q = fresh();
+            const auto before = markers();
+            auto deleted = 0;
+            while (deleted < 40 && q.deleteMarker (1))
+                ++deleted;
+            check (deleted == (int) before.size() - 2 && markers() == std::vector<std::int64_t> { before.front(), before.back() },
+                   "deletes down to one slice leave its start and end (" + juce::String (deleted) + ")");
+            check (! q.deleteMarker (1) && ! q.deleteMarker (0) && markers().size() == 2, "with no marker left a delete does nothing");
+            check (q.addMarker ((before.front() + before.back()) / 2) && markers().size() == 3 && q.deleteMarker (1) && markers().size() == 2,
+                   "a marker added and deleted again after them");
+            m.edit ("Clear the sound", [] (engine::Instrument& i) { i.groups.front().zones.clear(); build::dropUnusedSamples (i); });
+            check (! q.deleteMarker (1) && ! q.addMarker (1000) && markers().empty(), "with no slice left neither edit does anything");
+            for (const auto slice : { 0, -1 })
+            {
+                q.getWave().onAudition (slice, true);
+                q.getWave().onAudition (slice, false);
+            }
+            q.getWave().onSelect (0);
+            check (q.getSpeed().getIndex() == 1 && q.keyboardKeys().isEmpty(), "nor does a press, a selection or a look at Speed");
+        }
+        {
+            auto& q = fresh();
+            auto expected = markers();
+            const auto at = (expected[1] + expected[2]) / 2;
+            expected.erase (expected.begin() + 8);
+            expected.insert (expected.begin() + 2, at);
+            check (q.deleteMarker (8) && q.addMarker (at) && markers() == expected, "a marker added straight after a delete keeps both edits");
+            const auto count = markers().size();
+            q.getKeyMode().setIndex (1);
+            check (markers().size() == count && m.instrument().quick->slice.keyMode == (engine::SliceKeyMode) 1, "Keys set straight after keeps the markers");
+        }
+        {
+            auto& q = fresh();
+            const auto before = markers();
+            q.deleteMarker (4);
+            rig.frames (1);
+            rig.editor().getController().undo();
+            auto expected = before;
+            expected.erase (expected.begin() + 9);
+            check (q.deleteMarker (9) && markers() == expected, "a delete straight after an undo starts from what the undo brought back");
+        }
+        waitFor (rig, [&] { return idle (rig); });
+        history.clearUndoHistory();
+    }
+
     const CheckRegistration checks { "quick", [] (Rig& rig)
     {
         std::printf ("Quick (src/ui/DESIGN.md, Quick)\n");
@@ -648,6 +941,10 @@ namespace
         checkClassic (rig);
         checkFailedDrop (rig);
         checkCost (rig);
+        checkPointers (rig);
+        checkHeldSound (rig);
+        checkEditsBetweenFrames (rig);
+        checkFlexRate (rig);
     } };
 }
 

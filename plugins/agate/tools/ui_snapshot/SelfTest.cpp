@@ -1,5 +1,6 @@
 #include "SelfTest.h"
 
+#include "OnePointer.h"
 #include "Programme.h"
 #include "Registry.h"
 
@@ -381,6 +382,41 @@ void checkKeyboard()
     const auto middle = (blackSpan.getStart() + blackSpan.getEnd()) * 0.5f;
     check (keys.geometry().keyAt (middle, true) == 61 && keys.geometry().keyAt (middle, false) != 61,
            "black keys take the upper part, the white keys the lower");
+
+    // One pointer at a time: every note that starts ends, whichever pointer began it and wherever its release went.
+    {
+        using myzel::testing::pointerAt;
+        const auto mouse = juce::Desktop::getInstance().getMainMouseSource(), finger = myzel::testing::secondPointer();
+        const auto keyAt = [&] (int key)
+        {
+            const auto s = keys.geometry().keySpan (key);
+            return juce::Point<float> ((s.getStart() + s.getEnd()) * 0.5f, (float) keys.getHeight() - 6.0f);
+        };
+        const auto sounding = [&] (int key)
+        {
+            rig.audio (0.02);
+            rig.frames (1);
+            return rig.model().telemetry().keyHeld (key);
+        };
+        const auto first = keyAt (60), other = keyAt (67), next = keyAt (62);
+
+        keys.mouseDown (pointerAt (mouse, keys, first, first, false));
+        keys.mouseDown (pointerAt (finger, keys, other, other, false));
+        const auto undisturbed = sounding (60) && ! sounding (67);
+        keys.mouseDrag (pointerAt (finger, keys, other, keyAt (69), true));
+        keys.mouseUp (pointerAt (finger, keys, other, keyAt (69), true));
+        check (undisturbed && sounding (60) && ! sounding (69), "a second finger neither plays nor ends the first one's note");
+        keys.mouseDrag (pointerAt (mouse, keys, first, next, true));
+        check (sounding (62) && ! sounding (60), "and the first slides on to the next key");
+        keys.mouseUp (pointerAt (mouse, keys, first, next, true));
+        check (! sounding (62), "its release ends the note");
+
+        myzel::testing::pressAndLoseRelease ([&] { keys.mouseDown (pointerAt (mouse, keys, first, first, false)); });
+        rig.frames (1);
+        check (! sounding (60) && keys.heldKeyForTest() == -1, "a note whose release got lost ends by itself");
+        myzel::testing::pointerDrag (finger, keys, other, other);
+        check (! sounding (60) && ! sounding (67), "and the next press plays and ends its own");
+    }
 
     const auto renders = keys.keyRendersForTest();
     rig.frames (30);

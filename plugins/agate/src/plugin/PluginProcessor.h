@@ -83,7 +83,10 @@ public:
     juce::AudioProcessorValueTreeState& getState() noexcept { return apvts; }
 
     /** The session's instrument document (stateKeys::instrument); message thread. */
-    juce::ValueTree getInstrument() { return apvts.state.getChildWithName (stateKeys::instrument); }
+    juce::ValueTree getInstrument() { return snapshot.tree().getChildWithName (stateKeys::instrument); }
+
+    /** What saves and restores the session on any thread; its tree() is what every writer of the state gets. */
+    myzel::plugin::SessionSnapshot& getSession() noexcept { return snapshot; }
 
     /** Bumped whenever the saved-state format changes, so old sessions can be migrated. */
     static constexpr int stateVersion = 1;
@@ -230,7 +233,7 @@ private:
     juce::UndoManager history;
     std::int64_t preload = 32768;
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, history };
-    myzel::plugin::SessionSnapshot snapshot { apvts };      // what getStateInformation reads
+    myzel::plugin::SessionSnapshot snapshot { apvts, &history };      // what getStateInformation reads
     Vst3Extensions vst3Extensions;
 
     std::mutex engineLock;

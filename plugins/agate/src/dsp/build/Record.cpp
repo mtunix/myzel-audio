@@ -2,6 +2,7 @@
 
 #include "dsp/build/Quick.h"
 #include "dsp/engine/InstrumentModel.h"
+#include "dsp/stream/CleanSamples.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -30,8 +31,13 @@ juce::Result writeTake (const RecordBuffer::Take& take, const juce::File& file)
         if (writer == nullptr)
             return juce::Result::fail ("Cannot write a WAV file at " + juce::String (take.rate) + " Hz");
 
-        const float* channels[] { take.left.data(), take.right.data() };
-        if (! writer->writeFromFloatArrays (channels, 2, (int) take.left.size()))
+        // The take as it is played: what the loader would silence goes into the file as 0.
+        auto left = take.left, right = take.right;
+        stream::cleanSamples (left.data(), (int) left.size());
+        stream::cleanSamples (right.data(), (int) right.size());
+
+        const float* channels[] { left.data(), right.data() };
+        if (! writer->writeFromFloatArrays (channels, 2, (int) left.size()))
             return juce::Result::fail ("Writing " + file.getFileName() + " failed");
     }
 

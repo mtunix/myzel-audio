@@ -1,3 +1,4 @@
+#include "common/testing/ParameterTextChecks.h"
 #include "support/ProcessorHelpers.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -364,10 +365,12 @@ TEST_CASE ("Parameters: read-outs and typed values", "[parameters]")
     CHECK_THAT (valueForText (p, params::ampDecay, "1,5 s"), WithinRel (1500.0f, 1.0e-3f));
     CHECK_THAT (valueForText (p, params::macro1, "35 %"), WithinAbs (35.0, 1.0e-4));
 
+    CHECK_THAT (valueForText (p, params::filter1Cutoff, "1,000 Hz"), WithinRel (1000.0f, 1.0e-5f));
+
     // Text that does not parse leaves the value where it is.
     setParam (p, params::tune, 2.0f);
     setParam (p, params::pan, -30.0f);
-    for (const auto* text : { "", "high", "1,000", "--3" })
+    for (const auto* text : { "", "high", "--3" })
     {
         INFO ("'" << text << "'");
         CHECK_THAT (valueForText (p, params::tune, text), WithinAbs (2.0, 1.0e-4));
@@ -407,4 +410,11 @@ TEST_CASE ("Parameters: every read-out parses back to itself", "[parameters]")
         INFO (rp->getName (64) << ", first " << first);
         CHECK (mismatches == 0);
     }
+}
+
+TEST_CASE ("Parameters: what a control shows reads back as itself", "[parameters][text]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    AgateProcessor p;
+    myzel::testing::checkTextRoundTrips (p);
 }

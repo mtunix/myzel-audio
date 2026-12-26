@@ -1,5 +1,6 @@
 #include "ui/views/mod/ModText.h"
 
+#include "common/plugin/TypedNumber.h"
 #include "ui/InstrumentBinding.h"
 
 #include <cmath>
@@ -13,12 +14,11 @@ using engine::TargetUnit;
 
 namespace
 {
-    const juce::String minus = juce::String::fromUTF8 ("\xe2\x88\x92");
     const juce::String times = juce::String::fromUTF8 ("\xc3\x97");
 
     juce::String cleaned (const juce::String& text)
     {
-        return text.replace (minus, "-").replace (",", ".").trim();
+        return myzel::plugin::plainNumber (text).trim();
     }
 
     bool hasNumber (const juce::String& s) { return s.containsAnyOf ("0123456789"); }

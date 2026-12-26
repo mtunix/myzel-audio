@@ -1,6 +1,8 @@
 #include "build/BuildKit.h"
+#include "support/ClaimedLength.h"
 #include "support/ProcessorHelpers.h"
 #include "support/ProcessorRig.h"
+#include "support/ScratchFolder.h"
 
 #include "dsp/analysis/AudioFile.h"
 #include "dsp/build/ClientPort.h"
@@ -11,6 +13,8 @@
 #include "dsp/build/Samples.h"
 #include "dsp/build/ZoneAnalysis.h"
 #include "plugin/InstrumentBuilder.h"
+#include "ui/views/quick/QuickPeaks.h"
+#include "ui/views/wave/WavePeaks.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -830,5 +834,43 @@ TEST_CASE ("Processor: saving while an edit's samples are located keeps the edit
         CHECK (zonesIn (read.instrument) == 1);
         REQUIRE (read.instrument.samples.size() == 1);
         CHECK (read.instrument.samples.front().path == wav.getFileName());
+    }
+}
+
+TEST_CASE ("A file whose header claims more than it holds: the drop and both waveforms take what is there", "[build][claimed]")
+{
+    const agate::testing::ScratchFolder scratch ("agate-claimed");
+    for (const auto& [name, bytes] : agate::testing::claimingFiles (30000))
+    {
+        INFO (name);
+        const auto compressed = name.endsWith ("flac");
+        const auto most = compressed ? (std::int64_t) bytes.getSize() * 8192 : (std::int64_t) bytes.getSize() / 4;
+        const auto file = scratch.getFolder().getChildFile (name);
+        REQUIRE (file.replaceWithData (bytes.getData(), bytes.getSize()));
+
+        const auto probe = probeFile (file);
+        REQUIRE (probe.ok);
+        CHECK (probe.info.frames >= 30000);
+        CHECK (probe.info.frames <= most);
+
+        stream::SampleSource source;
+        source.file = file;
+        ui::QuickPeaks quick;
+        quick.request (name, source);
+        for (int i = 0; i < 1000 && ! quick.poll(); ++i)
+            juce::Thread::sleep (5);
+        REQUIRE (quick.summary() != nullptr);
+        CHECK (quick.summary()->frames == probe.info.frames);
+
+        ui::WavePeaks wave;
+        wave.setFolder (scratch.getFolder().getChildFile ("peaks"));
+        wave.peaks (source);
+        REQUIRE (wave.waitUntilIdle (5000));
+        const auto levels = wave.peaks (source);
+        if (! compressed)
+        {
+            REQUIRE (levels != nullptr);
+            CHECK (levels->frames == probe.info.frames);
+        }
     }
 }

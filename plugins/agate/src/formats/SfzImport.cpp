@@ -1,6 +1,7 @@
 #include "formats/SfzImport.h"
 
 #include "dsp/engine/InstrumentModel.h"
+#include "dsp/stream/HeldLength.h"
 #include "formats/Fingerprint.h"
 #include "formats/Json.h"
 
@@ -1822,6 +1823,7 @@ std::optional<SfzSampleHeader> readSfzSampleHeader (const juce::File& file)
     if (reader == nullptr)
         return std::nullopt;
 
+    stream::boundLength (*reader);
     SfzSampleHeader h;
     h.info.frames = reader->lengthInSamples;
     h.info.rate = reader->sampleRate;

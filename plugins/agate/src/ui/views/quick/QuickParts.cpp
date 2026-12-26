@@ -1,7 +1,10 @@
 #include "ui/views/quick/QuickParts.h"
 
+#include "common/plugin/TypedNumber.h"
 #include "ui/InstrumentBinding.h"
 #include "ui/Theme.h"
+
+#include <utility>
 
 namespace agate::ui::quick
 {
@@ -114,7 +117,7 @@ void QuickBinding::setFromText (const juce::String& entered)
         v = spec.parse (typed);
     else
     {
-        const auto cleaned = typed.replace (juce::String::fromUTF8 ("\xe2\x88\x92"), "-").trim();
+        const auto cleaned = myzel::plugin::plainNumber (typed).trim();
         if (cleaned.containsAnyOf ("0123456789"))
             v = cleaned.getFloatValue() / (cleaned.endsWithIgnoreCase ("ms") ? 1000.0f : 1.0f);
     }
@@ -161,7 +164,7 @@ void DeferredBinding::end()
 
 void DeferredBinding::setFromText (const juce::String& typed)
 {
-    const auto cleaned = typed.replace (juce::String::fromUTF8 ("\xe2\x88\x92"), "-").trim();
+    const auto cleaned = myzel::plugin::plainNumber (typed).trim();
     if (! cleaned.containsAnyOf ("0123456789"))
         return;
     auto v = cleaned.getFloatValue();
@@ -197,12 +200,29 @@ float QuickSlider::travelAt (float x) const
     return juce::jlimit (0.0f, 1.0f, (x - track.getX()) / std::max (1.0f, track.getWidth()));
 }
 
+QuickSlider::~QuickSlider()
+{
+    endSlide();
+}
+
+void QuickSlider::endSlide()
+{
+    owner.release();
+    if (std::exchange (sliding, false))
+        binding.end();
+}
+
 void QuickSlider::mouseDown (const juce::MouseEvent& e)
 {
+    if (owner.blocks (e))
+        return;
+
+    endSlide();
     ValueControl::mouseDown (e);
     if (e.mods.isPopupMenu() || e.mods.isAltDown() || e.mods.isCommandDown() || e.mods.isCtrlDown() || isEntryOpen())
         return;
 
+    owner.take (e);
     sliding = true;
     binding.begin();
     binding.setPosition (travelAt ((float) e.x));
@@ -211,19 +231,25 @@ void QuickSlider::mouseDown (const juce::MouseEvent& e)
 
 void QuickSlider::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! sliding)
+    if (! sliding || ! owner.owns (e))
         return;
     binding.setPosition (travelAt ((float) e.x));
     update();
 }
 
-void QuickSlider::mouseUp (const juce::MouseEvent&)
+void QuickSlider::mouseUp (const juce::MouseEvent& e)
+{
+    ValueControl::mouseUp (e);
+    if (! sliding || ! owner.owns (e))
+        return;
+    endSlide();
+    update();
+}
+
+void QuickSlider::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     if (! sliding)
-        return;
-    sliding = false;
-    binding.end();
-    update();
+        ValueControl::mouseWheelMove (e, wheel);
 }
 
 void QuickSlider::paint (juce::Graphics& g)

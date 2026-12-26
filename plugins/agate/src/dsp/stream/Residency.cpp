@@ -33,11 +33,11 @@ namespace
         return largest;
     }
 
-    /** Half of Bungee's largest input chunk at this rate (../flex/NOTES.md, Cost): 1 024 or 4 096 at 48 kHz, doubled per rate octave above. */
+    /** At least half of Bungee's input chunk at this rate, 4 of its hops (../flex/NOTES.md, Cost): 1 024 or 4 096 at 44.1 and 48 kHz. */
     std::int64_t flexHalfChunk (engine::FlexType type, double rate)
     {
         const auto base = type == engine::FlexType::tonal ? 4096 : 1024;
-        return base * (ringFramesFor (rate) / ringFramesFor (48000.0));
+        return base * ringFramesFor (rate) / ringFramesFor (48000.0);
     }
 
     std::int64_t storedBytes (const engine::SampleInfo& info)

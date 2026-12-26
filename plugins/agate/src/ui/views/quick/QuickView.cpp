@@ -2,6 +2,7 @@
 
 #include "dsp/build/Samples.h"
 #include "dsp/engine/InstrumentModel.h"
+#include "dsp/flex/Flex.h"
 #include "plugin/InstrumentBuilder.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/AgateController.h"
@@ -66,7 +67,7 @@ namespace
     juce::String msText (float seconds)
     {
         const auto ms = seconds * 1000.0f;
-        return juce::String (ms, ms < 10.0f ? 1 : 0) + " ms";
+        return (ms < 9.95f ? juce::String (ms, 1) : juce::String (juce::roundToInt (ms))) + " ms";
     }
 
     juce::String bpmText (double bpm) { return juce::String (bpm, 1); }
@@ -238,7 +239,7 @@ QuickView::QuickView (EditorModel& m) : View (m), flexPill (std::make_unique<Fle
     random.setSeed (0x51756963);
 
     modes.setHelp (helpFor ("quickMode"));
-    modes.getIndex = [this] { return current.has_value() ? (int) current->mode : -1; };
+    modes.getIndex = [this] { return quick().has_value() ? (int) quick()->mode : -1; };
     modes.setIndex = [this] (int i) { chooseMode ((engine::QuickMode) juce::jlimit (0, 3, i)); };
     addAndMakeVisible (modes);
     addAndMakeVisible (*flexPill);
@@ -247,10 +248,16 @@ QuickView::QuickView (EditorModel& m) : View (m), flexPill (std::make_unique<Fle
     wave.onMarker = [this] (QuickWave::Marker k, int index, std::int64_t f, QuickWave::Phase p) { markerEdit (k, index, f, p); };
     wave.onSelect = [this] (int slice)
     {
-        if (current.has_value() && slice >= 0 && slice < (int) current->slices.size())
-            model.selectZones ({ model.instrument().groups.front().zones[current->slices[(size_t) slice]].id });
+        if (now().has_value() && slice >= 0 && slice < (int) quick()->slices.size())
+            model.selectZones ({ model.instrument().groups.front().zones[quick()->slices[(size_t) slice]].id });
     };
-    wave.onAudition = [this] (int slice, bool on) { audition (slice, on); };
+    wave.onAudition = [this] (int slice, bool on)
+    {
+        if (on)
+            audition (slice);
+        else
+            endAudition();
+    };
     wave.onAdd = [this] (std::int64_t f) { addMarker (f); };
     wave.onDelete = [this] (int index) { deleteMarker (index); };
     wave.snap = [this] (std::int64_t f) { return snapped (f); };
@@ -269,8 +276,8 @@ QuickView::QuickView (EditorModel& m) : View (m), flexPill (std::make_unique<Fle
     };
     pill.speed.getIndex = [this]
     {
-        const auto* z = current.has_value() ? (current->slices.empty() ? (current->zone.has_value() ? &model.instrument().groups.front().zones[*current->zone] : nullptr)
-                                                                     : &model.instrument().groups.front().zones[current->slices.front()])
+        const auto* z = quick().has_value() ? (quick()->slices.empty() ? (quick()->zone.has_value() ? &model.instrument().groups.front().zones[*quick()->zone] : nullptr)
+                                                                     : &model.instrument().groups.front().zones[quick()->slices.front()])
                                             : nullptr;
         if (z == nullptr || ! z->flex.has_value())
             return 1;
@@ -340,11 +347,12 @@ QuickView::QuickView (EditorModel& m) : View (m), flexPill (std::make_unique<Fle
     loopMode.setCompact (true);
     loopMode.getIndex = [this]
     {
-        const auto* z = current.has_value() && current->zone.has_value() ? &model.instrument().groups.front().zones[*current->zone] : nullptr;
+        const auto* z = quick().has_value() && quick()->zone.has_value() ? &model.instrument().groups.front().zones[*quick()->zone] : nullptr;
         return z != nullptr ? (int) z->loop.mode : 0;
     };
     loopMode.setIndex = [this] (int i)
     {
+        now();
         model.edit ("Set loop", [this, i] (engine::Instrument& inst)
         {
             const auto* z = soundZone (inst);
@@ -367,7 +375,7 @@ QuickView::QuickView (EditorModel& m) : View (m), flexPill (std::make_unique<Fle
     direction.setCompact (true);
     direction.getIndex = [this]
     {
-        const auto* z = current.has_value() && current->zone.has_value() ? &model.instrument().groups.front().zones[*current->zone] : nullptr;
+        const auto* z = quick().has_value() && quick()->zone.has_value() ? &model.instrument().groups.front().zones[*quick()->zone] : nullptr;
         return z != nullptr && z->reverse ? 1 : 0;
     };
     direction.setIndex = [this] (int i)
@@ -420,7 +428,7 @@ QuickView::QuickView (EditorModel& m) : View (m), flexPill (std::make_unique<Fle
     refresh();
 }
 
-QuickView::~QuickView() = default;
+QuickView::~QuickView() { endAudition(); }
 
 //==============================================================================
 void QuickView::makeBindings()
@@ -441,7 +449,7 @@ void QuickView::makeBindings()
     {
         return [this, read] (const EditorModel& m) -> std::optional<float>
         {
-            if (! current.has_value() || current->mode != engine::QuickMode::slice || ! m.instrument().quick.has_value())
+            if (! quick().has_value() || quick()->mode != engine::QuickMode::slice || ! m.instrument().quick.has_value())
                 return std::nullopt;
             return read (m.instrument().quick->slice);
         };
@@ -505,9 +513,9 @@ void QuickView::makeBindings()
     {
         return [this, read] (const EditorModel& m) -> std::optional<float>
         {
-            if (! current.has_value() || ! current->zone.has_value())
+            if (! quick().has_value() || ! quick()->zone.has_value())
                 return std::nullopt;
-            return read (m.instrument().groups.front().zones[*current->zone]);
+            return read (m.instrument().groups.front().zones[*quick()->zone]);
         };
     };
 
@@ -656,10 +664,28 @@ void QuickView::modelChanged (unsigned changes)
         refresh();
 }
 
+const std::optional<build::QuickView>& QuickView::quick() const
+{
+    if (const auto revision = model.instrumentRevision(); viewRevision != revision)
+    {
+        view = build::quickView (model.instrument());
+        viewRevision = revision;
+    }
+    return view;
+}
+
+const std::optional<build::QuickView>& QuickView::now()
+{
+    model.catchUp();
+    if (shownRevision != model.instrumentRevision())
+        refresh();
+    return quick();
+}
+
 void QuickView::readSound()
 {
     const auto& inst = model.instrument();
-    current = build::quickView (inst);
+    shownRevision = model.instrumentRevision();
     soundName = {};
     soundInfo = {};
     soundFrames = 0;
@@ -669,18 +695,18 @@ void QuickView::readSound()
 
     juce::String key;
     stream::SampleSource source;
-    if (current.has_value() && current->sampleId.isNotEmpty())
+    if (quick().has_value() && quick()->sampleId.isNotEmpty())
     {
-        const auto* ref = inst.findSample (current->sampleId);
+        const auto* ref = inst.findSample (quick()->sampleId);
         soundName = ref != nullptr ? (ref->name.isNotEmpty() ? ref->name : juce::File (ref->path).getFileName()) : juce::String ("Sound");
-        soundFrames = framesOf (inst, current->sampleId);
-        soundRate = build::sampleRateOf (inst, current->sampleId);
+        soundFrames = framesOf (inst, quick()->sampleId);
+        soundRate = build::sampleRateOf (inst, quick()->sampleId);
 
         for (const auto& loc : model.sampleLocations())
-            if (loc.sampleId == current->sampleId && loc.status == formats::SampleStatus::found && ref != nullptr)
+            if (loc.sampleId == quick()->sampleId && loc.status == formats::SampleStatus::found && ref != nullptr)
             {
                 source = { loc.file, ref->container, ref->fingerprint };
-                key = current->sampleId + "|" + loc.file.getFullPathName() + "|" + ref->container.entry + "|" + juce::String (ref->container.index)
+                key = quick()->sampleId + "|" + loc.file.getFullPathName() + "|" + ref->container.entry + "|" + juce::String (ref->container.index)
                       + "|" + juce::String::toHexString ((juce::int64) ref->fingerprint.xxh64);
             }
 
@@ -692,15 +718,15 @@ void QuickView::readSound()
         }
 
         const auto& zones = inst.groups.front().zones;
-        for (auto i : current->slices)
+        for (auto i : quick()->slices)
             sliceHandles.push_back (zones[i].handle);
-        if (current->zone.has_value())
-            zoneHandle = zones[*current->zone].handle;
+        if (quick()->zone.has_value())
+            zoneHandle = zones[*quick()->zone].handle;
 
         soundInfo = juce::String (" ") + juce::String::fromUTF8 ("\xc2\xb7 ") + juce::String ((double) soundFrames / std::max (1.0, soundRate), 2) + " s "
                     + juce::String::fromUTF8 ("\xc2\xb7 ") + juce::String (soundRate / 1000.0, 1) + " kHz";
-        if (! current->slices.empty())
-            soundInfo << " " << juce::String::fromUTF8 ("\xc2\xb7 ") << juce::String ((int) current->slices.size()) << " slices";
+        if (! quick()->slices.empty())
+            soundInfo << " " << juce::String::fromUTF8 ("\xc2\xb7 ") << juce::String ((int) quick()->slices.size()) << " slices";
     }
     peaks.request (key, source);
 }
@@ -710,7 +736,7 @@ QuickWave::Content QuickView::makeContent() const
     QuickWave::Content c;
     const auto& inst = model.instrument();
 
-    if (! current.has_value())
+    if (! quick().has_value())
     {
         c.message = "Quick plays one sound. This instrument has " + juce::String ((int) inst.groups.size()) + " groups"
                     + (inst.groups.size() == 1 ? juce::String (" with several sounds") : juce::String()) + ": edit it in the Map.";
@@ -719,10 +745,10 @@ QuickWave::Content QuickView::makeContent() const
         return c;
     }
 
-    c.mode = current->mode;
-    if (current->sampleId.isEmpty())
+    c.mode = quick()->mode;
+    if (quick()->sampleId.isEmpty())
     {
-        c.message = current->mode == engine::QuickMode::record ? "Press Record to capture the input; the take lands in Classic."
+        c.message = quick()->mode == engine::QuickMode::record ? "Press Record to capture the input; the take lands in Classic."
                                                               : "Drop a sound here, or choose Record to capture one.";
         return c;
     }
@@ -731,28 +757,28 @@ QuickWave::Content QuickView::makeContent() const
     c.rate = soundRate;
     const auto& zones = inst.groups.front().zones;
 
-    if (! current->slices.empty())
+    if (! quick()->slices.empty())
     {
         c.markers = build::sliceMarkers (inst);
         if (! c.markers.empty() && c.markers.back() == engine::endOfSample)
             c.markers.back() = soundFrames;
-        for (auto i : current->slices)
+        for (auto i : quick()->slices)
             c.keys.push_back (zones[i].rootKey);
 
         if (const auto* focus = model.focusZone())
-            for (size_t n = 0; n < current->slices.size(); ++n)
-                if (zones[current->slices[n]].id == focus->id)
+            for (size_t n = 0; n < quick()->slices.size(); ++n)
+                if (zones[quick()->slices[n]].id == focus->id)
                     c.selected = (int) n;
 
-        const auto& first = zones[current->slices.front()];
+        const auto& first = zones[quick()->slices.front()];
         if (first.flex.has_value() && first.flex->tempo > 0.0 && soundRate > 0.0)
             c.beatFrames = 60.0 / first.flex->tempo * soundRate;
         c.start = c.markers.empty() ? 0 : c.markers.front();
         c.end = c.markers.empty() ? soundFrames : c.markers.back();
     }
-    else if (current->zone.has_value())
+    else if (quick()->zone.has_value())
     {
-        const auto& z = zones[*current->zone];
+        const auto& z = zones[*quick()->zone];
         c.start = z.start;
         c.end = resolvedEnd (z, soundFrames);
         c.loopMode = z.loop.mode;
@@ -781,12 +807,19 @@ void QuickView::refresh()
 {
     wave.setZoom (juce::jlimit (1, 8, model.uiValue (uistate::quickZoom, "1").toString().getIntValue()));
     readSound();
+    if (held.has_value())
+    {
+        // An undo, a drop or a new slicing under the press: what it plays is no longer what the view shows.
+        const auto* z = model.findZone (held->zoneId).second;
+        if (z == nullptr || z->rootKey != held->key || z->sampleId != held->sampleId || z->start != held->start || z->end != held->end)
+            endAudition();
+    }
     wave.setContent (makeContent());
     wave.setPeaks (peaks.summary(), peaksRevision);
 
-    const auto mode = current.has_value() ? current->mode : engine::QuickMode::classic;
-    const auto quickShown = current.has_value();
-    const auto hasSound = quickShown && current->sampleId.isNotEmpty();
+    const auto mode = quick().has_value() ? quick()->mode : engine::QuickMode::classic;
+    const auto quickShown = quick().has_value();
+    const auto hasSound = quickShown && quick()->sampleId.isNotEmpty();
     const auto slices = quickShown && mode == engine::QuickMode::slice;
 
     modes.setDimmed (! quickShown);
@@ -797,7 +830,7 @@ void QuickView::refresh()
     if (hasSound)
     {
         const auto& zones = model.instrument().groups.front().zones;
-        flexZone = ! current->slices.empty() ? &zones[current->slices.front()] : current->zone.has_value() ? &zones[*current->zone] : nullptr;
+        flexZone = ! quick()->slices.empty() ? &zones[quick()->slices.front()] : quick()->zone.has_value() ? &zones[*quick()->zone] : nullptr;
     }
     const auto flex = flexZone != nullptr && flexZone->flex.has_value() ? *flexZone->flex : engine::FlexSettings {};
     auto& pill = *flexPill;
@@ -816,7 +849,7 @@ void QuickView::refresh()
         f->update();
     sensitivity->update();
 
-    if (const auto* z = current.has_value() && current->zone.has_value() ? &model.instrument().groups.front().zones[*current->zone] : nullptr)
+    if (const auto* z = quick().has_value() && quick()->zone.has_value() ? &model.instrument().groups.front().zones[*quick()->zone] : nullptr)
         crossfade->setDimmed (z->loop.mode == engine::LoopMode::off);
     threshold->setDimmed (model.instrument().quick.has_value() && model.instrument().quick->record.start == engine::RecordStart::now);
 
@@ -825,7 +858,7 @@ void QuickView::refresh()
     sliceBy.setText (methodNames[(int) method]);
     const auto beat = model.instrument().quick.has_value() ? model.instrument().quick->slice.beatDivision : engine::NoteValue {};
     beatDivision.setText ("1/" + juce::String (juce::roundToInt (4.0 / beat.beats())));
-    dragMidi.setEnabled (slices && ! current->slices.empty());
+    dragMidi.setEnabled (slices && ! quick()->slices.empty());
     openButton.setText (quickShown ? juce::String::fromUTF8 ("Open as instrument \xe2\x80\xba") : juce::String::fromUTF8 ("Show the Map \xe2\x80\xba"));
 
     for (int n = 0; n < 2; ++n)
@@ -845,9 +878,9 @@ void QuickView::refresh()
         l.rate->setDimmed (info == nullptr);
     }
 
-    captionText = slices && ! current->slices.empty()
-                      ? "Slices 1" + juce::String::fromUTF8 ("\xe2\x80\x93") + juce::String ((int) current->slices.size()) + " play from "
-                            + quick::keyName (model.instrument().groups.front().zones[current->slices.front()].rootKey) + "; the bar above the keys marks them."
+    captionText = slices && ! quick()->slices.empty()
+                      ? "Slices 1" + juce::String::fromUTF8 ("\xe2\x80\x93") + juce::String ((int) quick()->slices.size()) + " play from "
+                            + quick::keyName (model.instrument().groups.front().zones[quick()->slices.front()].rootKey) + "; the bar above the keys marks them."
                       : juce::String();
 
     resized();
@@ -895,8 +928,9 @@ void QuickView::frame (double)
     std::sort (lit.begin(), lit.end());
     lit.erase (std::unique (lit.begin(), lit.end()), lit.end());
     wave.setPlayheads (std::move (heads), std::move (lit));
+    wave.frame();
 
-    if (current.has_value() && current->mode == engine::QuickMode::record)
+    if (quick().has_value() && quick()->mode == engine::QuickMode::record)
     {
         const auto peak = model.processor().getRecorder().takePeak();
         const auto db = peak > 0.0f ? juce::Decibels::gainToDecibels (peak, -90.0f) : -90.0f;
@@ -945,7 +979,7 @@ void QuickView::updateTexts()
             case build::RecordOperation::Stage::analysing: text = "Finding its pitch"; buttonText = "Loading"; break;
         }
     }
-    else if (current.has_value() && current->mode == engine::QuickMode::record && ! model.processor().isRecordInputOn())
+    else if (quick().has_value() && quick()->mode == engine::QuickMode::record && ! model.processor().isRecordInputOn())
     {
         text = "The Record input is off: turn on the plugin's second input in the host.";
     }
@@ -973,12 +1007,12 @@ void QuickView::updateTexts()
 //==============================================================================
 void QuickView::chooseMode (engine::QuickMode mode)
 {
-    if (! current.has_value())
+    if (! now().has_value())
     {
         model.controller().flash ("Mode", "Quick shows an instrument of one group playing one sound.");
         return;
     }
-    if (mode == current->mode)
+    if (mode == quick()->mode)
         return;
     model.endGesture();
     model.follow (model.builder().setQuickMode (mode));
@@ -986,7 +1020,7 @@ void QuickView::chooseMode (engine::QuickMode mode)
 
 void QuickView::slice (const std::function<void (engine::QuickSettings::Slice&)>& change)
 {
-    if (! current.has_value() || current->sampleId.isEmpty())
+    if (! now().has_value() || quick()->sampleId.isEmpty())
         return;
     auto s = model.instrument().quick.has_value() ? model.instrument().quick->slice : engine::QuickSettings::Slice {};
     change (s);
@@ -996,7 +1030,7 @@ void QuickView::slice (const std::function<void (engine::QuickSettings::Slice&)>
 
 bool QuickView::sliceSettingsEdit (const juce::String& name, const std::function<void (engine::QuickSettings::Slice&)>& change)
 {
-    if (! current.has_value() || current->slices.empty())
+    if (! now().has_value() || quick()->slices.empty())
         return false;
     auto refused = false;
     const auto done = model.edit (name, [&] (engine::Instrument& i)
@@ -1019,7 +1053,7 @@ bool QuickView::sliceSettingsEdit (const juce::String& name, const std::function
 
 void QuickView::flexEdit (const juce::String& name, const std::function<void (engine::FlexSettings&)>& change)
 {
-    if (! current.has_value() || current->sampleId.isEmpty())
+    if (! now().has_value() || quick()->sampleId.isEmpty())
         return;
     model.edit (name, [&] (engine::Instrument& i)
     {
@@ -1042,20 +1076,37 @@ void QuickView::flexEdit (const juce::String& name, const std::function<void (en
     });
 }
 
-void QuickView::audition (int sliceIndex, bool on)
+void QuickView::audition (int sliceIndex)
 {
-    if (! current.has_value() || current->sampleId.isEmpty())
+    endAudition();
+
+    if (! now().has_value() || quick()->sampleId.isEmpty())
         return;
     const auto& zones = model.instrument().groups.front().zones;
-    int key = -1;
-    if (sliceIndex >= 0 && sliceIndex < (int) current->slices.size())
-        key = zones[current->slices[(size_t) sliceIndex]].rootKey;
-    else if (current->zone.has_value())
-        key = zones[*current->zone].rootKey;
-    else if (! current->slices.empty())
-        key = zones[current->slices.front()].rootKey;
-    if (key >= 0)
-        model.playKey (key, 0.8f, on);
+    const engine::Zone* z = nullptr;
+    if (sliceIndex >= 0 && sliceIndex < (int) quick()->slices.size())
+        z = &zones[quick()->slices[(size_t) sliceIndex]];
+    else if (quick()->zone.has_value())
+        z = &zones[*quick()->zone];
+    else if (! quick()->slices.empty())
+        z = &zones[quick()->slices.front()];
+    if (z == nullptr || z->rootKey < 0)
+        return;
+    held = Audition { z->rootKey, z->id, z->sampleId, z->start, z->end };
+    model.playKey (held->key, 0.8f, true);
+}
+
+void QuickView::endAudition()
+{
+    if (held.has_value())
+        model.playKey (held->key, 0.0f, false);
+    held.reset();
+}
+
+void QuickView::visibilityChanged()
+{
+    if (! isVisible())
+        endAudition();
 }
 
 std::int64_t QuickView::snapped (std::int64_t f) const
@@ -1099,9 +1150,17 @@ namespace
     std::int64_t minimumSlice (double rate) { return std::max<std::int64_t> (64, (std::int64_t) (rate * 0.005)); }
 }
 
+void QuickView::selectSlice (int slice)
+{
+    if (quick().has_value() && slice < (int) quick()->slices.size())
+        model.selectZones ({ model.instrument().groups.front().zones[quick()->slices[(size_t) slice]].id });
+    // At once: the next key or click before a frame counts the markers the wave shows.
+    refresh();
+}
+
 bool QuickView::addMarker (std::int64_t frame)
 {
-    if (! current.has_value() || current->slices.empty())
+    if (! now().has_value() || quick()->slices.empty())
         return false;
 
     auto markers = build::sliceMarkers (model.instrument());
@@ -1123,7 +1182,7 @@ bool QuickView::addMarker (std::int64_t frame)
         return false;
     }
 
-    auto templates = sliceZones (model.instrument(), *current);
+    auto templates = sliceZones (model.instrument(), *quick());
     templates.insert (templates.begin() + at + 1, templates[(size_t) at]);
     markers.insert (markers.begin() + at + 1, frame);
 
@@ -1138,20 +1197,20 @@ bool QuickView::addMarker (std::int64_t frame)
     });
     if (refused)
         model.controller().flash ("Add marker", "The new slice would fall beyond key 127: choose a lower start key.");
-    if (done && current.has_value() && at + 1 < (int) current->slices.size())
-        model.selectZones ({ model.instrument().groups.front().zones[current->slices[(size_t) at + 1]].id });
+    if (done)
+        selectSlice (at + 1);
     return done;
 }
 
 bool QuickView::deleteMarker (int index)
 {
-    if (! current.has_value() || index < 1 || index >= (int) current->slices.size())
+    if (! now().has_value() || index < 1 || index >= (int) quick()->slices.size())
         return false;
 
     auto markers = build::sliceMarkers (model.instrument());
     if (markers.back() == engine::endOfSample)
         markers.back() = soundFrames;
-    auto templates = sliceZones (model.instrument(), *current);
+    auto templates = sliceZones (model.instrument(), *quick());
     templates.erase (templates.begin() + index);
     markers.erase (markers.begin() + index);
 
@@ -1161,14 +1220,16 @@ bool QuickView::deleteMarker (int index)
         if (rebuildSlices (next, markers, templates, random))
             i = std::move (next);
     });
-    if (done && current.has_value())
-        model.selectZones ({ model.instrument().groups.front().zones[current->slices[(size_t) index - 1]].id });
+    if (done)
+        selectSlice (index - 1);
     return done;
 }
 
 void QuickView::markerEdit (QuickWave::Marker kind, int index, std::int64_t frame, QuickWave::Phase phase)
 {
-    if (! current.has_value())
+    if (phase == QuickWave::Phase::begin)
+        now();
+    if (! quick().has_value())
         return;
 
     if (phase == QuickWave::Phase::begin)
@@ -1255,7 +1316,7 @@ void QuickView::markerEdit (QuickWave::Marker kind, int index, std::int64_t fram
 
 juce::File QuickView::dragMidiFile()
 {
-    if (! current.has_value() || current->slices.empty())
+    if (! now().has_value() || quick()->slices.empty())
     {
         model.controller().flash ("Drag MIDI", "Drag MIDI carries the slices' pattern: choose Slice first.");
         return {};
@@ -1277,7 +1338,7 @@ void QuickView::openAsInstrument()
 
 void QuickView::toggleRecording()
 {
-    if (! current.has_value())
+    if (! now().has_value())
     {
         model.controller().flash ("Record", "Quick records into an instrument of one group; open a new instrument to record.");
         return;
@@ -1363,7 +1424,7 @@ void QuickView::showLfoTargetMenu (int lfo)
 //==============================================================================
 bool QuickView::isInterestedInFileDrag (const juce::StringArray& files)
 {
-    if (! current.has_value())
+    if (! quick().has_value())
         return false;
     for (const auto& f : files)
         if (juce::File (f).hasFileExtension ("wav;wave;aif;aiff;aifc;flac;ogg"))
@@ -1398,7 +1459,7 @@ void QuickView::itemDropped (const SourceDetails& d) { filesDropped (filedrag::f
 
 bool QuickView::dropFiles (const juce::StringArray& files)
 {
-    if (! current.has_value())
+    if (! now().has_value())
         return false;
 
     juce::File sound;
@@ -1411,13 +1472,13 @@ bool QuickView::dropFiles (const juce::StringArray& files)
     if (sound == juce::File())
         return false;
 
-    const auto slicing = current->mode == engine::QuickMode::slice;
+    const auto slicing = quick()->mode == engine::QuickMode::slice;
     model.endGesture();
 
     // Quick holds one sound: the old one leaves first (its own undo step), so the drop fills the empty group; a drop that
     // fails or is cancelled takes that step back (frame), so the old sound returns.
     auto cleared = false;
-    if (current->sampleId.isNotEmpty())
+    if (quick()->sampleId.isNotEmpty())
         cleared = model.edit ("Clear the sound", [] (engine::Instrument& i)
         {
             if (i.groups.size() != 1)
@@ -1443,7 +1504,7 @@ bool QuickView::dropFiles (const juce::StringArray& files)
 //==============================================================================
 juce::String QuickView::zoomText() const
 {
-    if (! current.has_value() || current->sampleId.isEmpty())
+    if (! quick().has_value() || quick()->sampleId.isEmpty())
         return {};
     if (wave.getZoom() <= 1)
         return "Whole";
@@ -1454,7 +1515,8 @@ juce::String QuickView::zoomText() const
     {
         const auto bars = span / (beat * 4.0);
         if (bars >= 0.95)
-            return juce::String (bars, bars < 9.5 ? 1 : 0).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + (bars < 1.05 ? " bar" : " bars");
+            return (bars < 9.95 ? juce::String (bars, 1).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") : juce::String (juce::roundToInt (bars)))
+                 + (bars < 1.05 ? " bar" : " bars");
         return juce::String (juce::roundToInt (span / beat)) + " beats";
     }
     return juce::String (span / std::max (1.0, soundRate), 2) + " s";
@@ -1478,24 +1540,24 @@ void QuickView::zoomChosen (int itemId)
 
 bool QuickView::usesSnap() const
 {
-    return current.has_value() && current->mode == engine::QuickMode::slice && wave.content().beatFrames > 0.0;
+    return quick().has_value() && quick()->mode == engine::QuickMode::slice && wave.content().beatFrames > 0.0;
 }
 
 juce::Range<int> QuickView::keyboardKeys() const
 {
-    if (! current.has_value() || current->sampleId.isEmpty())
+    if (! quick().has_value() || quick()->sampleId.isEmpty())
         return { 0, -1 };
     const auto& zones = model.instrument().groups.front().zones;
-    if (current->zone.has_value())
+    if (quick()->zone.has_value())
     {
         // Classic and One Shot: two octaves either side of the root.
-        const auto lo = juce::jlimit (0, 128 - 49, zones[*current->zone].rootKey - 24);
+        const auto lo = juce::jlimit (0, 128 - 49, zones[*quick()->zone].rootKey - 24);
         return { lo, lo + 49 };
     }
-    if (current->slices.empty())
+    if (quick()->slices.empty())
         return { 0, -1 };
     auto lo = 127, hi = 0;
-    for (auto n : current->slices)
+    for (auto n : quick()->slices)
     {
         lo = std::min (lo, zones[n].keyLo);
         hi = std::max (hi, zones[n].keyHi);
@@ -1510,11 +1572,13 @@ juce::String QuickView::modeSummary() const
     if (const auto op = recordingOperation(); op != nullptr && op->stage() == build::RecordOperation::Stage::recording)
         return recordText + dot + model.controller().defaultSummary();
 
-    if (! current.has_value() || current->sampleId.isEmpty() || current->mode == engine::QuickMode::record)
+    if (! quick().has_value() || quick()->sampleId.isEmpty() || quick()->mode == engine::QuickMode::record)
         return {};
     const auto& zones = model.instrument().groups.front().zones;
-    const auto& z = ! current->slices.empty() ? zones[current->slices.front()] : current->zone.has_value() ? zones[*current->zone] : zones.front();
+    const auto& z = ! quick()->slices.empty() ? zones[quick()->slices.front()] : quick()->zone.has_value() ? zones[*quick()->zone] : zones.front();
     const auto host = model.processor().getHostTempo();
+    if (z.flex.has_value() && z.flex->enabled && soundRate > 0.0 && ! flex::acceptsFileRate (soundRate))
+        return flex::fileRateRefusal (soundRate);
     if (! z.flex.has_value() || ! z.flex->enabled || z.flex->mode != engine::FlexMode::followTempo || host <= 0.0)
         return {};
     return "Flex" + dot + juce::String (juce::roundToInt (z.flex->tempo)) + juce::String::fromUTF8 (" \xe2\x86\x92 ") + juce::String (juce::roundToInt (host))
@@ -1525,10 +1589,10 @@ juce::String QuickView::modeSummary() const
 std::vector<QuickView::Item> QuickView::settingsItems()
 {
     std::vector<Item> items;
-    if (! current.has_value() || (current->sampleId.isEmpty() && current->mode != engine::QuickMode::record))
+    if (! quick().has_value() || (quick()->sampleId.isEmpty() && quick()->mode != engine::QuickMode::record))
         return items;
 
-    switch (current->mode)
+    switch (quick()->mode)
     {
         case engine::QuickMode::slice:
         {
@@ -1574,9 +1638,9 @@ std::vector<QuickView::Item> QuickView::settingsItems()
 std::vector<QuickView::Item> QuickView::actionItems()
 {
     std::vector<Item> items;
-    if (current.has_value() && current->mode == engine::QuickMode::slice)
+    if (quick().has_value() && quick()->mode == engine::QuickMode::slice)
         items.push_back ({ &dragMidi, (int) dragMidi.idealWidth(), {} });
-    if (current.has_value() && current->sampleId.isEmpty())
+    if (quick().has_value() && quick()->sampleId.isEmpty())
         return items;
     items.push_back ({ &openButton, juce::roundToInt (textWidth (juce::SharedResourcePointer<Fonts>()->sansSemiBold (type::button), openButton.getButtonText())) + 48, {} });
     return items;
@@ -1651,7 +1715,7 @@ void QuickView::layoutRows (juce::Rectangle<int>& area)
     auto lfoWidth = lfoLabel;
     for (size_t i = 0; i < 4 && i < lfo.size(); ++i)
         lfoWidth += lfo[i].width + (i < 3 ? itemGap : 0);
-    const auto lfoNeeded = ! current.has_value() ? 0 : 2 * lfoWidth + lfoGap <= area.getWidth() ? 1 : 2;
+    const auto lfoNeeded = ! quick().has_value() ? 0 : 2 * lfoWidth + lfoGap <= area.getWidth() ? 1 : 2;
 
     const auto caption = captionText.isNotEmpty() ? captionHeight : 0;
     auto bottom = area.getBottom() - 4 - caption;
@@ -1765,7 +1829,7 @@ void QuickView::paint (juce::Graphics& g)
     for (const auto& [area, text] : labels)
         g.drawText (text, area, juce::Justification::centredLeft, false);
 
-    if (current.has_value() && current->mode == engine::QuickMode::slice && model.instrument().quick.has_value()
+    if (quick().has_value() && quick()->mode == engine::QuickMode::slice && model.instrument().quick.has_value()
         && model.instrument().quick->slice.method == engine::SliceMethod::manual && sliceBy.isVisible())
         g.drawText ("Double-click the wave to add a marker.", sliceBy.getBounds().translated (sliceBy.getWidth() + itemGap, 0).withWidth (220),
                     juce::Justification::centredLeft, false);

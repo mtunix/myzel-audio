@@ -216,7 +216,7 @@ E-GMD excerpt playing at its own wrong speed (58 onsets rendered for 28 strokes)
 **The take** (`RecordOperation`): `poll()` on the builder's 10 Hz timer sees it finish; the io thread
 writes a 32-bit float stereo WAV (through a temporary file) to `<document folder>/Recordings/`, or
 `~/Music/Agate/Recordings/` without a document, named "Recording YYYY-MM-DD HH-MM-SS.wav" (a free
-sibling if taken); a pitch job finds its root; the edit loads it into **Classic**:
+sibling if taken; NaN, infinity and absurd values written as 0, `../stream/CleanSamples.h`); a pitch job finds its root; the edit loads it into **Classic**:
 
 - an instrument that reads as Quick has its zones replaced by one zone over the whole file and
   keyboard (stashes cleared, unused samples dropped), mode Classic;

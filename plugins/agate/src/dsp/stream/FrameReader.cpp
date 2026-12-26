@@ -1,5 +1,7 @@
 #include "dsp/stream/FrameReader.h"
 
+#include "dsp/stream/CleanSamples.h"
+#include "dsp/stream/HeldLength.h"
 #include "formats/PackZip.h"
 #include "formats/SoundFontReader.h"
 
@@ -52,6 +54,7 @@ namespace
             std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (std::move (stream)));
             if (reader == nullptr || reader->numChannels == 0)
                 return nullptr;
+            boundLength (*reader);
 
             return std::make_unique<JuceFrameReader> (std::move (reader));
         }
@@ -92,6 +95,8 @@ bool readFrames (FrameReader& reader, float* const* dest, int channels, std::int
         done += std::min (got, body - done);
     }
 
+    for (int c = 0; c < channels; ++c)
+        cleanSamples (dest[c] + lead, body);
     return true;
 }
 

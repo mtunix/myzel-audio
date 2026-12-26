@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/workbench/Bindings.h"
 #include "ui/AgateController.h"
 #include "ui/ImageCache.h"
@@ -35,6 +36,7 @@ public:
     enum class Handle { none, delay, attack, hold, decay, release, attackCurve, decayCurve, releaseCurve };
 
     EnvelopeEditor (EditorModel&, int envelope);
+    ~EnvelopeEditor() override;
 
     int envelope() const noexcept { return env; }
     EnvelopeValues read() const;
@@ -75,6 +77,7 @@ private:
     void beginDrag (Handle);
     void dragTo (Handle, const EnvelopeValues& start, juce::Point<float> delta, float fine);
     void endDrag();
+    void endPress();
     void writeParameter (const char* id, float plain);
     void resetHandle (Handle);
     bool isParameter (Handle) const noexcept;
@@ -85,8 +88,9 @@ private:
 
     EnvelopeValues shown;
     Handle hovered = Handle::none, dragging = Handle::none;
-    bool dragStarted = false;
-    EnvelopeValues dragStart;
+    bool dragStarted = false, fineDrag = false;
+    myzel::ui::PressOwner press;
+    EnvelopeValues dragStart;       // where the drag began, or Shift last changed
     float dragScale = 0.0f;
     juce::Point<float> downAt;
 

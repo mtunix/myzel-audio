@@ -21,4 +21,7 @@ juce::MidiBuffer phrase (double rate);
 
 inline constexpr double phraseSeconds = 12.6;
 
+/** A second of a decaying tone whose header says 400 Hz, written to the temporary folder: a rate Flex does not work at. */
+juce::File slowFile();
+
 } // namespace agate::snapshot

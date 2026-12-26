@@ -1,5 +1,6 @@
 #include "formats/SfzExport.h"
 
+#include "dsp/stream/HeldLength.h"
 #include "formats/Json.h"
 #include "formats/PackZip.h"
 #include "formats/SfzImport.h"
@@ -1124,6 +1125,7 @@ namespace
             juceReader.reset (formats.createReaderFor (std::move (stream)));
             if (juceReader == nullptr)
                 return fail();
+            stream::boundLength (*juceReader);
             rate = juceReader->sampleRate;
             frames = juceReader->lengthInSamples;
             channels = (int) std::min (2u, juceReader->numChannels);

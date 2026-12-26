@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 
+#include "OnePointer.h"
 #include "Programme.h"
 #include "Registry.h"
 
@@ -765,6 +766,33 @@ namespace
         check ((frameMs + paintMs) / 600.0 < 0.5, "the view's frame and its repaints cost under half a millisecond a frame");
     }
 
+    void checkPointers()
+    {
+        Rig rig;
+        rig.model().setView (engine::UiView::map);
+        rig.frames (2);
+        auto& map = mapOf (rig.editor());
+        const auto* soft = "z00000004";
+        rig.model().selectZones ({ soft });
+        rig.frames (2);
+        const auto r = map.geometry().zoneRect (zoneIn (rig, soft));
+        const auto column = map.geometry().column (zoneIn (rig, soft).keyHi);
+        checkOnePointer (rig, { map, { mid (column), r.getCentreY() }, { column.getLength() * 2.0f, 0.0f },
+                                [&] { return (double) zoneIn (rig, soft).keyHi; }, nullptr }, "The map's zone edge");
+
+        // A second finger's tap on another zone, while the first holds this one's edge.
+        using myzel::testing::pointerAt;
+        const auto mouse = juce::Desktop::getInstance().getMainMouseSource(), finger = myzel::testing::secondPointer();
+        const auto from = juce::Point<float> (mid (column), r.getCentreY()), other = map.geometry().zoneRect (zoneIn (rig, "z00000006")).getCentre();
+        rig.model().selectZones ({ soft });
+        map.mouseDown (pointerAt (mouse, map, from, from, false));
+        map.mouseDown (pointerAt (finger, map, other, other, false));
+        map.mouseUp (pointerAt (finger, map, other, other, false));
+        check (rig.model().selectedZones() == std::vector<juce::String> { soft }, "a second finger's tap on another zone selects nothing");
+        map.mouseUp (pointerAt (mouse, map, from, from, false));
+        rig.processor().getUndoManager().clearUndoHistory();
+    }
+
     const CheckRegistration checks { "map", [] (Rig& rig)
     {
         rig.model().setView (engine::UiView::map);
@@ -782,6 +810,7 @@ namespace
         checkRealDrops (rig, map);
         checkBand (rig, map);
         checkCost (rig, map);
+        checkPointers();
     } };
 }
 

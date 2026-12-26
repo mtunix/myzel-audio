@@ -37,9 +37,10 @@ namespace
 
 std::int64_t ringFramesFor (double fileRate) noexcept
 {
-    const auto needed = (std::int64_t) std::ceil (0.6 * std::max (fileRate, 1.0));
+    // A header's rate is only a number: past 768 kHz the ring stops growing with it (NOTES.md, Rings).
+    const auto needed = 0.6 * fileRate;
     std::int64_t f = 8192;
-    while (f < needed)
+    while (f < largestRingFrames && (double) f < needed)
         f *= 2;
     return f;
 }

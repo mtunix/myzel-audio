@@ -40,6 +40,7 @@ public:
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
+    void visibilityChanged() override;
 
     bool isInterestedInFileDrag (const juce::StringArray&) override;
     void fileDragEnter (const juce::StringArray&, int, int) override;
@@ -54,7 +55,8 @@ public:
 
     //==============================================================================
     /** What the view shows now: the instrument read as Quick, or none (several groups, several sounds). */
-    const std::optional<build::QuickView>& quick() const noexcept { return current; }
+    /** The model's instrument as Quick sees it, never older than that instrument: its zone indices are always good. */
+    const std::optional<build::QuickView>& quick() const;
 
     /** Hand edits on the slice set, each one undo step (the wave's double-click, Alt-click, Delete and menu). */
     bool addMarker (std::int64_t frame);
@@ -104,6 +106,10 @@ private:
 
     void refresh();
     void readSound();
+
+    /** Every edit starts here: quick() from the host's newest instrument, with the sound and the wave brought up to it. */
+    const std::optional<build::QuickView>& now();
+
     quick::QuickWave::Content makeContent() const;
     void makeBindings();
     void layoutRows (juce::Rectangle<int>& area);
@@ -116,7 +122,9 @@ private:
     void slice (const std::function<void (engine::QuickSettings::Slice&)>& change);
     bool sliceSettingsEdit (const juce::String& name, const std::function<void (engine::QuickSettings::Slice&)>& change);
     void flexEdit (const juce::String& name, const std::function<void (engine::FlexSettings&)>& change);
-    void audition (int slice, bool on);
+    void selectSlice (int slice);
+    void audition (int slice);
+    void endAudition();
     std::int64_t snapped (std::int64_t frame) const;
     void showMenu (juce::Component& target, juce::PopupMenu, std::function<void (int)>);
     void toggleRecording();
@@ -125,13 +133,23 @@ private:
     void showLfoTargetMenu (int lfo);
     void updateTexts();
 
-    std::optional<build::QuickView> current;
-    std::uint64_t seenRevision = 0;
+    mutable std::optional<build::QuickView> view;
+    mutable std::uint64_t viewRevision = 0;     // the instrument's revision `view` was read at
+    std::uint64_t shownRevision = 0;            // and the one refresh() showed
     juce::String soundName, soundInfo, recordText, captionText, operationText;
     std::int64_t soundFrames = 0;
     double soundRate = 0.0;
     std::vector<engine::Handle> sliceHandles;
     engine::Handle zoneHandle = engine::noHandle;
+
+    /** The note the waveform holds: the key its press started, and the zone as it was then. */
+    struct Audition
+    {
+        int key = -1;
+        juce::String zoneId, sampleId;
+        std::int64_t start = 0, end = 0;
+    };
+    std::optional<Audition> held;
     juce::Random random;
 
     QuickPeaks peaks;

@@ -4,6 +4,7 @@
 #include "dsp/player/PlayRegion.h"
 #include "dsp/stream/SampleData.h"
 
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -25,6 +26,26 @@ struct Config
 
     bool operator== (const Config&) const = default;
 };
+
+/**
+    The file rates the stretcher works at, in whole Hz as it takes them: [lowestFileRate, fileRateLimit)
+    (NOTES.md, File rates). FlexVoice::make holds every maker of a voice to it; whoever plans Flex for a
+    zone asks first, and plays the zone without it.
+*/
+inline constexpr double lowestFileRate = 1024.0, fileRateLimit = 1048576.0;
+
+/** False for NaN too. */
+inline bool acceptsFileRate (double fileRate) noexcept
+{
+    return fileRate >= lowestFileRate - 0.5 && fileRate < fileRateLimit - 0.5;
+}
+
+/** Why a file at a rate outside the range plays without Flex, for the user. */
+inline juce::String fileRateRefusal (double fileRate)
+{
+    return "Flex works from " + juce::String ((int) lowestFileRate) + " Hz to " + juce::String ((int) fileRateLimit / 1000)
+         + " kHz; this file's sample rate is " + juce::String ((juce::int64) std::llround (fileRate)) + " Hz";
+}
 
 /** A Flex voice's start: the zone as the plain player would play it, and the first grain's controls. */
 struct Start

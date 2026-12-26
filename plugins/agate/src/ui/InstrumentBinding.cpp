@@ -1,5 +1,7 @@
 #include "ui/InstrumentBinding.h"
 
+#include "common/plugin/TypedNumber.h"
+
 namespace agate::ui
 {
 
@@ -66,8 +68,8 @@ juce::String InstrumentBinding::shortText() const
 
 void InstrumentBinding::setFromText (const juce::String& t)
 {
-    // The typed number in the read-out's unit (a time's ms or s as shown now); a minus typed as either sign.
-    const auto cleaned = withShownUnit (t.replace (juce::String::fromUTF8 ("\xe2\x88\x92"), "-").trim(), text());
+    // The typed number in the read-out's unit (a time's ms or s as shown now).
+    const auto cleaned = withShownUnit (myzel::plugin::plainNumber (t).trim(), text());
     if (! cleaned.containsAnyOf ("0123456789"))
         return;
 

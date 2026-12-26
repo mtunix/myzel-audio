@@ -52,7 +52,8 @@ void WaveSeamPane::update()
 
     if (z != nullptr && wave::loops (*z) && frames > 0 && rate > 0.0 && src.has_value())
     {
-        half = std::max<std::int64_t> (64, (std::int64_t) std::llround (0.012 * rate));
+        // 12 ms a side; past 1.3 MHz, which only a wrong header says, no longer than that.
+        half = std::clamp<std::int64_t> ((std::int64_t) std::llround (0.012 * rate), 64, 16384);
         loopStart = wave::markerFrame (*z, wave::Marker::loopStart, frames);
         loopEnd = wave::markerFrame (*z, wave::Marker::loopEnd, frames);
         crossfade = z->loop.crossfade;

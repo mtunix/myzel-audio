@@ -23,8 +23,8 @@ int grainHop (engine::FlexType, double fileRate) noexcept;
 class FlexVoice final : public Voice
 {
 public:
-    /** Message thread: everything a voice will need, allocated here. */
-    FlexVoice (const Config&, int index);
+    /** Message or worker thread: everything a voice will need, allocated here. Null at a rate the stretcher cannot work at (acceptsFileRate). */
+    static std::unique_ptr<FlexVoice> make (const Config&, int index);
     ~FlexVoice() override;
 
     FlexVoice (const FlexVoice&) = delete;
@@ -60,6 +60,8 @@ public:
     int lead() const noexcept { return leadFrames; }
 
 private:
+    FlexVoice (const Config&, int index);
+
     using Stretcher = Bungee::Stretcher<Bungee::Basic>;
 
     struct Mapped

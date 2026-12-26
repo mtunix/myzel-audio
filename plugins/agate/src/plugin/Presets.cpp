@@ -294,9 +294,14 @@ juce::UndoManager& Presets::getUndoManager() noexcept
     return processor.getUndoManager();
 }
 
+myzel::plugin::SessionSnapshot* Presets::getSession() noexcept
+{
+    return &processor.getSession();
+}
+
 juce::ValueTree Presets::getUiState()
 {
-    return processor.getState().state.getOrCreateChildWithName (presets::uiState, nullptr);
+    return liveState().getOrCreateChildWithName (presets::uiState, nullptr);
 }
 
 void Presets::presetDocumentChanging()

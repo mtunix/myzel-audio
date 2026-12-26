@@ -21,14 +21,14 @@ struct RenderSettings
 
 /**
     The stretched audio at the file's rate: FIFO frame 0 is `start`, and it runs until the stretcher's
-    tail after `end` has rung out, as long as a live voice plays. Empty for an empty range.
+    tail after `end` has rung out, as long as a live voice plays. Empty for an empty range or a rate Flex does not work at.
     `stretchedLength` gets the frame where the render reached `end`: the zone's own length, which the
     tail follows (the length a rendered zone scales its loop and fades by).
 */
 juce::AudioBuffer<float> renderFlex (const juce::AudioBuffer<float>& audio, double fileRate, const RenderSettings&,
                                      std::int64_t* stretchedLength = nullptr);
 
-/** Reads `source`, renders it and writes a 32-bit float WAV at `destination`. False, with the reason, on a read or write error. */
+/** Reads `source`, renders it and writes a 32-bit float WAV at `destination`. False, with the reason, on a read or write error or a rate Flex does not work at. */
 bool renderFlexFile (const juce::File& source, const juce::File& destination, const RenderSettings&, juce::String* error = nullptr,
                      std::int64_t* stretchedLength = nullptr);
 

@@ -64,6 +64,10 @@ public:
         on, then tells the listeners what changed since the last frame. */
     void tick (double dt);
 
+    /** Reads the host now instead of in the next frame, for an edit between two frames: an undo or an operation may
+        have moved the instrument since the last one. A drag keeps its own; the listeners hear of it in the next frame. */
+    void catchUp();
+
     /** Marks a change for this frame's notification (a part's own UI state). */
     void changed (unsigned changes) noexcept { pending |= changes; }
 
@@ -167,7 +171,7 @@ public:
         gestureEdit() changes the instrument as it stood when the gesture began; the latest is posted once per frame,
         so the sound follows the hand. A gesture still open when an undo, a redo or another gesture comes is ended first;
         one open when an operation commits is ended before the operation's step, and the rest of the drag changes
-        nothing (src/ui/DESIGN.md, The editor model).
+        nothing (src/ui/DESIGN.md, The editor model). A session or file that comes during a gesture drops it.
     */
     bool beginGesture (const juce::String& name);
     void gestureEdit (const std::function<void (engine::Instrument&)>& mutate);
@@ -240,16 +244,19 @@ private:
     {
         juce::String name;
         engine::Instrument before, latest;
+        std::uint64_t loadGeneration = 0;   // the host's when it began
         bool posted = true;         // latest has been sent to the host
     };
     std::optional<Gesture> gesture;
 
+    bool gestureReplaced() const;
+    void dropGesture();
     void operationCommitting();
 
     std::vector<std::weak_ptr<build::Operation>> followed;
     std::shared_ptr<EditorModel*> alive;       // the followed operations' closures hold it weakly: they outlive the editor
     std::array<std::uint8_t, 128> sounding {}; // notes on from the editor's parts, not yet off
-    bool gestureCut = false;                    // an operation ended the open gesture: its edits do nothing until it ends
+    bool gestureCut = false;                    // an operation or a load ended the open gesture: its edits do nothing until it ends
     std::unique_ptr<Browser> browserOwner;
     std::size_t saveReportSeen = 0;
     int saveReportCountdown = 0;

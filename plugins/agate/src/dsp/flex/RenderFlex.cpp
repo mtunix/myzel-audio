@@ -2,6 +2,8 @@
 
 #include "dsp/flex/FlexVoice.h"
 #include "dsp/player/Player.h"
+#include "dsp/stream/CleanSamples.h"
+#include "dsp/stream/HeldLength.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -17,7 +19,8 @@ juce::AudioBuffer<float> renderFlex (const juce::AudioBuffer<float>& audio, doub
     const auto channels = std::clamp (audio.getNumChannels(), 1, 2);
     const auto end = r.end < 0 ? frames : std::min (r.end, frames);
     const auto start = std::clamp<std::int64_t> (r.start, 0, end);
-    if (end <= start)
+    const auto voice = FlexVoice::make ({ r.type, channels, fileRate }, 0);
+    if (end <= start || voice == nullptr)
         return {};
 
     // The file as one resident region, padded with zeros as the store pads a file's ends.
@@ -43,7 +46,6 @@ juce::AudioBuffer<float> renderFlex (const juce::AudioBuffer<float>& audio, doub
     }
     data.ready.store (true);
 
-    FlexVoice voice ({ r.type, channels, fileRate }, 0);
     Start s;
     s.source = { &data, nullptr };
     s.region.start = start;
@@ -52,15 +54,15 @@ juce::AudioBuffer<float> renderFlex (const juce::AudioBuffer<float>& audio, doub
 
     // The FIFO's frames in ticks, as the live voice's player reads them at ratio 1.
     std::array<std::vector<float>, 2> out;
-    if (voice.start (s) != Supply::enough)
+    if (voice->start (s) != Supply::enough)
         return {};
 
-    auto view = voice.output();
+    auto view = voice->output();
     for (std::int64_t x = 0;; x += player::tickSamples)
     {
-        if (voice.finished (x))
+        if (voice->finished (x))
             break;
-        if (voice.refill (x, 1.0, s.speed, 1.0, 0) != Supply::enough)
+        if (voice->refill (x, 1.0, s.speed, 1.0, 0) != Supply::enough)
             return {};
 
         for (auto f = x; f < x + player::tickSamples; ++f)
@@ -75,7 +77,7 @@ juce::AudioBuffer<float> renderFlex (const juce::AudioBuffer<float>& audio, doub
     }
 
     if (stretchedLength != nullptr)
-        *stretchedLength = voice.endFrame() != Timeline::unknown ? std::min<std::int64_t> (voice.endFrame(), (std::int64_t) out[0].size())
+        *stretchedLength = voice->endFrame() != Timeline::unknown ? std::min<std::int64_t> (voice->endFrame(), (std::int64_t) out[0].size())
                                                                  : (std::int64_t) out[0].size();
 
     juce::AudioBuffer<float> result (channels, (int) out[0].size());
@@ -100,10 +102,16 @@ bool renderFlexFile (const juce::File& source, const juce::File& destination, co
     if (reader == nullptr)
         return fail ("cannot read " + source.getFullPathName());
 
+    if (! acceptsFileRate (reader->sampleRate))
+        return fail (fileRateRefusal (reader->sampleRate));
+
+    stream::boundLength (*reader);
     const auto channels = (int) std::clamp<unsigned int> (reader->numChannels, 1, 2);
     juce::AudioBuffer<float> audio (channels, (int) reader->lengthInSamples);
     if (! reader->read (&audio, 0, audio.getNumSamples(), 0, true, channels > 1))
         return fail ("cannot read " + source.getFullPathName());
+    for (int c = 0; c < channels; ++c)
+        stream::cleanSamples (audio.getWritePointer (c), audio.getNumSamples());
 
     const auto rendered = renderFlex (audio, reader->sampleRate, r, stretchedLength);
     if (rendered.getNumSamples() == 0)

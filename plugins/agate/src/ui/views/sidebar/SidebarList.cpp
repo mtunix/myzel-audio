@@ -2,6 +2,8 @@
 
 #include "ui/Theme.h"
 
+#include <utility>
+
 namespace agate::ui
 {
 
@@ -324,11 +326,24 @@ void RowList::mouseExit (const juce::MouseEvent& e)
     Control::mouseExit (e);
 }
 
+void RowList::endPress()
+{
+    press.release();
+    if (std::exchange (editing, false) && onEditEnd != nullptr)
+        onEditEnd();
+    deferredClick = thumbDrag = headerPress = false;
+}
+
 void RowList::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    endPress();
+    press.take (e);
     pressRow = -1;
     pressColumn = -1;
-    deferredClick = editing = draggedOut = thumbDrag = headerPress = false;
+    draggedOut = false;
     editSteps = 0;
     pressMods = e.mods;
 
@@ -351,6 +366,7 @@ void RowList::mouseDown (const juce::MouseEvent& e)
 
     if (e.mods.isPopupMenu())
     {
+        press.release();
         if (onPopup != nullptr)
             onPopup (row, column);
         return;
@@ -372,6 +388,9 @@ void RowList::mouseDown (const juce::MouseEvent& e)
 
 void RowList::mouseDrag (const juce::MouseEvent& e)
 {
+    if (! press.owns (e))
+        return;
+
     if (thumbDrag)
     {
         const auto b = body();
@@ -412,30 +431,25 @@ void RowList::mouseDrag (const juce::MouseEvent& e)
     }
 }
 
-void RowList::mouseUp (const juce::MouseEvent&)
+void RowList::mouseUp (const juce::MouseEvent& e)
 {
-    if (headerPress)
+    if (! press.owns (e))
+        return;
+
+    const auto header = headerPress, click = deferredClick;
+    endPress();
+    if (header)
     {
-        headerPress = false;
         if (pressColumn >= 0 && columns[(size_t) pressColumn].sortable && onSort != nullptr)
             onSort (pressColumn);
-        return;
     }
-    if (editing)
-    {
-        editing = false;
-        if (onEditEnd != nullptr)
-            onEditEnd();
-    }
-    else if (deferredClick && onClick != nullptr && pressRow >= 0 && pressRow < rowCount())
+    else if (click && onClick != nullptr && pressRow >= 0 && pressRow < rowCount())
         onClick (pressRow, pressColumn, pressMods);
-    deferredClick = false;
-    thumbDrag = false;
 }
 
 void RowList::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (showsHeader && e.y < headerHeight)
+    if (press.blocks (e) || (showsHeader && e.y < headerHeight))
         return;
     const auto row = rowAt (e.getPosition());
     if (row >= 0 && ! e.mods.isPopupMenu() && onActivate != nullptr)

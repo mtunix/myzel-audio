@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/workbench/DrawCache.h"
 #include "ui/Help.h"
 #include "ui/ImageCache.h"
@@ -186,6 +187,7 @@ private:
     int fullRepaintCount = 0;
 
     Drag drag;
+    myzel::ui::PressOwner press;
     int hovered = -2;
     bool keyboardFocus = false;
     float wheelKeys = 0.0f, wheelZoom = 0.0f, wheelVelocity = 0.0f;

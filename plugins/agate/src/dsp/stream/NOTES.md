@@ -102,7 +102,23 @@ All decoding runs on the loader threads (*Loader pool*), never on the audio or t
 2. **Decode to float32**, deinterleaved, through the reader's `read()` into float. Integer PCM keeps
    its values exactly where float can hold them (16 and 24 bits: **measured**, every decoded sample
    times 2^(bits−1) is an integer, WAV, AIFF and FLAC); Gate 1's reference is the same reader's float
-   output, so identity holds either way.
+   output, so identity holds either way. *(#115)* A float file can hold NaN, infinity and values near
+   the float limit; one NaN stays in a filter or stretcher for the rest of the note, and a run of
+   3·10³⁸ overflows to the same in the interpolation (**measured**, `[badsamples]`). `readFrames()`
+   sets every sample that is not within ±10¹⁵ (`cleanSamples`, `CleanSamples.h`) to 0 on the loader
+   thread, and leaves every other one's bits as they are, so regions, rings, the zip and SoundFont
+   readers and the editor's peaks get the same clean frames. The analysis, Render Flex and a
+   recorded take read or write without `readFrames()` and call it themselves. Rejected: cleaning per
+   voice (a cost on the audio thread, and once per consumer).
+   A length is the header's word too. JUCE refuses a chunk longer than the rest of the file (the WAV
+   then has 0 frames), but not a length named elsewhere: an RF64's `ds64`, an AIFF's `COMM` whose
+   sound chunk was refused, a FLAC's `STREAMINFO`. A 4 kB RF64 that claims 10⁹ frames ran a whole-file
+   load and Render Flex out of memory (at 6 GB of address space) and kept Quick's waveform reading silence (**measured**,
+   `[claimed]`). `boundLength` (`HeldLength.h`, header-only) bounds the reader's length where Agate's
+   areas open one: PCM by the file's bytes over a frame's, a codec by 8 192 frames a byte, more than
+   FLAC (65 535 in at least 10 bytes) or Vorbis (4 096 in one) can pack. So a length the file can hold
+   never changes, and a wrong one costs at most a header's worth of silence in PCM, 8 192 frames per
+   byte in a codec.
 3. **Channels:** mono stays mono (half the memory), stereo stays stereo; a file with more channels
    keeps its first two and says so in the load report.
 4. **No rate conversion.** The player plays the file at any host rate through its ratio
@@ -162,8 +178,9 @@ costs its size).
 
 *(M1)* As built (`Residency.cpp`, `planResidency`): every range is clamped to the zone's
 `[start, end)` before the loader pads and clamps it to the file; reach, the loop widenings and the
-Flex half-chunk use the file's rate from `info` (the half-chunk doubles per octave of rate above
-48 kHz: 1 024 or 4 096 at 44.1 and 48 kHz, ×2 at 96, ×4 at 192). *Play to end* extends the widest
+Flex half-chunk use the file's rate from `info` (the half-chunk follows the ring's length:
+1 024 or 4 096 at 44.1 and 48 kHz, ×2 at 96, ×4 at 192, ½ at 22.05, ¼ at 8, never below the 4 hops
+Bungee reads, 2^⌊log₂ rate⌋ / 32 for Rhythmic; it was 0 up to 27.3 kHz until 2026-12-26). *Play to end* extends the widest
 modulated loop end by H (`le + H` unmodulated); in a reverse zone it extends the loop's start
 downwards by H, where its run-out goes. The plan carries `wholeFileUpTo = H + C` so the loader
 applies the short-file rule when it learns the length. *Load into RAM* sums the stored size of every
@@ -239,7 +256,9 @@ snapshot takes it, and voices on the old version keep it until they end (`../eng
   mirrored guard (`MirroredRing`'s pattern: the loader writes slot s also at F + s when s < G), so
   any available window of up to 801 frames (the player's `2P + 1`) is contiguous.
 - **Size:** F = the smallest power of two ≥ 0.6 s of file frames at the highest file rate among the
-  instrument's streaming samples: 32 768 for files up to 48 kHz, 65 536 at 88.2 and 96 kHz.
+  instrument's streaming samples: 32 768 for files up to 48 kHz, 65 536 at 88.2 and 96 kHz. *(#110)*
+  At most 524 288, a 768 kHz file's: the rate is a header's word, and at 100 MHz the rule made rings
+  of 67 million frames. A file above it streams with less time in its ring.
 - **Addressing:** file frame f lives in slot `f mod F` of both planes. The ring holds the valid run `[lo, hi)`
   as two `std::atomic<int64>`: the loader moves the leading edge (hi going forward, lo going in
   reverse) after writing, with release; the audio thread moves the trailing edge as it consumes,

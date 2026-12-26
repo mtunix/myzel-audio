@@ -167,8 +167,8 @@ choice name: four checks failed, measured). Version hint 1 for all.
   channel pressure, pitch bend per channel) so that hosts can send controllers through `IMidiMapping`
   (source). They are not Agate's and never appear in its state.
 
-The text parsers and read-outs repeat Basalt's (sign, U+2212, decimal comma, thousands-comma
-refusal); they move to `common/plugin/` with the kit (*Proposed changes*).
+Typed text goes through the shared readers (`common/plugin/TypedNumber.h`, issue #107); the read-outs repeat
+Basalt's.
 
 ## How the parameters combine with groups and zones
 
@@ -233,7 +233,8 @@ AgateState  stateVersion=1
   background thread, never the audio thread (CLAP: the wrapper takes `stateInformationLock`,
   source); M1 builds the new engine state off the audio thread and hands it over lock-free. A save starts from
   `SessionSnapshot`'s published copy, never the live tree the message thread writes (issue #84; `common/DESIGN.md`,
-  *Presets, A/B, session*).
+  *Presets, A/B, session*), and a restore off the message thread leaves that tree to it (issue #101; *Restoring on any
+  thread* there).
 - *(M1, as built)* `setStateInformation` restores the parameters and the `Instrument` child as
   before, then hands the child's `document` and `documentPath` to the instrument host, which reads
   and locates on its worker and publishes on the message thread (*Built in M1*). The document text
@@ -750,7 +751,7 @@ its own process (`--jobs 2`), and once more `--in-process`: **44 run, 35 passed,
      `juce::String` reads one byte per character, so `-∞ dB` (and a typed `−3` with U+2212) arrived
      as Latin-1 and parsed as nothing: the parameter jumped to its current value instead (Volume's
      floor came back as 0 dB). Agate's value-from-text now decodes such text once more as UTF-8
-     (`repairedUtf8`: every character ≤ U+00FF, one above U+007F, and the bytes valid UTF-8) before
+     (`decodedText` in `common/plugin/TypedNumber.h`: every character ≤ U+00FF, one above U+007F, and the bytes valid UTF-8) before
      parsing (**design**). Rejected: ASCII read-outs (`-inf dB`) in every format for one wrapper's
      quirk, and a patch to the wrapper (shared by every plugin, `cmake/patches/`). Basalt's and
      Calcite's parameters use the same characters and the same wrapper: not checked here.
@@ -835,7 +836,7 @@ Applied in the M0 integration (2026-12-02); item 8's engine fix is made in the e
    sub-block in the CLAP wrapper).
 6. ***Shared infrastructure*:** `INSTRUMENT` exists (Agate did it, *Open* 4 closed; Ochre uses it);
    CI's auval uses `aumu` for instruments. The preset manager's file-backed kind is specified in (i)
-   (M3). The text parsers Agate and Basalt share move to `common/plugin/` with the kit.
+   (M3). The text parsers Agate and Basalt share are in `common/plugin/TypedNumber.h` (issue #107).
 7. ***Streaming*:** while the host renders offline, a voice may wait for its data instead of fading
    (g); real-time never waits.
 8. ***Engine*:** Volume is a gain per output bus after the mix; Pan adds to every voice's pan (the

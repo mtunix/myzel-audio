@@ -241,7 +241,8 @@ std::unique_ptr<EngineSnapshot> buildEngineSnapshot (const Instrument& instrumen
                     sz.sample = it->second;
                     sz.fileId = data->fileId;
 
-                    if (z.flex.has_value() && z.flex->enabled)
+                    // At a rate the stretcher cannot work at, the zone plays without Flex; the editor says so.
+                    if (z.flex.has_value() && z.flex->enabled && flex::acceptsFileRate (data->fileRate))
                     {
                         sz.flex.on = true;
                         sz.flex.type = z.flex->type;

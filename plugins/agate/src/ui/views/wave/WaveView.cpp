@@ -2,6 +2,7 @@
 
 #include "dsp/build/ClientPort.h"
 #include "dsp/build/ZoneAnalysis.h"
+#include "dsp/flex/Flex.h"
 #include "plugin/InstrumentBuilder.h"
 #include "ui/Theme.h"
 #include "ui/UiState.h"
@@ -116,6 +117,14 @@ juce::String WaveView::audioStatus() const
     if (const auto why = peakCache->failure (*src); why.isNotEmpty())
         return why + ".";
     return juce::String::fromUTF8 ("Reading the sample\xe2\x80\xa6");
+}
+
+juce::String WaveView::flexStatus() const
+{
+    const auto* z = zone();
+    if (z == nullptr || ! z->flex.has_value() || ! z->flex->enabled || fileRate() <= 0.0 || flex::acceptsFileRate (fileRate()))
+        return {};
+    return flex::fileRateRefusal (fileRate()) + ".";
 }
 
 bool WaveView::sampleUnavailable() const

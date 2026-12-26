@@ -1,5 +1,6 @@
 #include "ui/views/sidebar/BrowserPanel.h"
 
+#include "common/plugin/TypedNumber.h"
 #include "plugin/InstrumentBuilder.h"
 #include "plugin/PluginProcessor.h"
 #include "plugin/Presets.h"
@@ -46,7 +47,7 @@ namespace
             const auto total = (int) std::lround (s);
             return juce::String (total / 60) + ":" + juce::String (total % 60).paddedLeft ('0', 2);
         }
-        return juce::String (s, s < 10.0 ? 1 : 0) + " s";
+        return (s < 9.95 ? juce::String (s, 1) : juce::String (juce::roundToInt (s))) + " s";
     }
 
     juce::String rate (double r)
@@ -131,11 +132,11 @@ struct BrowserPanel::LevelBinding final : public ValueBinding
 
     void setFromText (const juce::String& t) override
     {
-        const auto cleaned = t.replace (juce::String::fromUTF8 ("\xe2\x88\x92"), "-").retainCharacters ("-0123456789.");
-        if (cleaned.isEmpty())
+        const auto level = myzel::plugin::numberAnywhereIn (t);
+        if (! level)
             return;
         begin();
-        setPosition ((cleaned.getFloatValue() - floorDb) / -floorDb);
+        setPosition ((*level - floorDb) / -floorDb);
         end();
     }
 

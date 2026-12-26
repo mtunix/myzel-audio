@@ -1,5 +1,6 @@
 #include "ui/views/wave/WaveInspector.h"
 
+#include "common/plugin/TypedNumber.h"
 #include "common/ui/workbench/EditorShell.h"
 #include "dsp/build/ZoneAnalysis.h"
 #include "ui/Help.h"
@@ -39,10 +40,7 @@ namespace
 
     std::optional<float> numberIn (const juce::String& text)
     {
-        const auto t = text.replace (juce::String::fromUTF8 ("\xe2\x88\x92"), "-").trim();
-        if (! t.containsAnyOf ("0123456789"))
-            return std::nullopt;
-        return t.getFloatValue();
+        return myzel::plugin::numberIn (text);
     }
 }
 
@@ -464,7 +462,7 @@ void WaveInspector::update()
             c->setVisible (has);
         resized();
     }
-    if (const auto wantRelink = has && view.sampleUnavailable(); wantRelink != relink.isVisible())
+    if (const auto wantRelink = has && view.sampleUnavailable(); wantRelink != relink.isVisible() || noteText().isNotEmpty() == noteArea.isEmpty())
         resized();
 
     for (size_t i = 0; i < fields.size(); ++i)
@@ -514,7 +512,7 @@ void WaveInspector::update()
     sig << getWidth() << "x" << getHeight() << "/" << (int) theme::currentName() << "/" << view.zoneId() << "/" << view.fileRate() << "/"
         << view.fileFrames() << "/" << (view.source().has_value() ? 1 : 0);
     if (z != nullptr)
-        sig << "/" << z->name << "/" << z->sampleId;
+        sig << "/" << z->name << "/" << z->sampleId << "/" << noteText();
     if (sig != shown)
     {
         shown = sig;
@@ -540,7 +538,7 @@ void WaveInspector::paint (juce::Graphics& g)
     auto title = titleArea;
     juce::String format;
     if (const auto* data = view.peakData())
-        format = juce::String (data->rate / 1000.0, std::fmod (data->rate, 1000.0) < 0.5 ? 0 : 1) + "k"
+        format = wave::fixed (data->rate / 1000.0, std::fmod (data->rate, 1000.0) < 0.5 ? 0 : 1) + "k"
                + (data->bits > 0 ? juce::String::fromUTF8 (" \xc2\xb7 ") + juce::String (data->bits) + " bit" : juce::String());
     g.setFont (fonts->mono (type::label));
     g.setColour (t.secondary);
@@ -552,15 +550,18 @@ void WaveInspector::paint (juce::Graphics& g)
 
     if (! noteArea.isEmpty())
     {
-        // The Map's missing mark before the note; caution stays Bypass's (common/DESIGN.md, Lane palette).
         auto note = noteArea;
-        const auto box = note.removeFromLeft (14).toFloat().withSizeKeepingCentre (8.0f, 8.0f).withY ((float) note.getY() + 4.0f);
-        g.setColour (t.secondary);
-        g.drawRect (box, 1.0f);
-        g.drawLine (box.getX(), box.getBottom(), box.getRight(), box.getY(), 1.0f);
+        if (! view.source().has_value())
+        {
+            // The Map's missing mark before the note; caution stays Bypass's (common/DESIGN.md, Lane palette).
+            const auto box = note.removeFromLeft (14).toFloat().withSizeKeepingCentre (8.0f, 8.0f).withY ((float) note.getY() + 4.0f);
+            g.setColour (t.secondary);
+            g.drawRect (box, 1.0f);
+            g.drawLine (box.getX(), box.getBottom(), box.getRight(), box.getY(), 1.0f);
+        }
         g.setColour (t.text);
         g.setFont (fonts->sans (type::label));
-        g.drawFittedText (view.audioStatus(), note, juce::Justification::centredLeft, 2);
+        g.drawFittedText (noteText(), note, juce::Justification::centredLeft, 2, 1.0f);
     }
 
     g.setColour (t.lineSoft);
@@ -578,6 +579,13 @@ void WaveInspector::paint (juce::Graphics& g)
         g.drawText (label, area, juce::Justification::centredLeft, true);
 }
 
+juce::String WaveInspector::noteText() const
+{
+    if (view.zone() == nullptr)
+        return {};
+    return view.source().has_value() ? view.flexStatus() : view.audioStatus();
+}
+
 void WaveInspector::resized()
 {
     auto area = getLocalBounds().withTrimmedTop (padTop).withTrimmedBottom (padBottom).reduced (padX, 0);
@@ -587,7 +595,7 @@ void WaveInspector::resized()
     switchLabels.clear();
     hidden = 0;
 
-    const auto hasNote = view.zone() != nullptr && view.audioStatus().isNotEmpty() && ! view.source().has_value();
+    const auto hasNote = noteText().isNotEmpty();
     const auto buttons = 2 * 28 + 6;
     const auto rows = 11;
     const auto fixed = 20 + (hasNote ? 30 : 0) + rows * rowHeight + 16 + 2 * 9 + buttons;

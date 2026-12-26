@@ -228,6 +228,8 @@ the instrument's at every level.
 
 A typed number without a unit takes the unit the field shows: `250` in a field showing ms is
 250 ms, in one showing s is 250 s; a typed unit stands (`2 s` in a millisecond field is 2000 ms).
+A comma works as the decimal point (`2,5`); before exactly three digits it separates thousands
+(`1,000 Hz`).
 A drag, or a burst of wheel or arrow steps, is one undo step.
 
 **Ctrl/Cmd + Z** undoes, **Ctrl/Cmd + Shift + Z** (or Ctrl/Cmd + Y) redoes; Escape closes the
@@ -790,6 +792,8 @@ It is per zone, and per slice in Quick's Slice (the Flex pill sets every slice).
   Tonal one on the development machine, so a chord of many Flex notes at a small buffer can take
   longer than the buffer lasts (*Limits and known issues*).
 - **Off is untouched:** a zone with Flex off never passes through the stretcher.
+- **Sample rates:** Flex works on files from 1024 Hz to 1048 kHz. A file whose header says anything
+  else plays without Flex; the Wave inspector and Quick's status line say so.
 - **Render Flex** writes the stretched zone as a new file beside the instrument, which the zone
   then plays as plain audio: no stretcher, no cost, for a zone whose tempo does not change. In
   0.1.0 the editor has no button for it (*Limits and known issues*).

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/workbench/DrawCache.h"
 #include "common/ui/workbench/Widgets.h"
 #include "ui/ImageCache.h"
@@ -75,6 +76,7 @@ private:
     void setHover (wave::Marker);
     void showHelpFor (wave::Marker, bool fromFocus);
     void endKeyBurst();
+    void endPress();
 
     WaveView& view;
     juce::SharedResourcePointer<myzel::workbench::Fonts> fonts;
@@ -87,6 +89,8 @@ private:
 
     wave::Marker hover = wave::Marker::none, pressed = wave::Marker::none, keyed = wave::Marker::start;
     bool dragging = false, panning = false, keyBurst = false;
+    bool fineDrag = false;
+    myzel::ui::PressOwner press;
     juce::Point<float> pressAt, lastAt;
     double dragFrame = 0.0;
     std::int64_t keyFrame = 0;

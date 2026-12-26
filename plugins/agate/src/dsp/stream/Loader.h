@@ -23,7 +23,10 @@ namespace agate::stream
 
 class Loader;
 
-/** The smallest power of two holding 0.6 s at this file rate (NOTES.md, Rings: 32 768 up to 48 kHz). */
+/** What a 768 kHz file needs: 8 MiB per stereo ring with both planes. */
+inline constexpr std::int64_t largestRingFrames = 524288;
+
+/** The smallest power of two holding 0.6 s at this file rate, at most largestRingFrames (NOTES.md, Rings: 32 768 up to 48 kHz). */
 std::int64_t ringFramesFor (double fileRate) noexcept;
 
 /** C: one read job, a quarter ring; also the gap below which resident regions merge. */

@@ -6,6 +6,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
+
 using namespace agate;
 using namespace agate::stream;
 
@@ -282,4 +284,40 @@ TEST_CASE ("Regions: a Render Flex file loads beside the original, its loop scal
     // Flex off: the file is not played and not loaded.
     in.groups[0].zones[0].flex->enabled = false;
     CHECK (planResidency (in, streaming()).size() == 1);
+}
+
+TEST_CASE ("Regions: a Flex zone's regions grow by the stretcher's half chunk at every file rate", "[regions][flex]")
+{
+    struct Row
+    {
+        double rate;
+        std::int64_t rhythmic, tonal;
+    };
+    // The stretcher needs 4 hops, 2^floor (log2 rate) / 32 frames for Rhythmic and four times that for Tonal.
+    for (const auto& row : { Row { 8000.0, 256, 1024 }, Row { 22050.0, 512, 2048 }, Row { 44100.0, 1024, 4096 }, Row { 48000.0, 1024, 4096 }, Row { 96000.0, 2048, 8192 } })
+        for (const auto type : { engine::FlexType::rhythmic, engine::FlexType::tonal })
+        {
+            INFO (row.rate << " Hz, type " << (int) type);
+            engine::Zone z;
+            z.start = 100000;
+            z.end = 2000000;
+            z.loop.mode = engine::LoopMode::forward;
+            z.loop.start = 1000000;
+            z.loop.end = 1100000;
+            const auto plain = planOf (oneZone (z, fileFrames, row.rate));
+            z.flex = engine::FlexSettings {};
+            z.flex->enabled = true;
+            z.flex->type = type;
+            const auto plan = planOf (oneZone (z, fileFrames, row.rate));
+
+            const auto half = type == engine::FlexType::rhythmic ? row.rhythmic : row.tonal;
+            const auto needed = std::exp2 (std::floor (std::log2 (row.rate))) / 32.0 * (type == engine::FlexType::rhythmic ? 1.0 : 4.0);
+            CHECK ((double) half >= needed);
+            REQUIRE (plan.size() == plain.size());
+            for (size_t i = 0; i < plan.size(); ++i)
+            {
+                CHECK (plan[i].first == std::max (z.start, plain[i].first - half));
+                CHECK (plan[i].end == std::min (z.end, plain[i].end + half));
+            }
+        }
 }

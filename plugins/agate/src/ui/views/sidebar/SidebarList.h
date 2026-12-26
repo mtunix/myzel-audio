@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/workbench/Widgets.h"
 #include "ui/ImageCache.h"
 
@@ -113,6 +114,7 @@ private:
     void reportVisible();
     void moveCursor (int row, bool extend);
     void showHelpFor (int column);
+    void endPress();
 
     std::vector<Column> columns;
     std::vector<juce::Range<int>> columnX;      // empty range: hidden
@@ -131,6 +133,7 @@ private:
     int thumbStart = 0, editSteps = 0;
     float wheelPixels = 0.0f;
     juce::ModifierKeys pressMods;
+    myzel::ui::PressOwner press;
 
     ImageCache cache;
 };

@@ -1,5 +1,6 @@
 #include "ui/views/mod/LfoEditor.h"
 
+#include "common/plugin/TypedNumber.h"
 #include "ui/Help.h"
 #include "ui/InstrumentBinding.h"
 #include "ui/Theme.h"
@@ -195,7 +196,7 @@ const engine::LfoSettings& LfoRateBinding::settings() const
 
 juce::String LfoRateBinding::hertzText (float hz)
 {
-    return juce::String (hz, hz < 10.0f ? 2 : hz < 100.0f ? 1 : 0) + " Hz";
+    return (hz < 100.0f ? juce::String (hz, hz < 10.0f ? 2 : 1) : juce::String (juce::roundToInt (hz))) + " Hz";
 }
 
 myzel::workbench::HelpText LfoRateBinding::help() const
@@ -291,7 +292,7 @@ juce::String LfoRateBinding::text() const
 
 void LfoRateBinding::setFromText (const juce::String& typed)
 {
-    const auto t = typed.trim().toLowerCase().removeCharacters (" ");
+    const auto t = myzel::plugin::plainNumber (typed).trim().toLowerCase().removeCharacters (" ");
     if (settings().sync)
     {
         for (const auto& v : noteValues())
@@ -346,10 +347,10 @@ LfoPage::LfoPage (EditorModel& m, int index) : model (m), lfo (index), graph (m,
                          [] (float v) { return juce::String (juce::roundToInt (v * 360.0f) % 360) + juce::String::fromUTF8 ("\xc2\xb0"); },
                          [] (const juce::String& typed) -> std::optional<float>
                          {
-                             const auto t = typed.retainCharacters ("-.0123456789");
-                             if (t.isEmpty())
+                             const auto typedDegrees = myzel::plugin::numberAnywhereIn (typed);
+                             if (! typedDegrees)
                                  return std::nullopt;
-                             const auto degrees = std::fmod (t.getFloatValue(), 360.0f);
+                             const auto degrees = std::fmod (*typedDegrees, 360.0f);
                              return (degrees < 0.0f ? degrees + 360.0f : degrees) / 360.0f;
                          });
 

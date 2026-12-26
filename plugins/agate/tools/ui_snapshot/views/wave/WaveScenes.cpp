@@ -1,10 +1,12 @@
 // The Wave view's scenes and self-test checks (src/ui/DESIGN.md, Wave; Snapshot tool).
 
 #include "Capture.h"
+#include "OnePointer.h"
 #include "Programme.h"
 #include "Registry.h"
 
 #include "common/testing/UiTestKit.h"
+#include "dsp/build/Samples.h"
 #include "dsp/build/ZoneAnalysis.h"
 #include "plugin/InstrumentBuilder.h"
 #include "support/ProcessorRig.h"
@@ -52,6 +54,26 @@ namespace
                     fn (z);
         p.setInstrumentData (instrument, {});
         testing::waitUntilSettled (p);
+    }
+
+    /** The test instrument with the soft trumpet's zone on a file whose header says 400 Hz, Flex on. */
+    engine::Instrument slowInstrument()
+    {
+        auto instrument = testInstrument();
+        juce::Random random (0x51756963);
+        const auto id = build::addSample (instrument, build::probeFile (slowFile()), {}, random);
+        for (auto& g : instrument.groups)
+            for (auto& z : g.zones)
+                if (z.id == trumpetSoft)
+                {
+                    g.rules.channel = engine::IntRange { 1, 16 };      // the editor's notes too
+                    z.sampleId = id;
+                    z.loop = {};
+                    z.flex = engine::FlexSettings {};
+                    z.flex->enabled = true;
+                }
+        build::dropUnusedSamples (instrument);
+        return instrument;
     }
 
     void settle (AgateEditor& e)
@@ -196,6 +218,13 @@ namespace
                                     z.flex->mode = engine::FlexMode::followTempo;
                                     z.flex->type = engine::FlexType::tonal;
                                 });
+                                showZone (ui, trumpetSoft, "g00000002");
+                            }, settle));
+
+        s.push_back (scene ("wave-13-flex-rate", T::dark, [] (AgateProcessor& p, juce::ValueTree& ui)
+                            {
+                                p.setInstrumentData (slowInstrument(), {});
+                                testing::waitUntilSettled (p);
                                 showZone (ui, trumpetSoft, "g00000002");
                             }, settle));
 
@@ -586,6 +615,32 @@ namespace
         check (v.waveformRendersForTest() > renders && image.isValid(), "a theme change renders the waveform again");
     }
 
+    void checkFlexRate (Rig& rig)
+    {
+        std::printf ("Wave: Flex on a file whose rate it does not work at\n");
+        auto& m = rig.model();
+        rig.processor().setInstrumentData (slowInstrument(), {});
+        testing::waitUntilSettled (rig.processor());
+        m.selectZones ({ trumpetSoft });
+        m.setView (engine::UiView::wave);
+        rig.frames (3);
+        auto& v = waveOf (rig.editor());
+        settle (rig.editor());
+        check (v.flexStatus().contains ("400 Hz") && v.audioStatus().isEmpty(), "the inspector says why Flex is not playing: " + v.flexStatus());
+        const auto key = v.zone()->rootKey;
+        m.playKey (key, (float) (v.zone()->velLo + v.zone()->velHi) * 0.5f / 127.0f, true);
+        rig.play (0.1);
+        check (m.telemetry().voicesOn (v.zone()->handle) > 0, "and the zone plays without it");
+        m.playKey (key, 0.0f, false);
+        v.getInspector().getFlex().triggerClick();
+        for (int tries = 0; tries < 40 && ! v.flexStatus().isEmpty(); ++tries)      // the click is a message; a busy machine brings it late
+        {
+            Rig::pump (50);
+            rig.frames (2);
+        }
+        check (v.flexStatus().isEmpty(), "with Flex off the note goes");
+    }
+
     void checkCost (Rig&)
     {
         std::printf ("Wave: cost (the phrase playing, 600 frames; full repaints)\n");
@@ -630,6 +685,67 @@ namespace
         check (frameMs / 600.0 < 0.5, "a frame of the Wave view costs under half a millisecond");
     }
 
+    void checkPointers (Rig& rig)
+    {
+        std::printf ("One pointer at a time on the wave\n");
+        auto& m = rig.model();
+        m.selectZones ({ trumpetSoft });
+        m.setView (engine::UiView::wave);
+        m.setUiValue (uistate::snap, false);
+        rig.frames (2);
+        auto& v = waveOf (rig.editor());
+        settle (rig.editor());
+        rig.frames (2);
+        auto& plot = v.getPlot();
+        if (const auto at = pointOf (plot, Marker::loopEnd))
+            checkOnePointer (rig, { plot, *at, { -8.0f, 0.0f }, [&] { return (double) frameOf (v, Marker::loopEnd); }, nullptr }, "The wave's loop end");
+        else
+            check (false, "the loop end is under the pointer somewhere");
+
+        // Shift pressed with the start dragged past the file's: it moves as the pointer turns back.
+        if (const auto at = pointOf (plot, Marker::start))
+        {
+            const juce::ModifierKeys shift (juce::ModifierKeys::shiftModifier);
+            const auto to = [&] (float dx, juce::ModifierKeys mods)
+            {
+                plot.mouseDrag (myzel::testing::makeEvent (plot, at->translated (dx, 0.0f), mods, 1, true));
+                return frameOf (v, Marker::start);
+            };
+            plot.mouseDown (myzel::testing::makeEvent (plot, *at, {}));
+            const auto moved = to (40.0f, {}), pressed = to (40.0f, shift), let = to (40.0f, {});
+            check (moved > 0 && pressed == moved && let == moved, "pressing Shift in mid-drag and letting go move nothing");
+            const auto end = to (-600.0f, {}), there = to (-600.0f, shift), back = to (-560.0f, shift);
+            check (end == 0 && there == 0 && back > 0, "Shift pressed past the file's start, the marker moves as the pointer turns back ("
+                                                           + juce::String (end) + " to " + juce::String (back) + ")");
+            plot.mouseUp (myzel::testing::makeEvent (plot, *at, {}, 1, true));
+            Rig::pump (10);
+            rig.editor().getController().undo();
+            rig.frames (2);
+        }
+
+        // Panning, and a second finger's double tap (which fits the region).
+        using myzel::testing::pointerAt;
+        const auto mouse = juce::Desktop::getInstance().getMainMouseSource(), finger = myzel::testing::secondPointer();
+        const auto frames = v.fileFrames();
+        v.setVisibleRange ({ frames / 4, frames / 2 });
+        rig.frames (1);
+        const auto wa = plot.waveArea().toFloat();
+        auto from = wa.getCentre();
+        while (from.x < wa.getRight() && plot.markerAt (from) != Marker::none)
+            from.x += 1.0f;
+        plot.mouseDown (pointerAt (mouse, plot, from, from, false));
+        plot.mouseDrag (pointerAt (mouse, plot, from, from.translated (-20.0f, 0.0f), true));
+        const auto held = v.visibleRange();
+        myzel::testing::pointerDrag (finger, plot, from, from.translated (60.0f, 0.0f));
+        plot.mouseDoubleClick (pointerAt (finger, plot, from, from, false, 2));
+        check (held.getStart() > frames / 4 && v.visibleRange() == held, "a second finger neither pans nor fits a held view");
+        plot.mouseDrag (pointerAt (mouse, plot, from, from.translated (-40.0f, 0.0f), true));
+        check (v.visibleRange().getStart() > held.getStart(), "and the first pans on");
+        plot.mouseUp (pointerAt (mouse, plot, from, from.translated (-40.0f, 0.0f), true));
+        rig.processor().getUndoManager().clearUndoHistory();
+        m.setUiValue (uistate::snap, true);
+    }
+
     const SceneRegistration scenes { "wave", [] { return waveScenes(); } };
 
     const CheckRegistration checks { "wave", [] (Rig&)
@@ -656,10 +772,18 @@ namespace
         }
         {
             Rig rig;
+            checkFlexRate (rig);
+        }
+        {
+            Rig rig;
             checkCost (rig);
         }
         juce::SharedResourcePointer<ui::WavePeaks> peaks;
         check (peaks->counters().onMessageThread == 0, "Wave: after every check, no disk work of the peaks ran on the message thread");
+        {
+            Rig rig;
+            checkPointers (rig);
+        }
     } };
 }
 

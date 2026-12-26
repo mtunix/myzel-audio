@@ -549,6 +549,26 @@ agree to the bit at the root key, file rate = host rate, constant Speed: the liv
 the player's identity (Gate 1). A rendered zone plays as plain audio, so its speed follows the key,
 which is why `PLAN.md` limits it to zones that never change tempo.
 
+### File rates
+
+The file's sample rate is a number in its header, and Bungee takes any `int` without a check. Its
+sizes follow from it (**source**, `src/` and pffft): hop h = 2^(⌊log₂ rate⌋ − 6 + a), a = −1 Rhythmic
+and +1 Tonal, transforms of 8h and, for the synthesis window, 4h.
+
+| Limit | Rhythmic | Tonal |
+|---|---|---|
+| pffft's real transform needs a multiple of 32 (an `assert`, gone in Release: a crash): h ≥ 8 | from 1 024 Hz | from 256 Hz |
+| `Stretch` keeps h · 2¹⁶ in an `int32`: h ≤ 2¹⁴, past it the grain times overflow | below 2²² Hz | below 2²⁰ Hz |
+| Bungee's table of transform kernels ends at 2²⁰: 8h ≤ 2²⁰, past it a read out of bounds | below 2²⁵ Hz | below 2²³ Hz |
+
+**Agate's design** (#110): one range for both types, **1 024 Hz to below 1 048 576 Hz** of the rate
+rounded to whole Hz as the stretcher takes it (`acceptsFileRate`, `Flex.h`), so a zone does not lose
+Flex by changing its type. `FlexVoice::make` is the only way to a voice and returns null outside it:
+the pool's slots stay empty, Render Flex fails with the reason. The snapshot asks before it plans
+Flex, so such a zone plays as a plain one, and the editor says why (`fileRateRefusal`). Rejected: each
+type's own range (a second rule for rates no file has); running the stretcher at a rate clamped into
+the range (the grains would have the wrong length and the zone would sound broken, not refused).
+
 ### Memory and threads
 
 - **Pool per type:** `flexPolyphony` Flex slots of each type the instrument uses, built with the

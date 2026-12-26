@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/workbench/Widgets.h"
 #include "dsp/engine/Instrument.h"
 #include "ui/ImageCache.h"
@@ -80,6 +81,9 @@ public:
 
     int imageRenders() const noexcept { return cache.renderCount(); }
 
+    /** Once a frame: a slice held to hear it stops when its release got lost. */
+    void frame();
+
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -103,6 +107,8 @@ private:
     std::int64_t frameOf (Marker, int index) const;
     void showMenu (juce::Point<float>);
     void audition (int slice);
+    void endAudition();
+    void endPress();
 
     Content shown;
     const QuickPeaks::Summary* peaks = nullptr;
@@ -116,6 +122,8 @@ private:
 
     std::optional<std::pair<Marker, int>> pressedMarker;
     bool dragging = false, auditioning = false;
+    myzel::ui::PressOwner press;
+    std::optional<juce::MouseInputSource> pressSource;      // set while a real pointer holds the press
     int auditionSlice = -1;
     ImageCache cache;
 };

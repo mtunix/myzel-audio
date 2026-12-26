@@ -3,11 +3,15 @@
 // versions, sharing and failures.
 
 #include "StreamHarness.h"
+#include "support/ClaimedLength.h"
 
 #include "common/dsp/Oversampler2x.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+
+#include <cstring>
+#include <limits>
 
 using namespace agate::stream;
 using namespace agate::stream::testing;
@@ -320,4 +324,141 @@ TEST_CASE ("Load: a version nobody holds stops loading", "[load]")
     CHECK (weak.expired());
     CHECK (file.faults->reads.load() - readsBefore <= 1);
     CHECK (rig.loader->idle());
+}
+
+TEST_CASE ("Load: NaN, infinity and huge values load as 0, resident and streamed, everything else to the bit", "[load][badsamples]")
+{
+    auto clean = testSignal (2, 150000, 77u);
+    // Values a clean float file may hold: over full scale, a denormal, a negative zero.
+    clean.setSample (0, 10, 40000.0f);
+    clean.setSample (0, 11, std::numeric_limits<float>::denorm_min());
+    clean.setSample (0, 12, -0.0f);
+    auto broken = clean, silenced = clean;
+    const auto inf = std::numeric_limits<float>::infinity();
+    const float bad[] { std::numeric_limits<float>::quiet_NaN(), inf, -inf, std::numeric_limits<float>::max(), -3.0e38f };
+    int at = 0;
+    for (int f = 100; f < 150000; f += 7001)
+    {
+        broken.setSample (at % 2, f, bad[at % 5]);
+        silenced.setSample (at % 2, f, 0.0f);
+        ++at;
+    }
+
+    juce::WavAudioFormat wav;
+    const auto fileOf = [&] (const char* name, const juce::AudioBuffer<float>& audio)
+    {
+        TestFile f;
+        f.source.file = juce::File ("/agate-stream-test/" + juce::String (name) + ".wav");
+        f.faults = std::make_shared<FaultFile> (encodeAudio (wav, audio, 48000.0, 32, true), 1u);
+        f.reference = silenced;
+        return f;
+    };
+
+    for (const auto* name : { "clean", "broken" })
+    {
+        INFO (name);
+        LoaderOptions options;
+        options.threaded = false;
+        Rig rig (options);
+        auto& file = rig.add (fileOf (name, name[0] == 'c' ? silenced : broken));
+        auto streamed = rig.load (file, headPlan (1000));
+        auto whole = rig.load (file, wholePlan());
+        REQUIRE (streamed->isReady());
+        REQUIRE (whole->isReady());
+        CHECK (compareRegions (*whole, silenced) == 0);
+        CHECK (std::memcmp (whole->regions[0].even[0], silenced.getReadPointer (0), sizeof (float) * 150000) == 0);
+
+        auto& pool = rig.makePool (1);
+        auto* ring = rig.port->startStream (pool, *streamed, 0, 1);
+        REQUIRE (ring != nullptr);
+        SampleView view (streamed.get(), ring);
+        long wrong = 0;
+        std::int64_t done = ring->firstFrame.load();
+        for (int step = 0; step < 1000 && done < 150000; ++step)
+        {
+            rig.loader->serviceUntilIdle();
+            for (; done < ring->hi.load(); ++done)
+            {
+                FrameRun run;
+                REQUIRE (view.find (done, run));
+                for (int c = 0; c < 2; ++c)
+                    if (! juce::exactlyEqual (*run.evenAt (c, done), referenceEven (silenced, c, done))
+                        || ! juce::exactlyEqual (*run.oddAt (c, done), referenceOdd (silenced, c, done)))
+                        ++wrong;
+            }
+            view.keep (done - padFrames, done + padFrames + 1);
+        }
+        CHECK (done >= 150000);
+        CHECK (wrong == 0);
+    }
+}
+
+TEST_CASE ("Load: a header that claims more than its file holds loads what is there", "[load][claimed]")
+{
+    constexpr int held = 1000;
+    TempFolder temp;
+    for (const auto& [name, bytes] : agate::testing::claimingFiles (held))
+    {
+        INFO (name);
+        SampleSource source;
+        source.file = temp.folder.getChildFile (name);
+        REQUIRE (source.file.replaceWithData (bytes.getData(), bytes.getSize()));
+
+        const auto reader = makeFileReaderSource()->open (source);
+        REQUIRE (reader != nullptr);
+        CHECK (reader->lengthInFrames >= held);
+        // PCM to a header's worth of frames; a compressed file to what its codec could pack into its bytes.
+        const auto compressed = name.endsWith ("flac");
+        REQUIRE (reader->lengthInFrames <= (compressed ? (std::int64_t) bytes.getSize() * 8192 : (std::int64_t) bytes.getSize() / 4));
+        if (compressed)
+            continue;
+
+        LoaderOptions options;
+        options.threaded = false;
+        auto loader = std::make_shared<Loader> (options);
+        Store store (loader, makeFileReaderSource(), false);
+        const auto data = store.request (source, wholePlan(), {});
+        loader->serviceUntilIdle();
+        REQUIRE (store.deliver() == 1);
+        REQUIRE (data->isReady());
+        REQUIRE (data->numRegions == 1);
+        CHECK (data->residentBytes < 100000);
+        if (! name.endsWith ("wav"))
+            continue;   // the AIFF's sound chunk was refused: only its length is Agate's to bound
+        const auto audio = agate::testing::rampAudio (held);
+        CHECK (std::memcmp (data->regions[0].even[0], audio.getReadPointer (0), sizeof (float) * held) == 0);
+        CHECK (std::memcmp (data->regions[0].even[1], audio.getReadPointer (1), sizeof (float) * held) == 0);
+    }
+}
+
+TEST_CASE ("Load: a WAV whose data chunk is longer than the file is refused", "[load][claimed]")
+{
+    TempFolder temp;
+    SampleSource source;
+    source.file = temp.folder.getChildFile ("claims.wav");
+    const auto bytes = agate::testing::claimingWav (1000, 1000000000u);
+    REQUIRE (source.file.replaceWithData (bytes.getData(), bytes.getSize()));
+    const auto reader = makeFileReaderSource()->open (source);
+    CHECK ((reader == nullptr || reader->lengthInFrames == 0));
+}
+
+TEST_CASE ("Load: the longest file its bytes can hold keeps its length", "[load][claimed]")
+{
+    // Silence is what a codec packs tightest: ten minutes in a few kilobytes.
+    TempFolder temp;
+    juce::AudioBuffer<float> silence (1, 48000 * 600);
+    silence.clear();
+    for (const auto* name : { "wav", "aiff", "flac", "ogg" })
+    {
+        INFO (name);
+        const auto format = formatFor (name);
+        const auto bytes = agate::testing::encodedAs (*format, silence);
+        SampleSource source;
+        source.file = temp.folder.getChildFile (juce::String ("silence") + extensionFor (name));
+        REQUIRE (source.file.replaceWithData (bytes.getData(), bytes.getSize()));
+        const auto reader = makeFileReaderSource()->open (source);
+        REQUIRE (reader != nullptr);
+        INFO (bytes.getSize() << " bytes");
+        CHECK (reader->lengthInFrames == silence.getNumSamples());
+    }
 }

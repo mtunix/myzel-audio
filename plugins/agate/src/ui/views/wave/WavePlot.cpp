@@ -620,11 +620,24 @@ void WavePlot::mouseExit (const juce::MouseEvent&)
     myzel::workbench::reportHelp (*this, helpFor ("waveDisplay"), false, false);
 }
 
+void WavePlot::endPress()
+{
+    if (dragging)
+        view.getModel().endGesture();
+    dragging = panning = false;
+    pressed = Marker::none;
+    press.release();
+}
+
 void WavePlot::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+    endPress();
     if (e.mods.isPopupMenu())
         return;
     endKeyBurst();
+    press.take (e);
     pressed = markerAt (e.position);
     pressAt = lastAt = e.position;
     dragging = false;
@@ -635,7 +648,7 @@ void WavePlot::mouseDown (const juce::MouseEvent& e)
 void WavePlot::mouseDrag (const juce::MouseEvent& e)
 {
     const auto wa = waveArea();
-    if (wa.getWidth() <= 0)
+    if (wa.getWidth() <= 0 || ! press.owns (e))
         return;
     const auto fpp = (double) view.visibleRange().getLength() / wa.getWidth();
 
@@ -656,10 +669,20 @@ void WavePlot::mouseDrag (const juce::MouseEvent& e)
                 return;
             }
             dragging = true;
+            fineDrag = e.mods.isShiftDown();
             lastAt = pressAt;
         }
 
-        dragFrame += (double) (e.position.x - lastAt.x) * fpp * (e.mods.isShiftDown() ? 0.2 : 1.0);
+        // A change of Shift goes on from where the marker stands, not from as far past its end as the hand went.
+        if (e.mods.isShiftDown() != fineDrag)
+        {
+            fineDrag = ! fineDrag;
+            dragFrame = (double) wave::markerFrame (*z, pressed, view.fileFrames());
+            lastAt = e.position;
+            return;
+        }
+
+        dragFrame += (double) (e.position.x - lastAt.x) * fpp * (fineDrag ? 0.2 : 1.0);
         lastAt = e.position;
 
         const auto frames = view.fileFrames();
@@ -677,16 +700,15 @@ void WavePlot::mouseDrag (const juce::MouseEvent& e)
 
 void WavePlot::mouseUp (const juce::MouseEvent& e)
 {
-    if (dragging)
-        view.getModel().endGesture();
-    dragging = panning = false;
-    pressed = Marker::none;
+    if (! press.owns (e))
+        return;
+    endPress();
     setHover (markerAt (e.position));
 }
 
 void WavePlot::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (markerAt (e.position) != Marker::none || view.zone() == nullptr)
+    if (press.blocks (e) || markerAt (e.position) != Marker::none || view.zone() == nullptr)
         return;
 
     // A double-click on the audio fits the zone's region, a second one the whole file.

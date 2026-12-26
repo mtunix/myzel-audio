@@ -63,7 +63,7 @@ void EditorModel::tick (double)
         loading = nowLoading;
         pending |= loadChanged;
         if (loading)
-            gesture.reset();    // a load replaces whatever the drag was making
+            dropGesture();
     }
 
     // The history moves on every operation's commit, undo and redo; the host's revision on every apply.
@@ -134,6 +134,14 @@ void EditorModel::readInstrument()
     docFile = std::move (file);
     ++revision;
     pending |= instrumentChanged;
+}
+
+void EditorModel::catchUp()
+{
+    if (gesture.has_value())
+        return;
+    readInstrument();
+    validateSelection();
 }
 
 formats::SampleStatus EditorModel::sampleStatus (const juce::String& sampleId) const noexcept
@@ -282,7 +290,7 @@ void EditorModel::storeSelection()
 
 void EditorModel::sessionRestored()
 {
-    endGesture();
+    dropGesture();
     const auto tree = uiState();
     const auto s = uistate::scopeFromString (tree[uistate::scope].toString());
     auto g = uistate::splitIds (tree[uistate::selectedGroups].toString());
@@ -374,7 +382,7 @@ bool EditorModel::beginGesture (const juce::String& name)
     if (refuseWhileLoading())
         return false;
     auto base = proc.getInstrumentData();
-    gesture = Gesture { name, base, base, true };
+    gesture = Gesture { name, base, base, proc.getInstrumentHost().loadGeneration(), true };
     return true;
 }
 
@@ -395,8 +403,25 @@ void EditorModel::gestureEdit (const std::function<void (engine::Instrument&)>& 
     pending |= instrumentChanged;
 }
 
+bool EditorModel::gestureReplaced() const
+{
+    const auto& host = proc.getInstrumentHost();
+    return gesture.has_value() && (host.isLoading() || host.loadGeneration() != gesture->loadGeneration);
+}
+
+void EditorModel::dropGesture()
+{
+    // A load replaces whatever the drag was making; committed, the drag would replace the load.
+    if (! gesture.has_value())
+        return;
+    gesture.reset();
+    gestureCut = true;
+}
+
 void EditorModel::flushGesture()
 {
+    if (gestureReplaced())
+        dropGesture();
     if (! gesture.has_value() || gesture->posted)
         return;
     proc.setInstrumentData (gesture->latest, docFile);
@@ -405,11 +430,11 @@ void EditorModel::flushGesture()
 
 void EditorModel::endGesture()
 {
+    flushGesture();
     gestureCut = false;
     if (! gesture.has_value())
         return;
 
-    flushGesture();
     auto g = std::move (*gesture);
     gesture.reset();
     builder().commitEdit (g.name, std::move (g.before), std::move (g.latest), true);

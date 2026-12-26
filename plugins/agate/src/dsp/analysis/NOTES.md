@@ -700,7 +700,14 @@ public:
   and a drop's files run before any browser prefetch.
 - **Reading:** the job decodes through the same readers as the loader into its own float buffer
   (mono mix plus what loudness and crop need); files longer than 30 minutes are refused with a
-  reason (a 30-minute stereo file at 48 kHz is 0.7 GB of float; **inference**).
+  reason (a 30-minute stereo file at 48 kHz is 0.7 GB of float; **inference**). *(#110)* So is a
+  sample rate outside **100 Hz … 1 048 576 Hz** (`minAnalysisRate`, `maxAnalysisRate`): the stages'
+  frames and hops are times at the file's rate, which round to 0 at a header's 1 Hz (a division by
+  zero) and make transforms of gigabytes at its 100 MHz. Below 3 364 Hz the K-weighting leaves out its
+  1 682 Hz shelf, whose transform is unstable there (the loudness read NaN at 300 and 999 Hz,
+  **measured**). NaN, infinity and absurd values read as 0
+  (`../stream/CleanSamples.h`, header-only), and a length past what the file can hold is bounded before
+  the 30 minutes are counted (`../stream/HeldLength.h`).
 - **Cancel:** an atomic flag, checked between stages, every 8 frames inside the pitch loops, every 64
   inside the onset loop and inside the loop search, so a cancel lands within about 50 ms (a target for M2 to measure). A cancelled job
   posts `cancelled` and writes nothing. Closing an instrument cancels its jobs; removing a zone

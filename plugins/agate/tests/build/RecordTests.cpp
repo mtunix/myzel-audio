@@ -10,6 +10,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
+
 using namespace agate;
 using namespace agate::build;
 
@@ -271,4 +273,31 @@ TEST_CASE ("Stop ends a take from whichever state the audio thread left it in", 
     crossed.stop();
     CHECK (crossed.state() == RecordBuffer::State::finished);
     CHECK (crossed.end() == RecordBuffer::End::stopped);
+}
+
+TEST_CASE ("A take's NaN, infinity and huge values are written as 0", "[build][record][badsamples]")
+{
+    const agate::testing::ScratchFolder scratch ("agate-record");
+    RecordBuffer::Take take;
+    take.rate = rate;
+    take.left.assign (4800, 0.25f);
+    take.right.assign (4800, -0.25f);
+    take.left[100] = std::numeric_limits<float>::quiet_NaN();
+    take.right[200] = std::numeric_limits<float>::infinity();
+    take.left[300] = -3.0e38f;
+
+    const auto file = takeFile (scratch.getFolder());
+    REQUIRE (writeTake (take, file).wasOk());
+
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+    REQUIRE (reader != nullptr);
+    juce::AudioBuffer<float> back (2, 4800);
+    reader->read (&back, 0, 4800, 0, true, true);
+    for (int i = 0; i < 4800; ++i)
+    {
+        CHECK (juce::exactlyEqual (back.getSample (0, i), i == 100 || i == 300 ? 0.0f : 0.25f));
+        CHECK (juce::exactlyEqual (back.getSample (1, i), i == 200 ? 0.0f : -0.25f));
+    }
 }

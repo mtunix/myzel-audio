@@ -118,6 +118,10 @@ void KeyboardStrip::readKeys()
 
 void KeyboardStrip::frame()
 {
+    // A release can get lost, when the window goes away under the pointer: the note ends here.
+    if (pressSource.has_value() && ! pressSource->isDragging())
+        release();
+
     if (model.instrumentRevision() != instrumentSeen)
     {
         instrumentSeen = model.instrumentRevision();
@@ -253,7 +257,8 @@ void KeyboardStrip::play (int key, float velocity)
 {
     if (key == playing)
         return;
-    release();
+    if (playing >= 0)
+        model.playKey (playing, 0.0f, false);
     playing = key;
     focusKey = key;
     model.playKey (key, velocity, true);
@@ -261,6 +266,13 @@ void KeyboardStrip::play (int key, float velocity)
 }
 
 void KeyboardStrip::release()
+{
+    press.release();
+    pressSource.reset();
+    stopNote();
+}
+
+void KeyboardStrip::stopNote()
 {
     if (playing < 0)
         return;
@@ -277,7 +289,7 @@ KeyboardStrip::~KeyboardStrip()
 void KeyboardStrip::focusLost (FocusChangeType cause)
 {
     // Space or Return held when the focus moves: its key-up goes to the new focus, so the note ends here.
-    release();
+    stopNote();
     Control::focusLost (cause);
     repaint();
 }
@@ -290,6 +302,13 @@ void KeyboardStrip::visibilityChanged()
 
 void KeyboardStrip::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    release();
+    press.take (e);
+    if (e.source.isDragging())
+        pressSource = e.source;
     float velocity = 0.0f;
     const auto k = keyUnder (e.position, velocity);
     play (k, velocity);
@@ -297,17 +316,20 @@ void KeyboardStrip::mouseDown (const juce::MouseEvent& e)
 
 void KeyboardStrip::mouseDrag (const juce::MouseEvent& e)
 {
+    if (! press.owns (e))
+        return;
     if (! getLocalBounds().toFloat().contains (e.position))
-        return release();
+        return stopNote();
     float velocity = 0.0f;
     const auto k = keyUnder (e.position, velocity);
     if (k != playing)
         play (k, velocity);
 }
 
-void KeyboardStrip::mouseUp (const juce::MouseEvent&)
+void KeyboardStrip::mouseUp (const juce::MouseEvent& e)
 {
-    release();
+    if (press.owns (e))
+        release();
 }
 
 bool KeyboardStrip::keyPressed (const juce::KeyPress& key)
@@ -332,7 +354,7 @@ bool KeyboardStrip::keyStateChanged (bool isKeyDown)
     if (! isKeyDown && playing >= 0 && ! juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::spaceKey)
         && ! juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::returnKey))
     {
-        release();
+        stopNote();
         return true;
     }
     return false;

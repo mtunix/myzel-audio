@@ -170,14 +170,17 @@ selected slice to remove one. Each rebuilds the set with `makeSlices` from the n
 as templates (an added marker copies the slice it splits, a removed one drops the right-hand slice), sets the
 method to Manual, and is one step; a drag is one gesture. A click selects a slice (the sidebar's and the
 breadcrumb's focus zone) and plays it while held; Return plays the selection for 300 ms; Left and Right walk the
-slices. Tags over the canvas give each slice its number and key ("6 F1"), the selected one on the accent fill;
+slices. Every edit starts from `now()`: the host's newest instrument (`EditorModel::catchUp`), with the wave
+brought up to it, so a second edit before the next frame counts the markers the first left. The view keeps the key a press started: the note ends on that key, at the release or as soon as the root,
+the slice or the sound under it changes or the view goes away. Tags over the canvas give each slice its number and key ("6 F1"), the selected one on the accent fill;
 where a slice is too narrow the tag shrinks to the number, then goes.
 
 **The Flex pill** (the selected-tint wash when Flex is on): the switch, ✓ Follow tempo, the tempos
 ("95.0 BPM from its name → 120.0"; where the sound's tempo comes from goes first when the row is short, then the
 tempos), Speed ½× 1× 2×. In Slice it is `setSliceFlex` over every slice, otherwise the sound's zone's
 `flex`. The host's tempo is `AgateProcessor::getHostTempo`; with none it reads "no host tempo". The status line's
-summary reads "Flex · 95 → 120 BPM · …" while Flex follows a host tempo.
+summary reads "Flex · 95 → 120 BPM · …" while Flex follows a host tempo, and the reason when Flex is on but the
+sound's sample rate is outside what it works at (`flex::fileRateRefusal`).
 
 **The LFOs.** Each shows shape, rate (Hz; editing it turns sync off), target (Off, Pitch, Cutoff, Level, Pan; "·
 wheel" when the slot has the mod wheel as Via) and amount in the target's unit (± 24 st, ± 96 st, ± 24 dB,
@@ -227,7 +230,10 @@ one undo takes back; a start key past 127 refused; Drag MIDI's file parses with 
 covers the slices' keys; the picture read off the message thread; every control titled with a one-sentence help,
 inside the view; Tab order; both themes draw; Open as instrument no step; a three-group instrument is not Quick;
 Record's controls; a loop-start drag, Flex off and Speed each one step; a warm repaint draws the wave from its
-cache; the frame's cost.
+cache; the frame's cost; a sound held in the wave leaves nothing sounding after Ctrl+Z of its root, a new root, moved
+or newly cut slices, the sound removed or replaced, another instrument, or another view; Flex on a 400 Hz file says why;
+edits with no frame in between (two deletes by index and by the Delete key, down to one slice and none, an add and
+Keys after a delete, a delete after an undo) each start from what the last one left.
 
 ### Map
 
@@ -373,7 +379,8 @@ then Auto-loop (the next candidate, "Next loop" while the zone sits on one, its 
 the audible part, `analyseZones` crop; to a new file, `cropToNewFile`), Normalise and Find root (`analyseZones` root
 key). The actions are off without the sample's audio (Auto-loop and Crop… then wear `DisabledCover`: the kit's
 filled and menu buttons have no disabled look); a missing or changed sample says so under the title with the
-missing mark, in text colour (never caution), with *Relink…* at the note's right; the plot's own note ("The sample
+missing mark, in text colour (never caution), with *Relink…* at the note's right; Flex switched on for a file whose
+sample rate it does not work at says so in the same place, without the mark (Quick says it in the status line); the plot's own note ("The sample
 is missing: Relink searches your folders for it.") has a *Relink…* button under it (`waveRelink`). Fields drag as
 one gesture and take typed values.
 
@@ -390,7 +397,8 @@ under the pointer or in focus shows its own help.
 (board 03; both themes, Dark also at 2x; a playhead in the line's C#4), `-02-loop-zoom`, `-03-close-zoom` (14 ms
 round the loop end, the frames as a line; Light), `-04-candidate` (the first chosen, the third previewed),
 `-05-one-shot` (the upright), `-06-minimum`, `-07-no-zone`, `-08-missing` (Light), `-09-fades-flex` (fades, anchor,
-Flex on; Light), `-10-focus` (the Loop chip in focus), `-11-menu-crop`, `-12-help-loop-end` (Light). **Checks**: the
+Flex on; Light), `-10-focus` (the Loop chip in focus), `-11-menu-crop`, `-12-help-loop-end` (Light), `-13-flex-rate` (Flex on for a
+file whose header says 400 Hz: the inspector's note). **Checks**: the
 peaks (the trumpet's 132,300 frames land; the first read decodes and writes the peak file; asked again with the
 memory dropped, the worker reads the peak file and not the audio, the same levels; every stored crossing a sign
 change; nothing on the message thread); each marker dragged through mouse events one step named for the history,
@@ -602,7 +610,7 @@ pointer; the status line alone, which a save from the host's menu never shows to
 `EditorModel` is what the parts and views share, on the message thread, ticked first in every frame:
 
 - **The instrument** as the host last posted it (`instrument()`, `instrumentRevision()`), re-read when the host's
-  revision, the history or a load changes; `isLoading()` while a document is posted and not applied (edits are
+  revision, the history or a load changes, and in between by `catchUp()`, for an edit that counts what it shows; `isLoading()` while a document is posted and not applied (edits are
   refused then, with "Loading" in the status line).
 - **The selection and the scope:** `selectedGroups`, `selectedZones` (the focus first), `focusGroup`, `focusZone`,
   `scope`; set through `selectGroups`, `selectZones`, `setScope`. Validated against the instrument on every
@@ -693,12 +701,16 @@ drag or a burst of wheel steps or arrow keys one gesture, focus rings for the ke
   tail.
 - **Typed values take the unit shown:** a bare number typed into a field that shows ms is ms, into one that shows
   s is seconds (`withShownUnit`); a typed unit stands ("2 s" in an ms field is 2000 ms).
+- **One pointer at a time** (common/DESIGN.md) on the strip, the Map, an envelope, both waves, Sensitivity and the
+  lists: a second finger does nothing until the first lets go. On an envelope and the Wave view's markers Shift pressed
+  in mid-drag, or let go, moves nothing; the drag goes on from where the handle stands.
 - **The keyboard strip plays:** a click plays the key under it, louder the lower on the key; a drag plays the
   keys it crosses; Left and Right move the focus key, Space or Return plays it. Velocity runs 15 % at the key's top
   to 100 % at its foot. The notes go to the engine through a lock-free queue into the next block
   (`AgateProcessor::playEditorNote`), channel 1. A note-on is refused when the queue is full (the key does not
   light); a note-off never is: past a full queue it waits in a 128-bit set the next block reads, so no key is
-  left sounding.
+  left sounding. A press whose release got lost ends its note at the next frame, a slice held in Quick too. One
+  finger plays at a time; one key per finger is open (DECISIONS.md, 108).
 - **The breadcrumb** sets Edit at: Instrument, the focus group's name (Group), the focus zone's (Zone, faint
   "No zone" when none).
 - **The view tabs, the sidebar, Snap, the zooms, Advanced (More)** are UI state: no undo step.
@@ -848,6 +860,10 @@ Built with `KEYBOARD_FOCUS` on *(provisional; rejected: mouse-only until M5)*.
 corpus (`Programme.cpp`: VSCO excerpts in three groups, Ensemble, Trumpet with a soft and a loud zone, Upright;
 two named macros) playing a deterministic phrase (`phrase`, 12.6 s), 2.2 s before each scene's own seconds. The
 pointer is parked off the window and vblank does not drive the frame clock; the scene's frames do.
+
+**One pointer** (`tools/ui_snapshot/OnePointer.h`): `checkOnePointer` runs a second finger, its double tap and lost
+releases over a display's handle, counting undo steps; each view's checks end with it, the strip's stand in
+`checkKeyboard`.
 
 **Registration.** A view adds scenes and checks from its own files under `tools/ui_snapshot/views/<view>/`, never
 by editing a shared file: a static `SceneRegistration` returns its scenes, a static `CheckRegistration` its

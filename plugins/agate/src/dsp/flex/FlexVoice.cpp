@@ -45,6 +45,11 @@ int grainHop (engine::FlexType type, double fileRate) noexcept
 }
 
 //==============================================================================
+std::unique_ptr<FlexVoice> FlexVoice::make (const Config& c, int index)
+{
+    return acceptsFileRate (c.fileRate) ? std::unique_ptr<FlexVoice> (new FlexVoice (c, index)) : nullptr;
+}
+
 FlexVoice::FlexVoice (const Config& c, int index)
     : cfg (c), slot (index)
 {

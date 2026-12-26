@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/workbench/Widgets.h"
 #include "ui/EditorModel.h"
 #include "ui/Help.h"
@@ -107,11 +108,13 @@ class QuickSlider final : public myzel::workbench::ValueControl
 {
 public:
     QuickSlider (myzel::workbench::ValueBinding&, const juce::String& label);
+    ~QuickSlider() override;
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
     juce::Rectangle<float> trackArea() const;
 
@@ -119,9 +122,11 @@ private:
     juce::Rectangle<int> entryArea() const override;
     bool doubleClickResets() const override { return true; }
     float travelAt (float x) const;
+    void endSlide();
 
     juce::String label;
     bool sliding = false;
+    myzel::ui::PressOwner owner;        // of the slide: the kit's own press stays private
 };
 
 /** The Record input's level (dBFS) and the threshold that starts a take, as a bar. */

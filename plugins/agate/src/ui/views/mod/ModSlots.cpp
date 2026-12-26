@@ -1,5 +1,6 @@
 #include "ui/views/mod/ModSlots.h"
 
+#include "common/plugin/TypedNumber.h"
 #include "common/ui/workbench/EditorShell.h"
 #include "dsp/engine/InstrumentModel.h"
 #include "ui/AgateController.h"
@@ -235,7 +236,7 @@ namespace
 {
     juce::String typedText (const juce::String& t)
     {
-        return t.replace (juce::String::fromUTF8 ("\xe2\x88\x92"), "-").replace (",", ".").trim().toLowerCase();
+        return myzel::plugin::plainNumber (t).trim().toLowerCase();
     }
 
     std::optional<float> firstNumber (const juce::String& s)

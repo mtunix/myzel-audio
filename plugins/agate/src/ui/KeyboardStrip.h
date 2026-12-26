@@ -1,8 +1,11 @@
 #pragma once
 
+#include "common/ui/PressOwner.h"
 #include "common/ui/workbench/Widgets.h"
 #include "ui/EditorModel.h"
 #include "ui/ImageCache.h"
+
+#include <optional>
 
 namespace agate::ui
 {
@@ -66,11 +69,14 @@ public:
 private:
     void play (int key, float velocity);
     void release();
+    void stopNote();
     void readKeys();
 
     EditorModel& model;
     int lo = 24, hi = 107;
     int playing = -1, focusKey = 60;
+    myzel::ui::PressOwner press;
+    std::optional<juce::MouseInputSource> pressSource;      // set while a real pointer holds the press
     std::array<std::uint64_t, 2> held {};
     std::uint64_t switches[2] {};
     int latched = -1;

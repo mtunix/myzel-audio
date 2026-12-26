@@ -59,6 +59,9 @@ public:
 
 private:
     void showMenu (juce::Component&, juce::PopupMenu, std::function<void (int)>);
+
+    /** Over the fields: why there is no audio, else why Flex is not playing. */
+    juce::String noteText() const;
     void setSwitch (myzel::workbench::Switch&, const char* helpId, std::function<bool (const engine::Zone&)> get,
                     std::function<void (engine::Zone&)> toggle, const juce::String& editName);
     myzel::workbench::ValueField& addField (std::unique_ptr<ZoneValue>, const juce::String& label);

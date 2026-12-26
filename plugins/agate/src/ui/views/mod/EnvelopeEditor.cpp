@@ -46,6 +46,11 @@ EnvelopeEditor::EnvelopeEditor (EditorModel& m, int envelope) : model (m), contr
     setWantsKeyboardFocus (false);
 }
 
+EnvelopeEditor::~EnvelopeEditor()
+{
+    endPress();
+}
+
 bool EnvelopeEditor::isParameter (Handle h) const noexcept
 {
     return env == 0 && (h == Handle::attack || h == Handle::decay || h == Handle::release);
@@ -353,10 +358,24 @@ void EnvelopeEditor::mouseExit (const juce::MouseEvent& e)
     }
 }
 
+void EnvelopeEditor::endPress()
+{
+    if (dragStarted)
+        endDrag();
+    dragStarted = false;
+    dragging = Handle::none;
+    dragScale = 0.0f;
+    press.release();
+}
+
 void EnvelopeEditor::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    endPress();
+    update();
     downAt = e.position;
-    dragStarted = false;
 
     if (e.mods.isPopupMenu())
     {
@@ -373,6 +392,7 @@ void EnvelopeEditor::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    press.take (e);
     dragging = hit (e.position);
     dragStart = shown;
     // The scale as drawn now, whether or not a paint has run since the values changed.
@@ -381,8 +401,17 @@ void EnvelopeEditor::mouseDown (const juce::MouseEvent& e)
 
 void EnvelopeEditor::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragging == Handle::none || e.mods.isPopupMenu())
+    if (dragging == Handle::none || ! press.owns (e) || e.mods.isPopupMenu())
         return;
+
+    // Pressing Shift or letting go moves nothing: the drag goes on from where the handle stands.
+    if (dragStarted && e.mods.isShiftDown() != fineDrag)
+    {
+        fineDrag = ! fineDrag;
+        dragStart = read();
+        downAt = e.position;
+        return;
+    }
 
     const auto delta = e.position - downAt;
     // A click that wanders a pixel or two is not an edit (the kit's rule).
@@ -392,26 +421,26 @@ void EnvelopeEditor::mouseDrag (const juce::MouseEvent& e)
             return;
         beginDrag (dragging);
         dragStarted = true;
+        fineDrag = e.mods.isShiftDown();
     }
 
-    dragTo (dragging, dragStart, delta, e.mods.isShiftDown() ? myzel::workbench::interaction::fineFactor : 1.0f);
+    dragTo (dragging, dragStart, delta, fineDrag ? myzel::workbench::interaction::fineFactor : 1.0f);
     update();
 }
 
-void EnvelopeEditor::mouseUp (const juce::MouseEvent&)
+void EnvelopeEditor::mouseUp (const juce::MouseEvent& e)
 {
-    if (dragStarted)
-        endDrag();
-    dragStarted = false;
-    dragging = Handle::none;
-    dragScale = 0.0f;
+    if (! press.owns (e))
+        return;
+
+    endPress();
     update();
     repaint();
 }
 
 void EnvelopeEditor::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (! e.mods.isPopupMenu())
+    if (! e.mods.isPopupMenu() && ! press.blocks (e))
         resetHandle (hit (e.position));
 }
 

@@ -421,3 +421,17 @@ rather than reading it whole; new entries are appended here.
     baked), Settled 46's rule carried over (proposed: it still fails a player that adds anything); (b) leave them
     failing by name; (c) match the crossfade's gains to where a moved loop lands. (c) is a sound change with its own
     issue, #90 (a moved loop's crossfade dips about 3 dB in its middle), and releases only the trumpet's rows.
+108. **The keyboard strip takes one finger at a time** (2026-12-26, #100, to confirm): the first pointer down owns
+    it, any other does nothing, and a note whose release got lost ends at the next frame, so none is left
+    sounding. Open: one key per finger, the natural behaviour of a keyboard on a touch screen. It needs a held
+    note per pointer and a rule for the focus key, a design change of its own.
+109. **Typed text goes through the shared reader** (`common/plugin/TypedNumber.h`, issue #107, 2026-12-26, to confirm), the
+    parameters' and the editor's own fields': a decimal comma works in every field, "1,000 Hz" is 1000 Hz (refused
+    before), Poly Mode and Quality take their names in any case and keep their place on any other text, and a lone "-" no
+    longer sets the browser's level to 0 dB or an LFO's phase to 0.
+110. **A file's header and samples are not trusted** (2026-12-26, #110, #115, to confirm): Flex works from 1024 Hz to
+    below 1 048 576 Hz for both types (the stretcher's limits, `src/dsp/flex/NOTES.md`, *File rates*); outside it the
+    zone plays without Flex and the editor says so. The analysis takes 100 Hz to 1 048 576 Hz, a stream's ring never
+    grows past a 768 kHz file's. NaN, infinity and samples past ±10^15 load as 0, resident, streamed, analysed and
+    recorded; every other sample keeps its bits. A length is bounded by what the file's bytes can hold
+    (`src/dsp/stream/NOTES.md`, *Load*); a file that holds what it claims reads as before.

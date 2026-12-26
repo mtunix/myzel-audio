@@ -7,10 +7,15 @@
 #include "dsp/stream/HalfBand.h"
 
 #include "common/testing/Allocations.h"
+#include "support/ClaimedLength.h"
+#include "support/ScratchFolder.h"
+
+#include <juce_audio_formats/juce_audio_formats.h>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <random>
 #include <vector>
@@ -134,7 +139,8 @@ TEST_CASE ("Flex voice: Speed 1 at the root key is transparent at lag 0, both ty
 
     for (const auto type : { engine::FlexType::rhythmic, engine::FlexType::tonal })
     {
-        flex::FlexVoice v ({ type, 2, 48000.0 }, 0);
+        const auto made = flex::FlexVoice::make ({ type, 2, 48000.0 }, 0);
+        auto& v = *made;
         const auto out = run (v, startOf (m.data, frames), frames, 1);
 
         // Away from the zone's ends, where the grains' windows see silence.
@@ -154,7 +160,9 @@ TEST_CASE ("Flex voice: the FIFO is the same whatever the refill pattern, plane 
     constexpr std::int64_t frames = 30000;
     const Material m (frames, 48000.0, 2, chord);
 
-    flex::FlexVoice a ({ engine::FlexType::rhythmic, 2, 48000.0 }, 3), b ({ engine::FlexType::rhythmic, 2, 48000.0 }, 3);
+    const auto madeA = flex::FlexVoice::make ({ engine::FlexType::rhythmic, 2, 48000.0 }, 3), madeB = flex::FlexVoice::make ({ engine::FlexType::rhythmic, 2, 48000.0 }, 3);
+    auto& a = *madeA;
+    auto& b = *madeB;
     const auto s = startOf (m.data, frames, 0.8);
     const auto every = run (a, s, frames, 1);
     const auto sparse = run (b, s, frames, 4);
@@ -180,7 +188,9 @@ TEST_CASE ("Flex voice: a slot used before starts as a fresh one, both types", "
     for (const auto type : { engine::FlexType::rhythmic, engine::FlexType::tonal })
         for (const auto speed : { 1.0, 0.7 })
         {
-            flex::FlexVoice fresh ({ type, 2, 48000.0 }, 2), used ({ type, 2, 48000.0 }, 2);
+            const auto madeFresh = flex::FlexVoice::make ({ type, 2, 48000.0 }, 2), madeUsed = flex::FlexVoice::make ({ type, 2, 48000.0 }, 2);
+            auto& fresh = *madeFresh;
+            auto& used = *madeUsed;
             (void) run (used, startOf (other.data, frames, 1.3), frames / 2, 1);
             used.stop();
 
@@ -196,7 +206,8 @@ TEST_CASE ("Flex voice: a note-on, grains and a Speed change allocate nothing", 
 {
     constexpr std::int64_t frames = 20000;
     const Material m (frames, 44100.0, 1, chord);
-    flex::FlexVoice v ({ engine::FlexType::tonal, 1, 44100.0 }, 5);
+    const auto made = flex::FlexVoice::make ({ engine::FlexType::tonal, 1, 44100.0 }, 5);
+    auto& v = *made;
     auto s = startOf (m.data, frames);
 
     myzel::testing::CountAllocations counter;
@@ -233,4 +244,123 @@ TEST_CASE ("Render Flex: the stretched length is the zone's own, before the stre
             CHECK (std::abs ((double) stretched - 24000.0 / speed) <= 2.0);
             CHECK ((std::int64_t) r.getNumSamples() > stretched);
         }
+}
+
+TEST_CASE ("Render Flex: no sample rate in a header crashes the stretcher", "[flex][render][rates]")
+{
+    juce::AudioBuffer<float> audio (2, 6000);
+    for (int c = 0; c < 2; ++c)
+        for (int i = 0; i < audio.getNumSamples(); ++i)
+            audio.setSample (c, i, 0.5f * (float) std::sin (0.05 * i + c));
+
+    for (const auto type : { engine::FlexType::rhythmic, engine::FlexType::tonal })
+        for (const auto rate : { 1.0, 400.0, 1023.0, 1024.0, 768000.0, 1048575.0, 1048576.0, 60.0e6, 100.0e6, 2147483647.0 })
+        {
+            INFO ("type " << (int) type << ", " << rate << " Hz");
+            flex::RenderSettings r;
+            r.type = type;
+            r.speed = 0.75;
+            const auto out = flex::renderFlex (audio, rate, r);
+            CHECK ((out.getNumSamples() > 0) == (rate >= 1024.0 && rate < 1048576.0));
+            CHECK (std::isfinite (out.getMagnitude (0, out.getNumSamples())));
+        }
+}
+
+TEST_CASE ("Flex: a voice, a slot and Render Flex exist only at the rates the stretcher works at", "[flex][rates]")
+{
+    using flex::acceptsFileRate;
+    CHECK (acceptsFileRate (1024.0));
+    CHECK (acceptsFileRate (1023.6));       // the stretcher takes whole Hz
+    CHECK (acceptsFileRate (768000.0));
+    CHECK (acceptsFileRate (1048575.0));
+    for (const auto bad : { -1.0, 0.0, 1.0, 400.0, 1023.0, 1023.4, 1048575.6, 1048576.0, 100.0e6, 1.0e300, std::numeric_limits<double>::infinity(),
+                            std::numeric_limits<double>::quiet_NaN() })
+    {
+        INFO (bad << " Hz");
+        CHECK_FALSE (acceptsFileRate (bad));
+        CHECK (flex::FlexVoice::make ({ engine::FlexType::rhythmic, 2, bad }, 0) == nullptr);
+    }
+
+    const auto factory = flex::makeFactory();
+    const flex::Config refused { engine::FlexType::rhythmic, 2, 400.0 }, taken { engine::FlexType::rhythmic, 2, 48000.0 };
+    const auto pool = factory->makePool (std::vector { refused, taken }, 2, nullptr);
+    REQUIRE (pool != nullptr);
+    CHECK (pool->acquire (refused) == nullptr);
+    pool->release (nullptr);
+    auto* const a = pool->acquire (taken);
+    auto* const b = pool->acquire (taken);
+    CHECK (a != nullptr);
+    CHECK (b != nullptr);
+    CHECK (pool->acquire (taken) == nullptr);
+    pool->release (a);
+    CHECK (pool->acquire (taken) == a);
+
+    const agate::testing::ScratchFolder scratch ("agate-flex-rates");
+    const auto file = scratch.getFolder().getChildFile ("slow.wav"), rendered = scratch.getFolder().getChildFile ("rendered.wav");
+    {
+        std::unique_ptr<juce::OutputStream> out (file.createOutputStream().release());
+        juce::WavAudioFormat wav;
+        const auto writer = wav.createWriterFor (out, juce::AudioFormatWriterOptions {}.withSampleRate (400.0).withNumChannels (1).withBitsPerSample (16));
+        REQUIRE (writer != nullptr);
+        juce::AudioBuffer<float> audio (1, 1000);
+        audio.clear();
+        REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, 1000));
+    }
+    juce::String why;
+    CHECK_FALSE (flex::renderFlexFile (file, rendered, {}, &why));
+    CHECK (why == "Flex works from 1024 Hz to 1048 kHz; this file's sample rate is 400 Hz");
+    CHECK_FALSE (rendered.exists());
+}
+
+TEST_CASE ("Render Flex: a file's NaN, infinity and huge values render as 0", "[flex][render][badsamples]")
+{
+    const agate::testing::ScratchFolder scratch ("agate-flex-bad");
+    const auto render = [&] (const juce::String& name, float bad)
+    {
+        juce::AudioBuffer<float> audio (1, 20000);
+        for (int i = 0; i < audio.getNumSamples(); ++i)
+            audio.setSample (0, i, 0.5f * (float) std::sin (0.05 * i));
+        for (int i = 9000; i < 9040; ++i)
+            audio.setSample (0, i, (i & 1) != 0 ? bad : -bad);
+
+        const auto file = scratch.getFolder().getChildFile (name + ".wav"), rendered = scratch.getFolder().getChildFile (name + " rendered.wav");
+        {
+            std::unique_ptr<juce::OutputStream> out (file.createOutputStream().release());
+            juce::WavAudioFormat wav;
+            const auto writer = wav.createWriterFor (out, juce::AudioFormatWriterOptions {}.withSampleRate (48000.0).withNumChannels (1).withBitsPerSample (32)
+                                                              .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
+            REQUIRE (writer != nullptr);
+            REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()));
+        }
+        flex::RenderSettings settings;
+        settings.speed = 0.8;
+        REQUIRE (flex::renderFlexFile (file, rendered, settings));
+        juce::MemoryBlock bytes;
+        REQUIRE (rendered.loadFileAsData (bytes));
+        return bytes;
+    };
+
+    const auto silenced = render ("silenced", 0.0f);
+    CHECK (render ("nan", std::numeric_limits<float>::quiet_NaN()) == silenced);
+    CHECK (render ("infinite", std::numeric_limits<float>::infinity()) == silenced);
+    CHECK (render ("huge", 3.0e38f) == silenced);
+}
+
+TEST_CASE ("Render Flex: a header that claims more than its file holds renders what is there", "[flex][render][claimed]")
+{
+    const agate::testing::ScratchFolder scratch ("agate-flex-claimed");
+    for (const auto claimed : { 40000000, 1000000000 })
+    {
+        INFO (claimed << " frames claimed");
+        const auto bytes = agate::testing::claimingRf64 (20000, claimed);
+        const auto file = scratch.getFolder().getChildFile ("claims.wav"), rendered = scratch.getFolder().getChildFile ("rendered.wav");
+        REQUIRE (file.replaceWithData (bytes.getData(), bytes.getSize()));
+        flex::RenderSettings settings;
+        settings.speed = 0.8;
+        juce::String why;
+        std::int64_t stretched = 0;
+        REQUIRE (flex::renderFlexFile (file, rendered, settings, &why, &stretched));
+        CHECK (stretched >= 25000);
+        CHECK (stretched <= 25100);
+    }
 }

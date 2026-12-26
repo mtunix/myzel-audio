@@ -10,7 +10,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 
 using namespace agate;
@@ -505,5 +507,78 @@ TEST_CASE ("Flex: a voice leaving the copy path mid-note renders as one that mad
         REQUIRE (lazy.withAfterWithout.load() > 0);
         REQUIRE (lastAudible (a) > 30000);
         REQUIRE (same (a, b));
+    }
+}
+
+TEST_CASE ("Flex: a zone whose file's rate the stretcher cannot work at plays without Flex", "[flex][integration][rates]")
+{
+    // The header's rate is only a number: the frames are the same, so a low one plays slowly and a high one fast.
+    const auto audio = material (30000, 2);
+    for (const auto type : { engine::FlexType::rhythmic, engine::FlexType::tonal })
+        for (const auto fileRate : { 1.0, 400.0, 1023.0, 1024.0, 768000.0, 100.0e6 })
+        {
+            INFO ("type " << (int) type << ", " << fileRate << " Hz");
+            MemoryFiles files;
+            const auto path = files.add ("m", audio, fileRate);
+            RigSetup setup;
+            setup.readers = files.source();
+
+            EngineRig plain (setup), stretched (setup);
+            REQUIRE (plain.load (instrumentOf (path, std::nullopt)));
+            REQUIRE (stretched.load (instrumentOf (path, flexOn (type, 0.5f))));
+
+            const auto a = plain.render ({ events::on (0, rootKey) }, 6000);
+            const auto b = stretched.render ({ events::on (0, rootKey) }, 6000);
+            REQUIRE (std::all_of (b.main (0).begin(), b.main (0).end(), [] (float v) { return std::isfinite (v); }));
+            CHECK (same (a, b) == (fileRate < 1024.0 || fileRate > 1.0e6));
+        }
+}
+
+TEST_CASE ("Bad samples: NaN, infinity and huge values in a file never reach the output", "[flex][integration][badsamples]")
+{
+    const auto clean = material (60000, 2);
+    for (const auto bad : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(), 3.0e38f })
+    {
+        auto broken = clean, silenced = clean;
+        // Runs of alternating signs: a lone huge value stays finite, a run overflows in the interpolation.
+        for (const auto at : { 1000, 20000, 41000 })
+            for (int i = 0; i < 40; ++i)
+            {
+                broken.setSample (0, at + i, (i & 1) != 0 ? bad : -bad);
+                silenced.setSample (0, at + i, 0.0f);
+            }
+
+        for (const auto streamed : { false, true })
+            for (const auto flex : { false, true })
+            {
+                INFO ("value " << bad << ", streamed " << streamed << ", Flex " << flex);
+                const auto play = [&] (const juce::AudioBuffer<float>& audio)
+                {
+                    MemoryFiles files;
+                    const auto path = files.add ("m", audio, rate);
+                    RigSetup setup;
+                    setup.readers = files.source();
+                    if (streamed)
+                    {
+                        setup.streaming.loadIntoRam = false;
+                        setup.streaming.preloadFrames = 8192;
+                    }
+                    auto i = instrumentOf (path, flex ? std::optional (flexOn (engine::FlexType::rhythmic, 1.0f)) : std::nullopt);
+                    auto& loop = i.groups[0].zones[0].loop;
+                    loop.mode = engine::LoopMode::forward;
+                    loop.start = 18000;
+                    loop.end = 50000;
+                    loop.crossfade = 500;
+                    i.voice.filters[0].mode = engine::FilterMode::lowpass;
+                    i.voice.filters[0].slope24 = true;
+                    EngineRig rig (setup);
+                    REQUIRE (rig.load (i));
+                    return rig.render ({ events::on (0, rootKey) }, 120000);
+                };
+                const auto a = play (broken), b = play (silenced);
+                for (int ch = 0; ch < 2; ++ch)
+                    CHECK (std::all_of (a.main (ch).begin(), a.main (ch).end(), [] (float v) { return std::isfinite (v); }));
+                CHECK (same (a, b));
+            }
     }
 }

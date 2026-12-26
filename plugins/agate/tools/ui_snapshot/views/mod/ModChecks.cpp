@@ -1,8 +1,11 @@
 #include "ModFixture.h"
+#include "OnePointer.h"
+#include "Programme.h"
 
 #include "common/testing/UiTestKit.h"
 #include "common/ui/workbench/UserSettings.h"
 #include "plugin/Parameters.h"
+#include "plugin/Presets.h"
 #include "ui/Theme.h"
 #include "ui/views/mod/ModMenus.h"
 #include "ui/views/mod/ModText.h"
@@ -502,6 +505,76 @@ void checkCost (Rig& rig)
     check (frameMs < 0.5, "a frame of the Mod view costs under half a millisecond");
 }
 
+//==============================================================================
+void checkPointers (Rig& rig)
+{
+    std::printf ("Mod: one pointer at a time on an envelope\n");
+    using Handle = EnvelopeEditor::Handle;
+    auto& m = rig.model();
+    auto& history = rig.processor().getUndoManager();
+    auto& panel = openMod (rig).getPanel();
+
+    panel.showPage (1);
+    rig.frames (2);
+    auto& graph = panel.getEnvelope (1).getGraph();
+    const auto attack = [&m] { return (double) m.instrument().voice.env[1].attack; };
+    checkOnePointer (rig, { graph, graph.handlePosition (Handle::attack), { 6.0f, 0.0f }, attack, nullptr }, "Env 2's attack");
+
+    // Shift in mid-drag moves nothing by itself, and past the range's end the handle moves as soon as the pointer turns back.
+    const juce::ModifierKeys shift (juce::ModifierKeys::shiftModifier);
+    const auto from = graph.handlePosition (Handle::attack);
+    const auto to = [&] (float dx, juce::ModifierKeys mods)
+    {
+        graph.mouseDrag (myzel::testing::makeEvent (graph, from.translated (dx, 0.0f), mods, 1, true));
+        return attack();
+    };
+    const auto same = [] (double a, double b) { return std::abs (a - b) < 1.0e-4 * std::max (std::abs (a), 1.0e-3); };
+    graph.mouseDown (myzel::testing::makeEvent (graph, from, {}));
+    const auto plain = to (40.0f, {}), pressed = to (40.0f, shift), fine = to (60.0f, shift), let = to (60.0f, {}), on = to (70.0f, {});
+    check (same (pressed, plain) && same (let, fine), "pressing Shift in mid-drag and letting go move nothing (" + juce::String (plain, 4) + " to "
+                                                          + juce::String (pressed, 4) + ", " + juce::String (fine, 4) + " to " + juce::String (let, 4) + " s)");
+    check (fine > plain && on > let, "and the handle goes on either way");
+    const auto end = to (-900.0f, {}), there = to (-900.0f, shift), back = to (-840.0f, shift);
+    check (same (end, there) && back > end, "Shift pressed past the range's end, the handle moves as the pointer turns back (" + juce::String (end, 4) + " to "
+                                                + juce::String (back, 4) + " s)");
+    graph.mouseUp (myzel::testing::makeEvent (graph, from, {}, 1, true));
+    settle (rig);
+    history.clearUndoHistory();
+
+    // Env 1's handles are host parameters: an editor closed in mid-drag ends their gestures.
+    AgateProcessor p;
+    myzel::testing::resetParams (p.getPresets());
+    p.prepareToPlay (48000.0, 512);
+    check (loadTestInstrument (p), "the test instrument loads");
+    for (const auto handle : { Handle::attack, Handle::decay })
+    {
+        myzel::testing::GestureRecorder gestures;
+        auto& parameter = *p.getState().getParameter (handle == Handle::attack ? params::ampAttack : params::ampSustain);
+        parameter.addListener (&gestures);
+        {
+            AgateEditor editor (p);
+            editor.stopVBlankClock();
+            editor.addToDesktop (0);
+            editor.setVisible (true);
+            editor.animateFrame (0.0);
+            editor.getModel().setView (engine::UiView::mod);
+            editor.animateFrame (0.1);
+            auto& env1Panel = mod::modView (editor).getPanel();
+            env1Panel.showPage (0);
+            editor.animateFrame (0.2);
+            auto& env1 = env1Panel.getEnvelope (0).getGraph();
+            const auto at = env1.handlePosition (handle);
+            env1.mouseDown (myzel::testing::makeEvent (env1, at, {}));
+            env1.mouseDrag (myzel::testing::makeEvent (env1, at.translated (12.0f, 12.0f), {}, 1, true));
+            editor.removeFromDesktop();
+        }
+        parameter.removeListener (&gestures);
+        check (gestures.begins == 1 && gestures.ends == 1, juce::String (handle == Handle::attack ? "Env 1's attack" : "Env 1's decay and sustain")
+                                                               + ", the editor closed in mid-drag: the gesture ends (" + juce::String (gestures.begins) + " begun, "
+                                                               + juce::String (gestures.ends) + " ended)");
+    }
+}
+
 const CheckRegistration modChecks { "mod", [] (Rig& rig)
 {
     checkUnits (rig);
@@ -511,6 +584,7 @@ const CheckRegistration modChecks { "mod", [] (Rig& rig)
     checkAddModulation (rig);
     checkCost (rig);
     checkThemes (rig);
+    checkPointers (rig);
 } };
 
 } // namespace

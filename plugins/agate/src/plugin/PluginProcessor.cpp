@@ -64,6 +64,14 @@ AgateProcessor::AgateProcessor()
 {
     apvts.state.appendChild (juce::ValueTree (stateKeys::instrument), nullptr);
 
+    // An instrument the restore ran into has posted itself after the session's: the session's again. The presets, once
+    // they exist, do this in its place.
+    snapshot.onAdopted = [this] (bool replacedAnEdit)
+    {
+        if (replacedAnEdit)
+            instrumentChildChanged();
+    };
+
     events.reserve ((size_t) maxEventsPerBlock);
     for (auto& m : macroOffset)
         m.store (0.0f, std::memory_order_relaxed);
@@ -644,6 +652,7 @@ void AgateProcessor::storeInstrumentInState (const engine::Instrument& instrumen
 
 void AgateProcessor::setInstrumentData (engine::Instrument instrument, const juce::File& documentFile)
 {
+    const myzel::plugin::SessionSnapshot::Edit edit (&snapshot);
     instrument = host->asEdit (std::move (instrument));
     documentRevision.store (changingDocument);
     storeInstrumentInState (instrument, documentFile);
@@ -678,7 +687,7 @@ juce::Result AgateProcessor::saveInstrumentFile (const juce::File& file)
     formats::rebaseSamplePaths (copy, locations, file);
 
     // The view, scope and selection the editor shows go into the file (src/ui/DESIGN.md, UI state keys).
-    ui::uistate::storeInto (copy.ui, apvts.state.getChildWithName (presets::uiState));
+    ui::uistate::storeInto (copy.ui, snapshot.tree().getChildWithName (presets::uiState));
 
     const auto result = formats::writeDocumentFile (copy, file);
     if (result.wasOk())
@@ -694,6 +703,10 @@ void AgateProcessor::instrumentApplied (InstrumentHost::Source source, const juc
     // A file is a preset: its globals set the parameters, one gesture each, and it becomes the session's document.
     if (source == InstrumentHost::Source::file)
     {
+        const myzel::plugin::SessionSnapshot::Edit edit (&snapshot);
+        if (host->isLoading())
+            return;     // a session or file since replaces it whole
+
         const auto played = host->instrumentAsPlayed();
         for (const auto& id : formats::globalIds())
             if (const auto value = formats::globalValue (played.instrument.globals, id))
@@ -709,7 +722,7 @@ void AgateProcessor::instrumentApplied (InstrumentHost::Source source, const juc
         documentRevision.store (played.dataRevision);
 
         // The file brings the view, scope and selection it was saved with; a session keeps its own.
-        auto uiTree = apvts.state.getOrCreateChildWithName (presets::uiState, nullptr);
+        auto uiTree = snapshot.tree().getOrCreateChildWithName (presets::uiState, nullptr);
         ui::uistate::readFrom (ui::uistate::openingUi (played.instrument, played.documentFile), uiTree);
     }
 
@@ -844,7 +857,7 @@ void AgateProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     // JUCE's XML reader takes a text cut short at its closing tags as whole: the length written before it tells.
     const auto cutShort = sizeInBytes >= 8 && juce::ByteOrder::littleEndianInt (juce::addBytesToPointer (data, 4)) > (juce::uint32) sizeInBytes - 8;
-    auto state = cutShort ? juce::ValueTree() : myzel::plugin::sessionState::read (apvts, data, sizeInBytes);
+    auto state = cutShort ? juce::ValueTree() : myzel::plugin::sessionState::read (snapshot, data, sizeInBytes);
 
     {
         const std::lock_guard<std::mutex> guard (stateReportLock);
@@ -869,10 +882,21 @@ void AgateProcessor::setStateInformation (const void* data, int sizeInBytes)
     const auto documentPath = child[formats::session::documentPathProperty].toString();
 
     documentRevision.store (changingDocument);
-    myzel::plugin::sessionState::restore (apvts, state);
+    myzel::plugin::sessionState::restore (snapshot, state);
 
     // The parameters keep the session's values; the document's globals are for files and presets.
     documentRevision.store (host->loadSessionDocument (document, documentPath));
+
+    // An edit on the message thread between the two is the newer one, but this load has replaced it: load what is saved.
+    for (auto loaded = document;;)
+    {
+        const auto now = snapshot.copy().getChildWithName (stateKeys::instrument);
+        const auto saved = now[formats::session::documentProperty].toString();
+        if (saved == loaded)
+            break;
+        documentRevision.store (host->loadSessionDocument (saved, now[formats::session::documentPathProperty].toString()));
+        loaded = saved;
+    }
 }
 
 } // namespace agate

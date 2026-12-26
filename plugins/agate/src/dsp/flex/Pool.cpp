@@ -19,13 +19,14 @@ namespace
             : configs (std::move (c)), perConfig (std::max (1, slots))
         {
             voices.reserve (configs.size() * (size_t) perConfig);
+            // A config no stretcher can be built for keeps its slots, empty.
             for (const auto& config : configs)
                 for (int i = 0; i < perConfig; ++i)
-                    voices.push_back (std::make_unique<FlexVoice> (config, i));
+                    voices.push_back (FlexVoice::make (config, i));
             used.assign (voices.size(), 0);
 
             for (const auto& v : voices)
-                bytes += v->memoryBytes();
+                bytes += v != nullptr ? v->memoryBytes() : 0;
         }
 
         Voice* acquire (const Config& c) noexcept override
@@ -36,7 +37,7 @@ namespace
                     continue;
 
                 for (size_t i = k * (size_t) perConfig; i < (k + 1) * (size_t) perConfig; ++i)
-                    if (used[i] == 0)
+                    if (used[i] == 0 && voices[i] != nullptr)
                     {
                         used[i] = 1;
                         return voices[i].get();
@@ -48,7 +49,7 @@ namespace
 
         void release (Voice* v) noexcept override
         {
-            for (size_t i = 0; i < voices.size(); ++i)
+            for (size_t i = 0; v != nullptr && i < voices.size(); ++i)
                 if (voices[i].get() == v)
                 {
                     used[i] = 0;

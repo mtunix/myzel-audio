@@ -743,7 +743,10 @@ namespace
                                               { return f.result.has_value() && f.result->status == analysis::JobResult::Status::done; });
                 if (! any)
                 {
-                    fail ("No file could be analysed");
+                    const auto& f = used.front();
+                    const auto reason = f.result.has_value() ? f.result->why : juce::String();
+                    fail (reason.isEmpty() ? juce::String ("No file could be analysed")
+                                           : "No file could be analysed: " + f.probe.file.getFileName() + ", " + reason);
                     return;
                 }
             }

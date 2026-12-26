@@ -2,6 +2,7 @@
 
 #include "dsp/build/Mapping.h"
 #include "dsp/engine/InstrumentModel.h"
+#include "dsp/stream/HeldLength.h"
 #include "formats/Fingerprint.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -26,6 +27,8 @@ ProbedFile probeFile (const juce::File& file)
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
     const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+    if (reader != nullptr)
+        stream::boundLength (*reader);
     if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels == 0 || reader->sampleRate <= 0.0)
     {
         p.why = file.getFileName() + ": not an audio file Agate reads";

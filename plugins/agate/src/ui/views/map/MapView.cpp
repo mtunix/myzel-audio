@@ -693,7 +693,7 @@ juce::String MapView::zoneLine (const engine::Zone& z) const
     if (std::abs (z.fineTune) >= 0.05f)
     {
         const auto whole = std::abs (z.fineTune - std::round (z.fineTune)) < 0.05f;
-        text << " " << wb::withMinus ((z.fineTune > 0.0f ? "+" : "") + juce::String (z.fineTune, whole ? 0 : 1)) << " ct";
+        text << " " << wb::withMinus ((z.fineTune > 0.0f ? "+" : "") + (whole ? juce::String (juce::roundToInt (z.fineTune)) : juce::String (z.fineTune, 1))) << " ct";
     }
     return text + dot() + "keys " + keysText (z.keyLo, z.keyHi) + dot() + "vel " + velocitiesText (z.velLo, z.velHi) + dot()
            + zoneName (model.instrument(), z);
@@ -1006,6 +1006,15 @@ void MapView::showHover (int i)
 
 void MapView::mouseDown (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
+
+    // What a lost release left open ends as the drag it was, never as a click.
+    press.release();
+    if (drag.started)
+        pointerUp();
+    drag = {};
+
     if (e.mods.isPopupMenu())
     {
         const auto i = boxAt (e.position);
@@ -1018,21 +1027,28 @@ void MapView::mouseDown (const juce::MouseEvent& e)
         showContextMenu();
         return;
     }
+    press.take (e);
     pointerDown (e.position, e.mods);
 }
 
 void MapView::mouseDrag (const juce::MouseEvent& e)
 {
-    pointerDrag (e.position, e.mods);
+    if (press.owns (e))
+        pointerDrag (e.position, e.mods);
 }
 
-void MapView::mouseUp (const juce::MouseEvent&)
+void MapView::mouseUp (const juce::MouseEvent& e)
 {
+    if (! press.owns (e))
+        return;
+    press.release();
     pointerUp();
 }
 
 void MapView::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (press.blocks (e))
+        return;
     if (const auto i = boxAt (e.position); i >= 0)
         audition (boxes[(size_t) i].id);
 }

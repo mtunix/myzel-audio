@@ -62,6 +62,9 @@ public:
     /** What the waveform says in place of audio: "Reading …", the sample missing, a failure; empty once drawn. */
     juce::String audioStatus() const;
 
+    /** Why the zone plays without the Flex it has switched on; empty when it plays with it or has none. */
+    juce::String flexStatus() const;
+
     /** The zone's sample is missing or its file changed: the plot and the inspector offer Relink. */
     bool sampleUnavailable() const;
 

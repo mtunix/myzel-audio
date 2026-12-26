@@ -1,0 +1,104 @@
+# Spinel: Project Plan
+
+Beside this plan, read on demand: `DECISIONS.md` (the decision log, *Settled N*) and `HISTORY.md`
+(full status entries).
+
+> Plugin: **Spinel** (`Spnl`; working name, one web search on 2026-12-25, trademark registers not
+> checked, *Open* 1) · Vendor: **Myzel Audio** · A plugin of the **third lane** (the tools)
+
+Puts doubled vocals in time with the lead. Insert Spinel on the lead and on every double, press
+**Learn**, play the section once, and from then on each double plays with its words where the lead's
+are. **Tightness** says how much of the natural looseness may stay.
+
+- **Learn once, then live.** Learn finds the timing; the session keeps it, and no audio. The double's
+  own track is what plays, shifted.
+- **Untouched between joins.** A double is moved in whole pieces, joined where its voice repeats
+  itself. Between two joins every sample is the recording's (Settled 21).
+- **Timing only.** No pitch, no level, no tone (Settled 2).
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Licence, framework | **AGPLv3**; JUCE 9, C++20, CMake + CPM, Catch2, from the repository root |
+| Platforms, formats | **Linux first**; VST3, CLAP, LV2, no Standalone: it needs a host's timeline |
+| Use | Sung or rapped doubles, harmonies and ad-libs that share the lead's words (Settled 1) |
+| Roles | One plugin, **Lead** or **Double**; the first inserted is the Lead (Settled 4, 18) |
+| Link | Shared memory between instances, as Calcite's (Settled 4) |
+| Method | Learn a timing map, then play the live track through a look-ahead delay (Settled 3) |
+| Matching | Spectral shape and dynamic time warping, no neural network (Settled 17) |
+| Moving audio | Splices at whole pitch periods; Bungee compared and not used (Settled 21) |
+| Sections that do not match | The user marks them; Spinel never decides it (Settled 8) |
+
+## Controls
+
+| Control | Where | What |
+|---|---|---|
+| Role | both | Lead or Double |
+| Name | Lead | what the doubles see |
+| Follow | Double | which lead; a sole lead is picked by itself |
+| Learn | Double | listens while the song plays, then works out the timing |
+| Learn all | Lead | the same for every double that follows it |
+| Tightness | Double | 0 untouched … 100 fully on the lead; default 80, which lets 15 ms stay |
+| Range | Double | the largest shift: 100, 250 (default) or 500 ms; sets the latency |
+| Clear edits | Double | drops moved points and sections left alone |
+| Bypass | both | keeps the latency |
+
+Only Tightness and Bypass are automatable.
+
+Looseness allowed at Tightness T (0 … 1): `60 ms · (1 − T) / T`, never under 4 ms. The other
+candidate, Tightness as a share of each word's lateness, stays in the align tool (`--share`).
+
+## Signal flow
+
+```
+Lead     in ──────────────────────────────► out   (bit-identical, no latency)
+             └► mono ► shared memory, by song position
+
+Double   in ─► history ─► read at song time + offset ─► out   (latency: Range + 40 ms)
+             └► mono ► while learning
+Learn    both monos ► analysis ► matching ► points          (worker thread)
+Plan     points + splice frames + Tightness ► joins         (worker thread)
+```
+
+## Quality gates
+
+| Gate | Target | M0 |
+|---|---|---|
+| Word starts at Tightness 100 | 90 % within 20 ms of the lead | **missed on harmonies**, see below |
+| Harm | a word already within 20 ms is not moved further out | not gated yet |
+| Tightness 0 | bit-identical, delayed | met (tool) |
+| Joins | sounding joins whose sides correlate under 0.5: at most 0.25 a second on same-singer takes | 0.23 |
+
+M0's figures, Tightness 100, words within 20 / 30 ms after rendering. The holdout half was scored
+once, after the constants were fixed; the tuning half chose them, so it flatters.
+
+| Pairs | Tuning half | Holdout (three parts) |
+|---|---|---|
+| One recording, known shifts, speech | 88 / 99 % | none in the holdout |
+| the same, sung | 95 / 99 % | none in the holdout |
+| the same as a harmony (+4 or −3 semitones), speech | none | 79 / 89, 82 / 97, 75 / 94 % |
+| the same as a harmony, sung | see note | 76 / 92, 93 / 94, 86 / 93 % |
+| Two people, speech | 67 / 82 % | 57 / 73, 61 / 77, 65 / 76 % |
+| Two people, sung | 53 / 69 % | 56 / 69, 78 / 83, 58 / 72 % |
+| One singer's two takes (all looked at) | 74 / 82 % | the same pairs in both |
+
+Two-person and two-take truths come from a speech aligner's labels, which are themselves unsure
+where one vowel runs into the next (`src/dsp/match/NOTES.md`, *Labels*).
+
+## Milestones
+
+- **M0, prototype: done, go** (2026-12-26). `HISTORY.md`.
+- **M1:** the plugin: link, Learn, alignment, sessions, a basic window.
+- **M2:** the workbench editor.
+- **M3:** manual, host tests, release preparation.
+
+## Settled
+
+In `DECISIONS.md`.
+
+## Open
+
+1. Name: trademark registers by hand. Root `LEGAL.md` (local) has the open questions.
+2. A listening pass by ear, on real lead and double pairs. M0 was judged by measurement only.
+3. The word-start gate on harmonies.

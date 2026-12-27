@@ -56,6 +56,10 @@ void reportHelp (juce::Component& source, const HelpText&, bool shown, bool from
 /** Adds "<Name> in the manual" (F1) to a control's menu where the editor has its section; false where it has none.
     The item acts by itself; a menu's own callback receives its ID, manualItemId, and does nothing with it. */
 bool addManualItem (juce::PopupMenu&, juce::Component& source, const HelpText&);
+
+/** Opens a menu in the look of the options' target. Every menu of a workbench editor opens here: JUCE's `showMenuAsync`
+    alone draws the window in JUCE's own colours and font. */
+void openMenu (juce::PopupMenu, const juce::PopupMenu::Options&, std::function<void (int)> chosen = {});
 inline constexpr int manualItemId = 0x4d31;
 
 /** What a kit control holds now, as the grown help card's tag: a knob's or field's read-out, the chosen segment, a
@@ -338,7 +342,10 @@ enum class Icon
 namespace draw
 {
     void icon (juce::Graphics&, Icon, juce::Rectangle<float> area, juce::Colour ink, float stroke = 1.3f);
-    void focusRing (juce::Graphics&, juce::Rectangle<float> area, float corner);
+    /** The keyboard focus's ring, 2 px outside `area` where the component has the room, else along its edge. */
+    void focusRing (juce::Graphics&, const juce::Component&, juce::Rectangle<float> area, float corner);
+    /** The ring of a control filled with the accent, whose own ink would not show: inside, in `onAccent`. */
+    void focusRingOnFill (juce::Graphics&, juce::Rectangle<float> area, float corner);
 
     /** A key's name as a keycap centred in the area (F1 beside "Manual"), as the grown help card draws it. */
     void keycap (juce::Graphics&, juce::Rectangle<float> area, const juce::String& key);

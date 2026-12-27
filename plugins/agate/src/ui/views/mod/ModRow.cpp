@@ -61,7 +61,7 @@ namespace
     void ringIfFocused (juce::Graphics& g, const juce::Component& c, float corner = 4.0f)
     {
         if (c.hasKeyboardFocus (false))
-            myzel::workbench::draw::focusRing (g, c.getLocalBounds().toFloat().reduced (1.0f), corner);
+            myzel::workbench::draw::focusRing (g, c, c.getLocalBounds().toFloat().reduced (1.0f), corner);
     }
 }
 
@@ -194,7 +194,7 @@ public:
             g.fillEllipse (circle);
         }
         if (hasKeyboardFocus (false))
-            myzel::workbench::draw::focusRing (g, circle.expanded (4.0f), 10.0f);
+            myzel::workbench::draw::focusRing (g, *this, circle.expanded (4.0f), 10.0f);
     }
 
 private:

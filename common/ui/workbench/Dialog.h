@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/FocusReturn.h"
 #include "common/ui/workbench/Theme.h"
 
 namespace myzel::workbench
@@ -55,6 +56,7 @@ private:
     juce::String error;
     int generation = 0;     // bumped by open(): a confirm that opened another dialog leaves it open
     juce::TextEditor field;
+    ui::FocusReturn focus;
     class Link;
     std::unique_ptr<juce::Button> okButton, cancelButton;
     std::unique_ptr<Link> linkButton;

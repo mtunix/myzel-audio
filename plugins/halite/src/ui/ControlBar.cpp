@@ -59,7 +59,7 @@ void MoreButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     }
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area, draw::buttonCorner);
+        draw::focusRing (g, *this, area, draw::buttonCorner);
 }
 
 //==============================================================================
@@ -122,7 +122,7 @@ void ScanButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     }
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area, draw::buttonCorner);
+        draw::focusRing (g, *this, area, draw::buttonCorner);
 }
 
 //==============================================================================
@@ -224,12 +224,12 @@ ControlBar::ControlBar (HaliteController& c)
     listen.setHelp (helpFor (params::listen));
     listen.onClick = [this]
     {
-        listenMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&listen),
-                                    [safe = juce::Component::SafePointer<ControlBar> (this)] (int result)
-                                    {
-                                        if (safe != nullptr && result > 0)
-                                            safe->chooseListen (result);
-                                    });
+        openMenu (listenMenu(), juce::PopupMenu::Options().withTargetComponent (&listen),
+                  [safe = juce::Component::SafePointer<ControlBar> (this)] (int result)
+                  {
+                      if (safe != nullptr && result > 0)
+                          safe->chooseListen (result);
+                  });
     };
 
     more.onClick = [this] { controller.setAdvancedOpen (! controller.isAdvancedOpen()); };

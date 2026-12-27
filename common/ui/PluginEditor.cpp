@@ -1,6 +1,8 @@
 #include "common/ui/PluginEditor.h"
 
 #include "common/plugin/UiState.h"
+#include "common/ui/FocusReturn.h"
+#include "common/ui/HostKeys.h"
 #include "common/ui/StudioTheme.h"
 
 namespace myzel::ui
@@ -102,8 +104,10 @@ PluginEditor::PluginEditor (juce::AudioProcessor& p, std::unique_ptr<EditorContr
         presets.setMixLocked (! presets.isMixLocked());
     };
 
-    // Screen readers ask the editor for its children, so they get the padlock's place after Mix too.
-    setFocusContainerType (FocusContainerType::focusContainer);
+    // Screen readers ask the editor for its children, so they get the padlock's place after Mix too. Tab goes round its
+    // controls and never stops at the editor itself, which draws no ring.
+    setFocusContainerType (FocusContainerType::keyboardFocusContainer);
+    setWantsKeyboardFocus (true);   // with no control in focus: a host's wrapper would swallow F1
 
     // Keyboard order: the header and the dialog before the view's controls.
     header.setExplicitFocusOrder (1);
@@ -149,6 +153,8 @@ void PluginEditor::showView (ViewMode mode)
 
     if (manual != nullptr)
         manual->getHelp().close();
+    if (view != nullptr)
+        FocusReturn().giveBack (*view);
     view.reset();
     view = makeView (mode, *controller);
 
@@ -283,8 +289,8 @@ void PluginEditor::setScale (float newScale)
 
 bool PluginEditor::keyPressed (const juce::KeyPress& key)
 {
-    // F1 and, while the card is open, Escape; every other key goes on to the host.
-    return manual->keyPressed (key);
+    // F1, Tab to the first control, while the card is open Escape, and what the host must not get; the rest goes on to it.
+    return manual->keyPressed (key) || tabIntoEditor (*this, key) || isDeletion (key) || isSpentFieldUndo (key);
 }
 
 void PluginEditor::paint (juce::Graphics& g)

@@ -48,6 +48,9 @@
   own parameter list ("0.0 dB dB", "Off Hz").
 - **Saving and opening sessions is safer.** Some hosts do it in the background; while you were editing,
   that could crash the host.
+- **Menus** have the window's own colours and type, in Dark and Light.
+- **On Linux, the host's keys work again** after a click into the window: Space starts and stops the
+  song. Keys the plugin has no use for used to go nowhere.
 - **LV2 on Linux:** in rare cases, adding or removing the plugin could crash the host. REAPER also
   showed every control you had not touched as 0 in its own parameter list; the sound was right.
   A second render now starts from silence, like the first: it could carry over the end of the one before.

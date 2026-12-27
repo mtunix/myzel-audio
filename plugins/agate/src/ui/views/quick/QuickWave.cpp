@@ -310,7 +310,7 @@ void QuickWave::paint (juce::Graphics& g)
         g.drawRect (canvas, 2.0f);
     }
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, canvas.reduced (1.0f), 2.0f);
+        draw::focusRing (g, *this, canvas.reduced (1.0f), 2.0f);
 }
 
 void QuickWave::paintMarks (juce::Graphics& g, juce::Rectangle<float> canvas)
@@ -669,17 +669,17 @@ void QuickWave::showMenu (juce::Point<float> at)
 
     juce::Component::SafePointer<QuickWave> safe (this);
     const auto index = marker.has_value() ? marker->second : -1;
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (
-                            juce::Rectangle<int> (1, 1).withPosition (localPointToGlobal (at.toInt()))),
-                        [safe, frame, index] (int item)
-                        {
-                            if (safe == nullptr)
-                                return;
-                            if (item == 1 && safe->onAdd != nullptr)
-                                safe->onAdd (frame);
-                            else if (item == 2 && safe->onDelete != nullptr)
-                                safe->onDelete (index);
-                        });
+    myzel::workbench::openMenu (menu, juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (
+                                    juce::Rectangle<int> (1, 1).withPosition (localPointToGlobal (at.toInt()))),
+                                [safe, frame, index] (int item)
+                                {
+                                    if (safe == nullptr)
+                                        return;
+                                    if (item == 1 && safe->onAdd != nullptr)
+                                        safe->onAdd (frame);
+                                    else if (item == 2 && safe->onDelete != nullptr)
+                                        safe->onDelete (index);
+                                });
 }
 
 } // namespace agate::ui::quick

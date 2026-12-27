@@ -281,7 +281,7 @@ void RowList::render (juce::Graphics& g)
         if (paintRow != nullptr)
             paintRow (g, r, area);
         if (r == cursor && hasKeyboardFocus (false))
-            draw::focusRing (g, area.toFloat().reduced (2.0f, 1.0f), 3.0f);
+            draw::focusRing (g, *this, area.toFloat().reduced (4.0f, 3.0f), 3.0f);
     }
 
     if (const auto th = thumb(); ! th.isEmpty())

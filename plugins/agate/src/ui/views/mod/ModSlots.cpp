@@ -229,7 +229,7 @@ void showActionMenu (juce::Component& at, std::shared_ptr<ActionMenu> menu)
     if (auto* shell = at.findParentComponentOfClass<myzel::workbench::EditorShell>())
         shell->showMenu (at, menu->menu, run);
     else
-        menu->menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&at), run);
+        myzel::workbench::openMenu (menu->menu, juce::PopupMenu::Options().withTargetComponent (&at), run);
 }
 
 namespace

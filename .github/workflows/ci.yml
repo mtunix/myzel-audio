@@ -67,7 +67,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev \
             libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
-            libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev xvfb ccache
+            libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev libxtst6 xvfb ccache
 
       - name: Cache CPM downloads
         uses: actions/cache@v4

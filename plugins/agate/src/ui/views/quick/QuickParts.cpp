@@ -278,7 +278,7 @@ void QuickSlider::paint (juce::Graphics& g)
     g.drawEllipse (thumb.reduced (0.75f), 1.5f);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, thumb.expanded (3.0f), 9.0f);
+        draw::focusRing (g, *this, thumb.expanded (3.0f), 9.0f);
 }
 
 //==============================================================================
@@ -362,7 +362,7 @@ void DragOutButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.drawText (text, content, juce::Justification::centredLeft, false);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area, draw::buttonCorner);
+        draw::focusRing (g, *this, area, draw::buttonCorner);
 }
 
 void DragOutButton::mouseDrag (const juce::MouseEvent& e)
@@ -426,7 +426,7 @@ void CheckButton::paintButton (juce::Graphics& g, bool highlighted, bool)
     g.drawText (text, area, juce::Justification::centredLeft, false);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, getLocalBounds().toFloat(), 4.0f);
+        draw::focusRing (g, *this, getLocalBounds().toFloat(), 4.0f);
 }
 
 } // namespace agate::ui::quick

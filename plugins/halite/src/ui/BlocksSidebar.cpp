@@ -222,7 +222,7 @@ void BlockList::paint (juce::Graphics& g)
     }
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, getLocalBounds().toFloat().reduced (3.0f), 4.0f);
+        draw::focusRing (g, *this, getLocalBounds().toFloat().reduced (3.0f), 4.0f);
 }
 
 void BlockList::mouseDown (const juce::MouseEvent& e)

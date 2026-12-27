@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/FocusReturn.h"
 #include "common/ui/Theme.h"
 
 namespace myzel::ui
@@ -47,6 +48,7 @@ private:
     Options options;
     juce::String error;
     juce::TextEditor textField;
+    FocusReturn focus;
     std::unique_ptr<DialogButton> okButton, cancelButton;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InlineDialog)

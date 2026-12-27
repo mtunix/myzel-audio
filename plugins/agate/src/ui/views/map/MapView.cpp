@@ -544,7 +544,7 @@ void MapView::paint (juce::Graphics& g)
         const auto* z = model.focusZone();
         const auto area = z != nullptr ? geo.zoneRect (*z).expanded (4.0f).getIntersection (geo.plot.expanded (2.0f))
                                        : geo.plot.reduced (2.0f);
-        wb::draw::focusRing (g, area, 3.0f);
+        wb::draw::focusRing (g, *this, area, 3.0f);
     }
 }
 
@@ -1138,7 +1138,7 @@ void MapView::showContextMenu()
     if (auto* shell = findParentComponentOfClass<wb::EditorShell>())
         shell->showMenu (*this, std::move (menu), chosen);
     else
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), chosen);
+        wb::openMenu (std::move (menu), juce::PopupMenu::Options().withTargetComponent (this), chosen);
 }
 
 //==============================================================================

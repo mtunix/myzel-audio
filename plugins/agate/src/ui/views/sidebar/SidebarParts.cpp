@@ -55,7 +55,7 @@ void RuleRow::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.drawText (fitted (label, labelFont, (float) area.getWidth() - 6.0f), area, juce::Justification::centredLeft, false);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, getLocalBounds().toFloat().reduced (2.0f, 1.0f), 3.0f);
+        draw::focusRing (g, *this, getLocalBounds().toFloat().reduced (2.0f, 1.0f), 3.0f);
 }
 
 //==============================================================================
@@ -90,7 +90,7 @@ void PreviewButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     }
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, disc.expanded (2.0f), d * 0.5f + 2.0f);
+        draw::focusRing (g, *this, disc.expanded (2.0f), d * 0.5f + 2.0f);
 }
 
 //==============================================================================

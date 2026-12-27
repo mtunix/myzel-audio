@@ -142,7 +142,7 @@ void SidebarView::openMenu (juce::Component& target, juce::PopupMenu menu, std::
     if (auto* shell = findParentComponentOfClass<myzel::workbench::EditorShell>())
         shell->showMenu (target, std::move (menu), std::move (chosen));
     else
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target), std::move (chosen));
+        myzel::workbench::openMenu (std::move (menu), juce::PopupMenu::Options().withTargetComponent (&target), std::move (chosen));
 }
 
 void SidebarView::openDialog (myzel::workbench::Dialog::Options o)

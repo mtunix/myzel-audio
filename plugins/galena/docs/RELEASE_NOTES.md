@@ -11,6 +11,8 @@
 - **Units show once:** REAPER, and any other VST3 host that adds the unit itself, showed it twice in its
   own parameter list ("0.0 dB dB").
 - **Opening a session is safer** in hosts that do it in the background.
+- **On Linux, the host's keys work again** after a click into the window: Space starts and stops the
+  song. Keys the plugin has no use for used to go nowhere.
 - **LV2 on Linux:** in rare cases, adding or removing the plugin could crash the host. REAPER also
   showed every control you had not touched as 0 in its own parameter list; the sound was right.
   A second render now starts from silence, like the first: it could carry over the end of the one before.

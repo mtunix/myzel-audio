@@ -1,0 +1,113 @@
+--- a/modules/juce_gui_basics/native/juce_XWindowSystem_linux.cpp
++++ b/modules/juce_gui_basics/native/juce_XWindowSystem_linux.cpp
+@@ -1729,6 +1729,7 @@
+ 
+     deleteIconPixmaps (windowH);
+     dragAndDropStateMap.erase (peer);
++    forgetHeldKeys (windowH);
+ 
+     XWindowSystemUtilities::ScopedXLock xLock;
+ 
+@@ -3833,11 +3834,54 @@
+     if (oldMods != ModifierKeys::getCurrentModifiers())
+         peer->handleModifierKeysChange();
+ 
++    // Read first: a key can close the window.
++    const auto parentWindow = peer->getParentWindow();
++    const auto held = std::pair ((::Window) peer->getNativeHandle(), keyEvent.keycode);
++    const auto firstPress = keysHeld.try_emplace (held, false).second;
++    auto used = false;
++
+     if (keyDownChange)
+-        peer->handleKeyUpOrDown (true);
++        used = peer->handleKeyUpOrDown (true);
+ 
+     if (keyPressed)
+-        peer->handleKeyPress (keyCode, unicodeChar);
++        used = peer->handleKeyPress (keyCode, unicodeChar) || used;
++
++    const auto now = keysHeld.find (held);
++
++    if (now == keysHeld.end())
++        return;
++
++    // The first press settles it: the repeats of an Escape that closed a dialog stay here, and a key that went on gets
++    // its release there whatever opens meanwhile.
++    if (firstPress)
++        now->second = keyPressed && ! used && parentWindow != 0 && ! keyEvent.send_event
++                       && Component::getCurrentlyModalComponent() == nullptr;
++
++    if (now->second && ! used)
++        passKeyToParent (parentWindow, keyEvent);
++}
++
++void XWindowSystem::forgetHeldKeys (::Window windowH) const
++{
++    for (auto it = keysHeld.begin(); it != keysHeld.end();)
++        it = it->first.first == windowH ? keysHeld.erase (it) : std::next (it);
++}
++
++// An embedded window has the keyboard after a click, so its host sees no key at all: those the editor has no use for
++// (the space bar for the transport) go to it from here. A key another program sent is never passed on, or two could send
++// it to each other for ever.
++void XWindowSystem::passKeyToParent (::Window parentWindow, const XKeyEvent& keyEvent) const
++{
++    XEvent event;
++    zerostruct (event);
++    event.xkey = keyEvent;
++    event.xkey.window = parentWindow;
++    event.xkey.subwindow = None;
++
++    XWindowSystemUtilities::ScopedXLock xLock;
++    X11Symbols::getInstance()->xSendEvent (display, parentWindow, True,
++                                           keyEvent.type == KeyRelease ? KeyReleaseMask : KeyPressMask, &event);
++    X11Symbols::getInstance()->xFlush (display);
+ }
+ 
+ void XWindowSystem::handleKeyReleaseEvent (LinuxComponentPeer* peer, const XKeyEvent& keyEvent) const
+@@ -3860,6 +3904,14 @@
+ 
+     if (! isKeyReleasePartOfAutoRepeat)
+     {
++        if (const auto held = keysHeld.find ({ (::Window) peer->getNativeHandle(), keyEvent.keycode }); held != keysHeld.end())
++        {
++            if (held->second && peer->getParentWindow() != 0)
++                passKeyToParent (peer->getParentWindow(), keyEvent);
++
++            keysHeld.erase (held);
++        }
++
+         updateKeyStates ((int) keyEvent.keycode, false);
+         KeySym sym;
+ 
+@@ -4033,6 +4085,9 @@
+ 
+ void XWindowSystem::handleFocusOutEvent (LinuxComponentPeer* peer) const
+ {
++    // Their releases go elsewhere.
++    forgetHeldKeys ((::Window) peer->getNativeHandle());
++
+     if (! isFocused ((::Window) peer->getNativeHandle()) && peer->focused)
+     {
+         peer->focused = false;
+--- a/modules/juce_gui_basics/native/juce_XWindowSystem_linux.h
++++ b/modules/juce_gui_basics/native/juce_XWindowSystem_linux.h
+@@ -326,6 +326,8 @@
+     //==============================================================================
+     void handleKeyPressEvent        (LinuxComponentPeer*, XKeyEvent&) const;
+     void handleKeyReleaseEvent      (LinuxComponentPeer*, const XKeyEvent&) const;
++    void passKeyToParent            (::Window, const XKeyEvent&) const;
++    void forgetHeldKeys             (::Window) const;
+     void handleWheelEvent           (LinuxComponentPeer*, int64, Point<float>, float) const;
+     void handleButtonPressEvent     (LinuxComponentPeer*, int64, Point<float>, int) const;
+     void handleButtonPressEvent     (LinuxComponentPeer*, int, int, ::Time, Point<double>) const;
+@@ -399,6 +401,9 @@
+ 
+     std::optional<ForwardedClick> lastForwardedClick;
+ 
++    // The keys held in each window, and whether they went on to its host.
++    mutable std::map<std::pair<::Window, unsigned int>, bool> keysHeld;
++
+     //==============================================================================
+     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (XWindowSystem)
+ };

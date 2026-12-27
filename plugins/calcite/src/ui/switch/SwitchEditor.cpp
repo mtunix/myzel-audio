@@ -51,7 +51,6 @@ SwitchEditor::SwitchEditor (SwitchProcessor& p)
       vblank (this, [this] (double t) { animateFrame (t); })
 {
     setTitle ("Calcite Switch");
-    setWantsKeyboardFocus (true);
 
     for (auto* c : std::initializer_list<juce::Component*> { &header, &mixPanel, &matchSwitch, &statusLine, &placementButton })
         addAndMakeVisible (c);

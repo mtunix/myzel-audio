@@ -144,6 +144,17 @@ void checkNames (Bench& bench)
     bench.dbl().setUserName ("Double left");
     w.frames (2);
     check (field.getText() == "Double left", "a name set elsewhere reaches the field");
+
+    w->addToDesktop (0);
+    w->setVisible (true);
+    for (const auto* key : { "Return", "Escape" })
+    {
+        field.grabKeyboardFocus();
+        const auto typing = field.hasKeyboardFocus (false);
+        juce::String (key) == "Return" ? field.onReturnKey() : field.onEscapeKey();
+        check (typing && w->hasKeyboardFocus (false), (juce::String (key) + " leaves the field to the editor, which keeps undo and the letters").toRawUTF8());
+    }
+    w->removeFromDesktop();
 }
 
 void checkFollow (Bench& bench)

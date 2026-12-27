@@ -237,7 +237,7 @@ void KeyboardStrip::paint (juce::Graphics& g)
     if (hasKeyboardFocus (false))
     {
         const auto span = geo.keySpan (focusKey);
-        myzel::workbench::draw::focusRing (g, juce::Rectangle<float> (span.getStart(), keysTop, span.getLength(), keysHeight).reduced (1.0f), 2.0f);
+        myzel::workbench::draw::focusRing (g, *this, juce::Rectangle<float> (span.getStart(), keysTop, span.getLength(), keysHeight).reduced (1.0f), 2.0f);
     }
 }
 

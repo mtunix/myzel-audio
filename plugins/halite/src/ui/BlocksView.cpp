@@ -995,7 +995,7 @@ void BlocksView::paint (juce::Graphics& g)
     paintPlayhead (g);
 
     if (ringShown && hasKeyboardFocus (false))
-        draw::focusRing (g, getLocalBounds().toFloat().reduced (3.0f), 4.0f);
+        draw::focusRing (g, *this, getLocalBounds().toFloat().reduced (3.0f), 4.0f);
 }
 
 void BlocksView::resized()
@@ -1093,12 +1093,12 @@ void BlocksView::mouseDown (const juce::MouseEvent& e)
         if (held.id != 0 && ! model.isSelected (held.id))
             model.select ({ held.id }, held.id);
         const auto seconds = map.secondsAt (e.position.x);
-        menuFor (held, seconds).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(),
-                                               [safe = juce::Component::SafePointer<BlocksView> (this), seconds] (int result)
-                                               {
-                                                   if (safe != nullptr && result > 0)
-                                                       safe->performMenuItem (result, seconds);
-                                               });
+        openMenu (menuFor (held, seconds), juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(),
+                  [safe = juce::Component::SafePointer<BlocksView> (this), seconds] (int result)
+                  {
+                      if (safe != nullptr && result > 0)
+                          safe->performMenuItem (result, seconds);
+                  });
         return;
     }
 

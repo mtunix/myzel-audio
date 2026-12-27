@@ -526,14 +526,14 @@ void WavePlot::drawMarkers (juce::Graphics& g)
             g.drawRoundedRectangle (c.area.reduced (0.5f), 4.0f, 1.0f);
         }
         if (focused && (c.marker == keyed || (keyed == Marker::loopStart && c.marker == Marker::loop)))
-            myzel::workbench::draw::focusRing (g, c.area.expanded (2.0f), 5.0f);
+            myzel::workbench::draw::focusRing (g, *this, c.area.expanded (2.0f), 5.0f);
     }
 
     if (focused && (keyed == Marker::fadeIn || keyed == Marker::fadeOut || keyed == Marker::anchor
                     || (keyed == Marker::crossfade && z->loop.crossfade == 0)))
     {
         const auto y = keyed == Marker::anchor ? wa.getBottom() - 5.0f : keyed == Marker::crossfade ? wa.getBottom() - 6.0f : wa.getY() + 6.0f;
-        myzel::workbench::draw::focusRing (g, juce::Rectangle<float> (14.0f, 14.0f).withCentre ({ x (keyed), y }), 3.0f);
+        myzel::workbench::draw::focusRing (g, *this, juce::Rectangle<float> (14.0f, 14.0f).withCentre ({ x (keyed), y }), 3.0f);
     }
 }
 

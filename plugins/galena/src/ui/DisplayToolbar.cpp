@@ -73,7 +73,7 @@ void FieldButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.drawText (fitted (value, g.getCurrentFont(), content.getWidth()), content, juce::Justification::centredLeft, false);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area, corner);
+        draw::focusRing (g, *this, area, corner);
 }
 
 //==============================================================================

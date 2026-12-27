@@ -26,6 +26,8 @@ sudo apt install build-essential cmake ninja-build git pkg-config \
     libxinerama-dev libxrandr-dev libxrender-dev
 ```
 
+The UI self-tests also press real keys where `libxtst6` is installed, and skip that check without it.
+
 JUCE, the CLAP extensions, melatonin_blur, chowdsp_wdf and Catch2 are fetched by CPM. JUCE gets the
 patches in [`cmake/patches/`](cmake/patches) (each named in the root `CMakeLists.txt` with its reason);
 CPM keys the patched copy by the patch's path, so a changed patch takes a new file name. The patches

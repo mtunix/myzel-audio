@@ -562,6 +562,7 @@ int runUiSelfTest (const ScratchSession& scratch)
     checkTwoViews (processor, *editor, spec);
     checkManualContrast();
     editor.reset();
+    checkKeyboardInHost<ViridianProcessor, ViridianEditor> (processor);
     checkGoneMidDrag (processor);
 
     std::printf ("%s: %d failure(s)\n", failures == 0 ? "PASSED" : "FAILED", failures);

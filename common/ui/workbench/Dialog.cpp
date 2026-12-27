@@ -37,7 +37,7 @@ namespace
             g.drawText (getButtonText(), area, juce::Justification::centred, false);
 
             if (hasKeyboardFocus (false))
-                draw::focusRing (g, area, 6.0f);
+                primary ? draw::focusRingOnFill (g, area, 6.0f) : draw::focusRing (g, *this, area, 6.0f);
         }
 
     private:
@@ -69,7 +69,7 @@ public:
             g.fillRect (area.getX() + 4.0f, y, area.getWidth() - 8.0f, 1.0f);
         }
         if (hasKeyboardFocus (false))
-            draw::focusRing (g, area, 4.0f);
+            draw::focusRing (g, *this, area, 4.0f);
     }
 };
 
@@ -136,6 +136,7 @@ void Dialog::open (Options o)
     linkButton->setTitle (options.linkLabel.upToFirstOccurrenceOf (arrow, false, false));
     linkButton->setVisible (options.linkLabel.isNotEmpty());
 
+    focus.remember (*this);
     setVisible (true);
     toFront (true);
     resized();
@@ -154,6 +155,7 @@ void Dialog::open (Options o)
 
 void Dialog::close()
 {
+    focus.giveBack (*this);
     setVisible (false);
     options = {};
 }

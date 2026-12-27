@@ -350,7 +350,7 @@ void WaveCandidateList::paint (juce::Graphics& g)
             g.fillRoundedRectangle (row, 4.0f);
         }
         if (focused && i == cursor)
-            myzel::workbench::draw::focusRing (g, row, 4.0f);
+            myzel::workbench::draw::focusRing (g, *this, row, 4.0f);
 
         auto cells = row.reduced (6.0f, 0.0f);
         g.setFont (mono);

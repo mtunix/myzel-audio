@@ -40,7 +40,7 @@ void LampButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.drawText (getName(), content, juce::Justification::centredLeft, false);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area, radius);
+        draw::focusRing (g, *this, area, radius);
 }
 
 //==============================================================================

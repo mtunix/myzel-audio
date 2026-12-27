@@ -173,7 +173,7 @@ void EventTotals::paint (juce::Graphics& g)
         g.drawRoundedRectangle (bounds.reduced (4.0f, 3.0f), 4.0f, 1.0f);
     }
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, bounds.reduced (4.0f, 3.0f), 4.0f);
+        draw::focusRing (g, *this, bounds.reduced (4.0f, 3.0f), 4.0f);
 }
 
 void EventTotals::mouseDown (const juce::MouseEvent& e)
@@ -447,7 +447,7 @@ void EventList::paint (juce::Graphics& g)
     }
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, getLocalBounds().toFloat().reduced (3.0f), 4.0f);
+        draw::focusRing (g, *this, getLocalBounds().toFloat().reduced (3.0f), 4.0f);
 }
 
 void EventList::mouseDown (const juce::MouseEvent& e)
@@ -762,7 +762,7 @@ void LearnHistogram::paint (juce::Graphics& g)
     }
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, bounds.reduced (4.0f, 3.0f), 4.0f);
+        draw::focusRing (g, *this, bounds.reduced (4.0f, 3.0f), 4.0f);
 }
 
 bool LearnHistogram::dismiss()

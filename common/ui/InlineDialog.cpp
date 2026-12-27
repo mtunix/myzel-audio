@@ -105,6 +105,7 @@ void InlineDialog::open (Options newOptions)
     textField.setVisible (options.withTextField);
     textField.setText (options.initialText, false);
 
+    focus.remember (*this);
     setVisible (true);
     toFront (true);
     resized();
@@ -126,6 +127,7 @@ void InlineDialog::open (Options newOptions)
 
 void InlineDialog::close()
 {
+    focus.giveBack (*this);
     setVisible (false);
     options = {};
 }

@@ -50,7 +50,7 @@ void Header::PresetName::paintButton (juce::Graphics& g, bool highlighted, bool 
     }
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area.reduced (1.0f), 4.0f);
+        draw::focusRing (g, *this, area.reduced (1.0f), 4.0f);
 }
 
 Header::Header (Controller& c, const char* bypassParameter)

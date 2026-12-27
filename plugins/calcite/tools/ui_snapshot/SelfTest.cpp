@@ -642,6 +642,16 @@ void checkTap()
     field.onEscapeKey();
     check (tap.getTapName() == "Reference" && field.getText() == "Reference", "Escape leaves the name as it was");
 
+    editor.addToDesktop (0);
+    for (const auto* key : { "Return", "Escape" })
+    {
+        field.grabKeyboardFocus();
+        const auto typing = field.hasKeyboardFocus (false);
+        juce::String (key) == "Return" ? field.onReturnKey() : field.onEscapeKey();
+        check (typing && editor.hasKeyboardFocus (false), (juce::String (key) + " leaves the field to the editor").toRawUTF8());
+    }
+    editor.removeFromDesktop();
+
     tap.setTapName ("From a session");
     frames (editor, 1);
     check (field.getText() == "From a session", "a name restored by the host shows in the field");

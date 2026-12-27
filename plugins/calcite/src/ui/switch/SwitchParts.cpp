@@ -31,7 +31,7 @@ void SlotMenuButton::paintButton (juce::Graphics& g, bool highlighted, bool down
     wb::draw::icon (g, wb::Icon::caretDown, box.withSizeKeepingCentre (10.0f, 10.0f), highlighted ? t.text : t.secondary);
 
     if (hasKeyboardFocus (false))
-        wb::draw::focusRing (g, box, wb::draw::buttonCorner);
+        wb::draw::focusRing (g, *this, box, wb::draw::buttonCorner);
 }
 
 //==============================================================================
@@ -120,7 +120,7 @@ void ListenPanel::paintButton (juce::Graphics& g, bool highlighted, bool down)
     }
 
     if (hasKeyboardFocus (false))
-        wb::draw::focusRing (g, box, panelCorner);
+        wb::draw::focusRing (g, *this, box, panelCorner);
 }
 
 //==============================================================================
@@ -168,7 +168,7 @@ void PlacementButton::paintButton (juce::Graphics& g, bool highlighted, bool dow
     g.drawText (text, inner, juce::Justification::centredLeft, false);
 
     if (hasKeyboardFocus (false))
-        wb::draw::focusRing (g, box, wb::draw::buttonCorner);
+        wb::draw::focusRing (g, *this, box, wb::draw::buttonCorner);
 }
 
 //==============================================================================

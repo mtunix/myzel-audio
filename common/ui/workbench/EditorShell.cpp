@@ -1,5 +1,7 @@
 #include "common/ui/workbench/EditorShell.h"
 
+#include "common/ui/FocusReturn.h"
+#include "common/ui/HostKeys.h"
 #include "common/ui/workbench/ManualLook.h"
 #include "common/ui/workbench/UserSettings.h"
 #include "common/ui/workbench/Widgets.h"
@@ -31,6 +33,8 @@ EditorShell::EditorShell (juce::AudioProcessor& p, Window w)
     setLookAndFeel (&look);
     setOpaque (true);
     setFocusContainerType (FocusContainerType::keyboardFocusContainer);
+    setWantsKeyboardFocus (true);   // with no control in focus: a host's wrapper would swallow undo and F1
+    setMouseClickGrabsKeyboardFocus (false);   // a click on the background leaves the host its keys
 
     themeEvents->addChangeListener (this);
     juce::Desktop::getInstance().addDarkModeSettingListener (this);
@@ -51,6 +55,9 @@ void EditorShell::closing()
     // A focused part going with the editor hands its focus on, and the help it reports would reach a part already gone.
     if (hasKeyboardFocus (true))
         juce::Component::unfocusAllComponents();
+
+    // JUCE leaves a menu open when its target goes.
+    juce::PopupMenu::dismissAllActiveMenus();
 
     if (session != nullptr)
         session->removeListener (this);
@@ -208,12 +215,12 @@ void EditorShell::showMenu (juce::Component& target, juce::PopupMenu menu, std::
 {
     manualHelp.close();
     menuOpening();
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target),
-                        [safe = juce::Component::SafePointer<EditorShell> (this), chosen] (int result)
-                        {
-                            if (safe != nullptr && result > 0)
-                                chosen (result);
-                        });
+    openMenu (std::move (menu), juce::PopupMenu::Options().withTargetComponent (&target),
+              [safe = juce::Component::SafePointer<EditorShell> (this), chosen] (int result)
+              {
+                  if (safe != nullptr && result > 0)
+                      chosen (result);
+              });
 }
 
 juce::PopupMenu EditorShell::settingsMenu() const
@@ -341,15 +348,13 @@ juce::String EditorShell::helpValueFor (const juce::Component* source, const Hel
 bool EditorShell::keyPressed (const juce::KeyPress& key)
 {
     // F1 and, while the card is open, Escape; the card closes before anything dismiss() closes.
-    if (manualHelp.handleKey (key))
+    if (manualHelp.handleKey (key) || ui::tabIntoEditor (*this, key) || ui::isDeletion (key) || ui::isSpentFieldUndo (key))
         return true;
 
-    const auto mods = key.getModifiers();
-    const auto letter = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) key.getKeyCode());
-
-    if (auto* c = history(); c != nullptr && mods.isCommandDown() && (letter == 'Z' || letter == 'Y'))
+    if (auto* c = history(); c != nullptr && ui::isUndoOrRedo (key))
     {
-        letter == 'Y' || mods.isShiftDown() ? c->redo() : c->undo();
+        const auto redo = key.getModifiers().isShiftDown() || juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) key.getKeyCode()) == 'Y';
+        redo ? c->redo() : c->undo();
         return true;
     }
 

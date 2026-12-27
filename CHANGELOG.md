@@ -42,6 +42,8 @@ Four new plugins, and a second way of working in Halite.
   opening sessions is safer in hosts that do it in the background; typed values take a decimal comma and
   a printed minus, and text that says nothing leaves a control where it is; a second finger on a touch screen no longer
   takes over a drag.
+- **Linux:** after a click into a plugin's window, the keys it has no use for reach the host again: Space starts and stops
+  the song.
 - **LV2:** REAPER shows a control's value before you have touched it, instead of 0; a render no longer carries over
   the end of the one before it; Mulberry's Reverse locks to the beat with Sync on; adding or removing a plugin no longer
   crashes the host in rare cases.

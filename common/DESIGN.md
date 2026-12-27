@@ -134,6 +134,8 @@ sizes, knob sweep, fade times); each plugin adds its base size and layout grid.
 | `ValueBubble` | the value read-out while hovering or dragging (above large knobs, over a deck knob's printed value); one per panel, a child of the panel, and a knob converts its anchor into the bubble's parent, so knobs nested deeper (the decks' trays) place it right |
 | `HeaderButton`, `PresetDisplay`, `HeaderBar` | the header rail (`HeaderConfig` per plugin) |
 | `InlineDialog` | in-editor prompts (save, rename, delete) |
+| `FocusReturn` | gives the keyboard focus back when a dialog or a view goes, in both kits |
+| `HostKeys` | the keys an editor keeps from the host though nothing in it uses them: Delete and Backspace (a host deletes a track with them), and undo and redo in a text field with nothing left to undo |
 | `KitLookAndFeel` | popup menus, tooltips (in sections, below), text fields |
 | `Tip` | a tooltip in sections, its plain text and markup; `setTip`, `TipWindow` (below) |
 | `TipManual` | F1 growing a Tip into its manual section: `TipCard` (the card in the Tip's look), `TipManual` (the behaviour), `TipManualHost` (*Tooltips*, *The grown Tip*) |
@@ -424,7 +426,9 @@ leaves while every part that reports help still exists). The shell keeps:
 - **the keys**: F1 (the card), Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y run `history()`'s `undo()` and `redo()` (the
   controller's, never its undo manager directly; none leaves the keys to the host), Escape closes the card, else
   runs `dismiss()`;
-- **menus** (`showMenu`: async, the choice dropped once the editor is gone, `menuOpening` first) and **the
+- **menus** (`showMenu`: async, the choice dropped once the editor is gone, `menuOpening` first; an open one closes with
+  the editor; every menu, the parts' own too, opens through `openMenu`, since JUCE's `showMenuAsync` alone draws it in
+  JUCE's own look) and **the
   session**: `followSession (state)` with the processor's state tree itself (a redirect reaches only that
   object's listeners), then `sessionRestored()` on the message thread, also for a restore off it;
 - **the frame clock's step** (`frameStep`: a sixtieth at the first vblank, never above 0.1 s).
@@ -444,7 +448,7 @@ self-test runs.
 | `Theme` | the Navy tokens and the lane palette (accent, second accent, categorical set), `brand()`, the lane's contrast pairs, themes (Dark, Light, System), `contrast`, the fonts and type sizes; defines the family kit's `Theme::palette()`, `look()` and `studio()` from the tokens, for what a workbench plugin links (`EditorController`) and never shows |
 | `Help.h` | `HelpText` (a name and one sentence), `HelpHost` |
 | `Controller` | parameter access, gestures and undo steps, the status line's help and messages, the plugin's hooks (above) |
-| `Widgets` | `ValueControl`, `RingKnob`, `ValueField`, `Segmented`, `ToolButton`, `MenuButton`, `FilledButton`, `Switch`, `SoloButton`, `BandPill`, icons |
+| `Widgets` | `openMenu`, `ValueControl`, `RingKnob`, `ValueField`, `Segmented`, `ToolButton`, `MenuButton`, `FilledButton`, `Switch`, `SoloButton`, `BandPill`, icons |
 | `Bindings` | a parameter as a knob's or field's value (`ParameterBinding`, the ID may follow a mode), and an Auto-or-release pair as one control (`SpeedBinding`) |
 | `Header` | the wordmark, the preset field, A/B, undo, redo, the latency read-out, Bypass, ⚙ |
 | `EditorShell`, `PresetMenus` | the editor's shell and the Header's preset and A/B menus (above) |
@@ -577,7 +581,13 @@ mono; meters 8; knob values 13 / 11 mono (11.5 / 10 on compact knobs); totals 17
   the release as it was left; a drag runs through from the shortest. Typed `auto` or a time.
 - **Dimmed, still editable** (`setDimmed`): a control that does nothing in the current mode is drawn
   quieter and stays editable; its label stays `secondary`.
-- **Focus rings** (`focus`, 1.5 px) show only for keyboard focus: a click never takes focus. Every control
+- **Focus rings** (`focus`, 1.5 px) show only for keyboard focus: a click on a control never takes it. The ring lies 2 px outside
+  the control where its component has the room, else along its edge (`draw::focusRing`); on an accent fill it lies inside,
+  in `onAccent` (`draw::focusRingOnFill`). A dialog or view that closes gives the focus back to where it was, else to
+  the editor (`FocusReturn`): JUCE would hand it to the first control beside it. The editor itself wants the focus, in both
+  kits, and draws no ring: with no control in focus a host's wrapper would get the keys, and undo and F1 would do
+  nothing. Tab goes on from it to its first control (`tabIntoEditor`). On macOS and
+  Windows a click on a workbench editor's background leaves the host its keys; on Linux the window has them after any click. Every control
   carries its help as its accessible description; knobs and fields are sliders with a value interface.
 
 ### Header, status line, dialog, settings
@@ -1007,7 +1017,14 @@ created or deleted. JUCE's LV2 wrapper on Linux did both on the host's thread an
 patch (`cmake/patches/juce-lv2-wrapper.patch`) holds the message thread meanwhile, for a second at most: with an editor open it is
 the host's own UI thread, which the host may be blocking. The "LV2 lifecycle" tests check it.
 
-The same patch answers `patch:Get` with the value asked for, or all of them (*to confirm*; the "LV2 values" tests). JUCE
+On Linux an embedded editor has the keyboard after a click into it, and the host sees no key at all. JUCE dropped those the
+editor has no use for, so Space no longer started the song. A second patch (`cmake/patches/juce-x11-host-keys.patch`) sends
+them on to the window that holds the editor, press and release, but none that another program sent, which could go round
+for ever. A key's first press settles where it goes until it is let go: the repeats of an Escape that closed a dialog stay
+in the editor, and a key the host has is let go there too, though a menu opened meanwhile. The self-tests press real keys in a plain X11 window (`common/testing/HostKeyTest.h`); in REAPER 7.86 Space
+plays and stops from Basalt and Umber.
+
+The LV2 patch also answers `patch:Get` with the value asked for, or all of them (*to confirm*; the "LV2 values" tests). JUCE
 offers its LV2 parameters as `patch:readable` but never answered: REAPER ignores `lv2:default` on such a parameter, asks, and
 showed 0 for every one not touched, while the plugin ran on the right values. REAPER gives such parameters no envelope
 and no modulation either, whatever the plugin does (measured with small test plugins in REAPER 7.86): the README sends REAPER users to the

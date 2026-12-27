@@ -122,6 +122,7 @@ void RelinkDialog::open()
                 searchFolders.add (f);
     }
 
+    focus.remember (*this);
     setVisible (true);
     toFront (true);
     refresh();
@@ -133,6 +134,7 @@ void RelinkDialog::close()
 {
     stop();
     chooser.reset();
+    focus.giveBack (*this);
     setVisible (false);
 }
 

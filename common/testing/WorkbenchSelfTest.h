@@ -1,10 +1,13 @@
 #pragma once
 
+#include "common/testing/HostKeyTest.h"
 #include "common/testing/UiTestKit.h"
+#include "common/ui/workbench/Dialog.h"
 #include "common/ui/workbench/EditorShell.h"
 #include "common/ui/workbench/ManualLook.h"
 #include "common/ui/workbench/UserSettings.h"
 #include "common/ui/workbench/Widgets.h"
+#include "common/ui/workbench/WorkbenchLook.h"
 
 #include <cmath>
 #include <cstdio>
@@ -114,6 +117,126 @@ void checkContrast (OwnPairs&& ownPairs)
             apart = apart && c.fill != t->accentFill && c.fill != t->secondFill && c.text != t->caution;
     expect (apart && &dark.category (wb::Tokens::categoryCount) == &dark.category (0) && &dark.category (-1) == &dark.category (wb::Tokens::categoryCount - 1),
             "six categorical colours apart from the accents and caution; a seventh item cycles to the first");
+}
+
+namespace detail
+{
+    /** The menus open now, the first opened first. */
+    inline std::vector<juce::Component*> menuWindows (const juce::Component& editor)
+    {
+        std::vector<juce::Component*> found;
+        auto& desktop = juce::Desktop::getInstance();
+        for (int i = 0; i < desktop.getNumComponents(); ++i)
+            if (auto* c = desktop.getComponent (i); c != &editor && c->isVisible() && c->getName() == "menu")
+                found.push_back (c);
+        return found;
+    }
+
+    /** Whether the ring's colour runs along all four sides of the component, half way along each. */
+    inline bool ringOnEverySide (juce::Component& c, juce::Colour ink)
+    {
+        constexpr auto scale = 2.0f;
+        const auto image = c.createComponentSnapshot (c.getLocalBounds(), true, scale);
+        const auto w = image.getWidth(), h = image.getHeight();
+        const auto near = [&] (juce::Point<int> from, juce::Point<int> step)
+        {
+            for (int i = 0; i < juce::roundToInt (6.0f * scale); ++i)
+            {
+                const auto p = image.getPixelAt (from.x + step.x * i, from.y + step.y * i);
+                if (std::abs (p.getRed() - ink.getRed()) + std::abs (p.getGreen() - ink.getGreen()) + std::abs (p.getBlue() - ink.getBlue()) < 40)
+                    return true;
+            }
+            return false;
+        };
+        return near ({ w / 2, 0 }, { 0, 1 }) && near ({ w / 2, h - 1 }, { 0, -1 }) && near ({ 0, h / 2 }, { 1, 0 }) && near ({ w - 1, h / 2 }, { -1, 0 });
+    }
+}
+
+/** The editor's menus open in the kit's look, submenus too, in both themes, and close with the editor. */
+template <typename Editor, typename Processor>
+void checkMenus (Processor& p)
+{
+    namespace wb = myzel::workbench;
+    using detail::expect;
+    const auto before = wb::theme::currentName();
+
+    for (const auto name : { wb::ThemeName::dark, wb::ThemeName::light })
+    {
+        auto editor = std::make_unique<Editor> (p);
+        editor->addToDesktop (0);
+        editor->setVisible (true);
+        wb::theme::apply (name);
+
+        juce::PopupMenu sub, menu;
+        sub.addItem (2, "Inner");
+        menu.addSubMenu ("More", sub);
+        menu.addItem (1, "Item");
+        editor->showMenu (*editor, menu, [] (int) {});
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+        if (auto windows = detail::menuWindows (*editor); ! windows.empty())
+        {
+            windows.front()->keyPressed (juce::KeyPress (juce::KeyPress::downKey));
+            windows.front()->keyPressed (juce::KeyPress (juce::KeyPress::rightKey));
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+        }
+
+        const auto windows = detail::menuWindows (*editor);
+        auto styled = windows.size() == 2;
+        for (auto* w : windows)
+            styled = styled && &w->getLookAndFeel() == &editor->getLookAndFeel()
+                     && w->createComponentSnapshot (w->getLocalBounds()).getPixelAt (2, 2) == wb::theme::tokens (name).raised;
+        expect (styled, juce::String (name == wb::ThemeName::dark ? "Dark" : "Light") + ": a menu and its submenu open in the kit's look");
+
+        editor.reset();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+        juce::Component none;
+        expect (detail::menuWindows (none).empty(), "an editor closing with a menu open takes the menu with it");
+    }
+    wb::theme::apply (before);
+}
+
+/** The kit's keyboard focus: a ring on every side of a control, and a dialog that gives the focus back. */
+inline void checkFocus()
+{
+    namespace wb = myzel::workbench;
+    using detail::expect;
+
+    wb::WorkbenchLook look;
+    juce::Component window;
+    window.setLookAndFeel (&look);
+    wb::ToolButton first ("First", wb::Icon::none, "First"), second ("Second", wb::Icon::none, "Second");
+    wb::FilledButton filled ("Filled");
+    wb::Dialog dialog;
+    window.setSize (500, 400);
+    first.setBounds (10, 10, 60, 24);
+    second.setBounds (80, 10, 60, 24);
+    filled.setBounds (150, 10, 80, 24);
+    dialog.setBounds (window.getLocalBounds());
+    for (auto* b : std::initializer_list<juce::Component*> { &first, &second, &filled })
+        window.addAndMakeVisible (b);
+    window.addChildComponent (dialog);
+    window.addToDesktop (0);
+    window.setVisible (true);
+
+    const auto& t = wb::theme::current();
+    second.grabKeyboardFocus();
+    expect (second.hasKeyboardFocus (false) && detail::ringOnEverySide (second, t.focus), "a button's focus ring shows on all four sides");
+    filled.grabKeyboardFocus();
+    expect (filled.hasKeyboardFocus (false) && detail::ringOnEverySide (filled, t.onAccent), "a filled button's ring shows inside its fill");
+
+    const auto openAndClose = [&]
+    {
+        dialog.open ({ .title = "Title", .message = "Message" });
+        const auto taken = dialog.hasKeyboardFocus (true);
+        dialog.close();
+        return taken;
+    };
+    second.grabKeyboardFocus();
+    expect (openAndClose() && second.hasKeyboardFocus (false), "a dialog gives the focus back to the control that had it");
+    window.setWantsKeyboardFocus (true);
+    window.grabKeyboardFocus();
+    expect (openAndClose() && window.hasKeyboardFocus (false), "with no control in focus before, none is after a dialog");
+    window.setLookAndFeel (nullptr);
 }
 
 /**
@@ -236,6 +359,35 @@ void checkShell (Processor& p, const ShellSpec& spec)
         editor.reset();
         expect (focused && juce::Component::getCurrentlyFocusedComponent() == nullptr,
                 "an editor on the desktop closes with a part in keyboard focus, and the focus goes with it");
+    }
+
+    {
+        Editor editor (p);
+        juce::Component host;   // as a plugin format wraps it
+        host.setSize (editor.getWidth(), editor.getHeight());
+        host.addAndMakeVisible (editor);
+        host.addToDesktop (0);
+        host.setVisible (true);
+        juce::Component::unfocusAllComponents();
+        host.grabKeyboardFocus();
+        expect (editor.hasKeyboardFocus (false), "in a host's window the editor itself takes the keys, with no ring on a control");
+
+        const auto controls = editor.createKeyboardFocusTraverser()->getAllComponents (&editor);
+        const auto reached = [&] (juce::ModifierKeys mods)
+        {
+            editor.grabKeyboardFocus();
+            host.getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::tabKey, mods, 0));
+            return juce::Component::getCurrentlyFocusedComponent();
+        };
+        expect (! controls.empty() && reached ({}) == controls.front() && reached (juce::ModifierKeys::shiftModifier) == controls.back(),
+                "Tab goes on to its first control, Shift+Tab to its last");
+    }
+
+    checkMenus<Editor> (p);
+    checkFocus();
+    {
+        Editor editor (p);
+        checkHostKeys (editor);
     }
 }
 

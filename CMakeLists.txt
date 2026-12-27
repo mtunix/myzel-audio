@@ -67,8 +67,10 @@ include(cmake/CPM.cmake)
 # juce-lv2-wrapper.patch: the LV2 wrapper reset the bypass parameter from lv2:enabled on every block (#39; still in
 # JUCE's develop), on Linux it created and deleted the plugin on the host's thread while the message
 # thread was at work on it (#118), it never answered patch:Get, so REAPER showed 0 for every untouched
-# parameter, it told the plugin no song position, and activate() kept what had played before. CPM keys the patched copy by the patch's path, not its contents: a changed
-# patch takes a new file name.
+# parameter, it told the plugin no song position, and activate() kept what had played before.
+# juce-x11-host-keys.patch, for Linux: an embedded editor kept every key after a click, so the host's own (Space for the
+# transport) did nothing; those the editor has no use for go on to the host.
+# CPM keys the patched copy by the patches' paths, not their contents: a changed patch takes a new file name.
 set(juce_patch ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/juce-lv2-wrapper.patch)
 if(CMAKE_HOST_WIN32)
     # Git for Windows' patch first: Strawberry Perl's 2.5.9, often earlier on PATH, crashes on it.
@@ -83,7 +85,7 @@ if(CMAKE_HOST_WIN32)
     find_program(PATCH_EXECUTABLE patch REQUIRED)
     set(juce_patch_args PATCH_COMMAND "${PATCH_EXECUTABLE}" -p1 --binary -i "${juce_patch}")
 else()
-    set(juce_patch_args PATCHES "${juce_patch}")
+    set(juce_patch_args PATCHES "${juce_patch}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/juce-x11-host-keys.patch")
 endif()
 
 CPMAddPackage(

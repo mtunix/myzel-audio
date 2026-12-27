@@ -180,7 +180,10 @@ void AgateEditor::showActiveView()
     if (next != shown)
     {
         if (shown != nullptr)
+        {
+            myzel::ui::FocusReturn().giveBack (*shown);
             shown->setVisible (false);
+        }
         shown = next;
         shown->setVisible (true);
         shown->modelChanged (EditorModel::allChanged);
@@ -190,7 +193,10 @@ void AgateEditor::showActiveView()
     if (panel != shownPanel)
     {
         if (shownPanel != nullptr)
+        {
+            myzel::ui::FocusReturn().giveBack (*shownPanel);
             shownPanel->setVisible (false);
+        }
         shownPanel = panel;
         if (shownPanel != nullptr)
         {

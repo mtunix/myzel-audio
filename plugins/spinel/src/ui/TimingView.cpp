@@ -435,7 +435,7 @@ void TimingView::paint (juce::Graphics& g)
         g.fillRect (playheadX, top, 1.0f, static_cast<float> (getHeight()) - top);
     }
     if (hasKeyboardFocus (false))
-        wb::draw::focusRing (g, getLocalBounds().toFloat().reduced (1.0f), 4.0f);
+        wb::draw::focusRing (g, *this, getLocalBounds().toFloat().reduced (1.0f), 4.0f);
 }
 
 TimingView::Hit TimingView::pointNear (juce::Point<float> at) const

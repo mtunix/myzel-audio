@@ -59,7 +59,7 @@ void MoreButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.drawText ("More", content, juce::Justification::centredLeft, false);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area, draw::buttonCorner);
+        draw::focusRing (g, *this, area, draw::buttonCorner);
 }
 
 LockButton::LockButton()
@@ -99,7 +99,7 @@ void LockButton::paintButton (juce::Graphics& g, bool highlighted, bool)
         g.drawRoundedRectangle (body.reduced (0.65f), 1.5f, 1.3f);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area.reduced (0.5f), 4.0f);
+        draw::focusRing (g, *this, area.reduced (0.5f), 4.0f);
 }
 
 //==============================================================================
@@ -167,12 +167,12 @@ ControlBar::ControlBar (BasaltController& c)
     listen.setHelp (helpFor (params::listen));
     listen.onClick = [this]
     {
-        listenMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&listen),
-                                    [safe = juce::Component::SafePointer<ControlBar> (this)] (int result)
-                                    {
-                                        if (safe != nullptr && result > 0)
-                                            safe->chooseListen (result);
-                                    });
+        openMenu (listenMenu(), juce::PopupMenu::Options().withTargetComponent (&listen),
+                  [safe = juce::Component::SafePointer<ControlBar> (this)] (int result)
+                  {
+                      if (safe != nullptr && result > 0)
+                          safe->chooseListen (result);
+                  });
     };
     mixLock.onClick = [this]
     {

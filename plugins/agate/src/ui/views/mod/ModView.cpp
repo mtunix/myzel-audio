@@ -73,7 +73,7 @@ public:
         g.setFont (fonts->sans (type::button));
         g.drawText (text, getLocalBounds(), juce::Justification::centred, false);
         if (hasKeyboardFocus (false))
-            draw::focusRing (g, getLocalBounds().toFloat(), draw::buttonCorner);
+            draw::focusRing (g, *this, getLocalBounds().toFloat(), draw::buttonCorner);
     }
 
 private:

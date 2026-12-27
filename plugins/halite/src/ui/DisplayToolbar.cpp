@@ -69,7 +69,7 @@ void FollowButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.strokePath (p, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area, draw::buttonCorner);
+        draw::focusRing (g, *this, area, draw::buttonCorner);
 }
 
 //==============================================================================

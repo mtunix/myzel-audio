@@ -62,13 +62,13 @@ SpinelEditor::SpinelEditor (SpinelProcessor& p)
     nameField.setSelectAllWhenFocused (true);
     nameField.setText (processor.getUserName(), false);
     nameField.onTextChange = [this] { nameEdited = true; };
-    nameField.onReturnKey = [this] { commitName(); unfocusAllComponents(); };
+    nameField.onReturnKey = [this] { commitName(); grabKeyboardFocus(); };
     nameField.onFocusLost = [this] { commitName(); };
     nameField.onEscapeKey = [this]
     {
         nameEdited = false;
         nameField.setText (processor.getUserName(), false);
-        unfocusAllComponents();
+        grabKeyboardFocus();
     };
 
     follow.setHelp (controller.help ("follow"));

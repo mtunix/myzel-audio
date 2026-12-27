@@ -260,8 +260,8 @@ Trim's row, Dark and Light, at 420 × 240 and 700 × 400; `18-switch-manual-pane
 - **Lifetime:** both editors opened and closed again and again between blocks; Switch closed on the desktop with
   Trim in keyboard focus (the editor drops the focus first, so no part reports help to a status line already gone).
 
-Not covered there: the host's keyboard path (the self-test calls `keyPressed` and the field's handlers
-directly) and threads (one thread throughout).
+Real key presses in a host's window are covered on Linux (`checkHostKeys`); elsewhere the self-test calls `keyPressed`
+and the field's handlers directly. Not covered: threads (one thread throughout).
 
 ```sh
 cmake --build build-dev --target CalciteUiSnapshot

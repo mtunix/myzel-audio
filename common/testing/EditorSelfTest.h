@@ -2,9 +2,11 @@
 
 #include "common/plugin/StartWet.h"
 #include "common/plugin/UiState.h"
+#include "common/testing/HostKeyTest.h"
 #include "common/testing/ScratchSession.h"
 #include "common/testing/TipManualChecks.h"
 #include "common/testing/UiTestKit.h"
+#include "common/ui/InlineDialog.h"
 #include "common/ui/LampButton.h"
 #include "common/ui/ManualSectionView.h"
 #include "common/ui/PluginEditor.h"
@@ -790,6 +792,87 @@ inline void checkTipManualInViews (ui::PluginEditor& editor, const EditorCheckSp
     checkTipManual (editor, editor.getTipManual(), t);
 }
 
+/** No control takes the keyboard focus unasked: not the header once the view with the focus goes, nor the first control
+    after a dialog. On an editor of its own, in a window as a plugin format's. */
+template <typename Processor, typename Editor>
+void checkFocusReturn (Processor& processor)
+{
+    std::printf ("Keyboard focus after a view or a dialog\n");
+    const auto focused = [] { return juce::Component::getCurrentlyFocusedComponent(); };
+    {
+        Editor editor (processor);
+        juce::Component host;
+        host.setSize (editor.getWidth(), editor.getHeight());
+        host.addAndMakeVisible (editor);
+        host.addToDesktop (0);
+        host.setVisible (true);
+        juce::Component::unfocusAllComponents();
+        host.grabKeyboardFocus();
+        check (focused() == &editor, "in a host's window the editor itself takes the keys, with no ring on a control");
+        host.getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::tabKey));
+        check (focused() != nullptr && focused() != &editor && editor.isParentOf (focused()), "Tab goes on to a control");
+        const auto start = editor.getViewMode();
+
+        for (const auto mode : { ui::ViewMode::studio, ui::ViewMode::panel })
+        {
+            editor.setView (mode == ui::ViewMode::studio ? ui::ViewMode::panel : ui::ViewMode::studio);
+            juce::Component* part = nullptr;
+            std::function<void (juce::Component&)> find = [&] (juce::Component& c)
+            {
+                for (auto* child : c.getChildren())
+                {
+                    if (part == nullptr && child->isShowing() && child->getWantsKeyboardFocus()
+                        && (dynamic_cast<ui::Knob*> (child) != nullptr || dynamic_cast<ui::StudioSlider*> (child) != nullptr))
+                        part = child;
+                    find (*child);
+                }
+            };
+            find (editor);
+            if (part != nullptr)
+                part->grabKeyboardFocus();
+            const auto had = part != nullptr && focused() == part;
+            editor.setView (mode);
+            check (had && focused() == &editor, mode == ui::ViewMode::studio ? "a panel's knob in focus: Studio opens with no control in focus"
+                                                                             : "a studio slider in focus: the panel opens with no control in focus");
+        }
+        editor.setView (start);
+    }
+
+    juce::Component window;
+    juce::TextButton first, second;
+    ui::InlineDialog dialog;
+    window.setSize (600, 400);
+    first.setBounds (10, 10, 60, 24);
+    second.setBounds (80, 10, 60, 24);
+    dialog.setBounds (window.getLocalBounds());
+    window.addAndMakeVisible (first);
+    window.addAndMakeVisible (second);
+    window.addChildComponent (dialog);
+    window.addToDesktop (0);
+    window.setVisible (true);
+    const auto openAndClose = [&]
+    {
+        dialog.open ({ .title = "Title", .message = "Message" });
+        const auto taken = dialog.hasKeyboardFocus (true);
+        dialog.close();
+        return taken;
+    };
+    second.grabKeyboardFocus();
+    check (openAndClose() && focused() == &second, "a dialog gives the focus back to the control that had it");
+    window.setWantsKeyboardFocus (true);
+    window.grabKeyboardFocus();
+    check (openAndClose() && focused() == &window, "with no control in focus before, none is after a dialog");
+}
+
+/** The keyboard in a host's window, on editors of its own. */
+template <typename Processor, typename Editor>
+void checkKeyboardInHost (Processor& processor)
+{
+    checkFocusReturn<Processor, Editor> (processor);
+    Editor hosted (processor);
+    checkHostKeys (hosted);
+}
+
 /** Every check of the shared editor code, in order. Starts and ends in the panel view. */
 template <typename Processor, typename Editor>
 void runEditorChecks (Processor& processor, Editor& editor, const ScratchSession& scratch, const EditorCheckSpec& spec)
@@ -804,6 +887,7 @@ void runEditorChecks (Processor& processor, Editor& editor, const ScratchSession
     checkTipManualInViews (editor, spec);
     checkTwoViews (processor, editor, spec);
     checkManualContrast();
+    checkKeyboardInHost<Processor, Editor> (processor);
 }
 
 } // namespace myzel::testing

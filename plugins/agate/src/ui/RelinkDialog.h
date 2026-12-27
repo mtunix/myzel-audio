@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ui/FocusReturn.h"
 #include "common/ui/workbench/Widgets.h"
 #include "formats/Relink.h"
 #include "ui/EditorModel.h"
@@ -79,6 +80,7 @@ private:
     std::weak_ptr<build::Operation> running;
     formats::relink::Outcome result;
     std::vector<bool> used;
+    myzel::ui::FocusReturn focus;
     std::shared_ptr<RelinkDialog*> alive;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::String shownMessage, primaryLabel;

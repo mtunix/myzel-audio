@@ -1358,7 +1358,7 @@ void QuickView::toggleRecording()
 void QuickView::showMenu (juce::Component& target, juce::PopupMenu menu, std::function<void (int)> chosen)
 {
     juce::Component::SafePointer<QuickView> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target), [safe, chosen] (int item)
+    myzel::workbench::openMenu (std::move (menu), juce::PopupMenu::Options().withTargetComponent (&target), [safe, chosen] (int item)
     {
         if (safe != nullptr && item > 0)
             chosen (item);

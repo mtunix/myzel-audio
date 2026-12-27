@@ -39,13 +39,13 @@ TapEditor::TapEditor (TapProcessor& p)
     nameField.setSelectAllWhenFocused (true);
     nameField.setText (processor.getTapName(), false);
     nameField.onTextChange = [this] { nameEdited = true; };
-    nameField.onReturnKey = [this] { commitName(); unfocusAllComponents(); };
+    nameField.onReturnKey = [this] { commitName(); grabKeyboardFocus(); };
     nameField.onFocusLost = [this] { commitName(); };
     nameField.onEscapeKey = [this]
     {
         nameEdited = false;
         nameField.setText (processor.getTapName(), false);
-        unfocusAllComponents();
+        grabKeyboardFocus();
     };
 
     header.getSettings().setHelp ({ "Settings", "Theme, window size and the manual." });

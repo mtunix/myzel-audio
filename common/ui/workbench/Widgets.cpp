@@ -50,6 +50,15 @@ namespace
     }
 }
 
+void openMenu (juce::PopupMenu menu, const juce::PopupMenu::Options& options, std::function<void (int)> chosen)
+{
+    auto* target = options.getTargetComponent();
+    jassert (target != nullptr);
+    if (target != nullptr)
+        menu.setLookAndFeel (&target->getLookAndFeel());
+    menu.showMenuAsync (options, std::move (chosen));
+}
+
 bool addManualItem (juce::PopupMenu& menu, juce::Component& source, const HelpText& help)
 {
     auto* host = source.findParentComponentOfClass<HelpHost>();
@@ -441,16 +450,16 @@ void ValueControl::showMenu()
     }
     addHostItems (menu, *this, help);
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
-                        [safe = juce::Component::SafePointer<ValueControl> (this)] (int result)
-                        {
-                            if (safe == nullptr)
-                                return;
-                            if (result == 1)
-                                safe->openTextEntry();
-                            else if (result == 2)
-                                safe->binding.setAsEdit (safe->binding.defaultPosition());
-                        });
+    openMenu (menu, juce::PopupMenu::Options().withTargetComponent (this),
+              [safe = juce::Component::SafePointer<ValueControl> (this)] (int result)
+              {
+                  if (safe == nullptr)
+                      return;
+                  if (result == 1)
+                      safe->openTextEntry();
+                  else if (result == 2)
+                      safe->binding.setAsEdit (safe->binding.defaultPosition());
+              });
 }
 
 void ValueControl::resized()
@@ -642,7 +651,7 @@ void ValueField::paint (juce::Graphics& g)
     }
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, box, fieldCorner);
+        draw::focusRing (g, *this, box, fieldCorner);
 }
 
 //==============================================================================
@@ -730,7 +739,7 @@ void HelpedButton::showHelpMenu()
     juce::PopupMenu menu;
     const auto manual = addManualItem (menu, *this, help);
     if (addHostItems (menu, *this, help) || manual)
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
+        openMenu (menu, juce::PopupMenu::Options().withTargetComponent (this));
 }
 
 void HelpedButton::timerCallback()
@@ -798,7 +807,7 @@ public:
         g.drawText (getButtonText(), area, juce::Justification::centred, false);
 
         if (hasKeyboardFocus (false))
-            draw::focusRing (g, area, segmentCorner);
+            draw::focusRing (g, *this, area, segmentCorner);
     }
 
 private:
@@ -1051,10 +1060,18 @@ namespace draw
                       transform);
     }
 
-    void focusRing (juce::Graphics& g, juce::Rectangle<float> area, float corner)
+    void focusRing (juce::Graphics& g, const juce::Component& c, juce::Rectangle<float> area, float corner)
     {
+        // JUCE clips what a component draws to its bounds: half the stroke and no more stays clear of them.
+        const auto ring = area.expanded (2.0f).getIntersection (c.getLocalBounds().toFloat().reduced (0.75f));
         g.setColour (theme::current().focus);
-        g.drawRoundedRectangle (area.expanded (2.0f), corner + 2.0f, 1.5f);
+        g.drawRoundedRectangle (ring, std::max (1.0f, corner + 2.0f - std::max (0.0f, ring.getX() - area.getX() + 2.0f)), 1.5f);
+    }
+
+    void focusRingOnFill (juce::Graphics& g, juce::Rectangle<float> area, float corner)
+    {
+        g.setColour (theme::current().onAccent);
+        g.drawRoundedRectangle (area.reduced (2.5f), std::max (1.0f, corner - 2.5f), 1.5f);
     }
 
     juce::Colour onFill (const Tokens& t)
@@ -1130,7 +1147,7 @@ void ToolButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     }
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area, corner);
+        draw::focusRing (g, *this, area, corner);
 }
 
 //==============================================================================
@@ -1167,7 +1184,7 @@ void MenuButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
                 small ? juce::Justification::centredRight : juce::Justification::centred, false);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area, corner);
+        draw::focusRing (g, *this, area, corner);
 }
 
 //==============================================================================
@@ -1216,7 +1233,7 @@ void FilledButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     }
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area, draw::buttonCorner);
+        draw::focusRingOnFill (g, area, draw::buttonCorner);
 }
 
 //==============================================================================
@@ -1250,7 +1267,7 @@ void Switch::paintButton (juce::Graphics& g, bool highlighted, bool)
     g.fillEllipse (knob);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, track, 5.0f);
+        draw::focusRing (g, *this, track, 5.0f);
 }
 
 //==============================================================================
@@ -1290,7 +1307,7 @@ void SoloButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.drawText ("S", disc, juce::Justification::centred, false);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, disc.expanded (1.0f), diameter * 0.5f + 1.0f);
+        draw::focusRing (g, *this, disc.expanded (1.0f), diameter * 0.5f + 1.0f);
 }
 
 std::unique_ptr<juce::AccessibilityHandler> SoloButton::createAccessibilityHandler()
@@ -1382,7 +1399,7 @@ void BandPill::paintButton (juce::Graphics& g, bool highlighted, bool)
     g.drawText (getButtonText(), content, juce::Justification::centredLeft, false);
 
     if (hasKeyboardFocus (false))
-        draw::focusRing (g, area, corner);
+        draw::focusRing (g, *this, area, corner);
 }
 
 } // namespace myzel::workbench

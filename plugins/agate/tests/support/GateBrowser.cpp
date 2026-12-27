@@ -294,8 +294,8 @@ std::vector<Row> browserLatency (const Options& o)
 {
     std::vector<Row> rows;
     const auto trials = o.quick ? 3 : 8;
-    constexpr double limitMs = 50.0, maxLoad = 2.0;
-    constexpr int readings = 4;
+    constexpr auto limitMs = LatencyRule::limitMs;
+    constexpr auto readings = LatencyRule::readings;
 
     AgateProcessor p;
     p.prepareToPlay (hostRate, blockSize);
@@ -392,11 +392,10 @@ std::vector<Row> browserLatency (const Options& o)
             return r;
         };
 
-        // Load only makes a preview later, so a reading within the limit counts at any load and one over it only on a quiet machine.
+        // Load only makes a preview later: a reading within the limit counts at any load, one over it only on a machine known to be quiet.
         auto r = read (0);
         auto taken = 1;
-        const auto isVoid = [&] { return r.worst > limitMs && r.load > maxLoad; };
-        for (; isVoid() && taken < readings; ++taken)
+        for (; LatencyRule::readAgain (r.worst, r.load, taken); ++taken)
         {
             std::this_thread::sleep_for (std::chrono::seconds (2));
             r = read (taken);
@@ -407,7 +406,7 @@ std::vector<Row> browserLatency (const Options& o)
         const auto note = gates::format ("reading %d of at most %d, %d trials, median %.1f ms, %s, load average %.2f", taken, readings, (int) r.latencies.size(),
                                          r.latencies.empty() ? NAN : gates::percentile (r.latencies, 50.0), cache.c_str(), r.load);
         auto latency = gates::atMost (gateName, group, "click to the first non-zero sample, worst", r.worst, limitMs, "ms", note);
-        if (isVoid())
+        if (LatencyRule::isVoid (r.worst, r.load))
         {
             latency.verdict = gates::Verdict::notGated;
             latency.note = "VOID, load average above 2; " + note;

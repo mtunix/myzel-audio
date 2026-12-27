@@ -467,3 +467,7 @@ rather than reading it whole; new entries are appended here.
     the preset list, which is every import and every instrument in a pack. One opened from a pack or bank also starts
     unmodified, as an imported file does. The name goes in once the load applies, so a failed load changes nothing.
     Rejected: the document's `meta.name` (a file saved under another name would show the old one).
+118. **Gate 13 reads a late preview again when the load is unknown** (2026-12-27, #77, to confirm; extends 106):
+    Windows has no load average, so one busy moment on a shared runner failed the gate at the first reading. Up to
+    four readings, then it fails: with no load to blame, a preview late four times is late. Rejected: void (Windows
+    would never gate).

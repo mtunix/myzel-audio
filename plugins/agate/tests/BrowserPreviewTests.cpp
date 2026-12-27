@@ -14,6 +14,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
+
 using namespace agate;
 using namespace agate::testing;
 
@@ -567,6 +569,25 @@ TEST_CASE ("Listening: previews cut by a new click, a stop, and at the key last 
     REQUIRE (waitForStart (p, preview.previewFile (a, ol)));
     // Paced, so the loader keeps ahead of a voice reading 1.5 times faster than real time.
     save ("last-key-a-fifth-up.wav", run (p, (int) hostRate / block, [] (int) { juce::Thread::sleep (8); }));
+}
+
+TEST_CASE ("Gate 13: a late preview is read again unless the machine is known to be quiet", "[browser][gates]")
+{
+    using Rule = agate::measure::LatencyRule;
+    const auto unknown = std::numeric_limits<double>::quiet_NaN();
+
+    CHECK_FALSE (Rule::readAgain (49.0, unknown, 1));       // within the limit counts at any load
+    CHECK_FALSE (Rule::readAgain (49.0, 9.0, 1));
+    CHECK_FALSE (Rule::readAgain (60.0, 1.0, 1));           // late on a quiet machine fails at once
+    CHECK_FALSE (Rule::isVoid (60.0, 1.0));
+    CHECK (Rule::readAgain (60.0, 3.0, 1));
+    CHECK (Rule::isVoid (60.0, 3.0));
+
+    // Windows tells no load: read again, then it fails, never void.
+    CHECK (Rule::readAgain (60.0, unknown, 1));
+    CHECK (Rule::readAgain (60.0, unknown, 3));
+    CHECK_FALSE (Rule::readAgain (60.0, unknown, 4));
+    CHECK_FALSE (Rule::isVoid (60.0, unknown));
 }
 
 TEST_CASE ("Gate 13: the browser's back end", "[browser][gates][paced]")

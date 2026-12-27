@@ -751,8 +751,9 @@ has a *Gates* table); this list is the summary.
     average 4.40, so the timed rows are void and want a quiet run): longest gap 17.5 ms, preview
     worst 13.4 ms, 0 steals with Out 2 bit-identical and 42 previews heard on Main, no audio-thread
     allocation. M5 (order keys, a 1 ms drain, Settled 95; load 1.33): passes, (a) 17.23 ms, preview
-    12.6 / 33.7 ms (header unread / read) against 50. A preview over 50 ms above load average 2 is void after
-    four readings, and a tmpfs can't drop the cache (Settled 106, #77).
+    12.6 / 33.7 ms (header unread / read) against 50. A preview over 50 ms is read
+    again, four readings at most, unless the load average is known to be 2 or less; still late, it is void above 2 and
+    fails where there is no load average to read (Windows). A tmpfs can't drop the cache (Settled 106, 118, #77).
 
 ## Milestones
 

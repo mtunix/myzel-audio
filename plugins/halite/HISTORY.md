@@ -658,7 +658,7 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
   control on every resize, closed when the control hides, never under its compact height; its value follows the
   control while open.
 - **Blocks (2026-12-26): one gain per ess from a scan of the song, edited by hand; built and run in REAPER, not yet heard or run in Logic.**
-  (Settled 179–183; PLAN.md, *Blocks*; `src/dsp/blocks/NOTES.md`; `src/ui/DESIGN.md`, *Blocks*.) New: `src/dsp/blocks` (finder, player, song edits),
+  (Settled 179–184; PLAN.md, *Blocks*; `src/dsp/blocks/NOTES.md`; `src/ui/DESIGN.md`, *Blocks*.) New: `src/dsp/blocks` (finder, player, song edits),
   `ScanControl` and `SongState` in `src/plugin`, the block view and its sidebar, `HaliteMeasure blocks`, `HaliteTests_blocks`. Auto is
   untouched: the goldens hold, and the 43 old editor scenes differ only in the toolbar strip with Auto | Blocks (and the help dialog's new sentence).
   Gates: *Blocks*, Gates in PLAN.md; missed are the ends of blocks (87.0 % within 35 ms on holdout, 90 asked) and the fades (9e-4, 1e-4 asked).
@@ -818,3 +818,7 @@ Each step ends with its own narrow check (CLAUDE.md, *Verify what you changed*);
   the core is skipped where the half-height is under 4 px.
 - **Other plugins:** none; `common/` is untouched (Halite's kit and tokens are its own until the second
   tool, N2).
+- **Blocks' options (2026-12-27): Fade, Curve and Burst Guard; the ways of working are Auto | Blocks; Logic is told of block edits.** (Settled 182–184;
+  `src/dsp/blocks/NOTES.md`, *Options*.) At the defaults nothing changes. Fades by hand and by Halite agree within 9e-4 (Smooth, 10 ms), 5.4e-3 (Linear) and at worst 1.4e-2
+  (Linear, 5 ms); no clicks at 5 or 50 ms. Burst Guard from Off to 40 ms takes the false cuts from 8.5 to 1.3 a minute and the esses cut from 64 to 38 %.
+  Open: listening, and Logic.

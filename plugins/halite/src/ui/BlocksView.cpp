@@ -110,11 +110,11 @@ float BlocksView::cutBottom (const Block& b) const
 }
 
 template <typename Fn>
-void BlocksView::forEachVisible (Fn&& fn) const
+void BlocksView::forEachVisible (Fn&& fn, double beyondSeconds) const
 {
     const auto& all = model.blocks();
     const auto width = (float) getWidth();
-    const auto from = map.secondsAt (-edgeGrab - 2.0f), to = map.secondsAt (width + edgeGrab + 2.0f);
+    const auto from = map.secondsAt (-edgeGrab - 2.0f) - beyondSeconds, to = map.secondsAt (width + edgeGrab + 2.0f) + beyondSeconds;
     for (auto b = std::partition_point (all.begin(), all.end(), [=] (const Block& x) { return x.end < from; }); b != all.end() && b->start <= to; ++b)
         fn (Item { &*b, map.xOf (b->start), map.xOf (b->end) });
 }
@@ -286,14 +286,15 @@ std::vector<WaveColumn> BlocksView::readColumns() const
     // The cut a column gets, itself drawn at its own place: where a pixel holds many, only an ess louder than what lies
     // around it shows as removed.
     auto block = song.blocks.begin();
+    auto fadesNow = [&] { return blocks::fadesOf (song.blocks, (size_t) (block - song.blocks.begin()), song.options.fadeMs); };
     auto gainAt = [&] (std::int64_t c)
     {
         const auto t = ((double) c + 0.5) * perColumn;
-        while (block != song.blocks.end() && block->end + 0.5 * blocks::fadeSeconds < t)
+        while (block != song.blocks.end() && block->end + 0.5 * fadesNow().out < t)
             ++block;
-        if (block == song.blocks.end() || t < block->start - 0.5 * blocks::fadeSeconds)
+        if (block == song.blocks.end() || t < block->start - 0.5 * fadesNow().in)
             return 1.0f;
-        return juce::Decibels::decibelsToGain (-scales::fadedCutDb (model.cutOf (*block), scales::blockFade (t - block->start, block->end - block->start)), -200.0f);
+        return juce::Decibels::decibelsToGain (-scales::fadedCutDb (model.cutOf (*block), blocks::shareOf (*block, fadesNow(), song.options.curve, t)), -200.0f);
     };
     const auto withS = map.pixelsPerSecond() >= (double) roomForSibilance;
 
@@ -372,7 +373,8 @@ std::vector<WaveColumn> BlocksView::readColumns() const
             return;
         const auto length = b.end - b.start, middle = 0.5 * (b.start + b.end);
         const auto narrow = length < thinnest;
-        const auto reachOut = narrow ? 0.5 * thinnest : 0.5 * length + 0.5 * blocks::fadeSeconds;
+        const auto fades = blocks::fadesOf (song.blocks, (size_t) (item.block - song.blocks.data()), song.options.fadeMs);
+        const auto reachOut = narrow ? 0.5 * thinnest : 0.5 * length + 0.5 * std::max (fades.in, fades.out);
         const auto first = (std::int64_t) std::floor ((middle - reachOut) / perPixel) - map.firstPixel + 1;
         const auto last = (std::int64_t) std::ceil ((middle + reachOut) / perPixel) - map.firstPixel + 1;
         for (auto i = std::max<std::int64_t> (0, first); i < std::min ((std::int64_t) out.size(), last); ++i)
@@ -380,9 +382,9 @@ std::vector<WaveColumn> BlocksView::readColumns() const
             const auto t0 = (double) (map.firstPixel - 1 + i) * perPixel;
             const auto t = juce::jlimit (t0, t0 + perPixel, middle);
             auto& col = out[(size_t) i];
-            col.cut = std::max (col.cut, narrow ? cut : scales::fadedCutDb (cut, scales::blockFade (t - b.start, length)));
+            col.cut = std::max (col.cut, narrow ? cut : scales::fadedCutDb (cut, blocks::shareOf (b, fades, song.options.curve, t)));
         }
-    });
+    }, 0.5 * song.options.fadeMs / 1000.0);
 
     // Zoomed out, the columns brought their own.
     for (auto& col : out)

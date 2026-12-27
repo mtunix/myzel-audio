@@ -144,7 +144,7 @@ private:
     using Block = dsp::blocks::Block;
 
     scales::SongMap mapFor (float scale) const;
-    template <typename Fn> void forEachVisible (Fn&&) const;
+    template <typename Fn> void forEachVisible (Fn&&, double beyondSeconds = 0.0) const;
     std::optional<Item> itemAt (float x) const;
 
     void ask (juce::Rectangle<int> area = {});

@@ -139,9 +139,44 @@ private:
     static constexpr int scanWidth = 110;
 };
 
+/** One of Blocks' options in milliseconds as a field's value: the song's, not a parameter (ScanControl::options). */
+class BlockOptionBinding final : public ValueBinding
+{
+public:
+    enum class Option
+    {
+        fade,
+        guard
+    };
+
+    BlockOptionBinding (HaliteController&, Option);
+
+    HelpText help() const override;
+    float position() const override { return travelOf (value()); }
+    float defaultPosition() const override;
+    void begin() override;
+    void setPosition (float) override;
+    void end() override;
+    juce::String text() const override;
+    void setFromText (const juce::String&) override;
+    float step() const override { return (float) unit / (float) (highest - lowest); }
+    float stepFrom (float position, float travel) const override;
+    juce::StringArray parameterIds() const override { return {}; }
+
+private:
+    float travelOf (int ms) const noexcept { return (float) (ms - lowest) / (float) (highest - lowest); }
+    int value() const;
+    void set (int ms);
+
+    HaliteController& controller;
+    const Option option;
+    const int lowest, highest, unit;
+};
+
 /**
-    The Advanced row (PLAN.md, Parts; More): Ess Speed, Look-ahead, Stereo, Key with Key HPF, Output.
-    Its items flow left to right and wrap into a second row when the window is narrow.
+    The Advanced row (PLAN.md, Parts; More): Ess Speed, Look-ahead, Stereo, Key with Key HPF, Output; in Blocks its
+    Fade, Curve and Burst Guard before them. The items flow left to right into a second row when the window is
+    narrow; where Blocks' would need a third, Ess Speed and Look-ahead, which its blocks do not use, give way.
 */
 class AdvancedRow final : public juce::Component
 {
@@ -161,22 +196,26 @@ public:
     ValueField& getOutput() noexcept { return output; }
     Segmented& getStereo() noexcept { return stereo; }
     Segmented& getKey() noexcept { return key; }
+    ValueField& getFade() noexcept { return fade; }
+    ValueField& getBurstGuard() noexcept { return guard; }
+    Segmented& getCurve() noexcept { return curve; }
 
     std::vector<ValueControl*> valueControls() { return { &speed, &lookahead, &keyHpf, &output }; }
 
 private:
-    std::vector<juce::Component*> items();
+    std::vector<juce::Component*> items (int width);
     int itemWidth (juce::Component*) const;
     int rowHeight() const noexcept { return compact ? 30 : 34; }
-    int rowsFor (int width) const;
+    int rowsFor (const std::vector<juce::Component*>&, int width) const;
 
     HaliteController& controller;
     SpeedBinding speedValue;
     ParameterBinding lookaheadValue, keyHpfValue, outputValue;
+    BlockOptionBinding fadeValue, guardValue;
 
-    ValueField speed, lookahead, keyHpf, output;
-    Segmented stereo, key;
-    bool compact = false;
+    ValueField speed, lookahead, keyHpf, output, fade, guard;
+    Segmented stereo, key, curve;
+    bool compact = false, inBlocks = false;
 
     static constexpr int pad = 16, gap = 20, boxWidth = 72;
 };

@@ -23,6 +23,7 @@ struct Plan
     std::vector<Block> blocks;
     std::vector<Stretch> stretches;
     Detection detection = Detection::voice;     // the unit the blocks' levels are in
+    Options options;
 };
 
 /**
@@ -90,7 +91,7 @@ private:
     struct Way
     {
         Ready* ready = nullptr;
-        std::array<Active, 4> active;           // shortest blocks and fades: at most two at once
+        std::array<Active, 4> active;           // fades never reach past a neighbour: at most two at once
     };
 
     /** What a way makes of one hop: how far the blocks replace the live detector, and their depth. */

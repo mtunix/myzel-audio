@@ -61,12 +61,13 @@ inline blocks::Block blockAt (double start, double end, float levelDb, float tri
 }
 
 inline std::unique_ptr<blocks::Plan> planOf (std::vector<blocks::Block> list, std::vector<blocks::Stretch> stretches,
-                                             Detection detection = Detection::voice)
+                                             Detection detection = Detection::voice, const blocks::Options& options = {})
 {
     auto plan = std::make_unique<blocks::Plan>();
     plan->blocks = std::move (list);
     plan->stretches = std::move (stretches);
     plan->detection = detection;
+    plan->options = options;
     return plan;
 }
 
@@ -127,28 +128,35 @@ struct Host
     }
 };
 
-/** The raised cosine of a cut's crossfade, `seconds` after its centre. */
-inline double risen (double seconds)
+/** A cut's crossfade `length` long, `seconds` after its centre. */
+inline double risen (double seconds, double length = blocks::fadeSeconds, blocks::FadeCurve curve = blocks::FadeCurve::smooth)
 {
-    const auto u = std::clamp (seconds / blocks::fadeSeconds + 0.5, 0.0, 1.0);
-    return 0.5 - 0.5 * std::cos (std::numbers::pi * u);
+    const auto u = std::clamp (seconds / length + 0.5, 0.0, 1.0);
+    return curve == blocks::FadeCurve::linear ? u : 0.5 - 0.5 * std::cos (std::numbers::pi * u);
 }
 
 /** What an engineer's cuts, crossfades and pulled-down pieces do to the sample at `seconds`. */
-inline double handGain (const std::vector<blocks::Block>& list, double seconds, float thresholdDb, float rangeDb)
+inline double handGain (const std::vector<blocks::Block>& list, double seconds, float thresholdDb, float rangeDb, const blocks::Options& o = {})
 {
     auto depth = 0.0;
-    for (const auto& b : list)
-        depth += (1.0 - std::pow (10.0, -(double) blocks::cutDb (b, thresholdDb, rangeDb) / 20.0)) * risen (seconds - b.start) * risen (b.end - seconds);
+    for (size_t i = 0; i < list.size(); ++i)
+    {
+        const auto& b = list[i];
+        const auto fades = blocks::fadesOf (list, i, o.fadeMs);
+        depth += (1.0 - std::pow (10.0, -(double) blocks::cutDb (b, thresholdDb, rangeDb) / 20.0)) * risen (seconds - b.start, fades.in, o.curve)
+                 * risen (b.end - seconds, fades.out, o.curve);
+    }
     return 1.0 - depth;
 }
 
 /** Farther than a fade and the B-spline's reach from every edge: the gain stands still there. */
-inline bool isPlateau (const std::vector<blocks::Block>& list, double seconds, double rate)
+inline bool isPlateau (const std::vector<blocks::Block>& list, double seconds, double rate, const blocks::Options& o = {})
 {
-    const auto reach = 0.5 * blocks::fadeSeconds + 49.0 / rate;
-    return std::none_of (list.begin(), list.end(), [&] (const blocks::Block& b)
-                         { return std::abs (seconds - b.start) <= reach || std::abs (seconds - b.end) <= reach; });
+    for (size_t i = 0; i < list.size(); ++i)
+        if (const auto fades = blocks::fadesOf (list, i, o.fadeMs); std::abs (seconds - list[i].start) <= 0.5 * fades.in + 49.0 / rate
+                                                                    || std::abs (seconds - list[i].end) <= 0.5 * fades.out + 49.0 / rate)
+            return false;
+    return true;
 }
 
 } // namespace halite::testing

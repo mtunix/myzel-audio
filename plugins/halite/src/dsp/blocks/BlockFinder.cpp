@@ -136,10 +136,12 @@ std::span<const Column> columnsIn (const Stretch& stretch, double start, double 
     return to > from ? std::span (stretch.columns).subspan (from, to - from) : std::span<const Column>();
 }
 
-float levelOf (std::span<const Column> columns) noexcept
+float levelOf (std::span<const Column> columns, int guardMs) noexcept
 {
     // A column holds its loudest record: a run that touches six fills four of them, 20 ms.
-    std::array<std::uint8_t, 6> largest {};
+    std::array<std::uint8_t, Options::maxGuardMs / Options::guardStepMs + 2> most {};
+    const auto steps = std::clamp (guardMs, 0, Options::maxGuardMs) / Options::guardStepMs;
+    const auto largest = std::span (most).first (steps > 0 ? (size_t) steps + 2 : 1);
     for (const auto& c : columns)
         if (c.sibilance > largest.back())
         {

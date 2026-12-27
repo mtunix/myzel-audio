@@ -246,6 +246,41 @@ private:
     bool recorded = false;
 };
 
+class ScanControl::OptionsEdit final : public juce::UndoableAction
+{
+public:
+    OptionsEdit (ScanControl& c, const Options& b, const Options& a) : control (c), session (c.adopted), before (b), after (a) {}
+
+    bool perform() override
+    {
+        if (std::exchange (recorded, true))
+            step (after);
+        return true;
+    }
+    bool undo() override
+    {
+        step (before);
+        return true;
+    }
+    int getSizeInUnits() override { return (int) sizeof (*this); }
+
+private:
+    void step (const Options& options)
+    {
+        control.adoptRestored();
+        if (control.adopted != session)
+            return;
+        control.optionsFrom.reset();
+        control.applyOptions (options);
+        control.tellHost();
+    }
+
+    ScanControl& control;
+    const std::uint32_t session;
+    const Options before, after;
+    bool recorded = false;
+};
+
 //==============================================================================
 ScanControl::ScanControl (dsp::HaliteChain& c, juce::UndoManager& um, std::function<dsp::ChainSettings()> s)
     : chain (c), undoManager (um), settings (std::move (s)), chunk (4096)
@@ -274,6 +309,41 @@ void ScanControl::setShape (Shape shape)
         touched();
         tellHost();
     }
+}
+
+void ScanControl::beginOptions()
+{
+    adoptRestored();
+    endOptions();
+    endEdit();
+    optionsFrom = known.options;
+}
+
+void ScanControl::setOptions (const Options& wanted)
+{
+    adoptRestored();
+    const auto alone = ! optionsFrom.has_value();
+    if (alone)
+        beginOptions();
+    if (const auto options = wanted.valid(); ! (options == known.options))
+        applyOptions (options);
+    if (alone)
+        endOptions();
+}
+
+void ScanControl::endOptions()
+{
+    adoptRestored();
+    if (const auto before = std::exchange (optionsFrom, std::nullopt); before.has_value() && ! (*before == known.options))
+        perform (std::make_unique<OptionsEdit> (*this, *before, known.options), "Blocks options");
+}
+
+void ScanControl::applyOptions (const Options& options)
+{
+    dsp::blocks::setOptions (known, options);
+    if (isActive())
+        dsp::blocks::setOptions (base, options);
+    commit();
 }
 
 void ScanControl::tellHost() const
@@ -322,6 +392,7 @@ bool ScanControl::needsScan() const
 
 void ScanControl::finish()
 {
+    endOptions();       // a step of its own before the scan's, or undoing both would mix two rules for the levels
     endRecording();
     if (! isActive())
         return;     // a session came in between
@@ -695,6 +766,7 @@ void ScanControl::adoptRestored()
     }
 
     abandon();
+    optionsFrom.reset();
     editing = false;
     editedFrom.clear();
     changed.clear();
@@ -751,7 +823,7 @@ void ScanControl::save (juce::ValueTree& state) const
         const juce::ScopedLock sl (lock);
         song = shared;
     }
-    if (song == nullptr || song->empty())
+    if (song == nullptr || (song->empty() && song->options == Options {}))
         return;
 
     // Hosts save far more often than a song changes.
@@ -805,6 +877,7 @@ void ScanControl::perform (std::unique_ptr<juce::UndoableAction> action, const j
 void ScanControl::beginEdit (const juce::String& name)
 {
     adoptRestored();
+    endOptions();
     endEdit();
     editing = true;
     editName = name;
@@ -983,6 +1056,7 @@ void ScanControl::reset (std::span<const std::uint32_t> ids)
 void ScanControl::clearAll()
 {
     adoptRestored();
+    endOptions();
     endEdit();
     auto before = isActive() ? base : known;
     if (before.empty() && known.empty())
@@ -993,6 +1067,7 @@ void ScanControl::clearAll()
 
     Song empty;
     empty.nextId = known.nextId;
+    empty.options = known.options;
     replaceSong (empty);
     if (! before.empty())
         perform (std::make_unique<SongReplacement> (*this, std::move (before), std::move (empty)), "Clear blocks");

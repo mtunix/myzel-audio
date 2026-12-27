@@ -919,6 +919,8 @@ TEST_CASE ("Scan: the host hears of what there is to save", "[processor][scan][s
     CHECK (host.heard());
     h.p.getUndoManager().undo();
     CHECK (host.heard());
+    c.setOptions ({ 20, FadeCurve::linear, 20 });
+    CHECK (host.heard());
     c.clearAll();
     CHECK (host.heard());
 
@@ -1000,6 +1002,133 @@ TEST_CASE ("Scan: presets, A/B and automation leave Blocks alone", "[processor][
     for (const auto& file : scratch.getPresetDirectory().findChildFiles (juce::File::findFiles, true))
         CHECK_FALSE (file.loadFileAsString().contains ("Song"));
     CHECK_FALSE (h.p.getState().state.getChildWithName (sessionKeys::song).isValid());
+}
+
+TEST_CASE ("Scan: the options are heard, undone and saved", "[processor][scan][options]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const auto track = voice (songSeconds, 48000.0, song);
+    Host h;
+    auto& c = h.control();
+    auto& um = h.p.getUndoManager();
+    const auto levelsFit = [&]
+    {
+        return std::all_of (h.known().blocks.begin(), h.known().blocks.end(), [&] (const Block& b)
+                            { return myzel::dsp::isExactly (b.levelDb, levelOf (columnsIn (h.known().stretches[0], b.start, b.end), h.known().options.guardMs)); });
+    };
+
+    SECTION ("a guard measures every block again, and its undo gives back every level")
+    {
+        h.scan (track, 0.0, songSeconds);
+        c.setOn (true);
+        um.clearUndoHistory();
+        const auto before = h.known();
+        REQUIRE (before.blocks.size() >= song.size());
+
+        c.beginOptions();
+        for (const auto guard : { 5, 15, 0 })
+            c.setOptions ({ 30, FadeCurve::linear, guard });
+        c.endOptions();
+        CHECK (c.options() == Options { 30, FadeCurve::linear, 0 });
+        CHECK (levelsFit());
+        auto louder = 0;
+        for (size_t i = 0; i < before.blocks.size(); ++i)
+        {
+            CHECK (h.known().blocks[i].levelDb >= before.blocks[i].levelDb);
+            louder += h.known().blocks[i].levelDb > before.blocks[i].levelDb ? 1 : 0;
+        }
+        CHECK (louder > 0);
+
+        // An edit on top, then both back and forth.
+        c.setEdges (h.ids()[1], before.blocks[1].start + 0.02, before.blocks[1].end);
+        const auto after = h.known();
+        um.undo();
+        um.undo();
+        CHECK (h.known() == before);
+        CHECK_FALSE (um.canUndo());
+        um.redo();
+        um.redo();
+        CHECK (h.known() == after);
+    }
+
+    SECTION ("out of range is held, nothing new is no step, another edit closes an open one")
+    {
+        h.scan (track, 0.0, songSeconds);
+        um.clearUndoHistory();
+        c.setOptions ({ 900, FadeCurve::smooth, 13 });
+        CHECK (c.options() == Options { 50, FadeCurve::smooth, 15 });
+        um.clearUndoHistory();
+        c.setOptions (c.options());
+        CHECK_FALSE (um.canUndo());
+
+        c.beginOptions();
+        c.setOptions ({ 20, FadeCurve::smooth, 40 });
+        c.setTrim (one (h.ids()[0]), -3.0f);
+        CHECK_FALSE (c.isSettingOptions());
+        um.undo();
+        CHECK (c.options().guardMs == 40);
+        um.undo();
+        CHECK (c.options() == Options { 50, FadeCurve::smooth, 15 });
+        CHECK (levelsFit());
+    }
+
+    SECTION ("set before and during a scan they hold for what it finds, and undoing the scan leaves them")
+    {
+        c.setOptions ({ 10, FadeCurve::smooth, 0 });
+        c.start();
+        h.play (track, 0.0, 3.0);
+        CHECK (levelsFit());
+        c.beginOptions();
+        c.setOptions ({ 10, FadeCurve::smooth, 40 });
+        h.play (track, 3.0, songSeconds);
+        h.stop();       // the scan ends with the control still held
+        REQUIRE (c.state() == ScanState::ready);
+        c.endOptions();
+        CHECK (levelsFit());
+        const auto scanned = h.known();
+        um.undo();
+        CHECK (h.known().blocks.empty());
+        CHECK (c.options().guardMs == 40);
+        um.undo();
+        CHECK (c.options().guardMs == 0);
+        um.redo();
+        um.redo();
+        CHECK (h.known() == scanned);
+        c.clearAll();
+        CHECK (c.options().guardMs == 40);
+    }
+
+    SECTION ("the session holds them, scanned or not, and an offline render plays them")
+    {
+        c.setOn (true);
+        c.setOptions ({ 40, FadeCurve::linear, 0 });
+        HaliteProcessor empty;
+        restore (empty, stateOf (h.p));
+        CHECK (empty.getScan().options() == c.options());
+
+        h.scan (track, 0.0, songSeconds);
+        const auto session = stateOf (h.p);
+        const auto played = renderFresh (session, track, 48000.0, true);
+        HaliteProcessor again;
+        restore (again, session);
+        CHECK (again.getScan().song() == h.known());
+
+        c.setOptions ({});
+        const auto usual = renderFresh (stateOf (h.p), track, 48000.0, true);
+        auto apart = 0.0f;
+        for (int i = 0; i < played.getNumSamples(); ++i)
+            apart = std::max (apart, std::abs (played.getSample (0, i) - usual.getSample (0, i)));
+        CHECK (apart > 1.0e-3f);
+
+        // Another version's, or damaged: held to what this one has.
+        auto odd = treeOf (session);
+        auto child = odd.getChildWithName (sessionKeys::song);
+        child.setProperty ("fade", -7, nullptr);
+        child.setProperty ("curve", 9, nullptr);
+        child.setProperty ("guard", 1000, nullptr);
+        restore (again, save (odd));
+        CHECK (again.getScan().options() == Options { 5, FadeCurve::smooth, 40 });
+    }
 }
 
 TEST_CASE ("Scan: a session never in Blocks saves nothing of it", "[processor][scan][state]")

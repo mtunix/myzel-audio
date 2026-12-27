@@ -384,7 +384,7 @@ along with a moved region (the plugin notices and asks for a new scan).
 
 | Block | Its cut | Looks |
 |---|---|---|
-| **auto** | what Threshold and Range make of its level, the S it reaches for 20 ms in all | filled, its cut in a chip |
+| **auto** | what Threshold and Range make of its level, the S it holds for 20 ms in all (Burst Guard) | filled, its cut in a chip |
 | **trimmed** | the same and the user's trim | the trim beside the cut |
 | **off** | none | hollow |
 
@@ -404,6 +404,8 @@ along with a moved region (the plugin notices and asks for a new scan).
 - **Follow** (in freeze's place): the view turns the page with the playhead; it lets go when the user scrolls away.
 - **Scan** has four faces: *Scan*; *Play the song* while it waits; *Scanning 1:12*, blocks appearing as they are found; and *Scan
   again* in caution when settings the blocks depend on have changed.
+- **Options** for all blocks, in the Advanced row while Blocks is on: **Fade** 5 to 50 ms (10), **Curve** Smooth or Linear, **Burst Guard** Off to 40 ms
+  (20). The song's, heard without a new scan, undoable, not parameters (Settled 184).
 - **Empty:** one sentence in the view says what to do: press Scan, then play the song.
 
 ### Gates
@@ -676,7 +678,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **M4c, the Navy restyle (2026-11-16).**
 - **Vowel Guard 50 % (issue #35, 2026-12-07): the M3 gates re-read at the new default.**
 - **F1 grows the help into its manual section (#74), 2026-12-16: built, awaiting the maintainer's look at the cards.**
-- **Blocks (2026-12-26): one gain per ess from a scan of the song, edited by hand; built and run in REAPER, not yet heard or run in Logic.**
+- **Blocks (2026-12-26, options 2026-12-27): one gain per ess from a scan of the song, edited by hand, with Fade, Curve and Burst Guard for all; built and run in REAPER, not yet heard or run in Logic.**
 
 ## Measurement and quality gates
 

@@ -35,14 +35,14 @@ struct FinderTuning
 std::span<const Column> columnsIn (const Stretch&, double start, double end) noexcept;
 
 /**
-    A block's level from its columns: the S it reaches for 20 ms in all, read as its 6th largest column (the lowest of fewer; −96 dB of none).
-    The one rule for every block, found or drawn. Any thread.
+    A block's level from its columns: the S it holds for `guardMs` in all (Options), read as its 6th largest column at 20 ms (the lowest
+    of fewer; −96 dB of none). The one rule for every block, found or drawn. Any thread.
 */
-float levelOf (std::span<const Column>) noexcept;
+float levelOf (std::span<const Column>, int guardMs = Options{}.guardMs) noexcept;
 
 /**
     The blocks of one recording, sorted, not overlapping (two may touch), at least minBlockSeconds long and inside the
-    stretch, ids 0; and the columns the recording fills whole. Message thread.
+    stretch, ids 0, their levels by the default Options; and the columns the recording fills whole. Message thread.
 */
 struct Found
 {

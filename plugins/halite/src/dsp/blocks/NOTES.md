@@ -13,7 +13,7 @@ becomes a **block** with one steady gain, and the user corrects the few that are
 
 - **Auto | Blocks** is a session setting beside the latency mode, not a parameter: a preset, A/B or automation
   never changes it. Auto is Halite as it was, bit for bit.
-- **A block's level** is the S it reaches for 20 ms in all (`levelOf`, one rule for found and drawn blocks; *The level*).
+- **A block's level** is the S it holds for Burst Guard's time in all, 20 ms by default (`levelOf`, one rule for found and drawn blocks; *The level*).
   **Its cut** = what Threshold and Range make of that level (`automaticCutDb`) less the user's trim, 0 to 24 dB; off: 0.
   So Threshold and Range still move every block at once, and at one Threshold both modes take about the same off an ess on average.
 - **Every ess candidate is a block,** also under the threshold: its cut is 0 until Threshold or a trim gives it one.
@@ -35,8 +35,8 @@ becomes a **block** with one steady gain, and the user corrects the few that are
 Everything after that is unchanged: shapes, stereo modes, latency, the display feed, Harsh. Spectral has one addition:
 a trim may ask for more than Range, and then a bin may lose as much (`SpectralSettings::pastEssRange`).
 
-- **The curve** is a depth (1 − linear gain): each block's, risen and fallen by raised cosines of `fadeSeconds` centred on its
-  edges, and summed. Two blocks sharing an edge so cross from one gain to the other; two closer than a fade meet
+- **The curve** is a depth (1 − linear gain): each block's, risen and fallen by fades centred on its
+  edges (*Options*; by default raised cosines of 10 ms), and summed. Two blocks sharing an edge so cross from one gain to the other; two closer than a fade meet
   half-way.
 - **Its place.** `ReductionTrack::render` draws a quadratic B-spline whose weight for hop h is centred on sample 32 h + 47: 15
   samples after the hop's end, in Live 47 (`HaliteChain::renderDelay`). A hop therefore takes the curve's value there.
@@ -67,6 +67,32 @@ a trim may ask for more than Range, and then a bin may lose as much (`SpectralSe
 The audio thread gets an immutable plan through one atomic pointer, crossfades to it over a fade and hands the
 old one back through another (Spinel's way). The next one waits until that was collected. It never allocates, locks or
 frees; the thread and address sanitizers find nothing (30,000 plans against a running player).
+
+## Options
+
+`Options` (Fade, Curve, Burst Guard) belong to the `Song`: every block has the same, they are heard without a new scan, and the session's child
+`Song` holds what differs from the defaults (`fade`, `curve`, `guard`), with nothing scanned too. `ScanControl::setOptions` is an undo step,
+`beginOptions` … `endOptions` one for a drag. An edit of a block, an undo and a scan's end close an open one first, so the history stays in the
+order the levels were measured in. Set during a scan they go to the song without that scan as well.
+
+- **Fade, 5 to 50 ms** (`fadesOf`, the one rule for the player and the display). Each fade is at most two thirds of its block, so a block always
+  reaches its gain. Where the fades of two neighbours would meet, both take the shorter one: two equal, symmetrical fades never add up to more than one cut.
+  At 10 ms neither limit ever acts, the shortest block being 15 ms.
+- **Curve:** a raised cosine or a straight line, both in gain. No equal power: both sides are the same audio, and it would stand 3 dB over it half way.
+- **Burst Guard, 0 to 40 ms** in steps of a column: `levelOf` reads the 1st largest column at 0, else the (guard / 5 + 2)th (*The level*). A new guard measures every block
+  again from its columns.
+- The fade from the live detector to the blocks and from plan to plan stays at 10 ms, raised cosine (`fadeSeconds`).
+
+*Measured* as above (Wide, cuts to 24 dB, 48 kHz, Normal and Live): plateaus 5·10⁻⁸ everywhere, the input bit for bit between blocks; fades off by at most
+
+| Fade | Smooth | Linear |
+|---|---|---|
+| 5 ms | 4.3·10⁻³ | 1.4·10⁻² |
+| 10 ms | 9.0·10⁻⁴ | 5.4·10⁻³ |
+| 25, 50 ms | 6.8·10⁻⁴ | 5.4·10⁻³ |
+
+A line's corners are rounded over a hop or two, which no step or click comes from: 3rd-difference crest −76 dB or less with 5 and 50 ms, both curves (Wide; the
+other shapes pass the gate). Tests: `HaliteTests_blocks "[options]"` (`HALITE_FADE_REPORT=1` prints the table), `HaliteTests "[options]"`.
 
 ## Is it still the scanned audio?
 
@@ -184,7 +210,21 @@ minute at -36 dBFS, 19.1 % of esses cut with both).
 5.6 dB): an ess that passes the threshold for a moment only stays as sung. Learn sets Threshold from peaks, so after Learn too Blocks is the milder one at the
 weakest esses. A block shorter than 30 ms, or drawn mostly beside its ess, reads its lowest column and may come out with no cut; its trim still works.
 
-To compare again: `--vary heldMs=0,10,20,30` (record by record, 0 the peak of the raw S) and `--vary heldColumns=4,5,6,7`.
+**Burst Guard over its range** (columns read once more, tune, 2026-12-27; Threshold −17, Range 8 dB):
+
+| Guard | Column | False cuts a minute | Esses cut over 1 dB, mean cut | Loss over Auto's |
+|---|---|---|---|---|
+| Off | 1st | 8.5 | 64 %, 3.5 dB | +1.4 dB |
+| 5 ms | 3rd | 6.9 | 60 %, 3.3 dB | +1.1 dB |
+| 10 ms | 4th | 5.6 | 58 %, 3.1 dB | +0.8 dB |
+| 15 ms | 5th | 4.1 | 55 %, 2.9 dB | +0.5 dB |
+| **20 ms** | **6th** | **3.1** | **52 %, 2.7 dB** | **+0.2 dB** |
+| 25 ms | 7th | 2.3 | 49 %, 2.5 dB | −0.1 dB |
+| 30 ms | 8th | 1.8 | 45 %, 2.3 dB | −0.4 dB |
+| 35 ms | 9th | 1.5 | 42 %, 2.1 dB | −0.7 dB |
+| 40 ms | 10th | 1.3 | 38 %, 1.9 dB | −0.9 dB |
+
+To compare again: `--vary heldMs=0,10,20,30` (record by record, 0 the peak of the raw S) and `--vary heldColumns=1,3,4,5,6,7,8,9,10`.
 
 `HaliteMeasure blocks --render in.wav OUT --edges file.lab` writes a voice as it is, Auto with Wide, as Blocks and with the edges of a label file.
 Tests: `HaliteTests_blocks "[finder]"`.

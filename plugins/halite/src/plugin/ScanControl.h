@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -54,6 +55,16 @@ public:
     /** The shape while Blocks is on, a session setting. Any thread reads. */
     Shape shape() const noexcept { return (Shape) blockShape.load (std::memory_order_relaxed); }
     void setShape (Shape);
+
+    /**
+        How every block is cut: the fades and Burst Guard, kept with the song. Heard at once, one undo step each; those
+        between beginOptions() and endOptions() are one together (a drag of a control).
+    */
+    const dsp::blocks::Options& options() const noexcept { return known.options; }
+    void beginOptions();
+    void setOptions (const dsp::blocks::Options&);
+    void endOptions();
+    bool isSettingOptions() const noexcept { return optionsFrom.has_value(); }
 
     //==============================================================================
     /** Listens from now on while the transport plays. Ends by itself when it stops. Pressed again: nothing. */
@@ -154,6 +165,8 @@ public:
 private:
     class BlockEdit;
     class SongReplacement;
+    class OptionsEdit;
+    friend class OptionsEdit;
     friend class BlockEdit;
     friend class SongReplacement;
 
@@ -185,6 +198,7 @@ private:
     void perform (std::unique_ptr<juce::UndoableAction>, const juce::String& name);
     void apply (const std::vector<Change>&, bool forwards);
     void replaceSong (const Song&);
+    void applyOptions (const dsp::blocks::Options&);
     void tellHost() const;
 
     dsp::HaliteChain& chain;
@@ -243,6 +257,7 @@ private:
     bool editing = false;
     juce::String editName;
     std::map<std::uint32_t, Block> editedFrom;      // the blocks this edit has changed, as they were
+    std::optional<dsp::blocks::Options> optionsFrom;    // while they are edited: as they were
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ScanControl)
 };

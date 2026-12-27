@@ -186,6 +186,16 @@ TEST_CASE ("Finder: a block's level is what S reaches for 20 ms in all", "[finde
         REQUIRE_THAT (levelOf (columns), WithinAbs (-9.0, 0.0));
     }
 
+    SECTION ("Burst Guard: how long in all, 0 the peak")
+    {
+        std::vector<Column> columns;
+        for (int i = 0; i < 14; ++i)
+            columns.push_back ({ 100, toByte (-5.0f - (float) i) });
+        for (const auto& [guardMs, db] : { std::pair (0, -5.0), std::pair (5, -7.0), std::pair (10, -8.0), std::pair (20, -10.0), std::pair (40, -14.0), std::pair (500, -14.0), std::pair (-3, -5.0) })
+            REQUIRE_THAT (levelOf (columns, guardMs), WithinAbs (db, 0.0));
+        REQUIRE_THAT (levelOf (columns), WithinAbs (levelOf (columns, 20), 0.0));
+    }
+
     SECTION ("equal columns count each, fewer give their lowest, none the floor")
     {
         std::vector<Column> columns (5, { 100, toByte (-6.0f) });

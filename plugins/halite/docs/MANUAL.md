@@ -167,7 +167,7 @@ The toggle at the right of the toolbar hides and shows the sidebar; the session 
 - **Shape** and **Detection**, shared by both bands.
 - **Learn** and the **Listen** menu (it turns to the accent when it is not on Output).
 - **More** opens the Advanced row above the bar: Ess speed, Look-ahead, Stereo, Key, Key HPF and
-  Output. The display gives up the height. The session remembers it.
+  Output, and in Blocks first **Fade**, **Curve** and **Burst Guard** (*Fades and Burst Guard*). The display gives up the height. The session remembers it.
 
 ### Status line
 
@@ -227,6 +227,9 @@ the selected band, the sidebar, the Advanced row and both zooms.
 | **Key** (Advanced) | Internal, External | Internal | What the detectors listen to: the input, or the side-chain input |
 | **Key HPF** (Advanced) | Off, 20 Hz … 2 kHz | Off | A high-pass on what the detectors hear. The lowest position is Off |
 | **Output** (Advanced) | −12 … +12 dB | 0.0 dB | The level after Halite |
+| **Fade** (Advanced, Blocks) | 5 … 50 ms | 10 ms | How long each block takes to fade in and out (*Fades and Burst Guard*) |
+| **Curve** (Advanced, Blocks) | Smooth, Linear | Smooth | The fades' shape |
+| **Burst Guard** (Advanced, Blocks) | Off, 5 … 40 ms | 20 ms | How long a sound must hold to count as an ess |
 | **Bypass** | on, off | off | The input, latency-aligned, with a 20 ms crossfade |
 | **Latency** (⚙) | Normal, Live | Normal | *Latency* |
 
@@ -482,7 +485,7 @@ the host's transport; a host that never gives one can only use Auto.
 The song runs from left to right in its own time. The waveform shows what Halite leaves, with the
 part it removes in amber; each block's cut hangs from the top, as deep as it cuts. The thin line is
 the sibilance and the dashed one the threshold, as in the Timeline. A block goes by the level its ess holds, not by the
-highest tip of that line, so a short tip over the threshold is not cut. The strip above shows the whole
+highest tip of that line, so a short tip over the threshold is not cut (**Burst Guard** sets how short). The strip above shows the whole
 song with a mark for every block.
 
 | Block | Looks |
@@ -515,10 +518,35 @@ Hatched stretches are not scanned, and Auto works there. A stretch marked in cor
 scanned; Auto works there too, until you scan it again. A dashed coral line under the song marks what was scanned with
 other settings than now: its blocks go on working, on the older reading.
 
+### Fades and Burst Guard
+
+**More** opens the Advanced row; in Blocks it starts with three settings for all blocks. You hear a change at once, without a new scan;
+each is one undo step and is saved with your session. Presets, A/B and automation leave them alone.
+
+- **Fade** (5 to 50 ms, default 10) is the length of the crossfade at each edge of a block. Shorter is tighter on the ess, longer
+  is softer and reaches further into the sounds beside it. A short block takes a shorter fade, at most two thirds of its length, so
+  it always reaches its full cut; two blocks close together both take the shorter fade of the two.
+- **Curve** is the fade's shape: **Smooth** eases in and out, **Linear** runs straight. An equal-power curve is missing on purpose: both sides of
+  the cut are the same recording, and it would make a bump in the middle.
+- **Burst Guard** (Off, 5 to 40 ms, default 20) is how long a sound must hold its level, in all, to count with it. Turn it up if a
+  hard "t", a click or a breath is cut, down if short esses stay loud. **Off** goes by each block's loudest moment.
+
+| Burst Guard | Cuts on something that is no ess, a minute | Esses cut by more than 1 dB |
+|---|---|---|
+| Off | 8.5 | 64 % |
+| 10 ms | 5.6 | 58 % |
+| **20 ms** | **3.1** | **52 %** |
+| 30 ms | 1.8 | 45 % |
+| 40 ms | 1.3 | 38 % |
+
+Measured on 40 speakers at the default Threshold. A higher guard cuts less overall: lower Threshold a little to make up for it.
+
+In a small window Ess speed and Look-ahead leave the row in Blocks; you find them in Auto.
+
 ### The blocks sidebar
 
 - **Totals:** how many blocks cut, their average cut, and how many you trimmed or turned off.
-- **The list:** every block of the song: its time, its level (what the sibilance reaches for 20 ms), its cut and your trim. Click a row to go there; Ctrl/Cmd-click and Shift-click select several, and the
+- **The list:** every block of the song: its time, its level (what the sibilance holds for as long as Burst Guard says), its cut and your trim. Click a row to go there; Ctrl/Cmd-click and Shift-click select several, and the
   arrow keys, Page Up/Down, Home and End step through it. Delete, Return and Escape work as in the view.
 - **All levels:** how strong the esses of the whole song are, against the threshold, and how much of the song is
   scanned. Set Threshold so that the line sits left of the esses that bother you.
@@ -579,7 +607,7 @@ Unless noted, the figures below are read on the other half, speakers Halite was 
   (measured: 10 dB quieter changes nothing); a quieter voice reads less sibilant, and Halite catches
   less. Raise the gain before Halite.
 - **Blocks cuts a few things that are no esses:** about three a minute in the tuning recordings, mostly the release
-  of a "t", sometimes a breath. Turn those blocks off. A weak "zh" or "j" may get no block: double-click there.
+  of a "t", sometimes a breath. Turn those blocks off, or Burst Guard up. A weak "zh" or "j" may get no block: double-click there.
 - **Blocks does not follow an edit in the host.** Move, stretch or replace the recording and the places that changed are
   marked and left to Auto until you scan again. In a word spoken twice with the same loudness it may not notice. With an external key it hears the main input only:
   after a change of the side chain, scan again.

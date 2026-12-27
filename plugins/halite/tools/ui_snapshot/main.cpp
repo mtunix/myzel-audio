@@ -476,6 +476,16 @@ std::vector<BlocksScene> blocksScenes()
         e.getBlocks().setZoom (10.0f);
         e.getBlocks().scrollTo (10.0);
     });
+    for (const auto small : { false, true })
+        add (juce::String ("56-blocks-options") + (small ? "-minimum-light" : "-dark"), small ? 720 : 1200, small ? 420 : 720, small ? T::light : T::dark, [] (HaliteEditor& e, ScannedSong&)
+        {
+            handleSome (e);
+            const auto b = *e.getBlocks().primary();
+            e.getController().setAdvancedOpen (true);
+            e.getBlocks().scan().setOptions ({ 40, halite::dsp::blocks::FadeCurve::linear, 20 });
+            e.getBlocks().setZoom (2.0f);
+            e.getBlocks().scrollTo (b.start - 0.7);
+        });
     // Other audio than was scanned plays from 0:12 on.
     add ("51-blocks-changed-dark", 1200, 720, T::dark, [] (HaliteEditor& e, ScannedSong& song)
     {

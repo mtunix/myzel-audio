@@ -39,7 +39,7 @@ namespace
     };
 
     /** What the host played, sample by sample, against the reference. */
-    Error errorOf (const Host& host, const SongAudio& song, const Channels& out, const std::vector<blocks::Block>& list)
+    Error errorOf (const Host& host, const SongAudio& song, const Channels& out, const std::vector<blocks::Block>& list, const blocks::Options& options = {})
     {
         Error e;
         auto peak = 0.0;
@@ -54,13 +54,13 @@ namespace
                 const auto position = host.played[i];
                 const auto x = song.at (c, position), y = out[c][i + latency];
                 const auto seconds = (double) position / host.rate;
-                const auto gain = handGain (list, seconds, threshold, range);
+                const auto gain = handGain (list, seconds, threshold, range, options);
                 const auto off = std::abs ((double) y - gain * x) / peak;
-                if (! isPlateau (list, seconds, host.rate))
+                if (! isPlateau (list, seconds, host.rate, options))
                     e.fade = std::max (e.fade, off);
                 else
                     e.plateau = std::max (e.plateau, off);
-                if (isPlateau (list, seconds, host.rate) && gain >= 1.0 && ! sameBits (x, y))
+                if (isPlateau (list, seconds, host.rate, options) && gain >= 1.0 && ! sameBits (x, y))
                     ++e.notAligned;
             }
         return e;
@@ -109,6 +109,64 @@ TEST_CASE ("Player: Wide cuts, crossfades and pulls down as by hand, at every ra
                 CHECK (e.plateau <= 1.0e-6);
                 CHECK (e.notAligned == 0);
             }
+}
+
+TEST_CASE ("Player: every length and curve of the fades is the one an engineer would draw", "[player][place][options]")
+{
+    using blocks::FadeCurve;
+    constexpr auto rate = 48000.0;
+    for (const auto curve : { FadeCurve::smooth, FadeCurve::linear })
+        for (const auto ms : { 5, 10, 25, 50 })
+            for (const auto latency : { LatencyMode::normal, LatencyMode::live })
+            {
+                const blocks::Options options { ms, curve, 20 };
+                const auto song = noiseSong (1.6, rate);
+                const auto list = mixedBlocks();
+                Host host (rate, latency);
+                host.chain.blockPlayer().publish (planOf (list, { scanned (song, rate, 0.0, 1.6) }, Detection::voice, options));
+                const auto e = errorOf (host, song, host.play (song, (int) (1.55 * rate)), list, options);
+                INFO ("curve " << (int) curve << ", " << ms << " ms, latency " << (int) latency << ": fades " << e.fade << ", plateaus " << e.plateau);
+                if (juce::SystemStats::getEnvironmentVariable ("HALITE_FADE_REPORT", {}).isNotEmpty())
+                    std::printf ("curve %d, %2d ms, latency %d: fades %.1e, plateaus %.1e\n", (int) curve, ms, (int) latency, e.fade, e.plateau);
+                // As measured (blocks/NOTES.md, Options): the hops round a line's corners, and 5 ms are seven of them.
+                CHECK (e.fade <= (curve == FadeCurve::linear ? (ms < 10 ? 1.6e-2 : 6.0e-3) : (ms < 10 ? 5.0e-3 : 1.1e-3)));
+                CHECK (e.plateau <= 1.0e-6);
+                CHECK (e.notAligned == 0);
+            }
+}
+
+TEST_CASE ("Player: fades keep to their room, whatever the blocks and the length", "[player][options]")
+{
+    myzel::testing::PortableRandom rng (11);
+    for (int round = 0; round < 200; ++round)
+    {
+        std::vector<blocks::Block> list;
+        for (auto at = 0.1; list.size() < 12;)
+        {
+            const auto length = rng.uniform (0.0, 1.0) < 0.4 ? rng.uniform (0.015, 0.03) : rng.uniform (0.03, 0.2);
+            list.push_back (blockAt (at, at + length, 0.0f));
+            at += length + (rng.uniform (0.0, 1.0) < 0.4 ? 0.0 : rng.uniform (0.0, 0.06));
+        }
+        const auto ms = (int) std::lround (rng.uniform (5.0, 50.0));
+        const auto curve = round % 2 == 0 ? blocks::FadeCurve::smooth : blocks::FadeCurve::linear;
+        auto most = 0.0, least = 1.0;
+        for (size_t i = 0; i < list.size(); ++i)
+        {
+            const auto f = blocks::fadesOf (list, i, ms);
+            REQUIRE ((f.in <= ms / 1000.0 && f.out <= ms / 1000.0 && f.in > 0.0 && f.out > 0.0));
+            least = std::min (least, blocks::shareOf (list[i], f, curve, 0.5 * (list[i].start + list[i].end)));
+        }
+        for (auto t = 0.0; t < list.back().end + 0.05; t += 0.0003)
+        {
+            auto sum = 0.0;
+            for (size_t i = 0; i < list.size(); ++i)
+                sum += blocks::shareOf (list[i], blocks::fadesOf (list, i, ms), curve, t);
+            most = std::max (most, sum);
+        }
+        INFO ("round " << round << ", " << ms << " ms");
+        CHECK (most <= 1.0 + 1.0e-9);
+        CHECK (least >= 1.0 - 1.0e-9);
+    }
 }
 
 TEST_CASE ("Player: a start inside a block has its gain from the first sample, seeks and loops keep every block in place", "[player][transport]")
@@ -545,7 +603,7 @@ namespace
     };
 
     /** The 3rd-difference crest of steady sines through a scene (tests/reduction/ClickTests.cpp). */
-    double crestOf (const ClickScene& scene, Shape shape, LatencyMode latency)
+    double crestOf (const ClickScene& scene, Shape shape, LatencyMode latency, const blocks::Options& options = {})
     {
         constexpr auto rate = 48000.0;
         const auto n = samplesFor (3.0, rate);
@@ -557,12 +615,12 @@ namespace
         // A steady level everywhere: whatever the transport does, the scan recognises it.
         const SongAudio song { { Samples ((size_t) n, 0.25f) }, 0 };
         const auto stretch = scanned (song, rate, 0.0, 3.0);
-        const auto plan = [stretch] (float trimDb)
+        const auto plan = [stretch, options] (float trimDb)
         {
             std::vector<blocks::Block> list;
             for (int b = 0; b < 14; ++b)
                 list.push_back (blockAt (0.2 * b + 0.05, 0.2 * b + 0.15, -9.0f, trimDb));
-            return planOf (std::move (list), { stretch });
+            return planOf (std::move (list), { stretch }, Detection::voice, options);
         };
         host.chain.blockPlayer().publish (plan (0.0f));
 
@@ -619,6 +677,21 @@ TEST_CASE ("Player: no clicks from edges, plans, the mode, the transport, Thresh
                 INFO (scene.name << ", shape " << (int) shape << ", latency " << (int) latency << ": " << crest << " dB");
                 CHECK (crest <= -60.0);
             }
+}
+
+TEST_CASE ("Player: no clicks from the shortest and the longest fades, smooth or linear", "[player][clicks][options]")
+{
+    const auto scenes = clickScenes();
+    for (const auto scene : { 0, 1 })   // edges and plans
+        for (const auto curve : { blocks::FadeCurve::smooth, blocks::FadeCurve::linear })
+            for (const auto ms : { 5, 50 })
+                for (const auto shape : { Shape::wide, Shape::split, Shape::spectral })
+                    for (const auto latency : { LatencyMode::normal, LatencyMode::live })
+                    {
+                        const auto crest = crestOf (scenes[(size_t) scene], shape, latency, { ms, curve, 20 });
+                        INFO (scenes[(size_t) scene].name << ", curve " << (int) curve << ", " << ms << " ms, shape " << (int) shape << ", latency " << (int) latency << ": " << crest << " dB");
+                        CHECK (crest <= -60.0);
+                    }
 }
 
 TEST_CASE ("Player: click report", "[.report]")

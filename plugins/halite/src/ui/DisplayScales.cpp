@@ -127,16 +127,6 @@ juce::String songTimeLabel (double seconds, double step)
     return seconds < 0.0 && tenths > 0 ? minusSign + text : text;
 }
 
-double blockFade (double seconds, double length) noexcept
-{
-    constexpr auto fade = dsp::blocks::fadeSeconds, half = 0.5 * fade;
-    auto edge = [] (double t)
-    {
-        return t <= -half ? 0.0 : t >= half ? 1.0 : 0.5 + 0.5 * std::sin (juce::MathConstants<double>::pi * t / fade);
-    };
-    return edge (seconds) * edge (length - seconds);
-}
-
 float fadedCutDb (float cutDb, double share) noexcept
 {
     if (cutDb <= 0.0f || share <= 0.0)

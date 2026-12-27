@@ -26,14 +26,10 @@ namespace
     double depthOf (float reductionDb) noexcept { return -std::expm1 (-(double) std::max (reductionDb, 0.0f) * dbToLog); }
     float reductionOf (double depth) noexcept { return depth > 0.0 ? (float) (-std::log1p (-std::min (depth, 0.999999)) / dbToLog) : 0.0f; }
 
-    /** The raised cosine through ½ at an edge `seconds` ago. */
-    double risen (double seconds) noexcept
+    double within (double seconds, double start, double end) noexcept
     {
-        constexpr auto half = 0.5 * fadeSeconds;
-        return seconds <= -half ? 0.0 : (seconds >= half ? 1.0 : 0.5 + 0.5 * std::sin (std::numbers::pi * seconds / fadeSeconds));
+        return faded (seconds - start, fadeSeconds, FadeCurve::smooth) * faded (end - seconds, fadeSeconds, FadeCurve::smooth);
     }
-
-    double within (double seconds, double start, double end) noexcept { return risen (seconds - start) * risen (end - seconds); }
 
     std::uint64_t fingerprintOf (const Stretch& s) noexcept
     {
@@ -196,10 +192,14 @@ BlockPlayer::Cut BlockPlayer::cutAt (Way& w, double sample) noexcept
     const auto threshold = plan.detection == Detection::voice ? thresholdDb : thresholdAbsDb;
     for (auto& a : w.active)
         a.used = false;
-    for (auto b = std::partition_point (plan.blocks.begin(), plan.blocks.end(), [&] (const Block& x) { return x.end + half <= at.front(); });
-         b != plan.blocks.end() && b->start - half < at.back(); ++b)
+    const auto reach = 0.5 * plan.options.fadeMs / 1000.0;
+    for (auto b = std::partition_point (plan.blocks.begin(), plan.blocks.end(), [&] (const Block& x) { return x.end + reach <= at.front(); });
+         b != plan.blocks.end() && b->start - reach < at.back(); ++b)
     {
         const auto index = b - plan.blocks.begin();
+        const auto fades = fadesOf (plan.blocks, (size_t) index, plan.options.fadeMs);
+        if (b->end + 0.5 * fades.out <= at.front() || b->start - 0.5 * fades.in >= at.back())
+            continue;
         const auto target = (float) depthOf (cutDb (*b, threshold, rangeDb));
         auto slot = std::find_if (w.active.begin(), w.active.end(), [&] (const Active& a) { return a.block == index; });
         if (slot == w.active.end())
@@ -220,7 +220,7 @@ BlockPlayer::Cut BlockPlayer::cutAt (Way& w, double sample) noexcept
             depth = (double) slot->depth.next();
         }
         for (size_t i = 0; i < curve.size(); ++i)
-            curve[i] += depth * within (at[i], b->start, b->end);
+            curve[i] += depth * shareOf (*b, fades, plan.options.curve, at[i]);
     }
     for (auto& a : w.active)
         if (! a.used)

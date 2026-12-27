@@ -560,23 +560,103 @@ void ControlBar::paint (juce::Graphics& g)
 }
 
 //==============================================================================
+using BlockOptions = dsp::blocks::Options;
+
+BlockOptionBinding::BlockOptionBinding (HaliteController& c, Option o)
+    : controller (c), option (o),
+      lowest (o == Option::fade ? BlockOptions::minFadeMs : 0),
+      highest (o == Option::fade ? BlockOptions::maxFadeMs : BlockOptions::maxGuardMs),
+      unit (o == Option::fade ? 1 : BlockOptions::guardStepMs)
+{
+}
+
+int BlockOptionBinding::value() const
+{
+    const auto& o = controller.getProcessor().getScan().options();
+    return option == Option::fade ? o.fadeMs : o.guardMs;
+}
+
+void BlockOptionBinding::set (int ms)
+{
+    auto& scan = controller.getProcessor().getScan();
+    auto o = scan.options();
+    (option == Option::fade ? o.fadeMs : o.guardMs) = ms;
+    scan.setOptions (o);
+}
+
+HelpText BlockOptionBinding::help() const
+{
+    return controller.help (option == Option::fade ? "blockFade" : "blockGuard");
+}
+
+float BlockOptionBinding::defaultPosition() const
+{
+    return travelOf (option == Option::fade ? BlockOptions {}.fadeMs : BlockOptions {}.guardMs);
+}
+
+void BlockOptionBinding::begin()
+{
+    if (controller.closeBlockEdit != nullptr)
+        controller.closeBlockEdit();
+    controller.getProcessor().getScan().beginOptions();
+}
+
+void BlockOptionBinding::setPosition (float travel)
+{
+    set (lowest + unit * juce::roundToInt (juce::jlimit (0.0f, 1.0f, travel) * (float) (highest - lowest) / (float) unit));
+}
+
+void BlockOptionBinding::end()
+{
+    controller.getProcessor().getScan().endOptions();
+}
+
+float BlockOptionBinding::stepFrom (float position, float travel) const
+{
+    // A fine step is the smallest there is.
+    return position + (travel < 0.0f ? std::min (travel, -step()) : std::max (travel, step()));
+}
+
+juce::String BlockOptionBinding::text() const
+{
+    const auto ms = value();
+    return option == Option::guard && ms == 0 ? juce::String ("Off") : juce::String (ms) + " ms";
+}
+
+void BlockOptionBinding::setFromText (const juce::String& typed)
+{
+    const auto t = typed.trim().toLowerCase().replaceCharacter (',', '.');
+    const auto off = option == Option::guard && t.startsWith ("off");
+    if (! off && ! t.containsAnyOf ("0123456789"))
+        return;
+    begin();
+    set (off ? 0 : juce::roundToInt (juce::jlimit (0.0, 1000.0, t.getDoubleValue())));
+    end();
+}
+
+//==============================================================================
 AdvancedRow::AdvancedRow (HaliteController& c)
     : controller (c),
       speedValue (c, params::speedAuto, params::release),
       lookaheadValue (c, params::lookahead),
       keyHpfValue (c, params::keyHpf),
       outputValue (c, params::output),
+      fadeValue (c, BlockOptionBinding::Option::fade),
+      guardValue (c, BlockOptionBinding::Option::guard),
       speed (speedValue, "Ess speed"),
       lookahead (lookaheadValue, "Look-ahead"),
       keyHpf (keyHpfValue, "Key HPF"),
       output (outputValue, "Output"),
+      fade (fadeValue, "Fade"),
+      guard (guardValue, "Burst Guard"),
       stereo ("Stereo", params::stereoModeNames()),
-      key ("Key", params::keySourceNames())
+      key ("Key", params::keySourceNames()),
+      curve ("Curve", { "Smooth", "Linear" })
 {
     setTitle ("Advanced");
     setFocusContainerType (FocusContainerType::focusContainer);
 
-    for (auto* f : { &speed, &lookahead, &keyHpf, &output })
+    for (auto* f : { &speed, &lookahead, &keyHpf, &output, &fade, &guard })
         f->setWidths ((float) labelWidth (f->getTitle()), (float) boxWidth);
 
     stereo.setHelp (helpFor (params::stereo));
@@ -589,17 +669,31 @@ AdvancedRow::AdvancedRow (HaliteController& c)
     key.getIndex = [this] { return controller.choice (params::key); };
     key.setIndex = [this] (int i) { controller.setPlain (params::key, (float) i); };
 
-    auto order = 1;
-    for (auto* comp : items())
+    curve.setHelp (helpFor ("blockCurve"));
+    curve.setLabel ("Curve", (float) labelWidth ("Curve") + 8.0f, false);
+    curve.getIndex = [this] { return (int) controller.getProcessor().getScan().options().curve; };
+    curve.setIndex = [this] (int i)
     {
-        addAndMakeVisible (comp);
-        comp->setExplicitFocusOrder (order++);
-    }
+        auto o = controller.getProcessor().getScan().options();
+        o.curve = (dsp::blocks::FadeCurve) i;
+        if (controller.closeBlockEdit != nullptr)
+            controller.closeBlockEdit();
+        controller.getProcessor().getScan().setOptions (o);
+    };
+
+    for (auto* comp : std::initializer_list<juce::Component*> { &fade, &curve, &guard, &speed, &lookahead, &stereo, &key, &keyHpf, &output })
+        addChildComponent (comp);
 }
 
-std::vector<juce::Component*> AdvancedRow::items()
+std::vector<juce::Component*> AdvancedRow::items (int w)
 {
-    return { &speed, &lookahead, &stereo, &key, &keyHpf, &output };
+    if (! controller.isBlocks())
+        return { &speed, &lookahead, &stereo, &key, &keyHpf, &output };
+
+    std::vector<juce::Component*> all { &fade, &curve, &guard, &speed, &lookahead, &stereo, &key, &keyHpf, &output };
+    if (rowsFor (all, w) <= 2)
+        return all;
+    return { &fade, &curve, &guard, &key, &keyHpf, &stereo, &output };
 }
 
 int AdvancedRow::itemWidth (juce::Component* comp) const
@@ -611,11 +705,11 @@ int AdvancedRow::itemWidth (juce::Component* comp) const
     return comp->getWidth();
 }
 
-int AdvancedRow::rowsFor (int w) const
+int AdvancedRow::rowsFor (const std::vector<juce::Component*>& shown, int w) const
 {
     auto rows = 1, x = pad;
 
-    for (auto* comp : const_cast<AdvancedRow*> (this)->items())
+    for (auto* comp : shown)
     {
         const auto iw = itemWidth (comp);
         if (x > pad && x + iw > w - pad)
@@ -630,7 +724,7 @@ int AdvancedRow::rowsFor (int w) const
 
 int AdvancedRow::preferredHeight (int w) const
 {
-    const auto rows = rowsFor (w);
+    const auto rows = rowsFor (const_cast<AdvancedRow*> (this)->items (w), w);
     return rows * rowHeight() + (rows - 1) * 2 + (compact ? 8 : 10);
 }
 
@@ -638,9 +732,15 @@ void AdvancedRow::resized()
 {
     auto x = pad, row = 0;
     const auto top = compact ? 4 : 5;
+    const auto shown = items (getWidth());
+    inBlocks = controller.isBlocks();
+    for (auto* comp : getChildren())
+        comp->setVisible (std::find (shown.begin(), shown.end(), comp) != shown.end());
 
-    for (auto* comp : items())
+    auto order = 1;
+    for (auto* comp : shown)
     {
+        comp->setExplicitFocusOrder (order++);
         const auto iw = itemWidth (comp);
         if (x > pad && x + iw > getWidth() - pad)
         {
@@ -654,10 +754,19 @@ void AdvancedRow::resized()
 
 void AdvancedRow::update()
 {
+    if (controller.isBlocks() != inBlocks)
+        resized();
+
     lookahead.setDimmed (controller.latency() == LatencyMode::live);
 
     for (auto* v : valueControls())
         v->update();
+    if (inBlocks)
+    {
+        fade.update();
+        guard.update();
+        curve.update();
+    }
 
     stereo.update();
     key.update();

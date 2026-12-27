@@ -62,6 +62,9 @@ blockKeys	the-block-view		mouse-and-keyboard
 block	the-block-view		blocks
 blockEdge	the-block-view		blocks
 blocksOverview	the-block-view
+blockFade	fades-and-burst-guard		blocks
+blockCurve	fades-and-burst-guard		blocks
+blockGuard	fades-and-burst-guard		blocks
 blocksTotals	the-blocks-sidebar
 blocksList	the-blocks-sidebar		the-block-view
 blocksLevels	the-blocks-sidebar		learn

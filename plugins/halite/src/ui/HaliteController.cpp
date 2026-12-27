@@ -61,6 +61,7 @@ void HaliteController::undo()
 {
     if (closeBlockEdit != nullptr)
         closeBlockEdit();
+    processor.getScan().endOptions();
     Controller::undo();
 }
 
@@ -68,12 +69,13 @@ void HaliteController::redo()
 {
     if (closeBlockEdit != nullptr)
         closeBlockEdit();
+    processor.getScan().endOptions();
     Controller::redo();
 }
 
 bool HaliteController::canUndo()
 {
-    return Controller::canUndo() || processor.getScan().isEditing();
+    return Controller::canUndo() || processor.getScan().isEditing() || processor.getScan().isSettingOptions();
 }
 
 bool HaliteController::isBlocks() const

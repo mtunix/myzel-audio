@@ -50,6 +50,9 @@ void remove (Song&, std::uint32_t id);
 /** Back to what the scan found: no trim, on, the scan's edges where they are known. */
 void resetToScan (Song&, std::uint32_t id);
 
+/** Other options for every block; a new guard measures each level again. */
+void setOptions (Song&, const Options&);
+
 std::unique_ptr<Plan> makePlan (const Song&);
 
 } // namespace halite::dsp::blocks

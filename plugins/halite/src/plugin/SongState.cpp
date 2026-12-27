@@ -22,7 +22,7 @@ namespace
 {
     // Saved with the session: never rename.
     const juce::Identifier detection { "detection" }, detectLow { "detectLow" }, detectHigh { "detectHigh" }, focus { "focus" }, stereo { "stereo" },
-        key { "key" }, keyHpf { "keyHpf" }, nextId { "nextId" }, blocks { "blocks" }, outdated { "outdated" };
+        key { "key" }, keyHpf { "keyHpf" }, nextId { "nextId" }, blocks { "blocks" }, outdated { "outdated" }, fade { "fade" }, curve { "curve" }, guard { "guard" };
     const juce::Identifier stretchTag { "Stretch" }, first { "first" }, count { "count" }, columns { "columns" };
 
     constexpr std::int64_t furthestColumn = 100 * mostColumns;
@@ -275,6 +275,15 @@ juce::ValueTree write (const Song& song, const Song* earlier, const juce::ValueT
     tree.setProperty (keyHpf, c.keyHpfHz, nullptr);
     tree.setProperty (nextId, (juce::int64) song.nextId, nullptr);
 
+    const auto& o = song.options;
+    const Options usual;
+    if (o.fadeMs != usual.fadeMs)
+        tree.setProperty (fade, o.fadeMs, nullptr);
+    if (o.curve != usual.curve)
+        tree.setProperty (curve, (int) o.curve, nullptr);
+    if (o.guardMs != usual.guardMs)
+        tree.setProperty (guard, o.guardMs, nullptr);
+
     std::string text;
     for (const auto& b : song.blocks)
         appendBlock (text, b);
@@ -283,8 +292,8 @@ juce::ValueTree write (const Song& song, const Song* earlier, const juce::ValueT
     if (! song.outdated.empty())
     {
         text.clear();
-        for (const auto& o : song.outdated)
-            text += std::to_string (o.firstColumn) + " " + std::to_string (o.endColumn) + (o.otherUnit ? " unit; " : "; ");
+        for (const auto& old : song.outdated)
+            text += std::to_string (old.firstColumn) + " " + std::to_string (old.endColumn) + (old.otherUnit ? " unit; " : "; ");
         tree.setProperty (outdated, juce::String (text).trimEnd(), nullptr);
     }
 
@@ -314,6 +323,9 @@ Song read (const juce::ValueTree& tree)
     c.stereo = readChoice<StereoMode> (tree, stereo, numStereoModes);
     c.key = readChoice<KeySource> (tree, key, numKeySources);
     c.keyHpfHz = readFloat (tree, keyHpf, 0.0f, 1.0e6f);
+
+    const Options usual;
+    song.options = Options { (int) tree.getProperty (fade, usual.fadeMs), readChoice<FadeCurve> (tree, curve, numFadeCurves), (int) tree.getProperty (guard, usual.guardMs) }.valid();
 
     std::int64_t total = 0;
     for (const auto& child : tree)

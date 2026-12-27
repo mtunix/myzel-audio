@@ -50,13 +50,22 @@ TEST_CASE ("Blocks view: the time axis's marks keep apart and read as song posit
 
 TEST_CASE ("Blocks view: a cut is drawn with its true fades", "[display][blocksview]")
 {
-    constexpr auto length = 0.1, half = 0.5 * dsp::blocks::fadeSeconds;
-    CHECK (blockFade (-half, length) == Approx (0.0));
-    CHECK (blockFade (0.0, length) == Approx (0.5));
-    CHECK (blockFade (half, length) == Approx (1.0));
-    CHECK (blockFade (0.5 * length, length) == Approx (1.0));
-    CHECK (blockFade (length, length) == Approx (0.5));
-    CHECK (blockFade (length + half, length) == Approx (0.0).margin (1.0e-9));
+    constexpr auto length = 0.1;
+    std::vector<dsp::blocks::Block> list (1);
+    list[0].end = length;
+    for (const auto curve : { dsp::blocks::FadeCurve::smooth, dsp::blocks::FadeCurve::linear })
+        for (const auto ms : { 5, 10, 50 })
+        {
+            const auto half = 0.0005 * ms;
+            const auto at = [&] (double t) { return dsp::blocks::shareOf (list[0], dsp::blocks::fadesOf (list, 0, ms), curve, t); };
+            CHECK (at (-half) == Approx (0.0).margin (1.0e-9));
+            CHECK (at (0.0) == Approx (0.5));
+            CHECK (at (0.5 * half) == Approx (curve == dsp::blocks::FadeCurve::linear ? 0.75 : 0.8535534));
+            CHECK (at (half) == Approx (1.0));
+            CHECK (at (0.5 * length) == Approx (1.0));
+            CHECK (at (length) == Approx (0.5));
+            CHECK (at (length + half) == Approx (0.0).margin (1.0e-9));
+        }
 
     // A crossfade between two copies of the audio: linear in gain, so half way to -6 dB is -2.5 dB, not -3.
     CHECK (fadedCutDb (6.0f, 0.5) == Approx (2.499f).margin (0.01));

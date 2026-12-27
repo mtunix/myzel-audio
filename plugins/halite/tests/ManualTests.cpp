@@ -34,6 +34,7 @@ TEST_CASE ("Manual: every anchor is GitHub's", "[manual]")
         "blocks",
         "scan",
         "the-block-view",
+        "fades-and-burst-guard",
         "the-blocks-sidebar",
         "tips",
         "measured-not-claimed",

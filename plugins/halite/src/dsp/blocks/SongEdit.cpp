@@ -47,12 +47,12 @@ namespace
                             [=] (const Outdated& o) { return o.otherUnit && column >= o.firstColumn && column < o.endColumn; });
     }
 
-    /** The block's level from its columns, the finder's rule; as it is where nothing is scanned. */
+    /** The block's level from its columns, by the song's guard; as it is where nothing is scanned. */
     void measure (const Song& song, Block& b) noexcept
     {
         if (const auto* s = stretchAt (song.stretches, columnAt (0.5 * (b.start + b.end))))
             if (const auto columns = columnsIn (*s, b.start, b.end); ! columns.empty())
-                b.levelDb = levelOf (columns);
+                b.levelDb = levelOf (columns, song.options.guardMs);
     }
 
     double overlap (const Block& a, const Block& b) noexcept { return std::min (a.end, b.end) - std::max (a.start, b.start); }
@@ -514,11 +514,20 @@ void resetToScan (Song& song, std::uint32_t id)
     }
 }
 
+void setOptions (Song& song, const Options& options)
+{
+    const auto before = std::exchange (song.options, options.valid());
+    if (song.options.guardMs != before.guardMs)
+        for (auto& b : song.blocks)
+            measure (song, b);
+}
+
 std::unique_ptr<Plan> makePlan (const Song& song)
 {
     auto plan = std::make_unique<Plan>();
     plan->detection = song.conditions.detection;
     plan->blocks = song.blocks;
+    plan->options = song.options;
 
     for (const auto& s : song.stretches)
     {

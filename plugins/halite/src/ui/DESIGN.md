@@ -157,7 +157,7 @@ session.
   Range, Vowel Guard (`focus`), Detect Low / High as fields. Harsh: Threshold, Range, Speed, Freq / Width. The pills' tint
   and the band's controls follow `selectedBand`.
 - **Advanced row** (`AdvancedRow`): Ess speed, Look-ahead, Stereo, Key, Key HPF, Output, flowing left to
-  right.
+  right; in Blocks its own three before them (*Blocks*, Layout).
 - **Status line** (the kit's `StatusLine`): on the left the name and sentence of the control under the
   pointer or in focus, else a short message for 3 s (what Learn set, a preset saved); on the right
   `HaliteController::modeSummary` in mono: Detection · Shape · Stereo · `look-ahead
@@ -518,6 +518,7 @@ Halite's second way of working (PLAN.md, *Blocks*; the model is `ScanControl`, t
 | toolbar | the mode, the legend (Output, Removed, Sibilance, Off), zoom (Fit, 2, 4, 6, 10, 30, 60 s), **Follow** in Freeze's place, the sidebar toggle; the Timeline and Cloud tabs give way |
 | main view | `BlocksView`; the spectrum under it takes 34 % (at least 84 px) instead of 45 % (120): the song is what the hands are on. At 1200 × 720 it has 322 px, the spectrum 166 |
 | sidebar | `BlocksSidebar` in the events sidebar's bounds, docked or overlay alike |
+| Advanced row | **Fade**, **Curve** (Smooth, Linear) and **Burst Guard** first (`BlockOptionBinding`: the song's, no parameters; a fine step is the smallest there is, 1 or 5 ms). Never more than two rows: where all nine would need a third, Ess speed and Look-ahead give way (the blocks do not use them; Harsh does use the look-ahead, which Auto still sets) and Key, Key HPF come before Stereo |
 | control bar | Scan in Learn's bounds; Shape shows and sets the scan's shape. Wrapped, *Scanning 10:12* needs 110 px, which it takes from Listen (down to 110) |
 | status line | the mode summary starts with *Blocks* |
 
@@ -534,7 +535,7 @@ left alone, `caution` what no longer fits.
 | Thing | Drawn as |
 |---|---|
 | waveform | the Timeline's (`WavePainter`): the removed part between the scanned peak and what the cut leaves. The song's columns are 5 ms peaks: with several to a pixel each gets its own cut and the pixel the largest of both, so a cut ess beside a louder vowel does not colour the vowel; with several pixels to a column, straight lines between their middles. The core is the peaks' average over 40 ms |
-| a cutting block | its cut hangs from the top in its true fade shape (10 ms raised cosine, linear in gain), closed by a 2 px `accentText` edge: the thing to grab. Never thinner than 2 px |
+| a cutting block | its cut hangs from the top in its true fades (`dsp::blocks::fadesOf`, `shareOf`: the player's own rule), closed by a 2 px `accentText` edge: the thing to grab. Never thinner than 2 px |
 | trimmed | beside the cut's chip (`−8.0`) a second one in `raised` with the trim (`−2.0`), and a `text` line where the cut would be without it |
 | off | hollow, the outline of the cut it would take, in `secondary`, with an *off* chip |
 | under the threshold | a 3 px `signal` mark at the top, no chip |
@@ -590,7 +591,7 @@ the view, since the status line has no colour.
 
 Totals (blocks that cut, their average, how many trimmed or off), the list (TIME, LEVEL, CUT, TRIM; 24 px rows; the
 selection is the view's, a chosen block comes into view with it; while a scan runs and nothing is selected it follows the newest block), and
-*ALL LEVELS*: the levels of all blocks (`levelOf`, what S holds for 20 ms, so never called a peak) on Learn's axis against the threshold, with how much of the song is scanned. A block last
+*ALL LEVELS*: the levels of all blocks (`levelOf`, what S holds for Burst Guard's time, so never called a peak) on Learn's axis against the threshold, with how much of the song is scanned. A block last
 scanned in the other Detection has no level in this one: an em dash, and no bar. The parts read again when
 the model's or the selection's generation moves, so they cost nothing while the song plays.
 

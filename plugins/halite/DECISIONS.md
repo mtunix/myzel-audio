@@ -978,3 +978,7 @@ review):
      preset name shows.
 183. **The way of working is called Auto, not Live** (2026-12-27; the user's choice): Live is the latency setting's. Speed's Auto is a value of
      one control and reads apart.
+184. **Fade, Curve and Burst Guard are the user's** (2026-12-27; the user's request): the fade's length and shape and the 20 ms of Settled 181, as three options
+     for all blocks, their defaults what was fixed before. Not parameters, as everything of Blocks: they are kept with the song, and one automated would mean
+     another plan each block. Not per block: the trim and the edges already are. The fade's fineness (Settled 180) stays the hop's. No equal-power
+     curve: it would stand 3 dB over one unmoved recording half way.

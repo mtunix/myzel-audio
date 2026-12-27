@@ -110,9 +110,6 @@ double timeStep (double pixelsPerSecond, float apart) noexcept;
 /** A mark of such an axis: "1:12", with tenths while the step is under a second. */
 juce::String songTimeLabel (double seconds, double step);
 
-/** A block's fade: how much of its cut stands `seconds` from its start, `length` long (dsp::blocks::fadeSeconds). */
-double blockFade (double seconds, double length) noexcept;
-
 /** The cut in dB where `share` of a crossfade to it is done: the crossfade is linear in gain, as cutting audio by hand is. */
 float fadedCutDb (float cutDb, double share) noexcept;
 

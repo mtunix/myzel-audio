@@ -805,6 +805,81 @@ void checkDrawing()
     juce::ignoreUnused (plot);
 }
 
+void checkOptions()
+{
+    std::printf ("Fade, Curve and Burst Guard\n");
+    Fixture f;
+    auto& c = f.editor->getController();
+    auto& row = f.editor->getAdvanced();
+    auto& scan = f.scan();
+    const dsp::blocks::Options usual;
+    c.setAdvancedOpen (true);
+    f.frame (2);
+    check (row.getFade().isVisible() && row.getCurve().isVisible() && row.getBurstGuard().isVisible() && row.getSpeed().isVisible() && row.getLookahead().isVisible(),
+           "the Advanced row has them in Blocks, beside its own at 1200 px");
+    check (row.getFade().getBinding().text() == "10 ms" && row.getBurstGuard().getBinding().text() == "20 ms" && row.getCurve().chosenText() == "Smooth", "they read their defaults");
+
+    const auto once = [&] (const dsp::blocks::Options& wanted)
+    {
+        const auto good = scan.options() == wanted && f.undo().canUndo();
+        c.undo();
+        const auto back = scan.options() == usual && ! f.undo().canUndo();
+        f.undo().clearUndoHistory();
+        f.frame();
+        return good && back;
+    };
+    auto& fade = row.getFade();
+    const auto from = fade.boxArea().getCentre();
+    fade.mouseDown (dragEvent (fade, from, from, {}, false));
+    for (auto y = 4.0f; y <= 48.0f; y += 4.0f)
+        fade.mouseDrag (dragEvent (fade, from, from.translated (0.0f, -y), {}, true));
+    fade.mouseUp (dragEvent (fade, from, from.translated (0.0f, -48.0f), {}, true));
+    check (once ({ 19, usual.curve, usual.guardMs }), "a drag on Fade is one undo step");
+    click (row.getCurve().segment (1));
+    check (once ({ usual.fadeMs, dsp::blocks::FadeCurve::linear, usual.guardMs }), "so is Linear");
+    row.getBurstGuard().openTextEntry();
+    row.getBurstGuard().commitEntryForTest ("off");
+    f.frame();
+    check (row.getBurstGuard().getBinding().text() == "Off", "Burst Guard types and reads Off");
+    check (once ({ usual.fadeMs, usual.curve, 0 }), "a typed value is one step");
+    row.getFade().openTextEntry();
+    row.getFade().commitEntryForTest ("32 ms");
+    check (once ({ 32, usual.curve, usual.guardMs }), "Fade types a time");
+    row.getFade().keyPressed (juce::KeyPress (juce::KeyPress::upKey, shift, 0));
+    row.getBurstGuard().keyPressed (juce::KeyPress (juce::KeyPress::downKey));
+    check (scan.options() == dsp::blocks::Options { 11, usual.curve, 15 }, "a key's step, fine or not, is the smallest there is");
+    c.undo();
+    c.undo();
+    check (scan.options() == usual, "Undo in the middle of a burst of keys takes it back");
+    f.undo().clearUndoHistory();
+    f.frame();
+
+    // What is drawn is what plays: longer fades reach out of the blocks, a lower guard deepens cuts.
+    const auto plain = snapshotOf (f.view());
+    scan.setOptions ({ 50, dsp::blocks::FadeCurve::linear, usual.guardMs });
+    f.frame (2);
+    check (pixelsApart (plain, snapshotOf (f.view())) > 0, "the view draws other fades");
+    scan.setOptions (usual);
+    f.frame (2);
+    check (pixelsApart (plain, snapshotOf (f.view())) == 0, "and the first ones again");
+    const auto cut = f.model().totals().averageCutDb;
+    const auto cutting = f.model().totals().cutting;
+    scan.setOptions ({ usual.fadeMs, usual.curve, 0 });
+    f.frame (2);
+    check (f.model().totals().cutting >= cutting && ! near (f.model().totals().averageCutDb, cut), "the totals follow Burst Guard");
+    scan.setOptions (usual);
+
+    c.setBlocks (false);
+    f.frame (2);
+    check (! row.getFade().isVisible() && ! row.getCurve().isVisible() && ! row.getBurstGuard().isVisible() && row.getSpeed().isVisible(), "in Auto they are gone");
+    c.setBlocks (true);
+    f.editor->setSize (720, 420);
+    f.frame (2);
+    check (row.getFade().isVisible() && row.getOutput().isVisible() && ! row.getSpeed().isVisible() && ! row.getLookahead().isVisible(),
+           "in the smallest window Ess speed and Look-ahead give way to them");
+    c.setAdvancedOpen (false);
+}
+
 void checkBlocksLayout()
 {
     std::printf ("Blocks at every size\n");
@@ -834,6 +909,8 @@ void checkBlocksLayout()
                                                                                                   && (advanced || l.main.getHeight() >= l.spectrum.getHeight()), where);
                 checkPart (inv, "toolbar", e.getToolbar(), where);
                 checkPart (inv, "control bar", e.getControlBar(), where);
+                if (advanced)
+                    checkPart (inv, "Advanced row", e.getAdvanced(), where);
                 checkPart (inv, "blocks sidebar", e.getBlocksSidebar(), where);
                 auto& scan = e.getControlBar().getScan();
                 const auto needs = juce::GlyphArrangement::getStringWidth (fonts->sansSemiBold (ui::type::button), "Scanning 10:12") + 13.0f + 8.0f;
@@ -867,5 +944,6 @@ void runBlocksSelfTest()
     checkSelection();
     checkWindowOnSong();
     checkDrawing();
+    checkOptions();
     checkBlocksLayout();
 }

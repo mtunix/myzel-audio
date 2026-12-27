@@ -399,3 +399,106 @@ TEST_CASE ("Clicks: on Any track a seamlessly looping sine stays under -60 dB, w
             CHECK (crest < -60.0);
         }
 }
+
+namespace
+{
+    /** REAPER starts a track earlier by the latency its plugins report, rounded up to whole blocks. Runs both
+        tracks that way, Switch's first in every cycle, and counts Switch's samples that are not the reference. */
+    long mismatchesAhead (Pair& pair, int block)
+    {
+        const auto ahead = [block] (const juce::AudioProcessor& p) { return (p.getLatencySamples() + block - 1) / block * block; };
+        const auto d = pair.sw.anyTrackDelay();
+        long wrong = 0;
+        for (std::int64_t at = 0; at < 48000; at += block)
+        {
+            const auto pos = at + ahead (pair.sw);
+            auto out = noise (2, block, (unsigned) at);
+            processAt (pair.sw, pair.switchHead, out, pos);
+            const auto tapPos = at + ahead (pair.tap);
+            auto in = sourceBlock (2, tapPos, block);
+            processAt (pair.tap, pair.tapHead, in, tapPos);
+            if (at >= 9600)
+                for (int i = 0; i < block; ++i)
+                    wrong += juce::exactlyEqual (out.getSample (0, i), sourceAt (pos + i - d, 0)) ? 0 : 1;
+        }
+        return wrong;
+    }
+}
+
+TEST_CASE ("Placement: a host that runs a track ahead by its latency plays the whole reference on Any track", "[placement][handover][latency]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    for (const int block : { 64, 256, 480, 512, 1024, 2048 })
+    {
+        CAPTURE (block);
+        Pair pair (Set::stereo(), Set::stereo(), 48000.0, block);
+        pair.sw.setAnyTrack (true);
+        pair.listenUnmatched();
+        CHECK (mismatchesAhead (pair, block) > 0);   // the delay alone cancels itself
+
+        pair.sw.refreshLink();
+        pair.tap.refreshLatency();
+        CHECK (pair.tap.getLatencySamples() == pair.sw.getLatencySamples());
+        CHECK (mismatchesAhead (pair, block) == 0);
+    }
+}
+
+TEST_CASE ("Placement: Tap reports a latency only while a Switch on Any track holds it in a slot", "[placement][latency]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    Pair pair (Set::stereo(), Set::stereo(), 48000.0, 512);
+    auto& tap = pair.tap;
+    const auto tick = [&] (int times)
+    {
+        for (int i = 0; i < times; ++i)
+        {
+            juce::Thread::sleep (2);   // a request is told from the last one by its time in ms
+            pair.sw.refreshLink();
+            tap.refreshLatency();
+        }
+    };
+
+    tick (3);
+    CHECK (tap.getLatencySamples() == 0);
+
+    pair.sw.setAnyTrack (true);
+    tick (1);
+    CHECK (tap.getLatencySamples() == 960);
+
+    SECTION ("A stalled Switch does not make it drop the latency at once")
+    {
+        for (int i = 0; i < 4; ++i)
+            tap.refreshLatency();
+        CHECK (tap.getLatencySamples() == 960);
+        tick (1);
+        CHECK (tap.getLatencySamples() == 960);
+    }
+
+    SECTION ("Back on Master bus it lapses")
+    {
+        pair.sw.setAnyTrack (false);
+        tick (10);
+        CHECK (tap.getLatencySamples() == 0);
+    }
+
+    SECTION ("Out of its slot it lapses")
+    {
+        pair.sw.setReferenceId (0, {});
+        tick (10);
+        CHECK (tap.getLatencySamples() == 0);
+    }
+
+    SECTION ("Of two Switches the longer delay counts, whoever asks last")
+    {
+        SwitchProcessor other;
+        other.prepareToPlay (48000.0, 2048);
+        other.setAnyTrack (true);
+        for (int i = 0; i < 3; ++i)
+        {
+            juce::Thread::sleep (2);
+            other.refreshLink();
+            tick (1);
+            CHECK (tap.getLatencySamples() == 2048);
+        }
+    }
+}

@@ -179,7 +179,14 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
     one editing for 1.5 s, crashed on the old code in 10 of 10 runs for Switch and in all 10 for Tap; it passes since.
   - **Found on the way, not fixed:** a loop slightly longer than the ring (2¹⁸ samples, 5.5 s at 48 kHz) drops
     samples at each wrap (`src/dsp/NOTES.md`, *Loops as long as the ring*).
-- **Loops slightly longer than the ring (#97), 2026-12-27: *Settled* 61, to confirm; not tried in a host.** Switch copies what a Tap
+- **Loops slightly longer than the ring (#97), 2026-12-27: *Settled* 61, to confirm.** Switch copies what a Tap
   has sent ahead and plays from the copy where the ring has been overwritten (`src/dsp/NOTES.md`, *Loops as long as the ring*). The new test
   failed on the code before it. The segment's layout is unchanged. Cost with Taps 0.2 s ahead: Switch with sixteen slots from 0.87 to 1.03 % of a core,
   with three from 0.20 to 0.23 % (i7-7700K). Left: loops longer by less than the Tap sends at once.
+  **REAPER 7.86 on Linux, the same day** (VST3, 48 kHz, blocks of 512, a dummy sound card, Switch on the master): five wraps of a loop of 2¹⁸ + 1 024
+  samples, 1 494 656 of 1 494 656 samples right.
+- **Any track without gaps in REAPER, 2026-12-27: *Settled* 62, to confirm.** Found while trying the loop fix in REAPER 7.86 (as above): with Switch on a
+  plain track the reference was silent for 13 to 26 % of the samples at blocks of 512, 9 to 12 % at 480 and 44 to 51 % at 256, in the builds before
+  and after #97 alike. The Taps in the slots of a Switch on Any track now report its latency. Four starts each at 512 and 256, and at 512 with an effect of
+  4 096 samples' latency before Switch: every sample right while playing; the
+  loop above on Any track, two wraps, too. Not tried: a real sound card, other hosts.

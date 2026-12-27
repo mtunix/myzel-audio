@@ -36,8 +36,8 @@ Five new plugins, and a second way of working in Halite.
   by hand. In Auto, Harsh no longer hangs on to a long breath.
 - **Umber:** **Auto** keeps up with Drive, Slam and circuit changes, which could burst by up to 17 dB;
   High Cut and Low Cut switch on without a dropout.
-- **Calcite:** a new Tap in a slot starts at its own level; loops on Any track no longer drop out at each wrap; a Tap you took out
-  of its slot stays out.
+- **Calcite:** with Switch on a track other than the master, the reference no longer breaks up in REAPER or drops out at a loop's
+  wrap; a new Tap in a slot starts at its own level; a Tap you took out of its slot stays out.
 - **Cerulean and Mulberry:** one broken sample (NaN or infinity) from another plugin no longer silences
   them, and they report how long they ring on in full, so a host does not cut the tail.
 - **Galena, Halite and Cerulean:** a drag no longer jumps when you press Shift.

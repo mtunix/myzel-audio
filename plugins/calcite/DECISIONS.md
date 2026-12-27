@@ -280,3 +280,9 @@ the alternative left.
     the ring keeps its end. The shared memory stays as it is, and versions still work together. Loops longer by less than the Tap sends
     at once still lose a moment. Alternative: a new layout with places that do not follow from the position, which closes that too,
     but a Tap and a Switch of different versions would no longer meet.
+62. **The Taps of a Switch on Any track report its latency too** (2026-12-27, to confirm). REAPER starts a track earlier by the latency
+    its plugins report, in whole blocks, so Switch's 20 ms cancelled itself and the reference lost about 20 % of its samples at blocks of 512
+    and almost half at 256 (`src/dsp/NOTES.md`, *A host that runs a track ahead by its latency*). Switch leaves the wish in the Tap's slot
+    of the shared memory, in bytes that were padding: the layout stays 4, and a Tap or Switch of an older version works as it did.
+    Alternatives: a longer delay (cancels itself just the same); a delay Switch does not report (the mix would be late against the project);
+    Tap always reporting 20 ms (delays every project, also with Switch on the master).

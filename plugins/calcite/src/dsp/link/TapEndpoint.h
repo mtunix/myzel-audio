@@ -40,6 +40,10 @@ public:
     /** A Switch read this Tap within the last second. Any thread. */
     bool isRead() const noexcept;
 
+    /** The latency a Switch on Any track asks for (dsp/NOTES.md, A host that runs a track ahead by its latency); 0 for none.
+        Call it at a steady pace, from one thread: a request lapses after some calls without a new one. */
+    int pollRequestedDelay() noexcept;
+
     /** Whether another live slot holds this link ID. Message thread. */
     static bool isTaken (std::uint64_t linkId, const Slot* except);
 
@@ -48,6 +52,8 @@ private:
     std::uint32_t epoch = 0;
     std::int64_t streamCount = 0;
     std::uint32_t generation = 0;
+    std::uint64_t lastRequest = 0;
+    int pollsWithoutRequest = 0;
 };
 
 /** The link ID's 16 hex digits as a number and back (dsp/link/LinkId.h); nullopt if malformed. */

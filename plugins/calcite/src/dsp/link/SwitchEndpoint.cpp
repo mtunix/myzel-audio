@@ -94,6 +94,9 @@ namespace
 
     /** A Tap that wrote this recently runs; one that did not is muted, suspended or gone. */
     constexpr std::int64_t runningWindowNs = 250'000'000;
+
+    /** Another Switch's longer delay stands while it was asked for this recently. */
+    constexpr std::int64_t delayRequestWindowMs = 2'000;
 }
 
 std::vector<TapInfo> listTaps()
@@ -116,6 +119,19 @@ std::int64_t SwitchEndpoint::lastTapWriteNs (std::uint64_t linkId) noexcept
     if (const auto* s = findSlot (linkId))
         return s->lastWriteNs.load (std::memory_order_relaxed);
     return 0;
+}
+
+void SwitchEndpoint::requestDelay (std::uint64_t linkId, int samples) noexcept
+{
+    auto* s = findSlot (linkId);
+    if (s == nullptr)
+        return;
+
+    const auto request = packDelayRequest (nowNs(), std::clamp (samples, 0, (1 << delayRequestBits) - 1));
+    const auto standing = s->delayRequest.load (std::memory_order_relaxed);
+    if (requestedDelay (standing) > samples && requestedAtMs (request) - requestedAtMs (standing) < delayRequestWindowMs)
+        return;
+    s->delayRequest.store (request, std::memory_order_relaxed);
 }
 
 void SwitchEndpoint::prepare (double sampleRate)

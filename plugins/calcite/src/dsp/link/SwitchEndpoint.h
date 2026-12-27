@@ -54,6 +54,10 @@ public:
     /** The steady clock of that Tap's last block, 0 for none. Any thread. */
     static std::int64_t lastTapWriteNs (std::uint64_t linkId) noexcept;
 
+    /** Asks that Tap to report this latency too; to be repeated a few times a second while it holds
+        (dsp/NOTES.md, A host that runs a track ahead by its latency). Any thread. */
+    static void requestDelay (std::uint64_t linkId, int samples) noexcept;
+
 private:
     std::atomic<std::uint64_t> chosen { 0 };
 

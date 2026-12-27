@@ -5,6 +5,9 @@
 - **A new Tap in a slot starts at its own level.** With Match on, it used to start at the match of the
   Tap before it, which could be several dB too loud. Now its match glides in once it has been measured,
   after about half a second of sound; until then the difference shows a dash.
+- **Any track in REAPER:** the reference no longer breaks up while the song plays. With Switch on a track other than the
+  master it could be silent for a fifth of the time, and for half with small buffers. Tap now reports the same 20 ms of latency
+  as Switch there, so update both plugins.
 - **Loops on Any track:** the reference no longer drops out for 20 ms each time a loop wraps or you jump
   to another place. The mix and the reference both play their last 20 ms out first and stay in step.
 - **Loops a little longer than 5.5 s** (at 48 kHz) play the reference to their end. It used to go silent

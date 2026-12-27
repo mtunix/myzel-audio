@@ -61,7 +61,7 @@ reason to build it.
 | Loudness match | **Off by default** (*Settled* 41), gain on the reference only (Agreed 5, 12) |
 | Switching | Equal-power crossfade, 20 ms, between any two of Mix and the reference slots (Agreed 6, *Settled* 42, 47) |
 | Offline render | Switch passes the mix whatever the button (Agreed 9) |
-| Latency | Both report 0 with Switch on the master bus, the default. The reference skips the chain's latency and plays slightly early (*Latency*). Placement Any track: Switch reports 20 ms (*Placement*, Agreed 21) |
+| Latency | Both report 0 with Switch on the master bus, the default. The reference skips the chain's latency and plays slightly early (*Latency*). Placement Any track: Switch reports 20 ms (*Placement*, Agreed 21), and so do the Taps in its slots (*Settled* 62) |
 | Stereo | Mono or stereo on both; a mono Tap feeds both sides of Switch |
 | MIDI | None |
 | Presets | None. The shared state code only (session restore); nothing worth a preset |
@@ -216,7 +216,7 @@ dedicated-process bridging. They join the M1 DAW runs.
 
 ## Latency
 
-Both plugins report 0 latency. The mastering chain's own latency (linear-phase EQs, look-ahead
+Both plugins report 0 latency with Switch on Master bus. The mastering chain's own latency (linear-phase EQs, look-ahead
 limiters, oversampling) delays the mix but not the reference, so the reference plays early by
 that amount: a few ms, up to about 100 ms. When you switch between two different songs, that is
 not audible as a jump. Compensating it would need the chain's latency, which plugins are not told
@@ -237,6 +237,9 @@ came 0.12 ms too early and nothing played.
   compensation keeps the project aligned; Tap then only has to run within that time of Switch, beside
   it or after it. The reference stays sample-aligned with the delayed mix, also across a loop's wrap, a
   seek and a stop: both first play the last 20 ms from before it (*Settled* 56).
+- **Its Taps report the same latency** (*Settled* 62). REAPER runs a track ahead by the latency its plugins report, so Switch's
+  delay alone cancelled itself there; with the same latency both tracks run equally far ahead. Tap's output is silence, so it
+  costs nothing. The project is delayed by no more than before.
 - A change dips the output for 10 ms, swaps the delay in silence and comes back (the click gate).
 - Saved in the session, per Switch: the latency belongs to where that Switch sits.
 
@@ -319,7 +322,8 @@ Where each step stands, one line each; the full entries, with every measured num
 - **Reference slots (#63), 2026-12-15**
 - **F1 grows Switch's help into its manual section, Tap's ⚙ › Manual ↗ (#74), 2026-12-16: built, awaiting the maintainer's look at the cards.**
 - **Five bugs fixed (#84, #86, #87, #88, #89), 2026-12-25: *Settled* 54–59, to confirm; not tried in a host.**
-- **Loops slightly longer than the ring (#97), 2026-12-27: *Settled* 61, to confirm; not tried in a host.**
+- **Loops slightly longer than the ring (#97), 2026-12-27: *Settled* 61, to confirm; tried in REAPER the same day.**
+- **Any track without gaps in REAPER, 2026-12-27: *Settled* 62, to confirm; tried in REAPER.**
 
 ## Plugin metadata
 

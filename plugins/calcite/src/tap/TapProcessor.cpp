@@ -34,6 +34,19 @@ TapProcessor::TapProcessor()
 
     // A rename that a restore on another thread ran into lost to it.
     snapshot.onAdopted = [this] (bool) { endpoint.setName (getTapName().toStdString()); };
+    startTimerHz (4);
+}
+
+TapProcessor::~TapProcessor()
+{
+    stopTimer();
+}
+
+// The output is silence, so whatever latency it reports is true.
+void TapProcessor::refreshLatency()
+{
+    if (const auto wanted = endpoint.pollRequestedDelay(); wanted != getLatencySamples())
+        setLatencySamples (wanted);
 }
 
 void TapProcessor::publishLinkId (juce::ValueTree state)

@@ -98,6 +98,23 @@ It needs Tap to have written a position before Switch reads it. On the master bu
 guarantees that; on a plain track it does not (PLAN.md, *Placement*), and Any track reads `delay`
 samples back instead.
 
+### A host that runs a track ahead by its latency
+
+REAPER compensates a track's latency by starting the track earlier, by the latency its plugins report, rounded up to whole blocks. So
+the delay Any track reports makes Switch ask for positions that much later in the song, and the delay cancels itself: at blocks of 512 Switch
+ran 1 536 samples ahead of its Tap instead of 512, and read 960 back. A longer delay changes nothing.
+
+So the Tap reports the same latency (*Settled* 62), and both tracks run equally far ahead. `SwitchProcessor::refreshLink` asks every live Tap in its slots four
+times a second while Placement is Any track (`SwitchEndpoint::requestDelay`); Tap's own timer looks as often (`TapProcessor::refreshLatency`).
+
+- **`delayRequest`**, one word of the slot: the samples in the low 24 bits, the time of asking in ms above them. It lies in what was padding
+  between the name and the tags, which every build of layout 4 leaves at 0: the layout is the same, an older Tap ignores it and an older Switch never asks.
+- **It lapses** after eight looks (2 s) without a new request: Placement back on Master bus, the slot emptied, Switch gone. Counted in looks, not
+  in time: both timers run on the message thread, and after a stall Tap may look before Switch has asked again.
+- **Two Switches:** the longer delay counts while it is asked for (2 s).
+- **What it does not cover:** plugins with latency after Switch on its track, or on a bus it feeds. They start Switch's track earlier still, which its Tap does not know
+  (*inference*, not measured). Latency before Switch is no matter: the host gives Switch the position its audio has there.
+
 ### Tap late
 
 A frame `readFrame` misses is **not reached yet** unless the ring holds a later timeline frame of this
@@ -307,7 +324,18 @@ rewrite was found only in M3, by the threaded test.
   frames; Any track plays the source 960 samples back bit for
   bit, and on Mix the input 960 samples back bit for bit, Linked; a Tap that stops is No signal; Any
   track after its Tap (on the master) plays the same; the latency 0, 960, 1 920 (96 kHz), 2 048 (blocks
-  of 2 048), 882 (44.1 kHz), and the session keeps it.
+  of 2 048), 882 (44.1 kHz), and the session keeps it. `[latency]`: both tracks run ahead by what their plugins report, in whole
+  blocks of 64 to 2 048: gaps while the Tap reports nothing, none once it reports Switch's latency.
+- **REAPER 7.86, Linux** (2026-12-27, VST3, a dummy sound card, 48 kHz): silent samples of the reference on Any track, four plain starts of 2 s each (512 without: twelve).
+
+  | Blocks | Tap reports nothing | Tap reports 960 |
+  |---|---|---|
+  | 512 | 13 … 26 % | 0 while playing |
+  | 480 | 9 … 12 % | not run |
+  | 256 | 44 … 51 % | 0 while playing |
+  | 512, 4 096 samples of latency before Switch | not run | 0 while playing |
+
+  At a stop, the samples Switch's track had been given ahead of its Tap (64; 4 160 with the chain) stay silent.
 
 ## Generation widened (2026-12-13, #61)
 

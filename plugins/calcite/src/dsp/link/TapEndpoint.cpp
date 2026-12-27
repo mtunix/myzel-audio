@@ -12,6 +12,9 @@ namespace
 {
     constexpr std::int64_t readWindowNs = 1'000'000'000;
 
+    /** Counted in calls, not in time: after a stalled message thread the Tap may look before Switch has asked again. */
+    constexpr int pollsBeforeLapse = 8;
+
     bool slotIsLive (const Slot& s)
     {
         const auto claim = s.claim.load (std::memory_order_acquire);
@@ -66,6 +69,7 @@ TapEndpoint::TapEndpoint()
         s.freeHead.store (0, std::memory_order_relaxed);
         s.lastWriteNs.store (0, std::memory_order_relaxed);
         s.lastReadNs.store (0, std::memory_order_relaxed);
+        s.delayRequest.store (0, std::memory_order_relaxed);
         storeName (s, {});
         s.claim.store (packClaim (SlotState::active, me), std::memory_order_release);
         slot = &s;
@@ -162,6 +166,24 @@ bool TapEndpoint::isRead() const noexcept
         return false;
     const auto read = slot->lastReadNs.load (std::memory_order_relaxed);
     return read != 0 && nowNs() - read < readWindowNs;
+}
+
+int TapEndpoint::pollRequestedDelay() noexcept
+{
+    if (slot == nullptr)
+        return 0;
+
+    const auto request = slot->delayRequest.load (std::memory_order_relaxed);
+    if (request != lastRequest)
+    {
+        lastRequest = request;
+        pollsWithoutRequest = 0;
+    }
+    else if (pollsWithoutRequest < pollsBeforeLapse)
+    {
+        ++pollsWithoutRequest;
+    }
+    return pollsWithoutRequest < pollsBeforeLapse ? requestedDelay (request) : 0;
 }
 
 std::optional<std::uint64_t> parseLinkId (const std::string& hex)

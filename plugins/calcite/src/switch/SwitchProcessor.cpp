@@ -187,6 +187,8 @@ void SwitchProcessor::refreshLink()
         const auto wanted = held[(size_t) k];
         const auto live = std::any_of (taps.begin(), taps.end(), [wanted] (const auto& t) { return t.linkId == wanted; });
         engine.choose (k, live ? wanted : 0);
+        if (live && isAnyTrack())
+            link::SwitchEndpoint::requestDelay (wanted, anyTrackSamples.load());
     }
 }
 

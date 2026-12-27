@@ -15,10 +15,12 @@ namespace calcite
     so the reference never reaches the master bus through the track (PLAN.md, The two plugins). What
     it hears goes to Switch through its slot in the shared segment (dsp/NOTES.md).
 */
-class TapProcessor final : public juce::AudioProcessor
+class TapProcessor final : public juce::AudioProcessor,
+                           private juce::Timer
 {
 public:
     TapProcessor();
+    ~TapProcessor() override;
 
     void prepareToPlay (double sampleRate, int maximumBlockSize) override;
     void releaseResources() override {}
@@ -61,6 +63,9 @@ public:
     enum class LinkState { unavailable, waiting, linked };
     LinkState getLinkState() const noexcept;
 
+    /** Reports the latency a Switch on Any track asks for, else none; the timer calls it. Message thread. */
+    void refreshLatency();
+
     /** The level sent: each channel's peak since the last call, and the mean square of the last block
         (a mono Tap reports its one channel twice). Message thread; the audio thread only stores atomics. */
     struct SendLevels
@@ -73,6 +78,8 @@ public:
     static constexpr int stateVersion = 1;
 
 private:
+    void timerCallback() override { refreshLatency(); }
+
     /** Claims the state's link ID for this Tap, giving the state a new one where a live Tap has it. */
     void publishLinkId (juce::ValueTree state);
 

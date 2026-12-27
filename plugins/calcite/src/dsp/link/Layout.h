@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 
 namespace calcite::link
@@ -42,10 +43,24 @@ struct Slot
     std::atomic<std::int64_t> lastReadNs;  // steady clock of any Switch's last read
     std::atomic<std::uint32_t> nameSeq;    // seqlock over name: odd while written
     char name[nameBytes];                  // UTF-8, zero-terminated
+    std::atomic<std::uint64_t> delayRequest; // packDelayRequest; in what was padding, so older builds of the layout still fit
 
     alignas (64) std::atomic<std::uint64_t> tags[ringFrames]; // per frame, see makeTag
     float data[ringFrames][2];
 };
+
+static_assert (offsetof (Slot, tags) == 384, "a field moved: older builds of this layout would read another one");
+
+/** What a Switch on Any track asks of its Tap: to report this many samples of latency. The time of asking keeps it alive. */
+inline constexpr int delayRequestBits = 24;
+
+inline std::uint64_t packDelayRequest (std::int64_t nowNs, int samples) noexcept
+{
+    return (static_cast<std::uint64_t> (nowNs / 1'000'000) << delayRequestBits) | static_cast<std::uint64_t> (samples);
+}
+
+inline int requestedDelay (std::uint64_t request) noexcept { return static_cast<int> (request & ((1u << delayRequestBits) - 1)); }
+inline std::int64_t requestedAtMs (std::uint64_t request) noexcept { return static_cast<std::int64_t> (request >> delayRequestBits); }
 
 struct Segment
 {

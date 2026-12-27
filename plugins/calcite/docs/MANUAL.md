@@ -203,9 +203,12 @@ it on **Master bus** (the default, no delay) when Switch is on the master. The c
 the session; changing it dips the sound for a moment. When a loop wraps or you jump to another place, the
 last 20 ms from before it play out first, for your mix and the reference alike, so the two stay in step.
 
+The Taps in Switch's slots report the same 20 ms to the host while Switch is on Any track, so that both tracks run at the same time. Your
+project is not delayed any further by it. Keep Switch the **last** plugin on its track: a plugin with latency after it can make the reference drop out.
+
 ## Latency
 
-Switch reports no latency on Master bus (20 ms on Any track, *Switch on another track*); Tap none. Your mastering chain's own latency (linear-phase EQs, look-ahead
+Switch reports no latency on Master bus (20 ms on Any track, *Switch on another track*); Tap reports none, or the same 20 ms while it is in a slot of a Switch on Any track. Your mastering chain's own latency (linear-phase EQs, look-ahead
 limiters, oversampling) delays the mix but not the reference, so the reference plays early by that
 much: a few milliseconds, up to about 100 ms with a heavy chain. Switching between two different
 songs, that is not heard as a jump.

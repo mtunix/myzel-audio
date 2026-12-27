@@ -145,3 +145,27 @@ What is left, each checked by changing the named setting alone:
 The 160 pairs on one engine change no engine, so nothing here touches them, except where the stereo mode changes too (Centre hold's
 bursts at −20 dB went, 6.0 dB before): up to +5.0 dB (Init → Pump) and −5.6 dB (Parallel crush → Picked bass) stay, a jump of
 Threshold, Gain, Mix and Auto Gain within one model (#112).
+
+## Jumps of Threshold with Auto Gain
+
+2026-12-27, issue #112. Threshold −12 ↔ −35 dB, Ratio 4, Release 150 ms, Auto Release off; how far the level leaves the range between the two settings held still.
+
+`BasaltTests "[chain][threshold]"` (`BASALT_REPORT=1` prints the rows), a steady key at −12 dB, hard knee, worst of Attack 10, 30 and 100 ms:
+
+| | Clean | VCA | FET | Opto | Vari-mu | Upward |
+|---|---|---|---|---|---|---|
+| Burst before | 2.7 dB | 3.3 dB | 2.9 dB | 0.0 dB | 2.4 dB | 0.0 dB |
+| Dip before | 7.5 dB | 8.8 dB | 6.1 dB | 8.8 dB | 6.0 dB | 0.0 dB (1.2 dB at a key of −40 dB) |
+| Both after | 0.0 dB | 0.0 dB | 0.0 dB | 0.0 dB | 0.0 dB | 0.0 dB |
+
+Five committed excerpts at −3 dBFS peak (drums, voice, mix, piano, bass), five models, Attack 10 and 30 ms, Knee 6 dB, 20 ms windows:
+
+| | Burst before | after | Dip before | after |
+|---|---|---|---|---|
+| drums | 5.8 dB | 0.1 dB | 8.1 dB | 2.0 dB |
+| the others | 5.3 dB | 0.7 dB | 11.1 dB | 1.0 dB |
+
+Drums keep the most, probably because the old reduction is still letting go between two hits (inference).
+
+Factory presets on one engine (`"[.pairs]"`, 160 pairs) keep up to 5.0 dB of burst (Init → Pump, drums) and 5.0 dB of dip (Pump → Light touch, noise at −20 dB): each has
+a Gain of its own, which moves in 16 ms whatever the reduction does, and Init has Auto Gain off.

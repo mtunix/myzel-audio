@@ -106,6 +106,13 @@ inline double curveInverse (const Curve& c, double y) noexcept
     return y + feedbackDemand (c, y);
 }
 
+/** Auto Gain's make-up, which fades with the curve it comes from (NOTES.md, Make-up and Auto Gain). */
+struct Makeup
+{
+    double db = 0.0;
+    bool on = false;
+};
+
 /**
     A change of Threshold, Ratio (as 1/R), Knee, Range or Link crossfades the reduction: while it
     lasts a model runs the ballistics of both settings and blends the two reductions with a
@@ -113,6 +120,9 @@ inline double curveInverse (const Curve& c, double y) noexcept
     corners (the hard knee, Range's clamp) or a rising target meeting a hold that still releases
     would do on a ramp of the parameters (NOTES.md, Clicks). A target that moves during a fade
     waits for it to end, the latest one winning. Link is λ, 0 where it does not apply.
+
+    Auto Gain's make-up moves on the same weight, and the new setting's ballistics start from the
+    reduction plus carryDb(), so a change moves the level only where the two settings differ.
 */
 class CurveFade
 {
@@ -126,16 +136,16 @@ public:
     }
 
     /** Lands on c at once. */
-    void jumpTo (const Curve& c, double link = 0.0) noexcept
+    void jumpTo (const Curve& c, double link = 0.0, Makeup makeup = {}) noexcept
     {
-        from = to = { c, link };
+        from = to = { c, link, makeup };
         position = steps;
         pending = false;
     }
 
-    void setTarget (const Curve& c, double link = 0.0) noexcept
+    void setTarget (const Curve& c, double link = 0.0, Makeup makeup = {}) noexcept
     {
-        const Shape s { c, link };
+        const Shape s { c, link, makeup };
 
         if (position < steps || pending)
         {
@@ -158,18 +168,32 @@ public:
     */
     double next() noexcept
     {
-        if (position >= steps)
-        {
-            if (! pending)
-                return 1.0;
+        const auto weight = advance();
+        if (track != nullptr)
+            *track++ = weight < 1.0 ? from.makeup.db + weight * (to.makeup.db - from.makeup.db) : to.makeup.db;
+        return weight;
+    }
 
-            from = to;
-            to = waiting;
-            pending = false;
-            position = 0;
-        }
+    /** What the new setting's reduction starts above the old one's: 0 when Auto Gain is switched on or off. */
+    double carryDb() const noexcept { return from.makeup.on && to.makeup.on ? to.makeup.db - from.makeup.db : 0.0; }
 
-        return ++position >= steps ? 1.0 : 0.5 - 0.5 * std::cos (std::numbers::pi * position / steps);
+    /** Writes the make-up per sample from the next next() on. */
+    void trackMakeup (double* db) noexcept { track = db; }
+
+    /** Fills up to `end` what no next() wrote (a steady block asks for none) and stops writing. */
+    void endTrack (const double* end) noexcept
+    {
+        while (track != nullptr && track < end)
+            *track++ = to.makeup.db;
+        track = nullptr;
+    }
+
+    /** Takes the last make-up asked for at once: the reduction was seeded for it. */
+    void landMakeup() noexcept
+    {
+        if (pending)
+            to.makeup = waiting.makeup;
+        from.makeup = to.makeup;
     }
 
     /** Whether the last next() blended two settings. */
@@ -198,13 +222,35 @@ private:
     {
         Curve curve;
         double link = 0.0;
+        Makeup makeup;
     };
 
-    static bool same (const Shape& a, const Shape& b) noexcept { return same (a.curve, b.curve) && myzel::dsp::isExactly (a.link, b.link); }
+    static bool same (const Shape& a, const Shape& b) noexcept
+    {
+        return same (a.curve, b.curve) && myzel::dsp::isExactly (a.link, b.link)
+            && myzel::dsp::isExactly (a.makeup.db, b.makeup.db) && a.makeup.on == b.makeup.on;
+    }
+
+    double advance() noexcept
+    {
+        if (position >= steps)
+        {
+            if (! pending)
+                return 1.0;
+
+            from = to;
+            to = waiting;
+            pending = false;
+            position = 0;
+        }
+
+        return ++position >= steps ? 1.0 : 0.5 - 0.5 * std::cos (std::numbers::pi * position / steps);
+    }
 
     Shape from, to, waiting;
     int steps = 960, position = 960;
     bool pending = false;
+    double* track = nullptr;
 };
 
 } // namespace basalt::dynamics

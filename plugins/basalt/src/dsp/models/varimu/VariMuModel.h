@@ -29,6 +29,7 @@ public:
     void follow (const dynamics::ModelParams&, const dynamics::KeyBlock&) noexcept override;
     double staticReduction (const dynamics::ModelParams&, double levelDb) const noexcept override;
     double reduction (int channel) const noexcept override;
+    dynamics::CurveFade& curveFade() noexcept override { return fade; }
 
     /** The pre-hold: the only key-only state. */
     double settleMs (const dynamics::ModelParams&) const noexcept override;
@@ -111,6 +112,7 @@ private:
     void setTimes (double attackMs, double releaseMs, double autoAmount) noexcept;
     void calibrate (Calibration&, const dynamics::Curve&) noexcept;
     void updateCalibrations() noexcept;
+    static void carry (Loop&, double db) noexcept;
     void step (Loop&, const Calibration&, double link, const double* levelDb, int numChannels) noexcept;
 
     template <bool heard>

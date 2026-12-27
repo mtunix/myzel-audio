@@ -195,13 +195,13 @@ private:
     LaneConfig configFor (const ChainSettings&, int numChannels, bool keyAvailable) const noexcept;
     double lookaheadTarget (const ChainSettings&) const noexcept;
     static EngineSettings engineSettingsFor (const ChainSettings&) noexcept;
-    static float makeupFor (const EngineSettings&, double autoDb) noexcept;
 
     /** An engine heard over this chunk and the settings it is heard with. */
     struct Voice
     {
         const dynamics::DynamicsModel* model = nullptr;
         EngineSettings settings;
+        const double* makeupDb = nullptr;       // Auto Gain's, per sample
     };
 
     /** A model fading in over this chunk: its weight per sample, on the reductions or on the lanes' audio. */
@@ -212,11 +212,24 @@ private:
         bool ofAudio = false;
     };
 
+    /** Auto Gain's make-up of one engine on its way to the audio. */
+    struct AutoTrack
+    {
+        DelayLine delay;
+        double lastDb = 0.0;
+        float lastGain = 1.0f;
+        std::array<float, chunk> gain {};
+    };
+
     /** The levels that go with an engine, its make-up, Mix and Output: across a model switch each side has its own. */
-    void setEngineLevels (const Voice& heard, const ModelFade&) noexcept;
+    void setEngineLevels (const Voice& heard, const ModelFade&, int n) noexcept;
+
+    /** Auto Gain's make-up as gains, delayed as the audio is behind the gain cell, so it meets the reduction it belongs to. */
+    void readAutoGain (AutoTrack&, const double* makeupDb, int n) noexcept;
 
     /** A gain after the engine: the heard side's, or across a model switch the two sides' blended. */
-    static void applyLevel (GainSmoother& heard, GainSmoother& incoming, float* const* audio, int numChannels, int n, const ModelFade&) noexcept;
+    static void applyLevel (GainSmoother& heard, GainSmoother& incoming, float* const* audio, int numChannels, int n, const ModelFade&,
+                            const float* heardTimes = nullptr, const float* incomingTimes = nullptr) noexcept;
     void tapKey (const DynamicsLane&, double delay, std::array<double, 2>& out) const noexcept;
 
     double sampleRate = 48000.0;
@@ -259,6 +272,7 @@ private:
     GainSmoother makeupGain, mixAmount, outputGain;
     GainSmoother makeupIncoming, mixIncoming, outputIncoming;   // of the model fading in
     bool levelsFading = false;
+    AutoTrack autoHeard, autoIncoming;
     float autoGainDb = 0.0f;
 
     ChainMeters chainMeters;

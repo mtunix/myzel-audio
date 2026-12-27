@@ -137,7 +137,7 @@ void CleanModel::setTargets (const ModelParams& p) noexcept
 
     if (! primed)
     {
-        fade.jumpTo (p.curve, link);
+        fade.jumpTo (p.curve, link, p.makeup);
         attackGlide.jumpTo (std::log (p.attackMs));
         releaseGlide.jumpTo (std::log (p.releaseMs));
         autoGlide.jumpTo (p.autoRelease ? 1.0 : 0.0);
@@ -148,7 +148,7 @@ void CleanModel::setTargets (const ModelParams& p) noexcept
         return;
     }
 
-    fade.setTarget (p.curve, link);
+    fade.setTarget (p.curve, link, p.makeup);
     attackGlide.setTarget (std::log (p.attackMs));
     releaseGlide.setTarget (std::log (p.releaseMs));
     autoGlide.setTarget (p.autoRelease ? 1.0 : 0.0);
@@ -372,9 +372,14 @@ void CleanModel::runSamples (const ModelParams& p, const KeyBlock& key, double* 
                 {
                     auto& ch = channels[(size_t) c];
                     if (fading)
+                    {
                         ch.incoming = ch.ballistics;
+                        ch.incoming.carry (fade.carryDb());
+                    }
                     else
+                    {
                         ch.ballistics = ch.incoming;
+                    }
                 }
                 inFade = fading;
             }

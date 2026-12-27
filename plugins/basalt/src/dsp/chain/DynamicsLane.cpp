@@ -71,14 +71,16 @@ void DynamicsLane::start (const LaneConfig& c, const EngineSettings& s) noexcept
 void DynamicsLane::seed (const double* reductionDb) noexcept
 {
     models[(size_t) heard]->seed (reductionDb, numDetectors);
+    models[(size_t) heard]->curveFade().landMakeup();
     for (int c = 0; c < numDetectors; ++c)
         last[(size_t) c] = reductionDb[c];
 }
 
-ModelParams DynamicsLane::paramsFor (const ModelParams& p) const noexcept
+ModelParams DynamicsLane::paramsFor (const DynamicsModel& model, const EngineSettings& s) const noexcept
 {
-    auto q = p;
+    auto q = s.params;
     q.linked = stereoLayout.linked;
+    q.makeup = { s.autoGainDb (model), s.autoGain };
     return q;
 }
 
@@ -95,7 +97,7 @@ KeyBlock DynamicsLane::keyBlock (const double* lookahead, int n) const noexcept
 
 void DynamicsLane::follow (const double* lookahead, int n) noexcept
 {
-    models[(size_t) heard]->follow (paramsFor (settings.params), keyBlock (lookahead, n));
+    models[(size_t) heard]->follow (paramsFor (*models[(size_t) heard], settings), keyBlock (lookahead, n));
 }
 
 int DynamicsLane::samplesToDecision() const noexcept
@@ -132,7 +134,7 @@ void DynamicsLane::request (int engine, const EngineSettings& s, double lookahea
         // until its key-only states read it (dynamics/NOTES.md, The chain).
         warming = wanted;
         models[(size_t) warming]->reset();
-        warmUpLeft = warmUpSamples (*models[(size_t) warming], paramsFor (s.params), lookahead, rate);
+        warmUpLeft = warmUpSamples (*models[(size_t) warming], paramsFor (*models[(size_t) warming], s), lookahead, rate);
     }
     else if (warmUpLeft <= 0)
     {
@@ -142,9 +144,18 @@ void DynamicsLane::request (int engine, const EngineSettings& s, double lookahea
         for (auto& r : start)
             r = carriedOver (r, *models[(size_t) heard], settings, *models[(size_t) incoming], nextSettings);
         models[(size_t) incoming]->seed (start.data(), numDetectors);
+        models[(size_t) incoming]->curveFade().landMakeup();
         fade.jumpTo (false);
         fade.moveTo (true);
     }
+}
+
+void DynamicsLane::run (DynamicsModel& model, const EngineSettings& s, const KeyBlock& key, double* const* reductionDb, double* makeupDb) noexcept
+{
+    auto& curve = model.curveFade();
+    curve.trackMakeup (makeupDb);
+    model.process (paramsFor (model, s), key, reductionDb);
+    curve.endTrack (makeupDb + key.numSamples);
 }
 
 void DynamicsLane::process (const double* lookahead, int n) noexcept
@@ -154,12 +165,12 @@ void DynamicsLane::process (const double* lookahead, int n) noexcept
     const auto key = keyBlock (lookahead, n);
 
     std::array<double*, maxDetectorChannels> out { applied[0].data(), applied[1].data() };
-    models[(size_t) heard]->process (paramsFor (settings.params), key, out.data());
+    run (*models[(size_t) heard], settings, key, out.data(), makeup.data());
 
     if (incoming >= 0)
     {
         std::array<double*, maxDetectorChannels> in { incomingReductions[0].data(), incomingReductions[1].data() };
-        models[(size_t) incoming]->process (paramsFor (nextSettings.params), key, in.data());
+        run (*models[(size_t) incoming], nextSettings, key, in.data(), incomingMakeup.data());
 
         for (int i = 0; i < n; ++i)
         {
@@ -183,7 +194,7 @@ void DynamicsLane::process (const double* lookahead, int n) noexcept
     }
     else if (warming >= 0)
     {
-        models[(size_t) warming]->follow (paramsFor (nextSettings.params), key);
+        models[(size_t) warming]->follow (paramsFor (*models[(size_t) warming], nextSettings), key);
         warmUpLeft -= n;
     }
 

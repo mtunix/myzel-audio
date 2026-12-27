@@ -38,6 +38,7 @@ public:
     double staticReduction (const dynamics::ModelParams&, double levelDb) const noexcept override;
     double bendDb (const dynamics::ModelParams& p) const noexcept override { return loopCurve (p.curve).thresholdDb; }
     double reduction (int channel) const noexcept override;
+    dynamics::CurveFade& curveFade() noexcept override { return fade; }
 
     /** The pre-hold plus All's lag: what the key-only states need before they read the key. */
     double settleMs (const dynamics::ModelParams&) const noexcept override;

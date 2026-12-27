@@ -67,6 +67,15 @@ public:
         slow = 0.0;
     }
 
+    /** Moves the reduction by db, never under 0 (CurveFade::carryDb); the large capacitor in proportion. */
+    void carry (double db) noexcept
+    {
+        const auto before = held;
+        held = std::max (held + db, 0.0);
+        smooth = std::max (smooth + db, 0.0);
+        slow = before > 0.0 ? slow * (held / before) : 0.0;
+    }
+
     /** autoAmount: 0 is Auto off, 1 Auto on, between while it glides. */
     double process (double r, const Coefficients& k, double autoAmount) noexcept
     {
@@ -112,6 +121,13 @@ public:
     {
         y = reductionDb;
         landing.land();
+    }
+
+    /** Moves the reduction by db, never under 0 (CurveFade::carryDb). */
+    void carry (double db) noexcept
+    {
+        if (! myzel::dsp::isExactly (db, 0.0))
+            reset (std::max (y + db, 0.0));
     }
 
     double process (double r, double step, double landingCoefficient) noexcept

@@ -190,7 +190,7 @@ void VariMuModel::setTargets (const ModelParams& p) noexcept
 
     if (! primed)
     {
-        fade.jumpTo (p.curve, link);
+        fade.jumpTo (p.curve, link, p.makeup);
         attackGlide.jumpTo (std::log (p.attackMs));
         releaseGlide.jumpTo (std::log (p.releaseMs));
         autoGlide.jumpTo (p.autoRelease ? 1.0 : 0.0);
@@ -201,10 +201,26 @@ void VariMuModel::setTargets (const ModelParams& p) noexcept
         return;
     }
 
-    fade.setTarget (p.curve, link);
+    fade.setTarget (p.curve, link, p.makeup);
     attackGlide.setTarget (std::log (p.attackMs));
     releaseGlide.setTarget (std::log (p.releaseMs));
     autoGlide.setTarget (p.autoRelease ? 1.0 : 0.0);
+}
+
+void VariMuModel::carry (Loop& loop, double db) noexcept
+{
+    if (myzel::dsp::isExactly (db, 0.0))
+        return;
+
+    // The memories hold part of the reduction too, so they move with the loop.
+    loop.feedback.carry (db);
+    for (int c = 0; c < maxDetectorChannels; ++c)
+    {
+        auto& m = loop.memories[(size_t) c];
+        m.fast = std::max (m.fast + (m.fast > 0.0 ? db : 0.0), 0.0);
+        m.slow = std::max (m.slow + (m.slow > 0.0 ? db : 0.0), 0.0);
+        loop.applied[(size_t) c] = std::max (loop.applied[(size_t) c] + db, 0.0);
+    }
 }
 
 void VariMuModel::step (Loop& loop, const Calibration& c, double link, const double* levelDb, int numChannels) noexcept
@@ -305,9 +321,14 @@ void VariMuModel::runSamples (const ModelParams&, const KeyBlock& key, double* c
             if (! steady && fading != inFade)
             {
                 if (fading)
+                {
                     incoming = running;
+                    carry (incoming, fade.carryDb());
+                }
                 else
+                {
                     running = incoming;
+                }
                 inFade = fading;
             }
 

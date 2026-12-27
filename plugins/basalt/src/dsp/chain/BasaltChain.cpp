@@ -131,6 +131,8 @@ void BasaltChain::prepare (double rate, int /*maximumBlockSize*/, int numChannel
         line.prepare (latencyFor (LatencyMode::normal), chunk);
     for (auto& line : deltaDelay)
         line.prepare (characterDelay, chunk);
+    for (auto* track : { &autoHeard, &autoIncoming })
+        track->delay.prepare (characterDelay, chunk);
     for (auto& path : paths)
         for (auto& line : path.standIn)
             line.prepare (characterDelay, chunk);
@@ -255,50 +257,66 @@ EngineSettings BasaltChain::engineSettingsFor (const ChainSettings& s) noexcept
     return { paramsFor (s), s.gainDb, s.autoGain, (float) std::clamp (s.mix, 0.0, 1.0), s.outputDb };
 }
 
-float BasaltChain::makeupFor (const EngineSettings& s, double autoDb) noexcept
+void BasaltChain::readAutoGain (AutoTrack& track, const double* makeupDb, int n) noexcept
 {
-    const auto db = (double) s.gainDb + autoDb;
-    return isExactly (db, 0.0) ? 1.0f : (float) std::pow (10.0, db / 20.0);
+    for (int i = 0; i < n; ++i)
+    {
+        if (! isExactly (makeupDb[i], track.lastDb))
+        {
+            track.lastDb = makeupDb[i];
+            track.lastGain = gainFor ((float) makeupDb[i]);
+        }
+        track.gain[(size_t) i] = track.lastGain;
+    }
+    track.delay.process (track.gain.data(), track.gain.data(), n, characterDelayNow());
 }
 
-void BasaltChain::setEngineLevels (const Voice& heard, const ModelFade& fade) noexcept
+void BasaltChain::setEngineLevels (const Voice& heard, const ModelFade& fade, int n) noexcept
 {
     const auto fading = fade.weight != nullptr;
     if (! fading && std::exchange (levelsFading, false))
     {
         makeupGain = makeupIncoming;        // the switch has landed
+        std::swap (autoHeard, autoIncoming);
         mixAmount = mixIncoming;
         outputGain = outputIncoming;
     }
 
-    const auto heardDb = heard.settings.autoGainDb (*heard.model);
-    makeupGain.setTarget (makeupFor (heard.settings, heardDb));
+    readAutoGain (autoHeard, heard.makeupDb, n);
+    makeupGain.setTarget (gainFor (heard.settings.gainDb));
     mixAmount.setTarget (heard.settings.mix);
     outputGain.setTarget (gainFor (heard.settings.outputDb));
-    autoGainDb = (float) heardDb;
+    autoGainDb = (float) heard.settings.autoGainDb (*heard.model);
     if (! fading)
         return;
 
     const auto& incoming = fade.incoming.settings;
-    const auto incomingDb = incoming.autoGainDb (*fade.incoming.model);
-    const auto wanted = makeupFor (incoming, incomingDb);
-    autoGainDb = (float) incomingDb;
+    const auto wanted = gainFor (incoming.gainDb);
+    autoGainDb = (float) incoming.autoGainDb (*fade.incoming.model);
     if (! std::exchange (levelsFading, true))
     {
         makeupIncoming.jumpTo (wanted);
+        autoIncoming.delay.reset (gainFor ((float) fade.incoming.makeupDb[0]));
         mixIncoming.jumpTo (incoming.mix);
         outputIncoming.jumpTo (gainFor (incoming.outputDb));
     }
     makeupIncoming.setTarget (wanted);
+    readAutoGain (autoIncoming, fade.incoming.makeupDb, n);
     mixIncoming.setTarget (incoming.mix);
     outputIncoming.setTarget (gainFor (incoming.outputDb));
 }
 
 void BasaltChain::applyLevel (GainSmoother& heard, GainSmoother& incoming, float* const* audio, int numChannels, int n,
-                              const ModelFade& fade) noexcept
+                              const ModelFade& fade, const float* heardTimes, const float* incomingTimes) noexcept
 {
+    const auto times = [] (const float* t, int i) { return t != nullptr ? t[i] : 1.0f; };
     if (fade.weight == nullptr)
     {
+        if (heardTimes != nullptr)
+            for (int i = 0; i < n; ++i)
+                if (! isExactly (heardTimes[i], 1.0f))
+                    for (int c = 0; c < numChannels; ++c)
+                        audio[c][i] *= heardTimes[i];
         applyGain (heard, audio, numChannels, n);
         return;
     }
@@ -307,7 +325,7 @@ void BasaltChain::applyLevel (GainSmoother& heard, GainSmoother& incoming, float
     // the fade starts from. The gain must blend as they do: in dB, or as the lanes' audio.
     for (int i = 0; i < n; ++i)
     {
-        const auto a = heard.next(), b = incoming.next(), w = fade.weight[i];
+        const auto a = heard.next() * times (heardTimes, i), b = incoming.next() * times (incomingTimes, i), w = fade.weight[i];
         const auto g = isExactly (a, b) ? a : (fade.ofAudio ? 1.0f / ((1.0f - w) / a + w / b) : a * std::pow (b / a, w));
         if (! isExactly (g, 1.0f))
             for (int c = 0; c < numChannels; ++c)
@@ -336,9 +354,9 @@ void BasaltChain::prime (const ChainSettings& s, int numChannels, bool keyAvaila
     outputGain.jumpTo (gainFor (s.outputDb));
     mixAmount.jumpTo (settings.mix);
     levelsFading = false;
-    const auto autoDb = settings.autoGainDb (lanes[0].heardModel());
-    autoGainDb = (float) autoDb;
-    makeupGain.jumpTo (makeupFor (settings, autoDb));
+    autoGainDb = (float) settings.autoGainDb (lanes[0].heardModel());
+    autoHeard.delay.reset (gainFor (autoGainDb));
+    makeupGain.jumpTo (gainFor (settings.gainDb));
     primed = true;
 }
 
@@ -501,12 +519,12 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
     auto& heard = lanesFading ? other : active;
 
     // Taken before the lanes run: a fade that lands in this chunk is still this chunk's.
-    const Voice modelHeard { &active.heardModel(), active.heardSettings() };
+    const Voice modelHeard { &active.heardModel(), active.heardSettings(), active.makeups() };
     ModelFade modelFade;
     if (lanesFading)
-        modelFade = { { &other.heardModel(), other.heardSettings() }, laneWeight.data(), true };
+        modelFade = { { &other.heardModel(), other.heardSettings(), other.makeups() }, laneWeight.data(), true };
     else if (active.crossfading())
-        modelFade = { { &active.targetModel(), active.targetSettings() }, active.incomingWeights(), false };
+        modelFade = { { &active.targetModel(), active.targetSettings(), active.incomingMakeups() }, active.incomingWeights(), false };
     const auto keyListened = listen == Listen::key || (listenFade.moving() && listenBefore == Listen::key);
     const auto deltaListened = listen == Listen::delta || deltaWanted || (listenFade.moving() && listenBefore == Listen::delta);
 
@@ -735,8 +753,8 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
         for (size_t c = 0; c < (size_t) numChannels; ++c)
             deltaDelay[c].process (delta[c].data(), delta[c].data(), n, characterDelayNow());
 
-    setEngineLevels (modelHeard, modelFade);
-    applyLevel (makeupGain, makeupIncoming, out.data(), numChannels, n, modelFade);
+    setEngineLevels (modelHeard, modelFade, n);
+    applyLevel (makeupGain, makeupIncoming, out.data(), numChannels, n, modelFade, autoHeard.gain.data(), autoIncoming.gain.data());
 
     // Mix against the latency-aligned dry path; at exactly 100 % the wet samples stay as they are.
     const auto mixing = modelFade.weight != nullptr || mixAmount.moving() || ! isExactly (mixAmount.current(), 1.0);

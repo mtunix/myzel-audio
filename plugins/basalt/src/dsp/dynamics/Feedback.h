@@ -101,6 +101,14 @@ public:
         rangeLandings[(size_t) channel].land();
     }
 
+    /** Moves every channel by db, never under 0 (CurveFade::carryDb). */
+    void carry (double db) noexcept
+    {
+        if (! myzel::dsp::isExactly (db, 0.0))
+            for (int c = 0; c < maxDetectorChannels; ++c)
+                seed (c, std::max (state[(size_t) c] + db, 0.0));
+    }
+
     double reduction (int channel) const noexcept { return state[(size_t) channel]; }
 
     /**

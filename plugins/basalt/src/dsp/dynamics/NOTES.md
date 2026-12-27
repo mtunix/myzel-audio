@@ -521,7 +521,12 @@ like Live) is not needed.
 - `PLAN.md` says "−18 dBFS RMS"; on the detector scale that is a sine peaking at −18 dBFS (plain
   RMS would put it at −15 dBFS peak). The corpus confirmed the level in M3 (`../learn/NOTES.md`,
   *Auto Gain's reference*).
-- Auto Gain changes are smoothed like Gain (*Clicks*).
+- **It moves with the curve** (Settled 101): the make-up is part of `CurveFade`'s setting, blended in dB on the same weight as the two
+  reductions, and at the start of a fade the new setting's ballistics are moved by `carryDb()`, the make-ups' difference, never under 0.
+  Each model moves its own state: Clean and VCA both stages (Peak's large capacitor in proportion), FET and Vari-mu the loop (Vari-mu's memories
+  with it), Opto the conductance that gives the new reduction in the new law, its glow's share kept, Upward the lift. Auto Gain switched on or off
+  carries nothing: the make-up alone fades. The lane hands the chain the make-up per sample, and the chain delays it by Character's share
+  of the latency, so it meets the audio its reduction was applied to.
 
 ## Idle and the exact 1.0
 
@@ -567,7 +572,7 @@ like Live) is not needed.
   once, they completed a pending attack within a sample: Attack 300 → 0.02 ms in mid-attack read
   −27.2 dB (Clean's b also moves the target there); Release changed at once in mid-release reads
   −58.2 dB at Attack 0.02 ms (the click gate's release rows, *Through the processor*).
-- **Gain, Output, Auto Gain's make-up:** two 8 ms one-poles, as Halite's Output.
+- **Gain, Output:** two 8 ms one-poles, as Halite's Output. Auto Gain's make-up fades with the curve (*Make-up and Auto Gain*).
 - **Look-ahead:** the 50 ms key-tap glide, on whole samples (*Look-ahead*).
 - **Landings** (**Basalt's design**, issue #1): a state that moves at a limited rate and then meets
   its target turns in one sample, a corner of the rate in the gain. The click gate read it on VCA
@@ -825,7 +830,7 @@ M1, checked by `BasaltTests "[chain]"`, `tests/ChainTests.cpp`):
   The in-lane switch is tested on two Clean engines: switched mid-attack at Attack 300 ms after
   its warm-up, the incoming one carries on within 8.3·10⁻⁶ dB of one that ran throughout, and an
   engine not heard does no work at all until it is asked for.
-- **After the gain cell**, in order: Gain plus Auto Gain's make-up (two 8 ms poles; the make-up is
+- **After the gain cell**, in order: Gain (two 8 ms poles) and Auto Gain's make-up (*Make-up and Auto Gain*; the make-up is
   `autoGainDb` of each engine at the target curve. While two are heard each keeps its own and they blend with the
   reductions' weight, and the incoming engine is seeded at the applied reduction plus the difference of the two
   make-ups, so the *net* level carries over: with one make-up for both a switch dipped or jumped by that difference

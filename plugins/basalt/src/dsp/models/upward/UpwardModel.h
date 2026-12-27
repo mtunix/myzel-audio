@@ -39,6 +39,7 @@ public:
     void follow (const dynamics::ModelParams&, const dynamics::KeyBlock&) noexcept override;
     double staticReduction (const dynamics::ModelParams&, double levelDb) const noexcept override;
     double reduction (int channel) const noexcept override;
+    dynamics::CurveFade& curveFade() noexcept override { return fade; }
 
     /** Five RMS time constants. */
     double settleMs (const dynamics::ModelParams&) const noexcept override;

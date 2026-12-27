@@ -124,7 +124,7 @@ void FetModel::setTargets (const ModelParams& p) noexcept
 
     if (! primed)
     {
-        fade.jumpTo (curve, link);
+        fade.jumpTo (curve, link, p.makeup);
         attackGlide.jumpTo (std::log (p.attackMs));
         releaseGlide.jumpTo (std::log (p.releaseMs));
         lagGlide.jumpTo (lagSamplesFor (p.curve));
@@ -133,7 +133,7 @@ void FetModel::setTargets (const ModelParams& p) noexcept
         return;
     }
 
-    fade.setTarget (curve, link);
+    fade.setTarget (curve, link, p.makeup);
     attackGlide.setTarget (std::log (p.attackMs));
     releaseGlide.setTarget (std::log (p.releaseMs));
     lagGlide.setTarget (lagSamplesFor (p.curve));
@@ -223,9 +223,14 @@ void FetModel::runSamples (const ModelParams& p, const KeyBlock& key, double* co
             if (! steady && fading != inFade)
             {
                 if (fading)
+                {
                     incoming = loop;
+                    incoming.carry (fade.carryDb());
+                }
                 else
+                {
                     loop = incoming;
+                }
                 inFade = fading;
             }
 

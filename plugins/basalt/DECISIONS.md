@@ -411,3 +411,11 @@ After the reviews of 2026-12-25 (five independent ones: DSP, Learn and state, ed
     for more than 10 s. A key at or under +20 dBFS renders as before, to the bit, in every model; one over it reads as +20.
     Rejected: a clamp in Opto alone (after the key EQ, whose high-pass rings on for tens of milliseconds after such a sample),
     a cap on the memory (its light stays bright long enough to fill any cap that ordinary levels need) and +24 dBFS (more left over at a hard knee).
+101. **Auto Gain's make-up moves with the reduction it makes up for** (issue #112, 2026-12-27, confirmed by ear the same day against the old make-up): both change on the
+    curve's 20 ms fade, and the new setting's ballistics start at the reduction plus the make-ups' difference, as an incoming
+    model does (extends 92 to a change within one model). The level then moves only by what the two settings differ. The make-up went ahead on
+    16 ms of its own: a jump of Threshold burst by up to 5.8 dB and dipped by up to 11.1 dB on the corpus excerpts, now 0.7 and 2.0 dB
+    (`src/dsp/dynamics/MEASURED.md`, *Jumps of Threshold with Auto Gain*). With Auto Gain off nothing changed. Gain, Mix and Output keep their own 16 ms:
+    a preset that also changes those within one model can still dip. Rejected: a make-up smoothed by Attack and Release (each model has its own law, Auto Release and memory).
+102. **Opto fades Link from the law it is on** (2026-12-27): after a change of Threshold, Ratio, Knee or Range, a later turn of Link faded from the curve
+    before that change, a jump of 4.5 dB where the channels were alike and nothing should have moved.

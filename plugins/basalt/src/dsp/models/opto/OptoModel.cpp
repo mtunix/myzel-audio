@@ -214,7 +214,7 @@ void OptoModel::setTargets (const ModelParams& p) noexcept
 
     if (! primed)
     {
-        fade.jumpTo (p.curve, link);
+        fade.jumpTo (p.curve, link, p.makeup);
         attackGlide.jumpTo (std::log (p.attackMs));
         releaseGlide.jumpTo (std::log (p.releaseMs));
         autoGlide.jumpTo (p.autoRelease ? 1.0 : 0.0);
@@ -228,10 +228,24 @@ void OptoModel::setTargets (const ModelParams& p) noexcept
         return;
     }
 
-    fade.setTarget (p.curve, link);
+    fade.setTarget (p.curve, link, p.makeup);
     attackGlide.setTarget (std::log (p.attackMs));
     releaseGlide.setTarget (std::log (p.releaseMs));
     autoGlide.setTarget (p.autoRelease ? 1.0 : 0.0);
+}
+
+void OptoModel::carry (Cell& cell, double db) const noexcept
+{
+    if (myzel::dsp::isExactly (db, 0.0) || law.scale <= 0.0)
+        return;
+
+    // The conductance that gives the old law's reduction plus db in the new one; the glow keeps its share.
+    const auto before = cell.fast + cell.memory;
+    const auto r = std::max (sourceLaw.reduction (cell) + db, 0.0);
+    const auto g = std::min (std::expm1 (std::min (r / law.scale, maxExponent)), law.conductanceMax);
+    const auto share = before > 0.0 ? cell.memory / before : 0.0;
+    cell.memory = std::min (share * g, law.memoryMax);
+    cell.fast = g - cell.memory;
 }
 
 double OptoModel::step (Cell& cell, const Law& l, double g, bool memoryOn) const noexcept
@@ -364,6 +378,10 @@ void OptoModel::runSamples (const ModelParams& p, const KeyBlock& key, double* c
                 sourceLaw = law;
                 setLaw (law, fade.target());
             }
+            else if (fading && ! CurveFade::same (fade.source(), sourceLaw.curve))
+            {
+                sourceLaw = law;        // only Link or Auto Gain moved: the curve faded from is the one faded to
+            }
 
             if (attackGlide.moving() || releaseGlide.moving())
                 setTimes (std::exp (attackGlide.next()), std::exp (releaseGlide.next()));
@@ -434,9 +452,14 @@ void OptoModel::runSamples (const ModelParams& p, const KeyBlock& key, double* c
                     {
                         auto& ch = channels[(size_t) c];
                         if (fading)
+                        {
                             ch.incoming = ch.cell;
+                            carry (ch.incoming, fade.carryDb());
+                        }
                         else
+                        {
                             ch.cell = ch.incoming;
+                        }
                     }
                     inFade = fading;
                 }

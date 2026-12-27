@@ -57,6 +57,13 @@ public:
     /** Both stages at r: a seed (Settled 33) or a reset. */
     void reset (double reductionDb = 0.0) noexcept { held = smooth = reductionDb; }
 
+    /** Moves both stages by db, never under 0 (CurveFade::carryDb). */
+    void carry (double db) noexcept
+    {
+        held = std::max (held + db, 0.0);
+        smooth = std::max (smooth + db, 0.0);
+    }
+
     double process (double r, const Poles& p) noexcept
     {
         held = snapState (std::max (r, p.release * held + (1.0 - p.release) * r), r);

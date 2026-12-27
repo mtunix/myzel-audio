@@ -160,7 +160,7 @@ void UpwardModel::setTargets (const ModelParams& p) noexcept
 
     if (! primed)
     {
-        fade.jumpTo (p.curve, link);
+        fade.jumpTo (p.curve, link, p.makeup);
         attackGlide.jumpTo (std::log (p.attackMs));
         releaseGlide.jumpTo (std::log (p.releaseMs));
         autoGlide.jumpTo (p.autoRelease ? 1.0 : 0.0);
@@ -171,7 +171,7 @@ void UpwardModel::setTargets (const ModelParams& p) noexcept
         return;
     }
 
-    fade.setTarget (p.curve, link);
+    fade.setTarget (p.curve, link, p.makeup);
     attackGlide.setTarget (std::log (p.attackMs));
     releaseGlide.setTarget (std::log (p.releaseMs));
     autoGlide.setTarget (p.autoRelease ? 1.0 : 0.0);
@@ -319,6 +319,11 @@ void UpwardModel::runSamples (const ModelParams& p, const KeyBlock& key, double*
                     {
                         ch.incoming = ch.lift;
                         ch.incomingLanding = ch.liftLanding;
+                        if (const auto db = fade.carryDb(); ! myzel::dsp::isExactly (db, 0.0))
+                        {
+                            ch.incoming = std::max (ch.lift - db, 0.0);
+                            ch.incomingLanding = {};
+                        }
                     }
                     else
                     {

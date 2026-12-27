@@ -131,11 +131,16 @@ public:
     const double* reductions (int channel) const noexcept { return applied[(size_t) channel].data(); }
     const float* gains (int channel) const noexcept { return gain[(size_t) channel].data(); }
 
+    /** Auto Gain's make-up in dB per sample of the last block, the engine heard's and the incoming one's. */
+    const double* makeups() const noexcept { return makeup.data(); }
+    const double* incomingMakeups() const noexcept { return incomingMakeup.data(); }
+
     /** The reduction applied at the last sample processed, per detector channel. */
     const double* lastApplied() const noexcept { return last.data(); }
 
 private:
-    dynamics::ModelParams paramsFor (const dynamics::ModelParams&) const noexcept;
+    dynamics::ModelParams paramsFor (const dynamics::DynamicsModel&, const EngineSettings&) const noexcept;
+    void run (dynamics::DynamicsModel&, const EngineSettings&, const dynamics::KeyBlock&, double* const* reductionDb, double* makeupDb) noexcept;
     dynamics::KeyBlock keyBlock (const double* lookahead, int n) const noexcept;
 
     using Doubles = std::array<std::array<double, maxSamples>, dynamics::maxDetectorChannels>;
@@ -153,6 +158,7 @@ private:
     std::array<std::array<float, maxSamples>, dynamics::maxDetectorChannels> gain {};
     std::array<double, dynamics::maxDetectorChannels> last {};
     std::array<float, maxSamples> incomingWeight {};
+    std::array<double, maxSamples> makeup {}, incomingMakeup {};
 };
 
 } // namespace basalt::dsp

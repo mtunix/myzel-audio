@@ -45,6 +45,7 @@ public:
     double staticReduction (const dynamics::ModelParams&, double levelDb) const noexcept override;
     double bendDb (const dynamics::ModelParams& p) const noexcept override { return effectiveCurve (p.curve).thresholdDb; }
     double reduction (int channel) const noexcept override;
+    dynamics::CurveFade& curveFade() noexcept override { return fade; }
 
     /** RMS: five time constants of the mean square. Peak: 0, its only key-only state is the look-ahead window. */
     double settleMs (const dynamics::ModelParams&) const noexcept override;

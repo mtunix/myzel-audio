@@ -23,9 +23,9 @@ public:
         reset();
     }
 
-    void reset() noexcept
+    void reset (float value = 0.0f) noexcept
     {
-        std::fill (buffer.begin(), buffer.end(), 0.0f);
+        std::fill (buffer.begin(), buffer.end(), value);
         written = 0;
     }
 

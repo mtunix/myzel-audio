@@ -691,8 +691,9 @@ starts it (Settled 11).
 
 - **After M5 (2026-12-26):** a preset loaded over another model no longer bursts (#111, Settled 99), and one huge
   sample no longer holds Opto down (#113, Settled 100). `BasaltTests "[.pairs]"` reports every pair of factory presets
-  (`src/dsp/dynamics/MEASURED.md`, *Preset switches*). A jump of Threshold within one model, with Auto Gain on, stays
-  open (#112).
+  (`src/dsp/dynamics/MEASURED.md`, *Preset switches*).
+- **Threshold with Auto Gain on (#112), 2026-12-27:** the make-up now moves with the reduction (Settled 101, confirmed by ear). Opto's Link no longer
+  fades from an old curve (Settled 102).
 
 ### Held click rows (issue #1)
 

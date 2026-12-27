@@ -137,7 +137,7 @@ void VcaModel::setTargets (const ModelParams& p) noexcept
 
     if (! primed)
     {
-        fade.jumpTo (p.curve, link);
+        fade.jumpTo (p.curve, link, p.makeup);
         attackGlide.jumpTo (std::log (p.attackMs));
         releaseGlide.jumpTo (std::log (p.releaseMs));
         autoGlide.jumpTo (autoTarget);
@@ -147,7 +147,7 @@ void VcaModel::setTargets (const ModelParams& p) noexcept
         return;
     }
 
-    fade.setTarget (p.curve, link);
+    fade.setTarget (p.curve, link, p.makeup);
     attackGlide.setTarget (std::log (p.attackMs));
     releaseGlide.setTarget (std::log (p.releaseMs));
     autoGlide.setTarget (autoTarget);
@@ -192,6 +192,8 @@ void VcaModel::startOrEndFade (bool fading, int numChannels) noexcept
         {
             ch.peakIncoming = ch.peak;
             ch.meterIncoming = ch.meter;
+            ch.peakIncoming.carry (fade.carryDb());
+            ch.meterIncoming.carry (fade.carryDb());
         }
         else
         {

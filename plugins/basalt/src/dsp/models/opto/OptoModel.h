@@ -28,6 +28,7 @@ public:
     void follow (const dynamics::ModelParams&, const dynamics::KeyBlock&) noexcept override;
     double staticReduction (const dynamics::ModelParams&, double levelDb) const noexcept override;
     double reduction (int channel) const noexcept override;
+    dynamics::CurveFade& curveFade() noexcept override { return fade; }
 
     /** Five light constants: the mean square's warm-up. */
     double settleMs (const dynamics::ModelParams&) const noexcept override;
@@ -103,6 +104,7 @@ private:
     void conductances (const Law&, double link, const double* meanSquares, int numChannels, bool linked, double* g) const noexcept;
 
     /** One sample of a cell towards conductance g; the reduction it gives. */
+    void carry (Cell&, double db) const noexcept;
     double step (Cell&, const Law&, double g, bool memoryOn) const noexcept;
 
     /** Auto release glided down hands the memory's share over to the fast part, so nothing steps. */

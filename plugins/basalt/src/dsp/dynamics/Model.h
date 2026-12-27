@@ -22,6 +22,7 @@ struct ModelParams
     double floorDb = -70.0;         // Upward only; the model glides it as the time knobs
     bool vcaRms = false;            // VCA only: the RMS detector
     bool linked = false;            // Linked stereo with two detector channels: Link applies
+    Makeup makeup;                  // Auto Gain's for this curve, 0 and off without it; it fades with the curve
     double link = 1.0;              // λ = Link/100, read only when linked; it fades with the curve (CurveFade)
 };
 
@@ -91,6 +92,9 @@ public:
 
     /** Where the curve bends, the centre of its knee: Threshold, or where a model moves it with Ratio. */
     virtual double bendDb (const ModelParams& p) const noexcept { return p.curve.thresholdDb; }
+
+    /** The fade of the curve, which carries Auto Gain's make-up along. */
+    virtual CurveFade& curveFade() noexcept = 0;
 
     /** The reduction the ballistics hold now for a detector channel. */
     virtual double reduction (int channel) const noexcept = 0;

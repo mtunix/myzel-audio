@@ -12,6 +12,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <limits>
@@ -551,6 +552,98 @@ TEST_CASE ("Chain: a model switch with Auto Gain on stays between the levels it 
                 CHECK (low > std::min (before, after) - 1.0);
                 CHECK (high < std::max (before, after) + 1.0);
             }
+}
+
+TEST_CASE ("Chain: a jump of Threshold with Auto Gain on stays between the levels it leaves and reaches", "[chain][autogain][threshold]")
+{
+    // The new setting's reduction starts at the old one plus the make-ups' difference, so the level only moves by what
+    // the two settings differ at this key: it burst by the make-up on the way down and dipped by it on the way up.
+    const auto n = samples (3.0), at = samples (1.5);
+    constexpr const char* names[] { "Clean", "VCA", "FET", "Opto", "Vari-mu", "Upward" };
+    constexpr Model models[] { Model::clean, Model::vca, Model::fet, Model::opto, Model::variMu, Model::upward };
+    const auto report = std::getenv ("BASALT_REPORT") != nullptr;
+    for (const auto keyDb : { -12.0, -24.0, -40.0 })
+    {
+        const Channels key { carrier (n, gainOf (keyDb)), carrier (n, gainOf (keyDb)) };
+        for (size_t m = 0; m < std::size (models); ++m)
+            for (const auto down : { true, false })
+                for (const auto attack : { 10.0, 30.0, 100.0 })
+                {
+                    auto s = compressing();
+                    s.model = models[m];
+                    s.key = KeySource::external;
+                    s.autoGain = true;
+                    s.attackMs = attack;
+                    s.releaseMs = 150.0;
+                    const Automation automate = [&] (int pos, ChainSettings& x) { x.thresholdDb = (pos >= at) == down ? -35.0 : -12.0; };
+                    const auto gain = reductionOf (render (s, probes (2, n), key, { 256 }, automate));
+                    const auto before = gain[(size_t) at - 1], after = gain.back();
+                    auto low = before, high = before;
+                    for (size_t i = (size_t) at; i < gain.size(); ++i)
+                    {
+                        low = std::min (low, gain[i]);
+                        high = std::max (high, gain[i]);
+                    }
+                    const auto burst = std::min (before, after) - low, dip = high - std::max (before, after);
+                    if (report)
+                        std::printf ("%-8s key %3.0f %s attack %3.0f: burst %5.2f dip %5.2f\n", names[m], keyDb, down ? "-12 > -35" : "-35 > -12",
+                                     attack, burst, dip);
+                    INFO (names[m] << ", key " << keyDb << " dB, " << (down ? "-12 to -35" : "-35 to -12") << ", attack " << attack << ": burst "
+                                   << burst << ", dip " << dip);
+                    CHECK (burst < 1.0);
+                    CHECK (dip < 1.0);
+                }
+    }
+}
+
+TEST_CASE ("Chain: Threshold and Auto Gain moving do not depend on the block size", "[chain][autogain][threshold][blocks]")
+{
+    // Two jumps, the second inside the fade of the first, and Auto Gain switched off and on.
+    constexpr int grid = 1344;
+    const auto n = 40 * grid;
+    const Channels in { noise (n, 0.4f, 21), noise (n, 0.3f, 22) };
+    for (const auto model : { Model::clean, Model::vca, Model::fet, Model::opto, Model::variMu, Model::upward })
+        for (const auto drive : { 0.0f, 12.0f })
+        {
+            auto s = compressing();
+            s.model = model;
+            s.driveDb = drive;
+            const Automation automate = [&] (int pos, ChainSettings& x)
+            {
+                x.thresholdDb = pos >= 11 * grid / 2 && pos < 20 * grid ? -40.0 : (pos >= 5 * grid && pos < 20 * grid ? -20.0 : -30.0);
+                x.autoGain = pos < 28 * grid || pos >= 34 * grid;
+            };
+            const auto whole = render (s, in, {}, { grid / 2 }, automate);
+            for (const auto& blocks : std::vector<std::vector<int>> { { 1 }, { 96, 576 }, { 7, 65, 600 } })
+            {
+                INFO ("model " << (int) model << ", first block " << blocks[0]);
+                CHECK (firstDifference (whole.out, render (s, in, {}, blocks, automate).out) < 0);
+            }
+        }
+}
+
+TEST_CASE ("Chain: Link moved after a jump of Threshold moves only the reduction it changes", "[chain][stereo][link]")
+{
+    // Opto faded from the law of the Threshold before last, so any later turn of Link jumped the gain.
+    const auto n = samples (3.0), jump = samples (1.0), turn = samples (2.0);
+    const Channels key { carrier (n, gainOf (-12.0)), carrier (n, gainOf (-12.0)) };
+    for (const auto model : { Model::clean, Model::vca, Model::fet, Model::opto, Model::variMu, Model::upward })
+    {
+        auto s = compressing();
+        s.model = model;
+        s.key = KeySource::external;
+        const Automation automate = [&] (int pos, ChainSettings& x)
+        {
+            x.thresholdDb = pos >= jump ? -20.0 : -35.0;
+            x.link = pos >= turn ? 0.5 : 1.0;
+        };
+        const auto gain = reductionOf (render (s, probes (2, n), key, { 256 }, automate));
+        auto moved = 0.0;
+        for (size_t i = (size_t) turn; i < gain.size(); ++i)
+            moved = std::max (moved, std::abs (gain[i] - gain[(size_t) turn - 1]));
+        INFO ("model " << (int) model << ": both channels alike, yet the gain moved by " << moved << " dB");
+        CHECK (moved < 0.05);
+    }
 }
 
 TEST_CASE ("Chain: with Auto Gain a model and a lane changing together do not depend on the block size", "[chain][autogain][blocks]")
@@ -1149,6 +1242,8 @@ TEST_CASE ("Lane: only the engine heard runs, until another is asked for", "[cha
         void follow (const dynamics::ModelParams&, const dynamics::KeyBlock& k) noexcept override { followed += k.numSamples; }
         double staticReduction (const dynamics::ModelParams&, double) const noexcept override { return 0.0; }
         double reduction (int) const noexcept override { return 0.0; }
+        dynamics::CurveFade& curveFade() noexcept override { return fade; }
+        dynamics::CurveFade fade;
         double settleMs (const dynamics::ModelParams&) const noexcept override { return 10.0; }
     };
 

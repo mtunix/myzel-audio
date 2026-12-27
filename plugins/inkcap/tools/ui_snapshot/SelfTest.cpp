@@ -516,6 +516,14 @@ void checkModules (InkcapProcessor& p, InkcapEditor& editor)
     row.openAmountEntry();
     row.getEntry().commitForTest ("33");
     check (near (valueOf (p, params::crushAmount), 33.0f), "the Amount takes a typed value");
+    setParam (p, params::crushAmount, 33.4f);
+    row.openAmountEntry();
+    row.getEntry().commitForTest ("33");
+    check (near (valueOf (p, params::crushAmount), 33.4f), "Return on the shown value keeps the exact one");
+    row.openAmountEntry();
+    row.getEntry().commitForTest ("33.2");
+    check (near (valueOf (p, params::crushAmount), 33.2f), "a typed value finer than the read-out counts");
+    setParam (p, params::crushAmount, 33.0f);
     check (d.getModuleList().isVisible(), "neither opens the page");
 
     click (row, row.barArea().getCentre().withX (60.0f));

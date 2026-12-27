@@ -144,7 +144,9 @@ void InkcapController::setFromText (const char* id, const juce::String& typed)
     auto& p = parameter (id);
     const auto value = p.getValueForText (typed.trim());
 
-    if (! juce::approximatelyEqual (value, p.getValue()))
+    // Return on the rounded value an entry opened with leaves the exact one alone.
+    const auto shown = p.getValueForText (p.getText (p.getValue(), 64));
+    if (! juce::approximatelyEqual (value, shown) && ! juce::approximatelyEqual (value, p.getValue()))
         setNormalised (id, value);
 }
 

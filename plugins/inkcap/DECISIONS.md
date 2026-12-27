@@ -336,3 +336,6 @@ rather than reading it whole; new entries are appended here.
     bipolar control that rounds to 0 shows its middle word ("Neutral", "Steady") instead of "Dark 0". Just above
     Straight, Groove shows a decimal ("50.3 %"), as "50 %" is Straight. What rounds to 0 dB has no sign. Typed numbers
     take a decimal comma and a printed minus (`common/plugin/TypedNumber.h`).
+66. **The LV2 follows the song too** (2026-12-27, to confirm): JUCE's LV2 wrapper passed no position in quarter notes, so the
+    seed's glitches ran free there and no two renders were alike. Our patch gives it (`common/DESIGN.md`); "Inkcap LV2 transport"
+    checks the ways REAPER, Carla and Ardour send it. In REAPER 7.86 VST3, CLAP and LV2 render the same audio to the sample.

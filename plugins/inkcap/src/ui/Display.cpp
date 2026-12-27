@@ -649,7 +649,7 @@ void Display::promptBpm()
     o.title = "Tempo without a host";
     o.message = "Glitch's grid and synced Warble run at this tempo when the host gives none (40 to 240 BPM).";
     o.withTextField = true;
-    o.initialText = juce::String (juce::roundToInt (controller.plain (params::bpm)));
+    o.initialText = juce::String (controller.plain (params::bpm), 1);
     o.confirmLabel = "Set";
 
     juce::Component::SafePointer<Display> safe (this);
@@ -660,7 +660,7 @@ void Display::promptBpm()
         const auto bpm = myzel::plugin::numberAnywhereIn (text).value_or (0.0f);
         if (bpm < params::bpmMin || bpm > params::bpmMax)
             return "Choose a tempo from 40 to 240 BPM.";
-        safe->controller.setPlain (params::bpm, bpm);
+        safe->controller.setFromText (params::bpm, juce::String (bpm, 2));
         return {};
     };
 

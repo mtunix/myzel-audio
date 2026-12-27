@@ -91,7 +91,7 @@ EngineRig::EngineRig (RigSetup s) : config (std::move (s))
     samples = std::make_shared<stream::Store> (pool, config.readers, false);
 
     engine::EngineParts parts;
-    parts.players = player::makePlayerFactory();
+    parts.players = config.playerFactory != nullptr ? config.playerFactory() : player::makePlayerFactory();
     parts.voices = voice::makeVoiceFactory();
     parts.stream = stream::makeStreamPort (pool);
     parts.flex = config.flexFactory != nullptr ? config.flexFactory() : flex::makeFactory();

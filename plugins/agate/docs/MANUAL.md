@@ -1174,7 +1174,7 @@ above 2, the rule for cycle counts, and stand until a quiet run.
 | Aliasing, the worst spur (48 kHz host) | at or under a semitone up −131.8 dB every tier but Draft; above it Standard −45.6 dB, High −127.3 dB, Render −135.8 dB |
 | Passband to 20 kHz | Standard ±0.034 dB, High and Render within 0.00001 dB; Draft −2.4 dB |
 | Clicks (the gate: −60 dB) | Note-on, release, steal, choke, mono re-trigger, legato hand-over, round robin, group crossfade: −66.9 dB or lower in all 126 rows |
-| Loop seams | 291 of 295 rows pass; a loop without crossfade seams as cleanly as the same loop baked into a file (1.000×). The four that fail: own-crossfade loops under pitch, loop-position and loop-length modulation, a spectral jump of 1.031–1.035 against 1, the same as those passes baked into a file |
+| Loop seams | All 295 rows pass; a loop without crossfade seams as cleanly as the same loop baked into a file (1.000×). A crossfaded loop, also one moved by modulation, may measure up to 1 % rougher than the same passes baked into a file |
 | Streaming | 0 underruns with 64, 128 and 256 voices from an SSD; a disk stalled for 3 s gives each voice it hits one clean fade |
 | Determinism | Block sizes 1, 7, 64, 512 and random render all 18 outputs identically |
 | Flex | Transparency at Speed 1: 0.61 dB (Rhythmic), 0.09 dB (Tonal) spectral distance; drum onsets within 5 ms at 0.75–1.5× speed on ≥ 91.7 % of strong onsets, one outlier at 26.6 ms on one excerpt at 1.25×, one onset missed at 1.5×; a note starts within 1 ms of a plain voice, but 1.2–1.4 ms at +7 and +12 semitones (Rhythmic) |

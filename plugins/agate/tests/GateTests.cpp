@@ -45,8 +45,6 @@ TEST_CASE ("Gates: loop seams, periodic material and the VSCO loops", "[gates][s
     checkRows (seams (ci (true, Options::SeamSet::unmodulated)));
 }
 
-// The full grid still measures above 1 on some rows (#4; src/dsp/player/NOTES.md, M1 status, Gate 5);
-// the reduced grid passes and gates.
 TEST_CASE ("Gates: loop seams, the crossfade under modulation", "[gates][seams]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;
@@ -87,7 +85,7 @@ TEST_CASE ("Gates: the full grids", "[.slow][gates-full]")
         checkGate (gate, false);
 
     const juce::ScopedJuceInitialiser_GUI juce;
-    checkRows (seams (ci (false, Options::SeamSet::unmodulated)));
+    checkRows (seams (ci (false)));
     checkRows (streaming (ci (false)));
 }
 

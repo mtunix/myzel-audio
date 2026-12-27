@@ -413,7 +413,7 @@ rather than reading it whole; new entries are appended here.
     row is not gated and says why; the 50 ms limit stays on the warm read. Previews that never sound and
     audio-thread allocations fail at any load. Rejected: a higher limit; voiding every reading above 2 (a pass
     under load is still a pass); taking the latency out of the gate on a tmpfs (a slow warm read is slow).
-107. **Gate 5's four modulated rows need a decision; the gate stands until then** (2026-12-25, #4, to confirm):
+107. **Gate 5's four modulated rows need a decision; the gate stands until then** (2026-12-25, #4; decided: 111):
     the player plays the moved passes as an offline render of the same passes does (the jump equal within
     0.0001, the outputs −81 dB or closer), and the measure can't tell a seam from the recording itself: the
     same recordings with no loop read over 1 in 13–31 % of places. Evidence: `src/dsp/player/NOTES.md`, *The four
@@ -435,3 +435,7 @@ rather than reading it whole; new entries are appended here.
     grows past a 768 kHz file's. NaN, infinity and samples past ±10^15 load as 0, resident, streamed, analysed and
     recorded; every other sample keeps its bits. A length is bounded by what the file's bytes can hold
     (`src/dsp/stream/NOTES.md`, *Load*); a file that holds what it claims reads as before.
+111. **Gate 5 holds a modulated crossfade against the same passes baked into a file** (2026-12-27, #4, the user's decision;
+    option (a) of 107): step and jump ≤ max (1, 1.01× the baked passes'), Settled 46's rule. The gate logs each pass the player took, writes
+    them into a file and plays it without a loop under the same vibrato. All 295 rows pass. A player broken on purpose (a moved loop's crossfade
+    cut to a sixteenth) fails 11 of them. No sound change; #90 stays open.

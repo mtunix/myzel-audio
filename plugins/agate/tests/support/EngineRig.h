@@ -53,6 +53,7 @@ struct RigSetup
     stream::StreamSettings streaming;       // whole files in RAM by default
     std::shared_ptr<stream::ReaderSource> readers;  // null: files on disk
     std::function<std::unique_ptr<flex::Factory>()> flexFactory;    // null: flex::makeFactory
+    std::function<std::unique_ptr<player::PlayerFactory>()> playerFactory;  // null: player::makePlayerFactory
 };
 
 /** How a render cuts its blocks. */

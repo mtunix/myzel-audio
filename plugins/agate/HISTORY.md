@@ -269,3 +269,5 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
     Rhythmic every row (root 0.69 %, +1 st 0.86, r 2 1.60, r 4 3.18, 96 kHz 1.81), Tonal root 0.92 %, +1 st
     1.098 against 1.059, r 2 2.06, r 4 4.10, 96 kHz 2.21 against 2, sixteen Rhythmic note-ons 3.84 ms against
     1.5; the worst block 14.1 % Rhythmic and 18.4 % Tonal against 50; memory 8.8 / 25.1 MB.
+- **Gate 5 passes (#4), 2026-12-27** (Settled 111): 295 of 295 rows on the full grid, the modulated crossfades held against the same passes baked into a file.
+  Before 291, the other four at 1.031–1.035 against 1. Tests only, the player unchanged.

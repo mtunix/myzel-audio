@@ -14,10 +14,16 @@
 // already see their full depth). The seams are the output samples where the voice's position (the
 // engine's telemetry, read after every one-sample block) steps back; the analysis seam metrics run
 // on the mono output over the passes between three seams, the worse pair kept.
+//
+// The bound of an own crossfade, modulated or not, is the same passes baked into a file and played without a
+// loop (Settled 46, 107). For the modulated ones a player in the engine's place logs every pass it took: where
+// it ended, where it landed and its crossfade.
 
 #include "support/EngineRig.h"
 #include "support/MeasureKit.h"
 #include "support/ProcessorRig.h"
+
+#include "dsp/player/ZonePlayer.h"
 
 #include <numbers>
 
@@ -190,8 +196,128 @@ namespace
         return "?";
     }
 
+    /** A pass the voice took: it left the file at `end`, went on at `land`, crossfaded over the `x` frames before. */
+    struct Pass
+    {
+        std::int64_t end = 0, land = 0;
+        double x = 0.0;                     // from where the voice met the crossfade, between two frames
+    };
+
+    /** The engine's own player, its passes logged. */
+    class LoggingPlayer final : public player::SamplePlayer
+    {
+    public:
+        LoggingPlayer (std::unique_ptr<player::SamplePlayer> p, std::shared_ptr<std::vector<Pass>> l)
+            : inner (std::move (p)), zone (dynamic_cast<player::ZonePlayer&> (*inner)), log (std::move (l))
+        {
+        }
+
+        void start (const player::StartParams& p) noexcept override
+        {
+            asked = p.region.loop.crossfade;
+            decided = false;
+            inner->start (p);
+        }
+        void beginTick (double r) noexcept override { inner->beginTick (r); }
+        void setLoop (const player::LoopSpec& l) noexcept override
+        {
+            asked = l.crossfade;
+            inner->setLoop (l);
+        }
+        void release() noexcept override { inner->release(); }
+        bool finished() const noexcept override { return inner->finished(); }
+        int channels() const noexcept override { return inner->channels(); }
+        player::Pos position() const noexcept override { return inner->position(); }
+        std::int64_t framesAhead() const noexcept override { return inner->framesAhead(); }
+        bool starved() const noexcept override { return inner->starved(); }
+
+        /** The gate renders blocks of one sample, so a render passes at most one seam. */
+        void render (float* const* out, int n) noexcept override
+        {
+            const auto loop = zone.loopInForce();
+            const auto before = position();
+            const auto whole = (double) player::wholePos (1);
+            inner->render (out, n);
+            const auto after = position();
+            if (loop.mode == player::LoopMode::forward && after < before)
+            {
+                const auto back = std::llround (((double) (before - after) + (double) zone.increment()) / whole);
+                log->push_back ({ loop.end, loop.end - back, x });
+                decided = false;
+            }
+
+            // The player settles a seam as a render ends, on the loop asked for by then.
+            const auto now = zone.loopInForce();
+            const auto left = (double) (player::wholePos (now.end) - after) / whole;
+            if (now.mode == player::LoopMode::forward && ! decided && left <= (double) now.crossfade)
+            {
+                x = std::min (left, (double) std::min (now.crossfade, asked));
+                decided = true;
+            }
+        }
+
+    private:
+        std::unique_ptr<player::SamplePlayer> inner;
+        player::ZonePlayer& zone;
+        std::shared_ptr<std::vector<Pass>> log;
+        std::int64_t asked = 0;
+        double x = 0.0;
+        bool decided = false;
+    };
+
+    class LoggingFactory final : public player::PlayerFactory
+    {
+    public:
+        explicit LoggingFactory (std::shared_ptr<std::vector<Pass>> l) : log (std::move (l)) {}
+        void prepare (double hostRate) override { inner->prepare (hostRate); }
+        std::unique_ptr<player::SamplePlayer> create() override { return std::make_unique<LoggingPlayer> (inner->create(), log); }
+        double switchRatio() const noexcept override { return inner->switchRatio(); }
+
+    private:
+        std::unique_ptr<player::PlayerFactory> inner = player::makePlayerFactory();
+        std::shared_ptr<std::vector<Pass>> log;
+    };
+
+    /** The passes end to end, each crossfaded into the next as the player does; `seams` receives where each ends in it. */
+    juce::AudioBuffer<float> bake (const juce::AudioBuffer<float>& file, const std::vector<Pass>& passes, float corr, std::vector<std::int64_t>& seams)
+    {
+        const auto frames = (std::int64_t) file.getNumSamples();
+        seams.clear();
+        std::int64_t from = 0, length = 0;
+        for (const auto& p : passes)
+        {
+            length += p.end - from;
+            seams.push_back (length);
+            from = p.land;
+        }
+
+        juce::AudioBuffer<float> out (file.getNumChannels(), (int) (length + frames - from));
+        const auto gain = [corr] (double a) { return a / std::sqrt (1.0 - 2.0 * (1.0 - (double) corr) * a * (1.0 - a)); };
+        for (int ch = 0; ch < file.getNumChannels(); ++ch)
+        {
+            std::int64_t at = 0;
+            from = 0;
+            for (const auto& p : passes)
+            {
+                out.copyFrom (ch, (int) at, file, ch, (int) from, (int) (p.end - from));
+                at += p.end - from;
+                for (auto i = (std::int64_t) p.x; i > 0; --i)
+                {
+                    const auto alpha = 1.0 - (double) i / p.x;
+                    out.setSample (ch, (int) (at - i), (float) (gain (1.0 - alpha) * file.getSample (ch, (int) (p.end - i))
+                                                                 + gain (alpha) * file.getSample (ch, (int) (p.land - i))));
+                }
+                from = p.land;
+            }
+            out.copyFrom (ch, (int) at, file, ch, (int) from, (int) (frames - from));
+        }
+        return out;
+    }
+
     struct SeamResult
     {
+        std::vector<double> mono;           // the render
+        std::vector<std::int64_t> at;       // its seams, output samples
         SeamMetrics worst;
         int seams = 0;
         bool jumpValid = true;
@@ -200,10 +326,11 @@ namespace
     /**
         baked: `path` holds the file up to the loop's end followed by copies of the loop, played without a
         loop, its seams where the position crosses e + k·L: the loop's own mismatch, band-limited by the
-        same kernel at the same ratio (what a per-voice seam buffer would play).
+        same kernel at the same ratio (what a per-voice seam buffer would play). bakedSeams: they lie at these
+        frames instead (bake).
     */
     SeamResult measureLoop (EngineRig& rig, const juce::File& path, const RealLoop& l, player::Tier tier, double r, LoopCase c, std::string* error,
-                            bool baked = false)
+                            bool baked = false, const std::vector<std::int64_t>* bakedSeams = nullptr)
     {
         auto in = bareInstrument();
         in.samples.push_back (sampleOf ("s00000001", path));
@@ -280,7 +407,12 @@ namespace
                 continue;
             if (baked)
             {
-                const auto boundary = [&] (std::int64_t f) { return f < l.e ? -1 : (f - l.e) / (l.e - l.s); };
+                const auto boundary = [&] (std::int64_t f) -> std::int64_t
+                {
+                    if (bakedSeams != nullptr)
+                        return std::upper_bound (bakedSeams->begin(), bakedSeams->end(), f) - bakedSeams->begin();
+                    return f < l.e ? -1 : (f - l.e) / (l.e - l.s);
+                };
                 if (boundary (frames[n]) > boundary (frames[n - 1]))
                     seams.push_back ((std::int64_t) n - 1);
             }
@@ -308,6 +440,8 @@ namespace
         }
         if (out.worst.step < 0.0)
             out.worst = {};
+        out.mono = std::move (m);
+        out.at = std::move (seams);
         return out;
     }
 
@@ -322,7 +456,10 @@ namespace
         RigSetup setup;
         setup.hostRate = 44100.0;
         setup.maxBlock = 16;
+        const auto passesTaken = std::make_shared<std::vector<Pass>>();
+        setup.playerFactory = [passesTaken] { return std::make_unique<LoggingFactory> (passesTaken); };
         EngineRig rig (setup);
+        setup.playerFactory = nullptr;
 
         double fileRate = 0.0;
         const auto decoded = testing::decodeFile (path, &fileRate);
@@ -357,6 +494,7 @@ namespace
 
         std::vector<Row> rows;
         std::string error;
+        int movedFiles = 0;
         const auto wantsUnmodulated = set != Options::SeamSet::modulated;
         const auto unity = wantsUnmodulated ? measureLoop (rig, path, l, tier, 1.0, LoopCase::hard, &error) : SeamResult {};
         if (! error.empty())
@@ -369,6 +507,7 @@ namespace
                 if ((c == LoopCase::modulated) != (set == Options::SeamSet::modulated) && set != Options::SeamSet::all)
                     continue;
 
+                passesTaken->clear();
                 const auto res = juce::exactlyEqual (r, 1.0) && c == LoopCase::hard ? unity : measureLoop (rig, path, l, tier, r, c, &error);
                 const auto item = kit::format ("r %.2f, %s", r, caseName (c));
                 if (res.seams < 3 || std::isnan (res.worst.step))
@@ -410,9 +549,29 @@ namespace
                     continue;
                 }
 
-                rows.push_back (kit::gated (gate, group, item + ": step", res.worst.step, 1.0, -inf, 1.0, "", analysis));
+                // The same bound: the very passes the modulation led to, each with its landing and crossfade (Settled 107).
+                std::vector<std::int64_t> bakedSeams;
+                const auto taken = *passesTaken;
+                const auto movedPath = memory.add (kit::format ("moved %d", movedFiles++), bake (*decoded, taken, l.corr, bakedSeams), fileRate);
+                const auto moved = measureLoop (bakedRig, movedPath, l, tier, r, LoopCase::modulated, &error, true, &bakedSeams);
+                if (moved.at.size() < 3 || std::abs (moved.at[2] - res.at[2]) > 1)
+                {
+                    rows.push_back (kit::gated (gate, group, item + ": the baked passes meet the player's seams", (double) moved.at.size(), 3.0, 3.0, inf, "",
+                                                error));
+                    continue;
+                }
+                double peak = 0.0, apart = 0.0;
+                for (size_t n = 0; n < std::min ({ (size_t) res.at[2], res.mono.size(), moved.mono.size() }); ++n)
+                {
+                    peak = std::max (peak, std::abs (res.mono[n]));
+                    apart = std::max (apart, std::abs (res.mono[n] - moved.mono[n]));
+                }
+                rows.push_back (kit::reported (gate, group, item + ": from the baked passes", kit::toDb (apart / peak), "dB"));
+                rows.push_back (kit::gated (gate, group, item + ": step", res.worst.step, 1.0, -inf, std::max (1.0, 1.01 * moved.worst.step), "",
+                                            kit::format ("baked passes %.4f; ", moved.worst.step) + analysis));
                 if (res.jumpValid)
-                    rows.push_back (kit::gated (gate, group, item + ": jump", res.worst.jump, 1.0, -inf, 1.0, ""));
+                    rows.push_back (kit::gated (gate, group, item + ": jump", res.worst.jump, 1.0, -inf, std::max (1.0, 1.01 * moved.worst.jump), "",
+                                                kit::format ("baked passes %.4f", moved.worst.jump)));
                 else
                     rows.push_back (kit::reported (gate, group, item + ": jump", res.worst.jump, "",
                                                    "fewer than 4 body frames between seams: the prototype divides by the seam itself"));

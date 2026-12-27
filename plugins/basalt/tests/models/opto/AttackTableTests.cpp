@@ -37,7 +37,7 @@ namespace
 
     std::filesystem::path tablePath()
     {
-        return std::filesystem::path (__FILE__).parent_path() / "../../../src/dsp/models/opto/OptoAttackTable.h";
+        return std::filesystem::path (BASALT_TEST_DATA_DIR) / "../src/dsp/models/opto/OptoAttackTable.h";
     }
 }
 

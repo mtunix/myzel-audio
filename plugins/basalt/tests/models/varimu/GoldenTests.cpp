@@ -16,7 +16,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <filesystem>
 
 using namespace basalt;
 using namespace basalt::dynamics;
@@ -81,7 +80,7 @@ namespace
 
     std::string pathFor (const char* name)
     {
-        return (std::filesystem::path (__FILE__).parent_path() / "golden" / (std::string (name) + ".f32")).string();
+        return std::string (BASALT_TEST_DATA_DIR) + "/models/varimu/golden/" + name + ".f32";
     }
 
     std::vector<float> render (const Golden& g)

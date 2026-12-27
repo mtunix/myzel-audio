@@ -48,6 +48,7 @@ foreach (model vca fet opto varimu upward)
         target_include_directories(BasaltTests_${model} PRIVATE
             ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR})
         target_link_libraries(BasaltTests_${model} PRIVATE BasaltJuceConfig MyzelAllocations Catch2::Catch2WithMain)
+        target_compile_definitions(BasaltTests_${model} PRIVATE BASALT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
         if (model STREQUAL "varimu" OR model STREQUAL "upward")
             target_link_libraries(BasaltTests_${model} PRIVATE MyzelGates)
         endif()

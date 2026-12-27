@@ -1218,9 +1218,8 @@ How each figure was taken: the plugin's `PLAN.md`, *Gates*, and the area notes u
   on 94.5 % on VSCO) than on single notes; check its result.
 - **Flex** starts a note 1.2–1.4 ms late at +7 and +12 semitones (Rhythmic), against 1 ms, and on
   one test loop misplaces or misses a drum hit at 1.25× and 1.5× speed.
-- **Loops under modulation:** four test rows of loops with their own crossfade, under pitch,
-  loop-position and loop-length modulation at once, read 1.031–1.035 on the seam measure against a
-  limit of 1. Where modulation moves a loop, the middle of its crossfade is typically 1.4–3.5 dB quieter.
+- **Loops under modulation:** where modulation moves a loop, the middle of its crossfade is typically
+  1.4–3.5 dB quieter.
 - **Tonal Flex off the root** costs 2–4 % more than its budget (1.10 % of a core a semitone up
   against 1.06 %, 2.04 % an octave up against 2 %), and 10 % more for a 96 kHz file at its root (2.2 % against 2 %); Rhythmic stays
   within it.

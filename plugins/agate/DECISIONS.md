@@ -438,4 +438,7 @@ rather than reading it whole; new entries are appended here.
 111. **Gate 5 holds a modulated crossfade against the same passes baked into a file** (2026-12-27, #4, the user's decision;
     option (a) of 107): step and jump ≤ max (1, 1.01× the baked passes'), Settled 46's rule. The gate logs each pass the player took, writes
     them into a file and plays it without a loop under the same vibrato. All 295 rows pass. A player broken on purpose (a moved loop's crossfade
-    cut to a sixteenth) fails 11 of them. No sound change; #90 stays open.
+    cut to a sixteenth) fails 11 of them. No sound change.
+112. **A loop moved by modulation keeps the gains of its own seam** (2026-12-27, #90, the user's decision by ear): today's crossfade and the
+    equal-power one sounded best, gains matched to each landing did not. Today's stays: equal power trades the dip (typically
+    2.3–3.2 dB) for bumps of up to 3 dB. The dip is a known limit in the manual.

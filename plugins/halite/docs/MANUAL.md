@@ -467,6 +467,9 @@ In Blocks the **Scan** button takes Learn's place.
    appear as it goes. Meanwhile Auto works wherever there is no block yet.
 3. Stop the host, or press the button again. The status line says what was found: *42 esses found*.
 
+Switching to Blocks while the song plays and nothing is scanned yet starts the scan by itself: let it run, as pressing
+**Scan** then stops it.
+
 A scan needs only the part you play: a second one adds to the first, or replaces it where both
 heard the song. Your edits stay: blocks you trimmed, moved, drew or turned off keep that
 through a new scan (*42 esses found, 3 changes kept*), as long as their ess is still there.

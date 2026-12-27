@@ -264,9 +264,9 @@ songs, that is not heard as a jump.
 - **The reference plays early** by your chain's latency (*Latency*).
 - **A very short loop** (shorter than the time the host processes the reference track ahead of the
   master, about 0.2 s in REAPER) plays silence on Reference.
-- **A loop of about 5.5 s** (at 48 kHz; 6 s at 44.1 kHz, 2.7 s at 96 kHz), or a multiple of that, up to
-  about a quarter of a second longer, can lose a moment of the reference each time it wraps. Make the loop a
-  little longer or shorter.
+- **A loop of almost exactly 5.5 s** (262,144 samples: 5.46 s at 48 kHz, 5.94 s at 44.1 kHz, 2.73 s at 96 kHz), or a
+  multiple of that, and longer by no more than your host's buffer or a few of them, can lose a moment of the reference
+  each time it wraps. Make the loop a little longer or shorter.
 - **Sessions saved with 0.2.0 or earlier** don't say which slots you emptied by hand: a Tap that has no
   slot in them takes the first empty one when you open them. Empty it once more and save.
 - **Tap silences its track**, bypassed too. Remove it to hear the track the ordinary way.

@@ -276,3 +276,7 @@ the alternative left.
     write of the state tree (the APVTS's own is private).
 60. **Typed Trims go through the shared reader** (`common/plugin/TypedNumber.h`, issue #107, 2026-12-26, to confirm): a lone
     comma before three digits ("4,500"), refused before, is a thousands separator as in the other plugins.
+61. **Switch keeps its own copy of what a Tap has sent ahead** (issue #97, 2026-12-27, to confirm), so a loop slightly longer than
+    the ring keeps its end. The shared memory stays as it is, and versions still work together. Loops longer by less than the Tap sends
+    at once still lose a moment. Alternative: a new layout with places that do not follow from the position, which closes that too,
+    but a Tap and a Switch of different versions would no longer meet.

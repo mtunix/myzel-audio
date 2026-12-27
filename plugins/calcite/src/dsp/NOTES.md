@@ -209,13 +209,24 @@ the loop is simply the last position before the jump.
 
 ### Loops as long as the ring
 
-Not solved: a loop slightly longer than the ring (2¹⁸ samples, or a multiple; 5.5 s at 48 kHz) loses samples at each
-wrap. Its start has the same place in the ring as its last samples, and a Tap that runs ahead writes the
-start before Switch has read the end. It happens where the loop is longer than the ring by less than about the Tap's
-lead plus, on Any track, the 20 ms. Measured with a loop of 2¹⁸ + 1 024 samples and a Tap 10 240 ahead: 1 536
-samples silent at each wrap on Master bus, 1 056 on Any track; Any track with no lead, 768; with a loop of
-2¹⁸ + 131 072, none. On Master bus it was so before too. A ring twice as long only moves the lengths; two rings or a
-slot index that is not the position modulo its length would need a new layout.
+A loop slightly longer than the ring (2¹⁸ samples, or a multiple; 5.5 s at 48 kHz) has its start at the same places in
+the ring as its last samples, and a Tap that runs ahead writes the start before Switch has read the end. So each endpoint
+keeps a copy of its own of what the Tap has sent ahead (`SwitchEndpoint::Ahead`, issue #97, *Settled* 61), and plays from it
+where the ring holds another frame.
+
+- **One contiguous stretch**, from the end of the last block to the first frame the Tap has not written: 2ⁿ frames, at least
+  0.65 s (REAPER renders up to 0.62 s ahead); 32 768 at 48 kHz, 256 kB a slot. A block copies at most twice its length and
+  256 frames, so no block pays for a whole lead.
+- **The ring comes first.** The copy is used only for a frame the ring no longer holds, and only while the play position
+  runs on: a jump, another Tap or another epoch empties it, so an earlier pass is never played.
+- **The segment is unchanged** (layout 4): a Tap of 0.2.0 works with it.
+- **What is left:** a loop longer than the ring by less than the Tap sends at once. Then the start overwrites the end before any
+  Switch block runs. With blocks of 512, loops up to 511 samples longer lose at most twice that at the wrap; with four blocks
+  sent at once, loops up to 2 047 longer. From one such stretch on, nothing is lost. Before, it was the Tap's whole lead,
+  up to a quarter of a second and more.
+
+Measured before with a loop of 2¹⁸ + 1 024 samples and a Tap 10 240 ahead: 1 536 samples silent at each wrap on Master
+bus, 1 056 on Any track. Now none, for leads of 0 to 29 760 samples on both (`PlacementTests`, `[loop]`).
 
 ## Which Taps fill a slot
 

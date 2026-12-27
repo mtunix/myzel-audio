@@ -3,6 +3,7 @@
 #include "dsp/link/Segment.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 
@@ -88,6 +89,9 @@ namespace
         return ahead != 0 && ahead < (positionMask >> 1);
     }
 
+    /** How far a Tap may run ahead and still have all of it copied: REAPER's 0.62 s and a little. */
+    constexpr double aheadSeconds = 0.65;
+
     /** A Tap that wrote this recently runs; one that did not is muted, suspended or gone. */
     constexpr std::int64_t runningWindowNs = 250'000'000;
 }
@@ -112,6 +116,32 @@ std::int64_t SwitchEndpoint::lastTapWriteNs (std::uint64_t linkId) noexcept
     if (const auto* s = findSlot (linkId))
         return s->lastWriteNs.load (std::memory_order_relaxed);
     return 0;
+}
+
+void SwitchEndpoint::prepare (double sampleRate)
+{
+    const auto wanted = static_cast<std::uint64_t> (std::ceil (aheadSeconds * sampleRate));
+    const auto size = static_cast<size_t> (std::min<std::uint64_t> (std::bit_ceil (wanted), ringFrames));
+    ahead = {};
+    ahead.left.resize (size);
+    ahead.right.resize (size);
+}
+
+/** Copies on from where the last block stopped, faster than the song runs but never a whole lead in one block. */
+void SwitchEndpoint::readAhead (const Slot& s, std::int64_t position, int numSamples) noexcept
+{
+    const auto end = position + numSamples;
+    if (ahead.until < end)
+        ahead.from = ahead.until = end;
+
+    const auto limit = std::min (end + ahead.size(), ahead.until + 2 * numSamples + 256);
+    for (; ahead.until < limit; ++ahead.until)
+    {
+        const auto i = ahead.index (ahead.until);
+        if (! readFrame (s, makeTag (ahead.epoch, Clock::timeline, ahead.until), ahead.until, ahead.left[i], ahead.right[i]))
+            break;
+    }
+    ahead.next = end;
 }
 
 ReadResult SwitchEndpoint::read (std::uint64_t linkId, float* left, float* right, int numSamples, std::optional<std::int64_t> timelinePosition, double sampleRate) noexcept
@@ -158,21 +188,39 @@ ReadResult SwitchEndpoint::read (std::uint64_t linkId, float* left, float* right
         result.found = 0;
         result.linked = false;
         cursorValid = false;
+        ahead.linkId = 0;
         return result;
     };
 
     if (timelinePosition)
     {
         cursorValid = false;
+        if (*timelinePosition != ahead.next || ahead.linkId != linkId || ahead.epoch != epoch)
+        {
+            ahead.from = ahead.until = *timelinePosition;
+            ahead.linkId = linkId;
+            ahead.epoch = epoch;
+        }
         auto missedAhead = false;
         for (int i = 0; i < numSamples; ++i)
         {
             const auto position = *timelinePosition + i;
             if (readFrame (*s, makeTag (epoch, Clock::timeline, position), position, left[i], right[i]))
+            {
                 ++result.found;
+            }
+            else if (ahead.holds (position))
+            {
+                left[i] = ahead.left[ahead.index (position)];
+                right[i] = ahead.right[ahead.index (position)];
+                ++result.found;
+            }
             else if (! missedAhead)
+            {
                 missedAhead = notWrittenYet (*s, epoch, position);
+            }
         }
+        readAhead (*s, *timelinePosition, numSamples);
         result.tapBehind = missedAhead && nowNs() - s->lastWriteNs.load (std::memory_order_relaxed) < runningWindowNs;
         return stillOurs() ? result : dropped();
     }

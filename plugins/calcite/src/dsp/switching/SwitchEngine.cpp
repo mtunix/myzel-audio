@@ -37,6 +37,7 @@ void SwitchEngine::prepare (double sampleRate, int maximumBlockSize, int, int ma
     maxBlock = std::max (1, maximumBlockSize);
     for (auto& slot : slots)
     {
+        slot.endpoint.prepare (sampleRate);
         slot.left.assign ((size_t) maxBlock, 0.0f);
         slot.right.assign ((size_t) maxBlock, 0.0f);
         slot.meter.prepare (sampleRate, matchWindowSeconds);

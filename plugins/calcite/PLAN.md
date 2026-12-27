@@ -319,6 +319,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **Reference slots (#63), 2026-12-15**
 - **F1 grows Switch's help into its manual section, Tap's ⚙ › Manual ↗ (#74), 2026-12-16: built, awaiting the maintainer's look at the cards.**
 - **Five bugs fixed (#84, #86, #87, #88, #89), 2026-12-25: *Settled* 54–59, to confirm; not tried in a host.**
+- **Loops slightly longer than the ring (#97), 2026-12-27: *Settled* 61, to confirm; not tried in a host.**
 
 ## Plugin metadata
 

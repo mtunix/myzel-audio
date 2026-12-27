@@ -316,6 +316,63 @@ TEST_CASE ("Placement: on Any track the reference stays in step with the mix thr
         }
 }
 
+namespace
+{
+    /** Samples of a loop slightly longer than the ring that Switch plays wrong, its Tap `lead` samples ahead and sending
+        `burst` blocks at a time. */
+    long lostAtWraps (bool anyTrack, std::int64_t length, int lead, int burst)
+    {
+        constexpr int block = 512;
+        Pair pair (Set::stereo(), Set::stereo(), 48000.0, block);
+        pair.sw.setAnyTrack (anyTrack);
+        pair.listenUnmatched();
+        const Loop loop { 96000, 96000 + length };
+        const auto positionAt = [&] (std::int64_t k) { return loop.start + k % length; };
+        const auto delay = anyTrack ? pair.sw.anyTrackDelay() : 0;
+
+        long wrong = 0;
+        auto tapPosition = loop.start, switchPosition = loop.start;
+        std::int64_t sent = 0, played = 0;
+        for (int k = 0; played < 2 * length + 48000; ++k)
+        {
+            if (k % burst == 0)
+                while (sent < played + lead + burst * block)
+                {
+                    for (const auto& part : partsOf (tapPosition, block, loop))
+                    {
+                        auto in = sourceBlock (2, *part.position, part.length);
+                        processAt (pair.tap, pair.tapHead, in, part.position);
+                    }
+                    sent += block;
+                }
+            for (const auto& part : partsOf (switchPosition, block, loop))
+            {
+                auto out = noise (2, part.length, (unsigned) k);
+                processAt (pair.sw, pair.switchHead, out, part.position);
+                for (int i = 0; i < part.length; ++i, ++played)
+                    if (played >= 48000)
+                        wrong += juce::exactlyEqual (out.getSample (0, i), sourceBlock (2, positionAt (played - delay), 1).getSample (0, 0)) ? 0 : 1;
+            }
+        }
+        return wrong;
+    }
+}
+
+TEST_CASE ("Handover: a loop slightly longer than the ring loses nothing at its wrap", "[placement][handover][loop]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    for (const auto anyTrack : { false, true })
+        for (const auto lead : { 0, 2048, 10240, 29760 })
+        {
+            INFO ((anyTrack ? "Any track" : "Master bus") << ", Tap " << lead << " samples ahead");
+            CHECK (lostAtWraps (anyTrack, link::ringFrames + 1024, lead, 1) == 0);
+            CHECK (lostAtWraps (anyTrack, link::ringFrames + 5000, lead, 1) == 0);
+            CHECK (lostAtWraps (anyTrack, link::ringFrames + 5000, lead, 4) == 0);
+        }
+    CHECK (lostAtWraps (false, link::ringFrames, 10240, 1) == 0);
+    CHECK (lostAtWraps (true, 2 * link::ringFrames + 1024, 10240, 1) == 0);
+}
+
 TEST_CASE ("Clicks: on Any track a seamlessly looping sine stays under -60 dB, whether blocks divide the loop or not", "[placement][clicks][gates][loop]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;

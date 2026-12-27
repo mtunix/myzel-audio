@@ -73,10 +73,11 @@ TEST_CASE ("Perf: Switch with three and with sixteen slots filled, 48 kHz, stere
             for (int b = 0; b < blocks; ++b)
             {
                 const auto pos = (std::int64_t) b * 512;
+                // 0.2 s ahead, as in REAPER: Switch copies what it finds there.
                 for (int k = 0; k < filled; ++k)
                 {
                     auto r = ref;
-                    processAt (*taps[(size_t) k], *heads[(size_t) k], r, pos);
+                    processAt (*taps[(size_t) k], *heads[(size_t) k], r, pos + 10240);
                 }
                 auto m = mix;
                 const auto t0 = std::chrono::steady_clock::now();

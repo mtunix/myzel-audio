@@ -39,6 +39,9 @@ struct ReadResult
 class SwitchEndpoint
 {
 public:
+    /** Allocates the copy of what the Tap has sent ahead (dsp/NOTES.md, Loops as long as the ring). Not while read() runs. */
+    void prepare (double sampleRate);
+
     /** The Tap to read, by link ID; 0 for none (also for a Tap whose process is gone). */
     void choose (std::uint64_t linkId) noexcept { chosen.store (linkId, std::memory_order_release); }
     std::uint64_t chosenLinkId() const noexcept { return chosen.load (std::memory_order_acquire); }
@@ -58,6 +61,23 @@ private:
     std::uint32_t streamEpoch = 0;
     std::int64_t cursor = 0;
     bool cursorValid = false;
+
+    /** Frames read before their turn, for a Tap that overwrites them in the ring before it: one contiguous stretch. */
+    struct Ahead
+    {
+        std::vector<float> left, right;     // by position modulo their length, a power of two
+        std::int64_t from = 0, until = 0;   // the stretch held, but no more than the length back from its end
+        std::int64_t next = 0;              // where the next read goes on unless the play position jumped
+        std::uint64_t linkId = 0;
+        std::uint32_t epoch = 0;
+
+        std::int64_t size() const noexcept { return static_cast<std::int64_t> (left.size()); }
+        size_t index (std::int64_t position) const noexcept { return static_cast<size_t> (position & (size() - 1)); }
+        bool holds (std::int64_t position) const noexcept { return position >= from && position < until && until - position <= size(); }
+    };
+    void readAhead (const Slot&, std::int64_t position, int numSamples) noexcept;
+
+    Ahead ahead;
 };
 
 } // namespace calcite::link

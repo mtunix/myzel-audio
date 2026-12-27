@@ -936,8 +936,9 @@ juce::String BrowserPanel::emptyText() const
         return finishedListing ? "Nothing in your places matches \"" + query + "\"." : juce::String ("Searching your places...");
     if (shownFolder == juce::File())
         return "Add a folder with + Place, or search your places.";
-    if (shownFolder == browser.places().factory)
-        return "The factory pack's sounds are not here yet. Add a folder of your own with + Place.";
+    if (shownFolder == browser.places().factory && (finishedListing || ! shownFolder.isDirectory()))
+        return "The factory library is a separate download, beside the installers of a release. Put its .agatepack in "
+             + homeShort (shownFolder) + ".";
     if (! shownFolder.isDirectory())
         return "This folder is not there any more.";
     return finishedListing ? juce::String ("No audio files or instruments in this folder.") : juce::String ("Reading the folder...");

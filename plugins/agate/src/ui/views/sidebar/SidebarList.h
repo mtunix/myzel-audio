@@ -41,6 +41,7 @@ public:
     int getRowHeight() const noexcept { return rowHeight; }
     void setShowsHeader (bool shows) { showsHeader = shows; contentChanged(); }
     void setEmptyText (const juce::String& text);
+    const juce::String& getEmptyText() const noexcept { return emptyText; }
 
     /** The height the whole list needs to show its empty text in full at its width (the self-test). */
     int emptyTextNeeds() const;

@@ -761,6 +761,31 @@ namespace
         rig.frames (3);
     }
 
+    /** Without the factory library its place says what it is and which folder it goes in, as the manual does. */
+    void checkFactoryText (Rig& rig)
+    {
+        std::printf ("Sidebar: the factory place without the library\n");
+        rig.model().setUiValue (uistate::sidebarMode, "browser");
+        rig.frames (2);
+        auto* panel = sidebarOf (rig.editor()).getBrowser();
+        auto& browser = rig.model().browser();
+        const auto folder = browser.places().factory;
+        check (panel != nullptr && folder.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 0, "the tool's own factory folder is empty");
+        if (panel == nullptr)
+            return;
+        panel->openFolder (folder);
+        for (int i = 0; i < 200 && ! browser.finished(); ++i)
+            Rig::pump (10);
+        rig.frames (2);
+        const auto& list = panel->getFiles();
+        check (list.getEmptyText().contains ("separate download") && list.getEmptyText().contains (".agatepack")
+                   && list.getEmptyText().contains (folder.getRelativePathFrom (folder.getParentDirectory().getParentDirectory())),
+               "it says so and names the folder ('" + list.getEmptyText() + "')");
+        check (list.emptyTextNeeds() <= list.getHeight(), "and the text fits the list");
+        rig.model().setUiValue (uistate::sidebarMode, "groups");
+        rig.frames (2);
+    }
+
     const CheckRegistration checks { "sidebar", [] (Rig& rig)
     {
         auto& sidebar = sidebarOf (rig.editor());
@@ -772,6 +797,7 @@ namespace
         checkLargeFolder (rig);
         checkPointers (rig);
         checkEmptyTexts (rig);
+        checkFactoryText (rig);
         rig.model().setUiValue (uistate::sidebarMode, "browser");
         rig.frames (2);
         check (sidebar.getWidth() == 360, "the Browser is 360 px wide (" + juce::String (sidebar.getWidth()) + ")");

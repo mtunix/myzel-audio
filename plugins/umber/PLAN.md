@@ -219,7 +219,9 @@ settings held on the same input. Before → after, in dB over it, the worse of t
   needs far more gain than Burnt Toast. High-passed at 60 Hz, that plain change is 0.3 dB over. So neither a crossfade
   (there is none) nor the tone filters cause it. Class A cuts out for up to 0.3 s after a big drop, as before. Turned by
   hand (Valve, Drive 9 to 1 in 0.1 s or more, tone) the thump stays under 1 dB: only jumps cause it.
-- **A second, rested copy to fade to, as a prototype (#102, open):** a drop of 6 dB or more at once fades in 20 ms to a
+- **The circuit's recovery stays** (#102, 2026-12-27, the user's decision by ear): today's version, an Auto without its rate limit and
+  the rested copy below all sounded fine, so nothing is added.
+- **A second, rested copy to fade to, a prototype not kept (#102):** a drop of 6 dB or more at once fades in 20 ms to a
   rested instance of the same circuit. No thump, dip or hole is left in Burnt Toast to Warm Blanket, Drive 9 to 1 and
   9 + Slam to 1 on Valve, and 9 + Slam to 1 on Class A (0.0 dB over). It costs 180 kB per stereo instance (1.5 MB
   now) and a second preparation of every circuit (not timed), and gives up a real circuit's recovery. A drop to a

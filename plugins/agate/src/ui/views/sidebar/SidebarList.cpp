@@ -40,6 +40,15 @@ void RowList::setEmptyText (const juce::String& text)
     }
 }
 
+int RowList::emptyTextNeeds() const
+{
+    juce::AttributedString text;
+    text.append (emptyText, fonts->sans (type::label));
+    juce::TextLayout layout;
+    layout.createLayout (text, (float) (body().getWidth() - 2 * sidePadding));
+    return getHeight() - body().getHeight() + (int) std::ceil (layout.getHeight()) + 20;
+}
+
 void RowList::setSort (int column, bool ascending)
 {
     if (column != sortColumn || ascending != sortAscending)
@@ -260,7 +269,7 @@ void RowList::render (juce::Graphics& g)
     {
         g.setColour (t.secondary);
         g.setFont (fonts->sans (type::label));
-        g.drawFittedText (emptyText, b.reduced (sidePadding, 10).withHeight (48), juce::Justification::centredTop, 3, 1.0f);
+        g.drawFittedText (emptyText, b.reduced (sidePadding, 10), juce::Justification::centredTop, 6, 1.0f);
     }
 
     const auto v = visibleRows();

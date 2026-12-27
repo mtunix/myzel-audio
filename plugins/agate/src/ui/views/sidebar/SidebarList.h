@@ -42,6 +42,9 @@ public:
     void setShowsHeader (bool shows) { showsHeader = shows; contentChanged(); }
     void setEmptyText (const juce::String& text);
 
+    /** The height the whole list needs to show its empty text in full at its width (the self-test). */
+    int emptyTextNeeds() const;
+
     /** The sort the header shows (the owner sorts): a column and its direction; −1 none. */
     void setSort (int column, bool ascending);
 
@@ -85,6 +88,7 @@ public:
     /** Step size of a cell drag, in pixels. */
     static constexpr int pixelsPerStep = 6;
     static constexpr int headerHeight = 20;
+    static constexpr int emptyTextHeight = 68;      // three lines and the padding
 
     /** How often the rows were drawn (the self-test: a frame that changed nothing draws none). */
     int renders() const noexcept { return cache.renderCount(); }

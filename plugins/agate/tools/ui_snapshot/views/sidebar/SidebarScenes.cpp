@@ -236,6 +236,26 @@ namespace
             Rig::pump (200);
         }));
 
+        const auto noGroups = [] (AgateProcessor& p, juce::ValueTree& ui)
+        {
+            auto instrument = testInstrument();
+            instrument.groups.clear();
+            instrument.samples.clear();
+            p.setInstrumentData (instrument, {});
+            if (! testing::waitUntilSettled (p))
+                check (false, "the empty instrument loads");
+            ui.setProperty (uistate::sidebarMode, "groups", nullptr);
+        };
+        s.push_back (scene ("sidebar-16-groups-empty-dark", T::dark, noGroups));
+        auto emptyNarrow = scene ("sidebar-17-groups-empty-minimum-light", T::light, [noGroups] (AgateProcessor& p, juce::ValueTree& ui)
+        {
+            noGroups (p, ui);
+            ui.setProperty (uistate::sidebarWidth, 240, nullptr);
+        });
+        emptyNarrow.width = AgateEditor::minWidth;
+        emptyNarrow.height = AgateEditor::minHeight;
+        s.push_back (emptyNarrow);
+
         auto addRule = boardScene ("sidebar-09-menu-add-rule-dark", T::dark);
         addRule.menu = [] (AgateEditor& e)
         {
@@ -715,6 +735,32 @@ namespace
         rig.processor().getUndoManager().clearUndoHistory();
     }
 
+    /** The lists' empty texts have room for every line at the narrowest and the default width. */
+    void checkEmptyTexts (Rig& rig)
+    {
+        std::printf ("Sidebar: the empty Groups list's hint fits\n");
+        const auto before = rig.processor().getInstrumentData();
+        auto empty = before;
+        empty.groups.clear();
+        rig.processor().setInstrumentData (empty, {});
+        testing::waitUntilSettled (rig.processor());
+        auto& groups = sidebarOf (rig.editor()).getGroups();
+        for (const auto width : { 240, uistate::defaultSidebarWidth })
+        {
+            rig.model().setUiValue (uistate::sidebarWidth, width);
+            rig.frames (3);
+            const auto& list = groups.getGroupList();
+            const auto needed = list.emptyTextNeeds();
+            check (groups.groupRows().empty() && needed > 0 && needed <= list.getHeight(),
+                   juce::String (width) + " px: the hint needs " + juce::String (needed) + " px of the list's " + juce::String (list.getHeight()));
+        }
+        rig.model().setUiValue (uistate::sidebarWidth, uistate::defaultSidebarWidth);
+        rig.processor().setInstrumentData (before, {});
+        testing::waitUntilSettled (rig.processor());
+        rig.processor().getUndoManager().clearUndoHistory();
+        rig.frames (3);
+    }
+
     const CheckRegistration checks { "sidebar", [] (Rig& rig)
     {
         auto& sidebar = sidebarOf (rig.editor());
@@ -725,6 +771,7 @@ namespace
         checkBrowser (rig);
         checkLargeFolder (rig);
         checkPointers (rig);
+        checkEmptyTexts (rig);
         rig.model().setUiValue (uistate::sidebarMode, "browser");
         rig.frames (2);
         check (sidebar.getWidth() == 360, "the Browser is 360 px wide (" + juce::String (sidebar.getWidth()) + ")");

@@ -467,8 +467,9 @@ void GroupsPanel::resized()
     auto area = getLocalBounds();
     const auto h = area.getHeight();
 
-    const auto wantGroups = RowList::headerHeight + std::max (1, (int) groupOrder.size()) * groupRowHeight + 2;
-    const auto capGroups = std::max (RowList::headerHeight + 2 * groupRowHeight + 2, h * 34 / 100);
+    const auto listHeight = groupOrder.empty() ? RowList::emptyTextHeight : (int) groupOrder.size() * groupRowHeight;
+    const auto wantGroups = RowList::headerHeight + listHeight + 2;
+    const auto capGroups = std::max (RowList::headerHeight + std::max (2 * groupRowHeight, RowList::emptyTextHeight) + 2, h * 34 / 100);
     groupList.setBounds (area.removeFromTop (std::min (wantGroups, capGroups)));
 
     area.removeFromTop (1);

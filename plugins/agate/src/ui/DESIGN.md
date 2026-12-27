@@ -495,13 +495,14 @@ the focus group, `+ Place` adds the folder shown to the places (with no folder s
 
 **Groups** (`GroupsPanel`), top to bottom:
 
-- **The groups**, a list (`RowList`, rows 24 px, header 20) up to 34 % of the height: number in the group's
-  categorical ink beside its 10 px swatch, name (semibold when selected; secondary when muted or silenced by
-  another's solo), keys and velocities the zones cover (Vel only from 300 px wide), M and S (a 16 px box; on: the
-  accent fill with the letter in `onAccent`). A dot in `accentText` marks a group with a voice sounding (the
-  telemetry's voices, read once a frame). Click selects, Shift a run, Ctrl adds or removes; the keys move the
-  cursor (Shift extends), Delete removes, Ctrl+D duplicates, F2, Return or a double-click renames (a kit dialog),
-  Ctrl+A selects all; right-click opens Add group, Duplicate, Rename…, Delete, Mute, Solo.
+- **The groups**, a list (`RowList`, rows 24 px, header 20) up to 34 % of the height (with no groups, 68 px for the
+  hint, which wraps to three lines at 240 px at most): number in the group's categorical ink beside its 10 px swatch,
+  name (semibold when selected; secondary when muted or silenced by another's solo), keys and velocities the zones
+  cover (Vel only from 300 px wide), M and S (a 16 px box; on: the accent fill with the letter in `onAccent`). A dot
+  in `accentText` marks a group with a voice sounding (the telemetry's voices, read once a frame). Click selects,
+  Shift a run, Ctrl adds or removes; the keys move the cursor (Shift extends), Delete removes, Ctrl+D duplicates, F2,
+  Return or a double-click renames (a kit dialog), Ctrl+A selects all; right-click opens Add group, Duplicate,
+  Rename…, Delete, Mute, Solo.
 - **The rules** of the focus group under a title (the group's name, or "3 groups"), with `+ Rule` (Key switch…,
   Controller range…, Choke, Round robin chain of the selected groups). Rows (22 px, label in secondary, value in
   mono): Trigger (note on, release, first note, legato), Key switch, CC n (one row each, up to four), Round robin,

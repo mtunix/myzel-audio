@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace spinel
 {
@@ -17,11 +18,17 @@ namespace
 {
     constexpr double longestTakeSeconds = 600.0, shortestTakeSeconds = 1.0;
     constexpr std::int64_t goneNs = 1'000'000'000;      // no block for this long: the host has stopped calling
+    constexpr int leadAheadTicks = 8;                   // 2 s: no host renders the lead further ahead of its doubles
     constexpr float silentDb = -65.0f;
 
     float peakLevel (const std::vector<std::uint8_t>& levels)
     {
         return levels.empty() ? -100.0f : static_cast<float> (*std::max_element (levels.begin(), levels.end())) - 100.0f;
+    }
+
+    std::uint64_t packParts (const std::vector<edit::Protected>& parts)
+    {
+        return parts.empty() ? 0 : link::Parts { parts.front().from, parts.back().to, static_cast<int> (parts.size()) }.pack();
     }
 }
 
@@ -84,6 +91,8 @@ void Engine::setActive (bool active)
     stopThread (20000);
     endpoint.reset();
     take.reset();
+    leadPlace.store (nullptr);
+    hearingFlags.store (0);
     doing.store (Status::notLearned);
 }
 
@@ -112,7 +121,9 @@ Status Engine::status() const noexcept
         return now;
     if (resolvedLead.load() == 0 && now == Status::notLearned)
         return Status::noLead;
-    return now == Status::learned && player.hasChanged() ? Status::changed : now;
+    if (now != Status::learned)
+        return now;
+    return player.hasChanged() || dblChanged.load() ? Status::changed : leadChanged.load() ? Status::leadChanged : now;
 }
 
 std::shared_ptr<const learn::Learned> Engine::learned() const
@@ -121,22 +132,44 @@ std::shared_ptr<const learn::Learned> Engine::learned() const
     return model;
 }
 
+std::shared_ptr<const Engine::Hearing> Engine::hearing() const
+{
+    const std::scoped_lock lock (modelLock);
+    return doing.load() == Status::listening || doing.load() == Status::working ? shownHearing : nullptr;
+}
+
 std::shared_ptr<const Engine::Playing> Engine::playing() const
 {
     const std::scoped_lock lock (modelLock);
     return shownPlan;
 }
 
+void Engine::replaceModel (std::shared_ptr<const learn::Learned> next)
+{
+    // Under modelLock.
+    toCheck.store (learn::numToCheck (*next));
+    std::vector<edit::Protected> parts;
+    for (const auto& r : next->regions)
+    {
+        // Learned one after the other is one part to the user.
+        if (! parts.empty() && r.startSeconds() - parts.back().to < 1.0)
+            parts.back().to = r.endSeconds();
+        else
+            parts.push_back ({ r.startSeconds(), r.endSeconds() });
+    }
+    learnedParts.store (packParts (parts));
+    if (! learn::isLearning (doing.load()))
+        doing.store (next->regions.empty() ? Status::notLearned : Status::learned);
+    model = std::move (next);
+}
+
 void Engine::setLearned (learn::Learned next)
 {
-    const auto any = ! next.regions.empty();
-    toCheck.store (learn::numToCheck (next));
     {
         const std::scoped_lock lock (modelLock);
-        model = std::make_shared<const learn::Learned> (std::move (next));
+        learnStep.reset();
+        replaceModel (std::make_shared<const learn::Learned> (std::move (next)));
     }
-    if (! learn::isLearning (doing.load()))
-        doing.store (any ? Status::learned : Status::notLearned);
     changePlan();
 }
 
@@ -150,6 +183,30 @@ void Engine::setEdits (learn::Edits edits)
         model = std::move (next);
     }
     changePlan();
+}
+
+void Engine::setRegions (std::vector<learn::Region> regions)
+{
+    {
+        const std::scoped_lock lock (modelLock);
+        auto next = std::make_shared<learn::Learned>();
+        next->regions = std::move (regions);
+        next->edits = model->edits;
+        replaceModel (std::move (next));
+    }
+    changePlan();
+}
+
+std::optional<Engine::LearnStep> Engine::takeLearnStep()
+{
+    const std::scoped_lock lock (modelLock);
+    return std::exchange (learnStep, std::nullopt);
+}
+
+std::shared_ptr<const Engine::Changes> Engine::changes() const
+{
+    const std::scoped_lock lock (modelLock);
+    return shownChanges;
 }
 
 bool Engine::waitForPlan (int milliseconds)
@@ -171,7 +228,7 @@ void Engine::process (float* const* channels, int numChannels, int numSamples, s
         waitForPlan (30000);
 
     record (channels, numChannels, numSamples, position);
-    player.process (channels, numChannels, numSamples, position, bypassed);
+    player.process (channels, numChannels, numSamples, position, bypassed || isBypassedByLead());
 }
 
 void Engine::record (const float* const* channels, int numChannels, int numSamples, std::optional<std::int64_t> position) noexcept
@@ -196,16 +253,24 @@ void Engine::record (const float* const* channels, int numChannels, int numSampl
 
     const auto epoch = ringEpoch.load (std::memory_order_relaxed);
     const auto scale = 1.0f / static_cast<float> (std::max (1, numChannels));
+    const auto now = nowNs();
     for (int i = 0; i < numSamples; ++i)
     {
         auto sum = 0.0f;
         for (int c = 0; c < numChannels; ++c)
             sum += channels[c][i];
-        ring->write (epoch, expected + i, sum * scale);
+        ring->write (epoch, link::Ring::tickFor (now), expected + i, sum * scale);
     }
     expected += numSamples;
     runs.entries[index % runs.entries.size()].end.store (expected, std::memory_order_release);
-    runs.lastWriteNs.store (nowNs(), std::memory_order_release);
+    runs.lastWriteNs.store (now, std::memory_order_release);
+}
+
+/** Lead audio older than this at a position is from an earlier pass, and the lead may have changed since. */
+std::optional<link::Ring::Tick> Engine::leadNotBefore (std::int64_t position) const noexcept
+{
+    const auto played = ring->writtenAt (ringEpoch.load(), position);
+    return played ? std::optional (static_cast<link::Ring::Tick> (*played - leadAheadTicks)) : std::nullopt;
 }
 
 void Engine::run()
@@ -219,12 +284,19 @@ void Engine::run()
         followLead();
         takeRequest();
         listen();
+        watch();
         if (planMade.load() != planWanted.load())
             makePlan();
         publish (status());
         if (planMade.load() == planWanted.load())
             wait (take != nullptr ? 20 : 60);
     }
+}
+
+bool Engine::isBypassedByLead() const noexcept
+{
+    const auto* place = leadPlace.load (std::memory_order_acquire);
+    return place != nullptr && place->bypassed.load (std::memory_order_relaxed) != 0 && place->linkId.load (std::memory_order_relaxed) == resolvedLead.load (std::memory_order_relaxed);
 }
 
 void Engine::followLead()
@@ -243,7 +315,9 @@ void Engine::followLead()
         id = 0;
     resolvedLead.store (id);
 
-    const auto count = link::LeadView (id).learnCount();
+    const link::LeadView lead (id);
+    leadPlace.store (lead.place());
+    const auto count = lead.learnCount();
     if (id != countedLead)
     {
         countedLead = id;
@@ -252,7 +326,7 @@ void Engine::followLead()
     else if (count != learnCount)
     {
         learnCount = count;
-        request.store (link::LeadView (id).learnWanted() ? Request::start : Request::stop);
+        request.store (lead.learnWanted() ? Request::start : Request::stop);
     }
 }
 
@@ -287,7 +361,11 @@ void Engine::publish (Status now) noexcept
 {
     // In this order: a lead that reads an answer reads a Tightness at least as new.
     const auto dealtWith = answered.load();
-    endpoint->publish ({ resolvedLead.load(), static_cast<std::uint32_t> (now), tightness.load(), toCheck.load(), dealtWith });
+    link::DoubleState state { resolvedLead.load(), static_cast<std::uint32_t> (now), tightness.load(), toCheck.load(), dealtWith };
+    state.flags = (now == Status::listening ? hearingFlags.load() : 0u) | (ownBypass.load() || isBypassedByLead() ? link::playsAsRecorded : 0u);
+    state.learned = learnedParts.load();
+    state.changed = now == Status::changed || now == Status::leadChanged ? changedParts.load() : 0;
+    endpoint->publish (state);
 }
 
 void Engine::listen()
@@ -306,6 +384,12 @@ void Engine::listen()
         case Request::start:
             take.reset();
             heard.store (0.0);
+            hearingFlags.store (0);
+            hearingNs = 0;
+            {
+                const std::scoped_lock lock (modelLock);
+                shownHearing.reset();
+            }
             armedRun = runs.newest.load (std::memory_order_acquire);
             armedOpen = runs.open.load (std::memory_order_acquire) && nowNs() - runs.lastWriteNs.load() < goneNs;
             doing.store (Status::armed);
@@ -330,6 +414,7 @@ void Engine::listen()
         // Pressed while the song played: from here on, not from what the ring still holds.
         const auto from = newest == armedRun ? entry.end.load (std::memory_order_acquire) : entry.start.load (std::memory_order_acquire);
         take = std::make_unique<Take> (rate, from, newest);
+        take->begunNs = nowNs();
         doing.store (Status::listening);
     }
     if (take == nullptr)
@@ -363,7 +448,8 @@ void Engine::listen()
     while (take->leadNext < take->dblNext)
     {
         const auto n = static_cast<int> (std::min<std::int64_t> (static_cast<std::int64_t> (block.size()), take->dblNext - take->leadNext));
-        const auto got = usable ? lead.read (take->leadNext, block.data(), n) : 0;
+        const auto fresh = leadNotBefore (take->leadNext);
+        const auto got = usable ? lead.read (take->leadNext, block.data(), n, fresh) : 0;
         if (got > 0)
         {
             take->lead.push (block.data(), got);
@@ -372,8 +458,9 @@ void Engine::listen()
         }
         // Not there. It may still come, unless it has already been played past, or time is up.
         const auto patience = take->ended ? now - take->endedNs < 3 * goneNs / 2 : take->dblNext - take->leadNext < link::ringFrames * 3 / 4;
-        const auto playing = usable && now - lead.lastWriteNs() < goneNs;
-        if (patience && playing && ! lead.has (take->leadNext + n))
+        // A lead rendered after its doubles has yet to begin.
+        const auto playing = usable && now - std::max (lead.lastWriteNs(), take->begunNs) < goneNs;
+        if (patience && playing && ! lead.has (take->leadNext + n, fresh))
             break;
         block.fill (0.0f);
         take->lead.push (block.data(), n);
@@ -381,6 +468,20 @@ void Engine::listen()
         take->leadMissing += n;
     }
     heard.store (static_cast<double> (take->dblNext - take->start) / take->sampleRate);
+
+    if (now - hearingNs > 100'000'000)
+    {
+        hearingNs = now;
+        auto h = std::make_shared<Hearing>();
+        h->start = static_cast<double> (take->start) / take->sampleRate;
+        h->lead = take->lead.levels();
+        h->dbl = take->dbl.levels();
+        h->leadSilent = heard.load() > 3.0 && peakLevel (h->lead) < silentDb;
+        h->doubleSilent = heard.load() > 3.0 && peakLevel (h->dbl) < silentDb;
+        hearingFlags.store ((h->leadSilent ? link::hearsNoLead : 0u) | (h->doubleSilent ? link::hearsNoDouble : 0u));
+        const std::scoped_lock lock (modelLock);
+        shownHearing = std::move (h);
+    }
 
     if (take->ended && take->leadNext >= take->dblNext)
         finishTake();
@@ -413,12 +514,118 @@ void Engine::finishTake()
     region.room = std::move (match.room);
     region.room.resize (region.frames.size());
 
-    auto next = *learned();
-    learn::insertRegion (next.regions, std::move (region));
-    doing.store (Status::learned);
-    setLearned (std::move (next));
+    {
+        const std::scoped_lock lock (modelLock);
+        auto next = std::make_shared<learn::Learned> (*model);
+        learn::insertRegion (next->regions, std::move (region));
+        doing.store (Status::learned);
+        // Two in a row before the message thread looked: one step back to what was there before both.
+        learnStep = LearnStep { learnStep ? learnStep->before : model, next };
+        replaceModel (std::move (next));
+    }
+    changePlan();
     if (onLearned)
         onLearned();
+}
+
+void Engine::forgetWatched()
+{
+    std::vector<learn::Watch::Stretch> dbl, lead;
+    for (const auto& r : watched->regions)
+    {
+        dbl.push_back ({ r.startSeconds(), {} });
+        for (const auto& f : r.frames)
+            dbl.back().levels.push_back (f.level);
+        lead.push_back ({ r.startSeconds(), r.leadLevels });
+    }
+    dblWatch.setLearned (std::move (dbl));
+    leadWatch.setLearned (std::move (lead));
+}
+
+/** Both tracks against what was learned (src/dsp/learn/NOTES.md, Watching). For the windows only: nothing plays differently for it. */
+void Engine::watch()
+{
+    if (const auto now = learned(); now != watched)
+    {
+        const auto same = watched != nullptr && std::equal (now->regions.begin(), now->regions.end(), watched->regions.begin(), watched->regions.end(), [] (const auto& a, const auto& b)
+        {
+            return a.start == b.start && a.frames.size() == b.frames.size() && a.leadLevels == b.leadLevels
+                && std::equal (a.frames.begin(), a.frames.end(), b.frames.begin(), [] (const auto& f, const auto& g) { return f.level == g.level; });
+        });
+        watched = now;
+        if (! same)
+            forgetWatched();
+    }
+
+    const auto rate = sampleRate.load();
+    if (rate > 0.0 && ! watched->regions.empty())
+    {
+        const auto newest = runs.newest.load (std::memory_order_acquire);
+        if (newest != watchedRun)
+        {
+            dblWatch.endRun();
+            leadWatch.endRun();
+            watchedRun = newest;
+            dblWatchedTo = leadWatchedTo = runs.entries[newest % runs.entries.size()].start.load (std::memory_order_acquire);
+        }
+        const auto end = runs.entries[newest % runs.entries.size()].end.load (std::memory_order_acquire);
+        std::array<float, 2048> block;
+
+        // What the ring has already lost (a render faster than real time) is not judged.
+        const auto oldest = end - link::ringFrames * 7 / 8;
+        dblWatchedTo = std::max (dblWatchedTo, oldest);
+        leadWatchedTo = std::max (leadWatchedTo, oldest);
+        const auto epoch = ringEpoch.load();
+        while (dblWatchedTo < end)
+        {
+            const auto n = static_cast<int> (std::min<std::int64_t> (static_cast<std::int64_t> (block.size()), end - dblWatchedTo));
+            int got = 0;
+            while (got < n && ring->read (epoch, dblWatchedTo + got, block[static_cast<std::size_t> (got)]))
+                ++got;
+            dblWatch.hear (rate, dblWatchedTo, block.data(), got);
+            dblWatchedTo += got;
+            if (got < n)
+                dblWatchedTo += 1;
+        }
+
+        const link::LeadView lead (resolvedLead.load());
+        if (lead && std::abs (lead.sampleRate() - rate) < 0.5)
+            while (leadWatchedTo < end)
+            {
+                const auto n = static_cast<int> (std::min<std::int64_t> (static_cast<std::int64_t> (block.size()), end - leadWatchedTo));
+                const auto fresh = leadNotBefore (leadWatchedTo);
+                const auto got = lead.read (leadWatchedTo, block.data(), n, fresh);
+                leadWatch.hear (rate, leadWatchedTo, block.data(), got);
+                leadWatchedTo += got;
+                if (got == n)
+                    continue;
+                // Rendered later than this track, or not at all: it waits until the ring moves on.
+                if (! lead.has (leadWatchedTo + n, fresh))
+                    break;
+                leadWatchedTo += n;
+            }
+
+        // Stopped: what was heard last is all there will be.
+        if (! runs.open.load (std::memory_order_acquire) || nowNs() - runs.lastWriteNs.load() > goneNs)
+        {
+            dblWatch.endRun();
+            leadWatch.endRun();
+        }
+    }
+
+    const auto differs = [] (const auto& a, const auto& b)
+    {
+        return ! std::equal (a.begin(), a.end(), b.begin(), b.end(), [] (const auto& p, const auto& q) { return juce::exactlyEqual (p.from, q.from) && juce::exactlyEqual (p.to, q.to); });
+    };
+    if (const auto shown = changes(); differs (shown->dbl, dblWatch.changed()) || differs (shown->lead, leadWatch.changed()))
+    {
+        auto next = std::make_shared<Changes> (Changes { dblWatch.changed(), leadWatch.changed() });
+        changedParts.store (packParts (next->dbl.empty() ? next->lead : next->dbl));
+        dblChanged.store (! next->dbl.empty());
+        leadChanged.store (! next->lead.empty());
+        const std::scoped_lock lock (modelLock);
+        shownChanges = std::move (next);
+    }
 }
 
 void Engine::makePlan()

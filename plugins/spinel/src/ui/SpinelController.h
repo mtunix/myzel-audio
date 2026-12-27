@@ -42,10 +42,10 @@ private:
 struct ShownPoint
 {
     match::Point at;
-    bool edited = false, alone = false;
+    bool edited = false, alone = false, kept = false;
     double heard = 0.0;     // where the double's side of it sounds, once moved
     /** The matcher is unsure, and nobody has decided it by hand or left it alone. */
-    bool toCheck() const noexcept { return at.unsure() && ! edited && ! alone; }
+    bool toCheck() const noexcept { return at.unsure() && ! edited && ! alone && ! kept; }
 };
 
 /**
@@ -70,6 +70,8 @@ public:
     const std::vector<ShownPoint>& points() const noexcept { return shown; }
     /** The matches the user may want to look at. */
     int numToCheck() const noexcept { return unsettled; }
+    /** Where a track was heard to be another one than was learned. */
+    const Engine::Changes& changes() const noexcept { return *differing; }
     /** The moment of the recorded double that sounds at a time of the song. */
     double sourceAt (double seconds) const noexcept;
 
@@ -87,10 +89,16 @@ public:
         neighbours are those from before it, so a drag depends on where it is and not on how it got there. */
     Move withMoved (const ShownPoint& from, match::Point to) const;
     learn::Edits withoutPoint (const ShownPoint&) const;
+    /** Whether a learned match comes back once the user's is gone. */
+    bool returnsWithout (const ShownPoint&) const;
+    /** The removed match about a spot back in; nothing if there is none. */
+    std::optional<learn::Edits> withPutBack (match::Point near) const;
     /** The match that lies on the lines through a time, seen `down` of the way from the lead (0) to the double (1);
         none outside what was learned. */
     std::optional<match::Point> matchThrough (double seconds, double down) const;
     learn::Edits withAdded (match::Point) const;
+    learn::Edits withKept (const ShownPoint&) const;
+    learn::Edits withRemoved (const ShownPoint&) const;
     learn::Edits withLeftAlone (double from, double to) const;
     learn::Edits withoutLeftAlone (int index) const;
     /** One edit as one undo step. */
@@ -99,6 +107,8 @@ public:
     bool hasEdits() const noexcept { return ! known->edits.empty(); }
 
     static juce::String timeText (double seconds);
+    /** "0:06 to 0:08", in whole seconds around it. */
+    static juce::String spanText (double from, double to);
 
 private:
     bool reread (bool ownEdit);
@@ -108,6 +118,7 @@ private:
     SpinelProcessor& processor;
     std::shared_ptr<const learn::Learned> known;
     std::shared_ptr<const Engine::Playing> plan;
+    std::shared_ptr<const Engine::Changes> differing;
     int unsettled = 0;
     std::vector<ShownPoint> shown;
     std::optional<learn::Edits> beforePreview;
@@ -122,6 +133,8 @@ struct StatusText
     bool lit = false, warning = false;
 };
 StatusText describe (std::uint32_t status);
+/** The same for a double that has learned and where it, or its lead, has changed since. */
+StatusText describe (std::uint32_t status, link::Parts learned, link::Parts changed);
 
 /** Every ID the help knows (the self-test). */
 juce::StringArray helpIds();

@@ -14,6 +14,8 @@ public:
     explicit Header (SpinelController&);
 
     void update();
+    /** In the lead, Bypass is every double's. */
+    void setLead (bool);
     void paint (juce::Graphics&) override;
     void resized() override;
 

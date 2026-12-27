@@ -77,14 +77,103 @@ void renderLeadScenes (const juce::File& dir)
     {
         std::vector<ui::DoublesList::Row> rows;
         for (std::uint32_t s = 1; s <= static_cast<std::uint32_t> (learn::Status::tooShort); ++s)
-            rows.push_back ({ s, s == 5 ? "A double with quite a long name" : "Harmony high", s, 12, 80.0f });
+            rows.push_back ({ s, s == 5 ? "A double with quite a long name" : "Harmony high", s, 12, 80.0f, 0, { 0.0, 185.0, 1 }, { 62.3, 66.1, 1 } });
         e.getDoubles().show (rows);
     });
 }
 
+/** A song of real length: the lateness curve, the strip of the whole song, and close to one match. */
+void renderSongScenes (const juce::File& dir)
+{
+    constexpr int w = SpinelEditor::defaultWidth, h = SpinelEditor::defaultHeight;
+    Bench bench (1, 180.0);
+    bench.learn();
+    auto known = *bench.dbl().getEngine().learned();
+    for (auto& r : known.regions)
+        for (std::size_t i = 0; i < r.points.size(); ++i)
+            r.points[i].doubt = i % 41 == 17 ? 5.0 : 1.0;
+    bench.dbl().getEngine().setLearned (known);
+    bench.dbl().getEngine().waitForPlan (20000);
+    for (const auto theme : { T::dark, T::light })
+        scene (bench.dbl(), dir, juce::String ("27-song") + (theme == T::dark ? "-dark" : "-light"), w, h, theme);
+    const auto aligned = [] (SpinelEditor& e) { e.getTiming().setAligned (true); };
+    scene (bench.dbl(), dir, "28-song-aligned-dark", w, h, T::dark, aligned);
+    scene (bench.dbl(), dir, "29-song-check-next-dark", w, h, T::dark, [] (SpinelEditor& e) { e.getTiming().checkNext(); });
+}
+
+/** Eight seconds into Learn: with a lead that sings, and with one that is muted. */
+void renderListeningScenes (const juce::File& dir)
+{
+    for (const auto silent : { false, true })
+    {
+        Bench bench;
+        if (silent)
+            std::fill (bench.leadAudio.begin(), bench.leadAudio.end(), 0.0f);
+        bench.linked();
+        bench.dbl().getEngine().learn (true);
+        Bench::waitFor ([&] { return bench.dbl().getEngine().status() == learn::Status::armed; });
+        for (int s = 0; s < 8; ++s)
+        {
+            bench.play (s, s + 1.0);
+            Bench::waitFor ([&] { return bench.dbl().getEngine().secondsHeard() > s + 0.5; }, 1000);
+        }
+        juce::Thread::sleep (300);
+        scene (bench.dbl(), dir, silent ? "31-listening-silent-lead-dark" : "30-listening-dark", SpinelEditor::defaultWidth, SpinelEditor::defaultHeight, T::dark);
+        scene (*bench.lead, dir, silent ? "33-lead-listening-silent-dark" : "32-lead-listening-dark", SpinelEditor::defaultWidth, SpinelEditor::defaultHeight, T::dark);
+    }
+}
+
+/** What a session goes through after Learn: parts left alone, tracks sung again, Bypass in the lead, two leads. */
+void renderChangeScenes (const juce::File& dir)
+{
+    constexpr int w = SpinelEditor::defaultWidth, h = SpinelEditor::defaultHeight;
+    {
+        Bench bench (4);
+        bench.learn();
+        const auto alone = [] (SpinelEditor& e) { e.getController().apply (e.getController().withLeftAlone (6.4, 8.1), "Leave alone"); };
+        scene (bench.dbl (2), dir, "34-left-alone-light", w, h, T::light, alone);
+        scene (bench.dbl (2), dir, "35-part-chosen-dark", w, h, T::dark, [] (SpinelEditor& e) { e.getTiming().setSpan (3.05, 4.7); });
+        tools::setBypass (*bench.lead, true);
+        juce::Thread::sleep (300);
+        scene (*bench.lead, dir, "36-lead-bypasses-dark", w, h, T::dark);
+        scene (bench.dbl (1), dir, "37-bypassed-by-lead-dark", w, h, T::dark);
+        tools::setBypass (*bench.lead, false);
+
+        const auto other = testing::sing (testing::makeLine (0.8, 11.2, 91), 12.0, Bench::rate);
+        const auto replace = [&other] (std::vector<float>& audio, int from, int to) { std::copy (other.begin() + from * 48000, other.begin() + to * 48000, audio.begin() + from * 48000); };
+        replace (bench.audio[0], 6, 9);
+        bench.playSlowly();
+        scene (bench.dbl (0), dir, "38-double-changed-dark", w, h, T::dark);
+        replace (bench.leadAudio, 2, 4);
+        bench.playSlowly();
+        scene (bench.dbl (0), dir, "39-both-changed-light", w, h, T::light);
+        scene (bench.dbl (1), dir, "40-lead-changed-dark", w, h, T::dark);
+        scene (*bench.lead, dir, "41-lead-changed-list-dark", w, h, T::dark);
+        scene (bench.dbl (1), dir, "42-swap-dark", w, h, T::dark, [] (SpinelEditor& e) { e.getRole().setIndex (0); });
+        scene (bench.dbl (1), dir, "43-lead-changed-minimum-light", SpinelEditor::minWidth, SpinelEditor::minHeight, T::light);
+    }
+    SpinelProcessor first, second, third;
+    second.setRole (Role::lead);
+    third.setRole (Role::dbl);
+    juce::Thread::sleep (300);
+    scene (third, dir, "44-two-leads-dark", w, h, T::dark);
+}
+
 void renderScenes (const juce::File& dir)
 {
-    renderLeadScenes (dir);
+    // One group at a time, for several runs beside each other: lead, song, listen, change, double.
+    const auto only = juce::SystemStats::getEnvironmentVariable ("SPINEL_SCENES", {});
+    const auto wanted = [&only] (const char* group) { return only.isEmpty() || only == group; };
+    if (wanted ("song"))
+        renderSongScenes (dir);
+    if (wanted ("listen"))
+        renderListeningScenes (dir);
+    if (wanted ("change"))
+        renderChangeScenes (dir);
+    if (wanted ("lead"))
+        renderLeadScenes (dir);
+    if (! wanted ("double"))
+        return;
     constexpr int w = SpinelEditor::defaultWidth, h = SpinelEditor::defaultHeight;
     {
         Bench bench (0);

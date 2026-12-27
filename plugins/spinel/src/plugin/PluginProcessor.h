@@ -62,6 +62,15 @@ public:
     Role getRole() const noexcept { return role.load(); }
     void setRole (Role);
 
+    /** A double takes the place of the lead it follows, which becomes a double; every double stays where it was (NOTES.md, Swapping). */
+    enum class Swap { none, asked, unanswered };
+    void swapWithLead();
+    Swap getSwap() const noexcept { return swap; }
+    void forgetSwap() { if (swap == Swap::unanswered) swap = Swap::none; }
+
+    /** The user has changed the timing by hand or through the history: the host has something to save. */
+    void timingEdited() { updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); }
+
     /** The user's name for this track, or else the host's track name, or else the role. */
     juce::String getDisplayName() const;
     juce::String getUserName() const;
@@ -100,6 +109,11 @@ private:
     void publishLinkId();
     void publishName();
     void updateLatency();
+    void publishBypass();
+    void recordLearnStep();
+    void handOver();
+    void continueSwap();
+    void cancelSwap();
 
     juce::UndoManager undo;
     juce::AudioProcessorValueTreeState apvts;       // no undo manager of its own: see ParameterUndoRecorder
@@ -119,6 +133,11 @@ private:
     std::atomic<std::uint64_t> tightnessAsked { 0 };    // a double's: the lead's link::TightnessRequest still to be obeyed
     bool leadsGesture = false;                          // the lead's gesture on the Tightness parameter is open here
 
+    std::atomic<Swap> swap { Swap::none };              // a session may load on another thread
+    std::uint64_t swapLead = 0, swapWord = 0;           // whose place is asked for, and with which word
+    juce::uint32 swapAsked = 0;
+    juce::TimedCallback swapTimer { [this] { continueSwap(); } }, leadTimer { [this] { if (link::takeHandOver (getLinkId())) handOver(); } };
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SpinelProcessor)
 };
 
@@ -129,6 +148,7 @@ namespace stateTags
     inline const juce::Identifier role { "role" }, name { "name" }, linkId { "linkId" }, follows { "follows" };
     inline const juce::Identifier learned { "Learned" }, region { "Region" }, data { "data" };
     inline const juce::Identifier point { "Point" }, leadTime { "lead" }, dblTime { "double" };
+    inline const juce::Identifier kept { "Kept" }, removed { "Removed" };
     inline const juce::Identifier alone { "LeftAlone" }, from { "from" }, to { "to" };
     inline constexpr int maxNameLength = 64;
 }

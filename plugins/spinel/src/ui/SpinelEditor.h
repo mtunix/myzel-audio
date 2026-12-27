@@ -6,6 +6,7 @@
 #include "dsp/link/Endpoints.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/DoublesList.h"
+#include "ui/MatchBar.h"
 #include "ui/Parts.h"
 #include "ui/TimingView.h"
 
@@ -50,12 +51,14 @@ public:
     ui::wb::RingKnob& getTightness() noexcept { return tightness; }
     ui::wb::RingKnob& getAllTightness() noexcept { return allTightness; }
     ui::wb::FilledButton& getLearn() noexcept { return learn; }
-    ui::wb::ToolButton& getClearEdits() noexcept { return clearEdits; }
+    ui::wb::ToolButton& getLearnAgain() noexcept { return again; }
+    ui::MatchBar& getMatchBar() noexcept { return matchBar; }
     juce::TextEditor& getNameField() noexcept { return nameField; }
     juce::PopupMenu followMenu();
     void performFollowItem (int item);
 
 private:
+    void showSteps (bool learnFirst, int toCheck);
     void themeApplied() override;
     void helpShown (const juce::Component*, const ui::wb::HelpText&, bool fromFocus) override;
     void helpHidden (const juce::Component*, bool fromFocus) override;
@@ -66,6 +69,8 @@ private:
     ui::wb::Controller* history() noexcept override { return &controller; }
 
     void commitName();
+    void pressRole (Role);
+    void askToSwap();
     void pressLearn();
     void updateLead();
     void enableLearn (bool);
@@ -84,20 +89,23 @@ private:
     ui::wb::Segmented view { "View", { "Sung", "Aligned" } };
     ui::StatusLabel status;
     ui::TimingView timing;
+    ui::MatchBar matchBar;
+    ui::wb::ToolButton again { "Learn again", ui::wb::Icon::none, "Learn again" };
     ui::DoublesList doubles;
     juce::Viewport doublesPort;
     ui::wb::RingKnob allTightness;
     ui::wb::ParameterBinding tightnessBinding;
     ui::wb::RingKnob tightness;
     ui::wb::Segmented range { "Range", { "100 ms", "250 ms", "500 ms" } };
-    ui::wb::ToolButton clearEdits { "Clear edits", ui::wb::Icon::none, "Clear edits" };
     ui::wb::FilledButton learn { "Learn" };
     ui::wb::StatusLine statusLine;
     ui::wb::Dialog dialog;
 
     std::vector<link::LeadInfo> leads;      // as the open Follow menu lists them
     Role shownRole = Role::dbl;
-    juce::Rectangle<int> trackRow, controlBar, nameLabel, followLabel;
+    juce::Rectangle<int> trackRow, controlBar, nameLabel, followLabel, showLabel, withinLabel;
+    float shownTightness = -1.0f;
+    bool checking = false;      // the filled button goes through the matches
     double sinceList = 1.0;
     bool nameEdited = false, anyLearning = false, vblankClock = true;
     juce::VBlankAttachment vblank;

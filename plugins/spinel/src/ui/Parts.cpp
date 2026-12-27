@@ -38,6 +38,12 @@ Header::Header (SpinelController& c)
     bypass.onClick = [this] { controller.toggle (params::bypass); };
 }
 
+void Header::setLead (bool lead)
+{
+    bypass.setText (lead ? "Bypass doubles" : "Bypass");
+    resized();
+}
+
 void Header::update()
 {
     undo.setEnabled (controller.canUndo());

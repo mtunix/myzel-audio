@@ -1,5 +1,6 @@
 #include "ui/DoublesList.h"
 
+#include "dsp/edit/Plan.h"
 #include "dsp/learn/Status.h"
 #include "plugin/Parameters.h"
 #include "plugin/PluginProcessor.h"
@@ -60,14 +61,25 @@ namespace
         bool done = false;
     };
 
+    juce::String withinText (double looseness)
+    {
+        return looseness > 0.5 ? juce::String ("as sung") : juce::String (juce::CharPointer_UTF8 ("\xc2\xb1 ")) + juce::String (juce::roundToInt (1000.0 * looseness)) + " ms";
+    }
+
     bool hasToCheck (const DoublesList::Row& row) { return row.toCheck > 0 && row.status == static_cast<std::uint32_t> (learn::Status::learned); }
 
     StatusText describe (const DoublesList::Row& row)
     {
-        auto text = ui::describe (row.status);
+        using learn::Status;
+        const auto status = static_cast<Status> (row.status);
+        if (status == Status::listening && (row.flags & (link::hearsNoLead | link::hearsNoDouble)) != 0)
+            return { "Listening", (row.flags & link::hearsNoLead) != 0 ? "but the lead is silent" : "but this double is silent", false, true };
+        if ((row.flags & link::playsAsRecorded) != 0 && (status == Status::learned || status == Status::changed || status == Status::leadChanged))
+            return { "Bypassed", "plays as recorded" };
+        // What waits for the user reads apart from what is done.
         if (hasToCheck (row))
-            text.detail = juce::String (row.toCheck) + " to check";
-        return text;
+            return { juce::String (row.toCheck) + " to check", "learned; open its window to go through them", false, true };
+        return ui::describe (row.status, row.learned, row.changed);
     }
 }
 
@@ -180,11 +192,11 @@ public:
         const auto was = std::exchange (row, r);
         if (! value->held)
             value->percent = r.tightness;
-        const auto status = describe (r);
+        const auto status = describe (r), before = describe (was);
         setTitle (r.name);
         setDescription (status.title + ": " + status.detail);
         field.setTitle ("Tightness of " + r.name);
-        if (was.name != r.name || was.status != r.status || was.toCheck != r.toCheck)
+        if (was.name != r.name || status.title != before.title || status.detail != before.detail || status.lit != before.lit || ! same (was.tightness, r.tightness))
             repaint();
     }
 
@@ -200,6 +212,12 @@ public:
         auto line = getLocalBounds().toFloat();
         g.setColour (t.lineSoft);
         g.fillRect (line.withTop (line.getBottom() - 1.0f));
+        {
+            const auto within = edit::allowedLooseness (value->percent / 100.0);
+            g.setFont (fonts->sans (wb::type::label));
+            g.setColour (t.secondary);
+            g.drawText (withinText (within), line.withLeft (static_cast<float> (field.getRight()) + 8.0f), juce::Justification::centredLeft, false);
+        }
         line = line.withTrimmedLeft (inset).withRight (static_cast<float> (field.getX()) - inset);
         const auto status = describe (row);
         const auto nameFont = nameFontOf (*fonts), wordFont = fonts->sansSemiBold (wb::type::button), detailFont = fonts->sans (wb::type::button);
@@ -222,7 +240,7 @@ public:
         const auto labelled = getWidth() >= labelledFrom;
         field.setWidths (labelled ? 52.0f : 0.0f, 58.0f);
         const auto width = static_cast<int> (std::ceil (field.idealWidth()));
-        field.setBounds (getLocalBounds().withTrimmedRight (static_cast<int> (inset)).removeFromRight (width));
+        field.setBounds (getLocalBounds().withTrimmedRight (62).removeFromRight (width));
     }
 
     void focusOfChildComponentChanged (FocusChangeType) override

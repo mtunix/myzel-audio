@@ -34,7 +34,10 @@ struct Edits
 {
     std::vector<match::Point> points;               // moved or added
     std::vector<edit::Protected> leftAlone;
-    bool empty() const noexcept { return points.empty() && leftAlone.empty(); }
+    std::vector<match::Point> kept, removed;        // learned matches found right, or wrong
+    bool empty() const noexcept { return points.empty() && leftAlone.empty() && kept.empty() && removed.empty(); }
+    /** Whether a list has this match, or the one another Learn found in its place. */
+    static bool holds (const std::vector<match::Point>&, const match::Point&) noexcept;
     bool leavesAlone (double dbl) const noexcept;
 };
 
@@ -51,11 +54,11 @@ void insertRegion (std::vector<Region>& regions, Region region);
 /** A region's points with the user's in place of what they replace, seconds from the region's start. */
 std::vector<match::Point> pointsWithEdits (const Region& region, const Edits& edits);
 
-/** Matches the matcher was unsure of and the user has neither settled nor left alone. */
 bool sameEdits (const Edits&, const Edits&) noexcept;
+/** Matches the matcher was unsure of and the user has neither settled nor left alone. */
 int numToCheck (const Learned& known);
 
-/** A region's room, with none around the user's points: those are meant exactly. */
+/** A region's room, with none around the user's points, which are meant exactly, nor where he took one out. */
 std::vector<match::Room> roomWithEdits (const Region& region, const Edits& edits);
 
 /** The region at another sample rate: the same moments, lags in the new samples. */

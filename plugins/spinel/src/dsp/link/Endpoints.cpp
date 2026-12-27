@@ -81,7 +81,7 @@ namespace
     std::uint32_t nextEpoch (std::uint32_t epoch) noexcept
     {
         ++epoch;
-        return (epoch & 0xffffu) == 0 ? epoch + 1 : epoch;
+        return (epoch & Ring::epochMask) == 0 ? epoch + 1 : epoch;
     }
 
     std::size_t offsetIn (const Segment& seg, const void* part)
@@ -165,7 +165,14 @@ std::vector<DoubleInfo> listDoubles (std::uint64_t leadId)
             const auto id = s.id.load (std::memory_order_acquire);
             if (id == 0 || s.leadId.load (std::memory_order_acquire) != leadId || ! isLive (s.owner))
                 continue;
-            DoubleInfo d { id, loadName (s.name), s.status.load (std::memory_order_relaxed), 0.0f, static_cast<int> (s.toCheck.load (std::memory_order_relaxed)) };
+            DoubleInfo d;
+            d.id = id;
+            d.name = loadName (s.name);
+            d.status = s.status.load (std::memory_order_relaxed);
+            d.toCheck = static_cast<int> (s.toCheck.load (std::memory_order_relaxed));
+            d.flags = s.flags.load (std::memory_order_relaxed);
+            d.learned = Parts::unpack (s.learned.load (std::memory_order_relaxed));
+            d.changed = Parts::unpack (s.changed.load (std::memory_order_relaxed));
             const auto answered = s.answered.load (std::memory_order_acquire);
             d.tightness = s.tightness.load (std::memory_order_relaxed);
             if (const auto asked = s.asked.load (std::memory_order_relaxed); asked != 0 && asked != answered)
@@ -198,6 +205,8 @@ LeadEndpoint::LeadEndpoint()
             s.rateBits.store (0, std::memory_order_relaxed);
             s.lastWriteNs.store (0, std::memory_order_relaxed);
             s.learnWanted.store (0, std::memory_order_relaxed);
+            s.bypassed.store (0, std::memory_order_relaxed);
+            s.handOver.store (0, std::memory_order_relaxed);
             storeName (s.name, {});
             activate (s.owner);
             slot = &s;
@@ -245,14 +254,59 @@ void LeadEndpoint::write (const float* const* channels, int numChannels, int num
     if (slot == nullptr || numChannels < 1)
         return;
     const auto gain = 1.0f / static_cast<float> (numChannels);
+    const auto now = nowNs();
     for (int i = 0; i < numSamples; ++i)
     {
         auto sum = 0.0f;
         for (int c = 0; c < numChannels; ++c)
             sum += channels[c][i];
-        slot->ring.write (epoch, position + i, sum * gain);
+        slot->ring.write (epoch, Ring::tickFor (now), position + i, sum * gain);
     }
-    slot->lastWriteNs.store (nowNs(), std::memory_order_release);
+    slot->lastWriteNs.store (now, std::memory_order_release);
+}
+
+void LeadEndpoint::setBypassed (bool on) noexcept
+{
+    if (slot != nullptr)
+        slot->bypassed.store (on ? 1 : 0, std::memory_order_relaxed);
+}
+
+namespace
+{
+    LeadSlot* liveLead (std::uint64_t linkId)
+    {
+        if (auto* seg = segment(); seg != nullptr && linkId != 0)
+            for (auto& s : seg->leads)
+                if (s.linkId.load (std::memory_order_acquire) == linkId && isLive (s.owner))
+                    return &s;
+        return nullptr;
+    }
+}
+
+void setLeadBypassed (std::uint64_t linkId, bool on) noexcept
+{
+    if (auto* slot = liveLead (linkId))
+        slot->bypassed.store (on ? 1 : 0, std::memory_order_relaxed);
+}
+
+bool takeHandOver (std::uint64_t linkId) noexcept
+{
+    auto* slot = liveLead (linkId);
+    return slot != nullptr && slot->handOver.exchange (0, std::memory_order_acq_rel) != 0;
+}
+
+bool askToHandOver (std::uint64_t linkId, std::uint64_t word) noexcept
+{
+    auto* slot = liveLead (linkId);
+    if (slot != nullptr)
+        slot->handOver.store (word, std::memory_order_release);
+    return slot != nullptr;
+}
+
+bool dropHandOver (std::uint64_t linkId, std::uint64_t word) noexcept
+{
+    auto* slot = liveLead (linkId);
+    return slot != nullptr && slot->handOver.compare_exchange_strong (word, 0, std::memory_order_acq_rel);
 }
 
 void LeadEndpoint::askToLearn (bool start) noexcept
@@ -291,6 +345,9 @@ DoubleEndpoint::DoubleEndpoint()
                 s.leadId.store (0, std::memory_order_relaxed);
                 s.status.store (0, std::memory_order_relaxed);
                 s.toCheck.store (0, std::memory_order_relaxed);
+                s.flags.store (0, std::memory_order_relaxed);
+                s.learned.store (0, std::memory_order_relaxed);
+                s.changed.store (0, std::memory_order_relaxed);
                 s.tightness.store (0.0f, std::memory_order_relaxed);
                 s.asked.store (0, std::memory_order_relaxed);
                 s.answered.store (0, std::memory_order_relaxed);
@@ -323,6 +380,9 @@ void DoubleEndpoint::publish (const DoubleState& state) noexcept
         return;
     slot->status.store (state.status, std::memory_order_relaxed);
     slot->toCheck.store (static_cast<std::uint32_t> (state.toCheck), std::memory_order_relaxed);
+    slot->flags.store (state.flags, std::memory_order_relaxed);
+    slot->learned.store (state.learned, std::memory_order_relaxed);
+    slot->changed.store (state.changed, std::memory_order_relaxed);
     slot->tightness.store (state.tightness, std::memory_order_relaxed);
     slot->answered.store (state.answered, std::memory_order_release);
     slot->leadId.store (state.leadId, std::memory_order_release);
@@ -340,15 +400,8 @@ bool DoubleEndpoint::isAddressed (std::uint64_t request, std::uint64_t leadId) c
 }
 
 LeadView::LeadView (std::uint64_t linkId)
+    : slot (liveLead (linkId)), epoch (slot == nullptr ? 0 : slot->epoch.load (std::memory_order_acquire))
 {
-    if (const auto* seg = segment(); seg != nullptr && linkId != 0)
-        for (const auto& s : seg->leads)
-            if (s.linkId.load (std::memory_order_acquire) == linkId && isLive (s.owner))
-            {
-                slot = &s;
-                epoch = s.epoch.load (std::memory_order_acquire);
-                return;
-            }
 }
 
 double LeadView::sampleRate() const noexcept { return slot == nullptr ? 0.0 : std::bit_cast<double> (slot->rateBits.load (std::memory_order_relaxed)); }
@@ -356,18 +409,18 @@ std::int64_t LeadView::lastWriteNs() const noexcept { return slot == nullptr ? 0
 std::uint32_t LeadView::learnCount() const noexcept { return slot == nullptr ? 0 : slot->learnCount.load (std::memory_order_acquire); }
 bool LeadView::learnWanted() const noexcept { return slot != nullptr && slot->learnWanted.load (std::memory_order_relaxed) != 0; }
 
-int LeadView::read (std::int64_t position, float* out, int numSamples) const noexcept
+int LeadView::read (std::int64_t position, float* out, int numSamples, std::optional<Ring::Tick> notBefore) const noexcept
 {
     int n = 0;
-    while (slot != nullptr && n < numSamples && slot->ring.read (epoch, position + n, out[n]))
+    while (slot != nullptr && n < numSamples && slot->ring.read (epoch, position + n, out[n], notBefore))
         ++n;
     return n;
 }
 
-bool LeadView::has (std::int64_t position) const noexcept
+bool LeadView::has (std::int64_t position, std::optional<Ring::Tick> notBefore) const noexcept
 {
     float unused;
-    return slot != nullptr && slot->ring.read (epoch, position, unused);
+    return slot != nullptr && slot->ring.read (epoch, position, unused, notBefore);
 }
 
 } // namespace spinel::link

@@ -3,6 +3,7 @@
 #include "dsp/analysis/Analysis.h"
 #include "dsp/learn/Learned.h"
 #include "dsp/learn/Status.h"
+#include "dsp/learn/Watch.h"
 #include "dsp/link/Endpoints.h"
 #include "dsp/play/Player.h"
 
@@ -44,6 +45,10 @@ public:
 
     void setTightness (float percent) noexcept;
     void setRange (int choice) noexcept;
+    /** The double's own Bypass, for the lead's list; what plays is process()'s and the lead's. */
+    void setBypassed (bool on) noexcept { ownBypass.store (on); }
+    /** The lead has bypassed its doubles. Any thread: read where the lead writes it, so a plan being made does not delay it. */
+    bool isBypassedByLead() const noexcept;
 
     /** Starts listening, or ends it early and learns what was heard. */
     void learn (bool start);
@@ -57,6 +62,25 @@ public:
     void setLearned (learn::Learned);
     /** Changes the user's edits, keeping what was learned. */
     void setEdits (learn::Edits);
+    /** Changes what was learned, keeping the user's edits. */
+    void setRegions (std::vector<learn::Region>);
+
+    /** What the last Learn put its regions in the place of, and what came of it; once, for the history. */
+    struct LearnStep
+    {
+        std::shared_ptr<const learn::Learned> before, after;
+    };
+    std::optional<LearnStep> takeLearnStep();
+
+    /** Where each track was heard to be another one than was learned, seconds of the song. Never null. */
+    struct Changes
+    {
+        std::vector<edit::Protected> dbl, lead;
+    };
+    std::shared_ptr<const Changes> changes() const;
+    /** What is learned and, for a status that says so, what has changed: as the lead's list has them. */
+    link::Parts learnedExtent() const noexcept { return link::Parts::unpack (learnedParts.load()); }
+    link::Parts changedExtent() const noexcept { return link::Parts::unpack (changedParts.load()); }
 
     /** The joins that play now, by song position; null before the first plan. For showing the result. */
     struct Playing
@@ -65,6 +89,15 @@ public:
         double sampleRate = 0.0;
     };
     std::shared_ptr<const Playing> playing() const;
+
+    /** What Learn has heard so far, dBFS + 100 every 5 ms; null when it does not listen. */
+    struct Hearing
+    {
+        double start = 0.0;
+        std::vector<std::uint8_t> lead, dbl;
+        bool leadSilent = false, doubleSilent = false;
+    };
+    std::shared_ptr<const Hearing> hearing() const;
 
     /** Called on the worker when Learn has changed what learned() holds. Set before setActive(). */
     std::function<void()> onLearned;
@@ -100,7 +133,7 @@ private:
         std::int64_t start, dblNext, leadNext, leadMissing = 0;
         std::uint32_t run;
         bool ended = false;
-        std::int64_t endedNs = 0;
+        std::int64_t begunNs = 0, endedNs = 0;
     };
 
     void run() override;
@@ -109,6 +142,10 @@ private:
     void publish (learn::Status) noexcept;
     void listen();
     void finishTake();
+    std::optional<link::Ring::Tick> leadNotBefore (std::int64_t position) const noexcept;
+    void watch();
+    void forgetWatched();
+    void replaceModel (std::shared_ptr<const learn::Learned>);
     void makePlan();
     void changePlan() noexcept;
     void record (const float* const* channels, int numChannels, int numSamples, std::optional<std::int64_t> position) noexcept;
@@ -124,10 +161,25 @@ private:
     mutable std::mutex modelLock;
     std::shared_ptr<const learn::Learned> model = std::make_shared<learn::Learned>();
     std::shared_ptr<const Playing> shownPlan;
+    std::shared_ptr<const Hearing> shownHearing;
+    std::int64_t hearingNs = 0;
+    std::atomic<std::uint32_t> hearingFlags { 0 };      // link::DoubleFlags
+    std::optional<LearnStep> learnStep;
+    std::shared_ptr<const Changes> shownChanges = std::make_shared<Changes>();
+    std::atomic<bool> dblChanged { false }, leadChanged { false };
+
+    // The worker's: both tracks against what was learned, as far as each has been compared.
+    learn::Watch dblWatch, leadWatch;
+    std::shared_ptr<const learn::Learned> watched;
+    std::uint32_t watchedRun = 0;
+    std::int64_t dblWatchedTo = 0, leadWatchedTo = 0;
 
     std::atomic<double> sampleRate { 0.0 };
     std::atomic<float> tightness { 80.0f };
     std::atomic<int> range { 1 }, toCheck { 0 };
+    std::atomic<std::uint64_t> learnedParts { 0 }, changedParts { 0 };      // link::Parts
+    std::atomic<bool> ownBypass { false };
+    std::atomic<const link::LeadSlot*> leadPlace { nullptr };
     std::atomic<std::uint64_t> answered { 0 };
     std::mutex requestLock;             // the worker's takeRequest() against dropRequest()
     std::atomic<std::uint64_t> followed { 0 }, resolvedLead { 0 };

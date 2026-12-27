@@ -11,12 +11,16 @@ timing. How to use it: the [manual](MANUAL.md).
 - **Learn** in a double, or **Learn all** in the lead. One phrase can be learned again on its own.
 - **Live:** the double is aligned while the song plays and in every render. No files are written, no audio is stored.
 - **Tightness** as a limit on how loose the double may stay; words inside it are untouched.
-- **The timing display:** drag a match, add one, or leave a part alone; what you set survives learning again, with undo. Matches
-  Spinel is not sure of are dashed. A switch shows the double as sung or as you hear it.
-- **The lead's window** lists the doubles, how many matches to check each has, and sets Tightness for one or all of them.
+- **The timing display:** drag a match, add one, or leave a part alone; what you set survives learning again, with undo. A switch shows
+  the double as sung or as you hear it, and a whole song shows how far each word is off.
+- **Matches to check:** Spinel says where it is not sure. Go from one to the next, keep it, move it or remove it.
+- **The lead's window** lists the doubles, how many matches to check each has, sets Tightness for one or all of them,
+  and plays them all as recorded with one button.
+- **The wrong lead** is swapped with one button; the doubles follow the new one.
 - **Harmonies and other singers:** a small neural network, trained for this alone, hears the same word in different voices. It is
   part of the plugin and runs on your machine; nothing is sent anywhere.
-- **A new take is noticed** and played as recorded until it is learned.
+- **A new take is noticed,** in the double and in the lead, and Spinel names the part to learn again. A changed double plays as recorded
+  until then.
 
 ### Measured
 
@@ -35,8 +39,11 @@ widely, the marks were wrong more often than not, so those two rows say little. 
 
 ### Known issue
 
-- With another project open that has a lead, a new project's first Spinel starts as a Double of that one. Set its Role to Lead
-  (the manual's *Names and following*).
+- With another project open that has a lead, a new project's first Spinel starts as a Double of that one. Press Lead there and add
+  it as a lead (the manual's *Names and following*).
+
+- Another take of a whole song by the same singer, in nearly the same rhythm, is not always noticed: on test recordings in 8 of
+  12. A part sung again was noticed in 35 of 36, a part moved by 20 ms in all. Learn again after changing a whole track.
 
 ### Not yet verified
 

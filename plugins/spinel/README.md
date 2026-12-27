@@ -22,8 +22,8 @@ What is in this version and what is not yet verified: [release notes](docs/RELEA
 - **Joins, not stretching.** A word moves by leaving out or repeating whole periods of the voice, or a little of a pause. Between
   joins the output is the recording, sample for sample.
 - **Tightness** says how loose the double may stay. A word that is close enough is not touched.
-- **You have the last word:** drag any match, or mark a part to be left alone. Both survive learning again.
-- **It notices a new take** and plays it as recorded instead of applying the old timing.
+- **You have the last word:** drag, add, keep or remove any match, or leave a part alone. All of it survives learning again.
+- **It notices a new take,** of the double or the lead, and names the part to learn again.
 - **The lead** passes through bit for bit, without latency.
 
 ## Controls
@@ -49,11 +49,11 @@ build/plugins/spinel/tests/SpinelTests "[learn]"          # learning, again and 
 build/plugins/spinel/tests/SpinelTests "[edits]"          # moved points and parts left alone
 build/plugins/spinel/tests/SpinelTests "[determinism]"    # block sizes and start positions
 build/plugins/spinel/tests/SpinelTests "[transport]"      # jumps, loops, starts mid-phrase
-build/plugins/spinel/tests/SpinelTests "[changed]"        # another recording
+build/plugins/spinel/tests/SpinelTests "[watch],[changed]" # another recording, in part or whole, in either track
 build/plugins/spinel/tests/SpinelTests "[roles],[state],[realtime],[manual]"
 build/plugins/spinel/tools/SpinelAlign lead.wav double.wav out.wav --tightness 80 --range 250   # the same, offline
 xvfb-run -a build/plugins/spinel/tools/SpinelUiSnapshot_artefacts/Release/SpinelUiSnapshot <dir> --selftest
-xvfb-run -a build/plugins/spinel/tools/SpinelUiSnapshot_artefacts/Release/SpinelUiSnapshot <dir>
+xvfb-run -a build/plugins/spinel/tools/SpinelUiSnapshot_artefacts/Release/SpinelUiSnapshot <dir>   # SPINEL_SCENES=song|listen|change|lead|double for one group
 ```
 
 ## Licence

@@ -298,3 +298,110 @@ TEST_CASE ("Lead: a double in another process follows a request", "[link]")
     CHECK (waitUntil ([&] { return listed().id == 0; }));
 }
 #endif
+
+TEST_CASE ("Parts: the song's parts survive the word they travel in", "[link]")
+{
+    using link::Parts;
+    for (const auto& p : { Parts { 0.0, 0.1, 1 }, Parts { 6.3, 8.2, 2 }, Parts { 86399.9, 90000.0, 300 } })
+    {
+        const auto back = Parts::unpack (p.pack());
+        CHECK (std::abs (back.from - p.from) < 0.051);
+        CHECK (std::abs (back.to - p.to) < 0.051);
+        CHECK (back.count == p.count);
+    }
+    CHECK (Parts {}.pack() == 0);
+    CHECK (Parts::unpack (0).count == 0);
+}
+
+TEST_CASE ("Swap: the double takes the lead's place and ID, and every other double stays with it", "[link][roles]")
+{
+    Session s;
+    SpinelProcessor other;
+    REQUIRE (other.getRole() == Role::dbl);
+    const auto id = s.lead.getLinkId();
+    const auto onMessageThread = [] (std::function<void()> f) { return juce::MessageManager::callAsync (std::move (f)); };
+    s.play ({
+        { "both follow", [&] { return waitUntil ([&] { return link::listDoubles (id).size() == 2; }, 5000); } },
+        { "one asks", [&] { return onMessageThread ([&] { other.setChosenLead (id); s.dbl.swapWithLead(); }); } },
+        { "the roles change", [&] { return waitUntil ([&] { return s.dbl.getRole() == Role::lead && s.lead.getRole() == Role::dbl; }, 5000); } },
+        { "the ID stays the place's", [&] { return waitUntil ([&] { return s.dbl.getLinkId() == id && s.lead.getLinkId() != id && link::listLeads().size() == 1; }, 5000); } },
+        { "both others follow it", [&] { return waitUntil ([&] { return s.lead.getEngine().followedLead() == id && other.getEngine().followedLead() == id && link::listDoubles (id).size() == 2; }, 5000); } },
+        { "and back again", [&] { return onMessageThread ([&] { s.lead.swapWithLead(); }) && waitUntil ([&] { return s.lead.getRole() == Role::lead && s.dbl.getRole() == Role::dbl && s.lead.getLinkId() == id; }, 5000); } },
+    });
+    CHECK (s.lead.getSwap() == SpinelProcessor::Swap::none);
+    CHECK (s.dbl.getSwap() == SpinelProcessor::Swap::none);
+}
+
+TEST_CASE ("Swap: a lead that does not answer is not replaced, and never answers later", "[link][roles]")
+{
+    // A lead whose host runs no messages: only its slot.
+    const juce::ScopedJuceInitialiser_GUI juce;
+    constexpr std::uint64_t id = 0x5151;
+    link::LeadEndpoint deaf;
+    REQUIRE (deaf.setLinkId (id));
+    SpinelProcessor dbl;
+    REQUIRE (dbl.getRole() == Role::dbl);
+    std::thread script ([&]
+    {
+        waitUntil ([&] { return dbl.getEngine().followedLead() == id; }, 5000);
+        juce::MessageManager::callAsync ([&] { dbl.swapWithLead(); });
+        waitUntil ([&] { return dbl.getSwap() == SpinelProcessor::Swap::unanswered; }, 8000);
+        juce::MessageManager::getInstance()->stopDispatchLoop();
+    });
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    script.join();
+    CHECK (dbl.getSwap() == SpinelProcessor::Swap::unanswered);
+    CHECK (dbl.getRole() == Role::dbl);
+    CHECK_FALSE (link::takeHandOver (id));
+    dbl.forgetSwap();
+    CHECK (dbl.getSwap() == SpinelProcessor::Swap::none);
+    {
+        SpinelProcessor gone;
+        REQUIRE (waitUntil ([&] { return gone.getEngine().followedLead() == id; }, 5000));
+        gone.swapWithLead();
+        CHECK (gone.getSwap() == SpinelProcessor::Swap::asked);
+    }
+    CHECK_FALSE (link::takeHandOver (id));
+}
+
+TEST_CASE ("Learn: one undo step that brings back what it replaced and leaves the edits", "[learn][edits]")
+{
+    Session s;
+    const Song song (6.0);
+    prepare (s.lead, song.rate);
+    prepare (s.dbl, song.rate);
+    auto& engine = s.dbl.getEngine();
+    auto& undo = s.dbl.getUndoManager();
+    // The script is not the test's thread: no REQUIRE in there.
+    const auto learnNow = [&]
+    {
+        engine.learn (true);
+        if (! waitUntil ([&] { return engine.status() == Status::armed; }, 5000))
+            return false;
+        Transport transport;
+        for (int second = 0; second < 6; ++second)
+        {
+            playSong (s.dbl, transport, song.dblAudio, second * 48000, 48000);
+            playSong (s.lead, transport, song.leadAudio, second * 48000, 48000);
+            waitUntil ([&] { return engine.secondsHeard() > second; }, 5000);
+        }
+        playSong (s.dbl, transport, song.dblAudio, 0, 512, { 512 }, false);
+        return waitUntil ([&] { return engine.status() == Status::learned; });
+    };
+    std::size_t matches = 0;
+    s.play ({
+        { "it learns", learnNow },
+        { "as a step", [&] { matches = engine.learned()->regions[0].points.size(); return waitUntil ([&] { return undo.canUndo(); }, 5000); } },
+        { "an edit follows", [&] { engine.setEdits ({ { { 2.0, 2.02 } }, {}, {}, {} }); return true; } },
+    });
+    CHECK (undo.getUndoDescription() == "Learn");
+    undo.undo();
+    CHECK (engine.learned()->regions.empty());
+    CHECK (engine.status() == Status::notLearned);
+    CHECK (engine.learned()->edits.points.size() == 1);
+    undo.redo();
+    REQUIRE (engine.learned()->regions.size() == 1);
+    CHECK (engine.learned()->regions[0].points.size() == matches);
+    CHECK (engine.status() == Status::learned);
+    CHECK (engine.learned()->edits.points.size() == 1);
+}

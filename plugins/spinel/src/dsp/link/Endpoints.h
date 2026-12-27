@@ -36,6 +36,8 @@ struct DoubleInfo
     /** Percent: what this lead last asked for while the double has yet to answer, else the double's own. */
     float tightness = 0.0f;
     int toCheck = 0;
+    std::uint32_t flags = 0;        // DoubleFlags
+    Parts learned, changed;
 };
 
 /** What a double tells its lead. */
@@ -46,6 +48,8 @@ struct DoubleState
     float tightness = 0.0f;
     int toCheck = 0;
     std::uint64_t answered = 0;     // the last request (DoubleSlot::asked) this state takes into account
+    std::uint32_t flags = 0;
+    std::uint64_t learned = 0, changed = 0;     // Parts, packed
 };
 
 /** Every live lead, in slot order. Not the audio thread. */
@@ -69,6 +73,8 @@ public:
     void prepare (double sampleRate);
     /** One block at a song position. Audio thread. */
     void write (const float* const* channels, int numChannels, int numSamples, std::int64_t position) noexcept;
+    /** Every double that follows plays as recorded while this is set. Audio thread. */
+    void setBypassed (bool) noexcept;
     /** Asks every double that follows to start or stop learning. */
     void askToLearn (bool start) noexcept;
     /** Asks one double that follows for a Tightness; false if it is gone. `held` while the gesture goes on. One thread at a time. */
@@ -101,6 +107,17 @@ private:
     std::uint64_t id = makeLinkId(), seen = 0;
 };
 
+/** LeadEndpoint::setBypassed for a lead by its ID, from any other thread. */
+void setLeadBypassed (std::uint64_t linkId, bool) noexcept;
+
+/** Asks a lead to become a double, so that its place and ID come free; `word` is random. False if it is not there. */
+bool askToHandOver (std::uint64_t linkId, std::uint64_t word) noexcept;
+/** Takes the wish back; false if the lead has taken it, or is gone. */
+bool dropHandOver (std::uint64_t linkId, std::uint64_t word) noexcept;
+
+/** The lead's side: true once after it was asked. */
+bool takeHandOver (std::uint64_t linkId) noexcept;
+
 /** What a double sees of its lead. Any thread but the audio thread. */
 class LeadView
 {
@@ -112,9 +129,12 @@ public:
     std::int64_t lastWriteNs() const noexcept;
     std::uint32_t learnCount() const noexcept;
     bool learnWanted() const noexcept;
-    /** Copies frames from a song position until the first one that is not there; returns how many. */
-    int read (std::int64_t position, float* out, int numSamples) const noexcept;
-    bool has (std::int64_t position) const noexcept;
+    /** The lead's place in the segment, mapped as long as the process runs; its linkId says whether it is still that lead's. */
+    const LeadSlot* place() const noexcept { return slot; }
+    /** Copies frames from a song position until the first one that is not there; returns how many. One written before
+        `notBefore` is not there: it is an earlier pass's. */
+    int read (std::int64_t position, float* out, int numSamples, std::optional<Ring::Tick> notBefore = {}) const noexcept;
+    bool has (std::int64_t position, std::optional<Ring::Tick> notBefore = {}) const noexcept;
 
 private:
     const LeadSlot* slot = nullptr;

@@ -14,7 +14,8 @@ enum class Status : std::uint32_t
     listening,
     working,
     learned,
-    changed,        // the double sounds unlike what was learned here
+    changed,        // the double is not the one that was learned, here or in some part heard since
+    leadChanged,    // the lead is not: the double still goes to where it was
     leadSilent,     // the last Learn heard no lead,
     doubleSilent,   // no double,
     tooShort        // or not enough of either

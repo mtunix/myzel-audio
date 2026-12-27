@@ -12,6 +12,7 @@ using analysis::framesPerSecond;
 namespace
 {
     constexpr double leastApart = 0.030;
+    constexpr double sameWithin = 0.010;        // both sides: nearer than two matches ever are
     constexpr std::uint32_t formatVersion = 3;
     constexpr double mostSeconds = 3600.0;
     constexpr double doubtSteps = 16.0;
@@ -116,7 +117,7 @@ std::vector<match::Point> pointsWithEdits (const Region& region, const Edits& ed
         {
             return std::abs (p.dbl - m.dbl) < replacesWithin || std::abs (p.lead - m.lead) < replacesWithin || (p.lead < m.lead) != (p.dbl < m.dbl);
         });
-        if (! clashes)
+        if (! clashes && ! Edits::holds (edits.removed, { p.lead + start, p.dbl + start }))
             points.push_back (p);
     }
     std::sort (points.begin(), points.end(), [] (const match::Point& a, const match::Point& b) { return a.lead < b.lead; });
@@ -130,10 +131,19 @@ std::vector<match::Point> pointsWithEdits (const Region& region, const Edits& ed
     return ordered;
 }
 
+bool Edits::holds (const std::vector<match::Point>& points, const match::Point& at) noexcept
+{
+    return std::any_of (points.begin(), points.end(), [&at] (const auto& p) { return std::abs (p.dbl - at.dbl) < sameWithin && std::abs (p.lead - at.lead) < sameWithin; });
+}
+
 bool sameEdits (const Edits& a, const Edits& b) noexcept
 {
     const auto close = [] (double x, double y) { return std::abs (x - y) < 1.0e-9; };
-    return std::equal (a.points.begin(), a.points.end(), b.points.begin(), b.points.end(), [&] (const auto& p, const auto& q) { return close (p.lead, q.lead) && close (p.dbl, q.dbl); })
+    const auto same = [&] (const std::vector<match::Point>& x, const std::vector<match::Point>& y)
+    {
+        return std::equal (x.begin(), x.end(), y.begin(), y.end(), [&] (const auto& p, const auto& q) { return close (p.lead, q.lead) && close (p.dbl, q.dbl); });
+    };
+    return same (a.points, b.points) && same (a.kept, b.kept) && same (a.removed, b.removed)
         && std::equal (a.leftAlone.begin(), a.leftAlone.end(), b.leftAlone.begin(), b.leftAlone.end(), [&] (const auto& p, const auto& q) { return close (p.from, q.from) && close (p.to, q.to); });
 }
 
@@ -148,7 +158,11 @@ int numToCheck (const Learned& known)
     for (const auto& r : known.regions)
     {
         const auto points = pointsWithEdits (r, known.edits);
-        count += std::count_if (points.begin(), points.end(), [&] (const match::Point& p) { return p.unsure() && ! known.edits.leavesAlone (p.dbl + r.startSeconds()); });
+        const auto start = r.startSeconds();
+        count += std::count_if (points.begin(), points.end(), [&] (const match::Point& p)
+        {
+            return p.unsure() && ! known.edits.leavesAlone (p.dbl + start) && ! Edits::holds (known.edits.kept, { p.lead + start, p.dbl + start });
+        });
     }
     return static_cast<int> (count);
 }
@@ -161,15 +175,22 @@ std::vector<match::Room> roomWithEdits (const Region& region, const Edits& edits
     {
         return std::any_of (region.points.begin(), region.points.end(), [&p] (const match::Point& q) { return ! (p.lead < q.lead) && ! (q.lead < p.lead) && ! (p.dbl < q.dbl) && ! (q.dbl < p.dbl); });
     };
-    for (std::size_t n = 0; n < points.size(); ++n)
+    const auto clear = [&room] (double from, double to)
     {
-        if (isLearned (points[n]))
-            continue;
-        const auto from = n > 0 ? points[n - 1].lead : 0.0, to = n + 1 < points.size() ? points[n + 1].lead : region.seconds();
         const auto last = std::min (room.size(), static_cast<std::size_t> (std::max (0.0, to) * framesPerSecond) + 1);
         for (auto k = static_cast<std::size_t> (std::max (0.0, from) * framesPerSecond); k < last; ++k)
             room[k] = {};
-    }
+    };
+    for (std::size_t n = 0; n < points.size(); ++n)
+        if (! isLearned (points[n]))
+            clear (n > 0 ? points[n - 1].lead : 0.0, n + 1 < points.size() ? points[n + 1].lead : region.seconds());
+    // Room was measured about the way through the match that is gone.
+    for (const auto& p : region.points)
+        if (Edits::holds (edits.removed, { p.lead + region.startSeconds(), p.dbl + region.startSeconds() }))
+        {
+            const auto next = std::find_if (points.begin(), points.end(), [&p] (const match::Point& q) { return q.lead > p.lead; });
+            clear (next == points.begin() ? 0.0 : std::prev (next)->lead, next == points.end() ? region.seconds() : next->lead);
+        }
     return room;
 }
 

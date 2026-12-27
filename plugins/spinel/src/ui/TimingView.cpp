@@ -17,7 +17,8 @@ namespace
     constexpr float grabDistance = 9.0f;
     constexpr double shortestSection = 0.05;
     constexpr float loudestShown = 48.0f;       // dB from a lane's top to its middle line
-    enum { resetItem = 1, sectionItem, addItem, checkItem, fitItem };
+    constexpr double aroundWord = 0.03;         // seconds a part chosen by its words has to spare
+    enum { resetItem = 1, sectionItem, addItem, checkItem, fitItem, keepItem };
 
     /** What the empty display says to do. */
     juce::String hintFor (learn::Status status)
@@ -31,11 +32,24 @@ namespace
             case learn::Status::notLearned:
             case learn::Status::learned:
             case learn::Status::changed:
+            case learn::Status::leadChanged:
             case learn::Status::leadSilent:
             case learn::Status::doubleSilent:
             case learn::Status::tooShort:   break;
         }
         return "Press Learn, then play the part once with both tracks";
+    }
+
+    /** What Tightness does not touch or cannot vouch for: lines across it, whatever the wash's contrast. */
+    void hatch (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour ink)
+    {
+        const juce::Graphics::ScopedSaveState save (g);
+        if (! g.reduceClipRegion (area.toNearestInt()))
+            return;
+        g.setColour (ink);
+        const auto h = area.getHeight();
+        for (auto x = std::floor (area.getX() / 8.0f) * 8.0f - h; x < area.getRight(); x += 8.0f)
+            g.drawLine (x, area.getBottom(), x + h, area.getY(), 1.0f);
     }
 
     struct TimingAccessibility final : juce::AccessibilityHandler
@@ -66,16 +80,31 @@ std::unique_ptr<juce::AccessibilityHandler> TimingView::createAccessibilityHandl
 
 juce::Rectangle<float> TimingView::ruler() const noexcept { return getLocalBounds().toFloat().removeFromTop (rulerHeight); }
 
+juce::Rectangle<float> TimingView::overview() const noexcept
+{
+    auto area = getLocalBounds().toFloat().withTrimmedTop (rulerHeight);
+    return area.withHeight (getHeight() >= 170 && fitted ? overviewHeight : 0.0f);
+}
+
+std::pair<double, double> TimingView::songSpan() const
+{
+    const auto& regions = controller.learned().regions;
+    if (regions.empty())
+        return { 0.0, 10.0 };
+    const auto from = regions.front().startSeconds(), to = regions.back().endSeconds(), edge = 0.03 * (to - from) + 0.1;
+    return { from - edge, to + edge };
+}
+
 juce::Rectangle<float> TimingView::leadLane() const noexcept
 {
-    auto area = getLocalBounds().toFloat().withTrimmedTop (rulerHeight + titleHeight).withTrimmedBottom (titleHeight);
-    return area.withHeight (std::floor (area.getHeight() * 0.36f));
+    auto area = getLocalBounds().toFloat().withTrimmedTop (rulerHeight + overview().getHeight() + titleHeight).withTrimmedBottom (titleHeight);
+    return area.withHeight (std::floor (area.getHeight() * (isDense() && fitted ? 0.24f : 0.36f)));
 }
 
 juce::Rectangle<float> TimingView::doubleLane() const noexcept
 {
-    auto area = getLocalBounds().toFloat().withTrimmedTop (rulerHeight + titleHeight).withTrimmedBottom (titleHeight);
-    return area.withTop (area.getBottom() - std::floor (area.getHeight() * 0.36f));
+    auto area = getLocalBounds().toFloat().withTrimmedTop (rulerHeight + overview().getHeight() + titleHeight).withTrimmedBottom (titleHeight);
+    return area.withTop (area.getBottom() - std::floor (area.getHeight() * (isDense() && fitted ? 0.24f : 0.36f)));
 }
 
 float TimingView::xOf (double seconds) const noexcept { return static_cast<float> ((seconds - start) / length * getWidth()); }
@@ -153,7 +182,9 @@ void TimingView::update()
         repaint();
     }
 
-    if (const auto hint = hintFor (controller.getProcessor().getEngine().status()); hint != shownHint)
+    const auto status = controller.getProcessor().getEngine().status();
+    const auto numLeads = status == learn::Status::noLead ? link::listLeads().size() : 0;
+    if (const auto hint = numLeads > 1 ? (numLeads == 2 ? juce::String ("Two") : juce::String (numLeads)) + " tracks are leads. Choose one under Follow" : hintFor (status); hint != shownHint)
     {
         shownHint = hint;
         repaint();
@@ -162,6 +193,16 @@ void TimingView::update()
     if (const auto t = controller.plain (params::tightness); ! juce::exactlyEqual (t, shownTightness))
     {
         shownTightness = t;
+        repaint();
+    }
+
+    if (auto now = controller.getProcessor().getEngine().hearing(); now != hearing)
+    {
+        hearing = std::move (now);
+        if (hearing != nullptr)
+            setView (hearing->start, std::max (10.0, 1.15 * static_cast<double> (hearing->dbl.size()) / framesPerSecond));
+        else if (fitted)
+            fit();
         repaint();
     }
 
@@ -174,6 +215,28 @@ void TimingView::update()
         playheadX = x;
         repaint (static_cast<int> (playheadX) - 1, 0, 3, getHeight());
     }
+    if (const auto o = seconds < 0.0 || overview().isEmpty() ? -10.0f : std::round (overviewX (seconds)); ! juce::exactlyEqual (o, overviewPlayheadX))
+    {
+        const auto strip = overview().toNearestInt();
+        repaint (static_cast<int> (overviewPlayheadX) - 1, strip.getY(), 3, strip.getHeight());
+        overviewPlayheadX = o;
+        repaint (static_cast<int> (overviewPlayheadX) - 1, strip.getY(), 3, strip.getHeight());
+    }
+}
+
+float TimingView::overviewX (double seconds) const
+{
+    const auto [from, to] = songSpan();
+    return static_cast<float> ((seconds - from) / (to - from) * getWidth());
+}
+
+void TimingView::setSpan (double from, double to)
+{
+    select (-1);
+    spanAnchor = from;
+    spanHead = to;
+    span = edit::Protected { std::min (from, to), std::max (from, to) };
+    changed();
 }
 
 void TimingView::followPlayhead (double seconds)
@@ -278,7 +341,7 @@ void TimingView::paint (juce::Graphics& g)
         const auto area = juce::Rectangle<float>::leftTopRightBottom (xOf (from), dbl.getY(), xOf (to), dbl.getBottom());
         g.setColour (t.selectedTint);
         g.fillRect (area);
-        g.setColour (isSelected ? t.accentText : t.zeroLine);
+        g.setColour (isSelected ? t.accentText : t.secondary);
         g.drawRect (area, isSelected ? 1.5f : 1.0f);
     };
     const auto& alone = controller.learned().edits.leftAlone;
@@ -287,28 +350,32 @@ void TimingView::paint (juce::Graphics& g)
         drawSection (alone[static_cast<std::size_t> (i)].from, alone[static_cast<std::size_t> (i)].to, i == section);
     if (drag == Drag::section && moved)
         drawSection (std::min (dragTime, dragNow), std::max (dragTime, dragNow), true);
+    else if (span)
+        drawSection (span->from, span->to, true);
 
     drawLane (g, lead, Take::lead);
     drawLane (g, dbl, aligned ? Take::heard : Take::dbl);
     if (aligned)
         drawLane (g, dbl, Take::outline);
+    if (hearing != nullptr)
+        drawHearing (g);
+    for (const auto& p : alone)
+        hatch (g, juce::Rectangle<float>::leftTopRightBottom (xOf (p.from), dbl.getY(), xOf (p.to), dbl.getBottom()), t.secondary.withAlpha (0.55f));
+    drawChanged (g);
+    drawOverview (g);
 
     g.setFont (fonts->sans (wb::type::label));
     g.setColour (t.secondary);
-    g.drawText ("Lead", juce::Rectangle<float> (8.0f, rulerHeight, 200.0f, titleHeight), juce::Justification::centredLeft, false);
+    g.drawText ("Lead", juce::Rectangle<float> (8.0f, lead.getY() - titleHeight, 200.0f, titleHeight), juce::Justification::centredLeft, false);
     g.drawText (aligned ? "This double as you hear it, the lead's outline over it" : "This double", juce::Rectangle<float> (8.0f, dbl.getBottom(), 340.0f, titleHeight), juce::Justification::centredLeft, false);
-    // What the pointer is on or the keyboard has chosen, in words.
-    if (const auto words = hover.point >= 0 ? textOf (hover.point) : selected >= 0 || section >= 0 ? selectionText() : juce::String(); words.isNotEmpty())
-    {
-        g.setColour (t.text);
-        g.drawText (words, juce::Rectangle<float> (width - 328.0f, rulerHeight, 320.0f, titleHeight), juce::Justification::centredRight, false);
-        g.setColour (t.secondary);
-    }
+    drawLegend (g);
+    g.setFont (fonts->sans (wb::type::label));
+    g.setColour (t.secondary);
     for (const auto& p : alone)
-        if (xOf (p.to) - xOf (p.from) > 64.0f)
+        if (getWidth() < 700 && xOf (p.to) - xOf (p.from) > 64.0f)
             g.drawText ("Left alone", juce::Rectangle<float>::leftTopRightBottom (xOf (p.from), dbl.getBottom(), xOf (p.to), dbl.getBottom() + titleHeight), juce::Justification::centred, false);
 
-    if (controller.learned().regions.empty())
+    if (controller.learned().regions.empty() && hearing == nullptr)
     {
         g.setFont (fonts->sans (wb::type::preset));
         g.setColour (t.text);
@@ -318,7 +385,9 @@ void TimingView::paint (juce::Graphics& g)
     // The matches: in the accent where Tightness moves the word, quiet where it may stay as sung.
     const auto looseness = edit::allowedLooseness (controller.plain (params::tightness) / 100.0);
     const auto& points = controller.points();
-    for (int i = 0; i < static_cast<int> (points.size()); ++i)
+    if (isDense() && ! points.empty())
+        drawLateness (g);
+    for (int i = 0; i < static_cast<int> (points.size()) && ! isDense(); ++i)
     {
         const auto a = handle (i, true), b = handle (i, false);
         if (std::max (a.x, b.x) < -10.0f || std::min (a.x, b.x) > width + 10.0f)
@@ -326,17 +395,24 @@ void TimingView::paint (juce::Graphics& g)
         const auto& p = points[static_cast<std::size_t> (i)];
         const auto acts = ! p.alone && std::abs (p.at.late()) > looseness;
         const auto lit = i == selected || i == hover.point;
-        const auto ink = acts || p.edited || lit ? t.accentText : t.secondary;
-        g.setColour (ink.withMultipliedAlpha (p.alone ? 0.4f : 1.0f));
+        const auto ink = (acts || p.edited || lit) && ! p.alone ? t.accentText : t.secondary;
+        const auto quiet = ! acts && ! p.edited && ! lit && ! p.toCheck();
+        g.setColour (ink);
         const juce::Line<float> line (a.translated (0.0f, 3.0f), b.translated (0.0f, -3.0f));
         constexpr float dashes[] { 4.0f, 4.0f };
-        if (p.toCheck())
+        if (quiet)
+        {
+            // Nothing is moved here: no line, only where it is.
+            g.drawLine ({ line.getStart(), line.getPointAlongLine (7.0f) }, 1.0f);
+            g.drawLine ({ line.getEnd(), line.getPointAlongLine (line.getLength() - 7.0f) }, 1.0f);
+        }
+        else if (p.toCheck())
             g.drawDashedLine (line, dashes, 2, lit ? 2.0f : 1.0f);
         else
             g.drawLine (line, lit ? 2.0f : 1.0f);
         for (const auto& c : { a, b })
         {
-            const auto size = lit ? 9.0f : 6.0f;
+            const auto size = lit ? 9.0f : quiet ? 4.0f : 6.0f;
             const auto dot = juce::Rectangle<float> (size, size).withCentre (c);
             if (p.edited)
             {
@@ -354,8 +430,9 @@ void TimingView::paint (juce::Graphics& g)
 
     if (playheadX >= 0.0f)
     {
+        const auto top = rulerHeight + overview().getHeight();
         g.setColour (t.text);
-        g.fillRect (playheadX, rulerHeight, 1.0f, static_cast<float> (getHeight()) - rulerHeight);
+        g.fillRect (playheadX, top, 1.0f, static_cast<float> (getHeight()) - top);
     }
     if (hasKeyboardFocus (false))
         wb::draw::focusRing (g, getLocalBounds().toFloat().reduced (1.0f), 4.0f);
@@ -364,6 +441,8 @@ void TimingView::paint (juce::Graphics& g)
 TimingView::Hit TimingView::pointNear (juce::Point<float> at) const
 {
     Hit best;
+    if (isDense())
+        return best;
     auto nearest = grabDistance;
     for (int i = 0; i < static_cast<int> (controller.points().size()); ++i)
         for (const auto lead : { true, false })
@@ -388,6 +467,7 @@ void TimingView::select (int point, int newSection)
 {
     chosen.reset();
     chosenSection.reset();
+    span.reset();
     if (point >= 0)
         chosen = controller.points()[static_cast<std::size_t> (point)].at;
     if (newSection >= 0)
@@ -408,14 +488,17 @@ juce::String TimingView::textOf (int point) const
         return {};
     const auto& p = controller.points()[static_cast<std::size_t> (point)];
     const auto ms = juce::roundToInt (1000.0 * p.at.late());
-    return SpinelController::timeText (p.at.lead) + ", sung " + (ms == 0 ? juce::String ("in time") : juce::String (std::abs (ms)) + (ms > 0 ? " ms late" : " ms early"))
-         + (p.edited ? ", set by hand" : p.toCheck() ? ", not sure" : "");
+    const auto off = juce::roundToInt (1000.0 * (p.heard - p.at.lead));
+    const auto say = [] (int v) { return v == 0 ? juce::String ("in time") : juce::String (std::abs (v)) + (v > 0 ? " ms late" : " ms early"); };
+    return SpinelController::timeText (p.at.lead) + "  sung " + say (ms) + ", plays " + say (off) + (p.edited ? "  (set by hand)" : p.toCheck() ? "  (not sure)" : "");
 }
 
 juce::String TimingView::selectionText() const
 {
     if (const auto point = selectedPoint(); point >= 0)
         return textOf (point);
+    if (span)
+        return SpinelController::timeText (span->from) + " to " + SpinelController::timeText (span->to);
     if (selectedSection() >= 0)
         return "Left alone, " + SpinelController::timeText (chosenSection->from) + " to " + SpinelController::timeText (chosenSection->to);
     return juce::String (controller.points().size()) + " matches";
@@ -447,11 +530,19 @@ void TimingView::mouseDown (const juce::MouseEvent& e)
     grabKeyboardFocus();
     controller.refresh();
     moved = false;
+    if (e.getNumberOfClicks() < 2)
+        wentCloser = false;
     drag = Drag::none;
     if (e.mods.isPopupMenu())
         return openMenu (e.position);
 
     dragTime = dragNow = timeAt (e.position.x);
+    if (overview().contains (e.position))
+    {
+        drag = Drag::overview;
+        const auto [from, to] = songSpan();
+        return setView (from + (to - from) * e.position.x / std::max (1, getWidth()) - 0.5 * length, length);
+    }
     if (const auto hit = pointNear (e.position); hit.point >= 0)
     {
         select (hit.point);
@@ -475,6 +566,11 @@ void TimingView::mouseDrag (const juce::MouseEvent& e)
     if (drag == Drag::none || (! moved && e.getDistanceFromDragStart() < 3))
         return;
     moved = true;
+    if (drag == Drag::overview)
+    {
+        const auto [from, to] = songSpan();
+        return setView (from + (to - from) * e.position.x / std::max (1, getWidth()) - 0.5 * length, length);
+    }
     dragNow = timeAt (e.position.x);
     if (drag == Drag::scroll)
         return setView (start + dragTime - dragNow, length);
@@ -494,25 +590,35 @@ void TimingView::mouseUp (const juce::MouseEvent&)
 {
     const auto was = std::exchange (drag, Drag::none);
     if (! moved)
+    {
+        // Too dense to grab anything: a click goes closer.
+        if (isDense() && was != Drag::none && was != Drag::overview && fitted)
+        {
+            setView (dragTime - 3.0, 6.0);
+            wentCloser = true;
+        }
         return;
+    }
     if (was == Drag::leadEnd || was == Drag::doubleEnd)
         controller.commit ("Move point");
     else if (was == Drag::section && std::abs (dragNow - dragTime) >= shortestSection)
     {
-        controller.apply (controller.withLeftAlone (dragTime, dragNow), "Leave alone");
-        select (-1, sectionAt (0.5 * (dragTime + dragNow)));
+        // A drag only chooses the part: what to do with it is a button away.
+        setSpan (dragTime, dragNow);
     }
     repaint();
 }
 
 void TimingView::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (std::exchange (wentCloser, false))
+        return;
     if (const auto hit = pointNear (e.position); hit.point >= 0)
     {
         select (hit.point);
         deleteSelected();
     }
-    else if (ruler().contains (e.position))
+    else if (ruler().contains (e.position) || overview().contains (e.position))
         fit();
     else if (! aligned)
         addMatch (timeAt (e.position.x), downAt (e.position.y));
@@ -543,7 +649,10 @@ void TimingView::openMenu (juce::Point<float> at)
     if (hit.point >= 0)
     {
         select (hit.point);
-        menu.addItem (resetItem, "Back to what was learned", controller.points()[static_cast<std::size_t> (hit.point)].edited);
+        const auto& point = controller.points()[static_cast<std::size_t> (hit.point)];
+        if (point.toCheck())
+            menu.addItem (keepItem, "Keep this match");
+        menu.addItem (resetItem, point.edited && controller.returnsWithout (point) ? "Back to what was learned" : "Remove this match");
     }
     else if (here >= 0)
     {
@@ -559,8 +668,12 @@ void TimingView::openMenu (juce::Point<float> at)
     if (showMenu)
         showMenu (std::move (menu), [this, seconds, down] (int item)
         {
-            if (item == resetItem || item == sectionItem)
+            if (item == resetItem)
+                removeSelected();
+            else if (item == sectionItem)
                 deleteSelected();
+            else if (item == keepItem)
+                keepSelected();
             else if (item == addItem)
                 addMatch (seconds, down);
             else if (item == checkItem)
@@ -591,7 +704,10 @@ void TimingView::bringIntoView()
     if (! chosen)
         return;
     const auto at = chosen->dbl;
-    if (at < start || at > start + length)
+    constexpr auto closeEnough = 8.0;
+    if (isDense() && length > closeEnough)
+        setView (at - 0.5 * closeEnough, closeEnough);
+    else if (at < start || at > start + length)
         setView (at - 0.5 * length, length);
 }
 
@@ -618,6 +734,8 @@ void TimingView::addMatch (double seconds, double down)
     const auto at = controller.matchThrough (seconds, down);
     if (! at || controller.learned().edits.leavesAlone (at->dbl))
         return;
+    if (auto edits = controller.withPutBack (*at))
+        controller.apply (std::move (*edits), "Put match back");
     // One this near would give way to the new one: that one is meant.
     auto nearest = -1;
     auto distance = learn::replacesWithin;
@@ -664,16 +782,16 @@ bool TimingView::keyPressed (const juce::KeyPress& key)
             endDrag();
         return true;
     }
-    const auto count = static_cast<int> (controller.points().size()), selected = selectedPoint();
     if (key.getModifiers().isCommandDown() || key.getModifiers().isAltDown())
         return false;
     if (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey)
     {
-        if (count == 0)
-            return true;
-        const auto forward = code == juce::KeyPress::rightKey;
-        select (selected < 0 ? (forward ? 0 : count - 1) : std::clamp (selected + (forward ? 1 : -1), 0, count - 1));
-        bringIntoView();
+        key.getModifiers().isShiftDown() ? extendSpan (code == juce::KeyPress::rightKey) : step (code == juce::KeyPress::rightKey);
+        return true;
+    }
+    if (code == juce::KeyPress::escapeKey && (chosen || span || chosenSection))
+    {
+        select (-1);
         return true;
     }
     if (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey)
@@ -683,7 +801,19 @@ bool TimingView::keyPressed (const juce::KeyPress& key)
     }
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
     {
-        deleteSelected();
+        selectedPoint() >= 0 ? removeSelected() : deleteSelected();
+        return true;
+    }
+    if (key.getTextCharacter() == 'k' || key.getTextCharacter() == 'K')
+    {
+        if (const auto selected = selectedPoint(); selected >= 0 && controller.points()[static_cast<std::size_t> (selected)].toCheck())
+            keepSelected();
+        return true;
+    }
+    if (key.getTextCharacter() == 'l' || key.getTextCharacter() == 'L')
+    {
+        if (span || selectedSection() >= 0)
+            toggleAlone();
         return true;
     }
     if (key.getTextCharacter() == '+' || key.getTextCharacter() == '-')
@@ -715,6 +845,316 @@ bool TimingView::keyPressed (const juce::KeyPress& key)
         return true;
     }
     return false;
+}
+
+void TimingView::zoom (double factor)
+{
+    const auto next = std::clamp (length * factor, shortestView, longestView);
+    setView (start + 0.5 * (length - next), next);
+}
+
+void TimingView::step (bool forward)
+{
+    const auto count = static_cast<int> (controller.points().size()), selected = selectedPoint();
+    if (count == 0)
+        return;
+    select (selected < 0 ? (forward ? 0 : count - 1) : std::clamp (selected + (forward ? 1 : -1), 0, count - 1));
+    bringIntoView();
+}
+
+void TimingView::extendSpan (bool forward)
+{
+    const auto& points = controller.points();
+    if (points.empty())
+        return;
+    if (! span)
+    {
+        // From the chosen match, or the first one in view.
+        auto from = std::max (0, selectedPoint());
+        if (selectedPoint() < 0)
+            while (from + 1 < static_cast<int> (points.size()) && points[static_cast<std::size_t> (from)].at.dbl < start)
+                ++from;
+        spanAnchor = spanHead = points[static_cast<std::size_t> (from)].at.dbl;
+    }
+    auto anchor = spanAnchor, head = spanHead;
+    constexpr auto beyond = aroundWord + 0.001;
+    if (forward)
+    {
+        const auto next = std::find_if (points.begin(), points.end(), [&] (const ShownPoint& p) { return p.at.dbl > head + beyond; });
+        head = next == points.end() ? points.back().at.dbl : next->at.dbl;
+    }
+    else
+    {
+        const auto next = std::find_if (points.rbegin(), points.rend(), [&] (const ShownPoint& p) { return p.at.dbl < head - beyond; });
+        head = next == points.rend() ? points.front().at.dbl : next->at.dbl;
+    }
+    setSpan (std::min (anchor, head) - aroundWord, std::max (anchor, head) + aroundWord);
+    spanAnchor = anchor;
+    spanHead = head;
+    if (head < start || head > start + length)
+        setView (head - 0.5 * length, length);
+}
+
+void TimingView::keepSelected()
+{
+    const auto selected = selectedPoint();
+    if (selected < 0)
+        return;
+    controller.apply (controller.withKept (controller.points()[static_cast<std::size_t> (selected)]), "Keep match");
+    selectNextToCheck();
+}
+
+void TimingView::removeSelected()
+{
+    const auto selected = selectedPoint();
+    if (selected < 0)
+        return;
+    const auto point = controller.points()[static_cast<std::size_t> (selected)];
+    if (point.edited)
+        return deleteSelected();
+    controller.apply (controller.withRemoved (point), "Remove match");
+    select (-1);
+    // Going through the ones to check, the next is wanted; else what was removed is looked at.
+    if (point.toCheck())
+        selectNextToCheck();
+}
+
+void TimingView::toggleAlone()
+{
+    if (! span)
+        return deleteSelected();
+    const auto part = *span;
+    controller.apply (controller.withLeftAlone (part.from, part.to), "Leave alone");
+    select (-1, sectionAt (0.5 * (part.from + part.to)));
+}
+
+void TimingView::drawLateness (juce::Graphics& g) const
+{
+    const auto& t = wb::theme::current();
+    const auto& points = controller.points();
+    const auto top = leadLane().getBottom() + 5.0f, bottom = doubleLane().getY() - 5.0f, middle = std::round (0.5f * (top + bottom));
+    const auto looseness = edit::allowedLooseness (controller.plain (params::tightness) / 100.0);
+    const auto offOf = [this] (const ShownPoint& p) { return aligned ? p.heard - p.at.lead : p.at.late(); };
+    auto most = 0.05;
+    for (const auto& p : points)
+        most = std::max (most, std::abs (p.at.late()));
+    const auto yOf = [&] (double off) { return static_cast<float> (off / most) * 0.5f * (bottom - top); };
+
+    g.setColour (t.zeroLine);
+    g.fillRect (0.0f, middle, static_cast<float> (getWidth()), 1.0f);
+    std::size_t k = 0;
+    for (int x = 0; x < getWidth(); ++x)
+    {
+        // The latest and the earliest word under the pixel.
+        const auto until = timeAt (static_cast<float> (x + 1));
+        auto late = 0.0, early = 0.0;
+        for (; k < points.size() && points[k].at.lead < until; ++k)
+            if (points[k].at.lead >= timeAt (static_cast<float> (x)))
+            {
+                late = std::max (late, offOf (points[k]));
+                early = std::min (early, offOf (points[k]));
+            }
+        const auto bar = [&] (double from, double to, juce::Colour ink)
+        {
+            const auto a = middle + yOf (from), b = middle + yOf (to);
+            g.setColour (ink);
+            g.fillRect (juce::Rectangle<float>::leftTopRightBottom (static_cast<float> (x), std::min (a, b), static_cast<float> (x + 1), std::max (a, b)));
+        };
+        bar (0.0, std::min (late, looseness), t.secondary);
+        bar (0.0, std::max (early, -looseness), t.secondary);
+        if (late > looseness)
+            bar (looseness, late, t.accentText);
+        if (early < -looseness)
+            bar (-looseness, early, t.accentText);
+    }
+
+    for (const auto& p : points)
+        if (p.toCheck())
+        {
+            const auto dot = juce::Rectangle<float> (8.0f, 8.0f).withCentre ({ xOf (p.at.lead), middle + yOf (offOf (p)) });
+            g.setColour (t.canvas);
+            g.fillEllipse (dot);
+            g.setColour (t.text);
+            g.drawEllipse (dot.reduced (0.75f), 1.5f);
+        }
+    g.setFont (fonts->sans (wb::type::label));
+    g.setColour (t.secondary);
+    const auto ms = juce::String (juce::roundToInt (1000.0 * most));
+    g.drawText ("early", juce::Rectangle<float> (4.0f, top - 3.0f, 40.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.drawText ("late", juce::Rectangle<float> (4.0f, bottom - 9.0f, 40.0f, 12.0f), juce::Justification::centredLeft, false);
+}
+
+void TimingView::drawOverview (juce::Graphics& g) const
+{
+    const auto area = overview();
+    if (area.isEmpty())
+        return;
+    const auto& t = wb::theme::current();
+    const auto [from, to] = songSpan();
+    const auto at = [&, first = from, whole = to - from] (double s) { return static_cast<float> ((s - first) / whole * getWidth()); };
+    const auto band = area.reduced (0.0f, 2.0f);
+    g.setColour (t.surface);
+    g.fillRect (band);
+    const auto perPixel = (to - from) / std::max (1, getWidth());
+    g.setColour (t.signal);
+    for (const auto& r : controller.learned().regions)
+        for (int x = std::max (0, static_cast<int> (at (r.startSeconds()))); x < std::min (getWidth(), static_cast<int> (at (r.endSeconds())) + 1); ++x)
+        {
+            const auto a = static_cast<int> ((from + x * perPixel - r.startSeconds()) * framesPerSecond), b = a + std::max (1, static_cast<int> (perPixel * framesPerSecond));
+            auto level = 0;
+            for (int f = std::max (0, a); f < std::min (b, static_cast<int> (r.frames.size())); ++f)
+                level = std::max (level, static_cast<int> (r.frames[static_cast<std::size_t> (f)].level));
+            const auto h = std::max (1.0f, (band.getHeight() - 4.0f) * std::clamp ((static_cast<float> (level) - 45.0f) / 45.0f, 0.0f, 1.0f));
+            g.fillRect (static_cast<float> (x), band.getCentreY() - 0.5f * h, 1.0f, h);
+        }
+    for (const auto& p : controller.learned().edits.leftAlone)
+        hatch (g, juce::Rectangle<float>::leftTopRightBottom (at (p.from), band.getY(), at (p.to), band.getBottom()), t.text);
+    for (const auto* parts : { &controller.changes().lead, &controller.changes().dbl })
+        for (const auto& p : *parts)
+        {
+            const auto box = juce::Rectangle<float>::leftTopRightBottom (at (p.from), band.getY(), std::max (at (p.from) + 3.0f, at (p.to)), band.getBottom());
+            hatch (g, box, t.text.withAlpha (0.45f));
+            g.setColour (t.text);
+            g.drawRect (box, 1.0f);
+        }
+    g.setColour (t.accentText);
+    for (const auto& p : controller.points())
+        if (p.toCheck())
+            g.fillRect (at (p.at.lead) - 1.0f, band.getY(), 2.0f, band.getHeight());
+    const auto window = juce::Rectangle<float>::leftTopRightBottom (std::max (0.0f, at (start)), band.getY() - 1.0f, std::min (static_cast<float> (getWidth()), at (start + length)), band.getBottom() + 1.0f);
+    if (window.getWidth() < static_cast<float> (getWidth()) - 2.0f)
+    {
+        g.setColour (t.canvas.withAlpha (0.55f));
+        g.fillRect (band.withRight (window.getX()));
+        g.fillRect (band.withLeft (window.getRight()));
+        g.setColour (t.text);
+        g.drawRect (window, 1.5f);
+    }
+    if (overviewPlayheadX >= 0.0f)
+    {
+        g.setColour (t.text);
+        g.fillRect (overviewPlayheadX, band.getY() - 2.0f, 1.0f, band.getHeight() + 4.0f);
+    }
+}
+
+void TimingView::drawChanged (juce::Graphics& g) const
+{
+    const auto& t = wb::theme::current();
+    const auto lead = leadLane(), dbl = doubleLane();
+    const auto& changes = controller.changes();
+    const auto shade = [&] (const edit::Protected& p, float top, float bottom)
+    {
+        const auto area = juce::Rectangle<float>::leftTopRightBottom (xOf (p.from), top, xOf (p.to), bottom);
+        g.setColour (t.canvas.withAlpha (0.55f));
+        g.fillRect (area);
+        hatch (g, area, t.text.withAlpha (0.45f));
+        g.setColour (t.text);
+        g.drawRect (area, 1.0f);
+    };
+    for (const auto& p : changes.lead)
+        shade (p, lead.getY(), dbl.getY());
+    for (const auto& p : changes.dbl)
+        shade (p, lead.getBottom(), dbl.getBottom());
+
+    // The words over both lanes, clear of the lanes' names and of each other.
+    struct Label { double from, to; const char* words; };
+    std::vector<Label> labels;
+    for (const auto& p : changes.dbl)
+        labels.push_back ({ p.from, p.to, "Double changed" });
+    for (const auto& p : changes.lead)
+    {
+        const auto both = std::find_if (labels.begin(), labels.end(), [&p] (const Label& l) { return p.from < l.to && p.to > l.from; });
+        if (both != labels.end())
+            both->words = "Both changed";
+        else
+            labels.push_back ({ p.from, p.to, "Lead changed" });
+    }
+    std::sort (labels.begin(), labels.end(), [] (const Label& a, const Label& b) { return a.from < b.from; });
+    const auto font = fonts->sans (wb::type::label);
+    g.setFont (font);
+    g.setColour (t.text);
+    auto free = 44.0f;
+    for (const auto& l : labels)
+    {
+        const auto a = std::max (0.0f, xOf (l.from)), b = std::min (static_cast<float> (getWidth()), xOf (l.to)), width = wb::textWidth (font, l.words) + 2.0f;
+        const auto x = std::min (std::max (free, 0.5f * (a + b - width)), static_cast<float> (getWidth()) - width - 4.0f);
+        if (b <= a || x < free || x > b)
+            continue;
+        g.drawText (l.words, juce::Rectangle<float> (x, lead.getY() - titleHeight, width, titleHeight), juce::Justification::centred, false);
+        free = x + width + 10.0f;
+    }
+}
+
+void TimingView::drawLegend (juce::Graphics& g) const
+{
+    if (controller.points().empty() || getWidth() < 700)
+        return;
+    const auto& t = wb::theme::current();
+    const auto font = fonts->sans (wb::type::label);
+    auto area = juce::Rectangle<float> (0.0f, doubleLane().getBottom(), static_cast<float> (getWidth()) - 8.0f, titleHeight);
+    g.setFont (font);
+    const auto entry = [&] (const juce::String& words, auto&& mark)
+    {
+        const auto width = wb::textWidth (font, words) + 1.0f;
+        g.setColour (t.secondary);
+        g.drawText (words, area.removeFromRight (width), juce::Justification::centredLeft, false);
+        mark (area.removeFromRight (15.0f).getCentre().translated (-2.0f, 0.0f));
+        area.removeFromRight (12.0f);
+    };
+    const auto dot = [] (juce::Point<float> c, float size) { return juce::Rectangle<float> (size, size).withCentre (c); };
+    if (const auto& known = controller.learned().edits.leftAlone; ! known.empty())
+        entry ("left alone", [&] (auto c) { hatch (g, dot (c, 9.0f).expanded (2.0f, 0.0f), t.secondary); g.setColour (t.secondary); g.drawRect (dot (c, 9.0f).expanded (2.0f, 0.0f), 1.0f); });
+    if (isDense())
+    {
+        entry ("to check", [&] (auto c) { g.setColour (t.text); g.drawEllipse (dot (c, 7.0f).reduced (0.5f), 1.5f); });
+        entry ("may stay as sung", [&] (auto c) { g.setColour (t.secondary); g.fillRect (dot (c, 6.0f)); });
+        entry (aligned ? "still off" : "is moved", [&] (auto c) { g.setColour (t.accentText); g.fillRect (dot (c, 6.0f)); });
+        return;
+    }
+    entry ("set by hand", [&] (auto c) { g.setColour (t.accentText); juce::Path d; d.addRectangle (dot (c, 6.0f)); g.fillPath (d, juce::AffineTransform::rotation (juce::MathConstants<float>::pi * 0.25f, c.x, c.y)); });
+    entry ("to check", [&] (auto c) { g.setColour (t.accentText); g.drawEllipse (dot (c, 7.0f).reduced (0.5f), 1.5f); });
+    entry ("stays as sung", [&] (auto c) { g.setColour (t.secondary); g.fillEllipse (dot (c, 4.0f)); });
+    entry ("moved", [&] (auto c) { g.setColour (t.accentText); g.fillEllipse (dot (c, 6.0f)); });
+}
+
+void TimingView::drawHearing (juce::Graphics& g) const
+{
+    const auto& t = wb::theme::current();
+    for (const auto lead : { true, false })
+    {
+        const auto lane = lead ? leadLane() : doubleLane();
+        const auto& levels = lead ? hearing->lead : hearing->dbl;
+        const auto loudest = levels.empty() ? 0 : static_cast<int> (*std::max_element (levels.begin(), levels.end()));
+        g.setColour (t.canvas);
+        g.fillRect (lane);
+        g.setColour (t.zeroLine);
+        g.fillRect (lane.withY (std::floor (lane.getCentreY())).withHeight (1.0f));
+        if (lead ? hearing->leadSilent : hearing->doubleSilent)
+        {
+            g.setFont (fonts->sansMedium (wb::type::preset));
+            g.setColour (t.text);
+            const auto words = juce::String (lead ? "Nothing heard from the lead yet: is it muted?" : "Nothing heard from this double yet: is it muted?");
+            const auto width = wb::textWidth (g.getCurrentFont(), words) + 24.0f;
+            const auto box = lane.withSizeKeepingCentre (width, 26.0f);
+            g.setColour (t.raised);
+            g.fillRoundedRectangle (box, 5.0f);
+            g.setColour (t.text);
+            g.drawRoundedRectangle (box.reduced (0.5f), 5.0f, 1.0f);
+            g.drawText (words, box, juce::Justification::centred, false);
+            continue;
+        }
+        g.setColour (t.signal);
+        for (int x = std::max (0, static_cast<int> (xOf (hearing->start))); x < getWidth(); ++x)
+        {
+            const auto a = static_cast<int> ((timeAt (static_cast<float> (x)) - hearing->start) * framesPerSecond), b = std::max (a + 1, static_cast<int> ((timeAt (static_cast<float> (x + 1)) - hearing->start) * framesPerSecond));
+            if (a < 0 || b > static_cast<int> (levels.size()))
+                continue;
+            const auto level = static_cast<float> (*std::max_element (levels.begin() + a, levels.begin() + b));
+            const auto height = std::clamp ((level - static_cast<float> (loudest) + loudestShown) / loudestShown, 0.0f, 1.0f);
+            const auto h = std::max (0.5f, (lane.getHeight() * 0.5f - 1.0f) * height * height);
+            g.fillRect (static_cast<float> (x), lane.getCentreY() - h, 1.0f, 2.0f * h);
+        }
+    }
 }
 
 void TimingView::endDrag()

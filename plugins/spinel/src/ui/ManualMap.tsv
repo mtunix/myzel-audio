@@ -7,7 +7,14 @@ name	controls	Name	names-and-following
 follow	names-and-following		lead-and-double
 learn	learn		what-the-status-says when-a-double-changes
 learnAll	learn		what-the-status-says
+learnAgain	learn		when-a-double-changes
+checkNext	the-timing-display		learn
 clearEdits	controls	Clear edits	the-timing-display
+step	the-timing-display
+keep	the-timing-display
+remove	the-timing-display
+leaveAlone	the-timing-display
+zoom	the-timing-display
 timing	the-timing-display		learn how-close-is-close-enough
 view	the-timing-display		learn how-close-is-close-enough
 doubles	the-leads-window		what-the-status-says learn

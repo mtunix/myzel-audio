@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/ui/workbench/Widgets.h"
+#include "dsp/link/Layout.h"
 #include "ui/SpinelController.h"
 
 #include <functional>
@@ -74,6 +75,8 @@ public:
         std::uint32_t status = 0;
         int toCheck = 0;
         float tightness = 0.0f;
+        std::uint32_t flags = 0;        // link::DoubleFlags
+        link::Parts learned {}, changed {};
     };
     /** The doubles as they are now. A row stays its double's, so a gesture on it goes on. */
     void show (const std::vector<Row>&);

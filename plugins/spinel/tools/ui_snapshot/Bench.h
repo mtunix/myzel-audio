@@ -28,7 +28,11 @@ struct PrivateSegment
 #endif
 };
 
-inline void setBypass (SpinelProcessor& p, bool on) { p.getState().getParameter (params::bypass)->setValueNotifyingHost (on ? 1.0f : 0.0f); }
+inline void setBypass (SpinelProcessor& p, bool on)
+{
+    p.getState().getParameter (params::bypass)->setValueNotifyingHost (on ? 1.0f : 0.0f);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (20);     // a stopped lead tells its doubles from there
+}
 
 struct PlayHead final : juce::AudioPlayHead
 {
@@ -46,11 +50,12 @@ struct PlayHead final : juce::AudioPlayHead
 /** A lead and its doubles as a host runs them, singing the same line. */
 struct Bench
 {
-    static constexpr double rate = 48000.0, seconds = 12.0;
+    static constexpr double rate = 48000.0;
     static constexpr int block = 512;
+    const double seconds;
 
-    explicit Bench (int numDoubles = 1)
-        : line (testing::makeLine (0.8, seconds - 0.8, 3)), leadAudio (testing::sing (line, seconds, rate))
+    explicit Bench (int numDoubles = 1, double length = 12.0)
+        : seconds (length), line (testing::makeLine (0.8, seconds - 0.8, 3)), leadAudio (testing::sing (line, seconds, rate))
     {
         lead = add ("Lead vocal");
         static constexpr const char* names[] { "Double left", "Double right", "Harmony high", "Harmony low", "Whisper", "Shout" };
@@ -92,6 +97,17 @@ struct Bench
             for (std::size_t i = 0; i < doubles.size(); ++i)
                 run (*doubles[i], audio[i], at, n, true);
         }
+    }
+    /** The whole song, slowly enough for the workers to hear all of it, then stopped. */
+    void playSlowly()
+    {
+        for (auto s = 0.0; s < seconds; s += 1.0)
+        {
+            play (s, s + 1.0);
+            juce::Thread::sleep (90);
+        }
+        stop();
+        juce::Thread::sleep (200);
     }
     void stop()
     {

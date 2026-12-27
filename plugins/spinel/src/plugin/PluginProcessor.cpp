@@ -21,10 +21,37 @@ namespace
         return set == juce::AudioChannelSet::mono() || set == juce::AudioChannelSet::stereo();
     }
 
+    constexpr int swapPollMs = 30, handOverPollMs = 150, swapPatienceMs = 3000;
     constexpr int leadGoneMs = 2000;    // a lead that has not let go for this long, without moving, may be gone
 
     constexpr double latestSecond = 1.0e7;
     bool isTime (double t) { return t >= 0.0 && t < latestSecond; }
+
+    /** What Learn put in the place of what was known. The processor outlives the history. */
+    struct LearnAction final : juce::UndoableAction
+    {
+        LearnAction (SpinelProcessor& p, Engine::LearnStep s) : processor (p), step (std::move (s)) {}
+        bool perform() override
+        {
+            // Learn has done it already.
+            if (std::exchange (done, true))
+                put (*step.after);
+            return true;
+        }
+        bool undo() override
+        {
+            put (*step.before);
+            return true;
+        }
+        void put (const learn::Learned& known)
+        {
+            processor.getEngine().setRegions (known.regions);
+            processor.timingEdited();
+        }
+        SpinelProcessor& processor;
+        Engine::LearnStep step;
+        bool done = false;
+    };
 }
 
 juce::ValueTree learnedToTree (const learn::Learned& learned)
@@ -40,8 +67,9 @@ juce::ValueTree learnedToTree (const learn::Learned& learned)
         }
         tree.appendChild ({ stateTags::region, { { stateTags::data, juce::Base64::toBase64 (packed.getData(), packed.getDataSize()) } } }, nullptr);
     }
-    for (const auto& p : learned.edits.points)
-        tree.appendChild ({ stateTags::point, { { stateTags::leadTime, p.lead }, { stateTags::dblTime, p.dbl } } }, nullptr);
+    for (const auto& [tag, points] : { std::pair (stateTags::point, &learned.edits.points), std::pair (stateTags::kept, &learned.edits.kept), std::pair (stateTags::removed, &learned.edits.removed) })
+        for (const auto& p : *points)
+            tree.appendChild ({ tag, { { stateTags::leadTime, p.lead }, { stateTags::dblTime, p.dbl } } }, nullptr);
     for (const auto& p : learned.edits.leftAlone)
         tree.appendChild ({ stateTags::alone, { { stateTags::from, p.from }, { stateTags::to, p.to } } }, nullptr);
     return tree;
@@ -65,11 +93,12 @@ learn::Learned learnedFromTree (const juce::ValueTree& tree)
             if (auto region = learn::fromBytes (static_cast<const std::uint8_t*> (bytes.getData()), bytes.getSize()))
                 learn::insertRegion (learned.regions, std::move (*region));
         }
-        else if (child.hasType (stateTags::point))
+        else if (child.hasType (stateTags::point) || child.hasType (stateTags::kept) || child.hasType (stateTags::removed))
         {
             const match::Point p { child[stateTags::leadTime], child[stateTags::dblTime] };
+            auto& edits = learned.edits;
             if (isTime (p.lead) && isTime (p.dbl))
-                learned.edits.points.push_back (p);
+                (child.hasType (stateTags::point) ? edits.points : child.hasType (stateTags::kept) ? edits.kept : edits.removed).push_back (p);
         }
         else if (child.hasType (stateTags::alone))
         {
@@ -90,6 +119,7 @@ SpinelProcessor::SpinelProcessor()
     bypassValue = apvts.getRawParameterValue (params::bypass);
     apvts.addParameterListener (params::tightness, this);
     apvts.addParameterListener (params::range, this);
+    apvts.addParameterListener (params::bypass, this);
     engine.onLearned = [this]
     {
         learnedChanged.store (true);
@@ -110,11 +140,13 @@ SpinelProcessor::SpinelProcessor()
 
 SpinelProcessor::~SpinelProcessor()
 {
+    cancelSwap();       // or the lead would step down for nobody
     engine.setActive (false);
     cancelPendingUpdate();
     endLeadsGesture();
     apvts.removeParameterListener (params::tightness, this);
     apvts.removeParameterListener (params::range, this);
+    apvts.removeParameterListener (params::bypass, this);
 }
 
 void SpinelProcessor::applyRole()
@@ -133,20 +165,83 @@ void SpinelProcessor::applyRole()
     {
         tightnessAsked.store (0);       // it was for the double this no longer is
         publishLinkId();
+        leadTimer.startTimer (handOverPollMs);
     }
     else
+    {
         engine.setFollowed (getChosenLead());
+        leadTimer.stopTimer();
+    }
+    publishBypass();
     publishName();
     updateLatency();
 }
 
 void SpinelProcessor::setRole (Role next)
 {
+    cancelSwap();
     if (next == role.load())
         return;
     role.store (next);
     apvts.state.setProperty (stateTags::role, next == Role::lead ? "lead" : "double", nullptr);
     applyRole();
+}
+
+void SpinelProcessor::publishBypass()
+{
+    const auto on = bypassValue->load() > 0.5f;
+    engine.setBypassed (on);
+    if (role.load() == Role::lead)
+        link::setLeadBypassed (getLinkId(), on);
+}
+
+void SpinelProcessor::swapWithLead()
+{
+    if (role.load() == Role::lead || swap == Swap::asked)
+        return;
+    swapLead = engine.followedLead();
+    swapWord = link::makeLinkId();
+    if (! link::askToHandOver (swapLead, swapWord))
+        return setRole (Role::lead);
+    swap = Swap::asked;
+    swapAsked = juce::Time::getMillisecondCounter();
+    swapTimer.startTimer (swapPollMs);
+}
+
+void SpinelProcessor::continueSwap()
+{
+    if (link::LeadView (swapLead))
+    {
+        if (juce::Time::getMillisecondCounter() - swapAsked < static_cast<juce::uint32> (swapPatienceMs) || ! link::dropHandOver (swapLead, swapWord))
+            return;
+        // Its host is not running its messages, or it is an instance that hangs.
+        swap = Swap::unanswered;
+        return swapTimer.stopTimer();
+    }
+    swapTimer.stopTimer();
+    swap = Swap::none;
+    // Under the old lead's ID the doubles that chose it stay.
+    apvts.state.setProperty (stateTags::linkId, juce::String (link::formatLinkId (swapLead)), nullptr);
+    setRole (Role::lead);
+    timingEdited();
+}
+
+void SpinelProcessor::cancelSwap()
+{
+    if (swap == Swap::asked)
+        link::dropHandOver (swapLead, swapWord);
+    swap = Swap::none;
+    swapTimer.stopTimer();
+}
+
+void SpinelProcessor::handOver()
+{
+    const auto only = link::listLeads().size() == 1;
+    const auto id = getLinkId();
+    apvts.state.setProperty (stateTags::linkId, juce::String (link::formatLinkId (link::makeLinkId())), nullptr);
+    setChosenLead (only ? 0 : id);
+    setRole (Role::dbl);
+    timingEdited();
 }
 
 void SpinelProcessor::publishLinkId()
@@ -280,6 +375,11 @@ void SpinelProcessor::parameterChanged (const juce::String& id, float value)
 {
     if (id == params::tightness)
         engine.setTightness (value);
+    else if (id == params::bypass)
+    {
+        engine.setBypassed (value > 0.5f);
+        triggerAsyncUpdate();
+    }
     else
     {
         engine.setRange (juce::roundToInt (value));
@@ -290,6 +390,7 @@ void SpinelProcessor::parameterChanged (const juce::String& id, float value)
 void SpinelProcessor::handleAsyncUpdate()
 {
     updateLatency();
+    publishBypass();
     if (forgetUndo.exchange (false))
     {
         endLeadsGesture();
@@ -297,7 +398,20 @@ void SpinelProcessor::handleAsyncUpdate()
     }
     obeyLead();
     if (learnedChanged.exchange (false))
-        updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+    {
+        recordLearnStep();
+        timingEdited();
+    }
+}
+
+void SpinelProcessor::recordLearnStep()
+{
+    if (auto step = engine.takeLearnStep())
+    {
+        undo.beginNewTransaction ("Learn");
+        undo.perform (new LearnAction (*this, std::move (*step)));
+        undo.beginNewTransaction();
+    }
 }
 
 void SpinelProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -331,6 +445,8 @@ void SpinelProcessor::process (juce::AudioBuffer<float>& buffer, bool bypassed)
         return;
     if (leadEndpoint != nullptr)
     {
+        // Here too, for hosts that automate it or bypass without the parameter.
+        leadEndpoint->setBypassed (bypassed);
         if (position)
             leadEndpoint->write (buffer.getArrayOfReadPointers(), channels, samples, *position);
         return;
@@ -373,6 +489,7 @@ void SpinelProcessor::setStateInformation (const void* data, int size)
     if (const auto dropped = tightnessAsked.exchange (0); dropped != 0)
         engine.answerTightness (dropped);
 
+    cancelSwap();
     role.store (state[stateTags::role].toString() == "lead" ? Role::lead : Role::dbl);
     applyRole();
     engine.setLearned (std::move (known));

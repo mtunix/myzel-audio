@@ -52,3 +52,18 @@ Agreed with the user on 2026-12-25 (three rounds of questions).
     way, so points are only chosen and nudged by key.
 30. **The lead asks, the double decides** (2026-12-26). A lead writes the Tightness it wants into the double's slot; the double sets its own
     parameter. So there is one value, in the double, saved and automated there. Opening a session never sends anything.
+31. **Both tracks are watched, the lead's changes only reported** (2026-12-26). While the song plays, the double's worker compares both with
+    what was learned and remembers where they differ. A changed double plays unshifted there, as before (13). For a changed lead the
+    double keeps the old timing and both windows say so: the sound never depends on the lead playing, so a solo, a mute or a render
+    gives the same audio. `src/dsp/learn/NOTES.md`, *Watching*.
+32. **A change names its part** (2026-12-26): time, place in the display and what to do, until that part is heard as learned or learned again.
+    Not saved: the next playback finds it again.
+33. **Keep and Remove** (2026-12-26). Every match to check can be settled without moving it. Both are edits: saved, undone, and good after
+    another Learn if it finds the match within 10 ms on both sides. A removed match leaves no room (26) in its place, and comes back
+    by adding one there. Dragging across the double only chooses the part; *Leave alone* is a second step.
+34. **Bypass in the lead bypasses its doubles** (2026-12-26). The lead's own sound never changes, so its Bypass did nothing. It is a state each
+    double reads, not a value it sets: their own Bypass is untouched, and all is as before when the lead lets go or is gone.
+35. **Learn is an undo step** (2026-12-26; replaces *no undo step* in `src/ui/DESIGN.md`). It swaps what was learned and leaves the edits.
+36. **Swap, not two leads** (2026-12-26). Pressing Lead in a double that follows one offers to change places. The new lead takes the old one's
+    ID, so every double stays with it. A lead of another process may be another project's: there a lead of its own is offered first.
+37. **A song is not a phrase** (2026-12-26): above 40 pixels a second matches are lines; below, a curve of how far each word is off.

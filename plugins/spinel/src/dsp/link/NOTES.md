@@ -10,18 +10,22 @@
 sandbox its plugins). `common/link/SharedMemory` maps it, as it does Calcite's. Its name carries the user
 and `layoutVersion`: any change to the layout takes a new version, so two builds never read each other wrongly.
 
-- **16 lead slots**: identity, name, sample rate, a Learn-all counter, and a ring of 2^18 mono frames
+- **16 lead slots**: identity, name, sample rate, a Learn-all counter, whether its doubles are bypassed, a request to hand over, and a ring of 2^18 mono frames
   (5.5 s at 48 kHz) addressed by song position.
 - **64 double slots**: an identity (random, a new one with each claim), name, the lead followed, and what the lead's list shows: status,
-  Tightness, matches to check. Beside them the lead's request and the double's answer. No audio: a double's own audio never leaves its
+  Tightness, matches to check, `DoubleFlags`, and which parts it has learned and which have changed (`Parts`, one word each). Beside them the lead's request and the double's answer. No audio: a double's own audio never leaves its
   process.
 
 A full segment, or one the system refuses, leaves an instance on its own: a lead still passes its audio, a double
 says "No lead".
 
-**The ring's tags.** Each frame carries its song position and its writer's epoch. A reader asks for a position and
-gets that sample or nothing: never a sample from the previous pass of a loop, from before a sample-rate
-change, or half-written. The writer clears the tag, writes, then sets it.
+**The ring's tags.** Each frame carries in one word its song position (36 bits), when it was written (16, in quarters of a second) and its
+writer's epoch (12). A reader asks for a position and gets that sample or nothing: never one from before a sample-rate change, or
+half-written. The writer clears the tag, writes, then sets it.
+
+**An earlier pass** leaves its audio at the same positions, up to 5.5 s of it, and a host may render the double ahead of the lead. So the
+double asks for frames written no more than 2 s before it played that position itself (`Engine::leadNotBefore`). Without that, a lead edited
+between two passes was learned and watched in part from the pass before; found in REAPER, 2026-12-26.
 
 **Ownership.** A slot is claimed with the process ID and the process's start time. A slot whose process is
 gone is taken over at the next claim, so a crashed host leaves nothing behind.
@@ -53,8 +57,17 @@ identity and the lead's.
 
 `src/plugin/NOTES.md`, *A lead's request*, has the double's side.
 
+## Bypass and swapping
+
+**Bypass** (Settled 34) is a word in the lead's slot, written with every block and by the message thread when nothing plays. A double's audio
+thread reads it there: the segment stays mapped as long as the process runs, and the slot's `linkId` says whether it is still that lead's.
+
+**Swapping** (Settled 36): a double writes a random word into the lead's `handOver`. The lead polls it on its message thread, takes it with an
+exchange, draws a new ID and becomes a double. The asker waits until the old ID is free and takes it. If nothing happens within 3 s it
+takes its word back with a compare-exchange, so a lead that wakes later finds nothing: there is never a moment in which both lead, or a late swap.
+
 ## Order on the audio thread
 
 A host may run a lead's track before or after its doubles', a block apart or, with anticipative processing,
-hundreds of milliseconds. Nothing on a double's audio thread reads the lead, so no order can be heard. Only
-Learn reads it, on the worker, which waits for positions still to come (`src/plugin/NOTES.md`, Listening).
+hundreds of milliseconds. A double's audio thread reads nothing of the lead's but its Bypass, so no order can be heard. Only
+Learn and `Watch` read its audio, on the worker, which waits for positions still to come (`src/plugin/NOTES.md`, Listening).

@@ -94,6 +94,32 @@ void checkRoles (Bench& bench)
     w->getRole().segment (0).triggerClick();
     juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
     w.frames (2);
+    check (w->getDialog().isOpen() && bench.dbl().getRole() == Role::dbl, "Lead, while another track leads, asks first");
+    const auto id = bench.lead->getLinkId();
+    const auto until = [&] (const std::function<bool()>& done)
+    {
+        for (int i = 0; i < 500 && ! done(); ++i)
+        {
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+            w.frames (2);
+        }
+        return done();
+    };
+    w->getDialog().confirmForTest ({});
+    check (until ([&] { return bench.dbl().getRole() == Role::lead && bench.lead->getRole() == Role::dbl; }) && link::listLeads().size() == 1 && bench.dbl().getLinkId() == id,
+           "Swap makes it the lead and the lead a double, never two leads");
+    check (until ([&] { return link::listDoubles (id).size() == bench.doubles.size(); }), "and every other track follows it");
+    bench.lead->swapWithLead();
+    check (until ([&] { return bench.lead->getRole() == Role::lead && bench.dbl().getRole() == Role::dbl && bench.lead->getLinkId() == id; }), "swapped back, all is as it was");
+    bench.lead->setChosenLead (0);
+    bench.dbl().setChosenLead (0);
+    bench.linked();
+    w.frames (2);
+    w->getRole().segment (0).triggerClick();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    w->getDialog().getLink().onClick();
+    w.frames (2);
+    check (! w->getDialog().isOpen() && link::listLeads().size() == 2, "a second lead is a click away for who means it");
     check (bench.dbl().getRole() == Role::lead && ! w->getTiming().isVisible() && ! w->getTightness().isVisible(), "Lead turns it into a lead's window");
     bench.dbl().setRole (Role::dbl);
     w.frames (2);
@@ -177,6 +203,37 @@ void checkLearn (Bench& bench)
     check (Bench::waitFor ([&] { return bench.dbl().getEngine().status() == learn::Status::learned; }), "Stop takes it back, and what was learned stays");
 }
 
+/** Two matches are to check, the fifth and the eighth. */
+void checkSettling (Bench& bench, Window& w)
+{
+    auto& timing = w->getTiming();
+    auto& c = w->getController();
+    auto& bar = w->getMatchBar();
+    const auto count = c.points().size();
+    check (w->getLearn().isVisible() && w->getLearnAgain().isVisible(), "with matches to check the filled button goes through them, Learn again stands beside it");
+    w->getLearn().onClick();
+    w.frames (1);
+    const auto first = timing.selectedPoint();
+    check (first >= 0 && c.points()[static_cast<std::size_t> (first)].toCheck() && bar.getKeep().isVisible() && bar.getRemove().isVisible(), "Check next chooses one, with Keep and Remove");
+    bar.getKeep().onClick();
+    w.frames (1);
+    check (c.numToCheck() == 1 && c.points().size() == count && timing.selectedPoint() != first && bar.getKeep().isVisible(), "Keep settles it and goes to the next");
+    const auto second = c.points()[static_cast<std::size_t> (timing.selectedPoint())].at;
+    timing.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
+    w.frames (1);
+    check (c.numToCheck() == 0 && c.points().size() == count - 1, "Delete removes the other");
+    check (! w->getLearn().isVisible() && w->getLearnAgain().isVisible(), "all settled, nothing is left to press");
+    timing.mouseDoubleClick (makeEvent (timing, { timing.xOf (second.lead), timing.leadLane().getBottom() - 12.0f }, {}));
+    w.frames (1);
+    check (c.points().size() == count && c.learned().edits.removed.empty() && c.learned().edits.points.empty() && c.numToCheck() == 1, "a double-click where it was puts it back, as it was learned");
+    c.undo();
+    c.undo();
+    c.undo();
+    w.frames (1);
+    check (! c.hasEdits() && c.numToCheck() == 2, "each was one undo step");
+    juce::ignoreUnused (bench);
+}
+
 void checkTiming (Bench& bench)
 {
     std::printf ("Timing display\n");
@@ -220,10 +277,17 @@ void checkTiming (Bench& bench)
 
     const auto y = timing.doubleLane().getCentreY() + 6.0f;
     drag (timing, { timing.xOf (4.0), y }, { timing.xOf (5.0), y });
-    const auto alone = c.learned().edits.leftAlone;
-    check (alone.size() == 1 && std::abs (alone[0].from - 4.0) < 0.03 && std::abs (alone[0].to - 5.0) < 0.03, "dragging across the double leaves that part alone");
+    const auto part = timing.chosenSpan();
+    check (part && std::abs (part->from - 4.0) < 0.03 && std::abs (part->to - 5.0) < 0.03 && ! c.hasEdits(), "dragging across the double chooses that part and changes nothing");
+    w.frames (1);
+    auto& bar = w->getMatchBar();
+    check (bar.getAlone().isVisible(), "the bar offers what to do with it");
+    bar.getAlone().onClick();
+    const auto& alone = c.learned().edits.leftAlone;
+    check (alone.size() == 1 && timing.selectedSection() == 0, "Leave alone leaves it alone");
     drag (timing, { timing.xOf (4.8), y }, { timing.xOf (5.6), y });
-    check (c.learned().edits.leftAlone.size() == 1, "one that touches it joins it");
+    timing.keyPressed (juce::KeyPress ('l', {}, 'l'));
+    check (alone.size() == 1 && std::abs (alone[0].from - 4.0) < 0.03 && std::abs (alone[0].to - 5.6) < 0.03, "one that touches it joins it");
     timing.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
     check (c.learned().edits.leftAlone.empty(), "Delete makes it follow again");
 
@@ -237,6 +301,21 @@ void checkTiming (Bench& bench)
     check (timing.selectionText().contains ("set by hand"), "a screen reader hears where it stands");
     timing.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
     check (! c.hasEdits(), "Delete resets it");
+    timing.keyPressed (juce::KeyPress (juce::KeyPress::rightKey, juce::ModifierKeys::shiftModifier, 0));
+    timing.keyPressed (juce::KeyPress (juce::KeyPress::rightKey, juce::ModifierKeys::shiftModifier, 0));
+    {
+        const auto holds = [&] (std::size_t i) { return timing.chosenSpan() && c.points()[i].at.dbl > timing.chosenSpan()->from && c.points()[i].at.dbl < timing.chosenSpan()->to; };
+        check (! holds (0) && holds (1) && holds (2) && holds (3) && ! holds (4), "Shift and Right choose a part, word by word");
+        timing.keyPressed (juce::KeyPress (juce::KeyPress::leftKey, juce::ModifierKeys::shiftModifier, 0));
+        check (holds (2) && ! holds (3), "Shift and Left give one back");
+        timing.keyPressed (juce::KeyPress ('l', {}, 'l'));
+        check (c.learned().edits.leftAlone.size() == 1 && c.points()[1].alone && c.points()[2].alone && ! c.points()[3].alone, "L leaves it alone");
+        timing.keyPressed (juce::KeyPress ('l', {}, 'l'));
+        check (! c.hasEdits(), "and again makes it follow");
+        timing.keyPressed (juce::KeyPress (juce::KeyPress::rightKey));
+        timing.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+        check (timing.selectedPoint() < 0 && ! timing.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)), "Escape lets go of what is chosen, then is the window's");
+    }
     {
         auto known = *bench.dbl().getEngine().learned();
         for (std::size_t i = 0; i < known.regions[0].points.size(); ++i)
@@ -254,6 +333,7 @@ void checkTiming (Bench& bench)
         check (second > 4 && c.points()[static_cast<std::size_t> (second)].toCheck() && timing.selectedPoint() == second, "and on to the next, round the song");
         bench.dbl().getEngine().setEdits ({});
         w.frames (1);
+        checkSettling (bench, w);
         check (w->getStatusLabel().shown().detail.startsWith ("2 matches to check"), "the status counts the matches to check");
         w->keyPressed (next);
         check (c.points()[static_cast<std::size_t> (timing.selectedPoint())].toCheck(), "N works wherever the focus is");
@@ -287,7 +367,7 @@ void checkPlaying (Bench& bench)
     bench.stop();
 
     std::swap (bench.audio[0], bench.audio[1]);
-    const auto other = testing::sing (testing::makeLine (0.8, Bench::seconds - 0.8, 91), Bench::seconds, Bench::rate, 0.35f);
+    const auto other = testing::sing (testing::makeLine (0.8, bench.seconds - 0.8, 91), bench.seconds, Bench::rate, 0.35f);
     const auto kept = std::exchange (bench.audio[0], other);
     bench.play (0.0, 5.0);
     w.frames (2);
@@ -295,6 +375,53 @@ void checkPlaying (Bench& bench)
     bench.audio[0] = kept;
     std::swap (bench.audio[0], bench.audio[1]);
     bench.stop();
+    bench.playSlowly();
+    w.frames (2);
+    check (w->getStatusLabel().shown().title == "Learned", "the learned one played again is learned again");
+}
+
+void checkChanged (Bench& bench)
+{
+    std::printf ("Changed parts\n");
+    Window w (bench.dbl());
+    auto& c = w->getController();
+    const auto status = [&] { w.frames (2); return w->getStatusLabel().shown(); };
+    const auto other = testing::sing (testing::makeLine (0.8, bench.seconds - 0.8, 91), bench.seconds, Bench::rate);
+    const auto replaced = [&] (std::vector<float> audio)
+    {
+        std::copy (other.begin() + 6 * 48000, other.begin() + 9 * 48000, audio.begin() + 6 * 48000);
+        return audio;
+    };
+
+    const auto sung = std::exchange (bench.leadAudio, replaced (bench.leadAudio));
+    bench.playSlowly();
+    const auto said = status();
+    std::printf ("    %s, %s\n", said.title.toRawUTF8(), said.detail.toRawUTF8());
+    check (said.title == "Lead changed" && said.warning && said.detail.startsWith ("0:0") && said.detail.endsWith ("learn that part again"), "a lead sung again in one part is said, with its time");
+    check (c.changes().lead.size() == 1 && c.changes().dbl.empty() && w->getLearn().isVisible(), "the part is marked and Learn is the next thing to do");
+    juce::Thread::sleep (100);
+    {
+        Window lead (*bench.lead);
+        const auto& rows = lead->getDoubles().rows();
+        check (std::all_of (rows.begin(), rows.end(), [] (const auto& r) { return r.status == static_cast<std::uint32_t> (learn::Status::leadChanged) || r.status == static_cast<std::uint32_t> (learn::Status::notLearned); })
+                   && lead->getStatusLabel().shown().title == "Lead changed" && lead->getLearn().isVisible(), "the lead says it for its doubles");
+    }
+    tools::setBypass (*bench.lead, true);
+    check (Bench::waitFor ([&] { return bench.dbl().getEngine().isBypassedByLead(); }) && status().title == "Bypassed" && status().detail.startsWith ("in the lead"), "Bypass doubles bypasses this one, and it says who did");
+    check (std::all_of (c.points().begin(), c.points().end(), [] (const auto& p) { return std::abs (p.heard - p.at.dbl) < 1.0e-9; }), "it is drawn as sung, as it then plays");
+    tools::setBypass (*bench.lead, false);
+    check (Bench::waitFor ([&] { return ! bench.dbl().getEngine().isBypassedByLead(); }), "and lets go of it again");
+    bench.leadAudio = sung;
+
+    const auto own = std::exchange (bench.audio[0], replaced (bench.audio[0]));
+    bench.playSlowly();
+    check (status().title == "Changed" && c.changes().dbl.size() == 1 && c.changes().lead.empty(), "a double sung again in one part stays marked after it has played");
+    w->getTiming().setAligned (true);
+    const auto inside = 0.5 * (c.changes().dbl[0].from + c.changes().dbl[0].to);
+    check (juce::exactlyEqual (c.sourceAt (inside), inside), "and Aligned shows that part as sung");
+    bench.audio[0] = own;
+    bench.playSlowly();
+    check (status().title == "Learned" && c.changes().dbl.empty(), "played as learned, the marks go");
 }
 
 bool near (float a, float b) { return std::abs (a - b) < 0.06f; }
@@ -613,7 +740,7 @@ void checkHolding (Bench& bench)
         {
             timing.mouseDown (makeEvent (timing, timing.handle (index, false), {}));
             dragTo (from.x + 6.0f);
-            engine.setEdits ({ {}, { { 1.0, 1.5 } } });
+            engine.setEdits ({ {}, { { 1.0, 1.5 } }, {}, {} });
             if (escape)
                 timing.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
             timing.mouseUp (makeEvent (timing, from, {}));
@@ -755,6 +882,7 @@ int runUiSelfTest (const myzel::testing::ScratchSession&)
     checkAligned (bench);
     checkFollowing (bench);
     checkPlaying (bench);
+    checkChanged (bench);
     checkLeadsTightness (bench);
     checkHelp (bench);
     kit::checkManualCard<SpinelEditor> (*bench.lead, { "The grown help card (F1), the lead", {}, "role", params::bypass, "allTightness", params::bypass, {}, { { 640, 360 }, { 860, 460 } } });

@@ -139,6 +139,34 @@ TEST_CASE ("Learned: Tightness 0 and Bypass are the plain delay again", "[identi
     CHECK (playSong (rig.dbl, transport, song.dblAudio, 0, song.samples()) == expected);
 }
 
+TEST_CASE ("Learned: the lead's Bypass is the plain delay for its doubles, and gives way with the lead", "[identity][link]")
+{
+    const Song song (8.0);
+    Pair rig (song);
+    learnSong (rig.lead, rig.dbl, song);
+    const auto expected = delayed (song.dblAudio, rig.dbl.getLatencySamples(), song.dblAudio.size());
+    Transport transport;
+    const auto play = [&] { prepare (rig.dbl, song.rate); rig.dbl.getEngine().waitForPlan (20000); return playSong (rig.dbl, transport, song.dblAudio, 0, song.samples()); };
+
+    setParam (rig.lead, params::bypass, 1.0f);
+    CHECK (playSong (rig.lead, transport, song.leadAudio, 0, 4096) == std::vector<float> (song.leadAudio.begin(), song.leadAudio.begin() + 4096));
+    REQUIRE (waitUntil ([&] { return rig.dbl.getEngine().isBypassedByLead(); }));
+    CHECK (play() == expected);
+    CHECK (juce::exactlyEqual (plainValue (rig.dbl, params::bypass), 0.0f));
+    CHECK (waitUntil ([&] { const auto all = link::listDoubles (rig.lead.getLinkId()); return all.size() == 1 && (all[0].flags & link::playsAsRecorded) != 0; }));
+
+    setParam (rig.lead, params::bypass, 0.0f);
+    playSong (rig.lead, transport, song.leadAudio, 0, 512);
+    REQUIRE (waitUntil ([&] { return ! rig.dbl.getEngine().isBypassedByLead(); }));
+    CHECK (play() != expected);
+
+    setParam (rig.lead, params::bypass, 1.0f);
+    playSong (rig.lead, transport, song.leadAudio, 0, 512);
+    REQUIRE (waitUntil ([&] { return rig.dbl.getEngine().isBypassedByLead(); }));
+    rig.lead.setRole (Role::dbl);
+    CHECK (waitUntil ([&] { return ! rig.dbl.getEngine().isBypassedByLead(); }));
+}
+
 TEST_CASE ("Learned: a render does not depend on block sizes or on where it starts", "[determinism]")
 {
     const Song song (8.0);
@@ -392,7 +420,7 @@ TEST_CASE ("Session: what was learned comes back and plays the same, without the
         learnSong (rig.lead, rig.dbl, song);
         rig.dbl.setUserName ("Double left");
         setParam (rig.dbl, params::tightness, 90.0f);
-        rig.dbl.getEngine().setEdits ({ { { 2.0, 2.02 } }, { { 5.0, 5.5 } } });
+        rig.dbl.getEngine().setEdits ({ { { 2.0, 2.02 } }, { { 5.0, 5.5 } }, { { 1.2, 1.25 } }, { { 3.1, 3.15 } } });
         rig.dbl.setNonRealtime (true);
         prepare (rig.dbl, song.rate);
         Transport transport;
@@ -407,7 +435,12 @@ TEST_CASE ("Session: what was learned comes back and plays the same, without the
     CHECK (again.getRole() == Role::dbl);
     CHECK (again.getDisplayName() == "Double left");
     CHECK (juce::exactlyEqual (plainValue (again, params::tightness), 90.0f));
-    CHECK (again.getEngine().learned()->edits.leftAlone.size() == 1);
+    const auto edits = again.getEngine().learned()->edits;
+    CHECK (edits.leftAlone.size() == 1);
+    REQUIRE (edits.kept.size() == 1);
+    CHECK (juce::exactlyEqual (edits.kept[0].dbl, 1.25));
+    REQUIRE (edits.removed.size() == 1);
+    CHECK (juce::exactlyEqual (edits.removed[0].lead, 3.1));
     CHECK (again.getEngine().status() == Status::learned);
     again.setNonRealtime (true);
     prepare (again, song.rate);

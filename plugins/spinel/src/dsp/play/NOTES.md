@@ -38,5 +38,7 @@ change. The smoothed mismatch passes 7 dB: changed, play unshifted. Under 3.5 dB
 The look-ahead catches most of it before it is heard, not all: the measure needs about 200 ms of singing and
 the latency gives it 140 to 540 ms.
 
+This is for what is heard now. What the windows say about it, and keep saying, is `learn::Watch`'s (`../learn/NOTES.md`, *Watching*).
+
 It compares level, not words: a new take sung in very nearly the same rhythm passes as the old one. It is
 aligned with the old take's plan then, which such a take nearly fits.

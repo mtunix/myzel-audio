@@ -92,3 +92,24 @@ From a comparison with the market's usual aligner. PLAN.md, *M5* has the parts; 
 - **Gate:** 121 tests of Spinel and Calcite (one skipped: CalciteTap's LV2 bypass), 198 editor checks, pluginval 10 (VST3, LV2),
   clap-validator (32 pass, 11 skipped, one warning as before). REAPER 7: learned, saved, reopened and rendered, 91 ms before, 16.0 after,
   the worst word 49 ms off, as in M4; loop and seek in VST3, CLAP and LV2, each obeying a Tightness asked for from another process.
+
+## M6, changes noticed, and a window that says what to do (2026-12-26)
+
+From a critique of the M5 windows with songs of real length, on a prototype first. Settled 31 to 37.
+
+- **Found by the critique:** with another lead playing, a double was still moved in 110 of 111 moments and nothing said so; *Changed* showed only
+  while the changed spot played; Bypass in the lead did nothing; pressing Lead in a double made two leads, and every double followed none;
+  a three-minute song drew as a solid block of lines; a match could be settled only by moving it; a muted lead was noticed after the song.
+- **Built:** `learn::Watch` on both tracks; the lead's Bypass; Swap; Keep and Remove, saved; Learn as an undo step; the song's curve, the strip,
+  the row over the display, live levels while listening; every new action by key. The link's layout is version 3, the session's stays 1.
+- **Measured** (the shipped code on the tuning half of the pairs, `src/dsp/learn/NOTES.md`): a part moved by 20 to 50 ms noticed in 108 of 108, a
+  part sung again in 35 of 36, no false mark on the same take, plain, driven or compressed 4:1.
+- **On the way:** a plan for three minutes takes 1.5 to 2 s on a busy machine, and the lead's Bypass waited for it. The audio thread now reads
+  the lead's flag itself.
+- **An older fault, found in REAPER:** the shared ring gave out audio of the pass before when the host rendered the double ahead of the lead. In
+  the new test a lead edited between two passes was learned with a quarter of the old take's levels, and *Changed* came and went a pass late. Every
+  frame now carries when it was written (`src/dsp/link/NOTES.md`, *The ring's tags*). Learn also waits for a lead that begins after its double.
+- **Gate:** 50 test cases, 227 self-test checks, pluginval 10 (VST3, LV2), clap-validator (32 pass, 11 skipped, one warning as before). REAPER 7: a lead
+  moved by 50 ms is reported, and no longer once it is back; a muted lead is no change; Bypass in the lead reaches the double and lets go; learned, looped
+  and sought in VST3, CLAP and LV2. The render is M5's: 91 ms before, 16.0 after.
+- **Not covered:** other hosts, macOS, Windows, a real session, two projects in one host. How it sounds is still to be judged by ear.

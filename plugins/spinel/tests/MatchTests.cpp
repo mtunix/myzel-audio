@@ -176,7 +176,7 @@ TEST_CASE ("Room: none around a point the user moved, and it survives the sessio
         far.start = 4801 * i;
         far.frames.resize (600);
         const auto lead = far.startSeconds() + 1.0 + 0.0013 * i / 3.0;
-        CHECK (learn::pointsWithEdits (far, { { { lead, lead }, { lead + 0.030, lead + 0.030 } }, {} }).size() == 2);
+        CHECK (learn::pointsWithEdits (far, { { { lead, lead }, { lead + 0.030, lead + 0.030 } }, {}, {}, {} }).size() == 2);
     }
 
     learn::Learned known;
@@ -189,4 +189,42 @@ TEST_CASE ("Room: none around a point the user moved, and it survives the sessio
     CHECK (learn::numToCheck (known) == 0);
     CHECK (back->room[500].earlier == 20);
     CHECK (back->room[999].later == 35);
+}
+
+TEST_CASE ("Keep and Remove: a match is the same one after another Learn, and a removed one leaves no room", "[match][edits]")
+{
+    learn::Region region;
+    region.sampleRate = 48000.0;
+    region.start = 48000;
+    region.frames.resize (1000);
+    region.leadLevels.resize (1000, 80);
+    region.points = { { 1.0, 1.05 }, { 2.0, 2.1, 5.0 }, { 3.0, 3.02, 4.5 }, { 4.0, 4.0 } };
+    region.room.assign (1000, { 20, 35 });
+    learn::Learned known { { region }, {} };
+    REQUIRE (learn::numToCheck (known) == 2);
+
+    known.edits.kept.push_back ({ 3.0, 3.1 });
+    CHECK (learn::numToCheck (known) == 1);
+    known.edits.removed.push_back ({ 4.0, 4.02 });
+    CHECK (learn::numToCheck (known) == 0);
+    CHECK (learn::pointsWithEdits (region, known.edits).size() == 3);
+    const auto room = learn::roomWithEdits (region, known.edits);
+    CHECK (room[300].later == 35);      // before the match in front of it
+    CHECK (room[500].later == 0);
+    CHECK (room[700].later == 0);
+    CHECK (room[900].later == 35);
+
+    // Learned again, every match lands some milliseconds away.
+    for (auto& p : known.regions[0].points)
+        p = { p.lead + 0.004, p.dbl - 0.003, p.doubt };
+    CHECK (learn::numToCheck (known) == 0);
+    CHECK (learn::pointsWithEdits (known.regions[0], known.edits).size() == 3);
+    // Another word at the same time of the double is another match.
+    known.regions[0].points[1].lead += 0.05;
+    CHECK (learn::numToCheck (known) == 1);
+
+    auto other = known.edits;
+    CHECK (learn::sameEdits (known.edits, other));
+    other.kept[0].lead += 1.0;
+    CHECK_FALSE (learn::sameEdits (known.edits, other));
 }

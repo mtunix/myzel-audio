@@ -11,7 +11,7 @@ using namespace ui;
 
 namespace
 {
-    constexpr int headerHeight = 40, trackRowHeight = 44, controlBarHeight = 96, statusHeight = 26, pad = 12;
+    constexpr int headerHeight = 40, trackRowHeight = 44, controlBarHeight = 104, statusHeight = 26, pad = 12;
     constexpr double listSeconds = 0.25;
     constexpr int automaticLead = 1, firstLead = 2;
 }
@@ -23,6 +23,7 @@ SpinelEditor::SpinelEditor (SpinelProcessor& p)
       controller (p, kitHost),
       header (controller),
       timing (controller),
+      matchBar (controller, timing),
       doubles (controller),
       allTightness (doubles.everyTightness(), "Tightness"),
       tightnessBinding (controller, params::tightness),
@@ -37,12 +38,12 @@ SpinelEditor::SpinelEditor (SpinelProcessor& p)
     setTitle ("Spinel");
     doublesPort.setViewedComponent (&doubles, false);
     doublesPort.setScrollBarsShown (true, false);
-    for (auto* c : std::initializer_list<juce::Component*> { &header, &role, &nameField, &follow, &view, &status, &timing, &doublesPort, &tightness, &range, &clearEdits, &learn, &statusLine })
+    for (auto* c : std::initializer_list<juce::Component*> { &header, &role, &nameField, &follow, &view, &status, &matchBar, &timing, &doublesPort, &tightness, &range, &learn, &again, &statusLine })
         addAndMakeVisible (c);
     addAndMakeVisible (allTightness);
     addChildComponent (dialog);
     auto order = 1;
-    for (auto* c : std::initializer_list<juce::Component*> { &header, &role, &nameField, &follow, &view, &timing, &doublesPort, &tightness, &range, &clearEdits, &learn })
+    for (auto* c : std::initializer_list<juce::Component*> { &header, &role, &nameField, &follow, &view, &matchBar, &timing, &doublesPort, &tightness, &range, &again, &learn })
         c->setExplicitFocusOrder (order++);
     allTightness.setExplicitFocusOrder (doublesPort.getExplicitFocusOrder());
 
@@ -50,7 +51,7 @@ SpinelEditor::SpinelEditor (SpinelProcessor& p)
 
     role.setHelp (controller.help ("role"));
     role.getIndex = [this] { return processor.getRole() == Role::lead ? 0 : 1; };
-    role.setIndex = [this] (int i) { processor.setRole (i == 0 ? Role::lead : Role::dbl); };
+    role.setIndex = [this] (int i) { pressRole (i == 0 ? Role::lead : Role::dbl); };
 
     nameField.setTitle ("Name");
     nameField.setDescription (controller.help ("name").text);
@@ -86,9 +87,9 @@ SpinelEditor::SpinelEditor (SpinelProcessor& p)
     range.setLabel ("Range", 0.0f, true);
     range.getIndex = [this] { return controller.choice (params::range); };
     range.setIndex = [this] (int i) { controller.setPlain (params::range, static_cast<float> (i)); };
-    clearEdits.setHelp (controller.help ("clearEdits"));
-    clearEdits.onClick = [this] { controller.clearEdits(); };
-    learn.onClick = [this] { pressLearn(); };
+    again.setHelp (controller.help ("learnAgain"));
+    learn.onClick = [this] { checking ? timing.checkNext() : pressLearn(); };
+    again.onClick = [this] { pressLearn(); };
 
     restoreWindowSize();
     themeApplied();     // the shell applied it before there was anything here to colour
@@ -127,18 +128,30 @@ void SpinelEditor::resized()
         followLabel = row.removeFromLeft (44);
         const auto width = static_cast<int> (std::ceil (view.idealWidth()));
         view.setBounds (row.removeFromRight (width));
+        showLabel = getWidth() >= 800 ? row.removeFromRight (38) : juce::Rectangle<int>();
         follow.setBounds (row.removeFromLeft (std::min (190, row.getWidth() - 16)));
     }
 
     const auto body = area.reduced (pad, 0);
-    timing.setBounds (body);
+    auto display = body;
+    matchBar.setBounds (display.removeFromTop (controller.learned().regions.empty() ? 0 : 30));
+    timing.setBounds (display);
     doublesPort.setBounds (body);
     doubles.setSize (doublesPort.getMaximumVisibleWidth(), std::max (body.getHeight(), doubles.preferredHeight()));
 
     auto bar = controlBar.reduced (pad, 0);
     const auto centred = [&bar] (int width, int height) { return bar.removeFromRight (width).withSizeKeepingCentre (width, height); };
-    learn.setBounds (centred (112, 32));
-    bar.removeFromRight (10);
+    again.setBounds ({});
+    if (learn.isVisible() || ! again.isVisible())
+    {
+        learn.setBounds (centred (112, 32));
+        bar.removeFromRight (10);
+    }
+    if (again.isVisible())
+    {
+        again.setBounds (centred (static_cast<int> (std::ceil (again.idealWidth())), 28));
+        bar.removeFromRight (10);
+    }
     const auto knob = wb::RingKnob::heightFor (tightness.getDiameter(), false);
     if (isLead())
     {
@@ -147,9 +160,9 @@ void SpinelEditor::resized()
     }
     else
     {
-        clearEdits.setBounds (centred (static_cast<int> (std::ceil (clearEdits.idealWidth())), 26));
-        bar.removeFromRight (16);
-        tightness.setBounds (bar.removeFromLeft (78).withSizeKeepingCentre (78, knob));
+        const auto cell = bar.removeFromLeft (78);
+        tightness.setBounds (cell.withSizeKeepingCentre (78, knob).translated (0, -6));
+        withinLabel = cell.withTop (tightness.getBottom() - 1).withHeight (13);
         bar.removeFromLeft (14);
         const auto width = static_cast<int> (std::ceil (range.idealWidth())), height = static_cast<int> (std::ceil (range.idealHeight()));
         range.setBounds (bar.removeFromLeft (width).withSizeKeepingCentre (width, height));
@@ -167,7 +180,12 @@ void SpinelEditor::paint (juce::Graphics& g)
     g.setColour (t.secondary);
     g.drawText ("Name", nameLabel, juce::Justification::centredLeft, false);
     if (! isLead())
+    {
         g.drawText ("Follow", followLabel, juce::Justification::centredLeft, false);
+        g.drawText ("Show", showLabel, juce::Justification::centredLeft, false);
+        const auto within = edit::allowedLooseness (controller.plain (params::tightness) / 100.0);
+        g.drawText (within > 0.5 ? juce::String ("as sung") : "within " + juce::String (juce::roundToInt (1000.0 * within)) + " ms", withinLabel, juce::Justification::centred, false);
+    }
 }
 
 void SpinelEditor::animateFrame (double timeSeconds)
@@ -182,9 +200,10 @@ void SpinelEditor::animateFrame (double timeSeconds)
         const auto lead = isLead();
         doublesPort.setVisible (lead);
         allTightness.setVisible (lead);
-        for (auto* c : std::initializer_list<juce::Component*> { &follow, &view, &timing, &tightness, &range, &clearEdits })
+        for (auto* c : std::initializer_list<juce::Component*> { &follow, &view, &timing, &tightness, &range })
             c->setVisible (! lead);
-        learn.setHelp (controller.help (lead ? "learnAll" : "learn"));
+        matchBar.setVisible (! lead && ! controller.learned().regions.empty());
+        header.setLead (lead);
         sinceList = listSeconds;
         resized();
     }
@@ -200,6 +219,57 @@ void SpinelEditor::animateFrame (double timeSeconds)
     else
         updateDouble();
     statusLine.update();
+
+    if (processor.getSwap() == SpinelProcessor::Swap::unanswered)
+    {
+        processor.forgetSwap();
+        wb::Dialog::Options o;
+        o.title = "The lead did not answer";
+        o.message = "Open Spinel on that track and set it to Double there, then press Lead here.";
+        o.confirmLabel = "Close";
+        o.withCancel = false;
+        dialog.open (o);
+    }
+}
+
+void SpinelEditor::pressRole (Role wanted)
+{
+    if (wanted == Role::lead && processor.getRole() == Role::dbl && processor.getEngine().followedLead() != 0)
+        return askToSwap();
+    processor.setRole (wanted);
+}
+
+void SpinelEditor::askToSwap()
+{
+    juce::String name ("The lead");
+    auto here = true;
+    for (const auto& l : link::listLeads())
+        if (l.linkId == processor.getEngine().followedLead())
+        {
+            name = juce::String::fromUTF8 (l.name.c_str());
+            here = l.sameProcess;
+        }
+    const auto swap = [this] { processor.swapWithLead(); };
+    const auto add = [this] { processor.setRole (Role::lead); };
+    wb::Dialog::Options o;
+    o.title = "Make this track the lead?";
+    o.message = name + " is the lead now. Swap them, and it becomes a double; every double then follows this track, and has to learn it.";
+    o.confirmLabel = "Swap";
+    o.linkLabel = "Add as a second lead";
+    if (! here)
+    {
+        // It may be another project's, which a swap would change behind the user's back.
+        o.message = name + " is the lead now. If it belongs to another project, add this track as a lead of its own. If it is in this one, swap them.";
+        o.confirmLabel = "Add as lead";
+        o.linkLabel = "Swap them";
+    }
+    o.onConfirm = [act = here ? std::function<void()> (swap) : std::function<void()> (add)] (const juce::String&)
+    {
+        act();
+        return juce::String();
+    };
+    o.onLink = here ? std::function<void()> (add) : std::function<void()> (swap);
+    dialog.open (o);
 }
 
 void SpinelEditor::enableLearn (bool enabled)
@@ -219,6 +289,22 @@ bool SpinelEditor::keyPressed (const juce::KeyPress& key)
     return EditorShell::keyPressed (key);
 }
 
+void SpinelEditor::showSteps (bool learnFirst, int toCheck)
+{
+    // One filled button: the next thing to do. Learning over what is learned is never that.
+    checking = ! learnFirst && toCheck > 0 && ! isLead();
+    const auto filled = learnFirst || checking;
+    if (checking)
+        learn.setText ("Check next");
+    learn.setHelp (controller.help (checking ? "checkNext" : isLead() ? "learnAll" : "learn"));
+    if (learn.isVisible() != filled || again.isVisible() == learnFirst)
+    {
+        learn.setVisible (filled);
+        again.setVisible (! learnFirst);
+        resized();
+    }
+}
+
 void SpinelEditor::updateLead()
 {
     doubles.update();
@@ -229,13 +315,22 @@ void SpinelEditor::updateLead()
 
     std::vector<DoublesList::Row> rows;
     anyLearning = false;
-    auto learned = 0;
+    auto learned = 0, toCheck = 0, withChecks = 0, changed = 0, leadChanged = 0;
+    link::Parts newLead;
     for (const auto& d : link::listDoubles (processor.getLinkId()))
     {
         const auto state = static_cast<learn::Status> (d.status);
         anyLearning = anyLearning || learn::isLearning (state);
         learned += state == learn::Status::learned ? 1 : 0;
-        rows.push_back ({ d.id, juce::String::fromUTF8 (d.name.c_str()), d.status, d.toCheck, d.tightness });
+        rows.push_back ({ d.id, juce::String::fromUTF8 (d.name.c_str()), d.status, d.toCheck, d.tightness, d.flags, d.learned, d.changed });
+        changed += state == learn::Status::changed ? 1 : 0;
+        if (state == learn::Status::leadChanged && ++leadChanged > 0 && d.changed.count > 0)
+            newLead = d.changed;
+        if (state == learn::Status::learned && d.toCheck > 0)
+        {
+            toCheck += d.toCheck;
+            ++withChecks;
+        }
     }
     const auto count = static_cast<int> (rows.size());
     doubles.show (rows);
@@ -249,8 +344,23 @@ void SpinelEditor::updateLead()
         status.show ({ "Not linked", "the system refused the shared memory", false, true });
     else if (count == 0)
         status.show ({ "Lead", "the other tracks follow this one" });
+    else if (leadChanged > 0 && ! anyLearning)
+        status.show ({ "Lead changed", (newLead.count == 1 ? SpinelController::spanText (newLead.from, newLead.to) + ": " : juce::String()) + "Learn all, then play " + (newLead.count == 1 ? "that part" : "what changed"), false, true });
     else
-        status.show ({ juce::String (learned) + " of " + juce::String (count) + " learned", anyLearning ? "listening while the song plays" : "", learned == count });
+    {
+        ui::StatusText text { juce::String (learned) + " of " + juce::String (count) + " learned", {}, learned == count && toCheck == 0, changed > 0 && ! anyLearning };
+        if (anyLearning)
+            text.detail = "listening while the song plays";
+        else if (controller.flag (params::bypass))
+            text.detail = "the doubles play as recorded";
+        else if (changed > 0)
+            text.detail = juce::String (changed) + (changed == 1 ? " double has" : " doubles have") + " changed since";
+        else if (toCheck > 0)
+            text.detail = juce::String (toCheck) + (toCheck == 1 ? " match" : " matches") + " to check in " + juce::String (withChecks) + (withChecks == 1 ? " double" : " doubles");
+        status.show (text);
+    }
+    again.setText ("Learn all again");
+    showSteps (count == 0 || learned < count || anyLearning, 0);
 }
 
 void SpinelEditor::updateDouble()
@@ -258,17 +368,33 @@ void SpinelEditor::updateDouble()
     timing.update();
     auto& engine = processor.getEngine();
     const auto state = engine.status();
-    auto text = describe (static_cast<std::uint32_t> (state));
-    if (state == learn::Status::listening)
+    auto text = describe (static_cast<std::uint32_t> (state), engine.learnedExtent(), engine.changedExtent());
+    if (state == learn::Status::noLead && link::listLeads().size() > 1)
+        text = { "Choose a lead", juce::String (link::listLeads().size()) + " tracks are leads: pick one under Follow", false, true };
+    if (const auto hearing = engine.hearing(); state == learn::Status::listening && hearing != nullptr && (hearing->leadSilent || hearing->doubleSilent))
+        text = { "Listening", hearing->leadSilent ? "but the lead is silent" : "but this double is silent", false, true };
+    else if (state == learn::Status::listening)
         text.detail = SpinelController::timeText (engine.secondsHeard()) + " heard; " + text.detail;
     if (const auto unsettled = controller.numToCheck(); state == learn::Status::learned && unsettled > 0)
-        text.detail = juce::String (unsettled) + (unsettled == 1 ? " match to check: press N" : " matches to check: press N");
+        text = { "Learned", juce::String (unsettled) + (unsettled == 1 ? " match to check" : " matches to check"), false, true };
+    if (const auto byLead = engine.isBypassedByLead(); (controller.flag (params::bypass) || byLead) && (state == learn::Status::learned || state == learn::Status::changed || state == learn::Status::leadChanged))
+        text = { "Bypassed", byLead ? "in the lead: plays as recorded" : "plays as recorded" };
     status.show (text);
+    follow.setAccented (text.title == "Choose a lead");
 
     learn.setText (learn::isLearning (state) ? (state == learn::Status::working ? "Working" : "Stop") : "Learn");
     enableLearn (state != learn::Status::noLead && state != learn::Status::working);
-    clearEdits.setEnabled (controller.hasEdits());
+    again.setText ("Learn again");
+    showSteps (state != learn::Status::learned, controller.numToCheck());
+    if (const auto any = ! controller.learned().regions.empty(); matchBar.isVisible() != any || (matchBar.getHeight() > 0) != any)
+    {
+        matchBar.setVisible (any);
+        resized();
+    }
+    matchBar.update();
     tightness.update();
+    if (const auto now = controller.plain (params::tightness); ! juce::exactlyEqual (std::exchange (shownTightness, now), now))
+        repaint (withinLabel);
     range.update();
     view.update();
 
@@ -280,7 +406,7 @@ void SpinelEditor::updateDouble()
         for (const auto& l : link::listLeads())
             if (l.linkId == id)
                 name = juce::String::fromUTF8 (l.name.c_str());
-        follow.setText (name);
+        follow.setText (id == 0 && link::listLeads().size() > 1 ? juce::String ("Choose a lead") : name);
     }
 }
 
@@ -360,9 +486,9 @@ void SpinelEditor::openHelp()
     wb::Dialog::Options o;
     o.title = "Using Spinel";
     o.message = "Put Spinel on the lead vocal and on each double. Press Learn (or Learn all in the lead), play the part once and stop: "
-                "the doubles now follow the lead. In the timing display, drag a point to correct a match and double-click it to put it back; double-click beside the points to add one; drag across the "
-                "double to leave that part alone. The wheel zooms, Shift and the wheel move along the song. With the display in focus, Left and Right choose a "
-                "match, Up and Down move it, Delete resets it; N goes to the next one to check, V shows the result. Press F1 on any control for its part of the manual.";
+                "the doubles now follow the lead. Learn again only what changes. In the timing display, drag a point to correct a match, double-click beside the points to add one, and drag across the "
+                "double to choose a part to leave alone. The wheel zooms, Shift and the wheel move along the song. With the display in focus, Left and Right choose a "
+                "match, with Shift a part; Up and Down move the match, K keeps it, Delete removes it or puts it back, L leaves the part alone; N goes to the next one to check, V shows the result. Press F1 on any control for its part of the manual.";
     o.confirmLabel = "Close";
     o.withCancel = false;
     o.linkLabel = juce::String (juce::CharPointer_UTF8 ("Manual \xe2\x86\x97"));

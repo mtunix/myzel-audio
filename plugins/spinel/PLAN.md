@@ -37,12 +37,13 @@ are. **Tightness** says how much of the natural looseness may stay.
 | Role | both | Lead or Double |
 | Name | both | what the other Spinels call it |
 | Follow | Double | which lead; a sole lead is picked by itself |
-| Learn | Double | listens while the song plays, then works out the timing |
+| Learn | Double | listens while the song plays, then works out the timing; one undo step (Settled 35) |
 | Learn all | Lead | the same for every double that follows it |
 | Tightness | Double | 0 untouched … 100 fully on the lead; default 80, which lets 15 ms stay |
 | Range | Double | the largest shift: 100, 250 (default) or 500 ms; sets the latency |
-| Clear edits | Double | drops moved points and sections left alone |
-| Bypass | both | keeps the latency |
+| Keep, Remove, Leave alone | Double | settle a match, take one out, play a part as sung (Settled 33) |
+| Clear edits | Double | drops all of these and the points moved or added |
+| Bypass | both | keeps the latency; in the lead, every double's (Settled 34) |
 
 Only Tightness and Bypass are automatable.
 
@@ -103,6 +104,7 @@ where one vowel runs into the next (`src/dsp/match/NOTES.md`, *Labels*).
 - **M3, manual, validation, host tests: done** (2026-12-26). `HISTORY.md`. Not released: *Open* comes first.
 - **M4, a network for the matching, fewer joins: done** (2026-12-26). `HISTORY.md`.
 - **M5, correcting and steering: done** (2026-12-26). Below, and `HISTORY.md`.
+- **M6, changes noticed, and a window that says what to do: done** (2026-12-26). Settled 31 to 37, `HISTORY.md`.
 
 ## M5: correcting and steering
 
@@ -140,5 +142,5 @@ In `DECISIONS.md`.
 2. More listening, on the user's own songs. The first pass, on the listening kit, was good (Settled 23).
 3. The word-start gate on harmonies.
 4. Two projects at once: a lead in another host or project makes a new song's first Spinel a Double of it. Leads in the same
-   process are no answer alone: a host may give each plugin its own process.
+   process are no answer alone: a host may give each plugin its own process. Pressing Lead there offers a lead of its own first (Settled 36).
 5. Bitwig, Ardour, plugins in separate processes, Windows, macOS.

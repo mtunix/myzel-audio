@@ -308,7 +308,8 @@ pill. It is a dynamic band at **Harsh Freq** and **Harsh Width**, measured again
 and its cut show in the Timeline in burnt orange.
 
 The two bands never fight over one ess: during an ess the Harsh band holds its cut, and it also
-holds while its own band is noise-like, since the default Harsh band contains the peak of a "sh".
+holds while its own band is noise-like, since the default Harsh band contains the peak of a "sh". It
+holds on noise for a second at most, so a long breath or hiss gets its full level back.
 In Split and Wide the Harsh band is a steep dynamic bell; in Spectral its frequencies are cut
 against a straight line drawn across the band each moment, never against the learned voice
 (harshness lives in the vowels the voice is learned from). Where the bands overlap, Spectral cuts

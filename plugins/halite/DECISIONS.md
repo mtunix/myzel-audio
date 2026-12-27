@@ -982,3 +982,6 @@ review):
      for all blocks, their defaults what was fixed before. Not parameters, as everything of Blocks: they are kept with the song, and one automated would mean
      another plan each block. Not per block: the trim and the edges already are. The fade's fineness (Settled 180) stays the hop's. No equal-power
      curve: it would stand 3 dB over one unmoved recording half way.
+185. **Harsh's hold on noise ends after 1 s** (2026-12-27; issue #109; confirmed the same day), then its cut goes to none. Before, a click or a bright note left it cutting
+     a steady breath until there was a second of silence. 1 s is longer than any "sh" and what the body's gap hold has. Not: follow the breath's own
+     level from there, which could start a cut of its own on noise the band is meant to leave alone.

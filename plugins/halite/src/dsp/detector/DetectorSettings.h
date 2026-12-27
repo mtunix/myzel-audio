@@ -87,6 +87,7 @@ struct DetectorTuning
     float persistRho = 0.8f, persistJumpDb = 6.0f;
 
     float harshNoiseHold = 0.5f;                            // Voice: Harsh holds at this N of its own band or more
+    double harshNoiseHoldMs = 1000.0;                       // … for this long without a break, then it lets go: longer than any "sh"
 
     // Speed Auto: the release is this share of the time spent over, within these limits (M3, NOTES.md).
     // Ess: no longer than 30 ms, so an ess lands at the threshold and its tail leaves the next vowel.

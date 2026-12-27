@@ -285,6 +285,7 @@ void Detector::prepare (double newSampleRate, const DetectorTuning& newTuning)
 
     hangoverHops = std::max (1, (int) std::lround (eventHangoverMs * 0.001 * sampleRate / hopSize));
     bodyHoldHops = hopsFor (tuning.bodyHoldMs, sampleRate);
+    harshNoiseHoldHops = hopsFor (tuning.harshNoiseHoldMs, sampleRate);
     onsetHoldHops = tuning.onsetHoldMs > 0.0 ? hopsFor (tuning.onsetHoldMs, sampleRate) : 0;
     harshWarmUpHops = hopsFor (harshWarmUpMs, sampleRate);
 
@@ -317,6 +318,7 @@ void Detector::reset() noexcept
     jumpHops = {};
     essHoldHops = {};
     harshHeldTarget = {};
+    harshNoiseHops = {};
     frame = {};
 }
 
@@ -397,6 +399,7 @@ void Detector::process (const float* const* main, int numMain, const float* cons
         sibilanceDelays[(size_t) r].reset();
         essHoldHops[(size_t) r] = 0;
         harshHeldTarget[(size_t) r] = 0.0f;
+        harshNoiseHops[(size_t) r] = 0;
     }
     numPaths = newPaths;
     numReductions = newReductions;
@@ -553,14 +556,21 @@ void Detector::endHop (const DetectorSettings& s, DetectorObserver* observer) no
             // Harsh holds its reduction during an ess (the Ess band handles it) and, in Voice, on
             // noise-like energy in its own band: the /ʃ/ peak lies in the default Harsh band.
             essHoldHops[(size_t) r] = d.essTargetDb > 0.0f ? hangoverHops : std::max (0, essHoldHops[(size_t) r] - 1);
-            d.harshHeld = essHoldHops[(size_t) r] > 0 || (voice && hp.harshNoise >= tuning.harshNoiseHold) || harshWarmUp > 0;
+            const auto noisy = voice && hp.harshNoise >= tuning.harshNoiseHold;
+            auto& noiseHops = harshNoiseHops[(size_t) r];
+            noiseHops = noisy ? std::min (noiseHops + 1, harshNoiseHoldHops + 1) : 0;
+            d.harshHeld = essHoldHops[(size_t) r] > 0 || noisy || harshWarmUp > 0;
             if (! d.harshHeld)
                 harshHeldTarget[(size_t) r] = target;
+            // No "sh" lasts this long: it is breath or hiss, which Harsh leaves alone, and the cut is an earlier sound's.
+            else if (noiseHops > harshNoiseHoldHops)
+                harshHeldTarget[(size_t) r] = 0.0f;
             d.harshTargetDb = harshHeldTarget[(size_t) r];
         }
         else
         {
             essHoldHops[(size_t) r] = 0;
+            harshNoiseHops[(size_t) r] = 0;
             harshHeldTarget[(size_t) r] = 0.0f;
             d.harshTargetDb = 0.0f;
             d.harshHeld = false;

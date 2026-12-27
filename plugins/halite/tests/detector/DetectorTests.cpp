@@ -1214,6 +1214,40 @@ TEST_CASE ("Detector: Harsh holds during an ess and on noise in its band", "[det
     }
 }
 
+TEST_CASE ("Detector: a click or a bright note never leaves Harsh cutting a steady breath for good", "[detector][harsh]")
+{
+    const auto n = samplesFor (6.0, rate);
+    const auto at = samplesFor (2.0, rate);
+    auto s = voiceSettings();
+    s.harshOn = true;
+    s.thresholdDb = 24.0f;      // the Ess band never fires
+
+    // Air: noise falling towards the top, as a breath has it.
+    for (const auto seed : { 5u, 6u, 7u })
+    {
+        const auto breath = sum (bandNoise (200.0, 2000.0, n, rate, seed, 0.003), bandNoise (2000.0, 12000.0, n, rate, seed + 100, 0.004));
+        auto click = Samples ((size_t) n, 0.0f);
+        for (int i = 0; i < samplesFor (0.001, rate); ++i)
+            click[(size_t) (at + i)] = 0.5f * (float) std::sin (2.0 * std::numbers::pi * 3200.0 * i / rate);
+        const auto note = gated (harmonic ({ .f0 = 440.0, .topHz = 8000.0, .rms = 0.05 }, n, rate), at, at + samplesFor (0.3, rate), rate);
+
+        const auto cutAfter = [&] (const Samples& x, double seconds)
+        {
+            const auto r = probeOf (x, rate, s);
+            auto most = 0.0f;
+            for (int i = hopAt (seconds, rate); i < (int) r.hops.size(); ++i)
+                most = std::max (most, r.hops[(size_t) i].reductions[0].harshDb);
+            return most;
+        };
+        INFO ("seed " << seed << ": breath alone " << cutAfter (breath, 0.5) << ", after a click " << cutAfter (sum (breath, click), 4.0)
+                      << ", after a note " << cutAfter (sum (breath, note), 4.3));
+        CHECK (cutAfter (breath, 0.5) < 0.1f);
+        CHECK (cutAfter (sum (breath, click), 4.0) < 0.1f);
+        CHECK (cutAfter (sum (breath, note), 4.3) < 0.1f);
+        CHECK (cutAfter (sum (breath, click), 2.0) > 0.0f);
+    }
+}
+
 //==============================================================================
 TEST_CASE ("Detector: stereo modes", "[detector][stereo]")
 {

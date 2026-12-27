@@ -708,7 +708,7 @@ round (*M1b*); `DetectorTuning` holds those.
 | Focus | both cues' terms (and the jump's hold) scale linearly with Focus; 0 is `B − V` exactly | M1b; the curve confirmed in M3 (*M3: Learn*, Focus), the default 50 % since issue #35 (*Vowel Guard 50 %*; M3 kept 70) |
 | Learn | an ess: `S` over −24 dB (Voice) for 25 ms or more, ended 20 ms under it (Allround: `B` over −60 dBFS, also ended 6 dB under its peak); Threshold = max (median − 4 dB, p25) of 3 or more; Harsh: the loudest 7 % of voiced frames, 1 s or more | M3 (*M3: Learn*), `LearnTuning` |
 | `H` | τa 2 ms, release 40 ms; Harsh body 150 Hz … half an octave under the band, as `V` | plan values |
-| Harsh holds | during an ess (target > 0, plus the 20 ms hangover); in Voice while its N ≥ 0.5; 50 ms after it is switched on | M1; the gate passes on the corpus |
+| Harsh holds | during an ess (target > 0, plus the 20 ms hangover); in Voice while its N ≥ 0.5, at most 1 s without a break, then the cut lets go to none (issue #109); 50 ms after it is switched on | M1; the gate passes on the corpus |
 | events | start over 0.5 dB, end 20 ms after; the largest reduction of all channels | plan values |
 | key | clamped to ±16 (+24 dBFS); NaN and Inf read 0 | M1, decision 11 |
 | noise cue | periodicity (a) | corpus |
@@ -824,6 +824,10 @@ Raw values, median (p10, p90) over 2.9 s, defaults (`HaliteTests_detector "[.rep
   linearly across a window or decaying 12 dB across one reads as noise with both (p10 of N ≥ 0.9).
 - **The /ʃ/ hold:** 2.5–3.7 kHz noise in place of a harsh vowel holds the Harsh band on 100 % of its
   hops with periodicity, 94 % with flatness (Voice); Allround never holds on noise.
+- **The end of that hold** (issue #109, 2026-12-27): a click or a bright note before a steady breath left Harsh cutting the breath by
+  the 4 dB of its Range for as long as it lasted, since the hold keeps the last target and had no end. After 1 s of noise without a
+  break, the longest V's gap hold lasts too, the target goes to none, by the band's own release: that breath alone gets no cut
+  either. A "sh" is over long before (at most some 300 ms spoken); one drawn out past a second loses the held cut from there on.
 
 ### CPU (measured)
 

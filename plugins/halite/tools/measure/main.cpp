@@ -93,7 +93,7 @@ Settings: gain (dB, the input before the detector), threshold, thresholdAbs, ran
 Constants (DetectorTuning): bandAveragingMs, bandReleaseMs, bodyReleaseMs, bodyCapHz, bodyCapShare,
   bodyHoldMs, bodyGapDb, bodyGapHoldMs, bodyFloorDb, candidateDb, riseDb, jumpDb, onsetHoldMs, jumpHoldDb, noiseRangeDb,
   presenceKneeDb, presenceSlope, presenceRangeDb, periodicNoise, periodicHarmonic, flatNoiseDb, flatHarmonicDb, periodicLongestLagMs, persistMs, persistRho, persistJumpDb,
-  harshNoiseHold, essAutoShare, essAutoMinMs, essAutoMaxMs, harshAutoShare, harshAutoMinMs, harshAutoMaxMs
+  harshNoiseHold, harshNoiseHoldMs, essAutoShare, essAutoMinMs, essAutoMaxMs, harshAutoShare, harshAutoMinMs, harshAutoMaxMs
 Learn constants (LearnTuning, with --learn): captureSeconds, floorDb, floorAbsDb, splitAbsDb, hangoverMs, minLengthMs, medianReductionDb,
   quietShare, minEsses, harshShare, minVoicedSeconds, voicedNoise
 )";
@@ -160,6 +160,7 @@ Learn constants (LearnTuning, with --learn): captureSeconds, floorDb, floorAbsDb
             { "persistRho", [&] { t.persistRho = f; } },
             { "persistJumpDb", [&] { t.persistJumpDb = f; } },
             { "harshNoiseHold", [&] { t.harshNoiseHold = f; } },
+            { "harshNoiseHoldMs", [&] { t.harshNoiseHoldMs = v; } },
             { "essAutoShare", [&] { t.essAutoShare = f; } },
             { "essAutoMinMs", [&] { t.essAutoMinMs = f; } },
             { "essAutoMaxMs", [&] { t.essAutoMaxMs = f; } },

@@ -234,6 +234,8 @@ private:
     int onsetHoldHops = 0;
     std::array<int, 2> essHoldHops {};
     std::array<float, 2> harshHeldTarget {};
+    int harshNoiseHoldHops = 1;
+    std::array<int, 2> harshNoiseHops {};       // how long the Harsh band has been noise-like
 
     std::array<ReductionShaper, 2> essShapers, harshShapers;
     std::array<HopDelay, 2> sibilanceDelays;

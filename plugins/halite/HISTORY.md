@@ -822,3 +822,5 @@ Each step ends with its own narrow check (CLAUDE.md, *Verify what you changed*);
   `src/dsp/blocks/NOTES.md`, *Options*.) At the defaults nothing changes. Fades by hand and by Halite agree within 9e-4 (Smooth, 10 ms), 5.4e-3 (Linear) and at worst 1.4e-2
   (Linear, 5 ms); no clicks at 5 or 50 ms. Burst Guard from Off to 40 ms takes the false cuts from 8.5 to 1.3 a minute and the esses cut from 64 to 38 %.
   Open: listening, and Logic.
+- **Harsh's hold on noise ends (#109), 2026-12-27** (Settled 185): after 1 s without a break. The new test, three breaths each after a click and after a bright note, read
+  4 dB of cut for good on the code before. Goldens and the committed corpus tier pass unchanged; the full corpus was not run.

@@ -46,6 +46,9 @@ inline constexpr int maxFolderFiles = 2048;
 */
 std::vector<juce::File> audioFilesIn (const juce::File& folder, bool* truncated = nullptr);
 
+/** The audio's own file name, which roots and tempos are read from: a sample inside a container goes by its name in there. */
+juce::String audioName (const engine::SampleRef&, const juce::File&);
+
 /** A file's name without its extension: the zone, group and slice names. */
 juce::String displayName (const juce::File&);
 

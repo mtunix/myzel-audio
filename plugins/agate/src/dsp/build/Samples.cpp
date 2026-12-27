@@ -136,6 +136,17 @@ std::vector<juce::File> audioFilesIn (const juce::File& folder, bool* truncated)
     return found;
 }
 
+juce::String audioName (const engine::SampleRef& sample, const juce::File& file)
+{
+    switch (sample.container.type)
+    {
+        case engine::SampleContainer::Type::zip: return sample.container.entry.fromLastOccurrenceOf ("/", false, false);
+        case engine::SampleContainer::Type::sf2: return sample.container.sampleName;
+        case engine::SampleContainer::Type::none: break;
+    }
+    return file.getFileName();
+}
+
 juce::String displayName (const juce::File& file)
 {
     return file.getFileNameWithoutExtension();

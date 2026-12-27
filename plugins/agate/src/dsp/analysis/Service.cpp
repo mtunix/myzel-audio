@@ -5,6 +5,7 @@
 #include "dsp/analysis/Crop.h"
 #include "dsp/analysis/Loudness.h"
 #include "dsp/analysis/Pitch.h"
+#include "dsp/stream/FrameReader.h"
 
 #include <juce_events/juce_events.h>
 
@@ -66,6 +67,7 @@ struct Service::Impl
 
     Stages stages;
     std::shared_ptr<ResultCache> cache;
+    std::shared_ptr<ContainerSamples> containers;
     mutable std::mutex lock;
     std::condition_variable wake;
     std::deque<std::shared_ptr<Job>> queue;
@@ -127,8 +129,9 @@ struct Service::Impl
         r.kinds = request.kinds;
         if (job.cancelled.load())
             return cancelledResult (job);
-        if (request.sample.container.type != engine::SampleContainer::Type::none)
-            return failed (r, "samples inside a container are analysed once their reader exists (M3)");
+        const auto contained = request.sample.container.type != engine::SampleContainer::Type::none;
+        if (contained && containers == nullptr)
+            return failed (r, "samples inside another file cannot be analysed here");
 
         struct StageEntry
         {
@@ -149,7 +152,8 @@ struct Service::Impl
 
         auto needed = request.kinds;
         const auto useCache = cache != nullptr && request.sample.fingerprint.known();
-        auto keyFor = [&] (JobKind kind) { return CacheKey { request.sample.fingerprint, request.start, request.end, kind, analysisVersion }; };
+        const auto fingerprint = cacheFingerprint (request.sample);
+        auto keyFor = [&] (JobKind kind) { return CacheKey { fingerprint, request.start, request.end, kind, analysisVersion }; };
         if (useCache)
         {
             for (auto kind : { JobKind::pitch, JobKind::loudness })
@@ -180,7 +184,13 @@ struct Service::Impl
         {
             FileInfo info;
             juce::String why;
-            audio = readAudio (file, request.start, request.end, info, why, CancelToken { &job.cancelled });
+            const CancelToken cancel { &job.cancelled };
+            if (! contained)
+                audio = readAudio (file, request.start, request.end, info, why, cancel);
+            else if (const auto reader = containers->open (request.sample))
+                audio = readAudio (*reader, request.start, request.end, info, why, cancel);
+            else
+                why = file.existsAsFile() ? "the sample could not be read from " + file.getFileName() : juce::String ("the file is missing");
             if (job.cancelled.load())
                 return cancelledResult (job);
             if (! audio)
@@ -191,7 +201,7 @@ struct Service::Impl
         }
         else if (r.frames == 0)
             return failed (r, "the cache gave no file length");
-        r.header = readHeader (file, r.frames);
+        r.header = contained ? readHeader (containers->bytes (request.sample), request.sample.container.entry, r.frames) : readHeader (file, r.frames);
         done += 0.01f;
         job.progress.store (done / total);
 
@@ -228,10 +238,11 @@ struct Service::Impl
     }
 };
 
-Service::Service (Stages s, int threads, std::shared_ptr<ResultCache> c) : impl (std::make_unique<Impl>())
+Service::Service (Stages s, int threads, std::shared_ptr<ResultCache> c, std::shared_ptr<ContainerSamples> containers) : impl (std::make_unique<Impl>())
 {
     impl->stages = std::move (s);
     impl->cache = std::move (c);
+    impl->containers = std::move (containers);
     if (threads <= 0)
         threads = std::clamp ((int) std::thread::hardware_concurrency() - 2, 1, 4);
     for (int i = 0; i < threads; ++i)

@@ -133,7 +133,7 @@ namespace
                 Pending p;
                 p.zone = *zone;
                 p.group = group;
-                p.fileName = file.getFileName();
+                p.fileName = audioName (*sample, file);
                 pending.push_back (std::move (p));
                 pending.back().id = submit<ZoneAnalysisOperation> (std::move (request), [index = pending.size() - 1] (ZoneAnalysisOperation& op, const analysis::JobResult& r)
                                                                   { op.measured (index, r); });
@@ -415,6 +415,9 @@ std::shared_ptr<Operation> startCropToFile (Context& context, const juce::String
     const auto source = sample != nullptr ? context.target.sampleFile (sample->id) : juce::File();
     if (source == juce::File() || ! source.existsAsFile() || ! sample->info.has_value())
         return finishedOperation (context, "Crop to new file", nullptr, "The zone's file is missing");
+    if (sample->container.type != engine::SampleContainer::Type::none)
+        return finishedOperation (context, "Crop to new file", nullptr,
+                                  "This sample is inside " + source.getFileName() + ": crop the zone to its audible part instead");
 
     analysis::CropFileRequest request;
     request.source = source;

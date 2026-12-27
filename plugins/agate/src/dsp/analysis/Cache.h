@@ -32,6 +32,12 @@ struct CacheKey
     }
 };
 
+/**
+    A sample's own identity for the cache: its fingerprint, and for one inside a container, whose
+    fingerprint every sample in there shares, where it sits mixed in.
+*/
+engine::Fingerprint cacheFingerprint (const engine::SampleRef&);
+
 /** The kinds whose results do not depend on the options. */
 inline constexpr std::uint32_t cacheableKinds = JobKind::pitch | JobKind::loudness;
 

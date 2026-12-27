@@ -30,6 +30,9 @@ private:
     analysis::Client client;
 };
 
+/** The samples inside packs, libraries and SoundFonts as the analysis reads them: through the loader's own readers. */
+std::shared_ptr<analysis::ContainerSamples> makeContainerSamples();
+
 /** The process's analysis service with every stage (pitch, loudness, crop, onsets, loop) and the shared result cache (memory over disk), made on first use. */
 std::shared_ptr<analysis::Service> sharedAnalysisService();
 

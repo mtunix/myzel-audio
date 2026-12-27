@@ -1,6 +1,7 @@
 #include "dsp/analysis/AudioFile.h"
 
 #include "dsp/stream/CleanSamples.h"
+#include "dsp/stream/FrameReader.h"
 #include "dsp/stream/HeldLength.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -153,22 +154,21 @@ HeaderData readWavHeader (const void* data, std::size_t size, std::int64_t frame
     return h;
 }
 
-HeaderData readHeader (const juce::File& file, std::int64_t frames)
+HeaderData readHeader (std::unique_ptr<juce::InputStream> source, const juce::String& name, std::int64_t frames)
 {
-    const auto ext = file.getFileExtension().toLowerCase();
+    if (source == nullptr)
+        return {};
+    const auto ext = name.fromLastOccurrenceOf (".", true, false).toLowerCase();
     if (ext == ".wav" || ext == ".wave" || ext == ".bwf")
     {
+        auto& in = *source;
         juce::MemoryBlock bytes;
-        // Header chunks sit before or after the audio; a file past 64 MB is walked from a stream instead of read whole.
-        if (file.getSize() <= (64 << 20))
+        // Header chunks sit before or after the audio; a file past 64 MB is walked instead of read whole.
+        if (in.getTotalLength() <= (64 << 20))
         {
-            if (! file.loadFileAsData (bytes))
-                return {};
+            in.readIntoMemoryBlock (bytes);
             return readWavHeader (bytes.getData(), bytes.getSize(), frames);
         }
-        juce::FileInputStream in (file);
-        if (! in.openedOk())
-            return {};
         juce::MemoryOutputStream chunks;
         unsigned char head[12];
         if (in.read (head, 12) != 12)
@@ -203,11 +203,84 @@ HeaderData readHeader (const juce::File& file, std::int64_t frames)
     if (ext == ".aif" || ext == ".aiff" || ext == ".aifc")
     {
         juce::AiffAudioFormat aiff;
-        std::unique_ptr<juce::AudioFormatReader> reader (aiff.createReaderFor (new juce::FileInputStream (file), true));
+        std::unique_ptr<juce::AudioFormatReader> reader (aiff.createReaderFor (source.release(), true));
         if (reader != nullptr)
             return aiffHeader (reader->metadataValues, frames);
     }
     return {};
+}
+
+HeaderData readHeader (const juce::File& file, std::int64_t frames) { return readHeader (file.createInputStream(), file.getFileName(), frames); }
+
+namespace
+{
+    /** Decodes [start, end) of what `info` describes; `read` fills every channel with up to n frames and says how many, −1 on failure. */
+    template <typename Read>
+    std::optional<Audio> decode (const FileInfo& info, std::int64_t start, std::int64_t end, juce::String& why, CancelToken cancel, Read&& read)
+    {
+        if (info.rate <= 0.0 || info.channels <= 0)
+        {
+            why = "the file has no audio";
+            return std::nullopt;
+        }
+
+        if (! (info.rate >= minAnalysisRate && info.rate <= maxAnalysisRate))
+        {
+            why = "its sample rate is " + juce::String ((juce::int64) info.rate) + " Hz; the analysis works from "
+                + juce::String ((int) minAnalysisRate) + " Hz to " + juce::String ((int) maxAnalysisRate / 1000) + " kHz";
+            return std::nullopt;
+        }
+
+        const auto last = end < 0 ? info.frames : std::min (end, info.frames);
+        const auto first = std::clamp<std::int64_t> (start, 0, last);
+        const auto length = last - first;
+        if ((double) length / info.rate > maxAnalysisSeconds)
+        {
+            why = "longer than 30 minutes";
+            return std::nullopt;
+        }
+
+        Audio audio;
+        audio.rate = info.rate;
+        audio.offset = first;
+        audio.channels.assign ((std::size_t) info.channels, std::vector<float> ((std::size_t) length));
+        constexpr int block = 65536;
+        juce::AudioBuffer<float> buffer (info.channels, block);
+        int emptyReads = 0;
+        for (std::int64_t done = 0; done < length;)
+        {
+            if (cancel.cancelled())
+            {
+                why = "cancelled";
+                return std::nullopt;
+            }
+            const auto wanted = (int) std::min<std::int64_t> (block, length - done);
+            const auto n = std::min (wanted, (int) read (buffer, first + done, wanted));
+            if (n < 0 || (n == 0 && ++emptyReads > 16))
+            {
+                why = "the file could not be read";
+                return std::nullopt;
+            }
+            for (int c = 0; c < info.channels; ++c)
+            {
+                auto* const dest = audio.channels[(std::size_t) c].data() + done;
+                std::memcpy (dest, buffer.getReadPointer (c), (std::size_t) n * sizeof (float));
+                stream::cleanSamples (dest, n);
+            }
+            done += n;
+        }
+
+        audio.mono.assign ((std::size_t) length, 0.0f);
+        const auto scale = 1.0f / (float) info.channels;
+        for (std::int64_t i = 0; i < length; ++i)
+        {
+            float sum = 0.0f;
+            for (const auto& ch : audio.channels)
+                sum += ch[(std::size_t) i];
+            audio.mono[(std::size_t) i] = info.channels == 1 ? sum : sum * scale;
+        }
+        return audio;
+    }
 }
 
 std::optional<Audio> readAudio (const juce::File& file, std::int64_t start, std::int64_t end, FileInfo& info, juce::String& why,
@@ -228,66 +301,20 @@ std::optional<Audio> readAudio (const juce::File& file, std::int64_t start, std:
     info.bits = (int) reader->bitsPerSample;
     info.floatingPoint = reader->usesFloatingPointData;
     info.format = reader->getFormatName();
-    if (info.rate <= 0.0 || info.channels <= 0)
-    {
-        why = "the file has no audio";
-        return std::nullopt;
-    }
+    return decode (info, start, end, why, cancel, [&] (juce::AudioBuffer<float>& buffer, std::int64_t at, int n)
+                   { return reader->read (&buffer, 0, n, at, true, true) ? n : -1; });
+}
 
-    if (! (info.rate >= minAnalysisRate && info.rate <= maxAnalysisRate))
-    {
-        why = "its sample rate is " + juce::String ((juce::int64) info.rate) + " Hz; the analysis works from "
-            + juce::String ((int) minAnalysisRate) + " Hz to " + juce::String ((int) maxAnalysisRate / 1000) + " kHz";
-        return std::nullopt;
-    }
-
-    const auto last = end < 0 ? info.frames : std::min (end, info.frames);
-    const auto first = std::clamp<std::int64_t> (start, 0, last);
-    const auto length = last - first;
-    if ((double) length / info.rate > maxAnalysisSeconds)
-    {
-        why = "longer than 30 minutes";
-        return std::nullopt;
-    }
-
-    Audio audio;
-    audio.rate = info.rate;
-    audio.offset = first;
-    audio.channels.assign ((std::size_t) info.channels, std::vector<float> ((std::size_t) length));
-    constexpr int block = 65536;
-    juce::AudioBuffer<float> buffer (info.channels, block);
-    for (std::int64_t done = 0; done < length;)
-    {
-        if (cancel.cancelled())
-        {
-            why = "cancelled";
-            return std::nullopt;
-        }
-        const auto n = (int) std::min<std::int64_t> (block, length - done);
-        if (! reader->read (&buffer, 0, n, first + done, true, true))
-        {
-            why = "the file could not be read";
-            return std::nullopt;
-        }
-        for (int c = 0; c < info.channels; ++c)
-        {
-            auto* const dest = audio.channels[(std::size_t) c].data() + done;
-            std::memcpy (dest, buffer.getReadPointer (c), (std::size_t) n * sizeof (float));
-            stream::cleanSamples (dest, n);
-        }
-        done += n;
-    }
-
-    audio.mono.assign ((std::size_t) length, 0.0f);
-    const auto scale = 1.0f / (float) info.channels;
-    for (std::int64_t i = 0; i < length; ++i)
-    {
-        float sum = 0.0f;
-        for (const auto& ch : audio.channels)
-            sum += ch[(std::size_t) i];
-        audio.mono[(std::size_t) i] = info.channels == 1 ? sum : sum * scale;
-    }
-    return audio;
+std::optional<Audio> readAudio (stream::FrameReader& reader, std::int64_t start, std::int64_t end, FileInfo& info, juce::String& why,
+                                CancelToken cancel)
+{
+    info = {};
+    info.rate = reader.sampleRate;
+    info.channels = reader.numChannels;
+    info.frames = reader.lengthInFrames;
+    info.bits = reader.bitsPerSample;
+    return decode (info, start, end, why, cancel, [&] (juce::AudioBuffer<float>& buffer, std::int64_t at, int n)
+                   { return reader.read (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), at, n); });
 }
 
 } // namespace agate::analysis

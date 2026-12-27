@@ -12,6 +12,11 @@
 #include "dsp/build/QuickSlicing.h"
 #include "dsp/build/Samples.h"
 #include "dsp/build/ZoneAnalysis.h"
+#include "formats/Pack.h"
+#include "formats/PackZip.h"
+#include "formats/SampleFiles.h"
+#include "formats/SoundFont.h"
+#include "dsp/stream/FrameReader.h"
 #include "plugin/InstrumentBuilder.h"
 #include "ui/views/quick/QuickPeaks.h"
 #include "ui/views/wave/WavePeaks.h"
@@ -695,6 +700,279 @@ TEST_CASE ("Quick: slicing fails when the sound changed while it was measured", 
     REQUIRE (build::testing::pump (rig.mailbox, [&] { return analysis.deliver(); }, *op));
     CHECK (op->status() == Operation::Status::failed);
     CHECK (target.edits.empty());
+}
+
+namespace
+{
+    analysis::JobResult analysed (const engine::SampleRef& sample, std::uint32_t kinds = 31, std::int64_t start = 0, std::int64_t end = engine::endOfSample)
+    {
+        ClientPort port { sharedAnalysisService() };
+        analysis::JobRequest request;
+        request.sample = sample;
+        request.kinds = kinds;
+        request.start = start;
+        request.end = end;
+        std::optional<analysis::JobResult> out;
+        port.submit (std::move (request), [&] (const analysis::JobResult& r) { out = r; });
+        for (int i = 0; i < 60000 && ! out.has_value(); ++i)
+        {
+            port.deliver();
+            juce::Thread::sleep (2);
+        }
+        REQUIRE (out.has_value());
+        INFO (out->why);
+        REQUIRE (out->status == analysis::JobResult::Status::done);
+        return *out;
+    }
+
+    void checkSameResults (const analysis::JobResult& a, const analysis::JobResult& b)
+    {
+        CHECK (juce::exactlyEqual (a.rate, b.rate));
+        CHECK (a.channels == b.channels);
+        CHECK (a.frames == b.frames);
+
+        REQUIRE ((a.pitch.has_value() && b.pitch.has_value()));
+        CHECK (a.pitch->voiced == b.pitch->voiced);
+        CHECK (juce::exactlyEqual (a.pitch->f0, b.pitch->f0));
+        CHECK (a.pitch->rootKey == b.pitch->rootKey);
+        CHECK (juce::exactlyEqual (a.pitch->fineTune, b.pitch->fineTune));
+        CHECK (a.pitch->stableStart == b.pitch->stableStart);
+        CHECK (a.pitch->stableEnd == b.pitch->stableEnd);
+
+        REQUIRE ((a.loudness.has_value() && b.loudness.has_value()));
+        CHECK (juce::exactlyEqual (a.loudness->integrated, b.loudness->integrated));
+        CHECK (juce::exactlyEqual (a.loudness->peakDb, b.loudness->peakDb));
+        CHECK (a.loudness->blockPowers == b.loudness->blockPowers);
+
+        REQUIRE ((a.onsets.has_value() && b.onsets.has_value()));
+        REQUIRE (a.onsets->peaks.size() == b.onsets->peaks.size());
+        for (size_t i = 0; i < a.onsets->peaks.size(); ++i)
+        {
+            CHECK (a.onsets->peaks[i].frame == b.onsets->peaks[i].frame);
+            CHECK (juce::exactlyEqual (a.onsets->peaks[i].height, b.onsets->peaks[i].height));
+        }
+
+        REQUIRE ((a.loop.has_value() && b.loop.has_value()));
+        REQUIRE (a.loop->candidates.size() == b.loop->candidates.size());
+        for (size_t i = 0; i < a.loop->candidates.size(); ++i)
+        {
+            CHECK (a.loop->candidates[i].start == b.loop->candidates[i].start);
+            CHECK (a.loop->candidates[i].end == b.loop->candidates[i].end);
+            CHECK (juce::exactlyEqual (a.loop->candidates[i].ncc, b.loop->candidates[i].ncc));
+            CHECK (juce::exactlyEqual (a.loop->candidates[i].r, b.loop->candidates[i].r));
+        }
+
+        REQUIRE ((a.crop.has_value() && b.crop.has_value()));
+        CHECK (a.crop->start == b.crop->start);
+        CHECK (a.crop->end == b.crop->end);
+    }
+
+    /** Every frame of a reader as a 16-bit WAV whose samples decode to the same floats. */
+    void writeExact16 (stream::FrameReader& reader, const juce::File& file)
+    {
+        const auto n = (int) reader.lengthInFrames;
+        juce::AudioBuffer<float> audio (reader.numChannels, n);
+        for (int done = 0; done < n;)
+        {
+            std::vector<float*> at;
+            for (int c = 0; c < reader.numChannels; ++c)
+                at.push_back (audio.getWritePointer (c, done));
+            const auto got = (int) reader.read (at.data(), reader.numChannels, done, n - done);
+            REQUIRE (got > 0);
+            done += got;
+        }
+        file.deleteFile();
+        juce::FileOutputStream out (file);
+        REQUIRE (out.openedOk());
+        const auto dataBytes = n * reader.numChannels * 2;
+        const auto rate = juce::roundToInt (reader.sampleRate);
+        out.write ("RIFF", 4);
+        out.writeInt (36 + dataBytes);
+        out.write ("WAVEfmt ", 8);
+        out.writeInt (16);
+        out.writeShort (1);
+        out.writeShort ((short) reader.numChannels);
+        out.writeInt (rate);
+        out.writeInt (rate * reader.numChannels * 2);
+        out.writeShort ((short) (reader.numChannels * 2));
+        out.writeShort (16);
+        out.write ("data", 4);
+        out.writeInt (dataBytes);
+        for (int i = 0; i < n; ++i)
+            for (int c = 0; c < reader.numChannels; ++c)
+                out.writeShort ((short) std::lround (audio.getSample (c, i) * 32768.0f));
+    }
+
+    /** Two corpus notes and a WAV with a smpl chunk, plain and packed, one zone each. */
+    struct Packed
+    {
+        Packed()
+        {
+            const auto looped = folder.getFolder().getChildFile ("Looped.wav");
+            juce::WavAudioFormat wav;
+            std::unique_ptr<juce::OutputStream> out = looped.createOutputStream();
+            auto writer = wav.createWriterFor (out, juce::AudioFormatWriterOptions {}.withSampleRate (44100.0).withNumChannels (1).withBitsPerSample (24)
+                                                        .withMetadataValues ({ { "MidiUnityNote", "57" }, { "MidiPitchFraction", "0" }, { "NumSampleLoops", "1" },
+                                                                               { "Loop0Type", "0" }, { "Loop0Start", "1000" }, { "Loop0End", "1999" } }));
+            REQUIRE (writer != nullptr);
+            juce::AudioBuffer<float> tone (1, 44100);
+            for (int i = 0; i < tone.getNumSamples(); ++i)
+                tone.setSample (0, i, 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / 44100.0));
+            REQUIRE (writer->writeFromAudioSampleBuffer (tone, 0, tone.getNumSamples()));
+            writer.reset();
+
+            juce::Random rng (3);
+            plain = engine::newInstrument (rng);
+            plain.meta.name = "Packed";
+            int n = 0;
+            for (const auto& file : { build::testing::corpusFile ("vsco-PSBassoon_A#1_v2_1"), build::testing::corpusFile ("vsco-LLVln_ArcoVib_G4_f"), looped })
+            {
+                const auto probed = probeFile (file);
+                REQUIRE (probed.ok);
+                engine::Zone z;
+                z.id = "z0000000" + juce::String (++n);
+                z.sampleId = addSample (plain, probed, {}, rng);
+                plain.groups[0].zones.push_back (z);
+            }
+            engine::assignHandles (plain);
+
+            archive = folder.getFolder().getChildFile ("Notes.agatepack");
+            REQUIRE (formats::pack::write ({ { plain, formats::locateSamples (plain, {}, {}) } }, archive).result.wasOk());
+            auto read = formats::pack::readInstrument (archive, "Packed.agate");
+            REQUIRE (read.result.wasOk());
+            packed = std::move (read.instrument);
+            REQUIRE (packed.samples.size() == 3);
+            for (const auto& s : packed.samples)
+                REQUIRE (s.container.type == engine::SampleContainer::Type::zip);
+        }
+
+        agate::testing::ScratchFolder folder { "agate-packed" };
+        juce::File archive;
+        engine::Instrument plain, packed;
+    };
+} // namespace
+
+TEST_CASE ("Analysis: a sample in a pack gives what its plain file gives, each entry its own", "[build][containers]")
+{
+    const Packed kit;
+
+    // All kinds, twice: the second run comes from the cache, which must not mix up the entries of one archive.
+    for (int run = 0; run < 2; ++run)
+        for (size_t i = 0; i < 3; ++i)
+        {
+            INFO ("run " << run << ", " << kit.packed.samples[i].container.entry);
+            const auto plain = analysed (kit.plain.samples[i]);
+            const auto packed = analysed (kit.packed.samples[i]);
+            checkSameResults (packed, plain);
+            CHECK (packed.header.unityNote == plain.header.unityNote);
+            CHECK (packed.header.loop == plain.header.loop);
+        }
+    CHECK (analysed (kit.packed.samples[2]).header.unityNote == 57);
+    CHECK (analysed (kit.packed.samples[0]).pitch->rootKey != analysed (kit.packed.samples[1]).pitch->rootKey);
+
+    // A region too.
+    checkSameResults (analysed (kit.packed.samples[1], 31, 4410, 88200), analysed (kit.plain.samples[1], 31, 4410, 88200));
+}
+
+TEST_CASE ("Analysis: a SoundFont's sample gives what the same audio in a file gives", "[build][containers]")
+{
+    const auto bank = juce::File (AGATE_TEST_DATA_DIR).getChildFile ("data/formats/fluidr3/FluidR3_GS.sf2");
+    const auto read = formats::importSoundFont (bank, 0);
+    REQUIRE (read.result.wasOk());
+    REQUIRE (read.instrument.samples.size() > 1);
+    const agate::testing::ScratchFolder folder { "agate-sf2-plain" };
+    const auto file = folder.getFolder().getChildFile ("plain.wav");
+
+    int compared = 0;
+    for (const auto& sample : read.instrument.samples)
+    {
+        if (++compared > 3)
+            break;
+        INFO (sample.container.sampleName);
+        REQUIRE (sample.container.type == engine::SampleContainer::Type::sf2);
+        const auto reader = stream::makeFileReaderSource()->open ({ bank, sample.container, sample.fingerprint });
+        REQUIRE (reader != nullptr);
+        writeExact16 (*reader, file);
+        checkSameResults (analysed (sample), analysed (requestSample (probeFile (file))));
+        CHECK (audioName (sample, bank) == sample.container.sampleName);
+    }
+}
+
+TEST_CASE ("Analysis: a missing pack, a missing entry and a cancel in a pack end with their reason", "[build][containers]")
+{
+    const Packed kit;
+    ClientPort port { sharedAnalysisService() };
+    const auto resultOf = [&] (const engine::SampleRef& sample, bool cancel)
+    {
+        analysis::JobRequest request;
+        request.sample = sample;
+        request.kinds = 31;
+        std::optional<analysis::JobResult> out;
+        const auto id = port.submit (std::move (request), [&] (const analysis::JobResult& r) { out = r; });
+        if (cancel)
+            port.cancel (id);
+        for (int i = 0; i < 30000 && ! out.has_value(); ++i)
+        {
+            port.deliver();
+            juce::Thread::sleep (1);
+        }
+        REQUIRE (out.has_value());
+        return *out;
+    };
+
+    auto sample = kit.packed.samples[0];
+    sample.fingerprint = {};
+    const auto cancelled = resultOf (sample, true);
+    CHECK (cancelled.status == analysis::JobResult::Status::cancelled);
+    CHECK_FALSE (cancelled.pitch.has_value());
+
+    auto gone = sample;
+    gone.container.entry = "Samples/none.wav";
+    CHECK (resultOf (gone, false).why == "the sample could not be read from Notes.agatepack");
+    gone.absolutePath = kit.archive.getSiblingFile ("none.agatepack").getFullPathName();
+    CHECK (resultOf (gone, false).why == "the file is missing");
+}
+
+TEST_CASE ("Zone analysis: every job on a pack's zones does what it does on plain files; writing a file is refused", "[build][zones][containers]")
+{
+    const Packed kit;
+    const auto zonesAfter = [&] (const engine::Instrument& start)
+    {
+        Real real;
+        real.target.instrument = start;
+        std::vector<juce::String> ids;
+        for (const auto& z : start.groups[0].zones)
+            ids.push_back (z.id);
+        for (const auto job : { ZoneJob::rootKey, ZoneJob::autoLoop, ZoneJob::crop, ZoneJob::normalise })
+        {
+            const auto op = real.run (startZoneAnalysis (real.rig.context, ids, job));
+            CHECK (op->status() == Operation::Status::done);
+            for (const auto& n : op->notes())
+                CHECK_FALSE (n.contains ("agatepack"));
+        }
+        return real.target.instrument.groups[0].zones;
+    };
+
+    const auto plain = zonesAfter (kit.plain), packed = zonesAfter (kit.packed);
+    REQUIRE (plain.size() == packed.size());
+    for (size_t i = 0; i < plain.size(); ++i)
+    {
+        INFO (i);
+        CHECK (packed[i].rootKey == plain[i].rootKey);
+        CHECK (juce::exactlyEqual (packed[i].fineTune, plain[i].fineTune));
+        CHECK (packed[i].loop == plain[i].loop);
+        CHECK (packed[i].start == plain[i].start);
+        CHECK (packed[i].end == plain[i].end);
+        CHECK (juce::exactlyEqual (packed[i].levelDb, plain[i].levelDb));
+    }
+    CHECK (plain[0].rootKey == 46);
+
+    Real real;
+    real.target.instrument = kit.packed;
+    const auto op = real.run (startCropToFile (real.rig.context, kit.packed.groups[0].zones[0].id));
+    CHECK (op->status() == Operation::Status::failed);
+    CHECK (op->error() == "This sample is inside Notes.agatepack: crop the zone to its audible part instead");
+    CHECK (real.target.edits.empty());
 }
 
 TEST_CASE ("Crop to new file never writes over an existing file", "[build][zones]")

@@ -366,9 +366,9 @@ does not loop: choose a loop mode, or a candidate."
 **Auto-loop candidates** (right pane): the zone's ranked candidates, best first, "2.505 – 2.612 s", their seam
 error, the chosen one marked. They are the M2 job's own (`analysis::Client` on the shared service, with the request
 the Auto-loop operation makes), asked 0.25 s after a zone is shown and kept per file, fingerprint and region
-*(provisional; rejected: a loop-result cache in the analysis service, outside the view's files)*. A click or Return
-loops the zone on a row ("Choose loop candidate": forward, correlated crossfade, play to end kept); Up and Down
-preview one on the waveform.
+*(provisional; rejected: a loop-result cache in the analysis service, outside the view's files)*; samples inside a
+pack or a SoundFont have them too (Settled 115). A click or Return loops the zone on a row ("Choose loop
+candidate": forward, correlated crossfade, play to end kept); Up and Down preview one on the waveform.
 
 **The inspector** (board 03's right column): the zone's name with its file's rate and depth; Root and Tune; Keys and
 Velocity (low to high; note names or numbers); Level and Pan; Output (the group's, Main, Out 2 … 9) and One shot;

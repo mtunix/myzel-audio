@@ -240,6 +240,9 @@ The root is the confident pitch's root and fine tune, else 60 with a note.
 - **Next candidate without state.** The job keeps 8 ranked candidates and a press takes the one
   after the zone's current loop; a loop the user moved by hand matches none, so the list starts
   again, which is the NOTES' "any manual edit of the loop resets the index" without an index to keep.
+- **Samples inside a pack, a library or a SoundFont** run every job (Settled 115); names are read from the
+  entry or the SoundFont's sample, never the archive (`audioName`). Crop to new file and Render Flex read a
+  plain file, so they refuse such a zone with the reason.
 - **Edits meanwhile.** The zone as it was at submission is kept; `editedGroups` compares it with the
   zone at the end per field group (root and tune, loop, region, level, ranges), and a changed group
   is left alone. This replaces the per-group edit counters of `../analysis/NOTES.md`, *Results into a

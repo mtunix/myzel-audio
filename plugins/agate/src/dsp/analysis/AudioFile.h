@@ -4,6 +4,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <memory>
 #include <optional>
 
 // Reading a file for analysis (NOTES.md, Jobs, Reading): JUCE's readers (WAV, AIFF, FLAC, Ogg Vorbis,
@@ -37,8 +38,15 @@ struct FileInfo
 std::optional<Audio> readAudio (const juce::File&, std::int64_t start, std::int64_t end, FileInfo& info, juce::String& why,
                                 CancelToken cancel = {});
 
+/** The same from an open reader: a sample inside a container. */
+std::optional<Audio> readAudio (stream::FrameReader&, std::int64_t start, std::int64_t end, FileInfo& info, juce::String& why,
+                                CancelToken cancel = {});
+
 /** The header data of a WAV (smpl, inst, acid, read from the RIFF chunks) or AIFF (INST, MARK) file. */
 HeaderData readHeader (const juce::File&, std::int64_t frames);
+
+/** The same from a file's bytes, wherever they sit; `name` gives the format by its extension. */
+HeaderData readHeader (std::unique_ptr<juce::InputStream>, const juce::String& name, std::int64_t frames);
 
 /** The same from a WAV file's bytes (tests build these). */
 HeaderData readWavHeader (const void* data, std::size_t size, std::int64_t frames);

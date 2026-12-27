@@ -453,3 +453,9 @@ rather than reading it whole; new entries are appended here.
     length whole bars wins (`Kit Loop 96`), a sloppy trim included, unless another tempo fits to the sample. Known limits, unnamed:
     3, 6 or 12 bars at 120 read as 80, 174 as 87. Rejected: 120 first whenever it fits exactly (4 bars at 80 and 8 at 160 would read 120).
     The browser and the slicer read "bpm" in a name with one parser.
+115. **The analysis reads samples inside packs, libraries and SoundFonts** (2026-12-27, to confirm): through the
+    loader's readers, handed to the service (`ContainerSamples`), with one decode for both, so a pack's instrument has
+    loop candidates, Auto-loop, Crop, Normalise and Find root like a plain file. The cache key names the entry, since
+    every sample of an archive has the archive's fingerprint. What reads the sample to write a new file (Crop to new
+    file, Render Flex) stays refused with the reason. Rejected: linking the analysis against stream and formats (each
+    area's tests build alone); unpacking the entry to a temporary file.

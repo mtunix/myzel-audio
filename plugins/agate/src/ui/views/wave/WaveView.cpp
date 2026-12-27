@@ -266,9 +266,10 @@ juce::String WaveView::candidateKey() const
 {
     const auto* z = zone();
     const auto src = source();
-    if (z == nullptr || ! src.has_value() || src->container.type != engine::SampleContainer::Type::none)
+    if (z == nullptr || ! src.has_value())
         return {};
-    return src->file.getFullPathName() + "|" + juce::String (src->fingerprint.size) + "|"
+    return src->file.getFullPathName() + "|" + src->container.entry + "|" + juce::String (src->container.index) + "|" + juce::String (src->container.pair) + "|"
+         + juce::String (src->fingerprint.size) + "|"
          + juce::String::toHexString ((juce::int64) src->fingerprint.xxh64) + "|" + juce::String (z->start) + "|" + juce::String (z->end);
 }
 
@@ -285,7 +286,7 @@ juce::String WaveView::candidatesStatus() const
         return {};
     const auto key = candidateKey();
     if (key.isEmpty())
-        return source().has_value() ? "needs a plain audio file" : "the sample is missing";
+        return "the sample is missing";
     if (const auto it = candidateCache.find (key); it != candidateCache.end())
         return it->second.result.has_value() ? juce::String() : it->second.why;
     return juce::String::fromUTF8 ("finding loops\xe2\x80\xa6");

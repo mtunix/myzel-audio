@@ -17,6 +17,11 @@
 // threads, never on the audio thread; results reach the message thread through a Client, which an
 // instance owns and which drops every delivery once it is destroyed.
 
+namespace agate::stream
+{
+class FrameReader;
+}
+
 namespace agate::analysis
 {
 
@@ -202,12 +207,28 @@ void addPitchStages (Stages&);
 //==============================================================================
 class ResultCache;
 
+/** Opens the samples that sit inside a container, for the service: this area links neither the stream nor the formats. Worker threads. */
+class ContainerSamples
+{
+public:
+    virtual ~ContainerSamples() = default;
+
+    /** Nullptr when the container or the sample in it cannot be opened. */
+    virtual std::unique_ptr<stream::FrameReader> open (const engine::SampleRef&) = 0;
+
+    /** A zip entry's bytes, for its header chunks; nullptr for a SoundFont's sample, which has none. */
+    virtual std::unique_ptr<juce::InputStream> bytes (const engine::SampleRef&) = 0;
+};
+
 /** The worker pool (NOTES.md, Jobs). Thread-safe; normally one per process, shared by every instance. */
 class Service
 {
 public:
-    /** threads ≤ 0: clamp (hardware_concurrency − 2, 1, 4). A cache, when given, serves and keeps the option-independent kinds. */
-    explicit Service (Stages, int threads = 0, std::shared_ptr<ResultCache> cache = nullptr);
+    /**
+        threads ≤ 0: clamp (hardware_concurrency − 2, 1, 4). A cache, when given, serves and keeps the option-independent kinds.
+        Without `containers` a job on a sample inside a container fails.
+    */
+    explicit Service (Stages, int threads = 0, std::shared_ptr<ResultCache> cache = nullptr, std::shared_ptr<ContainerSamples> containers = nullptr);
     ~Service();                                         // cancels everything and joins the workers
 
     /** Any thread. onDone runs on a worker thread; Client posts it to the message thread. */

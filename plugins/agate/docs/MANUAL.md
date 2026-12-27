@@ -522,7 +522,7 @@ actions are off while the zone has no audio.
 | **Play to end on release** | on, off | After the key is let go, the zone leaves its loop at the next pass and plays on to its end |
 | **Snap to zero crossings** | on, off | The same switch as Snap in the toolbar |
 | **Auto-loop** | a button | Finds a loop in the zone's sustain; pressed again it takes the next candidate ("Next loop") |
-| **Crop** | To the audible part, To a new file | Cuts the zone to its audible part with 1 ms fades; or writes that part, fades baked in, as a WAV beside the instrument (`<name> Cropped/`) that the zone then plays |
+| **Crop** | To the audible part, To a new file | Cuts the zone to its audible part with 1 ms fades; or writes that part, fades baked in, as a WAV beside the instrument (`<name> Cropped/`) that the zone then plays. A sample inside a pack, a library or a SoundFont can only be cropped to its audible part |
 | **Normalise** | a button | Sets the zone's level to −12 LUFS integrated |
 | **Find root** | a button | Sets the root key and tuning from the file's header, its name or its pitch, in that order |
 

@@ -745,8 +745,13 @@ public:
   its job, never the pool.
 - **Reading:** the job reads through JUCE's readers (`AudioFile.cpp`: WAV, AIFF, FLAC and the
   rest `registerBasicFormats` covers), not the stream's loader: the analysis target links neither
-  stream nor formats, and a job decodes once into its own buffer anyway. A sample inside a
-  container fails with "not before M3". `readHeader` parses `smpl`, `inst` and `acid` by a RIFF
+  stream nor formats, and a job decodes once into its own buffer anyway. **A sample inside a
+  container** (Settled 115) comes through the `ContainerSamples` the service is given:
+  `makeContainerSamples` (`../build/ClientPort.h`) opens it with the loader's own readers, and both
+  ways share one decode, so the same audio gives the same results bit for bit (tested: a pack's
+  entries, a SoundFont's samples). A zip entry's header is read from its bytes; a SoundFont's sample
+  has none, and its root is the bank's, already in the zone. Without a `ContainerSamples` (the
+  browser's service, which sees files only) such a job fails. `readHeader` parses `smpl`, `inst` and `acid` by a RIFF
   walk and AIFF `INST`/`MARK` through JUCE's metadata (*Where the root key comes from*); `smpl`
   wins over `inst`, a loop covering the whole file is dropped (it is no loop).
 - **Order:** an `urgent` request (the browser's selection, a drop) goes behind earlier urgent jobs
@@ -804,7 +809,9 @@ region:
 *(M2)* The key (`Cache.h`, `CacheKey`) is the fingerprint, the region, the kind and the analysis
 version (`analysisVersion` in `AnalysisJobs.h`); its file name adds the kind,
 `<first 2 hex>/<xxh64>-<size>-<start>_<end>-<kind>.agac`, so each kind's entry is written and
-dropped alone. Only pitch and loudness are cached in M2 (`cacheableKinds`). The service takes any
+dropped alone. A sample inside a container has its archive's fingerprint, which every sample in there
+shares, so its key's hash is `cacheFingerprint`: FNV-1a over the archive's hash, the container's type,
+index and pair, and the entry's name. Only pitch and loudness are cached in M2 (`cacheableKinds`). The service takes any
 `ResultCache` (find, store); M2 ships `MemoryCache` (LRU, 4096 entries, per process). *(M3)* The
 on-disk cache is `formats::browser::DiskCache` behind the same interface, with a memory tier in
 front (`TieredCache`, `../../formats/NOTES.md`, *Browser back end*); the builder's service and the

@@ -2,6 +2,7 @@
 
 #include "dsp/build/Mapping.h"
 #include "dsp/build/Quick.h"
+#include "dsp/build/Samples.h"
 
 #include <algorithm>
 #include <cmath>
@@ -136,6 +137,7 @@ namespace
 
         void start (const juce::File& file)
         {
+            fileName = file.getFileName();
             analysis::JobRequest request;
             request.sample.absolutePath = file.getFullPathName();
             request.sample.path = request.sample.absolutePath;
@@ -144,10 +146,11 @@ namespace
                 request.sample.name = sample->name;
                 request.sample.fingerprint = sample->fingerprint;
                 request.sample.info = sample->info;
+                request.sample.container = sample->container;
+                fileName = audioName (*sample, file);
             }
             request.kinds = analysis::onsets;
             request.options = context.options;
-            fileName = file.getFileName();
             job = submit<SlicingOperation> (std::move (request), [] (SlicingOperation& op, const analysis::JobResult& r) { op.measured (r); });
         }
 

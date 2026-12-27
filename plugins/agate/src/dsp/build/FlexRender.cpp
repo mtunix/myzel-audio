@@ -138,6 +138,8 @@ std::shared_ptr<Operation> startRenderFlex (Context& context, const juce::String
     const auto source = sample != nullptr ? context.target.sampleFile (sample->id) : juce::File();
     if (source == juce::File() || ! source.existsAsFile() || ! sample->info.has_value() || sample->info->rate <= 0.0)
         return finishedOperation (context, "Render Flex", nullptr, "The zone's file is missing");
+    if (sample->container.type != engine::SampleContainer::Type::none)
+        return finishedOperation (context, "Render Flex", nullptr, "This sample is inside " + source.getFileName() + ": Flex renders files of their own only");
 
     flex::RenderSettings settings;
     settings.type = zone->flex->type;

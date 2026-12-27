@@ -6,6 +6,10 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
 
 ## Milestones
 
+**Kept out of Myzel Audio 0.5.0, 2026-12-27.** Release notes, a site card and a line in the installers were prepared; the maintainer
+took it out again: it is not ready and does not meet the quality standards yet. What it lacks was not named; ask before
+the next attempt. The notes written for it are in git (`plugins/inkcap/docs/RELEASE_NOTES.md` at `1581466`).
+
 **F1 grows the Tip into its manual section (#75), 2026-12-16: built, awaiting the maintainer's look at the cards and
 the host check (REAPER, Ardour).** The face takes the kit's `TipManual`: every tip (the soft keys, the preset's name,
 the seed line, Lock, Reroll, the padlock; 10 IDs in `ManualMap.tsv`) ends in its Manual line, and F1 or the

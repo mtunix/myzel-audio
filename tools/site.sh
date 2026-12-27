@@ -27,7 +27,6 @@ galena 01-default-dark@2x.png galena-dark.png
 basalt 01-default-light@2x.png basalt-light.png
 basalt 01-default-dark@2x.png basalt-dark.png
 viridian 02-inductor.png viridian.png
-inkcap 01-main-d062.png inkcap.png
 spinel 07-double-learned-light.png spinel-light.png
 spinel 07-double-learned-dark.png spinel-dark.png
 agate map-01-default-light.png agate-light.png

@@ -12,7 +12,8 @@ can copy a seed, send it to someone, or type a word as a seed.
 
 ![Inkcap](screenshots/01-main-d062.png)
 
-To install it, use the Myzel Audio installer for your system: [Installing](https://github.com/mtunix/myzel-audio#installing).
+Inkcap is in development and not in the Myzel Audio installers yet; it builds from source
+([DEVELOPMENT.md](https://github.com/mtunix/myzel-audio/blob/main/DEVELOPMENT.md)).
 Your host lists it as **Inkcap Degrader**.
 
 ## Quick start

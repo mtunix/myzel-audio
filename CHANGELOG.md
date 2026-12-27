@@ -5,14 +5,14 @@ own notes in full: [Cerulean](plugins/cerulean/docs/RELEASE_NOTES.md),
 [Mulberry](plugins/mulberry/docs/RELEASE_NOTES.md), [Umber](plugins/umber/docs/RELEASE_NOTES.md),
 [Halite](plugins/halite/docs/RELEASE_NOTES.md), [Calcite](plugins/calcite/docs/RELEASE_NOTES.md),
 [Galena](plugins/galena/docs/RELEASE_NOTES.md), [Basalt](plugins/basalt/docs/RELEASE_NOTES.md),
-[Viridian](plugins/viridian/docs/RELEASE_NOTES.md), [Inkcap](plugins/inkcap/docs/RELEASE_NOTES.md),
+[Viridian](plugins/viridian/docs/RELEASE_NOTES.md),
 [Agate](plugins/agate/docs/RELEASE_NOTES.md), [Spinel](plugins/spinel/docs/RELEASE_NOTES.md).
 
 ## 0.5.0
 
-Cerulean 0.4.1, Mulberry 0.4.1, Umber 0.3.1, Halite 0.4.0, Calcite 0.2.1, Galena 0.2.1, Basalt 0.1.0, Viridian 0.1.0, Inkcap 0.1.0, Agate 0.1.0, Spinel 0.1.0.
+Cerulean 0.4.1, Mulberry 0.4.1, Umber 0.3.1, Halite 0.4.0, Calcite 0.2.1, Galena 0.2.1, Basalt 0.1.0, Viridian 0.1.0, Agate 0.1.0, Spinel 0.1.0.
 
-Five new plugins, and a second way of working in Halite.
+Four new plugins, and a second way of working in Halite.
 
 - **Basalt, new:** a compressor for anything from a vocal to the master bus. Six models behind the same
   controls (Clean, VCA, FET, Opto, Vari-mu, Upward), a Character section for some analogue colour, and
@@ -21,9 +21,6 @@ Five new plugins, and a second way of working in Halite.
 - **Viridian, new:** an analogue EQ with five circuit models, from a passive valve EQ and console modules
   to a clean mastering parametric. The curve in the window is the curve you hear.
   [Manual](plugins/viridian/docs/MANUAL.md)
-- **Inkcap, new:** a degrader. Six modules (Glitch, Warble, Crush, Bits, Hiss, Room) on two main knobs,
-  **Damage** and **Chaos**. Everything random comes from a seed, so the same glitch lands on the same bar
-  every time. [Manual](plugins/inkcap/docs/MANUAL.md)
 - **Agate, new:** a sampler, the first instrument here. Drop a folder and it maps the files across the keys
   by pitch and loudness and loops what sustains; drop a loop and it cuts it into slices that follow your
   song's tempo. It reads SFZ, SoundFont, Decent Sampler and Bitwig multisamples.

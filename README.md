@@ -5,12 +5,12 @@
 [![CI](https://github.com/mtunix/myzel-audio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mtunix/myzel-audio/actions/workflows/ci.yml)
 
 **Free, open-source audio plugins for Linux, Windows and macOS:** reverb, delay, saturation, EQ,
-a compressor, a de-esser, a clipper, a vocal aligner, a degrader, a sampler and a reference A/B switch for
+a compressor, a de-esser, a clipper, a vocal aligner, a sampler and a reference A/B switch for
 your DAW. VST3, CLAP and Standalone everywhere (Calcite and Spinel: no Standalone), plus LV2 on Linux and AU
 on macOS.
 No account, no licence key.
 
-[![Myzel Audio: Cerulean Reverb, Umber Saturator, Mulberry Delay, Viridian EQ, Inkcap Degrader, Agate Sampler, Halite De-Esser, Basalt Compressor, Galena Clipper, Calcite Switch and Spinel](docs/brand/social-preview.png)](#the-plugins)
+[![Myzel Audio: Cerulean Reverb, Umber Saturator, Mulberry Delay, Viridian EQ, Agate Sampler, Halite De-Esser, Basalt Compressor, Galena Clipper, Calcite Switch and Spinel](docs/brand/social-preview.png)](#the-plugins)
 
 **[Download for your system](https://github.com/mtunix/myzel-audio/releases/latest)** ·
 [Website](https://mtunix.github.io/myzel-audio/) · [How to install](#installing) ·
@@ -18,7 +18,7 @@ No account, no licence key.
 
 Runs on 64-bit Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, current Fedora and
 Arch), macOS 11 or later (Apple Silicon and Intel) and Windows 10 and 11 (x64). Tested in Ardour, Reaper,
-Cubase and Logic Pro; the five plugins new in 0.5.0 (Basalt, Viridian, Inkcap, Agate, Spinel) so far only in
+Cubase and Logic Pro; the four plugins new in 0.5.0 (Basalt, Viridian, Agate, Spinel) so far only in
 Reaper on Linux, all but Spinel by scripts alone.
 
 **Made with AI.** AI coding agents write the code and most of the docs; I decide what each plugin
@@ -45,10 +45,6 @@ should be, check it and listen to it. Details under [AI usage](#ai-usage).
 - **[Viridian EQ](plugins/viridian)**: an analogue EQ with five circuit models, from a passive valve
   EQ and console modules to a clean mastering parametric, each with its own amplifier stages, plus
   transformers where the original has them. [Manual](plugins/viridian/docs/MANUAL.md)
-- **[Inkcap Degrader](plugins/inkcap)**: wrecks a sound in nice ways: skipping and stalling tape, wow
-  and flutter, crunch, lo-fi sampler bits, hiss and small rooms, all on two knobs, Damage and Chaos.
-  The randomness comes from a seed, so the same glitch lands on the same bar every time.
-  [Manual](plugins/inkcap/docs/MANUAL.md)
 - **[Halite De-Esser](plugins/halite)**: a de-esser that compares each ess to the rest of the voice
   instead of a fixed treble level, so quiet and loud lines get treated the same. A second band
   handles harshness in the upper mids. With **Blocks** it listens to the song once and lays a cut on
@@ -214,6 +210,15 @@ To remove plugins: run the installer again and tick them under *Remove*, or in T
 
 To remove one plugin: Settings → Apps → *Myzel Audio \<plugin>*, or run the installer again and
 tick it under *Remove*. *Myzel Audio* in the same list removes everything.
+
+## In development
+
+Not in the installers yet; it builds from source with the rest (see [DEVELOPMENT.md](DEVELOPMENT.md)).
+To hear when it lands, click **Watch → Custom → Releases** at the top of this page.
+
+| | | Where it stands |
+|---|---|---|
+| **[Inkcap Degrader](plugins/inkcap)** | Wrecks a sound in nice ways: skipping and stalling tape, wow and flutter, crunch, lo-fi sampler bits, hiss and small rooms, all on two knobs, Damage and Chaos. The randomness comes from a seed, so the same glitch lands on the same bar every time. | A prototype: all six modules, its interface and its presets exist, but it does not meet my quality standards yet. |
 
 ## Building from source
 

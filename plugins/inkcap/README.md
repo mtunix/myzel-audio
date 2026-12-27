@@ -7,16 +7,17 @@ behind two controls, **Damage** (how much) and **Chaos** (how unpredictable).
 Every random thing comes from one **seed** and the song position: the same seed gives the same
 glitches at the same bars on every play, and a seed is text you can copy, paste or type as a word.
 
+**Status: in development, not released.** A prototype: all six modules, the glass face, 54 factory presets and the
+manual exist, but it does not meet Myzel Audio's quality standards yet, so the installers do not have it. The sound was
+set by measurement; nobody has done a listening pass (PLAN.md, *Open*).
+
+**How to use it:** see the [manual](docs/MANUAL.md).
+
 ![Inkcap](docs/screenshots/01-main-d062.png)
 
-**[Download](https://github.com/mtunix/myzel-audio/releases/latest)** · **[Manual](docs/MANUAL.md)** ·
-[How to install](../../README.md#installing) · [All Myzel Audio plugins](../../README.md)
-
-Free and open source (AGPLv3). VST3, CLAP and Standalone on Linux, macOS and Windows, plus LV2 on
-Linux and AU on macOS, from one installer per system that holds every Myzel Audio plugin. In beta
-until 1.0: presets and saved sessions may change between releases.
-
-What is in this version and what is not yet verified: [release notes](docs/RELEASE_NOTES.md).
+Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
+Licence: AGPLv3. The first plugin of Myzel Audio's second lane, beside [Umber](../umber),
+[Cerulean](../cerulean), [Mulberry](../mulberry) and [Viridian](../viridian).
 
 ## The modules
 
@@ -87,14 +88,6 @@ as a code, `3F2A-91C7`: copy it, paste it into another session, or type a word (
 becomes `8719-8E02`, the same in every version). **Lock** keeps the seed while presets load,
 the last 8 seeds stay in the session's history, and every seed change is an undo step. The
 frozen hash and word rules: `src/dsp/common/NOTES.md`.
-
-## Status
-
-Version 0.1.0 ([release notes](docs/RELEASE_NOTES.md)), the first beta release. Verified: every test suite on
-Linux, Windows and macOS (CI), the quality gates of `InkcapMeasure` but the CPU, the editor's self-test, pluginval at
-strictness 10 on the VST3 and the LV2, clap-validator on the CLAP. Not yet verified: a listening pass (the modules and presets are voiced by
-measurement), the CPU on a quiet machine, work in a DAW beyond a scripted REAPER session, Windows and macOS by hand
-([PLAN.md](PLAN.md), *Open*). Known issues: the manual's *Limits and known issues*.
 
 ## Building
 

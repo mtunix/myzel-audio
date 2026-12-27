@@ -333,7 +333,8 @@ Where each step stands, one line each; the full entries, with every measured num
 - **M2 status, Crush and Bits (2026-11-13): done.**
 - **M3 status (2026-11-13): voiced by measurement; the listening pass is not done.**
 - **M4 status (2026-11-13): done.**
-- **M5 status (2026-11-13): done; 0.1.0 prepared for Myzel Audio 0.5.0, not yet published.**
+- **M5 status (2026-11-13): built; not released. The maintainer kept it out of Myzel Audio 0.5.0 (2026-12-27): it does not meet the quality
+  standards yet.**
 - **F1 grows the Tip into its manual section (#75), 2026-12-16: built, awaiting the maintainer's look at the cards and the host check.**
 
 ## Repository layout

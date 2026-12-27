@@ -951,6 +951,9 @@ in their self-tests.
   - **Readers**, each nothing where there is no number: `numberIn` (at the start), `numberAnywhereIn`, `sidedNumberIn`
     ("dark 3.5" is negative), and the strict `onlyNumberIn`, `hertzIn` (a k is kilohertz) and `millisecondsIn` (µs, ms, s),
     which refuse a second number or sign ("5-3", "1e4"). Words are the parameter's own.
+  - **The text carries the unit, the label stays empty** (`checkNoLabel`, `checkUnit`; *to confirm*): JUCE hands a VST3 host
+    the label as the parameter's unit and the host appends it to the text, so REAPER showed "0.0 dB dB" and "Off Hz".
+    No `withLabel` in a `Parameters.cpp`.
   - **Parameters:** `floatParameter`, `choiceParameter`, `switchParameter` leave the value where it is when the text says
     nothing; JUCE alone takes 0, the first choice or Off. A choice takes its names in any case, a switch its own two words,
     on/off, yes/no, true/false or a number. A read-out never prints `String (x, 0)`: in JUCE that is as many decimals as
@@ -1001,8 +1004,25 @@ moment both write (seen by ThreadSanitizer in Calcite's Switch); the next adopti
 
 A processor's timers and messages run on the message thread, so that thread must not be at work while the processor is
 created or deleted. JUCE's LV2 wrapper on Linux did both on the host's thread and crashed (issue #118; *to confirm*); our
-patch (`cmake/patches/juce-lv2.patch`) holds the message thread meanwhile, for a second at most: with an editor open it is
+patch (`cmake/patches/juce-lv2-wrapper.patch`) holds the message thread meanwhile, for a second at most: with an editor open it is
 the host's own UI thread, which the host may be blocking. The "LV2 lifecycle" tests check it.
+
+The same patch answers `patch:Get` with the value asked for, or all of them (*to confirm*; the "LV2 values" tests). JUCE
+offers its LV2 parameters as `patch:readable` but never answered: REAPER ignores `lv2:default` on such a parameter, asks, and
+showed 0 for every one not touched, while the plugin ran on the right values. REAPER gives such parameters no envelope
+and no modulation either, whatever the plugin does (measured with small test plugins in REAPER 7.86): the README sends REAPER users to the
+CLAP or the VST3.
+
+It also gives the plugin the song position and clears it on `activate` (*to confirm*; the "LV2 transport" tests). JUCE read
+the host's bar and beat but never passed a position in quarter notes on, so Inkcap's glitches, Mulberry's synced Reverse and
+Agate's Flex ran free in every LV2 host. Hosts differ: REAPER sends `time:beat` as quarter notes from the song's start, Carla
+as the whole beat within the bar, Ardour not at all. So a `time:beat` that is not the beat in the bar is the position;
+otherwise bar, beat in the bar and meter make it, which is off after a change of meter. Ardour also rounds the beat down to
+1/1920, a dozen samples at 120 BPM, which Inkcap and Mulberry would take for a jump in every block: while the song simply
+runs on, the wrapper keeps its own count. REAPER's messages were recorded; Ardour's and Carla's were read in their source
+and are imitated by the tests, not tried in those hosts. LV2 requires `activate` to forget what played before; JUCE did not,
+so a second render differed from the first. A plugin whose sound has a history therefore overrides `reset()`; Calcite's
+Switch does not, as it would forget the loudness it measured.
 
 ## Start Wet
 

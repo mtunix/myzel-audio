@@ -101,8 +101,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (floatParameter (
         pid (lowCut), "Low Cut",
         frequencyRange (lowCutMinHz, lowCutMaxHz, 100.0f), lowCutMinHz,
-        FloatAttrs().withLabel ("Hz")
-            .withStringFromValueFunction ([] (float v, int) { return isLowCutOff (v) ? String ("Off") : formatHz (v, isLowCutOff); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return isLowCutOff (v) ? String ("Off") : formatHz (v, isLowCutOff); }),
         [] (const String& s) { return parseHz (s, lowCutMinHz); }));
 
     layout.add (switchParameter (pid (weight), "Weight", false));
@@ -110,8 +109,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (floatParameter (
         pid (highCut), "High Cut",
         frequencyRange (highCutMinHz, highCutMaxHz, 6000.0f), highCutMaxHz,
-        FloatAttrs().withLabel ("Hz")
-            .withStringFromValueFunction ([] (float v, int) { return isHighCutOff (v) ? String ("Off") : formatHz (v, isHighCutOff); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return isHighCutOff (v) ? String ("Off") : formatHz (v, isHighCutOff); }),
         [] (const String& s) { return parseHz (s, highCutMaxHz); }));
 
     layout.add (switchParameter (pid (autoGain), "Auto Gain", true));
@@ -119,15 +117,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (floatParameter (
         pid (mix), "Mix",
         NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 100.0f,
-        FloatAttrs().withLabel ("%")
-            .withStringFromValueFunction ([] (float v, int) { return String (juce::roundToInt (v)) + " %"; }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return String (juce::roundToInt (v)) + " %"; }),
         numberIn));
 
     layout.add (floatParameter (
         pid (output), "Output",
         NormalisableRange<float> { -outputRangeDb, outputRangeDb, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("dB")
-            .withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withStringFromValueFunction ([] (float v, int)
             {
                 // What rounds to zero has no sign.
                 const auto text = String (std::abs (v), 1);
@@ -159,8 +155,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (floatParameter (
         pid3 (sideDrive), "Side Drive",
         NormalisableRange<float> { -sideDriveRangeDb, sideDriveRangeDb, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("dB")
-            .withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withStringFromValueFunction ([] (float v, int)
             {
                 const auto tenths = std::round (v * 10.0f) / 10.0f;
                 return (tenths > 0.0f ? "+" : "") + String (std::abs (tenths) < 0.05f ? 0.0f : tenths, 1) + " dB";

@@ -64,11 +64,12 @@ endif()
 # Set CPM_SOURCE_CACHE (e.g. ~/.cache/CPM) to share downloads between build dirs.
 include(cmake/CPM.cmake)
 
-# juce-lv2.patch: the LV2 wrapper reset the bypass parameter from lv2:enabled on every block (#39; still in
-# JUCE's develop), and on Linux it created and deleted the plugin on the host's thread while the message
-# thread was at work on it (#118). CPM keys the patched copy by the patch's path, not its contents: a changed
+# juce-lv2-wrapper.patch: the LV2 wrapper reset the bypass parameter from lv2:enabled on every block (#39; still in
+# JUCE's develop), on Linux it created and deleted the plugin on the host's thread while the message
+# thread was at work on it (#118), it never answered patch:Get, so REAPER showed 0 for every untouched
+# parameter, it told the plugin no song position, and activate() kept what had played before. CPM keys the patched copy by the patch's path, not its contents: a changed
 # patch takes a new file name.
-set(juce_patch ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/juce-lv2.patch)
+set(juce_patch ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/juce-lv2-wrapper.patch)
 if(CMAKE_HOST_WIN32)
     # Git for Windows' patch first: Strawberry Perl's 2.5.9, often earlier on PATH, crashes on it.
     # --binary keeps the patch's CRLF lines; without it Windows patch strips them and every hunk fails.
@@ -179,10 +180,16 @@ include(cmake/MyzelJuce.cmake)
 add_subdirectory(common)
 include(cmake/MyzelPlugin.cmake)
 
-# Each plugin's "<Name> LV2 bypass" test, and Mulberry's and Umber's "LV2 lifecycle", load the LV2 binary with dlopen (Linux).
+# Each plugin's "<Name> LV2 bypass", "LV2 values" and "LV2 transport" tests, and Mulberry's and Umber's "LV2 lifecycle", load the LV2 binary with dlopen (Linux).
 if(MYZEL_BUILD_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_subdirectory(tools/lv2host)
     set(MYZEL_LV2_LIFECYCLE_PLUGINS Mulberry Umber)
+    set(MYZEL_LV2_NO_PARAMETERS CalciteTap)
+    # A Tap plays nothing out, and a sampler nothing without a sample: no sound to compare.
+    set(MYZEL_LV2_SILENT_PLUGINS CalciteTap Agate)
+    # What makes a plugin's sound follow the song position.
+    set(MYZEL_LV2_POSITION_Inkcap damage=100 chaos=100 glitchOn=1 glitchAmount=100)
+    set(MYZEL_LV2_POSITION_Mulberry machine=0 sync=1 paramB=100 mix=100)
 endif()
 
 # Plugins ---------------------------------------------------------------------

@@ -1,0 +1,331 @@
+--- a/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp
++++ b/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp
+@@ -58,7 +58,11 @@
+ #include "JuceLV2Defines.h"
+ #include <juce_audio_processors_headless/format_types/juce_LV2Common.h>
+ 
++#include <chrono>
++#include <condition_variable>
+ #include <fstream>
++#include <mutex>
++#include <thread>
+ 
+ #define JUCE_TURTLE_RECALL_URI "https://lv2-extensions.juce.com/turtle_recall"
+ 
+@@ -214,6 +218,19 @@ public:
+         });
+     }
+ 
++    // Audio thread. The value goes out with the parameter changes of this block.
++    void sendValueToHost (LV2_URID urid) noexcept
++    {
++        if (const auto it = uridToIndexMap.find (urid); it != uridToIndexMap.end())
++            stateCache.setBits (it->second, newClientValue);
++    }
++
++    void sendAllValuesToHost() noexcept
++    {
++        for (size_t i = 0; i < indexToUridMap.size(); ++i)
++            stateCache.setBits (i, newClientValue);
++    }
++
+ private:
+     void audioProcessorParameterChanged (AudioProcessor*, int parameterIndex, float value) override
+     {
+@@ -323,6 +340,9 @@ public:
+             return false;
+         }
+ 
++        if (! info->getIsPlaying())
++            return true;
++
+         if (const auto oldSampleTime = info->getTimeInSamples())
+         {
+             const auto newSampleTime = *oldSampleTime + numSamples;
+@@ -333,25 +353,19 @@ public:
+         const auto bpm = info->getBpm();
+         const auto sig = info->getTimeSignature();
+ 
+-        if (bpm.hasValue() && sig.hasValue())
++        if (bpm.hasValue() && sig.hasValue() && sig->denominator > 0 && beatsPerBar > 0.0 && barBeat.has_value())
+         {
+-            const auto timeDeltaS = (double) numSamples / sampleRate;
+-            const auto bps = (double) *bpm / 60.0;
+-            const auto beatDelta = bps * timeDeltaS;
++            // The tempo counts quarter notes, whatever the meter.
++            const auto quarters = (double) *bpm / 60.0 * (double) numSamples / sampleRate;
++            const auto unwrapped = *barBeat + quarters * (double) sig->denominator / 4.0;
++            const auto numBarsElapsed = (int64_t) std::floor (unwrapped / beatsPerBar);
++            barBeat = unwrapped - (double) numBarsElapsed * beatsPerBar;
+ 
+-            if (barBeat.has_value())
+-            {
+-                barBeat = (float) ((double) *barBeat + beatDelta);
++            if (const auto oldBarCount = info->getBarCount())
++                info->setBarCount (*oldBarCount + numBarsElapsed);
+ 
+-                const auto numBarsElapsed = (int64_t) std::floor (*barBeat / (double) sig->numerator);
+-                barBeat = (float) ((double) *barBeat - (double) numBarsElapsed * (double) sig->numerator);
+-
+-                if (const auto oldBarCount = info->getBarCount())
+-                {
+-                    const auto newBarCount = *oldBarCount + numBarsElapsed;
+-                    info->setBarCount (newBarCount);
+-                }
+-            }
++            if (const auto oldPpq = info->getPpqPosition())
++                setPpq (*oldPpq + quarters);
+         }
+ 
+         return true;
+@@ -388,6 +402,9 @@ public:
+ 
+         lv2_atom_object_query (object, query);
+ 
++        const auto predicted = info;
++        const auto predictedBarBeat = barBeat;
++
+         info.emplace();
+ 
+         // Carla always seems to give us an integral 'beat' even though I'd expect
+@@ -404,11 +421,33 @@ public:
+         info->setBarCount (parser.parseNumericAtom<int64_t> (atomBar));
+         barBeat = parser.parseNumericAtom<float> (atomBarBeat);
+ 
++        beatsPerBar = (double) numerator.value_or (0.0f);
++
+         if (const auto parsed = parser.parseNumericAtom<int64_t> (atomFrame))
+         {
+             info->setTimeInSamples (*parsed);
+             info->setTimeInSeconds ((double) *parsed / sampleRate);
+         }
++
++        const auto bar = info->getBarCount();
++
++        if (! barBeat.has_value() || ! denominator.has_value() || *denominator <= 0 || beatsPerBar <= 0.0)
++            return;
++
++        // REAPER's 'beat' is the song position in quarter notes; Carla's is the whole beat within the bar, and Ardour sends none.
++        const auto beat = parser.parseNumericAtom<double> (atomBeat);
++        const auto countsInBar = beat.has_value() && approximatelyEqual (*beat, std::floor (*beat))
++                                 && *beat <= *barBeat && *barBeat <= *beat + 1.0;
++
++        if (beat.has_value() && ! countsInBar)
++        {
++            setPpq (*beat);
++        }
++        else if (bar.hasValue())
++        {
++            setPpq (((double) *bar * beatsPerBar + *barBeat) * 4.0 / (double) *denominator);
++            keepIfSteady (predicted, predictedBarBeat);
++        }
+     }
+ 
+     Optional<PositionInfo> getPosition() const override
+@@ -417,9 +456,38 @@ public:
+     }
+ 
+ private:
++    /*  Ardour rounds the beat to 1/1920, many samples at a time: while the song simply runs on, our own count is the
++        better position, and a plugin locked to it hears no jumps.
++    */
++    void keepIfSteady (const std::optional<PositionInfo>& predicted, std::optional<double> predictedBarBeat)
++    {
++        if (! predicted.has_value() || ! predicted->getIsPlaying() || ! info->getIsPlaying() || ! predictedBarBeat.has_value())
++            return;
++
++        const auto oldTime = predicted->getTimeInSamples(), newTime = info->getTimeInSamples();
++        const auto oldPpq = predicted->getPpqPosition(), newPpq = info->getPpqPosition();
++
++        if (! oldTime.hasValue() || ! newTime.hasValue() || std::abs (*oldTime - *newTime) > 1
++            || ! oldPpq.hasValue() || ! newPpq.hasValue() || std::abs (*oldPpq - *newPpq) > 1.0 / 960.0
++            || predicted->getTimeSignature() != info->getTimeSignature())
++            return;
++
++        barBeat = predictedBarBeat;
++        info->setBarCount (predicted->getBarCount());
++        setPpq (*oldPpq);
++    }
++
++    /*  Only with a time signature and a position in the bar. */
++    void setPpq (double ppq)
++    {
++        info->setPpqPosition (ppq);
++        info->setPpqPositionOfLastBarStart (ppq - *barBeat * 4.0 / (double) info->getTimeSignature()->denominator);
++    }
++
+     lv2_shared::NumericAtomParser parser;
+     std::optional<PositionInfo> info;
+-    std::optional<float> barBeat;
++    std::optional<double> barBeat;
++    double beatsPerBar = 0.0;
+     double sampleRate;
+ 
+    #define X(str) const LV2_URID m##str = parser.map (str);
+@@ -572,6 +640,10 @@ public:
+     void activate()
+     {
+         playHead.invalidate();
++
++        // LV2 requires activate() to clear everything that depends on what the instance played before.
++        const ScopedLock lock { processor->getCallbackLock() };
++        processor->reset();
+     }
+ 
+     template<typename UnaryFunction>
+@@ -627,6 +699,7 @@ public:
+             };
+ 
+             patchSetHelper.processPatchSet (event, Callback { *this });
++            processPatchGet (event);
+ 
+             playHead.readNewInfo (event);
+ 
+@@ -661,7 +734,15 @@ public:
+ 
+                 if (auto* param = processor->getBypassParameter())
+                 {
+-                    param->setValueNotifyingHost (isEnabled ? 0.0f : 1.0f);
++                    // Forward only changes of lv2:enabled, so a bypass set through the parameter itself sticks.
++                    if (lastEnabled != isEnabled)
++                    {
++                        if (lastEnabled.has_value() || ! isEnabled)
++                            param->setValueNotifyingHost (isEnabled ? 0.0f : 1.0f);
++
++                        lastEnabled = isEnabled;
++                    }
++
+                     processor->processBlock (audio, midi);
+                 }
+                 else if (isEnabled)
+@@ -838,6 +919,35 @@ public:
+     detail::PluginScaleFactorManager& getScaleManager() { return scaleManager; }
+ 
+ private:
++    // A host may ask for values instead of reading lv2:default: REAPER shows 0 until it is answered.
++    void processPatchGet (const LV2_Atom_Event* event) noexcept
++    {
++        if (event->body.type != patchSetHelper.mLV2_ATOM__Object)
++            return;
++
++        const auto* object = reinterpret_cast<const LV2_Atom_Object*> (&event->body);
++
++        if (object->body.otype != mLV2_PATCH__Get)
++            return;
++
++        const LV2_Atom* subject  = nullptr;
++        const LV2_Atom* property = nullptr;
++
++        LV2_Atom_Object_Query query[] { { patchSetHelper.mLV2_PATCH__subject,  &subject },
++                                        { patchSetHelper.mLV2_PATCH__property, &property },
++                                        LV2_ATOM_OBJECT_QUERY_END };
++
++        lv2_atom_object_query (object, query);
++
++        if (! patchSetHelper.isPlugin (subject))
++            return;
++
++        if (property == nullptr)
++            parameters.sendAllValuesToHost();
++        else if (property->type == patchSetHelper.mLV2_ATOM__URID)
++            parameters.sendValueToHost (reinterpret_cast<const LV2_Atom_URID*> (property)->body);
++    }
++
+     void audioProcessorParameterChanged (AudioProcessor*, int, float) override {}
+ 
+     void audioProcessorChanged (AudioProcessor*, const ChangeDetails& details) override
+@@ -882,6 +992,7 @@ private:
+                   processor->getTotalNumOutputChannels() };
+     lv2_shared::PatchSetHelper patchSetHelper { mapFeature, JucePlugin_LV2URI };
+     PlayHead playHead;
++    std::optional<bool> lastEnabled;
+     MidiBuffer midi;
+     AudioBuffer<float> audio;
+     std::atomic<bool> shouldSendStateChange { false };
+@@ -894,6 +1005,7 @@ private:
+     X (LV2_BUF_SIZE__maxBlockLength)
+     X (LV2_BUF_SIZE__sequenceSize)
+     X (LV2_MIDI__MidiEvent)
++    X (LV2_PATCH__Get)
+     X (LV2_PATCH__Set)
+     X (LV2_STATE__StateChanged)
+    #undef X
+@@ -901,6 +1013,56 @@ private:
+     JUCE_LEAK_DETECTOR (LV2PluginInstance)
+ };
+ 
++//==============================================================================
++#if JUCE_LINUX || JUCE_BSD
++/*  Holds the message thread while the host creates or deletes an instance on a thread of its own: the
++    processor's timers and async updates run on that thread and would meet one half built or half gone.
++
++    The wait for it is bounded. With an editor open the message thread is the host's UI thread, which the
++    host may be blocking until this very call returns; blocked there, it is not in the processor either.
++*/
++class ScopedMessageThreadHold
++{
++public:
++    ScopedMessageThreadHold()
++    {
++        if (MessageManager::getInstance()->isThisTheMessageThread())
++            return;
++
++        std::mutex mutex;
++        std::condition_variable condition;
++        auto finished = false;
++
++        std::thread timeout { [&]
++        {
++            std::unique_lock guard { mutex };
++
++            if (! condition.wait_for (guard, std::chrono::seconds (1), [&] { return finished; }))
++                lock.abort();
++        } };
++
++        lock.tryEnter();
++
++        {
++            const std::scoped_lock guard { mutex };
++            finished = true;
++        }
++
++        condition.notify_all();
++        timeout.join();
++    }
++
++private:
++    // In this order: the last instance's message thread is stopped once the lock is gone, or it would never end.
++    ScopedJuceInitialiser_GUI scopedJuceInitialiser;
++    SharedResourcePointer<detail::MessageThread> messageThread;
++    MessageManager::Lock lock;
++
++    JUCE_DECLARE_NON_COPYABLE (ScopedMessageThreadHold)
++    JUCE_DECLARE_NON_MOVEABLE (ScopedMessageThreadHold)
++};
++#endif
++
+ //==============================================================================
+ struct RecallFeature
+ {
+@@ -1519,6 +1681,10 @@ LV2_SYMBOL_EXPORT const LV2_Descriptor* lv2_descriptor (uint32_t index)
+                 return nullptr;
+             }
+ 
++           #if JUCE_LINUX || JUCE_BSD
++            const ScopedMessageThreadHold hold;
++           #endif
++
+             return new LV2PluginInstance { sampleRate, *blockSize, pathToBundle, *mapFeature };
+         },
+         [] (LV2_Handle instance, uint32_t port, void* data)
+@@ -1533,6 +1699,10 @@ LV2_SYMBOL_EXPORT const LV2_Descriptor* lv2_descriptor (uint32_t index)
+         [] (LV2_Handle instance) { static_cast<LV2PluginInstance*> (instance)->deactivate(); },
+         [] (LV2_Handle instance)
+         {
++           #if JUCE_LINUX || JUCE_BSD
++            const ScopedMessageThreadHold hold;
++           #endif
++
+             JUCE_AUTORELEASEPOOL
+             {
+                 delete static_cast<LV2PluginInstance*> (instance);

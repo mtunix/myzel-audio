@@ -163,19 +163,18 @@ namespace
     /** Typed text that does not parse leaves the parameter where it is. */
     template <typename Parameter, typename... Extra>
     void addFloatOf (Layout& layout, const char* id, const String& name, NormalisableRange<float> range,
-                     float defaultValue, const char* label, ToText toText, FromText fromText, Extra... extra)
+                     float defaultValue, ToText toText, FromText fromText, Extra... extra)
     {
         layout.add (myzel::plugin::floatParameter<Parameter> (pid (id), name, range, defaultValue,
                                                               AudioParameterFloatAttributes()
-                                                                  .withLabel (label)
                                                                   .withStringFromValueFunction ([toText] (float v, int) { return toText (v); }),
                                                               fromText, extra...));
     }
 
     void addFloat (Layout& layout, const char* id, const String& name, NormalisableRange<float> range,
-                   float defaultValue, const char* label, ToText toText, FromText fromText)
+                   float defaultValue, ToText toText, FromText fromText)
     {
-        addFloatOf<AudioParameterFloat> (layout, id, name, range, defaultValue, label, std::move (toText), std::move (fromText));
+        addFloatOf<AudioParameterFloat> (layout, id, name, range, defaultValue, std::move (toText), std::move (fromText));
     }
 
     void addChoice (Layout& layout, const char* id, const char* name, const StringArray& choices, int defaultIndex)
@@ -185,17 +184,17 @@ namespace
 
     void addPercent (Layout& layout, const char* id, const String& name, float defaultValue)
     {
-        addFloat (layout, id, name, linearRange (0.0f, 100.0f), defaultValue, "%", percentText, onlyNumberIn);
+        addFloat (layout, id, name, linearRange (0.0f, 100.0f), defaultValue, percentText, onlyNumberIn);
     }
 
     void addTime (Layout& layout, const char* id, const char* name, float defaultValue)
     {
-        addFloat (layout, id, name, skewedTimeRange (envTimeMaxMs, envTimeCentreMs), defaultValue, "ms", timeText, millisecondsIn);
+        addFloat (layout, id, name, skewedTimeRange (envTimeMaxMs, envTimeCentreMs), defaultValue, timeText, millisecondsIn);
     }
 
     void addCutoff (Layout& layout, const char* id, const char* name)
     {
-        addFloat (layout, id, name, logRange (cutoffMinHz, cutoffMaxHz), cutoffMaxHz, "Hz", hzText, hertzIn);
+        addFloat (layout, id, name, logRange (cutoffMinHz, cutoffMaxHz), cutoffMaxHz, hzText, hertzIn);
     }
 }
 
@@ -237,11 +236,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     Layout layout;
 
-    addFloat (layout, volume, "Volume", linearRange (volumeMinDb, volumeMaxDb), 0.0f, "dB", volumeText, volumeIn);
-    addFloat (layout, pan, "Pan", linearRange (-panRange, panRange), 0.0f, "", panText, panIn);
-    addFloat (layout, tune, "Tune", linearRange (-tuneRangeSemis, tuneRangeSemis), 0.0f, "st", semitonesText, semitonesIn);
+    addFloat (layout, volume, "Volume", linearRange (volumeMinDb, volumeMaxDb), 0.0f, volumeText, volumeIn);
+    addFloat (layout, pan, "Pan", linearRange (-panRange, panRange), 0.0f, panText, panIn);
+    addFloat (layout, tune, "Tune", linearRange (-tuneRangeSemis, tuneRangeSemis), 0.0f, semitonesText, semitonesIn);
 
-    addFloat (layout, glide, "Glide", skewedTimeRange (glideMaxMs, glideCentreMs), 0.0f, "ms",
+    addFloat (layout, glide, "Glide", skewedTimeRange (glideMaxMs, glideCentreMs), 0.0f,
               [] (float v) { return exactlyEqual (v, 0.0f) ? String ("Off") : timeText (v); },
               [] (const String& s) { return s == "off" ? std::optional<float> (0.0f) : millisecondsIn (s); });
 
@@ -249,7 +248,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     for (int i = 0; i < numMacros; ++i)
         addFloatOf<MacroParameter> (layout, macroIds()[i].toRawUTF8(), "Macro " + String (i + 1), linearRange (0.0f, 100.0f),
-                                    0.0f, "%", percentText, onlyNumberIn, i);
+                                    0.0f, percentText, onlyNumberIn, i);
 
     addCutoff (layout, filter1Cutoff, "Filter 1 Cutoff");
     addPercent (layout, filter1Resonance, "Filter 1 Resonance", 0.0f);

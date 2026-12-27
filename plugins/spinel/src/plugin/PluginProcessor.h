@@ -29,6 +29,7 @@ public:
 
     void prepareToPlay (double sampleRate, int maximumBlockSize) override;
     void releaseResources() override {}
+    void reset() override { engine.reset(); }
     bool isBusesLayoutSupported (const BusesLayout&) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;

@@ -59,7 +59,7 @@ namespace
         const char* id;
         const char* name;
         float min, max, defaultValue;
-        const char* label;
+        const char* unit;
         Mapping mapping;
         float centre = 0.0f;
     };
@@ -174,7 +174,7 @@ TEST_CASE ("Parameters: names, ranges, defaults, units and choice lists", "[para
         CHECK (juce::exactlyEqual (rp->range.start, c.min));
         CHECK (juce::exactlyEqual (rp->range.end, c.max));
         CHECK_THAT (defaultOf (p, c.id), WithinAbs (c.defaultValue, 1.0e-4 * std::max (1.0f, std::abs (c.defaultValue))));
-        CHECK (rp->getLabel() == c.label);
+        myzel::testing::checkUnit (*rp, c.unit);
         CHECK (juce::exactlyEqual (rp->convertFrom0to1 (0.0f), c.min));
         CHECK (juce::exactlyEqual (rp->convertFrom0to1 (1.0f), c.max));
     }

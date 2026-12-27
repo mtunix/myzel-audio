@@ -25,16 +25,16 @@ namespace
 
     /** A float parameter whose typed entry leaves it where it is when the text does not parse. */
     std::unique_ptr<AudioParameterFloat> number (const char* id, const String& name, NormalisableRange<float> range,
-                                                 float def, const String& label, Format format, Parse parse)
+                                                 float def, Format format, Parse parse)
     {
         return myzel::plugin::floatParameter (pid (id), name, range, def,
-                                              FloatAttrs().withLabel (label).withStringFromValueFunction ([format] (float v, int) { return format (v); }),
+                                              FloatAttrs().withStringFromValueFunction ([format] (float v, int) { return format (v); }),
                                               [parse] (const String& s) { return parse (myzel::plugin::plainNumber (s)); });
     }
 
     std::unique_ptr<AudioParameterFloat> percent (const char* id, const String& name, float def)
     {
-        return number (id, name, { 0.0f, 100.0f, 0.01f }, def, "%",
+        return number (id, name, { 0.0f, 100.0f, 0.01f }, def,
                        [] (float v) { return String (roundToInt (v)) + " %"; }, numberAnywhereIn);
     }
 
@@ -44,7 +44,7 @@ namespace
     {
         const String low (below), mid (middle), high (above);
 
-        return number (id, name, { -100.0f, 100.0f, 0.01f }, 0.0f, "%",
+        return number (id, name, { -100.0f, 100.0f, 0.01f }, 0.0f,
                        [low, mid, high] (float v)
                        {
                            const auto rounded = roundToInt (std::abs (v));
@@ -68,7 +68,7 @@ namespace
         const auto* typeParam = &type;
         auto synced = [sync] { return sync != nullptr && sync->get(); };
 
-        return number (id, name, { 0.0f, 100.0f, 0.01f }, 50.0f, "%",
+        return number (id, name, { 0.0f, 100.0f, 0.01f }, 50.0f,
                        [control, typeParam, synced] (float v)
                        {
                            return String (typedControlText (control, typeParam->getIndex(), synced(), v));
@@ -180,7 +180,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (percent (damage, "Damage", 50.0f),
                 percent (chaos, "Chaos", 25.0f),
                 percent (mix, "Mix", 100.0f),
-                number (output, "Output", { -outputRangeDb, outputRangeDb, 0.01f }, 0.0f, "dB",
+                number (output, "Output", { -outputRangeDb, outputRangeDb, 0.01f }, 0.0f,
                         [] (float v)
                         {
                             // What rounds to zero has no sign.
@@ -190,7 +190,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
                         numberAnywhereIn),
                 toggle (bypass, "Bypass", false),
                 toggle (match, "Match", true),
-                number (bpm, "BPM", { bpmMin, bpmMax, 0.01f }, 120.0f, "BPM",
+                number (bpm, "BPM", { bpmMin, bpmMax, 0.01f }, 120.0f,
                         [] (float v) { return String (v, 1) + " BPM"; }, numberAnywhereIn));
 
     {
@@ -200,7 +200,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         layout.add (group (Module::glitch, moduleOn (Module::glitch), moduleAmount (Module::glitch), std::move (type),
                            choice (glitchRate, "Glitch Rate", glitchRateNames(), defaultGlitchRate),
                            std::move (length),
-                           number (glitchGroove, "Glitch Groove", { grooveMin, grooveMax, 0.01f }, grooveMin, "%",
+                           number (glitchGroove, "Glitch Groove", { grooveMin, grooveMax, 0.01f }, grooveMin,
                                    [] (float v)
                                    {
                                        if (v < grooveMin + 0.05f)

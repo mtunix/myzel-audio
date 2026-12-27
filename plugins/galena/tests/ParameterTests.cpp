@@ -141,7 +141,7 @@ TEST_CASE ("Parameters: ranges, defaults, 0.1 dB steps and the choice list", "[p
         CHECK (juce::exactlyEqual (rp->range.skew, 1.0f));
         CHECK (juce::exactlyEqual (defaultOf (p, c.id), c.defaultValue));
         CHECK (juce::exactlyEqual (rp->get(), c.defaultValue));
-        CHECK (rp->getLabel() == "dB");
+        myzel::testing::checkUnit (*rp, "dB");
         CHECK (juce::exactlyEqual (rp->convertFrom0to1 (0.0f), c.min));
         CHECK (juce::exactlyEqual (rp->convertFrom0to1 (1.0f), c.max));
 

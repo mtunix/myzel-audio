@@ -91,6 +91,16 @@ TEST_CASE ("Double: nothing learned is a plain delay at every range, playing or 
     }
 }
 
+TEST_CASE ("Double: a reset forgets the audio still in the delay", "[identity]")
+{
+    const Song song (3.0);
+    Pair rig (song);
+    Transport transport;
+    playSong (rig.dbl, transport, song.dblAudio, 0, song.samples(), { 512 }, true);
+    rig.dbl.reset();
+    CHECK (playSong (rig.dbl, transport, song.dblAudio, 0, song.samples(), { 512 }, true) == delayed (song.dblAudio, rig.dbl.getLatencySamples(), song.dblAudio.size()));
+}
+
 TEST_CASE ("Learn: the double's syllables land on the lead's", "[learn]")
 {
     for (const auto rate : { 44100.0, 48000.0, 96000.0 })

@@ -72,11 +72,10 @@ namespace
     String msText (float ms) { return (roundedTo (ms, 1) < 10.0f ? String (ms, 1) : String (roundToInt (ms))) + " ms"; }
 
     void addFloat (Layout& layout, const char* id, const char* name, NormalisableRange<float> range,
-                   float defaultValue, const char* label, ToText toText, FromText fromText)
+                   float defaultValue, ToText toText, FromText fromText)
     {
         layout.add (myzel::plugin::floatParameter (pid (id), name, range, defaultValue,
                                                    AudioParameterFloatAttributes()
-                                                       .withLabel (label)
                                                        .withStringFromValueFunction ([toText] (float v, int) { return toText (v); }),
                                                    fromText));
     }
@@ -95,7 +94,7 @@ namespace
     void addDb (Layout& layout, const char* id, const char* name, float min, float max, float defaultValue,
                 const char* unit = "dB", bool showSign = true)
     {
-        addFloat (layout, id, name, linearRange (min, max), defaultValue, unit,
+        addFloat (layout, id, name, linearRange (min, max), defaultValue,
                   [unit, showSign] (float v) { return dbText (v, unit, showSign); }, onlyNumberIn);
     }
 
@@ -107,13 +106,13 @@ namespace
 
     void addHz (Layout& layout, const char* id, const char* name, float min, float max, float defaultValue)
     {
-        addFloat (layout, id, name, logRange (min, max), defaultValue, "Hz", hzText, hertzIn);
+        addFloat (layout, id, name, logRange (min, max), defaultValue, hzText, hertzIn);
     }
 
     void addMs (Layout& layout, const char* id, const char* name, NormalisableRange<float> range, float defaultValue,
                 ToText toText = msText)
     {
-        addFloat (layout, id, name, range, defaultValue, "ms", std::move (toText), millisecondsIn);
+        addFloat (layout, id, name, range, defaultValue, std::move (toText), millisecondsIn);
     }
 }
 
@@ -159,7 +158,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     addChoice (layout, shape, "Shape", shapeNames(), static_cast<int> (Shape::split));
     addChoice (layout, detection, "Detection", detectionNames(), static_cast<int> (Detection::voice));
 
-    addFloat (layout, focus, "Vowel Guard", linearRange (0.0f, 100.0f), focusDefault, "%",
+    addFloat (layout, focus, "Vowel Guard", linearRange (0.0f, 100.0f), focusDefault,
               [] (float v) { return String (roundToInt (v)) + " %"; }, onlyNumberIn);
 
     addBool (layout, speedAuto, "Speed Auto", true, "Manual", "Auto");
@@ -170,7 +169,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     addChoice (layout, stereo, "Stereo", stereoModeNames(), static_cast<int> (StereoMode::linked));
     addChoice (layout, key, "Key", keySourceNames(), static_cast<int> (KeySource::internal));
 
-    addFloat (layout, keyHpf, "Key HPF", logRange (keyHpfMinHz, keyHpfMaxHz), keyHpfMinHz, "Hz",
+    addFloat (layout, keyHpf, "Key HPF", logRange (keyHpfMinHz, keyHpfMaxHz), keyHpfMinHz,
               [] (float v) { return isKeyHpfOff (v) ? String ("Off") : hzText (v); },
               [] (const String& s) { return s == "off" ? std::optional<float> (keyHpfMinHz) : hertzIn (s); });
 
@@ -185,7 +184,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     addHz (layout, harshFreq, "Harsh Freq", harshFreqMinHz, harshFreqMaxHz, harshFreqDefaultHz);
 
     // Octaves are already logarithmic in frequency: a linear knob.
-    addFloat (layout, harshWidth, "Harsh Width", linearRange (harshWidthMinOct, harshWidthMaxOct), harshWidthDefaultOct, "oct",
+    addFloat (layout, harshWidth, "Harsh Width", linearRange (harshWidthMinOct, harshWidthMaxOct), harshWidthDefaultOct,
               [] (float v) { return String (v, 2) + " oct"; }, onlyNumberIn);
 
     addBool (layout, harshSpeedAuto, "Harsh Speed Auto", true, "Manual", "Auto");

@@ -42,7 +42,7 @@ namespace
     {
         const char* id;
         float min, max, defaultValue;
-        const char* label;
+        const char* unit;
     };
 
     struct Choice
@@ -157,7 +157,7 @@ TEST_CASE ("Parameters: ranges, defaults and units", "[parameters]")
         CHECK (juce::exactlyEqual (rp->range.start, c.min));
         CHECK (juce::exactlyEqual (rp->range.end, c.max));
         CHECK_THAT (defaultOf (p, c.id), WithinAbs (c.defaultValue, 1.0e-3));
-        CHECK (rp->getLabel() == c.label);
+        myzel::testing::checkUnit (*rp, c.unit);
         CHECK (juce::exactlyEqual (rp->convertFrom0to1 (0.0f), c.min));
         CHECK (juce::exactlyEqual (rp->convertFrom0to1 (1.0f), c.max));
     }
@@ -200,7 +200,7 @@ TEST_CASE ("Parameters: Vowel Guard is the name hosts show for the frozen ID foc
     auto& rp = parameter (p, params::focus);
     CHECK (rp.getParameterID() == "focus");
     CHECK (rp.getName (64) == "Vowel Guard");
-    CHECK (rp.getLabel() == "%");
+    myzel::testing::checkUnit (rp, "%");
 }
 
 TEST_CASE ("Parameters: frequencies and releases travel equally per octave", "[parameters]")

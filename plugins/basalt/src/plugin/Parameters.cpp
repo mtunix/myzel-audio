@@ -162,11 +162,10 @@ namespace
     }
 
     void addFloat (Layout& layout, const char* id, const char* name, NormalisableRange<float> range,
-                   float defaultValue, const char* label, ToText toText, FromText fromText)
+                   float defaultValue, ToText toText, FromText fromText)
     {
         layout.add (myzel::plugin::floatParameter (pid (id), name, range, defaultValue,
                                                    AudioParameterFloatAttributes()
-                                                       .withLabel (label)
                                                        .withStringFromValueFunction ([toText] (float v, int) { return toText (v); }),
                                                    fromText));
     }
@@ -206,7 +205,7 @@ namespace
     void addDb (Layout& layout, const char* id, const char* name, float min, float max, float defaultValue,
                 const char* unit = "dB", bool showSign = true)
     {
-        addFloat (layout, id, name, linearRange (min, max), defaultValue, unit,
+        addFloat (layout, id, name, linearRange (min, max), defaultValue,
                   [unit, showSign] (float v) { return dbText (v, unit, showSign); }, onlyNumberIn);
     }
 
@@ -218,12 +217,12 @@ namespace
 
     void addHz (Layout& layout, const char* id, const char* name, float min, float max, float defaultValue)
     {
-        addFloat (layout, id, name, logRange (min, max), defaultValue, "Hz", hzText, hertzIn);
+        addFloat (layout, id, name, logRange (min, max), defaultValue, hzText, hertzIn);
     }
 
     void addPercent (Layout& layout, const char* id, const char* name, float defaultValue)
     {
-        addFloat (layout, id, name, linearRange (0.0f, 100.0f), defaultValue, "%", percentText, onlyNumberIn);
+        addFloat (layout, id, name, linearRange (0.0f, 100.0f), defaultValue, percentText, onlyNumberIn);
     }
 }
 
@@ -265,10 +264,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     addChoice (layout, model, "Model", modelNames(), static_cast<int> (Model::clean));
     addChoice (layout, vcaDetector, "VCA Detector", vcaDetectorNames(), static_cast<int> (VcaDetector::peak));
     addDb (layout, threshold, "Threshold", thresholdMinDb, 0.0f, thresholdDefaultDb, "dBFS");
-    addFloat (layout, ratio, "Ratio", ratioRange(), ratioDefault, "", ratioText, ratioIn);
+    addFloat (layout, ratio, "Ratio", ratioRange(), ratioDefault, ratioText, ratioIn);
     addAmount (layout, knee, "Knee", 0.0f, kneeMaxDb, kneeDefaultDb);
-    addFloat (layout, attack, "Attack", logRange (attackMinMs, attackMaxMs), attackDefaultMs, "ms", timeText, millisecondsIn);
-    addFloat (layout, release, "Release", logRange (releaseMinMs, releaseMaxMs), releaseDefaultMs, "ms", timeText, millisecondsIn);
+    addFloat (layout, attack, "Attack", logRange (attackMinMs, attackMaxMs), attackDefaultMs, timeText, millisecondsIn);
+    addFloat (layout, release, "Release", logRange (releaseMinMs, releaseMaxMs), releaseDefaultMs, timeText, millisecondsIn);
     addBool (layout, autoRelease, "Auto Release", true);
     addAmount (layout, range, "Range", 0.0f, rangeMaxDb, rangeDefaultDb);
     addDb (layout, floor, "Floor", floorMinDb, floorMaxDb, floorDefaultDb, "dBFS");
@@ -283,21 +282,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     addAmount (layout, target, "Target", targetMinDb, targetMaxDb, targetDefaultDb);
 
-    addFloat (layout, lookahead, "Look-ahead", linearRange (0.0f, lookaheadMaxMs), 0.0f, "ms",
+    addFloat (layout, lookahead, "Look-ahead", linearRange (0.0f, lookaheadMaxMs), 0.0f,
               [] (float v) { return String (v, 2) + " ms"; }, millisecondsIn);
     addChoice (layout, stereo, "Stereo", stereoModeNames(), static_cast<int> (StereoMode::linked));
     addPercent (layout, link, "Stereo Link", 100.0f);
     addChoice (layout, key, "Key", keySourceNames(), static_cast<int> (KeySource::internal));
 
-    addFloat (layout, keyHpf, "Key HPF", logRange (keyHpfMinHz, keyHpfMaxHz), keyHpfMinHz, "Hz",
+    addFloat (layout, keyHpf, "Key HPF", logRange (keyHpfMinHz, keyHpfMaxHz), keyHpfMinHz,
               [] (float v) { return isKeyHpfOff (v) ? String ("Off") : hzText (v); },
               [] (const String& s) { return s == "off" ? std::optional<float> (keyHpfMinHz) : hertzIn (s); });
-    addFloat (layout, keyLpf, "Key LPF", logRange (keyLpfMinHz, keyLpfMaxHz), keyLpfMaxHz, "Hz",
+    addFloat (layout, keyLpf, "Key LPF", logRange (keyLpfMinHz, keyLpfMaxHz), keyLpfMaxHz,
               [] (float v) { return isKeyLpfOff (v) ? String ("Off") : hzText (v); },
               [] (const String& s) { return s == "off" ? std::optional<float> (keyLpfMaxHz) : hertzIn (s); });
     addHz (layout, keyBellFreq, "Key Bell Freq", keyBellMinHz, keyBellMaxHz, keyBellDefaultHz);
     addDb (layout, keyBellGain, "Key Bell Gain", -keyBellRangeDb, keyBellRangeDb, 0.0f);
-    addFloat (layout, keyBellQ, "Key Bell Q", logRange (keyBellQMin, keyBellQMax), keyBellQDefault, "",
+    addFloat (layout, keyBellQ, "Key Bell Q", logRange (keyBellQMin, keyBellQMax), keyBellQDefault,
               [] (float v) { return String (v, 2); }, onlyNumberIn);
 
     addChoice (layout, listen, "Listen", listenNames(), static_cast<int> (Listen::output));

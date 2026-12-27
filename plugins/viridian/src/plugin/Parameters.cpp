@@ -242,21 +242,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (floatParameter (
         pid (drive), "Drive", NormalisableRange<float> { driveMinDb, driveMaxDb, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("dB").withStringFromValueFunction (dbText), numberAnywhereIn));
+        FloatAttrs().withStringFromValueFunction (dbText), numberAnywhereIn));
 
     layout.add (switchParameter (pid (autoGain), "Auto Gain", true));
     layout.add (switchParameter (pid (eqIn), "EQ In", true));
 
     layout.add (floatParameter (
         pid (output), "Output", NormalisableRange<float> { -outputRangeDb, outputRangeDb, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("dB").withStringFromValueFunction (dbText), numberAnywhereIn));
+        FloatAttrs().withStringFromValueFunction (dbText), numberAnywhereIn));
 
     layout.add (choiceParameter (
         pid (stereo), "Stereo", stereoModeNames(), static_cast<int> (StereoMode::stereo)));
 
     layout.add (floatParameter (
         pid (tolerance), "Tolerance", NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("%").withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withStringFromValueFunction ([] (float v, int)
         {
             return v < 0.05f ? String ("Matched") : String (v, 1) + " %";
         }),
@@ -264,7 +264,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (floatParameter (
         pid (noise), "Noise", NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("%").withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withStringFromValueFunction ([] (float v, int)
         {
             return v < 0.05f ? String ("Off") : String (v, 1) + " %";
         }),

@@ -95,8 +95,7 @@ namespace
 
     FloatAttrs percentAttrs()
     {
-        return FloatAttrs().withLabel ("%")
-            .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " %"; });
+        return FloatAttrs().withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " %"; });
     }
 
     String formatSeconds (float s)
@@ -338,16 +337,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (floatParameter (
         pid (decay), "Decay", logRange (decayMinS, decayMaxS), 3.0f,
-        FloatAttrs().withLabel ("s")
-            .withStringFromValueFunction ([] (float v, int) { return formatSeconds (v); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return formatSeconds (v); }),
         parseSeconds));
 
     layout.add (switchParameter (pid (freeze), "Freeze", false));
 
     layout.add (floatParameter (
         pid (preDelay), "Pre-delay", frequencyRange (0.0f, preDelayMaxMs, 80.0f), 20.0f,
-        FloatAttrs().withLabel ("ms")
-            .withStringFromValueFunction ([] (float v, int) { return formatMs (v); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return formatMs (v); }),
         parseMs));
 
     percent (size, "Size", 50.0f);
@@ -371,8 +368,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (floatParameter (
         pid (output), "Output",
         NormalisableRange<float> { -outputRangeDb, outputRangeDb, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("dB")
-            .withStringFromValueFunction ([] (float v, int) { return formatDb (v); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return formatDb (v); }),
         numberIn));
 
     layout.add (switchParameter (pid (duck), "Duck", false));
@@ -407,20 +403,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (floatParameter (
         pid (inLowCut), "Input Low Cut", frequencyRange (inLowCutMinHz, inLowCutMaxHz, 100.0f), inLowCutMinHz,
-        FloatAttrs().withLabel ("Hz")
-            .withStringFromValueFunction ([] (float v, int) { return isInLowCutOff (v) ? String ("Off") : formatHz (v, isInLowCutOff); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return isInLowCutOff (v) ? String ("Off") : formatHz (v, isInLowCutOff); }),
         [] (const String& s) { return parseHz (s, inLowCutMinHz); }));
 
     layout.add (floatParameter (
         pid (inHighCut), "Input High Cut", frequencyRange (inHighCutMinHz, inHighCutMaxHz, 5000.0f), inHighCutMaxHz,
-        FloatAttrs().withLabel ("Hz")
-            .withStringFromValueFunction ([] (float v, int) { return isInHighCutOff (v) ? String ("Off") : formatHz (v, isInHighCutOff); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return isInHighCutOff (v) ? String ("Off") : formatHz (v, isInHighCutOff); }),
         [] (const String& s) { return parseHz (s, inHighCutMaxHz); }));
 
     layout.add (floatParameter (
         pid (duckAmount), "Duck Amount", NormalisableRange<float> { 0.0f, duckAmountMaxDb, 0.01f }, 3.0f,
-        FloatAttrs().withLabel ("dB")
-            .withStringFromValueFunction ([] (float v, int) { return v < 0.05f ? String ("0 dB") : formatDb (-v); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return v < 0.05f ? String ("0 dB") : formatDb (-v); }),
         [] (const String& s) -> std::optional<float>
         {
             if (const auto v = numberIn (s))
@@ -430,8 +423,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (floatParameter (
         pid (duckThreshold), "Duck Threshold", NormalisableRange<float> { duckThresholdMin, 0.0f, 0.01f }, -40.0f,
-        FloatAttrs().withLabel ("dB")
-            .withStringFromValueFunction ([] (float v, int) { return formatDb (v); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return formatDb (v); }),
         numberIn));
 
     {
@@ -439,8 +431,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         range.setSkewForCentre (300.0f);
         layout.add (floatParameter (
             pid (duckRelease), "Duck Release", range, 300.0f,
-            FloatAttrs().withLabel ("ms")
-                .withStringFromValueFunction ([] (float v, int) { return formatMs (v); }),
+            FloatAttrs().withStringFromValueFunction ([] (float v, int) { return formatMs (v); }),
             parseMs));
     }
 

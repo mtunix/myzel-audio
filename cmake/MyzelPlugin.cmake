@@ -207,6 +207,20 @@ function(myzel_add_plugin name)
         add_test(NAME "${name} LV2 bypass" COMMAND MyzelLv2Bypass "$<TARGET_FILE:${name}_LV2>")
         set_tests_properties("${name} LV2 bypass" PROPERTIES SKIP_RETURN_CODE 77)
 
+        add_test(NAME "${name} LV2 values" COMMAND MyzelLv2Bypass --values "$<TARGET_FILE:${name}_LV2>")
+        if(name IN_LIST MYZEL_LV2_NO_PARAMETERS)
+            set_tests_properties("${name} LV2 values" PROPERTIES SKIP_RETURN_CODE 77)
+        endif()
+
+        if(DEFINED MYZEL_LV2_POSITION_${name})
+            add_test(NAME "${name} LV2 transport" COMMAND MyzelLv2Bypass --position "$<TARGET_FILE:${name}_LV2>" ${MYZEL_LV2_POSITION_${name}})
+        else()
+            add_test(NAME "${name} LV2 transport" COMMAND MyzelLv2Bypass --transport "$<TARGET_FILE:${name}_LV2>")
+        endif()
+        if(name IN_LIST MYZEL_LV2_SILENT_PLUGINS)
+            set_tests_properties("${name} LV2 transport" PROPERTIES SKIP_RETURN_CODE 77)
+        endif()
+
         # JUCE's wrapper is the same in every plugin: two of them are enough.
         if(name IN_LIST MYZEL_LV2_LIFECYCLE_PLUGINS)
             add_test(NAME "${name} LV2 lifecycle" COMMAND MyzelLv2Bypass --lifecycle "$<TARGET_FILE:${name}_LV2>")

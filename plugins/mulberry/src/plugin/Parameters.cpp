@@ -80,14 +80,12 @@ namespace
 
     FloatAttrs percentAttrs()
     {
-        return FloatAttrs().withLabel ("%")
-            .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " %"; });
+        return FloatAttrs().withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " %"; });
     }
 
     FloatAttrs msAttrs()
     {
-        return FloatAttrs().withLabel ("ms")
-            .withStringFromValueFunction ([] (float v, int) { return formatMs (v); });
+        return FloatAttrs().withStringFromValueFunction ([] (float v, int) { return formatMs (v); });
     }
 
     String formatMultiplier (float x) { return String (x, 2) + "x"; }
@@ -280,8 +278,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (floatParameter (
         pid (wobble), "Wobble", NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, 50.0f,
-        FloatAttrs().withLabel ("%")
-            .withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withStringFromValueFunction ([] (float v, int)
             {
                 if (v < 0.05f) return String ("Off");
                 if (std::abs (v - 50.0f) < 0.5f) return String ("Nominal");
@@ -300,14 +297,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (floatParameter (
         pid (lowCut), "Low Cut", frequencyRange (lowCutOffHz, lowCutMaxHz, 150.0f), lowCutOffHz,
-        FloatAttrs().withLabel ("Hz")
-            .withStringFromValueFunction ([] (float v, int) { return isLowCutOff (v) ? String ("Off") : formatHz (v, isLowCutOff); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return isLowCutOff (v) ? String ("Off") : formatHz (v, isLowCutOff); }),
         [] (const String& s) { return parseHz (s, lowCutOffHz); }));
 
     layout.add (floatParameter (
         pid (highCut), "High Cut", frequencyRange (highCutMinHz, highCutOffHz, 5000.0f), highCutOffHz,
-        FloatAttrs().withLabel ("Hz")
-            .withStringFromValueFunction ([] (float v, int) { return isHighCutOff (v) ? String ("Off") : formatHz (v, isHighCutOff); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return isHighCutOff (v) ? String ("Off") : formatHz (v, isHighCutOff); }),
         [] (const String& s) { return parseHz (s, highCutOffHz); }));
 
     percent (paramA, "Param A", 50.0f);
@@ -333,8 +328,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (floatParameter (
         pid (output), "Output",
         NormalisableRange<float> { -outputRangeDb, outputRangeDb, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("dB")
-            .withStringFromValueFunction ([] (float v, int) { return formatDb (v); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return formatDb (v); }),
         numberIn));
 
     layout.add (switchParameter (pid (duck), "Duck", false));
@@ -344,8 +338,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     // Advanced deck ----------------------------------------------------------
     layout.add (floatParameter (
         pid (groove), "Groove", NormalisableRange<float> { 50.0f, 75.0f, 0.01f }, 50.0f,
-        FloatAttrs().withLabel ("%")
-            .withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withStringFromValueFunction ([] (float v, int)
             {
                 const auto isStraight = [] (float x) { return x < 50.05f; };
                 return isStraight (v) ? String ("Straight") : numberBeside (v, 0, isStraight) + " %";
@@ -354,7 +347,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (floatParameter (
         pid (feel), "Feel", NormalisableRange<float> { -feelMaxMs, feelMaxMs, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("ms").withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withStringFromValueFunction ([] (float v, int)
         {
             if (std::abs (v) < 0.05f) return String ("On the beat");
             return (v > 0.0f ? "Drag +" : "Push ") + String (v, 1) + " ms";
@@ -377,8 +370,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (floatParameter (
         pid (wobbleShape), "Wobble Shape", NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, 50.0f,
-        FloatAttrs().withLabel ("%")
-            .withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withStringFromValueFunction ([] (float v, int)
             {
                 const auto word = [] (float x) -> const char*
                 {
@@ -398,8 +390,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (floatParameter (
         pid (noise), "Noise", NormalisableRange<float> { 0.0f, 100.0f, 0.01f }, 0.0f,
-        FloatAttrs().withLabel ("%")
-            .withStringFromValueFunction ([] (float v, int)
+        FloatAttrs().withStringFromValueFunction ([] (float v, int)
             {
                 const auto isOff = [] (float x) { return x < 0.05f; };
                 return isOff (v) ? String ("Off") : numberBeside (v, 0, isOff) + " %";
@@ -412,8 +403,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (floatParameter (
         pid (duckAmount), "Duck Amount", NormalisableRange<float> { 0.0f, duckAmountMaxDb, 0.01f }, 3.0f,
-        FloatAttrs().withLabel ("dB")
-            .withStringFromValueFunction ([] (float v, int) { return v < 0.05f ? String ("0 dB") : formatDb (-v); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return v < 0.05f ? String ("0 dB") : formatDb (-v); }),
         [] (const String& s) -> std::optional<float>
         {
             if (const auto v = numberIn (s))
@@ -423,8 +413,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (floatParameter (
         pid (duckThreshold), "Duck Threshold", NormalisableRange<float> { duckThresholdMin, 0.0f, 0.01f }, -40.0f,
-        FloatAttrs().withLabel ("dB")
-            .withStringFromValueFunction ([] (float v, int) { return formatDb (v); }),
+        FloatAttrs().withStringFromValueFunction ([] (float v, int) { return formatDb (v); }),
         numberIn));
 
     {

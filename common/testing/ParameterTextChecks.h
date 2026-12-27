@@ -189,11 +189,27 @@ inline void checkChoiceNames (juce::AudioParameterChoice& choice, const juce::St
     CHECK (differing.isEmpty());
 }
 
+/** CHECKs that the text alone carries the unit: a VST3 host appends the label, and shows "0.0 dB dB" or "Off Hz". */
+inline void checkNoLabel (juce::AudioProcessorParameter& parameter)
+{
+    INFO (parameter.getName (128) << " shows \"" << parameter.getCurrentValueAsText() << "\"");
+    CHECK (parameter.getLabel() == juce::String());
+}
+
+/** CHECKs that the parameter's text half way along its range ends in the unit; a time may be in seconds. */
+inline void checkUnit (const juce::AudioProcessorParameter& parameter, const juce::String& unit)
+{
+    const auto text = parameter.getText (0.5f, 0);
+    INFO (parameter.getName (128) << " shows \"" << text << "\", unit " << unit);
+    CHECK ((text.endsWith (unit) || (unit == "ms" && text.endsWith (" s"))));
+}
+
 /** CHECKs every parameter of the processor. */
 inline void checkTextRoundTrips (juce::AudioProcessor& p, const juce::String& context = {})
 {
     for (auto* parameter : p.getParameters())
     {
+        checkNoLabel (*parameter);
         checkTextRoundTrip (*parameter, context);
         checkUnreadableText (*parameter, context);
         if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (parameter))

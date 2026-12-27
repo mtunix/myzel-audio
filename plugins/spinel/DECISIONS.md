@@ -74,3 +74,5 @@ Agreed with the user on 2026-12-25 (three rounds of questions).
 40. **A different lead is called one** (2026-12-27). If a track's levels do not rise and fall with the learned ones for six seconds, it is another take,
     however loud (`src/dsp/learn/NOTES.md`, *Another take*). Changed from start to end, the windows say so and ask to learn all of it, not a part.
     It works from what sessions already hold.
+41. **A reset empties the delay** (2026-12-27; *to confirm*) and keeps what is learned: without `reset()` the end of one render came out
+    at the start of the next where a host only reactivates (LV2; `common/DESIGN.md`).

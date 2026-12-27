@@ -1,11 +1,21 @@
 /*
     MyzelLv2Bypass <bundle's .so>: hosts a built LV2 plugin and checks that a bypass set through the
-    parameter sticks while lv2:enabled still bypasses and resumes (cmake/patches/juce-lv2.patch).
+    parameter sticks while lv2:enabled still bypasses and resumes (cmake/patches/juce-lv2-wrapper.patch).
     Exits 0 pass, 1 fail, 77 when the plugin has no bypass parameter.
 
     MyzelLv2Bypass --lifecycle <bundle's .so>: creates and deletes instances, as a host closing and opening songs does,
     while the plugin's message thread is at work on them: a changed parameter on its way into the state tree, and a
     session restored just before (the same patch). A crash fails it; so does a create or a delete that hangs (2 minutes in all).
+
+    MyzelLv2Bypass --values <bundle's .so>: asks an untouched instance for its values with patch:Get, as REAPER does before
+    it shows them, and checks that every parameter answers with its lv2:default and a changed one with its new value.
+
+    MyzelLv2Bypass --transport <bundle's .so>: plays the same bars twice with a deactivate and activate between them, which
+    must sound the same. Exits 77 when nothing comes out to compare.
+
+    MyzelLv2Bypass --position <bundle's .so> <id=value>...: the same with these parameters set, for a plugin whose sound then
+    follows the song position (Inkcap's glitches): other bars sound different, and the same bars sound the same whichever way
+    a host sends them.
 */
 
 #include <lv2/atom/atom.h>
@@ -19,10 +29,12 @@
 #include <lv2/urid/urid.h>
 
 #include <lv2/state/state.h>
+#include <lv2/time/time.h>
 
 #include <dlfcn.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -36,7 +48,9 @@
 #include <regex>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace
@@ -136,6 +150,11 @@ struct Plugin
     std::string bypassUri;
     std::vector<Port> ports;
     std::vector<std::string> parameterUris;
+    struct Range
+    {
+        float def = 0.0f, min = 0.0f, max = 1.0f;
+    };
+    std::map<std::string, Range> ranges;
 };
 
 /** Creates an instance; null if the plugin refuses. */
@@ -341,13 +360,22 @@ struct Instance
     /** One block that sets every parameter to `value`. */
     void play (float newValue)
     {
+        std::map<std::string, float> all;
+        for (const auto& uri : plugin.parameterUris)
+            all[uri] = newValue;
+        play (all);
+    }
+
+    /** One block that sets these parameters. */
+    void play (const std::map<std::string, float>& settings)
+    {
         LV2_URID_Map map { nullptr, mapUri };
         LV2_Atom_Forge forge;
         lv2_atom_forge_init (&forge, &map);
         lv2_atom_forge_set_buffer (&forge, reinterpret_cast<uint8_t*> (atomIn.data()), atomCapacity);
         LV2_Atom_Forge_Frame sequence;
         lv2_atom_forge_sequence_head (&forge, &sequence, 0);
-        for (const auto& uri : plugin.parameterUris)
+        for (const auto& [uri, value] : settings)
         {
             LV2_Atom_Forge_Frame object;
             lv2_atom_forge_frame_time (&forge, 0);
@@ -355,11 +383,91 @@ struct Instance
             lv2_atom_forge_key (&forge, mapUri (nullptr, LV2_PATCH__property));
             lv2_atom_forge_urid (&forge, mapUri (nullptr, uri.c_str()));
             lv2_atom_forge_key (&forge, mapUri (nullptr, LV2_PATCH__value));
-            lv2_atom_forge_float (&forge, newValue);
+            lv2_atom_forge_float (&forge, value);
             lv2_atom_forge_pop (&forge, &object);
         }
         lv2_atom_forge_pop (&forge, &sequence);
+        run();
+    }
 
+    void reactivate()
+    {
+        if (plugin.descriptor->deactivate != nullptr)
+            plugin.descriptor->deactivate (handle);
+        if (plugin.descriptor->activate != nullptr)
+            plugin.descriptor->activate (handle);
+    }
+
+    /** One block whose events hold a time:Position with these properties, or nothing. */
+    void playAt (const std::vector<std::pair<const char*, double>>& position)
+    {
+        LV2_URID_Map map { nullptr, mapUri };
+        LV2_Atom_Forge forge;
+        lv2_atom_forge_init (&forge, &map);
+        lv2_atom_forge_set_buffer (&forge, reinterpret_cast<uint8_t*> (atomIn.data()), atomCapacity);
+        LV2_Atom_Forge_Frame sequence, object;
+        lv2_atom_forge_sequence_head (&forge, &sequence, 0);
+        if (! position.empty())
+        {
+            lv2_atom_forge_frame_time (&forge, 0);
+            lv2_atom_forge_object (&forge, &object, 0, mapUri (nullptr, LV2_TIME__Position));
+            for (const auto& [uri, value] : position)
+            {
+                const std::string_view key { uri };
+                lv2_atom_forge_key (&forge, mapUri (nullptr, uri));
+                if (key == LV2_TIME__frame || key == LV2_TIME__bar)
+                    lv2_atom_forge_long (&forge, (int64_t) value);
+                else if (key == LV2_TIME__beatUnit)
+                    lv2_atom_forge_int (&forge, (int32_t) value);
+                else if (key == LV2_TIME__beat)
+                    lv2_atom_forge_double (&forge, value);
+                else
+                    lv2_atom_forge_float (&forge, (float) value);
+            }
+            lv2_atom_forge_pop (&forge, &object);
+        }
+        lv2_atom_forge_pop (&forge, &sequence);
+        run();
+    }
+
+    /** One block that asks for a parameter's value, or for all of them; what the plugin answers. */
+    std::map<std::string, float> ask (const std::string& parameterUri = {})
+    {
+        LV2_URID_Map map { nullptr, mapUri };
+        LV2_Atom_Forge forge;
+        lv2_atom_forge_init (&forge, &map);
+        lv2_atom_forge_set_buffer (&forge, reinterpret_cast<uint8_t*> (atomIn.data()), atomCapacity);
+        LV2_Atom_Forge_Frame sequence, object;
+        lv2_atom_forge_sequence_head (&forge, &sequence, 0);
+        lv2_atom_forge_frame_time (&forge, 0);
+        lv2_atom_forge_object (&forge, &object, 0, mapUri (nullptr, LV2_PATCH__Get));
+        if (! parameterUri.empty())
+        {
+            lv2_atom_forge_key (&forge, mapUri (nullptr, LV2_PATCH__property));
+            lv2_atom_forge_urid (&forge, mapUri (nullptr, parameterUri.c_str()));
+        }
+        lv2_atom_forge_pop (&forge, &object);
+        lv2_atom_forge_pop (&forge, &sequence);
+        run();
+
+        std::map<std::string, float> answers;
+        const auto* events = reinterpret_cast<const LV2_Atom_Sequence*> (atomOut.data());
+        LV2_ATOM_SEQUENCE_FOREACH (events, event)
+        {
+            const auto* obj = reinterpret_cast<const LV2_Atom_Object*> (&event->body);
+            const LV2_Atom* p = nullptr;
+            const LV2_Atom* v = nullptr;
+            if (obj->body.otype == mapUri (nullptr, LV2_PATCH__Set))
+                lv2_atom_object_get (obj, mapUri (nullptr, LV2_PATCH__property), &p, mapUri (nullptr, LV2_PATCH__value), &v, 0);
+            if (p != nullptr && v != nullptr)
+                if (const auto* uri = unmapUri (nullptr, reinterpret_cast<const LV2_Atom_URID*> (p)->body))
+                    answers[uri] = reinterpret_cast<const LV2_Atom_Float*> (v)->body;
+        }
+        return answers;
+    }
+
+    void run()
+    {
         auto* out = reinterpret_cast<LV2_Atom*> (atomOut.data());
         out->size = (uint32_t) (atomCapacity - sizeof (LV2_Atom));
         out->type = mapUri (nullptr, LV2_ATOM__Chunk);
@@ -442,6 +550,124 @@ int lifecycle (const Plugin& plugin)
     return 0;
 }
 
+int values (const Plugin& plugin)
+{
+    Instance i (plugin);
+    if (i.handle == nullptr)
+    {
+        std::fprintf (stderr, "no instance\n");
+        return 2;
+    }
+    if (plugin.ranges.empty())
+    {
+        std::printf ("  no parameters\n");
+        return 77;
+    }
+    i.run();     // what an instance reports unasked goes out in its first block
+
+    int wrong = 0;
+    const auto all = i.ask();
+    for (const auto& [uri, range] : plugin.ranges)
+    {
+        const auto expected = range.def;
+        const auto it = all.find (uri);
+        const auto one = i.ask (uri);
+        const auto same = [&] (float v) { return std::abs (v - expected) <= 1.0e-4f * std::max (1.0f, std::abs (expected)); };
+        if (it != all.end() && same (it->second) && one.size() == 1 && one.contains (uri) && same (one.at (uri)))
+            continue;
+        ++wrong;
+        std::printf ("  %s: default %g, %s\n", uri.c_str(), (double) expected,
+                     it == all.end() ? "no answer" : ("answered " + std::to_string (it->second)).c_str());
+    }
+    std::printf ("  %zu parameters asked, %d wrong\n", plugin.ranges.size(), wrong);
+
+    // Every parameter set to 0 or the end of its range nearest to it: whatever that moves off its default must answer so.
+    i.play (0.0f);
+    int stale = 0;
+    const auto changed = i.ask();
+    for (const auto& [uri, r] : plugin.ranges)
+    {
+        const auto it = changed.find (uri);
+        const auto moved = std::abs (std::clamp (0.0f, r.min, r.max) - r.def) > 1.0e-3f;
+        stale += it == changed.end() || (moved && std::abs (it->second - r.def) < 1.0e-6f) ? 1 : 0;
+    }
+    const auto unknown = i.ask ("urn:myzel:no-such-parameter").size();
+    std::printf ("  after a change %d kept the old value or gave none, an unknown parameter got %zu answers\n", stale, unknown);
+    return wrong == 0 && stale == 0 && unknown == 0 ? 0 : 1;
+}
+
+/** How a host tells the position: all give frame, bar, barBeat, the meter and the tempo. */
+enum class HostStyle
+{
+    quarters,    // REAPER: every block, 'beat' in quarter notes from the song's start
+    beatInBar,   // Carla: every block, 'beat' whole and counted within the bar
+    ticks,       // Ardour: every block, no 'beat', 'barBeat' rounded down to 1/1920
+    onChange     // once at the start, no 'beat'
+};
+
+struct Song
+{
+    int beatsPerBar = 4, beatUnit = 4;
+    int beatsInFirstBar = 0;    // 0: as many as in the others
+};
+
+/** What a stereo tone with a decaying strike per beat comes out as from `startBar`, 6 s at 120 quarter notes a minute.
+    `quartersOff` moves the bars and beats, not the frame. */
+std::vector<float> passFrom (Instance& i, HostStyle style, int startBar, const Song& song = {}, double quartersOff = 0.0)
+{
+    constexpr double bpm = 120.0;
+    constexpr int passBlocks = 562;
+    const auto beatsPerQuarter = song.beatUnit / 4.0;
+    const double firstBar = song.beatsInFirstBar > 0 ? song.beatsInFirstBar : song.beatsPerBar;
+    const auto barStart = [&] (double bar) { return bar < 1.0 ? bar * firstBar : firstBar + (bar - 1.0) * song.beatsPerBar; };
+
+    i.reactivate();
+    std::vector<float> out;
+    for (int b = 0; b < passBlocks; ++b)
+    {
+        size_t buffer = 0;
+        for (const auto& port : i.plugin.ports)
+        {
+            if (port.kind != PortKind::audioIn && port.kind != PortKind::audioOut)
+                continue;
+            auto& samples = i.audio[buffer++];
+            for (int n = 0; port.kind == PortKind::audioIn && n < blockSize; ++n)
+            {
+                const auto t = (b * blockSize + n) / sampleRate;
+                samples[(size_t) n] = (float) (0.4 * std::exp (-4.0 * std::fmod (t, 0.5)) * std::sin (2.0 * std::numbers::pi * 220.0 * t));
+            }
+        }
+
+        const auto frame = barStart (startBar) / beatsPerQuarter * 60.0 / bpm * sampleRate + b * blockSize;
+        const auto quarters = frame / sampleRate * bpm / 60.0 + quartersOff;
+        const auto beats = quarters * beatsPerQuarter;
+        const auto bar = beats < firstBar ? 0.0 : 1.0 + std::floor ((beats - firstBar) / song.beatsPerBar);
+        const auto beatInBar = beats - barStart (bar);
+        const auto barBeat = style == HostStyle::ticks ? std::floor (beatInBar * 1920.0) / 1920.0 : beatInBar;
+        std::vector<std::pair<const char*, double>> position;
+        if (b == 0 || style != HostStyle::onChange)
+            position = { { LV2_TIME__frame, frame },
+                         { LV2_TIME__bar, bar },
+                         { LV2_TIME__barBeat, barBeat },
+                         { LV2_TIME__beatUnit, song.beatUnit },
+                         { LV2_TIME__beatsPerBar, bar < 1.0 ? firstBar : song.beatsPerBar },
+                         { LV2_TIME__beatsPerMinute, bpm },
+                         { LV2_TIME__speed, 1.0 } };
+        if (style == HostStyle::quarters || style == HostStyle::beatInBar)
+            position.emplace_back (LV2_TIME__beat, style == HostStyle::quarters ? quarters : std::floor (barBeat));
+        i.playAt (position);
+
+        buffer = 0;
+        for (const auto& port : i.plugin.ports)
+        {
+            if (port.kind == PortKind::audioOut)
+                out.insert (out.end(), i.audio[buffer].begin(), i.audio[buffer].end());
+            buffer += port.kind == PortKind::audioIn || port.kind == PortKind::audioOut ? 1 : 0;
+        }
+    }
+    return out;
+}
+
 double rmsDifference (const std::vector<float>& a, const std::vector<float>& b)
 {
     double sum = 0.0;
@@ -449,18 +675,75 @@ double rmsDifference (const std::vector<float>& a, const std::vector<float>& b)
         sum += (double) (a[i] - b[i]) * (double) (a[i] - b[i]);
     return std::sqrt (sum / (double) a.size());
 }
+
+int transport (const Plugin& plugin, const std::map<std::string, float>& settings, bool followsPosition)
+{
+    Instance i { plugin };
+    if (i.handle == nullptr)
+        return 2;
+    if (! settings.empty())
+        i.play (settings);
+
+    bool pass = true;
+    const auto check = [&] (const char* what, bool ok, double difference)
+    {
+        std::printf ("  %-52s %s  (%.2e RMS)\n", what, ok ? "pass" : "FAIL", difference);
+        pass = pass && ok;
+    };
+
+    const auto first = passFrom (i, HostStyle::quarters, 0);
+    if (std::none_of (first.begin(), first.end(), [] (float v) { return std::abs (v) > 1.0e-4f; }))
+    {
+        std::printf ("  silent: nothing to compare\n");
+        return 77;
+    }
+    const auto again = rmsDifference (first, passFrom (i, HostStyle::quarters, 0));
+    check ("the same bars again after activate", again < tolerance, again);
+
+    if (! followsPosition)
+        return pass ? 0 : 1;
+
+    for (const auto& song : { Song { 4, 4 }, Song { 6, 8 }, Song { 4, 4, 2 } })
+    {
+        std::printf ("  %d/%d%s\n", song.beatsPerBar, song.beatUnit, song.beatsInFirstBar > 0 ? " after a short bar" : "");
+        // The short bar's own position is only in REAPER's 'beat'.
+        const auto bar = song.beatsInFirstBar > 0 ? 1 : 40;
+        const auto exact = passFrom (i, HostStyle::quarters, bar, song);
+        if (song.beatsInFirstBar > 0)
+        {
+            const auto plain = rmsDifference (exact, passFrom (i, HostStyle::quarters, bar, { 2, 4 }));
+            check ("the same quarter in another meter", plain < 1.0e-3, plain);
+            continue;
+        }
+
+        const auto moved = rmsDifference (exact, passFrom (i, HostStyle::quarters, bar, song, 7.3));
+        check ("other beats at the same time sound different", moved > 1.0e-2, moved);
+        for (const auto& [style, what] : { std::pair { HostStyle::beatInBar, "the same with the beat counted in the bar" },
+                                           std::pair { HostStyle::ticks, "the same with the beat rounded to ticks" },
+                                           std::pair { HostStyle::onChange, "the same with one position at the start" } })
+        {
+            const auto difference = rmsDifference (exact, passFrom (i, style, bar, song));
+            check (what, difference < moved * 2.0e-2, difference);
+        }
+    }
+
+    return pass ? 0 : 1;
+}
 } // namespace
 
 int main (int argc, char** argv)
 {
     const auto cycling = argc == 3 && std::strcmp (argv[1], "--lifecycle") == 0;
-    if (argc != 2 && ! cycling)
+    const auto asking = argc == 3 && std::strcmp (argv[1], "--values") == 0;
+    const auto positioned = argc >= 3 && std::strcmp (argv[1], "--position") == 0;
+    const auto playing = positioned || (argc == 3 && std::strcmp (argv[1], "--transport") == 0);
+    if (argc != 2 && ! cycling && ! asking && ! playing)
     {
-        std::fprintf (stderr, "usage: %s [--lifecycle] <path to the LV2 bundle's .so>\n", argv[0]);
+        std::fprintf (stderr, "usage: %s [--lifecycle | --values | --transport | --position] <path to the LV2 bundle's .so> [id=value ...]\n", argv[0]);
         return 2;
     }
 
-    const std::filesystem::path binary { argv[argc - 1] };
+    const std::filesystem::path binary { argv[argc == 2 ? 1 : 2] };
     const auto bundleDir = binary.parent_path();
     const auto dsp = readFile (bundleDir / "dsp.ttl");
     const auto manifest = readFile (bundleDir / "manifest.ttl");
@@ -473,7 +756,7 @@ int main (int argc, char** argv)
     }
     const std::string uri = m[1];
 
-    if (! cycling && dsp.find ("plug:bypass\n\ta lv2:Parameter") == std::string::npos)
+    if (! cycling && ! asking && ! playing && dsp.find ("plug:bypass\n\ta lv2:Parameter") == std::string::npos)
     {
         std::printf ("%s has no bypass parameter\n", uri.c_str());
         return 77;
@@ -487,7 +770,17 @@ int main (int argc, char** argv)
     plugin.ports = parsePorts (dsp);
     const std::regex parameter { R"(plug:(\S+)\n\ta lv2:Parameter)" };
     for (std::sregex_iterator it { dsp.begin(), dsp.end(), parameter }, end; it != end; ++it)
+    {
         plugin.parameterUris.push_back (std::string (m[1]) + std::string ((*it)[1]));
+        const auto rest = it->suffix().str();
+        const auto block = rest.substr (0, rest.find (" .\n"));
+        const auto number = [&] (const char* key, float fallback)
+        {
+            std::smatch d;
+            return std::regex_search (block, d, std::regex { std::string (key) + R"(\s+(\S+))" }) ? std::stof (d[1]) : fallback;
+        };
+        plugin.ranges[plugin.parameterUris.back()] = { number ("lv2:default", 0.0f), number ("lv2:minimum", 0.0f), number ("lv2:maximum", 1.0f) };
+    }
 
     // JUCE's plugin must not be unloaded while its statics live; the process exit cleans up.
     auto* lib = dlopen (binary.c_str(), RTLD_NOW | RTLD_LOCAL);
@@ -510,6 +803,26 @@ int main (int argc, char** argv)
 
     if (cycling)
         return lifecycle (plugin);
+    if (asking)
+        return values (plugin);
+    if (playing)
+    {
+        std::map<std::string, float> settings;
+        const auto prefix = plugin.bypassUri.substr (0, plugin.bypassUri.size() - std::strlen ("bypass"));
+        for (int a = 3; a < argc; ++a)
+        {
+            const std::string setting { argv[a] };
+            const auto split = setting.find ('=');
+            const auto id = prefix + setting.substr (0, split);
+            if (split == std::string::npos || ! plugin.ranges.contains (id))
+            {
+                std::fprintf (stderr, "no parameter: %s\n", setting.c_str());
+                return 2;
+            }
+            settings[id] = std::stof (setting.substr (split + 1));
+        }
+        return transport (plugin, settings, positioned);
+    }
 
     const auto reference = render (plugin, Mode::hostBypass);
     const auto processing = render (plugin, Mode::processing);

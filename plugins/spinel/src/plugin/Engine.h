@@ -32,6 +32,8 @@ public:
 
     /** Not while process() runs. */
     void prepare (double sampleRate, int numChannels);
+    /** Forgets the audio still in the delay, keeping the plan. Not while process() runs. */
+    void reset() noexcept { player.reset(); }
 
     /** One block in place. Audio thread. Rendering offline, it waits for a plan being made. */
     void process (float* const* channels, int numChannels, int numSamples, std::optional<std::int64_t> position, bool bypassed, bool offline) noexcept;

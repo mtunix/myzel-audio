@@ -41,7 +41,6 @@ namespace
     {
         layout.add (myzel::plugin::floatParameter (pid (id), name, NormalisableRange<float> { min, max, dbStep }, defaultValue,
                                                    AudioParameterFloatAttributes()
-                                                       .withLabel ("dB")
                                                        .withStringFromValueFunction ([] (float v, int) { return dbText (v); }),
                                                    myzel::plugin::onlyNumberIn));
     }

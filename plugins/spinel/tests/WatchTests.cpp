@@ -22,7 +22,8 @@ namespace
 
     void hear (Watch& w, const std::vector<float>& audio, double from = 0.0, double to = 1.0e9, double songStart = 0.0, int block = 512)
     {
-        const auto first = static_cast<std::int64_t> (from * rate), last = std::min (std::ssize (audio), static_cast<std::ptrdiff_t> (std::min (to, 1.0e6) * rate));
+        const auto first = static_cast<std::int64_t> (from * rate);
+        const auto last = std::min (static_cast<std::int64_t> (audio.size()), static_cast<std::int64_t> (std::min (to, 1.0e6) * rate));
         for (auto at = first; at < last; at += block)
             w.hear (rate, at + static_cast<std::int64_t> (songStart * rate), audio.data() + at, static_cast<int> (std::min<std::int64_t> (block, last - at)));
         w.endRun();

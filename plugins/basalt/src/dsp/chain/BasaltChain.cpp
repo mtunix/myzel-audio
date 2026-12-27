@@ -357,6 +357,7 @@ void BasaltChain::prime (const ChainSettings& s, int numChannels, bool keyAvaila
     autoGainDb = (float) settings.autoGainDb (lanes[0].heardModel());
     autoHeard.delay.reset (gainFor (autoGainDb));
     makeupGain.jumpTo (gainFor (settings.gainDb));
+    keyMoveLeft = 0;
     primed = true;
 }
 
@@ -373,7 +374,8 @@ void BasaltChain::process (float* const* channels, int numChannels, int numSampl
         prime (s, numChannels, numKeyChannels > 0);
 
     for (auto& line : keyLines)
-        line.eq.set (s.keyEq);
+        if (line.eq.set (s.keyEq) && line.running)
+            keyMoveLeft = samplesFor ((dynamics::KeyEq::glideMs + dynamics::keyMoveTailMs) * 0.001, sampleRate) + cellDelay;
 
     for (int offset = 0; offset < numSamples;)
         offset += processChunk (channels, offset, numSamples - offset, numChannels, s, key, numKeyChannels);
@@ -656,6 +658,9 @@ int BasaltChain::processChunk (float* const* channels, int offset, int available
         const std::array<const double*, 2> k { active.key (0), active.key (1) };
         keyCapture.process (k.data(), active.detectorChannels(), { active.config().stereo, active.config().key, s.keyEq }, n);
     }
+    for (auto& lane : lanes)
+        lane.setKeyMove (keyMoveLeft);
+    keyMoveLeft = std::max (keyMoveLeft - n, 0);
     active.process (tap.data(), n);
 
     if (lanesFading)

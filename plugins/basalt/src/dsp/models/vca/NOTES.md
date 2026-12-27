@@ -396,7 +396,7 @@ before changing what it measured.
   tap now glides on whole samples, core *Look-ahead*) and Release 5 ↔ 5000 ms in the releases
   (−42 to −49 dB: the limiter landed on its target with a corner of 0.042 dB a sample at 5 ms;
   it now lands on the core's 0.5 ms one-pole). Peak's Look-ahead row at 44.1 kHz (−59.3 dB) passes
-  with them. **Ten rows still fail** (2026-12-11, Normal and Live alike, dB at 44.1 / 48 / 96 kHz):
+  with them. **Ten rows still failed** (2026-12-11, before `MoveSmoother`, Normal and Live alike, dB at 44.1 / 48 / 96 kHz):
 
   | Row | 44.1 | 48 | 96 | Cause |
   |---|---|---|---|---|
@@ -413,10 +413,21 @@ before changing what it measured.
   outside ±1 dB of the formula, needing τ ≤ 0.04 ms, and the 30 dB attack of 0.178 ms at Attack
   1 ms outside ±10 %); a rounded max inside the limiter (biased or crossed within a sample, core
   *Clicks*, Landings); a 4th-order low-pass near 5 kHz on the reduction against the fs/3 pattern
-  (delays Attack 1 ms past ±10 %). Passing them needs a specification change, PLAN.md *Build
-  handoff*: an attack slew on RMS (the attack no longer the detector alone), a two-pole mean
-  square (the 2252's single time constant and its gated attack times change), or the gate
-  reporting VCA RMS's key-EQ rows at Attack 10 ms as it reports every model's at 0.02 ms.
+  (delays Attack 1 ms past ±10 %). All of those act on every signal.
+
+  **`MoveSmoother` acts only while the key EQ moves** (2026-12-27, Settled 103): two one-poles of 0.2 ms on the reduction, never more than
+  1.5 dB from it, from the move until 40 ms after its glide, faded in and out over 5 ms. Attacks come up to 0.4 ms
+  later meanwhile. With no move the reduction is the model's own, to the bit, so ballistics and distortion are unchanged. After it:
+
+  | Row | 44.1 | 48 | 96 |
+  |---|---|---|---|
+  | Key Bell Gain, Attack 10 ms | pass | −65.4 | pass |
+  | Key Bell Freq, Attack 10 ms | −51.3 | −57.5 | pass |
+  | Key Bell Q, Attack 10 ms | −58.6 | −59.98 | pass |
+  | Key HPF, Attack 10 ms | pass | −68.5 | pass |
+
+  What still misses reads the ripple the detector has on such a key with no knob moving: against the same settings held still, the
+  48 kHz rows pass.
 - **Distortion:** Peak and RMS within the gate where gated (worst −92.9 dBc for RMS at Attack
   300 ms); the RMS ripple's third harmonic −67.32 and −77.33 dBc at Attack 15.79 and 50 ms
   against the formula's −67.34 and −77.35.

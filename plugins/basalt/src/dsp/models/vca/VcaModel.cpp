@@ -77,6 +77,8 @@ void VcaModel::prepare (double sampleRate)
     attackGlide.prepare (timeGlideMs, sampleRate);
     releaseGlide.prepare (timeGlideMs, sampleRate);
     autoGlide.prepare (timeGlideMs, sampleRate);
+    moveAmount.prepare (MoveSmoother::fadeMs, sampleRate);
+    moveCoefficient = 1.0 - poleFor (MoveSmoother::smoothingMs, sampleRate);
     reset();
 }
 
@@ -90,11 +92,13 @@ void VcaModel::reset() noexcept
         c.peakIncoming.reset();
         c.meter.reset();
         c.meterIncoming.reset();
+        c.smoother.reset();
         c.applied = 0.0;
         c.lastPeak = -1.0;
     }
 
     linkedWindow.reset();
+    moveAmount.jumpTo (0.0);
     primed = false;
     footStale = true;
     inFade = false;
@@ -110,6 +114,7 @@ void VcaModel::seed (const double* reductionDb, int numChannels) noexcept
         ch.peakIncoming.reset (reductionDb[c]);
         ch.meter.reset (reductionDb[c]);
         ch.meterIncoming.reset (reductionDb[c]);
+        ch.smoother.reset (reductionDb[c]);
         ch.applied = reductionDb[c];
     }
 }
@@ -210,7 +215,8 @@ void VcaModel::run (const ModelParams& p, const KeyBlock& key, double* const* re
 {
     setTargets (p);
 
-    const auto steady = fade.settled() && ! attackGlide.moving() && ! releaseGlide.moving() && ! autoGlide.moving();
+    const auto smoothsMove = kind == Detector::rms && (key.movingSamples > 0 || moveAmount.moving() || moveAmount.current() > 0.0);
+    const auto steady = fade.settled() && ! attackGlide.moving() && ! releaseGlide.moving() && ! autoGlide.moving() && ! smoothsMove;
 
     if (steady)
     {
@@ -403,6 +409,17 @@ void VcaModel::runRms (const ModelParams& p, const KeyBlock& key, double* const*
                 startOrEndFade (fading, numChannels);
 
             const auto range = fade.target().rangeDb;
+            auto moveWeight = 0.0;
+
+            if constexpr (! steady)
+            {
+                if (! moveAmount.moving() && moveAmount.current() <= 0.0)
+                    for (int c = 0; c < numChannels; ++c)
+                        channels[(size_t) c].smoother.reset (channels[(size_t) c].applied);
+
+                moveAmount.setTarget (i < key.movingSamples ? 1.0 : 0.0);
+                moveWeight = moveAmount.next();
+            }
 
             for (int c = 0; c < numChannels; ++c)
             {
@@ -419,6 +436,9 @@ void VcaModel::runRms (const ModelParams& p, const KeyBlock& key, double* const*
                 {
                     ch.applied = ch.meter.process (target, releaseStep, landingCoefficient);
                 }
+
+                if (moveWeight > 0.0)
+                    ch.applied = ch.smoother.process (ch.applied, moveWeight, moveCoefficient);
 
                 reductionDb[c][i] = ch.applied;
             }

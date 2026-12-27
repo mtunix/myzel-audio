@@ -574,6 +574,9 @@ like Live) is not needed.
   −58.2 dB at Attack 0.02 ms (the click gate's release rows, *Through the processor*).
 - **Gain, Output:** two 8 ms one-poles, as Halite's Output. Auto Gain's make-up fades with the curve (*Make-up and Auto Gain*).
 - **Look-ahead:** the 50 ms key-tap glide, on whole samples (*Look-ahead*).
+- **Key EQ:** its frequencies, gain and Q glide (`KeyEq::glideMs`). The chain tells the models how many samples a move still
+  reaches (`KeyBlock::movingSamples`: the glide, `keyMoveTailMs` = 40 ms, and the cell delay). Only VCA RMS uses it, to round the corners
+  such a move leaves in its reduction (`MoveSmoother`, Settled 103; `../models/vca/NOTES.md`, *Clicks*).
 - **Landings** (**Basalt's design**, issue #1): a state that moves at a limited rate and then meets
   its target turns in one sample, a corner of the rate in the gain. The click gate read it on VCA
   RMS's release limiter (−42 to −49 dB with Release moved to 5 ms in a release: 10 dB per Release

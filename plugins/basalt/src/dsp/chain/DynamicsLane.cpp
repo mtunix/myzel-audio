@@ -92,6 +92,7 @@ KeyBlock DynamicsLane::keyBlock (const double* lookahead, int n) const noexcept
     k.numChannels = numDetectors;
     k.numSamples = n;
     k.lookahead = lookahead;
+    k.movingSamples = keyMoveSamples;
     return k;
 }
 

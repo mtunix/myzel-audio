@@ -87,6 +87,7 @@ private:
         dynamics::RunningMax window;            // Peak: |k|; RMS: the mean square
         PeakBallistics peak, peakIncoming;      // incoming: the new curve's while a curve change fades in
         RateLimitedRelease meter, meterIncoming;
+        MoveSmoother smoother;
         double applied = 0.0;
         double lastPeak = -1.0, lastPeakReduction = 0.0;
     };
@@ -99,7 +100,7 @@ private:
     template <bool heard>
     void run (const dynamics::ModelParams&, const dynamics::KeyBlock&, double* const* reductionDb) noexcept;
 
-    /** steady: no curve fade and no time glide in this block, so the per-sample checks drop out. */
+    /** steady: no curve fade, no time glide and no key EQ move in this block, so the per-sample checks drop out. */
     template <bool heard, bool steady>
     void runPeak (const dynamics::ModelParams&, const dynamics::KeyBlock&, double* const* reductionDb) noexcept;
 
@@ -117,6 +118,8 @@ private:
     PeakBallistics::Coefficients peakCoefficients;
     double releaseStep = 0.0;                   // RMS: dB per sample
     double landingCoefficient = 1.0;            // RMS: the release's landing one-pole
+    dynamics::SmoothGlide moveAmount;           // RMS: 1 while a key EQ move is smoothed
+    double moveCoefficient = 1.0;
     double footMagnitude = 0.0;                 // Peak: |k| at T_eff − W/2, under which the reduction is 0
     double footMeanSquare = 0.0;                // RMS: the mean square there
     bool primed = false, footStale = true, inFade = false;

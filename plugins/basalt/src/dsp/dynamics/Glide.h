@@ -70,15 +70,17 @@ public:
         position = steps;
     }
 
-    void setTarget (double v) noexcept
+    /** True when v is a new target. */
+    bool setTarget (double v) noexcept
     {
         if (myzel::dsp::isExactly (v, target))
-            return;
+            return false;
 
         startSlope = moving() ? slope() : 0.0;
         start = value;
         target = v;
         position = 0;
+        return true;
     }
 
     /** One sample on; the value for this sample. */

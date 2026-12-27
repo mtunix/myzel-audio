@@ -244,6 +244,7 @@ private:
     dynamics::LinearGlide lookahead;                    // the key tap's look-ahead, in samples
 
     std::array<KeyLine, 2> keyLines;                    // internal, external
+    int keyMoveLeft = 0;                                // until the last key EQ move has passed the detectors, in samples
     std::array<DelayLine, 2> dryDelay;
 
     std::array<DynamicsLane, 2> lanes;

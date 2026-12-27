@@ -85,6 +85,9 @@ public:
     /** Detector channel c's key for the next block, after the key EQ, the stereo matrix and the look-ahead tap. */
     double* key (int channel) noexcept { return keys[(size_t) channel].data(); }
 
+    /** Before process(): how many samples from here on a key EQ move reaches (KeyBlock::movingSamples). */
+    void setKeyMove (int samples) noexcept { keyMoveSamples = samples; }
+
     /**
         Asks for an engine before a block: a different one starts its warm-up, unless a crossfade
         is running (it waits for the end); a change during a warm-up restarts it, or cancels it
@@ -151,6 +154,7 @@ private:
     double rate = 48000.0;
     int numDetectors = 2;
     int heard = 0, incoming = -1, warming = -1, warmUpLeft = 0;
+    int keyMoveSamples = 0;
     EngineSettings settings, nextSettings;      // the engine heard's, and the one's warming up or coming in
     Crossfade fade;
 

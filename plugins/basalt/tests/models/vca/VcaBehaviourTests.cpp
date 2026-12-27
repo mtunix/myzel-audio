@@ -426,6 +426,77 @@ TEST_CASE ("VCA: a knob jump neither steps nor bends the reduction", "[vca][clic
                 }
 }
 
+TEST_CASE ("VCA RMS: a key EQ move rounds the reduction's corners, and leaves no trace once it has passed", "[vca][rms][clicks]")
+{
+    // A key that leaps 36 dB over 20 ms, as Key Bell Gain does: with the move announced the attack turns
+    // smoothly, at most 1.5 dB behind; before it and 5 ms after it the reduction is the model's own, to the bit.
+    const auto n = samplesFor (0.6, rate), from = samplesFor (0.3, rate), moving = samplesFor (0.07, rate);
+    const auto leaping = [&] (double seconds)
+    {
+        auto key = sine (1.0, 1000.0, rate, n);
+        const auto length = samplesFor (seconds, rate);
+        for (int i = 0; i < n; ++i)
+        {
+            const auto u = std::clamp ((double) (i - from) / length, 0.0, 1.0);
+            key[(size_t) i] *= amplitudeFor (-22.0 + 36.0 * u * u * (3.0 - 2.0 * u));
+        }
+        return key;
+    };
+    const auto run = [&] (const Signal& key, Detector d, bool announced, int block)
+    {
+        auto m = prepared (d);
+        Trace r (key.size());
+        const auto p = params (-18.0, 0.25, 6.0, 40.0, 10.0, 150.0);
+        for (int start = 0; start < n;)
+        {
+            const auto end = std::min ({ start + block, n, start < from ? from : n });
+            KeyBlock k;
+            k.numChannels = 1;
+            k.numSamples = end - start;
+            k.channels[0] = key.data() + start;
+            k.movingSamples = announced && start >= from ? std::max (from + moving - start, 0) : 0;
+            double* o[] { r.data() + start, nullptr };
+            m.process (p, k, o);
+            start = end;
+        }
+        return r;
+    };
+
+    const auto glide = leaping (0.02);
+    const auto own = run (glide, Detector::rms, false, 64), smoothed = run (glide, Detector::rms, true, 64);
+    // The 3rd difference, as the click gate reads it. Past the move the model's ripple on the sine is back.
+    const auto sharpest = [&] (const Trace& r)
+    {
+        auto d = 0.0;
+        for (auto i = (size_t) from; i < (size_t) (from + moving); ++i)
+            d = std::max (d, std::abs (r[i] - 3.0 * r[i - 1] + 3.0 * r[i - 2] - r[i - 3]));
+        return d;
+    };
+    INFO ("largest 3rd difference " << sharpest (own) << " dB, smoothed " << sharpest (smoothed));
+    CHECK (sharpest (smoothed) < 0.1 * sharpest (own));
+
+    // A hit in the key during the move, 36 dB within a sample: still caught.
+    const auto hit = leaping (1.0 / rate);
+    const auto ownHit = run (hit, Detector::rms, false, 64), smoothedHit = run (hit, Detector::rms, true, 64);
+
+    const auto fade = samplesFor (models::MoveSmoother::fadeMs * 0.001, rate);
+    for (const auto& [a, b] : { std::pair (&own, &smoothed), std::pair (&ownHit, &smoothedHit) })
+    {
+        auto lag = 0.0;
+        for (int i = 0; i < n; ++i)
+        {
+            const auto difference = std::abs ((*a)[(size_t) i] - (*b)[(size_t) i]);
+            lag = std::max (lag, difference);
+            if (i < from || i >= from + moving + fade)
+                REQUIRE (isExactly (difference, 0.0));
+        }
+        CHECK (lag <= models::MoveSmoother::maximumLagDb + 1.0e-9);
+    }
+
+    CHECK (run (glide, Detector::rms, true, 7) == smoothed);
+    CHECK (run (glide, Detector::peak, true, 64) == run (glide, Detector::peak, false, 64));
+}
+
 TEST_CASE ("VCA: time knobs and Auto release glide instead of completing a pending move at once", "[vca][clicks]")
 {
     // Attack 300 → 0.02 ms mid-attack, Release 5 s → 5 ms mid-release, and Peak's Auto release

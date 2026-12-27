@@ -36,6 +36,9 @@ struct KeyBlock
     /** Per sample, the look-ahead the tap gives now, in samples (it glides); nullptr reads as 0. */
     const double* lookahead = nullptr;
 
+    /** A key EQ move reaches this many of the block's samples, or more (NOTES.md, Clicks: Key EQ); 0 when none does. */
+    int movingSamples = 0;
+
     int lookaheadAt (int i) const noexcept { return lookahead != nullptr ? (int) (lookahead[i] + 0.5) : 0; }
 };
 

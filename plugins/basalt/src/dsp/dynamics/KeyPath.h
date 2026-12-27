@@ -68,6 +68,9 @@ struct KeyEqSettings
     double bellQ = 1.0;
 };
 
+/** A key EQ move keeps VCA RMS's reduction smoothed this long after its glide (NOTES.md, Clicks: Key EQ). */
+inline constexpr double keyMoveTailMs = 40.0;
+
 /**
     High-pass and low-pass (12 dB/octave Butterworth, one TPT SVF each) and one bell (an SVF at
     q = Q·A, out = x + k·(A² − 1)·bp, A = 10^(gain/40), k = 1/(Q·A): Simper's mixing), in that
@@ -123,14 +126,15 @@ public:
         }
     }
 
-    /** Per block: the targets. */
-    void set (const KeyEqSettings& s) noexcept
+    /** Per block: the targets. True when a stage that acts on the key starts to move. */
+    bool set (const KeyEqSettings& s) noexcept
     {
         const auto first = ! settingsValid;
-        highPass.set (s.highPass, s.highPassHz, first, rate);
-        lowPass.set (s.lowPass, s.lowPassHz, first, rate);
-        bell.set (s, first, rate);
+        const auto high = highPass.set (s.highPass, s.highPassHz, first, rate);
+        const auto low = lowPass.set (s.lowPass, s.lowPassHz, first, rate);
+        const auto peak = bell.set (s, first, rate);
         settingsValid = true;
+        return high || low || peak;
     }
 
     /** One frame of key, a value per channel, in place. */
@@ -190,7 +194,7 @@ private:
                 f.setCoefficients (hz, butterworth, rate);
         }
 
-        void set (bool on, double hz, bool first, double rate) noexcept
+        bool set (bool on, double hz, bool first, double rate) noexcept
         {
             if (first || (on && ! active()))
             {
@@ -202,13 +206,13 @@ private:
                 if (first)
                 {
                     amount.jumpTo (on ? 1.0 : 0.0);
-                    return;
+                    return false;
                 }
             }
 
-            amount.setTarget (on ? 1.0 : 0.0);
-            if (on)
-                logHz.setTarget (std::log (hz));
+            const auto switches = amount.setTarget (on ? 1.0 : 0.0);
+            const auto tunes = on && logHz.setTarget (std::log (hz));
+            return switches || tunes;
         }
 
         template <bool high>
@@ -267,12 +271,12 @@ private:
             mix = (a * a - 1.0) / (q * a);
         }
 
-        void set (const KeyEqSettings& s, bool first, double rate) noexcept
+        bool set (const KeyEqSettings& s, bool first, double rate) noexcept
         {
             if (first || ! active())
             {
                 if (! first && myzel::dsp::isExactly (s.bellDb, 0.0))
-                    return;
+                    return false;
 
                 // At 0 dB the bell adds nothing whatever its state, so it starts from rest at its new frequency and Q.
                 for (auto& f : filters)
@@ -284,9 +288,10 @@ private:
                 setCoefficients (rate);
             }
 
-            db.setTarget (s.bellDb);
-            logHz.setTarget (std::log (s.bellHz));
-            logQ.setTarget (std::log (s.bellQ));
+            const auto lifts = db.setTarget (s.bellDb);
+            const auto tunes = logHz.setTarget (std::log (s.bellHz));
+            const auto narrows = logQ.setTarget (std::log (s.bellQ));
+            return lifts || tunes || narrows;
         }
 
         void process (double* const* key, int numChannels, int n, double rate) noexcept

@@ -419,3 +419,7 @@ After the reviews of 2026-12-25 (five independent ones: DSP, Learn and state, ed
     a preset that also changes those within one model can still dip. Rejected: a make-up smoothed by Attack and Release (each model has its own law, Auto Release and memory).
 102. **Opto fades Link from the law it is on** (2026-12-27): after a change of Threshold, Ratio, Knee or Range, a later turn of Link faded from the curve
     before that change, a jump of 4.5 dB where the channels were alike and nothing should have moved.
+103. **VCA RMS rounds its reduction while the key EQ moves** (issue #1, 2026-12-27, the user's decision by ear): two one-poles of 0.2 ms, never more than
+    1.5 dB behind, for the key EQ's glide and 40 ms after it, faded over 5 ms. A move of Bell Gain or Bell Freq put a corner into the gain. With no key EQ move
+    every model renders as before, to the bit; during one, a hit can come out up to 1.5 dB louder for about a millisecond.
+    Rejected: smoothing always (`src/dsp/models/vca/NOTES.md`, *Clicks*: it moves the ripple and the gated attack times).

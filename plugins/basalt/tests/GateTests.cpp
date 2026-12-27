@@ -64,17 +64,13 @@ TEST_CASE ("Gates: ballistics, Vari-mu, Auto tiers", "[gates][ballistics][varimu
 TEST_CASE ("Gates: ballistics, Upward, lift and Auto", "[gates][ballistics][upward]") { checkGate (ballistics, Model::upward); }
 
 // Every knob and switch, the model and detector switches with their no-swell rows, Upward's Floor.
-// The key filter and key source moves still click on VCA RMS, Opto and Vari-mu (#1): those rows are
-// held, every other row gates.
+// Some key filter and key source moves still miss on VCA RMS, Opto and Vari-mu (#1; PLAN.md, Held click
+// rows): those rows are held, every other row gates.
 TEST_CASE ("Gates: clicks, Clean", "[gates][clicks][clean]") { checkGate (clicks, Model::clean); }
 TEST_CASE ("Gates: clicks, VCA, both detectors", "[gates][clicks][vca]")
 {
     checkGate (clicks, Model::vca, { "vca rms, Normal, Attack 0.02 ms | Key Internal <-> External",
                                      "vca rms, Live, Attack 0.02 ms | Key Internal <-> External",
-                                     "vca rms, Normal, Attack 10 ms | Key HPF Off <-> 2 kHz (1 kHz key)",
-                                     "vca rms, Live, Attack 10 ms | Key HPF Off <-> 2 kHz (1 kHz key)",
-                                     "vca rms, Normal, Attack 10 ms | Key Bell Gain -18 <-> +18 dB (1 kHz key)",
-                                     "vca rms, Live, Attack 10 ms | Key Bell Gain -18 <-> +18 dB (1 kHz key)",
                                      "vca rms, Normal, Attack 10 ms | Key Bell Freq 40 Hz <-> 16 kHz, +18 dB (16 kHz key)",
                                      "vca rms, Live, Attack 10 ms | Key Bell Freq 40 Hz <-> 16 kHz, +18 dB (16 kHz key)",
                                      "vca rms, Normal, Attack 10 ms | Key Bell Q 0.3 <-> 6, +18 dB (2 kHz key)",

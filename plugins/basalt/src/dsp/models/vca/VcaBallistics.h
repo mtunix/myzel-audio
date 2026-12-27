@@ -155,4 +155,29 @@ private:
     dynamics::Landing landing;
 };
 
+/**
+    RMS while a key EQ move reaches the detector (dynamics/NOTES.md, Clicks: Key EQ): two one-poles
+    of smoothingMs on the reduction round the corners the move leaves in it. They stay within
+    maximumLagDb of it, so a hit in the key during a move is still caught.
+*/
+class MoveSmoother
+{
+public:
+    static constexpr double smoothingMs = 0.2;
+    static constexpr double maximumLagDb = 1.5;
+    static constexpr double fadeMs = 5.0;       // into the smoothing and out of it
+
+    void reset (double reductionDb = 0.0) noexcept { first = second = reductionDb; }
+
+    double process (double r, double weight, double coefficient) noexcept
+    {
+        first = std::clamp (first + coefficient * (r - first), r - maximumLagDb, r + maximumLagDb);
+        second = std::clamp (second + coefficient * (first - second), r - maximumLagDb, r + maximumLagDb);
+        return r + weight * (second - r);
+    }
+
+private:
+    double first = 0.0, second = 0.0;
+};
+
 } // namespace basalt::models

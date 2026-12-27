@@ -112,7 +112,7 @@ juce::String figure (float v, int places = 2) { return juce::String (v, places);
 //==============================================================================
 void checkModes()
 {
-    std::printf ("Live and Blocks\n");
+    std::printf ("Auto and Blocks\n");
     auto owned = std::make_unique<HaliteProcessor>();
     auto& p = *owned;
     resetParams (p);
@@ -131,7 +131,7 @@ void checkModes()
 
     check (! c.isBlocks() && main.getTimeline().isVisible() && ! main.getBlocks().isVisible() && bar.getLearn().isVisible() && ! bar.getScan().isVisible()
                && tools.getTabs().isVisible() && tools.getFreeze().isVisible() && ! tools.getFollow().isVisible(),
-           "Live is what opens: the Timeline, its tabs, Freeze and Learn");
+           "Auto is what opens: the Timeline, its tabs, Freeze and Learn");
     const auto liveMeters = editor->getLayout().meters.getX(), liveBar = editor->getLayout().controlBar.getY();
     const auto learnAt = bar.getLearn().getBounds();
 
@@ -156,7 +156,7 @@ void checkModes()
     click (tools.getMode().segment (0));
     frames (*editor, 2);
     check (kept && ! p.getScan().isOn() && bar.getShape().getIndex() == liveShape && main.getTimeline().isVisible(),
-           "Shape sets Blocks' own; Live's is as it was on the way back");
+           "Shape sets Blocks' own; Auto's is as it was on the way back");
     p.getScan().setShape (Shape::wide);
 
     // With the song running already, there is nothing to wait for.

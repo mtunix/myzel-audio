@@ -52,11 +52,11 @@ public:
     // The modes, as the controls read them
     Detection detection() const;
 
-    /** Of the mode on: Live's is a parameter, Blocks' a session setting of its own. */
+    /** Of the mode on: Auto's is a parameter, Blocks' a session setting of its own. */
     Shape shape() const;
     void setShape (Shape);
 
-    /** Live | Blocks, a session setting (PLAN.md, Blocks). Turned on with nothing scanned while the song plays, it starts to scan. */
+    /** Auto | Blocks, a session setting (PLAN.md, Blocks). Turned on with nothing scanned while the song plays, it starts to scan. */
     bool isBlocks() const;
     void setBlocks (bool);
 

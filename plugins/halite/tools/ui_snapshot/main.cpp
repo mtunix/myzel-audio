@@ -465,7 +465,7 @@ std::vector<BlocksScene> blocksScenes()
         handleSome (e);
         setParam (e.getController().getProcessor(), params::detectLow, 5200.0f);
     });
-    // The other Detection needs a new scan: part of the song has it, Live works in the rest.
+    // The other Detection needs a new scan: part of the song has it, Auto works in the rest.
     add ("50-blocks-other-unit-light", 1200, 720, T::light, [] (HaliteEditor& e, ScannedSong& song)
     {
         setParam (e.getController().getProcessor(), params::detection, 1.0f);

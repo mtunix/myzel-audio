@@ -54,7 +54,7 @@ namespace
             { "redo",            { "Redo", "Does the undone edit again (Ctrl/Cmd+Shift+Z)." } },
             { "latency",         { "Latency", "About 11 ms in Normal; Live has none, for tracking, but no Spectral shape or look-ahead." } },
             { "settings",        { "Settings", "Latency, theme, window size and help." } },
-            { "mode",            { "Live or Blocks", "Live works on whatever plays; Blocks scans the song once and gives you every ess as a block to edit by hand." } },
+            { "mode",            { "Auto or Blocks", "Auto works on whatever plays; Blocks scans the song once and gives you every ess as a block to edit by hand." } },
             { "scan",            { "Scan", "Click, then play the song from its start: Halite listens once and marks every ess; click again to stop." } },
             { "scanAgain",       { "Scan again", "Something the scan depends on changed; play the song once more and Halite puts your changes on the new blocks." } },
             { "follow",          { "Follow", "Turns the page with the playhead; scrolling away lets go." } },

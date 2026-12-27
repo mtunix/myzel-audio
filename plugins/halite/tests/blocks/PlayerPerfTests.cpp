@@ -57,6 +57,6 @@ TEST_CASE ("Player: cost", "[.perf]")
         };
         const auto [off, offWorst] = passOf (0);
         const auto [on, onWorst] = passOf (1);
-        std::printf ("%6.0f Hz, Wide, %% of a core: Live %.3f, Blocks %.3f (costliest block %.2f, %.2f)\n", rate, off, on, offWorst, onWorst);
+        std::printf ("%6.0f Hz, Wide, %% of a core: Auto %.3f, Blocks %.3f (costliest block %.2f, %.2f)\n", rate, off, on, offWorst, onWorst);
     }
 }

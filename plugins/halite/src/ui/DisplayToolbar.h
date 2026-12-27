@@ -21,7 +21,7 @@ private:
 };
 
 /**
-    The display's toolbar (PLAN.md, Parts; Blocks): the mode Live | Blocks, in Live the view tabs Timeline | Cloud, the
+    The display's toolbar (PLAN.md, Parts; Blocks): the mode Auto | Blocks, in Auto the view tabs Timeline | Cloud, the
     legend, zoom, freeze (in Blocks follow), and the sidebar toggle at the right end. The legend gives way first
     when the toolbar is narrow.
 */
@@ -62,7 +62,7 @@ private:
     HaliteController& controller;
     juce::SharedResourcePointer<Fonts> fonts;
 
-    Segmented mode { "Mode", { "Live", "Blocks" } };
+    Segmented mode { "Mode", { "Auto", "Blocks" } };
     Segmented tabs { "View", { "Timeline", "Cloud" } };
     MenuButton zoom { "Zoom" };
     ToolButton freeze { "Freeze", Icon::freeze }, events { "Events sidebar", Icon::sidebar };

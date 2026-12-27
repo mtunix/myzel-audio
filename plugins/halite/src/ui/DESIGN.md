@@ -144,7 +144,7 @@ session.
   sections, the current one ticked; Save for a changed user preset, Save as…, Rename…, Delete…). A
   right-click on A/B offers *Copy A to B*, or *B to A* with B active, and the status line confirms it; the
   slots are UI state as in the family's header, so a copy is no undo step.
-- **Display toolbar** (`DisplayToolbar`): the mode Live | Blocks (*Blocks* below has what changes there), Timeline | Cloud tabs (`displayView`), the legend (Output,
+- **Display toolbar** (`DisplayToolbar`): the mode Auto | Blocks (*Blocks* below has what changes there), Timeline | Cloud tabs (`displayView`), the legend (Output,
   Removed, Sibilance, Harsh; in Cloud its sentence, with the before and after marks drawn as the plot's dots), zoom (`6 s ▾`: 2, 4, 6, 8, 10 s; Cloud 10, 20,
   30, 45, 60 s), freeze (not stored: every editor opens live; held, it takes the accent, a `selectedTint`
   fill with an `accentText` border, and shows a play mark, since the plain "on" fill is 1.1:1 on Light's
@@ -239,7 +239,7 @@ type or values.
 | `blocksZoom` | float s | 6 | 0.5 …, 0: the whole song (Fit) |
 | `blocksFollow` | bool | true | Blocks' Follow |
 
-`blocksZoom` and `blocksFollow` came with Blocks (2026-12-26). Live | Blocks and Blocks' shape are session settings of
+`blocksZoom` and `blocksFollow` came with Blocks (2026-12-26). Auto | Blocks and Blocks' shape are session settings of
 `ScanControl`, not UI state.
 
 A session restored while the editor is open re-lays it out at once (`sessionRestored`, from the kit's
@@ -509,7 +509,7 @@ under 80 px (the minimum window's overlay is 194 px tall: totals, header, two ro
 ## Blocks
 
 Halite's second way of working (PLAN.md, *Blocks*; the model is `ScanControl`, the rule for a cut `dsp::blocks::cutDb`).
-**Live | Blocks** leads the toolbar; everything of Live is untouched while Live is on.
+**Auto | Blocks** leads the toolbar; everything of Auto is untouched while Auto is on.
 
 ### Layout
 
@@ -540,7 +540,7 @@ left alone, `caution` what no longer fits.
 | under the threshold | a 3 px `signal` mark at the top, no chip |
 | hovered, selected | a tint over the whole height (8 and 15 % of the accent), a rounded grip on the lower edge; selected also its edges and a `text` ring on the chip |
 | S, threshold | as in the Timeline, in the scan's unit. S may poke over the line briefly without a cut: the level counts, not the tip; S only while a second has 40 px or more: with less, an ess's S is a spike of a pixel or two |
-| not scanned | hatched, moving with the song, *Not scanned: Live works here* where it fits (not while a scan runs); scanned in the other Detection: the same over its waveform, *Other Detection: Live works here* |
+| not scanned | hatched, moving with the song, *Not scanned: Auto works here* where it fits (not while a scan runs); scanned in the other Detection: the same over its waveform, *Other Detection: Auto works here* |
 | older settings | a dashed `caution` line over the axis and in the overview, *Other settings: scan again* where it fits, no wash, since the blocks work on. All of the song when a setting moved since the last scan, else what `Song::outdated` holds (`BlocksModel::olderPlaces`) |
 | changed place | a 10 % `caution` wash, a bar over the axis, *Audio changed: scan again* where it fits |
 | playhead | `text`, 1 px; `accentText`, 2 px, while scanning |
@@ -782,7 +782,7 @@ Manual › F1 and the card it grows), ⚙ › Help's Manual ↗, Learn, Live; th
 right-click item, placement at 720 × 420 and 1200 × 720, contrast); the manual's section view (every section of the embedded manual on the 460 px card within 432 px,
 Split's row found and marked in *The three shapes*, drawn whole, the Threshold row as a definition list after its
 "(Voice)" line, every text and the focus ring at their contrast in Dark and Light); and Blocks (`BlocksSelfTest.cpp`,
-`HALITE_SELFTEST_ONLY=blocks` alone): Live and back with a shape each and nothing of Live moved; every face of Scan on the
+`HALITE_SELFTEST_ONLY=blocks` alone): Auto and back with a shape each and nothing of Auto moved; every face of Scan on the
 real processor under a transport, a host without a song position, older settings marked, what the status line says after a scan,
 changes kept and lost; trims (exact, one undo step back
 and forth, Shift, Escape, both ends, several at once, a second finger, a block that is off, the editor closed in

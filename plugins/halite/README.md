@@ -25,7 +25,7 @@ What is in this version and what is not yet verified: [release notes](docs/RELEA
 | **Spectral** | Per bin, only what sticks out of the voice's own top end, learned from the last 2 s of the voice between esses, until the band's own bins have lost what the detector asks |
 | **Wide** | The whole signal, for the length of the ess |
 
-**Live or Blocks.** Live works as the voice plays. **Blocks** does the job engineers otherwise do by hand, cut each ess
+**Auto or Blocks.** Auto works as the voice plays. **Blocks** does the job engineers otherwise do by hand, cut each ess
 out, crossfade it and pull it down: play the song once, every ess becomes a block with one steady cut, and you drag the few
 that are wrong. The session keeps them ([manual](docs/MANUAL.md#blocks)).
 

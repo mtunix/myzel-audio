@@ -47,7 +47,7 @@ public:
     std::function<void()> sessionChanged;
 
     //==============================================================================
-    /** Live | Blocks, a session setting. Any thread reads. */
+    /** Auto | Blocks, a session setting. Any thread reads. */
     bool isOn() const noexcept { return on.load (std::memory_order_relaxed); }
     void setOn (bool);
 

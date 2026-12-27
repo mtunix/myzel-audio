@@ -109,7 +109,7 @@ namespace sessionKeys
 {
     // Saved with the session: never rename. Not in presets or A/B.
     inline const juce::Identifier latencyMode { "latencyMode" };   // int, 0 = Normal, 1 = Live; absent = Normal
-    inline const juce::Identifier blocksOn { "blocksOn" };         // bool, absent = Live
+    inline const juce::Identifier blocksOn { "blocksOn" };         // bool, absent = Auto
     inline const juce::Identifier blockShape { "blockShape" };     // int, Shape; absent = Wide
     inline const juce::Identifier song { "Song" };                 // the child with the scanned song (SongState.h)
 }

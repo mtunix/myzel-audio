@@ -41,10 +41,24 @@ HaliteProcessor::HaliteProcessor()
 {
     // Learn sets the thresholds as one undo step, editor open or not (PLAN.md, Shared infrastructure).
     learnControl.beforeApplying = [this] { undoManager.beginNewTransaction ("Learn"); };
-    scanControl.sessionChanged = [this] { updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); };
+    scanControl.sessionChanged = [this] { updateHostDisplay (unsavedChange (wrapperType, juce::PluginHostType().type)); };
 
     // A host may ask before prepareToPlay(): the frame at 44.1 and 48 kHz, the likeliest rates.
     setLatencySamples (dsp::HaliteChain::latencySamples (getLatencyMode(), 48000.0));
+}
+
+HaliteProcessor::ChangeDetails HaliteProcessor::unsavedChange (WrapperType wrapper, juce::PluginHostType::HostType host) noexcept
+{
+    using Host = juce::PluginHostType;
+    // JUCE's AU wrapper drops the non-parameter flag. Not for other AU hosts: Ableton Live lets go of automation.
+    const auto apple = wrapper == wrapperType_AudioUnit && (host == Host::AppleLogic || host == Host::AppleGarageBand || host == Host::AppleMainStage);
+    return (apple ? ChangeDetails::getDefaultFlags() : ChangeDetails()).withNonParameterStateChanged (true);
+}
+
+const juce::String HaliteProcessor::getProgramName (int)
+{
+    // unsavedChange makes this the AU's preset name: the AU's own default, not a blank.
+    return wrapperType == wrapperType_AudioUnit ? "Untitled" : "";
 }
 
 HaliteProcessor::~HaliteProcessor()

@@ -375,7 +375,7 @@ Settled 54–56):
 Halite's second way of working (2026-12-26, from a mix engineer's advice: the usual fix is to cut each ess out,
 crossfade it and pull it down by hand, and it is tedious). **Scan** plays the song once and lays a **block** on every
 ess, each with one steady gain; the user corrects the few that are wrong. It is automatic until touched, and the live
-detector works wherever no valid block does, so it is a layer over Live, never an empty manual mode. What it does to
+detector works wherever no valid block does, so it is a layer over Auto, never an empty manual mode. What it does to
 the audio, its rules and its parts: `src/dsp/blocks/NOTES.md`.
 
 A plugin cannot cut a host's regions, in any format. It need not: for one unmoved recording a cut, a crossfade and a
@@ -390,12 +390,12 @@ along with a moved region (the plugin notices and asks for a new scan).
 
 ### The view
 
-- **Live | Blocks** leads the display toolbar. In Blocks the Timeline and Cloud tabs give way, the main view is the
+- **Auto | Blocks** leads the display toolbar. In Blocks the Timeline and Cloud tabs give way, the main view is the
   **block view**, the sidebar lists blocks, Learn's button is **Scan**, Shape edits Blocks' own shape. Everything else stays.
 - **The block view** has song time across: an overview strip of the whole scanned song with the visible window on it, the
   waveform with the removed part in the accent, the blocks' cuts hanging from the top on the Timeline's scale with their
   fades drawn true, S and the threshold line as in the Timeline, the playhead, time in `m:ss`. Unscanned stretches are
-  hatched and say that Live works there; a place whose audio changed is marked in caution.
+  hatched and say that Auto works there; a place whose audio changed is marked in caution.
 - **Mouse:** drag a block up or down for its trim (Shift fine), its edge for its length; several selected blocks move together;
   double-click a block to reset it, an empty place to add one; drag over an empty place to select; right-click for
   the menu. The wheel scrolls, with Ctrl it zooms at the pointer; the overview strip drags the window.
@@ -410,7 +410,7 @@ along with a moved region (the plugin notices and asks for a new scan).
 
 | Gate | Target | Measured |
 |---|---|---|
-| Blocks off | bit-identical to Live, goldens untouched | met |
+| Blocks off | bit-identical to Auto, goldens untouched | met |
 | A block (Wide) against the same edit done by hand on the samples | 1e-6 of peak on plateaus, 1e-4 in fades; outside blocks the aligned input exactly | plateaus 5e-8, outside exact; **fades missed:** 9e-4 at 44.1 and 48 kHz, 1.6e-4 at 96 kHz |
 | Esses with a block (labelled speech, holdout) | 95 % of /s/, 90 % of all sibilants | 98.5 %, 92.2 % |
 | Edges (holdout) | median within 12 ms, 90 % within 35 ms of the labels | starts 10.5 ms, 91.3 %; ends 9.5 ms, **87.0 %, missed** |

@@ -160,7 +160,7 @@ TEST_CASE ("Player: strays of the host's position that add up are followed", "[p
     CHECK (errorOf (host, song, out, list).plateau <= 1.0e-6);
 }
 
-TEST_CASE ("Player: off, without a plan, without a play head or stopped, the chain is Live bit for bit", "[player][identity]")
+TEST_CASE ("Player: off, without a plan, without a play head or stopped, the chain is Auto bit for bit", "[player][identity]")
 {
     constexpr auto rate = 48000.0;
     const auto song = voiceSong (1.5, rate);

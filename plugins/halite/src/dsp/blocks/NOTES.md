@@ -11,8 +11,8 @@ becomes a **block** with one steady gain, and the user corrects the few that are
 
 ## Behaviour
 
-- **Live | Blocks** is a session setting beside the latency mode, not a parameter: a preset, A/B or automation
-  never changes it. Live is Halite as it was, bit for bit.
+- **Auto | Blocks** is a session setting beside the latency mode, not a parameter: a preset, A/B or automation
+  never changes it. Auto is Halite as it was, bit for bit.
 - **A block's level** is the S it reaches for 20 ms in all (`levelOf`, one rule for found and drawn blocks; *The level*).
   **Its cut** = what Threshold and Range make of that level (`automaticCutDb`) less the user's trim, 0 to 24 dB; off: 0.
   So Threshold and Range still move every block at once, and at one Threshold both modes take about the same off an ess on average.
@@ -47,7 +47,7 @@ a trim may ask for more than Range, and then a bin may lose as much (`SpectralSe
   9·10⁻⁴ at 44.1 and 48 kHz, 1.6·10⁻⁴ at 96, 4·10⁻⁵ at 192. One sample of misplacement would show as 3·10⁻³. The rest is the hop
   grid: a raised cosine's curvature jumps at its ends, where no smooth curve through 0.7 ms hops follows; the best one
   possible (least squares, computed) still misses by 6 to 7·10⁻⁴ of a full cut. Without the correction it was 3·10⁻³ (computed).
-- **Live and blocks** mix in linear gain. A stretch's ends have raised cosines at their place in the song; stopping,
+- **The live detector and blocks** mix in linear gain. A stretch's ends have raised cosines at their place in the song; stopping,
   Blocks on or off, and changed audio start one of the same length when they happen. Fully live, the frame is not touched.
 - **Threshold and Range** move each sounding block's gain through two one-poles of 3 ms, onto the target exactly.
 - **Starts, jumps, loops.** A start inside a block has its gain from the first sample: the chain makes the three hops the
@@ -61,7 +61,7 @@ a trim may ask for more than Range, and then a bin may lose as much (`SpectralSe
   live detector (removed: -11.4 dB under the input falls to -23.2 dB at 20 samples a block). Realigning the player alone would cure it.
 - **Clicks** *measured* (330 Hz sines, 9 dB blocks, 3rd-difference crest, gate −60 dB): edges, plans, Blocks on and off,
   Threshold and Range in steps, stops, loops: −76 dB or less in Wide; the sines alone have −79 dB. Split and Spectral pass too.
-- **Cost** *measured* with 2000 blocks in a 10-minute song, 48 kHz: 0.03 to 0.06 % of a core over Live (load average over 10, so
+- **Cost** *measured* with 2000 blocks in a 10-minute song, 48 kHz: 0.03 to 0.06 % of a core over Auto (load average over 10, so
   a rough figure).
 
 The audio thread gets an immutable plan through one atomic pointer, crossfades to it over a fade and hands the
@@ -161,13 +161,13 @@ At the default Focus S in Allround is B alone; there the same pads put starts 6 
 ### The level
 
 A block's level is **the S it reaches for 20 ms in all, not its peak**. A fixed gain holds for the whole ess, while the live detector is at its deepest
-only for a moment: with the peak a block took 1.4 dB more off an ess than Live, and the short, sharp release of a /t/ was cut like an ess.
+only for a moment: with the peak a block took 1.4 dB more off an ess than Auto, and the short, sharp release of a /t/ was cut like an ess.
 
 `levelOf` reads it from the 5 ms columns, their 6th largest (of fewer, the lowest), so the finder, a moved edge and a drawn block always agree. The 6th and not
 the 4th, because a column holds its loudest record: a run of S that touches six columns fills four of them. Against the same rule read record by record
 (tune, Voice, Range 8 dB):
 
-| Level | At Threshold -17: false cuts a minute | esses cut over 1 dB, mean cut | loss over Live's | At the Threshold for 3.5 dB mean cut: false cuts a minute |
+| Level | At Threshold -17: false cuts a minute | esses cut over 1 dB, mean cut | loss over Auto's | At the Threshold for 3.5 dB mean cut: false cuts a minute |
 |---|---|---|---|---|
 | peak of the cleaned S | 8.2 | 62 %, 3.5 dB | +1.4 dB | 8.1 |
 | 20 ms, record by record | 3.6 | 52 %, 2.8 dB | +0.3 dB | 5.1 |
@@ -180,13 +180,13 @@ the 4th, because a column holds its loudest record: a run of S that touches six 
 means 20 ms. The half-dB steps cost nothing that shows. In Allround the 6th agrees with the record-by-record rule as well (3.3 against 3.4 false cuts a
 minute at -36 dBFS, 19.1 % of esses cut with both).
 
-**The price:** at one Threshold a block cuts fewer esses than by its peak (52 against 62 % by over 1 dB), and its deepest cut is less than Live's (4.1 against
+**The price:** at one Threshold a block cuts fewer esses than by its peak (52 against 62 % by over 1 dB), and its deepest cut is less than Auto's (4.1 against
 5.6 dB): an ess that passes the threshold for a moment only stays as sung. Learn sets Threshold from peaks, so after Learn too Blocks is the milder one at the
 weakest esses. A block shorter than 30 ms, or drawn mostly beside its ess, reads its lowest column and may come out with no cut; its trim still works.
 
 To compare again: `--vary heldMs=0,10,20,30` (record by record, 0 the peak of the raw S) and `--vary heldColumns=4,5,6,7`.
 
-`HaliteMeasure blocks --render in.wav OUT --edges file.lab` writes a voice as it is, Live with Wide, as Blocks and with the edges of a label file.
+`HaliteMeasure blocks --render in.wav OUT --edges file.lab` writes a voice as it is, Auto with Wide, as Blocks and with the edges of a label file.
 Tests: `HaliteTests_blocks "[finder]"`.
 
 ## Scan, edits, session
@@ -250,7 +250,7 @@ since the live detector works there. Times are kept to 1 µs and levels to 0.01 
 
 `blocksOn`, `blockShape` and the song join only what is saved, as the latency mode does; the live tree never holds them, so no
 preset, A/B or tree copy carries them, and a session that never used Blocks saves the bytes it always did. No parameter moves with an edit, so the host
-is told after each step that there is something to save (`sessionChanged`; a drag once, at its end). The message thread publishes the song after every change as an immutable copy under a
+is told after each step that there is something to save (`sessionChanged`, `HaliteProcessor::unsavedChange`; a drag once, at its end). The message thread publishes the song after every change as an immutable copy under a
 lock; a save on any thread reads that one. A restore on any thread reads the song, swaps the copy and hands the plan to the
 player under the same lock, so an offline render without a message loop plays its blocks from the first sample; the message
 thread takes the song over in its next message or call, and an edit it was making on the old one is dropped. The audio thread never takes the lock.

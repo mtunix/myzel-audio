@@ -536,7 +536,7 @@ TEST_CASE ("Scan: a session plays its blocks at once, restored on any thread, to
     h.p.reset();
     CHECK (identical (h.play (track, 0.0, songSeconds), played));
 
-    // Live sounds different, so the blocks were heard.
+    // Auto sounds different, so the blocks were heard.
     h.control().setOn (false);
     h.p.reset();
     CHECK_FALSE (identical (h.play (track, 0.0, songSeconds), played));
@@ -570,7 +570,7 @@ TEST_CASE ("Scan: a restore on another thread holds at once and replaces everyth
     other.control().setTrim (one (other.ids()[0]), -7.0f);
     CHECK (stateOf (other.p) != session);
 
-    // A session from before Blocks, or one that never used it: Live, and nothing scanned.
+    // A session from before Blocks, or one that never used it: Auto, and nothing scanned.
     myzel::testing::restoreElsewhere (other.p, untouched);
     other.control().service();
     CHECK (other.known().empty());
@@ -862,6 +862,29 @@ TEST_CASE ("Scan: a new scan of changed audio takes its marks off, for good", "[
             h.stop();
             CHECK (c.changedPlaces().empty());
         }
+}
+
+TEST_CASE ("Scan: only Logic's family gets the AU's extra notice", "[processor][scan][state]")
+{
+    using P = juce::AudioProcessor;
+    using H = juce::PluginHostType;
+    const auto told = [] (P::WrapperType wrapper, H::HostType host)
+    {
+        const auto d = HaliteProcessor::unsavedChange (wrapper, host);
+        CHECK (d.nonParameterStateChanged);
+        CHECK (d.programChanged == d.latencyChanged);
+        CHECK (d.programChanged == d.parameterInfoChanged);
+        return d.programChanged;
+    };
+
+    for (const auto host : { H::AppleLogic, H::AppleGarageBand, H::AppleMainStage })
+    {
+        CHECK (told (P::wrapperType_AudioUnit, host));
+        CHECK_FALSE (told (P::wrapperType_VST3, host));
+    }
+
+    for (const auto host : { H::AbletonLiveGeneric, H::Reaper, H::UnknownHost })
+        CHECK_FALSE (told (P::wrapperType_AudioUnit, host));
 }
 
 TEST_CASE ("Scan: the host hears of what there is to save", "[processor][scan][state]")

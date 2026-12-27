@@ -46,7 +46,7 @@ The scan (the chain's display history, S and the input's peaks) into findBlocks 
   --dump DIR         per take: S, input peak, live cut (32-bit floats, interleaved), labels and blocks
 
 HaliteMeasure blocks --render in.wav OUT [--edges file.lab] [--from S --to S] [--set …]
-  OUT-original.wav, OUT-live.wav (Live, Wide), OUT-blocks.wav and, with sibilant segments in a label file, OUT-hand.wav:
+  OUT-original.wav, OUT-live.wav (Auto, Wide), OUT-blocks.wav and, with sibilant segments in a label file, OUT-hand.wav:
   one steady gain per ess. 24 bit, one channel. Without --set threshold, Threshold is what Learn makes of the voice.
 )";
 
@@ -618,7 +618,7 @@ HaliteMeasure blocks --render in.wav OUT [--edges file.lab] [--from S --to S] [-
     void report (std::FILE* out, const std::string& name, const Result& r)
     {
         const auto minutes = r.seconds / 60.0;
-        const auto all = allOf (r.covered), live = allOf (r.caught);
+        const auto all = allOf (r.covered);
         std::fprintf (out, "\n## %s: %.1f min, %ld sibilant tokens\n\n| Has | S | Z | SH | ZH | CH | JH | all |\n|---|---|---|---|---|---|---|---|\n", name.c_str(), minutes, all.total);
         for (const auto* c : { &r.covered, &r.caught })
         {

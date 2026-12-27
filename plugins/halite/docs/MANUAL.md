@@ -65,7 +65,7 @@ other one), undo and redo, the **latency** read-out (`10.7 ms` or `Live`; click 
 
 ### Display toolbar
 
-**Live | Blocks** switches between Halite's two ways of working (*Blocks* below). In Live,
+**Auto | Blocks** switches between Halite's two ways of working (*Blocks* below). In Auto,
 **Timeline | Cloud** switch the main view. Then the legend, the **zoom** (Timeline 2, 4, 6, 8 or
 10 s, default 6; Cloud 10, 20, 30, 45 or 60 s, default 30), **freeze** (holds the display while the
 audio runs on; the button shows a play mark to return to live) and, at the right end, the events
@@ -438,17 +438,17 @@ is one undo step; press it again to start over.
 
 ## Blocks
 
-**Live | Blocks**, at the left end of the display toolbar, switches between Halite's two ways of
-working. **Live** cuts whatever plays, as it comes. **Blocks** is for the esses you would otherwise
+**Auto | Blocks**, at the left end of the display toolbar, switches between Halite's two ways of
+working. **Auto** cuts whatever plays, as it comes. **Blocks** is for the esses you would otherwise
 fix by hand: cut the region, crossfade it, pull it down. Halite listens to the song once and lays a
 **block** on every ess; each block is one steady cut with short fades at its edges. Threshold and
 Range set all of them, and you correct the few that are wrong.
 
 Both share every control except **Shape**, which Blocks keeps for itself. It starts on **Wide**,
 which turns the whole signal down, just as pulling down a cut region does. The Harsh band and
-Listen work as in Live. Your session keeps the scan and every edit. A block belongs to a place in
-the song: if you move the recording there, scan again. (**Live** here is the way of working; the **Live**
-under ⚙ › *Latency* is another thing, and both ways work in either latency.)
+Listen work as in Auto. Your session keeps the scan and every edit. A block belongs to a place in
+the song: if you move the recording there, scan again. Both ways work in
+either *Latency*.
 
 **Put Halite first in the chain**, before compressors, EQs and gain rides. Blocks compares what plays with what it
 scanned. A plain change of level does not matter, but a new compressor or a steep low cut in front of it
@@ -460,7 +460,7 @@ In Blocks the **Scan** button takes Learn's place.
 
 1. Press **Scan**. While the host stands still the button reads *Play the song*.
 2. Play the song from the start. The button counts what it has heard (*Scanning 1:12*), and the blocks
-   appear as it goes. Meanwhile Live works wherever there is no block yet.
+   appear as it goes. Meanwhile Auto works wherever there is no block yet.
 3. Stop the host, or press the button again. The status line says what was found: *42 esses found*.
 
 A scan needs only the part you play: a second one adds to the first, or replaces it where both
@@ -469,11 +469,11 @@ through a new scan (*42 esses found, 3 changes kept*), as long as their ess is s
 
 The button reads **Scan again** when something the scan depends on has changed since: Detection, the Detect range,
 Vowel Guard, Stereo or the side chain. The blocks keep working until you do, except after a change of
-Detection: its levels do not compare, so Live takes over until the song is scanned again. Threshold,
+Detection: its levels do not compare, so Auto takes over until the song is scanned again. Threshold,
 Range and Shape need no new scan.
 
 A scan needs to know where in the song it is. If the view says that there is no song position from the host, start
-the host's transport; a host that never gives one can only use Live.
+the host's transport; a host that never gives one can only use Auto.
 
 ### The block view
 
@@ -511,8 +511,8 @@ Every edit is one undo step.
 **Follow**, beside the zoom, turns the page as the song plays. Scroll away while it plays and it lets go; click it
 to return to the playhead.
 
-Hatched stretches are not scanned, and Live works there. A stretch marked in coral plays other audio than was
-scanned; Live works there too, until you scan it again. A dashed coral line under the song marks what was scanned with
+Hatched stretches are not scanned, and Auto works there. A stretch marked in coral plays other audio than was
+scanned; Auto works there too, until you scan it again. A dashed coral line under the song marks what was scanned with
 other settings than now: its blocks go on working, on the older reading.
 
 ### The blocks sidebar
@@ -581,11 +581,11 @@ Unless noted, the figures below are read on the other half, speakers Halite was 
 - **Blocks cuts a few things that are no esses:** about three a minute in the tuning recordings, mostly the release
   of a "t", sometimes a breath. Turn those blocks off. A weak "zh" or "j" may get no block: double-click there.
 - **Blocks does not follow an edit in the host.** Move, stretch or replace the recording and the places that changed are
-  marked and left to Live until you scan again. In a word spoken twice with the same loudness it may not notice. With an external key it hears the main input only:
+  marked and left to Auto until you scan again. In a word spoken twice with the same loudness it may not notice. With an external key it hears the main input only:
   after a change of the side chain, scan again.
 - **The scan belongs to the project.** Halite's own presets and A/B leave it alone. A preset loaded in the host's own menu, or the
   host's undo, brings back whatever state it holds, and that may be another scan or none.
-- **In Logic, save after editing blocks.** Logic is not told that blocks changed, so if nothing else in the project did, it may close without asking.
+- **In Logic, save after editing blocks.** Halite tells Logic that the project changed, but this has not been tried in Logic yet; if it does not listen, it may close without asking.
 - **Live latency** lets the first milliseconds of an ess through, and has no Spectral.
 - **Spectral** needs about 2 seconds of voice after a start or a jump (*The three shapes*).
 - **Hosts:** pluginval passes at its strictest level on the VST3 and the LV2, clap-validator on the

@@ -72,7 +72,7 @@ public:
 
     /** The sentence in the empty view; empty once something is scanned. */
     juce::String emptyText() const;
-    static constexpr const char* noPosition = "No song position from the host yet: start its transport, or work in Live.";
+    static constexpr const char* noPosition = "No song position from the host yet: start its transport, or work in Auto.";
 
     /** The line across the plot when a scan dropped changes of the user's; empty after its 3 s. */
     void showWarning (const juce::String&);
@@ -127,7 +127,7 @@ private:
         dropped         // taken back or gone: nothing until the pointer lets go
     };
 
-    /** What a pixel column of the plot stands on: Live works where it is unknown or in the other Detection's unit. */
+    /** What a pixel column of the plot stands on: Auto works where it is unknown or in the other Detection's unit. */
     enum class Ground : std::uint8_t
     {
         scanned,

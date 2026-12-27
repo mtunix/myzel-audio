@@ -49,7 +49,7 @@ public:
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    const juce::String getProgramName (int) override;
     void changeProgramName (int, const juce::String&) override {}
 
     //==============================================================================
@@ -90,6 +90,9 @@ public:
     /** Blocks (PLAN.md, Blocks): Scan, the song and its edits, and whether they play; message thread. */
     ScanControl& getScan() noexcept { return scanControl; }
     const ScanControl& getScan() const noexcept { return scanControl; }
+
+    /** What tells this host that there is something to save though no parameter moved (DECISIONS.md, Settled 182). */
+    static ChangeDetails unsavedChange (WrapperType, juce::PluginHostType::HostType) noexcept;
 
     /** Bumped whenever the saved-state format changes, so old sessions can be migrated. */
     static constexpr int stateVersion = 1;

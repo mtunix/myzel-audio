@@ -658,9 +658,9 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
   control on every resize, closed when the control hides, never under its compact height; its value follows the
   control while open.
 - **Blocks (2026-12-26): one gain per ess from a scan of the song, edited by hand; built and run in REAPER, not yet heard or run in Logic.**
-  (Settled 179–182; PLAN.md, *Blocks*; `src/dsp/blocks/NOTES.md`; `src/ui/DESIGN.md`, *Blocks*.) New: `src/dsp/blocks` (finder, player, song edits),
-  `ScanControl` and `SongState` in `src/plugin`, the block view and its sidebar, `HaliteMeasure blocks`, `HaliteTests_blocks`. Live is
-  untouched: the goldens hold, and the 43 old editor scenes differ only in the toolbar strip with Live | Blocks (and the help dialog's new sentence).
+  (Settled 179–183; PLAN.md, *Blocks*; `src/dsp/blocks/NOTES.md`; `src/ui/DESIGN.md`, *Blocks*.) New: `src/dsp/blocks` (finder, player, song edits),
+  `ScanControl` and `SongState` in `src/plugin`, the block view and its sidebar, `HaliteMeasure blocks`, `HaliteTests_blocks`. Auto is
+  untouched: the goldens hold, and the 43 old editor scenes differ only in the toolbar strip with Auto | Blocks (and the help dialog's new sentence).
   Gates: *Blocks*, Gates in PLAN.md; missed are the ends of blocks (87.0 % within 35 ms on holdout, 90 asked) and the fades (9e-4, 1e-4 asked).
   An independent review found seven defects, all fixed with tests (a rescan of changed audio kept its first half second; the host was not told of
   edits; marks came back during a rescan; in Allround steady hiss held blocks back until the stop; a block drawn during an undone scan; a drag

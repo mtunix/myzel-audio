@@ -438,7 +438,7 @@ void BlocksView::drawPlot (bool sameView)
     const auto pps = map.pixelsPerSecond();
     const auto step = scales::timeStep (pps, 64.0f);
     const auto firstMark = (std::int64_t) std::ceil (map.secondsAt (0.0f) / step), lastMark = (std::int64_t) std::floor (map.secondsAt (plot.getWidth()) / step);
-    std::vector<std::pair<Ground, juce::Range<float>>> gaps;    // the stretches in view where Live works
+    std::vector<std::pair<Ground, juce::Range<float>>> gaps;    // the stretches in view where Auto works
 
     if (! empty)
     {
@@ -502,7 +502,7 @@ void BlocksView::drawPlot (bool sameView)
         if (state == ScanState::scanning)
             break;
         const auto area = juce::Rectangle<float> (gap.getStart() / scale, plot.getCentreY() - 9.0f, gap.getLength() / scale, 18.0f);
-        for (const auto* text : { kind == Ground::unknown ? "Not scanned: Live works here" : "Other Detection: Live works here", kind == Ground::unknown ? "Not scanned" : "Other Detection", "Live" })
+        for (const auto* text : { kind == Ground::unknown ? "Not scanned: Auto works here" : "Other Detection: Auto works here", kind == Ground::unknown ? "Not scanned" : "Other Detection", "Auto" })
         {
             const auto w = textWidth (font, text) + 16.0f;
             if (w + 12.0f > area.getWidth())

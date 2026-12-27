@@ -229,6 +229,18 @@ engine::Instrument assembleChromatic (engine::Instrument instrument, const std::
     return finish (std::move (instrument), random);
 }
 
+juce::String nameShiftNote (const std::vector<analysis::DropFile>& files, const std::vector<analysis::RootChoice>& roots, analysis::MiddleC setting)
+{
+    const auto shift = analysis::voteNameShift (files, setting);
+    const auto named = std::any_of (roots.begin(), roots.end(), [] (const auto& r) { return r.source == analysis::RootSource::name; });
+    if (! named || shift == analysis::shiftOf (analysis::MiddleC::c3) || shift == analysis::shiftOf (analysis::MiddleC::c4))
+        return {};
+
+    const auto octaves = (shift - analysis::shiftOf (setting)) / 12;
+    return "The names are " + countOf (std::abs (octaves), "octave", "octaves") + (octaves < 0 ? " above" : " below")
+         + " the measured pitch: the roots follow the pitch";
+}
+
 engine::Instrument assembleOptimized (engine::Instrument instrument, const std::vector<DroppedFile>& files, const DropSettings& settings,
                                       const analysis::Options& options, const juce::File& documentFile, juce::Random& random,
                                       juce::StringArray& notes)
@@ -329,6 +341,8 @@ engine::Instrument assembleOptimized (engine::Instrument instrument, const std::
 
     if (unconfident > 0)
         notes.add (countOf (unconfident, "file", "files") + " without a confident pitch");
+    if (const auto note = nameShiftNote (dropFiles, roots, options.middleC); note.isNotEmpty())
+        notes.add (note);
     if (disagree > 0)
         notes.add (countOf (disagree, "root disagrees", "roots disagree") + " with the analysis by more than a semitone");
     if (uncertainStacks > 0)

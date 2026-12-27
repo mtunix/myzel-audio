@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <numeric>
 
 namespace agate::analysis
@@ -72,9 +73,10 @@ namespace
     }
 }
 
-MiddleC voteConvention (const std::vector<DropFile>& files, MiddleC setting)
+int voteNameShift (const std::vector<DropFile>& files, MiddleC setting)
 {
-    int voters = 0, c3 = 0, c4 = 0;
+    int voters = 0;
+    std::map<int, int> votes;
     for (const auto& f : files)
     {
         const auto analysed = confidentKey (f);
@@ -82,19 +84,28 @@ MiddleC voteConvention (const std::vector<DropFile>& files, MiddleC setting)
         if (! analysed || ! parsed.note)
             continue;
         ++voters;
-        if (parsed.note->c3 >= 0 && std::abs (parsed.note->c3 - *analysed) <= 1)
-            ++c3;
-        if (parsed.note->c4 >= 0 && std::abs (parsed.note->c4 - *analysed) <= 1)
-            ++c4;
+        const auto off = *analysed - parsed.note->c3Key();
+        const auto shift = 12 * (int) std::lround (off / 12.0);
+        if (std::abs (off - shift) <= 1)
+            ++votes[shift];
     }
-    if (voters < 3 || c3 == c4)
-        return setting;
-    return c3 > c4 ? MiddleC::c3 : MiddleC::c4;
+
+    const auto own = shiftOf (setting);
+    if (voters < 3)
+        return own;
+    // A few files can share an octave error of the analysis's own (organs); a large set hardly does.
+    for (const auto& [shift, count] : votes)
+        if (shift != shiftOf (MiddleC::c3) && shift != shiftOf (MiddleC::c4) && count >= 8 && 4 * count >= 3 * voters)
+            return shift;
+    const auto c3 = votes[shiftOf (MiddleC::c3)], c4 = votes[shiftOf (MiddleC::c4)];
+    if (c3 == c4)
+        return own;
+    return shiftOf (c3 > c4 ? MiddleC::c3 : MiddleC::c4);
 }
 
 std::vector<std::optional<int>> resolveNameKeys (const std::vector<DropFile>& files, MiddleC setting)
 {
-    const auto convention = voteConvention (files, setting);
+    const auto shift = voteNameShift (files, setting);
     std::vector<ParsedName> names;
     names.reserve (files.size());
     for (const auto& f : files)
@@ -106,7 +117,7 @@ std::vector<std::optional<int>> resolveNameKeys (const std::vector<DropFile>& fi
         const auto& n = names[i];
         if (n.note)
         {
-            if (const auto k = n.note->key (convention); k >= 0)
+            if (const auto k = n.note->c3Key() + shift; k >= 0 && k <= 127)
                 keys[i] = k;
             continue;
         }

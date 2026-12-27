@@ -68,6 +68,18 @@ juce::String InstrumentBinding::shortText() const
 
 void InstrumentBinding::setFromText (const juce::String& t)
 {
+    const auto write = [this] (float v)
+    {
+        v = spec.range.snapToLegalValue (juce::jlimit (spec.range.start, spec.range.end, v));
+        model.edit (spec.editName, [this, v] (engine::Instrument& i) { spec.set (model, i, v); });
+    };
+    if (spec.parse != nullptr)
+    {
+        if (const auto v = spec.parse (t))
+            write (*v);
+        return;
+    }
+
     // The typed number in the read-out's unit (a time's ms or s as shown now).
     const auto cleaned = withShownUnit (myzel::plugin::plainNumber (t).trim(), text());
     if (! cleaned.containsAnyOf ("0123456789"))
@@ -76,8 +88,7 @@ void InstrumentBinding::setFromText (const juce::String& t)
     auto v = cleaned.getFloatValue();
     if (cleaned.endsWithIgnoreCase ("ms"))
         v /= 1000.0f;
-    v = spec.range.snapToLegalValue (juce::jlimit (spec.range.start, spec.range.end, v));
-    model.edit (spec.editName, [this, v] (engine::Instrument& i) { spec.set (model, i, v); });
+    write (v);
 }
 
 //==============================================================================

@@ -78,7 +78,7 @@ static const HelpTable editorHelp { "editor", {
     { "zoom",            "Zoom", "How much of the view shows; choose a range or the whole." },
     { "snap",            "Snap", "Drags land on keys, zero crossings and grid lines while it is on." },
     { "sidebar",         "Sidebar", "Shows or hides the panel on the right: the groups, the browser or the view's inspector." },
-    { "keyboard",        "Keyboard", "Click a key to play it, higher on the key for a louder note; lit keys are playing, key switches are orange and the bar marks the instrument's range." },
+    { "keyboard",        "Keyboard", "Click a key to play it, lower on the key for a louder note; lit keys are playing, key switches are orange and the bar marks the instrument's range." },
 
     { "editAt",          "Edit at", "Chooses what the control bar edits: the whole instrument, the selected groups or the selected zones." },
     { "scopeChip",       "In focus", "The group or zone the control bar edits now; several selected move together." },
@@ -121,7 +121,7 @@ static const HelpTable editorHelp { "editor", {
     { "groupPan",        "Pan", "Moves the selected groups' voices left or right." },
     { "zoneLevel",       "Level", "The selected zones' level, before their group's." },
     { "zonePan",         "Pan", "Moves the selected zones' voices left or right." },
-    { "polyphony",       "Polyphony", "How many voices the instrument plays at once before it takes the oldest." },
+    { "polyphony",       "Polyphony", "How many voices the instrument plays at once before it takes one, released and quiet voices first." },
     { params::polyMode,  "Voice mode", "Poly plays chords, Mono one note at a time, Legato glides between held notes without a new attack." },
     { params::quality,   "Quality", "How cleanly samples are pitched: Draft costs least, High most; offline renders always use the best." },
     { "preload",         "Preload", "How much of each sample is held in memory before it streams from disk; more is safer on slow disks." },

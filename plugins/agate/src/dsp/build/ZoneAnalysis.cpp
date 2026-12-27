@@ -209,6 +209,8 @@ namespace
                     files.push_back (std::move (f));
                 }
                 roots = analysis::chooseRoots (files, context.options);
+                if (const auto shifted = nameShiftNote (files, roots, context.options.middleC); shifted.isNotEmpty())
+                    note (shifted);
             }
 
             std::vector<float> levels (pending.size(), 0.0f);

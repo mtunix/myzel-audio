@@ -1,6 +1,7 @@
 #include "formats/BrowserInfo.h"
 
 #include "dsp/analysis/AudioFile.h"
+#include "dsp/analysis/Names.h"
 #include "dsp/stream/HeldLength.h"
 #include "formats/Fingerprint.h"
 
@@ -399,7 +400,7 @@ namespace
             info.tempo = header.tempo;
             info.tempoSource = Source::header;
         }
-        else if (const auto t = tempoOfName (info.file.getFileName()))
+        else if (const auto t = analysis::tempoOfName (info.file.getFileName()))
         {
             info.tempo = t;
             info.tempoSource = Source::name;

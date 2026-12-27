@@ -611,6 +611,18 @@ namespace
         check (! overlay.targetAt (centre (build::DropTarget::slice)).has_value(), "a folder may hold many files: Slice dimmed");
         map.fileDragExit (folder);
 
+        const auto loadOf = [&] (const juce::StringArray& dragged)
+        {
+            map.fileDragEnter (dragged, 10, 10);
+            const auto load = overlay.getLoad();
+            map.fileDragExit (dragged);
+            return load;
+        };
+        const auto realFolder = juce::File::getSpecialLocation (juce::File::tempDirectory).getFullPathName();
+        check (loadOf (files) == "12 files" && loadOf (one) == "1 file" && loadOf ({ realFolder }) == "1 folder"
+                   && loadOf ({ realFolder, one[0] }) == "2 items",
+               "the drag says files, folders or both");
+
         const juce::StringArray instrument { "/home/user/Felt Upright.sfz" };
         map.fileDragEnter (instrument, 10, 10);
         check (overlay.opensInstrument() && ! overlay.targetAt (centre (build::DropTarget::optimized)).has_value(),

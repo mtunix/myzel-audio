@@ -50,6 +50,9 @@ public:
 
     const juce::StringArray& files() const noexcept { return paths; }
 
+    /** What the drag carries, as the title and the pill say it: "12 files", "1 folder", "3 items" for both. */
+    const juce::String& getLoad() const noexcept { return load; }
+
     static juce::String nameOf (build::DropTarget);
     static juce::String helpIdOf (build::DropTarget);
 
@@ -65,7 +68,9 @@ private:
     void paintCard (juce::Graphics&, int index);
 
     juce::StringArray paths;
+    juce::String load;
     bool active = false, intoEmptyInstrument = false, openOnly = false, many = false;
+    bool counted = true;    // no folder among the paths: their number is the files'
     std::optional<build::DropTarget> hot;
     juce::Point<float> pointer;
     std::array<juce::Rectangle<float>, numTargets> cards {};

@@ -442,3 +442,14 @@ rather than reading it whole; new entries are appended here.
 112. **A loop moved by modulation keeps the gains of its own seam** (2026-12-27, #90, the user's decision by ear): today's crossfade and the
     equal-power one sounded best, gains matched to each landing did not. Today's stays: equal power trades the dip (typically
     2.3–3.2 dB) for bumps of up to 3 dB. The dip is a known limit in the manual.
+113. **Names a whole number of octaves off follow the pitch** (2026-12-27, to confirm): beside the two octave conventions, a
+    drop's vote takes any shift of whole octaves when at least 8 files and three quarters of the voters agree on it, and the
+    drop and Find root say "The names are 2 octaves above the measured pitch: the roots follow the pitch". A set of 20 sung
+    vowels named `eb3` … `bb4` sounded two octaves under its keys. Eight, because a small set can share the analysis's own octave
+    error (six VSCO organ notes do). The order header, name, analysis stands, and so does the vote between the
+    two conventions. Rejected: taking the analysis for single files that disagree (its own octave errors, 6.8 % on NSynth).
+114. **A loop's tempo from its length: exact fits, then 1, 2, 4, 8 … bars, then the closest to 120** (2026-12-27, to confirm):
+    the closest to 120 within 1 % came first and gave a two-bar loop at 96 BPM 143. A number alone in the name that makes the
+    length whole bars wins (`Kit Loop 96`), a sloppy trim included, unless another tempo fits to the sample. Known limits, unnamed:
+    3, 6 or 12 bars at 120 read as 80, 174 as 87. Rejected: 120 first whenever it fits exactly (4 bars at 80 and 8 at 160 would read 120).
+    The browser and the slicer read "bpm" in a name with one parser.

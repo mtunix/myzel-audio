@@ -172,4 +172,42 @@ ParsedName parseName (const juce::String& fileName)
     return out;
 }
 
+namespace
+{
+    /** "92.5" as a tempo: two or three digits, at most one point, which has digits either side; a point around it separates. */
+    std::optional<double> tempoOf (const juce::String& text)
+    {
+        const auto digits = text.trimCharactersAtStart (".").trimCharactersAtEnd (".");
+        const auto whole = digits.upToFirstOccurrenceOf (".", false, false);
+        const auto wellFormed = whole.length() >= 2 && whole.length() <= 3 && digits.indexOfChar ('.') == digits.lastIndexOfChar ('.');
+        const auto bpm = digits.getDoubleValue();
+        return wellFormed && bpm >= 40.0 && bpm <= 300.0 ? std::optional<double> (bpm) : std::nullopt;
+    }
+} // namespace
+
+std::optional<double> tempoOfName (const juce::String& fileName)
+{
+    const auto name = juce::File::createFileWithoutCheckingPath (fileName).getFileNameWithoutExtension().toLowerCase();
+    const auto isNumber = [&] (int i) { return juce::CharacterFunctions::isDigit (name[i]) || name[i] == '.'; };
+    const auto isGap = [&] (int i) { return i >= 0 && juce::String (" _-").containsChar (name[i]); };
+
+    for (int at = name.indexOf ("bpm"); at >= 0; at = name.indexOf (at + 1, "bpm"))
+    {
+        const auto end = isGap (at - 1) ? at - 1 : at;
+        auto begin = end;
+        while (begin > 0 && isNumber (begin - 1))
+            --begin;
+        if (const auto before = tempoOf (name.substring (begin, end)))
+            return before;
+
+        const auto from = isGap (at + 3) ? at + 4 : at + 3;
+        auto to = from;
+        while (to < name.length() && isNumber (to))
+            ++to;
+        if (const auto after = tempoOf (name.substring (from, to)))
+            return after;
+    }
+    return std::nullopt;
+}
+
 } // namespace agate::analysis

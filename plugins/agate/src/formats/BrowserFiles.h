@@ -83,9 +83,6 @@ Query parseQuery (const juce::String& text, bool middleCIsC3 = true);
 /** The root key a file name gives (the analysis area's file-name grammar), or none. */
 std::optional<int> rootKeyOfName (const juce::String& fileName, bool middleCIsC3 = true);
 
-/** A tempo the file name gives: a number 40…300 directly before or after `bpm` (`loop_120bpm`, `120 BPM`), or none. */
-std::optional<double> tempoOfName (const juce::String& fileName);
-
 /** Whether an entry matches; `rootKey` is what is known of the file beyond its name (header or cache), if anything. */
 bool matches (const Query&, const Entry&, std::optional<int> knownRootKey = {}, bool middleCIsC3 = true);
 

@@ -1,5 +1,6 @@
 #include "dsp/analysis/Slicing.h"
 
+#include "dsp/analysis/Names.h"
 #include "dsp/analysis/Onsets.h"
 
 #include <algorithm>
@@ -25,46 +26,87 @@ namespace
             }
         return best;
     }
+
+    // Seconds. Half a sample is 0.02 ms at 22.05 kHz; much more would let an odd count of bars fit by chance.
+    constexpr double exactFit = 0.000025;
+
+    /** A whole tempo at which a length is a whole number of 4/4 bars. */
+    struct TempoFit
+    {
+        int bpm = 0;
+        bool exact = false, doubling = false;
+    };
+
+    /** The likely tempi in 70 … 180 of a loop this long, the likeliest first (NOTES.md, Beat and equal divisions). */
+    std::vector<TempoFit> tempiOf (double seconds)
+    {
+        std::vector<TempoFit> out;
+        for (int bars = 1; seconds > 0.0 && bars * 240.0 / seconds <= 181.0; ++bars)
+        {
+            const auto tempo = bars * 240.0 / seconds;
+            const auto bpm = juce::roundToInt (tempo);
+            const auto exact = std::abs (bars * 240.0 / (double) bpm - seconds) <= exactFit;
+            const TempoFit fit { bpm, exact, juce::isPowerOfTwo (bars) };
+            if (bpm >= 70 && bpm <= 180 && (fit.exact || fit.doubling))
+                out.push_back (fit);
+        }
+        std::stable_sort (out.begin(), out.end(), [] (const TempoFit& a, const TempoFit& b)
+        {
+            if (a.exact != b.exact)
+                return a.exact;
+            if (a.doubling != b.doubling)
+                return a.doubling;
+            return std::abs (a.bpm - 120) < std::abs (b.bpm - 120);
+        });
+        return out;
+    }
+
+    /** Whether the number stands in the text with no letter, digit or point against it. */
+    bool standsAlone (const juce::String& text, int number)
+    {
+        const juce::String digits (number);
+        const auto touches = [] (juce::juce_wchar c) { return juce::CharacterFunctions::isLetterOrDigit (c) || c == '.'; };
+        for (int at = text.indexOf (digits); at >= 0; at = text.indexOf (at + 1, digits))
+            if ((at == 0 || ! touches (text[at - 1])) && ! touches (text[at + digits.length()]))
+                return true;
+        return false;
+    }
+
+    /** The number alone in the text, 70 … 180, whose whole bars come closest to the length, if any come close enough. */
+    std::optional<int> tempoAlone (const juce::String& text, double seconds, bool exactOnly)
+    {
+        std::optional<int> best;
+        double bestOff = 0.0;
+        for (int bpm = 70; bpm <= 180 && seconds > 0.0; ++bpm)
+        {
+            const auto bars = std::max (1.0, std::round (seconds * bpm / 240.0));
+            const auto off = std::abs (seconds - bars * 240.0 / bpm);
+            // A sloppy trim is some per cent of a short loop, and a fraction of a bar in a long one.
+            const auto reach = exactOnly ? exactFit : std::min (0.015 * bars, 0.06) * 240.0 / bpm;
+            if (off <= reach && (! best.has_value() || off < bestOff) && standsAlone (text, bpm))
+            {
+                best = bpm;
+                bestOff = off;
+            }
+        }
+        return best;
+    }
 } // namespace
 
 FileTempo fileTempo (const HeaderData& header, const juce::String& fileName, double seconds, double hostBpm)
 {
     if (header.tempo.has_value() && *header.tempo > 0.0)
         return { *header.tempo, FileTempo::Source::header };
+    if (const auto named = tempoOfName (fileName); named && *named >= 60.0 && *named <= 200.0)
+        return { *named, FileTempo::Source::name };
 
-    // A name token \d{2,3}(\.\d+)?\s?bpm, case-insensitive, 60 … 200.
-    const auto name = juce::File::createFileWithoutCheckingPath (fileName).getFileNameWithoutExtension().toLowerCase();
-    for (int at = name.indexOf ("bpm"); at >= 0; at = name.indexOf (at + 1, "bpm"))
-    {
-        auto end = at;
-        if (end > 0 && name[end - 1] == ' ')
-            --end;
-        auto begin = end;
-        while (begin > 0 && (juce::CharacterFunctions::isDigit (name[begin - 1]) || name[begin - 1] == '.'))
-            --begin;
-        const auto token = name.substring (begin, end);
-        const auto whole = token.upToFirstOccurrenceOf (".", false, false);
-        const bool wellFormed = whole.length() >= 2 && whole.length() <= 3 && token.indexOfChar ('.') == token.lastIndexOfChar ('.')
-                             && ! token.endsWithChar ('.') && ! token.startsWithChar ('.');
-        if (wellFormed && (begin == 0 || ! juce::CharacterFunctions::isDigit (name[begin - 1])))
-        {
-            const auto bpm = token.getDoubleValue();
-            if (bpm >= 60.0 && bpm <= 200.0)
-                return { bpm, FileTempo::Source::name };
-        }
-    }
-
-    // Whole BPMs in 70 … 180 at which the length is a whole number of 4/4 bars within 1 %; the closest to 120.
-    double best = 0.0;
-    for (int bpm = 70; bpm <= 180 && seconds > 0.0; ++bpm)
-    {
-        const auto bars = seconds * (double) bpm / 240.0;
-        const auto whole = std::round (bars);
-        if (whole >= 1.0 && std::abs (bars - whole) <= 0.01 * whole && (best <= 0.0 || std::abs (bpm - 120.0) < std::abs (best - 120.0)))
-            best = bpm;
-    }
-    if (best > 0.0)
-        return { best, FileTempo::Source::length };
+    const auto fits = tempiOf (seconds);
+    const auto name = juce::File::createFileWithoutCheckingPath (fileName).getFileNameWithoutExtension();
+    // A length that fits to the sample outweighs a number that only comes close: that one is a take or a key.
+    if (const auto number = tempoAlone (name, seconds, ! fits.empty() && fits.front().exact))
+        return { (double) *number, FileTempo::Source::name };
+    if (! fits.empty())
+        return { (double) fits.front().bpm, FileTempo::Source::length };
     return { hostBpm, FileTempo::Source::host };
 }
 

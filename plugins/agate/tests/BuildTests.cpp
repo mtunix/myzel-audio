@@ -219,7 +219,7 @@ TEST_CASE ("Drop, Slice: one slice per key at the transients, Follow tempo ready
     REQUIRE (zones[view->slices[0]].flex.has_value());
     CHECK_FALSE (zones[view->slices[0]].flex->enabled);
     CHECK (zones[view->slices[0]].flex->mode == engine::FlexMode::followTempo);
-    CHECK (juce::exactlyEqual (zones[view->slices[0]].flex->tempo, 120.0));       // 6 s is three bars at 120
+    CHECK (juce::exactlyEqual (zones[view->slices[0]].flex->tempo, 80.0));        // 6 s is two bars at 80
     UNSCOPED_INFO ("slices " << view->slices.size());
 }
 
@@ -283,8 +283,8 @@ TEST_CASE ("Quick: Slice from Classic slices the sound, and re-slicing by equal 
     auto view = quickView (real.target.instrument);
     REQUIRE (view->mode == engine::QuickMode::slice);
     REQUIRE (view->slices.size() >= 4);
-    // The name has no "bpm" token: 6 s is three bars at 120.
-    CHECK (juce::exactlyEqual (real.target.instrument.groups.front().zones[view->slices.front()].flex->tempo, 120.0));
+    // The name has no "bpm" token: 6 s is two bars at 80.
+    CHECK (juce::exactlyEqual (real.target.instrument.groups.front().zones[view->slices.front()].flex->tempo, 80.0));
 
     engine::QuickSettings::Slice equal;
     equal.method = engine::SliceMethod::equal;

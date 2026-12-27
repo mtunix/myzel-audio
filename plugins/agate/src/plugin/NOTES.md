@@ -390,7 +390,7 @@ enables an aux still hears every zone through Main.
 |---|---|---|
 | VST3 | from `ProcessContext`: tempo when `kTempoValid`, playing, PPQ when its flag is valid | `processMode == kOffline`, set in `setupProcessing` and on every `process` call |
 | CLAP | from `clap_event_transport` (the process's transport, and `CLAP_EVENT_TRANSPORT` mid-block, where the wrapper splits): tempo, time signature, beats and seconds positions, playing, recording, loop | `clap.render`: `set_mode` → `setNonRealtime (mode != CLAP_RENDER_REALTIME)` (probe: `render: yes`) |
-| LV2 | from `time:Position` atoms when the host sends them; between them JUCE advances the last position by the block length | the `lv2:freeWheeling` port, read on every `run` |
+| LV2 | from `time:Position` atoms when the host sends them; between them JUCE advances the last position by the block length; the position in quarter notes comes from our patch (`common/DESIGN.md`) | the `lv2:freeWheeling` port, read on every `run` |
 | Standalone | JUCE's `AudioProcessorPlayer` play head: time in samples, never playing, no tempo | never |
 
 (source, all rows.) For Flex's *Follow tempo* (M2): when the play head has no tempo (Standalone, an

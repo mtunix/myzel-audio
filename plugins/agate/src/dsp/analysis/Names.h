@@ -19,6 +19,7 @@ struct NoteToken
     int c3 = -1;                                        // C3 = 60
     int c4 = -1;                                        // C4 = 60
     int key (MiddleC convention) const noexcept { return convention == MiddleC::c3 ? c3 : c4; }
+    int c3Key() const noexcept { return c3 >= 0 ? c3 : c4 + 12; }   // beyond 127 when only c4 is in range
 };
 
 /** A dynamic mark (NOTES.md, File names, 5): ranks compare only within one kind. */
@@ -45,5 +46,8 @@ ParsedName parseName (const juce::String& fileName);
 
 /** The token list alone (the grammar's steps 1 and 2). */
 std::vector<juce::String> nameTokens (const juce::String& stem);
+
+/** The tempo a name states, 40 … 300: "120bpm", "92.5 BPM", "120_bpm", "bpm 140". */
+std::optional<double> tempoOfName (const juce::String& fileName);
 
 } // namespace agate::analysis

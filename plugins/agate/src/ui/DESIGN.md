@@ -287,11 +287,11 @@ the keys by an octave around the pointer, Shift and the wheel scroll them.
 
 **Drops** (board 06). Files dragged from the file manager (`FileDragAndDropTarget`) or from the Browser's list (an
 internal drag whose description is the absolute paths: an array, or one per line) show the overlay: a veil over
-the map, "Drop N files" and the files' common pattern (`felt_mf_*.flac`) with where they go (a new group; the empty
+the map, "Drop N files" ("1 folder", "3 items" for files and folders together) and the files' common pattern (`felt_mf_*.flac`) with where they go (a new group; the empty
 instrument), and the five targets as cards (Chromatic, Optimized, Velocity stack, Slice, Zone per note) with their
 icon, a line and what they will make ("12 keys", "1 key, 12 layers"). Slice and Zone per note take one file: for
 many files, or a folder, they are dimmed and refuse. The card under the pointer is hot (the accent's tint and edge,
-"release to map", its help in the status line); a pill with the count follows the pointer (dropped onto the card's foot where it would hide the hot card's
+"release to map", its help in the status line); a pill with the same count follows the pointer (dropped onto the card's foot where it would hide the hot card's
 caption). Under the cards, the
 analysis's order as read-only pills, *Root key from File header › File name › Analysis* and *Layers by File header ›
 File name › Loudness* (`analysis::Options`' defaults; `DropSettings` does not carry them yet), on two rows when

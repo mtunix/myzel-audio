@@ -1,3 +1,4 @@
+#include "dsp/analysis/Names.h"
 #include "formats/BrowserCache.h"
 #include "formats/BrowserFiles.h"
 #include "formats/BrowserInfo.h"
@@ -264,12 +265,18 @@ TEST_CASE ("A query matches by name, type and root key", "[browser]")
 
 TEST_CASE ("A tempo is read from the file name", "[browser]")
 {
-    CHECK (juce::exactlyEqual (tempoOfName ("loop_120bpm.wav").value_or (0.0), 120.0));
-    CHECK (juce::exactlyEqual (tempoOfName ("Drums 92 BPM.wav").value_or (0.0), 92.0));
-    CHECK (juce::exactlyEqual (tempoOfName ("bpm 140 break.wav").value_or (0.0), 140.0));
-    CHECK (juce::exactlyEqual (tempoOfName ("bpm87.wav").value_or (0.0), 87.0));
-    CHECK_FALSE (tempoOfName ("piano 120.wav").has_value());
-    CHECK_FALSE (tempoOfName ("loop 999bpm.wav").has_value());
+    CHECK (juce::exactlyEqual (agate::analysis::tempoOfName ("loop_120bpm.wav").value_or (0.0), 120.0));
+    CHECK (juce::exactlyEqual (agate::analysis::tempoOfName ("Drums 92 BPM.wav").value_or (0.0), 92.0));
+    CHECK (juce::exactlyEqual (agate::analysis::tempoOfName ("bpm 140 break.wav").value_or (0.0), 140.0));
+    CHECK (juce::exactlyEqual (agate::analysis::tempoOfName ("bpm87.wav").value_or (0.0), 87.0));
+    CHECK (juce::exactlyEqual (agate::analysis::tempoOfName ("Loop_100_bpm.wav").value_or (0.0), 100.0));
+    CHECK (juce::exactlyEqual (agate::analysis::tempoOfName ("Loop_BPM-92.5_dry.wav").value_or (0.0), 92.5));
+    CHECK (juce::exactlyEqual (agate::analysis::tempoOfName ("loop.120.bpm.wav").value_or (0.0), 120.0));
+    CHECK (juce::exactlyEqual (agate::analysis::tempoOfName ("loop.bpm.120.wav").value_or (0.0), 120.0));
+    CHECK (juce::exactlyEqual (agate::analysis::tempoOfName ("drone_50bpm.wav").value_or (0.0), 50.0));
+    CHECK (juce::exactlyEqual (agate::analysis::tempoOfName ("gabber 220 bpm.wav").value_or (0.0), 220.0));
+    CHECK_FALSE (agate::analysis::tempoOfName ("piano 120.wav").has_value());
+    CHECK_FALSE (agate::analysis::tempoOfName ("loop 999bpm.wav").has_value());
 }
 
 TEST_CASE ("Places round-trip their settings text and cap the recent lists", "[browser]")

@@ -16,7 +16,7 @@ static const HelpTable sidebarHelp { "sidebar", {
     { "sidebarGroupMute", "Mute", "Silences the group, or every selected group if it is one of them." },
     { "sidebarGroupSolo", "Solo", "Plays only the soloed groups, this one or every selected group if it is one of them." },
     { "sidebarGroupTitle", "Rules", "The rules decide when the group plays; a change applies to every selected group." },
-    { "sidebarAddRule", "Add rule", "Adds a key switch, a controller range or a choke to the selected groups." },
+    { "sidebarAddRule", "Add rule", "Adds a key switch, a round robin, a controller range or a choke to the selected groups." },
     { "sidebarRuleTrigger", "Trigger", "Plays the group at the note-on, at its release, only on the first note of a phrase or only on a legato note." },
     { "sidebarRuleKeySwitch", "Key switch", "Plays the group while the last key-switch key pressed, a held key or the previous note is in this range." },
     { "sidebarRuleCc", "Controller range", "Plays the group while the controller's value is inside this range." },

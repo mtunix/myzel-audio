@@ -33,8 +33,11 @@ struct RootChoice
     std::optional<int> headerKey, nameKey, analysisKey; // every source's answer, for the inspector
 };
 
-/** The octave convention a drop's note names use (NOTES.md, Resolution per drop), else the setting. */
-MiddleC voteConvention (const std::vector<DropFile>&, MiddleC setting);
+/** Semitones from a note name read with C3 = 60 to its key under a convention. */
+constexpr int shiftOf (MiddleC convention) noexcept { return convention == MiddleC::c3 ? 0 : -12; }
+
+/** The same for a drop's note names, whole octaves (NOTES.md, Resolution per drop): the analysis's vote, else the setting. */
+int voteNameShift (const std::vector<DropFile>&, MiddleC setting);
 
 /** Each file's name key under the drop's resolution: note names by the voted convention, numbers by their rules. */
 std::vector<std::optional<int>> resolveNameKeys (const std::vector<DropFile>&, MiddleC setting);

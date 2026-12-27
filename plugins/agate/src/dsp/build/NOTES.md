@@ -183,7 +183,7 @@ job), rather than cutting the new sound at the old one's onsets (Settled 39).
 sensitivity, equal divisions or the beat grid, snapped to onsets within ±30 ms;
 `../analysis/NOTES.md`, *Slicing*), merges a boundary within 30 ms after the start into it, and caps
 the set at 128. Manual keeps the current markers and needs no job. The tempo is the analysis area's
-`fileTempo` (acid chunk, a name token "NN bpm", the length rule, else the host tempo, else 120).
+`fileTempo` (acid chunk, "NN bpm" in the name, the length with a number in the name, else the host tempo, else 120).
 
 A fresh slice set's Flex (`sliceFlex`): off, Follow tempo, at that tempo; `tempoSource` acid for the
 header, grid for the length rule and the beat method, manual for a name or the host (the enum has no

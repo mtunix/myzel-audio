@@ -39,9 +39,9 @@ struct FileTempo
 };
 
 /**
-    The tempo of a file (NOTES.md, Beat and equal divisions): the acid chunk's; a name token
-    "<60…200> bpm"; the whole BPM in 70…180 closest to 120 at which the length is a whole number of
-    4/4 bars within 1 %; else the host's.
+    The tempo of a file (NOTES.md, Beat and equal divisions): the acid chunk's; the name's
+    (tempoOfName); a number alone in the name that makes the length whole 4/4 bars; the likeliest
+    whole BPM in 70…180 that does; else the host's.
 */
 FileTempo fileTempo (const HeaderData&, const juce::String& fileName, double seconds, double hostBpm);
 

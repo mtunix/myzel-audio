@@ -769,7 +769,11 @@ namespace
         int slices = 0;
         for (const auto& g : inst.groups)
             for (const auto& z : g.zones)
+            {
                 slices += z.slice.has_value() ? 1 : 0;
+                if (z.slice.has_value() && z.flex.has_value() && std::abs (z.flex->tempo - bpm) > 0.001)
+                    fail ("a slice holds " + juce::String (z.flex->tempo, 2) + " BPM, the loop was made at " + juce::String (bpm, 2));
+            }
         setMeta (inst, spec);
         relativePaths (inst, stage);
         const auto doc = documentOf (stage, spec);

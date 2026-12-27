@@ -5,6 +5,7 @@
 #include "dsp/build/ZoneAnalysis.h"
 #include "ui/Help.h"
 #include "ui/InstrumentBinding.h"
+#include "ui/PanText.h"
 #include "ui/Theme.h"
 #include "ui/UiState.h"
 #include "ui/views/wave/WaveMarkers.h"
@@ -181,22 +182,7 @@ WaveInspector::WaveInspector (WaveView& v) : view (v)
         "wavePan", "Set zone pan", { -1.0f, 1.0f, 0.01f }, 0.0f, 0.005f,
         [] (const engine::Zone& z, const WaveView&) { return z.pan; },
         [] (engine::Zone& z, float p, const WaveView&) { z.pan = juce::jlimit (-1.0f, 1.0f, p); },
-        [] (float p)
-        {
-            const auto n = juce::roundToInt (p * 100.0f);
-            return n == 0 ? juce::String ("C") : juce::String (std::abs (n)) + (n < 0 ? " L" : " R");
-        },
-        [] (const juce::String& t) -> std::optional<float>
-        {
-            const auto s = t.trim().toUpperCase();
-            if (s == "C")
-                return 0.0f;
-            const auto n = numberIn (s);
-            if (! n.has_value())
-                return std::nullopt;
-            const auto sign = s.endsWith ("L") ? -1.0f : s.endsWith ("R") ? 1.0f : (*n < 0.0f ? -1.0f : 1.0f);
-            return sign * std::abs (*n) / 100.0f;
-        } }), "Pan");
+        panText, panFromText }), "Pan");
     addField (std::make_unique<ZoneValue> (view, ZoneValue::Spec {
         "waveCrossfade", "Set loop crossfade", { 0.0f, 2000.0f, 0.1f, 0.4f }, 0.0f, 0.005f,
         [] (const engine::Zone& z, const WaveView& w) { return w.fileRate() > 0.0 ? (float) ((double) z.loop.crossfade * 1000.0 / w.fileRate()) : -1.0f; },

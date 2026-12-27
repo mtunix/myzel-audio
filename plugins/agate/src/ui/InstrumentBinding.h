@@ -25,7 +25,8 @@ public:
         std::function<std::optional<float> (const EditorModel&)> get;   // none: nothing to edit (the control dims)
         std::function<void (EditorModel&, engine::Instrument&, float)> set;
         std::function<juce::String (float)> format;
-        std::function<juce::String (float)> shortFormat;                // the knob's read-out; none: format
+        std::function<juce::String (float)> shortFormat = {};           // the knob's read-out; none: format
+        std::function<std::optional<float> (const juce::String&)> parse = {};   // typed text; none: the number in the read-out's unit
     };
 
     InstrumentBinding (EditorModel&, Spec);

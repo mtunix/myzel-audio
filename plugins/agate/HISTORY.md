@@ -271,3 +271,13 @@ a NOTES.md points here, or for a past measurement; PLAN.md holds the decisions a
     1.5; the worst block 14.1 % Rhythmic and 18.4 % Tonal against 50; memory 8.8 / 25.1 MB.
 - **Gate 5 passes (#4), 2026-12-27** (Settled 111): 295 of 295 rows on the full grid, the modulated crossfades held against the same passes baked into a file.
   Before 291, the other four at 1.031–1.035 against 1. Tests only, the player unchanged.
+- **After a REAPER session, 2026-12-27:** VST3, CLAP and LV2 were driven in REAPER 7.86 on Linux by scripts and what went wrong was fixed.
+  - **Tempo:** a two-bar loop at 96 BPM read as 143 from its length; exact cuts and 1, 2, 4, 8 … bars now come first, and a number alone
+    in the name is checked against the length (Settled 114). The slicer and the browser read "bpm" in a name alike.
+  - **Roots:** a folder of sung vowels named two octaves above their pitch sounded two octaves under its keys; with 8 files
+    or more the pitch decides, and the drop and Find root say so (Settled 113).
+  - **Units:** the parameters' labels are gone, so VST3 hosts no longer show "0.0 dB dB" (`common/DESIGN.md`, *TypedNumber.h*).
+  - **LV2:** untouched parameters showed as 0 in REAPER; the JUCE patch answers its question now, gives Flex the song
+    position and clears the engine on `activate` (`common/DESIGN.md`).
+  - **Editor:** the drop badge counts folders ("1 folder", not "1 file"); a pan typed at a group's or a zone's scope is a side and
+    a percentage (25 went hard right); three help texts said what the engine does not do.

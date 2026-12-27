@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/analysis/AnalysisJobs.h"
+#include "dsp/analysis/Drop.h"
 #include "dsp/analysis/ZonePerNote.h"
 #include "dsp/build/Operation.h"
 #include "dsp/build/Samples.h"
@@ -78,6 +79,9 @@ inline constexpr float maxSustainDecayDb = 6.0f;
 
 /** The level's fall in dB from the first to the last quarter of [start, end) (frames at `rate`); 0 when too short to tell. */
 float decayDb (const std::vector<float>& levelDb, std::int64_t start, std::int64_t end, double rate);
+
+/** Says that a set's names are whole octaves off the pitch its roots follow, empty where they are not (Settled 113). */
+juce::String nameShiftNote (const std::vector<analysis::DropFile>&, const std::vector<analysis::RootChoice>&, analysis::MiddleC setting);
 
 /**
     The group a drop adds, given the instrument it lands in: an empty instrument (one group, no

@@ -83,14 +83,57 @@ TEST_CASE ("The drop votes the octave convention from confident analysis", "[ana
 {
     // A C4 = 60 library: each analysed key matches the c4 reading.
     std::vector<DropFile> drop { named ("Vln_G3.wav", 55), named ("Vln_A3.wav", 57), named ("Vln_C4.wav", 60), named ("Vln_D4.wav") };
-    CHECK (voteConvention (drop, MiddleC::c3) == MiddleC::c4);
+    CHECK (voteNameShift (drop, MiddleC::c3) == shiftOf (MiddleC::c4));
     const auto keys = resolveNameKeys (drop, MiddleC::c3);
     CHECK (keys[3] == 62);
 
     // Fewer than three voters: the setting decides.
     drop.resize (2);
-    CHECK (voteConvention (drop, MiddleC::c3) == MiddleC::c3);
-    CHECK (voteConvention (drop, MiddleC::c4) == MiddleC::c4);
+    CHECK (voteNameShift (drop, MiddleC::c3) == shiftOf (MiddleC::c3));
+    CHECK (voteNameShift (drop, MiddleC::c4) == shiftOf (MiddleC::c4));
+}
+
+TEST_CASE ("Names whole octaves off both conventions follow the pitch only when three quarters agree", "[analysis][names]")
+{
+    // eb3 is 63 or 51; sung at 39.
+    std::vector<DropFile> drop { named ("vowel_a_eb3.wav", 39), named ("vowel_a_f3.wav", 41), named ("vowel_a_g3.wav", 43), named ("vowel_a_bb3.wav"),
+                                 named ("vowel_o_eb3.wav", 39), named ("vowel_o_f3.wav", 41), named ("vowel_o_g3.wav", 43), named ("vowel_o_bb3.wav", 46),
+                                 named ("vowel_o_c4.wav", 48) };
+    for (const auto setting : { MiddleC::c3, MiddleC::c4 })
+    {
+        CHECK (voteNameShift (drop, setting) == -24);
+        const auto keys = resolveNameKeys (drop, setting);
+        CHECK (keys[0] == 39);
+        CHECK (keys[3] == 46);
+    }
+    CHECK_FALSE (chooseRoots (drop, {})[0].disagree);
+
+    // An octave error in the analysis of one file does not move the others.
+    drop[3] = named ("vowel_a_bb3.wav", 58);
+    CHECK (voteNameShift (drop, MiddleC::c3) == -24);
+    CHECK (chooseRoots (drop, {})[3].rootKey == 46);
+    CHECK (chooseRoots (drop, {})[3].disagree);
+
+    // Eight of eleven is not enough, nor are seven files, nor a shift that is not whole octaves.
+    drop.push_back (named ("vowel_a_c4.wav", 60));
+    drop.push_back (named ("vowel_a_d4.wav", 62));
+    CHECK (voteNameShift (drop, MiddleC::c3) == shiftOf (MiddleC::c4));
+    drop.resize (8);
+    CHECK (voteNameShift (drop, MiddleC::c3) == shiftOf (MiddleC::c4));
+    drop[3] = named ("vowel_a_bb3.wav");
+    CHECK (voteNameShift (drop, MiddleC::c3) == shiftOf (MiddleC::c3));
+    std::vector<DropFile> fifth;
+    for (int octave = 1; octave <= 4; ++octave)
+        for (const auto& [letter, key] : { std::pair { "c", 43 }, std::pair { "d", 45 }, std::pair { "e", 47 } })
+            fifth.push_back (named (("a_" + juce::String (letter) + juce::String (octave) + ".wav").toRawUTF8(), key + 12 * (octave - 1)));
+    CHECK (voteNameShift (fifth, MiddleC::c3) == shiftOf (MiddleC::c3));
+
+    // A name above the last key in one reading still counts, and one the shift takes off the keyboard gives no key.
+    const std::vector<DropFile> high { named ("a_g#8.wav", 104), named ("a_a3.wav", 45), named ("a_b3.wav", 47), named ("a_c-1.wav"),
+                                       named ("a_c3.wav", 36), named ("a_d3.wav", 38), named ("a_e3.wav", 40), named ("a_f3.wav", 41), named ("a_g3.wav", 43) };
+    CHECK (voteNameShift (high, MiddleC::c3) == -24);
+    CHECK (resolveNameKeys (high, MiddleC::c3)[0] == 104);
+    CHECK_FALSE (resolveNameKeys (high, MiddleC::c3)[3].has_value());
 }
 
 TEST_CASE ("A number is a root when it is the name's only one, or a numbered key set's varying token", "[analysis][names]")

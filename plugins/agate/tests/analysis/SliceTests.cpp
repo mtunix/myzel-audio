@@ -76,13 +76,72 @@ TEST_CASE ("Slicing: the tempo from the header, the name, the length, else the h
     CHECK (fileTempo ({}, "kit 1234bpm.wav", 2.0, 110.0).source == FileTempo::Source::length);
     CHECK (fileTempo ({}, "kit 45bpm.wav", 2.0, 110.0).source == FileTempo::Source::length);
 
-    // Two bars at 95 BPM is 5.0526 s: whole BPMs whose bars fit within 1 % are 95 (2 bars), 142 and 143 (3 bars,
-    // 1.05 % and 0.35 % off… 142's 2.9895 bars is within 1 % of 3); 142 is the closest to 120.
-    const auto bars = fileTempo ({}, "groove.wav", 2.0 * 240.0 / 95.0, 110.0);
-    CHECK (bars.source == FileTempo::Source::length);
-    CHECK (juce::exactlyEqual (bars.bpm, 142.0));
-    // Four bars at 120: exactly 120.
-    CHECK (juce::exactlyEqual (fileTempo ({}, "groove.wav", 8.0, 110.0).bpm, 120.0));
-
     CHECK (fileTempo ({}, "pad.wav", 0.0, 110.0).source == FileTempo::Source::host);
+    CHECK (fileTempo ({}, "hit.wav", 0.4, 110.0).source == FileTempo::Source::host);
+}
+
+static double lengthOf (double bars, double bpm) { return bars * 240.0 / bpm; }
+
+TEST_CASE ("Slicing: a loop's length gives the tempo it was cut at", "[analysis][slicing]")
+{
+    const auto tempoOf = [] (double seconds, const char* name = "groove.wav")
+    {
+        const auto t = fileTempo ({}, name, seconds, 110.0);
+        INFO (seconds << " s");
+        CHECK (t.source == FileTempo::Source::length);
+        return t.bpm;
+    };
+
+    // 5 s holds two bars at 96 and three at 144 exactly, and 2.98 bars at 143, the nearest to 120.
+    CHECK (juce::exactlyEqual (tempoOf (5.0), 96.0));
+    CHECK (juce::exactlyEqual (tempoOf (lengthOf (4, 120)), 120.0));
+    // Three bars that fit exactly come before four that nearly do.
+    CHECK (juce::exactlyEqual (tempoOf (lengthOf (3, 100)), 100.0));
+    // Half and double time both fit: the closer to 120, then the slower.
+    CHECK (juce::exactlyEqual (tempoOf (lengthOf (2, 75)), 150.0));
+    CHECK (juce::exactlyEqual (tempoOf (lengthOf (4, 160)), 80.0));
+    CHECK (juce::exactlyEqual (tempoOf (lengthOf (4, 174)), 87.0));
+    // The limit of a length: three bars at 120 are two at 80.
+    CHECK (juce::exactlyEqual (tempoOf (lengthOf (3, 120)), 80.0));
+
+    // Every whole tempo that has no half or double in 70 ... 180, cut to the sample or trimmed 0.3 % off.
+    for (const auto rate : { 44100.0, 48000.0 })
+        for (const auto bars : { 1, 2, 4, 8 })
+            for (int bpm = 91; bpm < 140; ++bpm)
+            {
+                const auto frames = std::round (lengthOf (bars, bpm) * rate);
+                INFO (bars << " bars at " << bpm << ", " << rate << " Hz");
+                CHECK (juce::exactlyEqual (tempoOf (frames / rate), (double) bpm));
+                CHECK (std::abs (tempoOf (frames / rate * 1.003) - bpm) <= 1.0);
+            }
+}
+
+TEST_CASE ("Slicing: a number alone in the name is the tempo when the length agrees", "[analysis][slicing]")
+{
+    const auto check = [] (const char* name, double seconds, FileTempo::Source source, double bpm)
+    {
+        const auto t = fileTempo ({}, name, seconds, 110.0);
+        INFO (name << ": " << t.bpm);
+        CHECK (t.source == source);
+        CHECK (juce::exactlyEqual (t.bpm, bpm));
+    };
+    check ("Kit Loop 96.flac", 5.0, FileTempo::Source::name, 96.0);
+    check ("break_144_dry.wav", 5.0, FileTempo::Source::name, 144.0);
+    check ("jungle 160.wav", 6.0, FileTempo::Source::name, 160.0);
+    check ("slow_75.wav", 6.4, FileTempo::Source::name, 75.0);
+    // A take, a key and part of a word say nothing the length confirms.
+    // A sloppy trim, an MP3's padding and three bars: the number holds where the length alone would miss.
+    check ("Loop_100.wav", 9.54, FileTempo::Source::name, 100.0);
+    check ("Loop_96.mp3", 5.05, FileTempo::Source::name, 96.0);
+    check ("Loop 174.wav", lengthOf (4, 174) * 1.004, FileTempo::Source::name, 174.0);
+    check ("Loop 120.wav", 6.001, FileTempo::Source::name, 120.0);
+    check ("Loop 90.wav", 8.001, FileTempo::Source::name, 90.0);
+    check ("95 loop 100.wav", 9.61, FileTempo::Source::name, 100.0);
+    // One that only comes close loses to a cut that fits to the sample.
+    check ("take 119.wav", 8.0, FileTempo::Source::length, 120.0);
+    check ("take 101.wav", 5.0, FileTempo::Source::length, 96.0);
+    check ("loop_C144.wav", 5.0, FileTempo::Source::length, 96.0);
+    check ("loop 0144.wav", 5.0, FileTempo::Source::length, 96.0);
+    // The named tempo still comes first.
+    check ("144 loop 90 bpm.wav", 5.0, FileTempo::Source::name, 90.0);
 }

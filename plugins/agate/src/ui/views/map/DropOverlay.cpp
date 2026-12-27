@@ -117,6 +117,10 @@ void DropOverlay::begin (const juce::StringArray& list, bool intoEmpty)
     paths = list;
     intoEmptyInstrument = intoEmpty;
     openOnly = paths.size() == 1 && formats::instrumentFormatOfName (juce::File (paths[0]).getFileName()).has_value();
+    const auto folders = (int) std::count_if (paths.begin(), paths.end(), [] (const auto& p) { return juce::File (p).isDirectory(); });
+    load = folders == 0 ? countOf (paths.size(), "file", "files")
+         : folders == paths.size() ? countOf (folders, "folder", "folders") : countOf (paths.size(), "item", "items");
+    counted = folders == 0;
     many = paths.size() != 1 || ! isAudioName (paths[0]);
     hot.reset();
     active = true;
@@ -151,8 +155,7 @@ std::optional<build::DropTarget> DropOverlay::targetAt (juce::Point<float> p) co
 
 juce::Rectangle<int> DropOverlay::pillArea() const
 {
-    const auto text = countOf (paths.size(), "file", "files");
-    const auto w = textWidth (fonts->monoMedium (type::control), text) + 20.0f;
+    const auto w = textWidth (fonts->monoMedium (type::control), load) + 20.0f;
     auto r = juce::Rectangle<float> (pointer.x + 10.0f, pointer.y + 16.0f, w, 24.0f);
     // Over a card the pill drops under the card's caption ("release to map") where it would hide it, onto the card's
     // foot: the one place there that holds no text.
@@ -242,9 +245,9 @@ void DropOverlay::paintCard (juce::Graphics& g, int i)
     else
         switch (target)
         {
-            case build::DropTarget::chromatic:     meta = many && n == 1 ? juce::String ("a key per file") : countOf (n, "key", "keys"); break;
-            case build::DropTarget::optimized:     meta = many && n == 1 ? juce::String ("each file analysed") : (narrow ? juce::String (n) : countOf (n, "file", "files")) + " analysed"; break;
-            case build::DropTarget::velocityStack: meta = (narrow ? juce::String() : juce::String ("1 key, ")) + (many && n == 1 ? juce::String ("a layer per file") : countOf (n, "layer", "layers")); break;
+            case build::DropTarget::chromatic:     meta = ! counted ? juce::String ("a key per file") : countOf (n, "key", "keys"); break;
+            case build::DropTarget::optimized:     meta = ! counted ? juce::String ("each file analysed") : (narrow ? juce::String (n) : countOf (n, "file", "files")) + " analysed"; break;
+            case build::DropTarget::velocityStack: meta = (narrow ? juce::String() : juce::String ("1 key, ")) + (! counted ? juce::String ("a layer per file") : countOf (n, "layer", "layers")); break;
             case build::DropTarget::slice:         meta = "one slice per key"; break;
             case build::DropTarget::zonePerNote:   meta = "a zone per note"; break;
         }
@@ -279,8 +282,7 @@ void DropOverlay::paint (juce::Graphics& g)
     if (openOnly)
         g.drawText ("Open " + juce::File (paths[0]).getFileNameWithoutExtension(), title.removeFromTop (22.0f), juce::Justification::centredLeft, true);
     else
-        g.drawText ("Drop " + (many && paths.size() == 1 ? juce::String ("a folder") : countOf (paths.size(), "file", "files")),
-                    title.removeFromTop (22.0f), juce::Justification::centredLeft, true);
+        g.drawText ("Drop " + load, title.removeFromTop (22.0f), juce::Justification::centredLeft, true);
 
     g.setColour (t.secondary);
     g.setFont (fonts->mono (type::control));
@@ -350,7 +352,7 @@ void DropOverlay::paint (juce::Graphics& g)
     if (getLocalBounds().contains (pointer.toInt()))
     {
         const auto pill = pillArea().toFloat().reduced (1.0f);
-        chips.draw (g, pill, countOf (paths.size(), "file", "files"), t.accentFill, t.onAccent, fonts->monoMedium (type::control), 12.0f);
+        chips.draw (g, pill, load, t.accentFill, t.onAccent, fonts->monoMedium (type::control), 12.0f);
     }
 }
 

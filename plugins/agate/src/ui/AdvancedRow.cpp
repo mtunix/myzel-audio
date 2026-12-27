@@ -2,6 +2,7 @@
 
 #include "plugin/Parameters.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/PanText.h"
 #include "ui/Theme.h"
 
 namespace agate::ui
@@ -30,11 +31,6 @@ AdvancedRow::AdvancedRow (AgateController& c, EditorModel& m) : controller (c), 
     auto* panParam = own (std::make_unique<ParameterBinding> (controller, params::pan));
 
     const auto dbText = [] (float v) { return withMinus (juce::String (v, 1) + " dB"); };
-    const auto panText = [] (float v)
-    {
-        const auto p = juce::roundToInt (v * 100.0f);
-        return p == 0 ? juce::String ("C") : juce::String (std::abs (p)) + (p < 0 ? " L" : " R");
-    };
 
     auto* groupLevel = own (std::make_unique<InstrumentBinding> (model, InstrumentBinding::Spec {
         "groupLevel", "Set group level", { -96.0f, 12.0f, 0.1f, 2.5f }, 0.0f, 0.005f,
@@ -74,7 +70,7 @@ AdvancedRow::AdvancedRow (AgateController& c, EditorModel& m) : controller (c), 
         {
             for (auto* g : scopeGroups (em, i))
                 g->pan = v;
-        }, panText, {} }));
+        }, panText, {}, panFromText }));
     auto* zonePan = own (std::make_unique<InstrumentBinding> (model, InstrumentBinding::Spec {
         "zonePan", "Set zone pan", { -1.0f, 1.0f, 0.01f }, 0.0f, 0.005f,
         [] (const EditorModel& em) -> std::optional<float>
@@ -87,7 +83,7 @@ AdvancedRow::AdvancedRow (AgateController& c, EditorModel& m) : controller (c), 
         {
             for (auto* z : scopeZones (em, i))
                 z->pan = v;
-        }, panText, {} }));
+        }, panText, {}, panFromText }));
     auto* voices = own (std::make_unique<InstrumentBinding> (model, InstrumentBinding::Spec {
         "polyphony", "Set polyphony", { 1.0f, 256.0f, 1.0f, 0.4f }, 64.0f, 1.0f / 255.0f,
         [] (const EditorModel& em) -> std::optional<float> { return (float) em.instrument().voice.polyphony; },

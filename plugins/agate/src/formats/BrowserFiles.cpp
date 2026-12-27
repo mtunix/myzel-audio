@@ -232,42 +232,6 @@ std::optional<int> rootKeyOfName (const juce::String& fileName, bool middleCIsC3
     return key >= 0 ? std::optional<int> (key) : std::nullopt;
 }
 
-std::optional<double> tempoOfName (const juce::String& fileName)
-{
-    const auto stem = fileName.upToLastOccurrenceOf (".", false, false).toLowerCase();
-    const auto tokens = juce::StringArray::fromTokens (stem, " _-.,()[]", "");
-
-    const auto inRange = [] (const juce::String& t) -> std::optional<double>
-    {
-        if (t.isEmpty() || ! t.containsOnly ("0123456789."))
-            return std::nullopt;
-        const auto v = t.getDoubleValue();
-        return v >= 40.0 && v <= 300.0 ? std::optional<double> (v) : std::nullopt;
-    };
-
-    for (int i = 0; i < tokens.size(); ++i)
-    {
-        const auto& t = tokens[i];
-        if (t.endsWith ("bpm"))
-        {
-            if (const auto v = inRange (t.dropLastCharacters (3)))
-                return v;
-            if (t == "bpm" && i > 0)
-                if (const auto v = inRange (tokens[i - 1]))
-                    return v;
-            if (t == "bpm" && i + 1 < tokens.size())
-                if (const auto v = inRange (tokens[i + 1]))
-                    return v;
-        }
-        else if (t.startsWith ("bpm"))
-        {
-            if (const auto v = inRange (t.substring (3)))
-                return v;
-        }
-    }
-    return std::nullopt;
-}
-
 bool matches (const Query& q, const Entry& e, std::optional<int> knownRootKey, bool middleCIsC3)
 {
     if (! q.kinds.empty() && std::find (q.kinds.begin(), q.kinds.end(), e.kind) == q.kinds.end())

@@ -196,6 +196,11 @@ number their files by index (Organ, the other upright). So:
   for the convention(s) whose key is within ±1 semitone of its analysed key; the convention with
   more votes is used for every file of the drop. A tie, or fewer than 3 votes, uses the *Middle C*
   setting.
+- *(Settled 113)* Some libraries name notes outside both conventions (**measured**: 20 sung vowels, `eb3`
+  at 77.5 Hz, key 39, and `bb4` at 227.5 Hz, key 58: two octaves under the C3 = 60 reading). When at least
+  8 files and three quarters of the voters lie the same whole number of octaves from their names, that shift is used
+  for every file and the drop says so. The high bar keeps a small set that shares the analysis's octave error
+  (organs) from outvoting its names.
 - A number candidate is accepted when analysis is not confident or agrees within ±1 semitone.
 
 **Measured** on the VSCO tune half (95 files after leaving out the 17 of the transposing
@@ -588,11 +593,18 @@ CI, not the gate.
   snapped to the nearest onset candidate within ±30 ms when one exists (*Snap* on by default).
 - **Beat:** a grid of 1/4, 1/8, 1/16 or 1/32 notes at the file's tempo, anchored at the first onset
   (or the start when there is none), snapped as above. Tempo, in the user-set order *header →
-  name → length*: the `acid` chunk's tempo; a name token `\d{2,3}(\.\d+)?\s?bpm` (case-insensitive,
-  60…200); the tempo in 70…180 BPM, closest to 120, at which the file's length is a whole number of
-  4/4 bars within 1 %; else the host tempo. The inspector shows which. *(M2)* The length rule tries
-  whole BPMs only (a whole tempo within 1 % always exists when a fractional one does, and a
-  fractional BPM from a length is never what the loop was made at).
+  name → length*: the `acid` chunk's tempo; a number 60…200 beside "bpm" in the name (`tempoOfName`, shared
+  with the browser: `95bpm`, `92.5 BPM`, `100_bpm`, `bpm 140`); the length, with a number in the name (below); else the host tempo. The inspector shows which.
+- **The length rule** *(Settled 114)* takes whole BPMs in 70…180 (a fractional BPM from a length is never what the loop
+  was made at) in this order: a loop cut to the sample is whole 4/4 bars long to half a sample (0.025 ms
+  allowed; more lets odd counts of bars fit by chance), so those tempi come first; then bar counts of 1, 2, 4, 8 …, the only ones a length that fits less closely may take
+  (rounding to a whole BPM is at most 0.7 % off); then the closest to 120, the slower of two as close.
+- **A number alone in the name** (`Kit Loop 96`, `break_144_dry`; 70…180, no letter, digit or point against it) is the
+  tempo when it makes the length whole bars, any count, within 1.5 % and 0.06 of a bar: half and double time fit
+  a length equally well, and an MP3's padding or a sloppy trim moves a length by a BPM or more. When another tempo
+  fits the length to the sample, only a number that does so too counts: a close one is a take or a key.
+- **What a length cannot tell:** three, six and twelve bars at 120 are two, four and eight at 80, so they read as 80;
+  174 reads as 87; and a loop with its tail left on reads as a wrong tempo. The name or the inspector's tempo field settles it.
 - **Manual markers:** added, moved and removed in the Wave view; a manual marker is never moved by
   a re-run. *(M2, Agate's design)* An automatic boundary within 10 ms of a manual marker is dropped,
   so a marker placed by hand on a hit replaces that hit's slice instead of leaving a sliver beside it.

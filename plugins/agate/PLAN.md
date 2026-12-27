@@ -19,7 +19,7 @@ Quick Sampler (the user's reference, 2026-12-02), Ableton's Sampler and Simpler,
 The DSP, names, look, presets and content are our own. Product names never appear in the product,
 presets or marketing; they appear here and in the NOTES as references.
 
-**Status (2026-12-19):** **M0 to M5 done; 0.1.0 is prepared, not released** (*Milestones*; the full
+**Status (2026-12-19):** **M0 to M5 done; 0.1.0 prepared for Myzel Audio 0.5.0, not yet published** (*Milestones*; the full
 entries in `HISTORY.md`; the hand-over to the user in `HANDOFF.md`, local). Agate is a sampler with its
 workbench editor (`src/ui/DESIGN.md`), a manual (`docs/MANUAL.md`, mapped to every control by
 `src/ui/ManualMap.tsv`, F1 grows a control's help into its section), 0.1.0 release notes
@@ -771,7 +771,9 @@ build runs milestone by milestone by workflow (implement → independent reviews
 
 Each step's full entry is in `HISTORY.md`.
 
-- **M5 done 2026-12-19: 0.1.0 prepared, not released: the manual and release notes, the factory pack (17 CC0
+- **After a REAPER session, 2026-12-27: a loop's tempo from its length and name, roots of misnamed sets, units shown once, LV2 values and a
+  typed pan at the zone's scope fixed.**
+- **M5 done 2026-12-19: 0.1.0 prepared for Myzel Audio 0.5.0, not yet published: the manual and release notes, the factory pack (17 CC0
   instruments), the relink dialog and preview waveform, clap-validator and pluginval clean, Gates 12 and 13 pass
   at load ≤ 2; open: listening, hosts, Windows and macOS CI, Gate 8e (the note-on, Tonal off its root), Gates
   5, 8, 9's known rows, the first-release steps.**

@@ -261,6 +261,18 @@ void checkUndo()
     check (same (c.normalised (params::volume), 0.3f) && same (zoneLevel(), -7.0f) && same (c.normalised (params::tune), 0.75f),
            "redo does them again in order");
 
+    // The scope is the zone: its pan reads back what the field shows, and a side in front.
+    auto& panField = rig.editor().getAdvanced().getPan();
+    const auto typedPan = [&] (const char* text)
+    {
+        panField.getBinding().setFromText (text);
+        rig.frames (1);
+        return m.findZone ("z00000004").second->pan;
+    };
+    check (same (typedPan ("25"), 0.25f) && same (typedPan ("25 L"), -0.25f) && same (typedPan (panField.getBinding().text().toRawUTF8()), -0.25f)
+               && same (typedPan ("R 40"), 0.4f) && same (typedPan ("loud"), 0.4f) && same (typedPan ("C"), 0.0f),
+           "a typed pan at the zone's scope is a side and a percentage");
+
     // A drag on instrument data: one step however many moves, and it shows as it goes.
     history.clearUndoHistory();
     auto& fine = e.getControlBar().getPitch();

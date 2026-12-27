@@ -91,6 +91,14 @@ The circuit stages take every component value from the caller (`ClassAComponents
 no values of their own: a field left out is NaN, `complete()` says whether all are set, and
 `prepare()` asserts it.
 
+## Shared memory between plugins
+
+`common/link/SharedMemory` (`MyzelLink`, no JUCE, namespace `myzel::link`): maps a named, zero-filled segment that the
+instances of a plugin share across processes, reserves pages before a slot is used (a full `/dev/shm` fails there and
+not on an audio thread), and says whether the process that claimed a slot is still alive. The layout, the slots and
+their rules are the plugin's own. Used by Calcite (`plugins/calcite/src/dsp/NOTES.md`) and Spinel
+(`plugins/spinel/src/dsp/link/NOTES.md`).
+
 ## Theme: one kit, each plugin's colours
 
 `ui/Theme.h` declares what the kit draws with; each plugin **defines** it in its `ui/Theme.cpp`
@@ -357,7 +365,7 @@ The tools lane's face: a flat, software-style display that is the whole window,
 freely resizable, in a dark and a light theme, with the Navy canvas and the **lane palette** every tool shares
 (*Lane palette* below): no tool brings a colour of its own. The kit lives in `ui/workbench/` (`myzel::workbench`, target `MyzelWorkbench`), built in
 Halite and moved here when the second tool needed it (Galena M2, step 1, 2026-12-10), pixel for pixel:
-`tools/ui_diff.py halite` showed no difference. Halite, Calcite, Galena, Agate and Basalt use it. A workbench plugin keeps its editor (layout, reflow, frame clock, menus), its displays,
+`tools/ui_diff.py halite` showed no difference. Halite, Calcite, Galena, Agate, Basalt and Spinel use it. A workbench plugin keeps its editor (layout, reflow, frame clock, menus), its displays,
 its toolbar and meters, its help texts and its UI state; it does not use `PluginEditor`, the panel
 widgets or the studio view.
 

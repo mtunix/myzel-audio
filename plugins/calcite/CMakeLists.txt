@@ -17,6 +17,7 @@ myzel_add_plugin(CalciteTap
     VST3_CATEGORIES Fx Tools
     CLAP_FEATURES audio-effect utility mono stereo
     LV2_CLASS UtilityPlugin
+    DSP_LIBRARIES MyzelLink
     NO_STANDALONE
     KEYBOARD_FOCUS)
 
@@ -28,6 +29,7 @@ myzel_add_plugin(CalciteSwitch
     VST3_CATEGORIES Fx Tools
     CLAP_FEATURES audio-effect utility mono stereo
     LV2_CLASS UtilityPlugin
+    DSP_LIBRARIES MyzelLink
     NO_STANDALONE
     KEYBOARD_FOCUS)
 

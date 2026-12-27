@@ -10,6 +10,11 @@ target_link_libraries(MyzelCommon INTERFACE MyzelJuceConfig)
 add_library(MyzelDsp INTERFACE)
 target_link_libraries(MyzelDsp INTERFACE MyzelCommon)
 
+# Shared memory between plugin instances (Calcite's and Spinel's links). JUCE-free.
+add_library(MyzelLink INTERFACE)
+target_sources(MyzelLink INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/link/SharedMemory.cpp)
+target_link_libraries(MyzelLink INTERFACE MyzelCommon)
+
 # Plugin infrastructure: undo, presets, A/B, the user's settings, Start Wet (whose CLAP track query
 # needs clap-juce-extensions in every format's build, not only the CLAP target's).
 file(GLOB MYZEL_PLUGIN_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/plugin/*.cpp)

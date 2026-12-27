@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/link/SharedMemory.h"
 #include "dsp/link/Layout.h"
 
 #include <cstdint>
@@ -24,24 +25,14 @@ void setSegmentNameOverride (const std::string& name);
 /** Removes a segment's name from the system (tests' private segments only). */
 void unlinkSegment (const std::string& name);
 
-std::uint64_t currentProcessId() noexcept;
-
-/** Whether a process of that ID runs. Message thread. */
-bool processIsAlive (std::uint64_t processId);
-
-/** A process's start time in an OS unit, 0 if unknown: with the ID it tells a process from a later
-    one that was given the same ID. Message thread. */
-std::uint64_t processStartTime (std::uint64_t processId);
-
-/** Whether the process that owned a slot still runs: its ID runs and, when both are known, started
-    at the recorded time. Message thread. */
-bool ownerIsAlive (std::uint64_t processId, std::uint64_t startTime);
+using myzel::link::currentProcessId;
+using myzel::link::nowNs;
+using myzel::link::ownerIsAlive;
+using myzel::link::processIsAlive;
+using myzel::link::processStartTime;
 
 /** Reserves the memory of one slot, so writing it cannot fault on a full /dev/shm (Linux). False if
     the system has no room. Message thread. */
 bool reserveSlot (const Slot& slot);
-
-/** The steady clock in ns, the same across processes on one machine. */
-std::int64_t nowNs() noexcept;
 
 } // namespace calcite::link

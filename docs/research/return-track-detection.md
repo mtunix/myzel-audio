@@ -116,24 +116,38 @@ What a plugin learns per host and format. "–" means the host does not load the
 
 | Host | CLAP | VST3 | AU | LV2 |
 |---|---|---|---|---|
-| Reaper | name, colour, "other info" since 7.29 ([whatsnew](https://www.reaper.fm/whatsnew.txt): "CLAP: support reporting track name, color, other info to plugins"); which flags: undocumented | name, GUID, colour, index since 5.962 (same file: "VST3: support notifying plug-ins of track title, GUID, color, and index via IInfoListener interface") | name since 7.17 (same file: "AU: provide track name context info for plugins that request it") | loaded since 6.24 (same file: "FX: add LV2 plug-in support"); nothing |
+| Reaper | name, colour, channel count, and `IS_FOR_MASTER` on the master track; never `IS_FOR_RETURN_TRACK` or `IS_FOR_BUS` (surveyed 2026-12-27 in 7.86 on Linux, below); since 7.29 ([whatsnew](https://www.reaper.fm/whatsnew.txt): "CLAP: support reporting track name, color, other info to plugins") | name, GUID, colour, index since 5.962 (same file: "VST3: support notifying plug-ins of track title, GUID, color, and index via IInfoListener interface") | name since 7.17 (same file: "AU: provide track name context info for plugins that request it") | loaded since 6.24 (same file: "FX: add LV2 plug-in support"); nothing |
 | Bitwig Studio | track-info since 5.1 ([5.1.3 notes](https://downloads.bitwig.com/5.1.3/Release-Notes-5.1.3.html): "CLAP plug-ins: Added missing track info implementation"); which flags: undocumented | track info sent ([4.3.5 notes](https://downloads.bitwig.com/4.3.5/Release-Notes-4.3.5.html): "VST3: crash with plugins using track info, on tracks with very long name") | – (*inference*) | – (*inference*) |
 | Ableton Live | – (no CLAP in the [Live 12 release notes](https://www.ableton.com/en/release-notes/live-12/); Ableton forum [request thread](https://forum.ableton.com/viewtopic.php?p=1823301)) | name, index, colour since 10.1.2 ([Live 10 notes](https://www.ableton.com/en/release-notes/live-10/): "Added support for the IInfoListener interface in VST3 plug-ins. Supported properties include Live's track name, track index and track color"); name and colour come in separate calls ([nih-plug PR #260](https://github.com/robbert-vdh/nih-plug/pull/260)) | `<device>/<track>` ([Sineless #172](https://github.com/orizonaudio/Sineless/issues/172)) | – |
 | Logic Pro | – | – | track name ([Sineless #172](https://github.com/orizonaudio/Sineless/issues/172); an older [JUCE forum thread](https://forum.juce.com/t/anyway-for-a-juce-plugin-to-detect-get-track-name-color-from-host-daw/17504) says Logic 10.3.1 did not set it) | – |
 | Cubase / Nuendo | – ([CDM on Cubase 15](https://cdm.link/cubase-15/): "they didn't add CLAP plug-in support") | Steinberg's own interface; works in Cubase per a [JUCE forum post](https://forum.juce.com/t/plugin-add-support-for-channel-number-and-channel-category-in-vst3/33766) (2019); which keys beyond name and colour: undocumented | – (*inference*) | – |
 | FL Studio | loaded since FL Studio 2024 ([changelog](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/WhatsNew.htm), 21.2.99 Beta 2: "17071 Added preliminary support for CLAP plugins"); name and colour, fixed in 24.2.99 Beta 4 (same changelog: "19621 Wrapper: the CLAP version of FabFilter Pro-Q 4 doesn't show track names", "19639 … doesn't show the correct track color"); which flags: undocumented | name, colour per third-party developers ([nih-plug PR #260](https://github.com/robbert-vdh/nih-plug/pull/260)); not in Image-Line's changelog | loaded on macOS (same changelog: "20418 Can't type into edit fields in 3rd party plugins (AU/VST/CLAP)"); name: unverified | – |
 
+**Surveyed: REAPER 7.86, Linux, 2026-12-27** (the diagnostic build of *Surveying a host*, new instances inserted by script):
+
+| Track | Flags |
+|---|---|
+| ordinary, and one inside a folder | `HAS_TRACK_NAME`, `HAS_TRACK_COLOR`, `HAS_AUDIO_CHANNEL` |
+| one that only receives a send | the same |
+| folder (group) | the same |
+| master | the same and `IS_FOR_MASTER`, the name empty |
+
+- **The track info comes late.** At `activate` `get()` answers with no flags and no name. `changed()` follows 65 to 200 ms after it, except for
+  the first instance of the session, which had it at once. Start Wet decides a turn after the first `prepareToPlay`, so before that. In
+  REAPER nothing is lost, as it flags no returns. In a host that does and is as late, Start Wet would miss the flag: look for this in Bitwig.
+- **Reopening a project:** `activate`, then `state.load`, then the first main-thread turn, then `changed()`. Wet was left alone each time.
+- **A rename and a move to another track** each bring a `changed()` with the new name.
+
 Notes:
 
 - No host documents setting `CLAP_TRACK_INFO_IS_FOR_RETURN_TRACK` or `IS_FOR_BUS`. Bitwig
   co-authored CLAP and has FX tracks, so it is the likeliest host to set the return flag
   (*inference*). Reaper has no return-track type (any track can receive sends) and FL Studio has
-  no dedicated return tracks, so they cannot set it meaningfully (*inference*); Reaper's master
-  and folder tracks could map to `IS_FOR_MASTER` and `IS_FOR_BUS` (*inference*).
+  no dedicated return tracks, so they cannot set it meaningfully (Reaper: surveyed; FL Studio: *inference*).
 - One developer reports that over CLAP the Reaper track name never arrives
   ([bambi #13](https://github.com/Looderso/bambi/issues/13)), against another who saw it
   ([nih-plug PR #260](https://github.com/robbert-vdh/nih-plug/pull/260), "REAPER CLAP shows track
-  info"). Unresolved.
+  info"). It arrives in 7.86, but after `activate`.
 - Reaper also exposes its own API to plugins (CLAP: `cockos.reaper_extension` since 6.71, per
   [whatsnew](https://www.reaper.fm/whatsnew.txt)), through which a plugin could inspect its track's
   routing. Reaper-only; not considered further.
@@ -340,9 +354,8 @@ with the option log into their scratch folder, not the home folder.
 
 ## Claims not verified from a primary source
 
-- Which `CLAP_TRACK_INFO_IS_FOR_*` flags Bitwig, Reaper and FL Studio set (no source; Bitwig
+- Which `CLAP_TRACK_INFO_IS_FOR_*` flags Bitwig and FL Studio set (no source; Bitwig
   setting the return flag is *inference*).
-- Reaper delivering the track name over CLAP (two third-party developer reports disagree).
 - FL Studio implementing VST3 `IInfoListener` (third-party claim only) and setting the AU context
   name.
 - Cubase/Nuendo implementing `IInfoListener` (2019 JUCE forum post; no Steinberg host doc), and

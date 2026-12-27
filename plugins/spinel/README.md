@@ -51,6 +51,7 @@ build/plugins/spinel/tests/SpinelTests "[determinism]"    # block sizes and star
 build/plugins/spinel/tests/SpinelTests "[transport]"      # jumps, loops, starts mid-phrase
 build/plugins/spinel/tests/SpinelTests "[watch],[changed]" # another recording, in part or whole, in either track
 build/plugins/spinel/tests/SpinelTests "[roles],[state],[realtime],[manual]"
+build/plugins/spinel/tests/SpinelTests "[restore]"        # a session restored on another thread
 build/plugins/spinel/tools/SpinelAlign lead.wav double.wav out.wav --tightness 80 --range 250   # the same, offline
 xvfb-run -a build/plugins/spinel/tools/SpinelUiSnapshot_artefacts/Release/SpinelUiSnapshot <dir> --selftest
 xvfb-run -a build/plugins/spinel/tools/SpinelUiSnapshot_artefacts/Release/SpinelUiSnapshot <dir>   # SPINEL_SCENES=song|listen|change|lead|double for one group

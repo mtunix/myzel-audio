@@ -29,17 +29,19 @@ namespace
 
     struct EditAction final : juce::UndoableAction
     {
-        EditAction (SpinelProcessor& p, learn::Edits b, learn::Edits a) : processor (p), before (std::move (b)), after (std::move (a)) {}
+        EditAction (SpinelProcessor& p, learn::Edits b, learn::Edits a, std::uint32_t s) : processor (p), before (std::move (b)), after (std::move (a)), session (s) {}
         bool perform() override { return put (after); }
         bool undo() override { return put (before); }
         bool put (const learn::Edits& edits)
         {
-            processor.getEngine().setEdits (edits);
+            if (! processor.getEngine().setEdits (edits, session))
+                return false;
             processor.timingEdited();
             return true;
         }
         SpinelProcessor& processor;
         learn::Edits before, after;
+        std::uint32_t session;
     };
 
     const std::map<juce::String, HelpText>& texts()
@@ -171,6 +173,18 @@ juce::String SpinelController::spanText (double from, double to)
     return whole (std::floor (from + 0.05)) + " to " + whole (std::ceil (to - 0.05));
 }
 
+void SpinelController::undo()
+{
+    processor.getSession()->tree();
+    Controller::undo();
+}
+
+void SpinelController::redo()
+{
+    processor.getSession()->tree();
+    Controller::redo();
+}
+
 bool SpinelController::refresh() { return reread (false); }
 
 bool SpinelController::reread (bool ownEdit)
@@ -181,7 +195,7 @@ bool SpinelController::reread (bool ownEdit)
     auto differ = engine.changes();
     if (now == known && plays == plan && differ == differing)
         return false;
-    if (! ownEdit && ! learn::sameEdits (now->edits, known->edits))
+    if (now->session != known->session || (! ownEdit && ! learn::sameEdits (now->edits, known->edits)))
         beforePreview.reset();
     known = std::move (now);
     plan = std::move (plays);
@@ -243,7 +257,7 @@ void SpinelController::preview (learn::Edits edits)
 {
     if (! beforePreview)
         beforePreview = known->edits;
-    processor.getEngine().setEdits (std::move (edits));
+    processor.getEngine().setEdits (std::move (edits), known->session);
     reread (true);
 }
 
@@ -254,7 +268,7 @@ void SpinelController::commit (const juce::String& name)
     if (! before || learn::sameEdits (*before, known->edits))
         return;
     getUndoManager().beginNewTransaction (name);
-    getUndoManager().perform (new EditAction (processor, *before, known->edits));
+    getUndoManager().perform (new EditAction (processor, *before, known->edits, known->session));
     refresh();
 }
 
@@ -262,7 +276,7 @@ void SpinelController::cancel()
 {
     refresh();
     if (const auto before = std::exchange (beforePreview, std::nullopt))
-        processor.getEngine().setEdits (*before);
+        processor.getEngine().setEdits (*before, known->session);
     refresh();
 }
 

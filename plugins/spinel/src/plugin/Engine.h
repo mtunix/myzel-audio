@@ -59,11 +59,12 @@ public:
     int currentShift() const noexcept { return player.currentShift(); }
 
     std::shared_ptr<const learn::Learned> learned() const;
+    /** What a loaded session knows. */
     void setLearned (learn::Learned);
-    /** Changes the user's edits, keeping what was learned. */
-    void setEdits (learn::Edits);
-    /** Changes what was learned, keeping the user's edits. */
-    void setRegions (std::vector<learn::Region>);
+    /** Changes the user's edits, keeping what was learned. False, changing nothing, if they were made to another session than this one. */
+    bool setEdits (learn::Edits, std::optional<std::uint32_t> session = {});
+    /** Changes what was learned, keeping the user's edits; the same for another session's. */
+    bool setRegions (std::vector<learn::Region>, std::optional<std::uint32_t> session = {});
 
     /** What the last Learn put its regions in the place of, and what came of it; once, for the history. */
     struct LearnStep

@@ -46,6 +46,7 @@ struct Learned
 {
     std::vector<Region> regions;
     Edits edits;
+    std::uint32_t session = 0;      // counts the sessions loaded, so that an edit made to one never lands in the next; not saved
 };
 
 /** Puts a new region in; older ones give way where it lies. */

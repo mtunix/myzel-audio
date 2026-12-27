@@ -27,6 +27,16 @@ namespace
     constexpr double latestSecond = 1.0e7;
     bool isTime (double t) { return t >= 0.0 && t < latestSecond; }
 
+    juce::String idText (std::uint64_t id) { return juce::String (link::formatLinkId (id)); }
+
+    void writeChosenLead (juce::ValueTree state, std::uint64_t id)
+    {
+        if (id == 0)
+            state.removeProperty (stateTags::follows, nullptr);
+        else
+            state.setProperty (stateTags::follows, idText (id), nullptr);
+    }
+
     /** What Learn put in the place of what was known. The processor outlives the history. */
     struct LearnAction final : juce::UndoableAction
     {
@@ -34,19 +44,15 @@ namespace
         bool perform() override
         {
             // Learn has done it already.
-            if (std::exchange (done, true))
-                put (*step.after);
-            return true;
+            return ! std::exchange (done, true) || put (*step.after);
         }
-        bool undo() override
+        bool undo() override { return put (*step.before); }
+        bool put (const learn::Learned& known)
         {
-            put (*step.before);
-            return true;
-        }
-        void put (const learn::Learned& known)
-        {
-            processor.getEngine().setRegions (known.regions);
+            if (! processor.getEngine().setRegions (known.regions, known.session))
+                return false;
             processor.timingEdited();
+            return true;
         }
         SpinelProcessor& processor;
         Engine::LearnStep step;
@@ -131,11 +137,12 @@ SpinelProcessor::SpinelProcessor()
         triggerAsyncUpdate();
     };
 
+    snapshot.onAdopted = [this] (bool) { sessionTaken(); };
+
     // The first Spinel in the session leads, the next ones follow it (DECISIONS.md, 18).
-    role.store (link::listLeads().empty() ? Role::lead : Role::dbl);
-    apvts.state.setProperty (stateTags::role, role.load() == Role::lead ? "lead" : "double", nullptr);
-    apvts.state.setProperty (stateTags::linkId, juce::String (link::formatLinkId (link::makeLinkId())), nullptr);
-    applyRole();
+    apvts.state.setProperty (stateTags::role, link::listLeads().empty() ? "lead" : "double", nullptr);
+    apvts.state.setProperty (stateTags::linkId, idText (link::makeLinkId()), nullptr);
+    follow (apvts.state);
 }
 
 SpinelProcessor::~SpinelProcessor()
@@ -149,6 +156,25 @@ SpinelProcessor::~SpinelProcessor()
     apvts.removeParameterListener (params::bypass, this);
 }
 
+/** Becomes who a state tree says: the live one's, or on a host's thread that of a session not yet published. */
+void SpinelProcessor::follow (juce::ValueTree state)
+{
+    const auto wanted = link::parseLinkId (state[stateTags::linkId].toString().toStdString());
+    auto taken = wanted;
+    {
+        const juce::ScopedLock lock (identityLock);
+        role.store (state[stateTags::role].toString() == "lead" ? Role::lead : Role::dbl);
+        identity = { state[stateTags::name].toString(), wanted, link::parseLinkId (state[stateTags::follows].toString().toStdString()) };
+        applyRole();
+        taken = identity.linkId;
+    }
+    if (taken != wanted)
+        state.setProperty (stateTags::linkId, idText (taken), nullptr);
+    publishBypass();
+    updateLatency();
+}
+
+/** Under identityLock. */
 void SpinelProcessor::applyRole()
 {
     const auto leads = role.load() == Role::lead;
@@ -164,27 +190,27 @@ void SpinelProcessor::applyRole()
     if (leads)
     {
         tightnessAsked.store (0);       // it was for the double this no longer is
-        publishLinkId();
+        // A clash means another live lead carries this ID (a duplicated track): this one takes a new one.
+        while (! leadEndpoint->setLinkId (identity.linkId))
+            identity.linkId = link::makeLinkId();
         leadTimer.startTimer (handOverPollMs);
     }
     else
     {
-        engine.setFollowed (getChosenLead());
+        engine.setFollowed (identity.follows);
         leadTimer.stopTimer();
     }
-    publishBypass();
     publishName();
-    updateLatency();
 }
 
 void SpinelProcessor::setRole (Role next)
 {
+    const myzel::plugin::SessionSnapshot::Edit edit (&snapshot);
     cancelSwap();
     if (next == role.load())
         return;
-    role.store (next);
-    apvts.state.setProperty (stateTags::role, next == Role::lead ? "lead" : "double", nullptr);
-    applyRole();
+    snapshot.tree().setProperty (stateTags::role, next == Role::lead ? "lead" : "double", nullptr);
+    follow (snapshot.tree());
 }
 
 void SpinelProcessor::publishBypass()
@@ -197,84 +223,112 @@ void SpinelProcessor::publishBypass()
 
 void SpinelProcessor::swapWithLead()
 {
-    if (role.load() == Role::lead || swap == Swap::asked)
-        return;
-    swapLead = engine.followedLead();
-    swapWord = link::makeLinkId();
-    if (! link::askToHandOver (swapLead, swapWord))
-        return setRole (Role::lead);
-    swap = Swap::asked;
-    swapAsked = juce::Time::getMillisecondCounter();
-    swapTimer.startTimer (swapPollMs);
+    const myzel::plugin::SessionSnapshot::Edit edit (&snapshot);
+    {
+        const juce::ScopedLock lock (identityLock);
+        if (role.load() == Role::lead || swap == Swap::asked)
+            return;
+        swapLead = engine.followedLead();
+        swapWord = link::makeLinkId();
+        if (link::askToHandOver (swapLead, swapWord))
+        {
+            swap = Swap::asked;
+            swapAsked = juce::Time::getMillisecondCounter();
+            swapTimer.startTimer (swapPollMs);
+            return;
+        }
+    }
+    setRole (Role::lead);
 }
 
 void SpinelProcessor::continueSwap()
 {
-    if (link::LeadView (swapLead))
+    const myzel::plugin::SessionSnapshot::Edit edit (&snapshot);
+    auto id = std::uint64_t { 0 };
     {
-        if (juce::Time::getMillisecondCounter() - swapAsked < static_cast<juce::uint32> (swapPatienceMs) || ! link::dropHandOver (swapLead, swapWord))
+        const juce::ScopedLock lock (identityLock);
+        // A session loaded on another thread may have ended it since the timer called.
+        if (swap != Swap::asked)
             return;
-        // Its host is not running its messages, or it is an instance that hangs.
-        swap = Swap::unanswered;
-        return swapTimer.stopTimer();
+        if (link::LeadView (swapLead))
+        {
+            if (juce::Time::getMillisecondCounter() - swapAsked < static_cast<juce::uint32> (swapPatienceMs) || ! link::dropHandOver (swapLead, swapWord))
+                return;
+            // Its host is not running its messages, or it is an instance that hangs.
+            swap = Swap::unanswered;
+            return swapTimer.stopTimer();
+        }
+        swapTimer.stopTimer();
+        swap = Swap::none;
+        id = swapLead;
     }
-    swapTimer.stopTimer();
-    swap = Swap::none;
     // Under the old lead's ID the doubles that chose it stay.
-    apvts.state.setProperty (stateTags::linkId, juce::String (link::formatLinkId (swapLead)), nullptr);
+    snapshot.tree().setProperty (stateTags::linkId, idText (id), nullptr);
     setRole (Role::lead);
     timingEdited();
 }
 
 void SpinelProcessor::cancelSwap()
 {
+    const juce::ScopedLock lock (identityLock);
     if (swap == Swap::asked)
         link::dropHandOver (swapLead, swapWord);
     swap = Swap::none;
     swapTimer.stopTimer();
 }
 
+void SpinelProcessor::forgetSwap()
+{
+    const juce::ScopedLock lock (identityLock);
+    if (swap == Swap::unanswered)
+        swap = Swap::none;
+}
+
 void SpinelProcessor::handOver()
 {
-    const auto only = link::listLeads().size() == 1;
+    const myzel::plugin::SessionSnapshot::Edit edit (&snapshot);
     const auto id = getLinkId();
-    apvts.state.setProperty (stateTags::linkId, juce::String (link::formatLinkId (link::makeLinkId())), nullptr);
-    setChosenLead (only ? 0 : id);
+    if (! link::takeHandOver (id))
+        return;
+    const auto only = link::listLeads().size() == 1;
+    snapshot.tree().setProperty (stateTags::linkId, idText (link::makeLinkId()), nullptr);
+    writeChosenLead (snapshot.tree(), only ? 0 : id);
     setRole (Role::dbl);
     timingEdited();
 }
 
-void SpinelProcessor::publishLinkId()
-{
-    // A clash means another live lead carries this ID (a duplicated track): this one takes a new one.
-    while (leadEndpoint != nullptr && ! leadEndpoint->setLinkId (getLinkId()))
-        apvts.state.setProperty (stateTags::linkId, juce::String (link::formatLinkId (link::makeLinkId())), nullptr);
-}
-
 void SpinelProcessor::publishName()
 {
+    const juce::ScopedLock lock (identityLock);
     if (leadEndpoint != nullptr)
         leadEndpoint->setName (getDisplayName().toStdString());
     engine.setName (getDisplayName());
 }
 
-juce::String SpinelProcessor::getUserName() const { return apvts.state[stateTags::name].toString(); }
+juce::String SpinelProcessor::getUserName() const
+{
+    const juce::ScopedLock lock (identityLock);
+    return identity.name;
+}
 
 juce::String SpinelProcessor::getDisplayName() const
 {
-    if (const auto name = getUserName(); name.isNotEmpty())
-        return name;
+    const juce::ScopedLock lock (identityLock);
+    if (identity.name.isNotEmpty())
+        return identity.name;
     return trackName.isNotEmpty() ? trackName : juce::String (role.load() == Role::lead ? "Lead" : "Double");
 }
 
 void SpinelProcessor::setUserName (const juce::String& name)
 {
-    apvts.state.setProperty (stateTags::name, cleanName (name), nullptr);
-    publishName();
+    const myzel::plugin::SessionSnapshot::Edit edit (&snapshot);
+    snapshot.tree().setProperty (stateTags::name, cleanName (name), nullptr);
+    follow (snapshot.tree());
 }
 
 void SpinelProcessor::updateTrackProperties (const TrackProperties& properties)
 {
+    const juce::ScopedLock lock (identityLock);
     if (const auto name = cleanName (properties.name.value_or (juce::String())); name != trackName)
     {
         trackName = name;
@@ -282,26 +336,41 @@ void SpinelProcessor::updateTrackProperties (const TrackProperties& properties)
     }
 }
 
-std::uint64_t SpinelProcessor::getLinkId() const { return link::parseLinkId (apvts.state[stateTags::linkId].toString().toStdString()); }
-std::uint64_t SpinelProcessor::getChosenLead() const { return link::parseLinkId (apvts.state[stateTags::follows].toString().toStdString()); }
+std::uint64_t SpinelProcessor::getLinkId() const
+{
+    const juce::ScopedLock lock (identityLock);
+    return identity.linkId;
+}
+
+std::uint64_t SpinelProcessor::getChosenLead() const
+{
+    const juce::ScopedLock lock (identityLock);
+    return identity.follows;
+}
 
 void SpinelProcessor::setChosenLead (std::uint64_t id)
 {
-    if (id == 0)
-        apvts.state.removeProperty (stateTags::follows, nullptr);
-    else
-        apvts.state.setProperty (stateTags::follows, juce::String (link::formatLinkId (id)), nullptr);
-    engine.setFollowed (id);
+    const myzel::plugin::SessionSnapshot::Edit edit (&snapshot);
+    writeChosenLead (snapshot.tree(), id);
+    follow (snapshot.tree());
+}
+
+bool SpinelProcessor::isLinked() const
+{
+    const juce::ScopedLock lock (identityLock);
+    return leadEndpoint != nullptr && leadEndpoint->isLinked();
 }
 
 void SpinelProcessor::learnAll (bool start)
 {
+    const juce::ScopedLock lock (identityLock);
     if (leadEndpoint != nullptr)
         leadEndpoint->askToLearn (start);
 }
 
 void SpinelProcessor::askTightness (std::uint64_t doubleId, float percent, bool held)
 {
+    const juce::ScopedLock lock (identityLock);
     if (leadEndpoint != nullptr)
         leadEndpoint->askTightness (doubleId, percent, held);
 }
@@ -389,13 +458,9 @@ void SpinelProcessor::parameterChanged (const juce::String& id, float value)
 
 void SpinelProcessor::handleAsyncUpdate()
 {
+    snapshot.tree();        // a session restored on another thread first: what follows is an edit of it
     updateLatency();
     publishBypass();
-    if (forgetUndo.exchange (false))
-    {
-        endLeadsGesture();
-        undo.clearUndoHistory();
-    }
     obeyLead();
     if (learnedChanged.exchange (false))
     {
@@ -471,7 +536,7 @@ void SpinelProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void SpinelProcessor::setStateInformation (const void* data, int size)
 {
-    auto state = myzel::plugin::sessionState::read (apvts, data, size);
+    auto state = myzel::plugin::sessionState::read (snapshot, data, size);
     if (! state.isValid())
         return;
 
@@ -480,26 +545,38 @@ void SpinelProcessor::setStateInformation (const void* data, int size)
     state.removeChild (learnedTree, nullptr);
 
     if (link::parseLinkId (state[stateTags::linkId].toString().toStdString()) == 0)
-        state.setProperty (stateTags::linkId, juce::String (link::formatLinkId (link::makeLinkId())), nullptr);
+        state.setProperty (stateTags::linkId, idText (link::makeLinkId()), nullptr);
     state.setProperty (stateTags::name, cleanName (state[stateTags::name].toString()), nullptr);
-    myzel::plugin::sessionState::restore (apvts, state);
-
-    // The session's Tightness stands, whatever the lead asked for just before.
-    engine.dropRequest();
-    if (const auto dropped = tightnessAsked.exchange (0); dropped != 0)
-        engine.answerTightness (dropped);
-
     cancelSwap();
-    role.store (state[stateTags::role].toString() == "lead" ? Role::lead : Role::dbl);
-    applyRole();
     engine.setLearned (std::move (known));
 
-    // The history belongs to the session before; UndoManager is the message thread's.
-    forgetUndo.store (true);
-    if (juce::MessageManager::existsAndIsCurrentThread())
-        handleAsyncUpdate();
-    else
-        triggerAsyncUpdate();
+    // Off the message thread before the session is published: once it is, the message thread's own changes come after it.
+    const auto* messages = juce::MessageManager::getInstanceWithoutCreating();
+    const auto here = messages == nullptr || messages->isThisTheMessageThread();
+    if (! here)
+        follow (state);
+    myzel::plugin::sessionState::restore (snapshot, state);
+
+    // The session's Tightness stands, whatever the lead asked for just before.
+    {
+        const juce::ScopedLock lock (identityLock);
+        engine.dropRequest();
+        if (const auto dropped = tightnessAsked.exchange (0); dropped != 0)
+            engine.answerTightness (dropped);
+    }
+    if (here)
+        return sessionTaken();
+    // With the session's Bypass and Range, for a host that asks before its messages run.
+    publishBypass();
+    updateLatency();
+}
+
+/** Message thread, once the live tree holds a restored session. The history belongs to the one before. */
+void SpinelProcessor::sessionTaken()
+{
+    follow (apvts.state);
+    endLeadsGesture();
+    undo.clearUndoHistory();
 }
 
 } // namespace spinel

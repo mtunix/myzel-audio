@@ -31,6 +31,7 @@ public:
     myzel::plugin::PresetManager& getPresets() noexcept { return presets; }
 
 private:
+    // No getSession(): the manager would take the snapshot's onAdopted, which is the processor's, and its tree is no session's.
     SpinelProcessor& processor;
     juce::ValueTree uiState { "SpinelUi" };
     myzel::plugin::PresetManager presets;
@@ -74,6 +75,10 @@ public:
     const Engine::Changes& changes() const noexcept { return *differing; }
     /** The moment of the recorded double that sounds at a time of the song. */
     double sourceAt (double seconds) const noexcept;
+
+    /** A session restored on another thread first: its history is empty, and a lead's old steps would still ask its doubles. */
+    void undo() override;
+    void redo() override;
 
     /** A drag previews its edit and ends in one undo step (commit) or none (cancel). A session loaded meanwhile ends it: its edits stand. */
     void preview (learn::Edits);

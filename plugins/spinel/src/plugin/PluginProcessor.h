@@ -57,6 +57,8 @@ public:
     juce::AudioProcessorValueTreeState& getState() noexcept { return apvts; }
     /** The parameters' and the edits' one history; the editor writes the edits' steps. */
     juce::UndoManager& getUndoManager() noexcept { return undo; }
+    /** What saves and restores the session on any thread. */
+    myzel::plugin::SessionSnapshot* getSession() noexcept { return &snapshot; }
 
     // Message thread from here on, unless said otherwise.
     Role getRole() const noexcept { return role.load(); }
@@ -66,7 +68,7 @@ public:
     enum class Swap { none, asked, unanswered };
     void swapWithLead();
     Swap getSwap() const noexcept { return swap; }
-    void forgetSwap() { if (swap == Swap::unanswered) swap = Swap::none; }
+    void forgetSwap();
 
     /** The user has changed the timing by hand or through the history: the host has something to save. */
     void timingEdited() { updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); }
@@ -86,7 +88,7 @@ public:
     /** A lead asks one double, by its identity (link::DoubleInfo), for a Tightness; `held` while a gesture goes on. */
     void askTightness (std::uint64_t doubleId, float percent, bool held);
     /** False if the segment is full or refused: this lead is on its own. */
-    bool isLinked() const noexcept { return leadEndpoint != nullptr && leadEndpoint->isLinked(); }
+    bool isLinked() const;
 
     Engine& getEngine() noexcept { return engine; }
     const Engine& getEngine() const noexcept { return engine; }
@@ -105,8 +107,9 @@ private:
     void obeyLead();
     void endLeadsGesture();
     void process (juce::AudioBuffer<float>&, bool bypassed);
+    void follow (juce::ValueTree);
+    void sessionTaken();
     void applyRole();
-    void publishLinkId();
     void publishName();
     void updateLatency();
     void publishBypass();
@@ -118,25 +121,32 @@ private:
     juce::UndoManager undo;
     juce::AudioProcessorValueTreeState apvts;       // no undo manager of its own: see ParameterUndoRecorder
     myzel::plugin::ParameterUndoRecorder undoRecorder { *this, undo, { params::bypass } };
-    myzel::plugin::SessionSnapshot snapshot { apvts };
+    myzel::plugin::SessionSnapshot snapshot { apvts, &undo };
 
+    // Who this track is, as the state tree says and any thread may ask: a host restores a session on its own (NOTES.md, Session).
+    mutable juce::CriticalSection identityLock;     // before roleLock; never held across a callback to the host
+    struct Identity
+    {
+        juce::String name;
+        std::uint64_t linkId = 0, follows = 0;
+    } identity;
+    juce::String trackName;
     std::atomic<Role> role { Role::dbl };
     juce::SpinLock roleLock;            // changing the role against a running block
     std::unique_ptr<link::LeadEndpoint> leadEndpoint;
     Engine engine;
-    juce::String trackName;
 
     std::atomic<float>* bypassValue = nullptr;
     std::atomic<double> songSeconds { -1.0 };
     std::atomic<float> peak { 0.0f };
-    std::atomic<bool> learnedChanged { false }, forgetUndo { false };
+    std::atomic<bool> learnedChanged { false };
     std::atomic<std::uint64_t> tightnessAsked { 0 };    // a double's: the lead's link::TightnessRequest still to be obeyed
     bool leadsGesture = false;                          // the lead's gesture on the Tightness parameter is open here
 
-    std::atomic<Swap> swap { Swap::none };              // a session may load on another thread
+    std::atomic<Swap> swap { Swap::none };              // written under identityLock, as the rest
     std::uint64_t swapLead = 0, swapWord = 0;           // whose place is asked for, and with which word
     juce::uint32 swapAsked = 0;
-    juce::TimedCallback swapTimer { [this] { continueSwap(); } }, leadTimer { [this] { if (link::takeHandOver (getLinkId())) handOver(); } };
+    juce::TimedCallback swapTimer { [this] { continueSwap(); } }, leadTimer { [this] { handOver(); } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SpinelProcessor)
 };

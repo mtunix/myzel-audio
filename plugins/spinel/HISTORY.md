@@ -113,3 +113,14 @@ From a critique of the M5 windows with songs of real length, on a prototype firs
   moved by 50 ms is reported, and no longer once it is back; a muted lead is no change; Bypass in the lead reaches the double and lets go; learned, looped
   and sought in VST3, CLAP and LV2. The render is M5's: 91 ms before, 16.0 after.
 - **Not covered:** other hosts, macOS, Windows, a real session, two projects in one host. How it sounds is still to be judged by ear.
+
+## Sessions restored on any thread (2026-12-27, issue #101)
+
+- **Before:** a restore on a host's thread wrote the live tree and replaced the lead's endpoint while the message thread used both. The new stress test
+  crashed the old code; an undo step or a drag from before the restore changed the restored timing; two restores at once mixed their parameters.
+- **Now:** `src/plugin/NOTES.md`, *Restoring on any thread*. Ten test cases, `[restore]`: seven of them passed on the old code too and guard what holds.
+- **ThreadSanitizer** (GCC 15, the `[restore]`, `[roles]`, `[link]`, `[learn]`, `[state]` and `[edits]` cases) found one fault more: a restore dropped
+  the lead's waiting request through an endpoint a role change could be deleting. No report since. For such a build `dsp/net/Net.cpp` is compiled
+  without the sanitizer and the allocation counter left out: `target_clones` resolves before the sanitizer has started, and the program crashes.
+- **Gate:** Spinel's suite, 227 self-test checks, pluginval 10 (VST3, LV2), clap-validator as before. *Not covered:* a host that restores off its
+  message thread, Windows, macOS.

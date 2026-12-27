@@ -983,8 +983,8 @@ never waits for the message thread, and the live state tree and its listener lis
 - **While a restore sets its parameters** a save on any thread gets the restored session whole.
 - **State that is no parameter** is taken from the restored `state` in `setStateInformation`, never from the live tree. What
   mirrors the tree is set before the restore publishes it, so an adoption or an edit on the message thread always comes
-  after it: Galena's oversampling and Inkcap's seed (`follow`), Calcite's link ID, name and Placement, the mix lock and the
-  program. The latency modes, which the tree does not hold, and Agate's instrument document follow it. Switch's slots stay
+  after it: Galena's oversampling and Inkcap's seed (`follow`), Calcite's link ID, name and Placement, Spinel's role, name, link and
+  what it learned, the mix lock and the program. The latency modes, which the tree does not hold, and Agate's instrument document follow it. Switch's slots stay
   with its timer.
 
 A new plugin gives the snapshot its undo manager, returns `snapshot.tree()`'s child from `getUiState()` and the snapshot from

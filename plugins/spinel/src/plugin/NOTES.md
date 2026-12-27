@@ -61,3 +61,21 @@ A lead sends only from its window's controls and its history, never when a sessi
 `SpinelState`, version 1: the parameters; `role`, `name`, `linkId`, `follows`; a `Learned` child with one `Region`
 per region (gzip, base64), a `Point` per moved or added point, a `Kept` or `Removed` per match settled so, and a `LeftAlone` per section. Damaged parts are left out, the
 rest loads.
+
+## Restoring on any thread
+
+`common/DESIGN.md`, *Restoring on any thread*, holds for Spinel as for every plugin (Settled 38). Its own part:
+
+- **Who the track is** (role, name, link ID, chosen lead) is in the state tree, which belongs to the message thread, and mirrored in `identity`, which
+  any thread may ask. `follow (tree)` makes the plugin what a tree says: the endpoint, the worker, the names in the segment, bypass, latency. A
+  link ID another live lead holds is replaced there, and the new one written into that tree.
+- **On a host's thread** `setStateInformation` ends a swap, hands over what was learned and follows the session *before* it publishes it. What the
+  message thread does afterwards comes after it and stays. Once it takes the session in, `sessionTaken()` follows the live tree again: a rename or a
+  role the restore ran into loses.
+- **`identityLock`** guards the mirror, the endpoint's ownership, the worker's start and stop and the swap, for every thread but the audio thread, which
+  only tries `roleLock`. It is taken before `roleLock` and `modelLock`, and never held while the host is called or the live tree is written.
+- **Edits know their session.** `Learned::session` counts the sessions loaded; `setEdits` and `setRegions` refuse one that was made to another. So neither
+  an undo step nor a drag that a restore runs into changes the restored timing.
+- **Message thread:** every change of the tree is a `SessionSnapshot::Edit` on `snapshot.tree()`.
+
+*Left:* a save on a third thread at the very moment of a restore may hold one session's parameters and the other's timing.

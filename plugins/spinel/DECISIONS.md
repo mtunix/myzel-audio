@@ -67,3 +67,5 @@ Agreed with the user on 2026-12-25 (three rounds of questions).
 36. **Swap, not two leads** (2026-12-26). Pressing Lead in a double that follows one offers to change places. The new lead takes the old one's
     ID, so every double stays with it. A lead of another process may be another project's: there a lead of its own is offered first.
 37. **A song is not a phrase** (2026-12-26): above 40 pixels a second matches are lines; below, a curve of how far each word is off.
+38. **A session may be restored on any thread** (2026-12-27; issue #101; *to confirm*). Role, name, link ID, chosen lead and what was learned are
+    the session's when the restore returns, and the history before it never reaches the new session. `src/plugin/NOTES.md`, *Restoring on any thread*.

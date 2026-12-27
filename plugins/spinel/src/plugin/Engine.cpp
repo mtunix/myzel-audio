@@ -168,33 +168,41 @@ void Engine::setLearned (learn::Learned next)
     {
         const std::scoped_lock lock (modelLock);
         learnStep.reset();
+        next.session = model->session + 1;
         replaceModel (std::make_shared<const learn::Learned> (std::move (next)));
     }
     changePlan();
 }
 
-void Engine::setEdits (learn::Edits edits)
+bool Engine::setEdits (learn::Edits edits, std::optional<std::uint32_t> session)
 {
     {
         const std::scoped_lock lock (modelLock);
+        if (session && *session != model->session)
+            return false;
         auto next = std::make_shared<learn::Learned> (*model);
         next->edits = std::move (edits);
         toCheck.store (learn::numToCheck (*next));
         model = std::move (next);
     }
     changePlan();
+    return true;
 }
 
-void Engine::setRegions (std::vector<learn::Region> regions)
+bool Engine::setRegions (std::vector<learn::Region> regions, std::optional<std::uint32_t> session)
 {
     {
         const std::scoped_lock lock (modelLock);
+        if (session && *session != model->session)
+            return false;
         auto next = std::make_shared<learn::Learned>();
         next->regions = std::move (regions);
         next->edits = model->edits;
+        next->session = model->session;
         replaceModel (std::move (next));
     }
     changePlan();
+    return true;
 }
 
 std::optional<Engine::LearnStep> Engine::takeLearnStep()

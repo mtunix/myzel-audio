@@ -459,3 +459,7 @@ rather than reading it whole; new entries are appended here.
     every sample of an archive has the archive's fingerprint. What reads the sample to write a new file (Crop to new
     file, Render Flex) stays refused with the reason. Rejected: linking the analysis against stream and formats (each
     area's tests build alone); unpacking the entry to a temporary file.
+116. **A new instrument nobody touched has nothing unsaved** (2026-12-27, to confirm; narrows 62): no dot, and opening
+    another asks nothing, while the document was never written and every parameter is at its default. Rejected: a
+    baseline taken when the presets are made (an instance restored later would compare with it); an edit undone back
+    to empty counting as new.

@@ -201,6 +201,49 @@ TEST_CASE ("Presets: an instrument saved as a preset loads back, parameters, doc
     }
 }
 
+TEST_CASE ("Presets: a new instrument nobody touched has nothing unsaved; any edit has", "[presets][state]")
+{
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const Folders folders;
+
+    AgateProcessor p;
+    p.prepareToPlay (hostRate, 256);
+    auto& pm = p.getPresets().manager();
+    CHECK (pm.getCurrentName() == "Untitled");
+    CHECK_FALSE (pm.isModified());
+
+    // Quality is the machine's choice, no part of the instrument.
+    setParam (p, params::quality, 2.0f);
+    CHECK_FALSE (pm.isModified());
+
+    // A session saved and opened again, and A/B, change nothing.
+    AgateProcessor q;
+    q.prepareToPlay (hostRate, 256);
+    restore (q, stateOf (p));
+    REQUIRE (waitUntilSettled (q));
+    CHECK_FALSE (q.getPresets().manager().isModified());
+    q.getPresets().ab().selectSlot (1);
+    CHECK_FALSE (q.getPresets().manager().isModified());
+
+    SECTION ("a parameter")
+    {
+        setParam (q, params::ampAttack, 30.0f);
+        CHECK (q.getPresets().manager().isModified());
+    }
+
+    SECTION ("an edit, and one that leaves it empty")
+    {
+        q.setInstrumentData (oneZone (wavFile (folders.temp.dir, "tone", 9u), 60), {});
+        REQUIRE (waitUntilSettled (q));
+        CHECK (q.getPresets().manager().isModified());
+        auto emptied = q.getInstrumentData();
+        emptied.groups.clear();
+        q.setInstrumentData (emptied, {});
+        REQUIRE (waitUntilSettled (q));
+        CHECK (q.getPresets().manager().isModified());
+    }
+}
+
 TEST_CASE ("Presets: A/B holds two instruments, never audio, and a recall rebuilds off the message thread", "[presets][state]")
 {
     const juce::ScopedJuceInitialiser_GUI juce;

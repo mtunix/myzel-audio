@@ -94,6 +94,9 @@ public:
     /** XXH64 of the Instrument child's text, computed again only after the child changed. */
     std::uint64_t documentRevision() override;
 
+    /** A new instance's Instrument child holds no text; any edit or load writes one. */
+    bool documentIsNew() override;
+
 private:
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override { stale = true; }

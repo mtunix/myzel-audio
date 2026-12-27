@@ -478,8 +478,10 @@ in `Presets.{h,cpp}` beside this file. Where it differs from the points above, t
    in this version's form, so undoing that edit gives other bytes and the instrument reads as
    modified until saved. Known cases: a key switch latched since the load is written into the
    saved state's copy of the document (*State*), so after a reload such an instrument reads as
-   modified; a fresh instance, or a sound applied without a baseline (A/B recall of a slot never
-   saved, `setInstrumentData`), reads as modified, since there is no baseline to match. The hash is
+   modified; a sound applied without a baseline (`setInstrumentData`) reads as modified, since there is
+   none to match. A new instance has no baseline either: while its `Instrument` child holds no text
+   (`documentIsNew()`) and every parameter is at its default, it reads as unmodified (Settled 116); an
+   edit undone back to no zones has text, so it reads as modified. The hash is
    computed on the message thread when the flag is set (about 1 ms per MB of document text,
    **not measured** separately; a 20,000-zone document is 1.3 MB).
 4. **Factory folder:** `presets::factoryDirectory()`, `<app data>/Myzel Audio/Agate/Factory` unless

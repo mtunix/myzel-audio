@@ -344,6 +344,11 @@ std::uint64_t Presets::documentRevision()
     return revision;
 }
 
+bool Presets::documentIsNew()
+{
+    return processor.getInstrument()[formats::session::documentProperty].toString().isEmpty();
+}
+
 void Presets::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier&)
 {
     if (tree.hasType (stateKeys::instrument))

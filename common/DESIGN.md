@@ -921,7 +921,8 @@ in their self-tests.
   - **Modified** compares the parameters and `PresetHost::documentRevision()` (a number that is
     the same for the same document, a hash of its text) with the baseline the load or save left in
     the UI state (`PresetBaseline`), so it never compares documents and survives a session reload.
-    A sound with no baseline (a fresh instance, a recalled slot never saved) reads as modified; an
+    A sound with no baseline reads as modified, except a new instance when its host says the document is
+    new (`PresetHost::documentIsNew()`, default false) and every parameter is at its default; an
     edit undone reads unmodified only when the text comes back byte for byte, so a document the host
     rewrites in its own form on the first edit stays modified until saved. The hash runs on the
     message thread when the document changed, once per change.

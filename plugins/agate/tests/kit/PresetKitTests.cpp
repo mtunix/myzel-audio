@@ -66,6 +66,8 @@ namespace
         void setDocument (const juce::String& text) { apvts.state.getOrCreateChildWithName ("Doc", nullptr).setProperty ("text", text, nullptr); }
         int changing = 0, changed = 0;
         bool busy = false;
+        bool documentIsNew() override { return knowsNew && document().isEmpty(); }
+        bool knowsNew = false;
 
         void set (const char* id, float plain)
         {
@@ -469,6 +471,25 @@ TEST_CASE ("Preset kit: document presets are files, read off the message thread,
         CHECK_FALSE (kit.user.getChildFile ("Felt Two.kitdoc").exists());
         CHECK (pm.getCurrentName() == "Untitled");
         CHECK (pm.isModified());
+    }
+
+    SECTION ("a host that knows a new document: nothing is unsaved until a parameter or the document changes")
+    {
+        p.knowsNew = true;
+        CHECK_FALSE (pm.isModified());
+        p.set ("gain", 3.0f);
+        CHECK (pm.isModified());
+        p.set ("gain", 0.0f);
+        CHECK_FALSE (pm.isModified());
+
+        AbCompare ab (p, pm);
+        ab.selectSlot (1);
+        CHECK_FALSE (pm.isModified());
+        p.setDocument ("edited");
+        CHECK (pm.isModified());
+        ab.selectSlot (0);
+        CHECK_FALSE (pm.isModified());
+        CHECK (pm.getCurrentName() == "Untitled");
     }
 
     SECTION ("A/B keeps each slot's document, file and baseline; a session keeps them all")

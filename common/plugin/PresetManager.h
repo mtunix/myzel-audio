@@ -63,6 +63,9 @@ public:
         session still knows its preset's document. Message thread.
     */
     virtual std::uint64_t documentRevision() { return 0; }
+
+    /** PresetFormat::document only: no document was ever loaded or edited here, so with every parameter at its default nothing is unsaved. */
+    virtual bool documentIsNew() { return false; }
 };
 
 /** A factory preset as plain parameter values: parameter ID -> value in the parameter's own units. */

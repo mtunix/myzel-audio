@@ -850,8 +850,8 @@ hosts; the Browser always works.
 | **Send to** | Maps the selected files through a drop target, with the same analysis as a drop (*Dropping files*). A click sends to the last target; the caret or a right-click on the files offers the five |
 
 - **Return or a double-click** opens a folder, loads an instrument (asking first when yours has
-  unsaved changes; a bank or library with several asks which), or adds an audio file to the
-  group in focus.
+  unsaved changes, which a new instrument you have not touched never has; a bank or library with
+  several asks which), or adds an audio file to the group in focus.
 - **Drag** files from the list onto the Map or Quick as from the file manager; past the window it
   becomes an ordinary file drag for the host or the desktop.
 - The list, the info lines and the search run in the background: a folder of 10,000 files lists

@@ -752,7 +752,8 @@ bool PresetManager::isModified() const
     {
         const auto baseline = host.getUiState().getChildWithName (uistate::presetBaseline);
 
-        if (! baseline.isValid())
+        // Without a baseline the loops below compare with the defaults: a new instance.
+        if (! baseline.isValid() && ! host.documentIsNew())
             return true;
 
         auto& apvts = host.getState();
@@ -766,7 +767,7 @@ bool PresetManager::isModified() const
             if (! isStateLocked (s.lockId) && host.liveState().getProperty (s.id, s.defaultValue) != baseline.getProperty (s.id, s.defaultValue))
                 return true;
 
-        return baseline.getProperty (uistate::documentRevision).toString() != revisionText (host.documentRevision());
+        return baseline.isValid() && baseline.getProperty (uistate::documentRevision).toString() != revisionText (host.documentRevision());
     }
 
     const auto index = getCurrentIndex();

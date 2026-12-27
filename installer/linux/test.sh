@@ -86,7 +86,7 @@ must "$run" --quiet --noexec --target "$tmp/payload"
 setup="$tmp/payload/setup.sh"
 [ -f "$setup" ] || fail "the .run has no setup.sh"
 
-# The installer names each plugin as hosts show it, "<Name> <Type>", never by the bare name.
+# The installer names each plugin as hosts show it: "<Name> <Type>", or the bare name where the plugin asks for it.
 title_of()
 {
     myzel_stage_title "$stage" "$1" 2> "$log" || fail "$1 has no valid title in the stage"

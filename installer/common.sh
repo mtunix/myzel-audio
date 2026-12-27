@@ -30,9 +30,15 @@ myzel_plugin_blurb()
     myzel_plugins | awk -F'\t' -v id="$1" '$1 == id { print $3 }'
 }
 
+# Whether the plugin shows its bare name in hosts on purpose: PLUGIN_NAME "<Name>" in its CMakeLists.
+myzel_plugin_bare_title()
+{
+    grep -qE "^[[:space:]]*PLUGIN_NAME[[:space:]]+\"$(myzel_plugin_name "$1")\"" "$MYZEL_ROOT/plugins/$1/CMakeLists.txt"
+}
+
 # The name hosts show, "<Name> <Type>", as tools/stage.sh recorded it from the built VST3 ("<Name> <TypeA>
 # and <TypeB>" for a folder that builds several plugins). Fails, with a message, unless it is the name, a
-# space and the type: no quotes, backslashes or control characters. The name alone names receipts; the
+# space and the type, or the bare name where the plugin asks for it: no quotes, backslashes or control characters. The name alone names receipts; the
 # staged bundles (myzel_stage_bundles) name the installed files.
 myzel_stage_title()
 {
@@ -44,6 +50,9 @@ myzel_stage_title()
         "$name "[![:space:]]*)
             echo "$title"
             return 0
+            ;;
+        "$name")
+            if myzel_plugin_bare_title "$2"; then echo "$title"; return 0; fi
             ;;
     esac
     echo "$1/$2/title: expected \"$name <Type>\", got \"$title\". Stage the plugin again (tools/stage.sh)." >&2

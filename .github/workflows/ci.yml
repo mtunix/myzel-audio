@@ -112,6 +112,15 @@ jobs:
       - name: Package
         run: tools/package.sh ${{ matrix.plugin }} build
 
+      # What only the installers need (the name hosts show, every bundle), before a release finds it missing.
+      - name: Stage for the installers
+        shell: bash
+        run: |
+          . installer/common.sh
+          if myzel_plugin_ids | grep -qx "${{ matrix.plugin }}"; then
+            tools/stage.sh "${{ matrix.plugin }}" build "$RUNNER_TEMP/stage"
+          fi
+
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
@@ -159,6 +168,14 @@ jobs:
             & $env:PLUGINVAL --strictness-level 10 --validate-in-process --timeout-ms 600000 --validate $vst3
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+      # What only the installers need (the name hosts show, every bundle), before a release finds it missing.
+      - name: Stage for the installers
+        shell: bash
+        run: |
+          . installer/common.sh
+          if myzel_plugin_ids | grep -qx "${{ matrix.plugin }}"; then
+            tools/stage.sh "${{ matrix.plugin }}" build "$RUNNER_TEMP/stage"
+          fi
       - name: Upload plugins
         uses: actions/upload-artifact@v4
         with:
@@ -199,6 +216,14 @@ jobs:
         env:
           PLUGIN: ${{ matrix.plugin }}
         run: tools/auval.sh "$PLUGIN" build/plugins/"$PLUGIN"/*_artefacts/Release/AU
+      # What only the installers need (the name hosts show, every bundle), before a release finds it missing.
+      - name: Stage for the installers
+        shell: bash
+        run: |
+          . installer/common.sh
+          if myzel_plugin_ids | grep -qx "${{ matrix.plugin }}"; then
+            tools/stage.sh "${{ matrix.plugin }}" build "$RUNNER_TEMP/stage"
+          fi
       - name: Upload plugins
         uses: actions/upload-artifact@v4
         with:

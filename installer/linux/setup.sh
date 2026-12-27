@@ -231,7 +231,7 @@ ver_cmp()
 
 # What this payload carries, from plugins.list: id, name, version, formats, blurb, title, bundles. The
 # name makes the receipt, the bundles (one per plugin the id builds) every installed path; the title
-# ("<Name> <Type>", as hosts show it) is only displayed.
+# ("<Name> <Type>" or "<Name>", as hosts show it) is only displayed.
 declare -a ids=()
 declare -A pname=() pver=() pfmts=() pblurb=() ptitle=() pbundles=()
 

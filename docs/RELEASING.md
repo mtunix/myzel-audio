@@ -140,7 +140,7 @@ No dry run by default: the tag's run publishes nothing, and a re-run replaces it
 fails, fix on `dev`, commit, and `tools/release.py ship --retag` deletes the draft and the tag and tags
 again. `--dry-run` runs `release.yml` on `main` without a tag (1 to 2 hours), for when the installers or
 the build changed a lot and you want to see them pass first; `ship` says when installer or build files
-changed since the last release.
+changed since the last release. `gh workflow run release.yml --ref dev` does the same and leaves `main` alone.
 
 ## 6. Publish (on the user's word)
 

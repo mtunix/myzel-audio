@@ -82,6 +82,7 @@ while read -r target _; do
     [ -n "$first" ] || first="$module"
     case "$module" in
         "$name "?*) ;;
+        "$name") myzel_plugin_bare_title "$plugin" || { echo "$target.vst3 is named \"$module\" without a type; add TYPE to myzel_add_plugin." >&2; exit 1; } ;;
         *) echo "$target.vst3 is named \"$module\", expected \"$name <Type>\"." >&2; exit 1 ;;
     esac
     if [ -n "$last" ]; then joined="${joined:+$joined, }$last"; fi

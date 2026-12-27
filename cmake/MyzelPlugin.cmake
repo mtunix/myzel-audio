@@ -221,6 +221,9 @@ function(myzel_add_plugin name)
             set_tests_properties("${name} LV2 transport" PROPERTIES SKIP_RETURN_CODE 77)
         endif()
 
+        # Instances that find each other through shared memory (Spinel, Calcite) must not meet another test's.
+        set_tests_properties("${name} LV2 bypass" "${name} LV2 values" "${name} LV2 transport" PROPERTIES RESOURCE_LOCK "${PROJECT_NAME} LV2")
+
         # JUCE's wrapper is the same in every plugin: two of them are enough.
         if(name IN_LIST MYZEL_LV2_LIFECYCLE_PLUGINS)
             add_test(NAME "${name} LV2 lifecycle" COMMAND MyzelLv2Bypass --lifecycle "$<TARGET_FILE:${name}_LV2>")

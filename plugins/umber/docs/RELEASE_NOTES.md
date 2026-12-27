@@ -1,5 +1,36 @@
 # Umber release notes
 
+## 0.3.1
+
+- **Auto keeps up with Drive.** With Auto on, the sound could burst by up to 17 dB when Drive jumped,
+  Slam went on or a preset changed, because Auto arrived after the drive. It now follows Drive as it
+  moves, and Side Drive, Bias and Emphasis too. Almost all of these bursts are gone; Class A can still
+  start a few dB loud for a moment. Slow Drive moves hold their level more evenly.
+- **Changing the circuit** no longer sends the old circuit's drive into the new one, which could burst
+  as well.
+- **High Cut and Low Cut switch on cleanly.** Switched on from Off, by hand or by a preset, High Cut
+  nearly muted the sound for about 20 ms, and Low Cut let the lows through to the circuit for about 45
+  ms.
+- **What you may still hear:** coming down from a very hot setting on the same circuit, Valve gives a
+  short, low thump and Class A drops out for a moment. That is the circuit recovering, as a real one
+  does.
+- **On a touch screen,** a second finger no longer takes over the knob or slider you are dragging.
+- **Typed values** take a decimal comma ("2,5 kHz"). A comma before exactly three digits separates
+  thousands ("1,000 Hz"). Text that says nothing leaves the control where it is; it used to set 0, Off
+  or the first choice.
+- **Units show once:** REAPER, and any other VST3 host that adds the unit itself, showed it twice in its
+  own parameter list ("0.0 dB dB", "Off Hz").
+- **Saving and opening sessions is safer.** Some hosts do it in the background; while you were editing,
+  or with the window open, that could in rare cases crash the host.
+- **LV2 on Linux:** in rare cases, adding or removing the plugin could crash the host. REAPER also
+  showed every control you had not touched as 0 in its own parameter list; the sound was right.
+  A second render now starts from silence, like the first: it could carry over the end of the one before.
+- **Sessions and presets** load as before, and a setting that stands still sounds the same. What moves
+  sounds different while it moves: automation of Drive, Slam, Side Drive, Bias or Emphasis with Auto on,
+  a change of circuit or preset, and a filter switched on. After a big drop of Drive the level dips
+  deeper for a moment than before, by about 1 to 3 dB from Drive 9 to 1 and by more with Slam. If you
+  balanced such a spot by ear, listen to it again.
+
 ## 0.3.0
 
 - **The manual in the plugin.** A tooltip's last line names the control's section of the manual.
@@ -8,10 +39,6 @@
   at the version you have installed. On macOS, and in hosts that keep F1 for themselves, use the
   right-click entry.
 - Presets and sessions load as before.
-
-> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite is the
-> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 ## 0.2.1
 

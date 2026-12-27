@@ -1,5 +1,61 @@
 # Halite release notes
 
+## 0.4.0
+
+- **Blocks, a second way of working** beside **Auto** (what Halite did so far): for the esses you would
+  otherwise fix by hand, cutting the region, crossfading it and pulling it down. Switch between **Auto**
+  and **Blocks** at the left end of the display toolbar.
+  - **Scan the song once:** press **Scan** and play it. Halite lays a block on every ess, each one
+    steady cut with a short fade at both edges. Threshold and Range still set all of them.
+  - **Correct the few that are wrong:** drag a block up or down to trim it, drag an edge to change its
+    length, double-click an empty place to add one, right-click to turn one off. Several blocks move
+    together, the keyboard does it too, and every edit is one undo step.
+  - **See the whole song:** the block view shows what is cut and by how much, with a strip of the full
+    song above it, and the sidebar lists every block.
+  - **Fade, Curve and Burst Guard,** under More, act on all blocks at once, without a new scan. Turn
+    Burst Guard up when a hard "t", a click or a breath is cut, down when short esses stay loud.
+  - **Blocks has its own Shape,** Wide at first, which turns the whole signal down as pulling down a
+    region does. The Harsh band and Listen work as in Auto, and Auto takes over wherever nothing is
+    scanned.
+  - **Your session keeps the scan and every edit,** and your edits stay through a new scan as long as
+    their ess is still there. Halite's presets, A/B and automation leave them alone, though a change of
+    Threshold or Range still moves the cuts.
+- **What Blocks does not do** ([manual](MANUAL.md#blocks)):
+  - **It cuts a few things that are no esses:** about three a minute at the default settings, mostly the
+    release of a "t", sometimes a breath. Turn those blocks off, or Burst Guard up.
+  - **It does not follow edits in the host.** Move, stretch or replace the recording and the changed
+    places are marked, and play Auto until you scan again. So edit first, then scan.
+  - **It belongs first in the chain.** A new compressor or a steep low cut in front of it can make the
+    same recording look like another one.
+  - **It needs the song position from the host.** Without one there is only Auto.
+  - **It is new and little tried:** run from the scan to the render only in REAPER on Linux, and nobody
+    has done a listening pass on it yet. In Logic, save after editing blocks: whether Logic notices the
+    edit is not tried. [Reports](https://github.com/mtunix/myzel-audio/issues) are welcome.
+- **Harsh lets go of a long breath.** In Voice, a click or a bright note just before a steady breath or
+  hiss could leave Harsh cutting it for as long as it lasted. After a second of steady noise it now lets
+  go.
+- **Automating Stereo** sounds the same at every buffer size.
+- **Steadier drags:** pressing Shift or letting it go no longer makes a threshold line jump, or a band
+  in the spectrum stick at the end of its range. On a touch screen, a second finger no longer takes over
+  what you are dragging.
+- **The meters and the display recover** from a broken sample (NaN or infinity), which could stand in
+  them for good. The sound itself was not affected.
+- **Release and Harsh Release** show whole milliseconds from 10 ms up, without stray decimals.
+- **Typed values:** a time can be in seconds ("0.2 s"). A comma before exactly three digits now
+  separates thousands ("4,500 Hz"), in dB values too. In your host's parameter list a choice takes its
+  name in any case, and text that is no choice leaves it where it is.
+- **Units show once:** REAPER, and any other VST3 host that adds the unit itself, showed it twice in its
+  own parameter list ("0.0 dB dB", "Off Hz").
+- **Saving and opening sessions is safer.** Some hosts do it in the background; while you were editing,
+  that could crash the host.
+- **LV2 on Linux:** in rare cases, adding or removing the plugin could crash the host. REAPER also
+  showed every control you had not touched as 0 in its own parameter list; the sound was right.
+  A second render now starts from silence, like the first: it could carry over the end of the one before.
+- **Older sessions and presets** load as before and open in Auto. They sound as before except where the
+  Harsh band is on in Voice: it lets go in steady noise longer than a second, a drawn-out "sh" included.
+  Where Stereo is automated, the change may fall a few milliseconds earlier.
+- **Going back:** an older Halite does not know Blocks and plays such a session in Auto.
+
 ## 0.3.0
 
 - **The manual in the plugin.** A control's help ends in **Manual ›**: click it, press **F1** over the
@@ -7,10 +63,6 @@
   control's part of the manual. **Full manual ↗**, or F1 again, opens it in your browser at the
   version you have installed.
 - Presets and sessions load as before.
-
-> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite is the
-> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 ## 0.2.1
 

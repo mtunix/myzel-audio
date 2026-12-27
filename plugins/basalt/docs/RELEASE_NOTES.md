@@ -35,9 +35,9 @@ it: the [manual](MANUAL.md).
 
 | System | Formats | State |
 |---|---|---|
-| Linux x86_64 | VST3, CLAP, LV2, Standalone | pluginval at strictness 10 (VST3, LV2) and clap-validator (CLAP) pass; not yet tried in a DAW |
-| Windows x64 | VST3, CLAP, Standalone | built by CI, unsigned; not yet tried in a host |
-| macOS (Apple Silicon and Intel) | VST3, CLAP, AU, Standalone | built by CI, unsigned; not yet tried in a host |
+| Linux x86_64 | VST3, CLAP, LV2, Standalone | built and tested in this repository; pluginval passes at strictness 10 on the VST3 and the LV2, clap-validator on the CLAP (no failures; one warning, *Known issues*). Needs glibc 2.35 or newer. Tried in REAPER 7.86 by scripts only |
+| Windows x64 | VST3, CLAP, Standalone | built and tested by CI, unsigned; not yet tried in a host |
+| macOS (Apple Silicon and Intel) | VST3, CLAP, AU, Standalone | built and tested by CI, unsigned; not yet tried in a host |
 
 Mono or stereo in and out, an optional side chain. 44.1 to 192 kHz. Latency in Normal: 11.7 ms at 44.1 kHz,
 11.6 ms at 48 kHz, the same at every setting. Install with the Myzel Audio installer for your system
@@ -60,12 +60,16 @@ Through the plugin as a host drives it:
 
 ### Known issues
 
-- **Little listening so far.** Basalt has been checked by measurement. The presets were set that way too,
-  not by ear.
-- **Not yet tried in a DAW.** It passes the validators above; reports are welcome:
-  [issues](https://github.com/mtunix/myzel-audio/issues).
-- **Some automation can tick:** very fast jumps of the key filters (and of the key source) while the
-  compressor works hard are not completely silent in VCA RMS, Opto and Vari-mu.
+- **Little listening so far.** Basalt has been checked by measurement; only two changes, both to how the gain moves while a
+  control does, were judged by ear. The presets were set by measurement too, and nobody has listened through them.
+- **Nobody has worked with it in a DAW yet.** Scripts have, in REAPER 7.86 on Linux: played, rendered, saved and
+  opened again, the VST3 and the CLAP with automation. All three formats gave the same audio to the sample.
+  The side-chain has not been tried there. Reports are welcome: [issues](https://github.com/mtunix/myzel-audio/issues).
+- **LV2 in REAPER:** REAPER cannot automate or modulate the parameters of LV2 plugins built like ours.
+  Use the VST3 or the CLAP version there.
+- **A preset change can jump in level for a moment.** While sound plays, a preset that uses the same model and also
+  changes Gain, Mix or Output (or switches Auto Gain) can be up to about 5 dB too loud or too quiet until the compressor
+  has caught up. A change of model is even in most cases; on drums it can dip as far.
 - **Auto Gain is a fixed figure** from the curve and does not know how loud the track is. Snare, overheads
   and speech usually come out louder with it, bass and whole mixes quieter.
 - **Drive and loudness:** steady quiet material keeps its level as Drive rises, loud material gets quieter. Warm also
@@ -73,6 +77,8 @@ Through the plugin as a host drives it:
 - **Three models to come:** Diode bridge, PWM and Pumping hold their places in the host's list and run as
   Clean.
 - Many hosts take up a change of latency (Normal or Live) only at the next transport stop.
+- **clap-validator** gives one warning, not a fault in Basalt: a state of random bytes counts as loaded, because the CLAP
+  wrapper cannot report that Basalt ignored it.
 
 ### Credits and licences
 

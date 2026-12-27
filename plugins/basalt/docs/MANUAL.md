@@ -162,7 +162,8 @@ window; the session stores the zoom, the Levels panel, the Key EQ tab and the Ad
 | Double-click | Reset to default | Type a value |
 | Alt-, Ctrl- or Cmd-click, Return or a digit | Type a value | Type a value |
 | Right-click | Type, reset, or open the manual | The same |
-| Delete | Reset to default | The same |
+| Delete or Backspace | Reset to default | The same |
+| Page Up / Down, Home / End | Ten steps, minimum, maximum | The same |
 
 Typed values take their unit or not: `-18`, `4:1`, `inf`, `80 ms`, `1.2 s`, `2.5k`, `off`. A burst of
 steps is one undo step. **Ctrl/Cmd + Z** undoes, **Ctrl/Cmd + Shift + Z** (or Ctrl + Y) redoes. Tab
@@ -356,8 +357,9 @@ Side-chain duck depends on your peaks and on the other track.) All six models ap
 - **New.** Basalt has been checked by measurement. It has had little listening and little use in hosts
   so far. Reports are welcome: [issues](https://github.com/mtunix/myzel-audio/issues).
 - **Before version 1.0**, sessions and presets may change between versions.
-- **A few settings can tick when automated.** Very fast jumps of some controls while the compressor
-  works hard are not completely silent in VCA RMS, Opto and Vari-mu.
+- **A preset change can jump in level for a moment.** While sound plays, a preset that uses the same model and also
+  changes Gain, Mix or Output (or switches Auto Gain) can be up to about 5 dB too loud or too quiet until the compressor
+  has caught up. A change of model is even in most cases; on drums it can dip as far.
 - **Three more models** (Diode bridge, PWM, Pumping) hold a place in the host's list for a later version.
   A host that selects one gets Clean, and the status line says so.
 - **Windows and macOS** builds come from CI, unsigned.

@@ -1,12 +1,12 @@
 # Viridian EQ manual
 
-Viridian is an analogue EQ. Five real circuits are simulated, each with its own network,
+Viridian is an analogue EQ. Five circuits are simulated, each with its own network,
 amplifiers and, where the original has them, coils and transformers. The curves, the way the
 knobs pull on each other and the colour all come from the circuit you pick.
 
 ![Viridian](screenshots/02-inductor.png)
 
-To install it, use the Myzel Audio installer for your system: [Installing](../../../README.md#installing). Your host lists it as **Viridian EQ**.
+To install it, use the Myzel Audio installer for your system: [Installing](https://github.com/mtunix/myzel-audio#installing). Your host lists it as **Viridian EQ**.
 
 ## Quick start
 
@@ -65,10 +65,11 @@ each at a fixed frequency; its **FILTERS** key switches them in.
 
 - **Freq**: where the band works.
 - **Gain**: how far it lifts or cuts. It catches at 0 dB.
-- **Q**: how narrow the band is. Low is wide, high is narrow.
+- **Q**: how narrow the band is. Low is wide, high is narrow. It runs from 0.4 to 4 on Mastering, from 0.5 to about 2.8 on Console
+  and from 0.5 to about 4 with TIGHT.
 
 The small key beside LOW and HIGH turns the outer bands from a shelf (everything beyond the
-frequency) into a bell (only around it). On Proportional it is called PEAK.
+frequency) into a bell (only around it). On Proportional it is called PEAK. Passive and Inductor do not have it.
 
 What each model has:
 
@@ -114,7 +115,7 @@ Passive and Mastering have no Alt; the key dims.
 
 ### Drive
 
-−12 … +24 dB. Turns the signal up into the circuit, so you hear more of the amps, coils and
+−12 … +24 dB, 0 by default. Turns the signal up into the circuit, so you hear more of the amps, coils and
 transformers. At 0 dB, a peak at 0 dBFS meets the circuit at +18 dBu, the level of a real desk.
 
 **Auto Gain**, the key under Drive, decides what happens to the level:
@@ -138,13 +139,13 @@ to hear the circuit's colour alone. **Bypass** takes out everything.
 
 What the curve works on. The amps always stay on left and right.
 
-- **Stereo** (L R): both sides alike.
+- **Stereo** (L R, the default): both sides alike.
 - **Mid**: only what both sides share, the centre: kick, bass, lead vocal.
 - **Side**: only what differs between them, the width.
 
 ### Output
 
-±24 dB, the level after everything.
+±24 dB, 0 by default: the level after everything.
 
 ### The curve window
 
@@ -213,8 +214,8 @@ number above it the peak (red after a clip). Click them to reset the peaks.
 ## Presets
 
 There are 40 factory presets in seven categories, plus your own: **Utility** has a flat start for every
-model. The others are set so that they come out about as loud as they go in. Use **Save as** in the preset menu to save one. User presets are plain files in
-`~/.config/Myzel Audio/Viridian/Presets` (Linux).
+model. The others are set so that they come out about as loud as they go in. Use **Save As...** in the preset menu to save one. User presets are plain files;
+**Show Preset Folder** in the same menu opens their folder (`~/.config/Myzel Audio/Viridian/Presets` on Linux).
 
 Presets store the sound only. Bypass and the analyser belong to the session.
 
@@ -226,7 +227,7 @@ use makes of it ("110 Hz", "+4 dB").
 
 ## Latency
 
-Viridian reports the same small, constant latency for every model at every setting, so changing the
+Viridian reports the same 33 samples for every model, at every setting and sample rate (0.7 ms at 48 kHz), so changing the
 model never shifts your timing. Your host compensates for it.
 
 ## Mouse and keyboard
@@ -235,11 +236,12 @@ model never shifts your timing. Your host compensates for it.
 |---|---|
 | Drag up/down | Adjust (Shift for fine) |
 | Double-click | Back to flat, or to the default |
-| Alt-, Ctrl- or Cmd-click | Type a value ("120 Hz", "1.6k", "−3 dB", "off") |
+| Alt-, Ctrl- or Cmd-click, Return | Type a value ("120 Hz", "1.6k", "−3 dB", "off") |
 | Right-click | A menu: **Type a value...**, and **<Name> in the manual** (keys: the manual entry only) |
 | F1 | Over a control, or with it in keyboard focus: its tooltip grows into its section of this manual |
 | Mouse wheel | Adjust (Shift for fine). Switches move one position per notch |
-| Arrow keys, Page Up/Down, Home/End | Step, big step, minimum, maximum |
+| Arrow keys, Page Up/Down, Home/End | Step (Shift for fine), big step, minimum, maximum |
+| Delete or Backspace | Back to flat, or to the default |
 
 Hover over any control for a tooltip and its current value. The tooltip's last line names the control's
 section of this manual, and **F1** grows the tooltip into that section. **Esc**, its **×** or a click anywhere
@@ -254,3 +256,16 @@ host that keeps F1 for itself, use the right-click entry.
 - **Air without harshness:** Mastering, High at 20 kHz as a wide shelf, +2 dB.
 - **Colour only:** EQ IN off, Auto Gain on, Drive up. The amps and transformers work on the whole sound.
 - **Wider mix:** Stereo on Side, a gentle high shelf up. The centre stays as it is.
+
+## Limits and known issues
+
+- **Set by measurement, not by ear.** The models are checked against their circuits and the presets are levelled by
+  measurement. Nobody has done a listening pass on real material yet, so the sound may change before version 1.0.
+- **Before version 1.0**, sessions and presets may change between versions.
+- **Nobody has worked with it in a DAW yet.** Viridian passes the plugin validators for VST3, LV2 and CLAP, and scripts have loaded,
+  automated, rendered, saved and reopened it in REAPER 7.86 on Linux. Reports are welcome: [issues](https://github.com/mtunix/myzel-audio/issues).
+- **CPU:** only Console has been measured on a quiet computer. At 48 kHz stereo it costs under 1 % of one core at ordinary levels, up
+  to about 4 % near its clipping point, and up to about 11 % with Drive at full and a band boosted. Passive and Inductor probably cost more
+  than Console at ordinary levels.
+- **Channels:** mono or stereo, the same in and out. Tested at 44.1 to 192 kHz.
+- **Windows and macOS** builds come from CI, unsigned, and are untested by hand.

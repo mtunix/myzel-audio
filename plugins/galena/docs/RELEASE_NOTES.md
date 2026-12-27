@@ -1,5 +1,21 @@
 # Galena release notes
 
+## 0.2.1
+
+- **Shift during a drag** of a Ceiling line no longer makes the value jump. Press it or let it go at any
+  time: the drag goes on from where the line is.
+- **On a touch screen,** a second finger no longer takes over the line or knob you are dragging.
+- **Typed values:** in your host's parameter list, Mode takes its names in any case, and text that is no
+  mode leaves it where it is instead of choosing Hard. A comma before exactly three digits now separates
+  thousands, as in the other plugins, so type "4,5" or "4.500" for 4.5 dB, not "4,500".
+- **Units show once:** REAPER, and any other VST3 host that adds the unit itself, showed it twice in its
+  own parameter list ("0.0 dB dB").
+- **Opening a session is safer** in hosts that do it in the background.
+- **LV2 on Linux:** in rare cases, adding or removing the plugin could crash the host. REAPER also
+  showed every control you had not touched as 0 in its own parameter list; the sound was right.
+  A second render now starts from silence, like the first: it could carry over the end of the one before.
+- Presets and sessions load as before.
+
 ## 0.2.0
 
 - **The manual in the plugin.** Where the manual says more than a control's help card, the card ends
@@ -8,10 +24,6 @@
   the version you have installed.
 - **Amber in place of blue:** Galena takes the colours every tools-lane plugin shares, Halite's amber.
 - Presets and sessions load as before.
-
-> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite is the
-> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 ## 0.1.0: the first release
 

@@ -6,10 +6,12 @@ does so while you play: no editing, no rendered files, no routing.
 
 ![Spinel on a double](docs/screenshots/07-double-learned-dark.png)
 
-**[Manual](docs/MANUAL.md)** · [All Myzel Audio plugins](../../README.md)
+**[Download](https://github.com/mtunix/myzel-audio/releases/latest)** · **[Manual](docs/MANUAL.md)** ·
+[How to install](../../README.md#installing) · [All Myzel Audio plugins](../../README.md)
 
-Free and open source (AGPLv3). VST3 and CLAP, plus LV2 on Linux and AU on macOS; no Standalone, since it needs a host's
-song position. **Unreleased**, and in beta until 1.0: saved sessions may change between versions.
+Free and open source (AGPLv3). VST3 and CLAP on Linux, macOS and Windows, plus LV2 on Linux and AU on macOS, from one installer
+per system that holds every Myzel Audio plugin. No Standalone, since it needs a host's song position. In beta until 1.0: saved
+sessions may change between releases.
 
 What is in this version and what is not yet verified: [release notes](docs/RELEASE_NOTES.md).
 
@@ -38,6 +40,14 @@ Buses: **Input** and **Output**, mono or stereo, the same on both.
 
 Setup for the whole repository: [DEVELOPMENT.md](../../DEVELOPMENT.md). Design and decisions: `PLAN.md`, `DECISIONS.md`; each
 part's `NOTES.md` under `src/`.
+
+### Status
+
+Version 0.1.0 ([release notes](docs/RELEASE_NOTES.md)), the first beta. Verified on Linux: the test suite, pluginval at strictness 10
+(VST3, LV2), clap-validator, and REAPER 7 by hand (VST3, CLAP, LV2). Not yet verified: any other host, any host on Windows or macOS,
+hosts that run plugins in separate processes, and doubles from a real song. Known issues: the release notes' *Known issues*.
+
+### Building and testing
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMYZEL_PLUGINS=spinel

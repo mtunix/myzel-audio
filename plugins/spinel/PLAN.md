@@ -101,7 +101,7 @@ where one vowel runs into the next (`src/dsp/match/NOTES.md`, *Labels*).
 - **M0, prototype: done, go** (2026-12-26). `HISTORY.md`.
 - **M1, the plugin: done** (2026-12-26): link, Learn, alignment, sessions, the generic window. `HISTORY.md`.
 - **M2, the workbench editor: done** (2026-12-26). `HISTORY.md`, `src/ui/DESIGN.md`.
-- **M3, manual, validation, host tests: done** (2026-12-26). `HISTORY.md`. Not released: *Open* comes first.
+- **M3, manual, validation, host tests: done** (2026-12-26). `HISTORY.md`. 0.1.0 prepared for Myzel Audio 0.5.0, not yet published.
 - **M4, a network for the matching, fewer joins: done** (2026-12-26). `HISTORY.md`.
 - **M5, correcting and steering: done** (2026-12-26). Below, and `HISTORY.md`.
 - **M6, changes noticed, and a window that says what to do: done** (2026-12-26). Settled 31 to 37, `HISTORY.md`.

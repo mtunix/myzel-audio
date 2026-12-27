@@ -668,7 +668,7 @@ starts it (Settled 11).
 - **M4 done 2026-12-25, no mock approved:** the editor (`src/ui/`, its `DESIGN.md`, Settled 88), the display's
   feed (`src/dsp/feed/`), 32 presets (Settled 87), `BasaltUiSnapshot` with its self-test, the screenshots.
   Frame cost at 200 %: 3.5 % of a core with the curve, 4.6 % with the key EQ (budget 5 %).
-- **M5, all but the release (2026-12-25):** the manual (and in the plugin), release notes, README, the row in
+- **M5 (2026-12-25), 0.1.0 prepared for Myzel Audio 0.5.0, not yet published:** the manual (and in the plugin), release notes, README, the row in
   `installer/plugins.tsv`, the website card, issue templates and `DEVELOPMENT.md`. Two independent
   reviews of the code and the docs; the defects they found are fixed, most with a test. **Gates** on the full grids at 44.1, 48 and 96 kHz: 26 299 rows pass, 35 miss, all of them *Held click rows*
   below (15, 14 and 6; none since Settled 104). Upward's Drive row measures at the compressors' level (Settled 91).

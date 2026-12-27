@@ -12,6 +12,9 @@ can copy a seed, send it to someone, or type a word as a seed.
 
 ![Inkcap](screenshots/01-main-d062.png)
 
+To install it, use the Myzel Audio installer for your system: [Installing](https://github.com/mtunix/myzel-audio#installing).
+Your host lists it as **Inkcap Degrader**.
+
 ## Quick start
 
 1. Insert Inkcap on a track or a bus (mono or stereo in; the output is stereo, or mono on a mono
@@ -65,8 +68,9 @@ Inkcap passes your sound untouched (delayed by its 9 samples of latency).
 
 Drag the puck (Shift for fine moves), or press anywhere on the pad to move it there and keep
 dragging. Double-click puts it at 0 / 0. With the pad focused the arrow keys move it by 1 %
-(Shift 0.2 %) and Home goes to 0 / 0; the mouse wheel moves Chaos, a horizontal wheel Damage. To
-your host and to screen readers the pad is two controls, Damage and Chaos.
+(Shift 0.2 %) and Home goes to 0 / 0; the mouse wheel moves Chaos, a horizontal wheel Damage. To type
+a value, double-click the number of Damage or Chaos in the status line. To your host and to screen
+readers the pad is two controls, Damage and Chaos.
 
 ## The modules
 
@@ -81,8 +85,13 @@ Hiss joins after Bits, so the noise floor itself is not bit-crushed, and before 
 in the same space.
 
 Every module has an **On** switch (its key or its dot; it fades in and out over 20 ms), an
-**Amount** (0–100 %, how much of it full Damage brings) and a **Type**. A type change re-reads
-the module's own controls in the new type's units; it never moves them.
+**Amount** (0–100 %, how much of it full Damage brings; 50 % by default) and a **Type**. A type change
+re-reads the module's own controls in the new type's units; it never moves them.
+
+A fresh instance has each module at the first type in its table, but for Room, which starts on *Room*. Glitch's
+Rate is 1/16 and its Groove *Straight*. Spread, Jitter and Room's Duck are at 0 %, both Tones *Neutral*, Follow
+*Steady* and Sync off. Every other control (Length, Warble's Rate, Drive, Bits' Rate and Depth, Size) stands in
+the middle of its travel.
 
 ### Glitch: the medium fails
 
@@ -99,7 +108,7 @@ Events on your song's grid, each a medium failing. They hit both channels togeth
 | Control | What it does |
 |---|---|
 | **Rate** | The grid: 1/4 dotted down to 1/32 triplet (straight, dotted and triplet values), slow to fast |
-| **Length** | How long an event is, in milliseconds, in the type's own range: Skip's repeated piece 20–120 ms, Chew 60–600 ms, Stall's stop 50–700 ms, Bend 80–800 ms |
+| **Length** | How long an event is, in milliseconds, in the type's own range: Skip's repeated piece 20–120 ms, Chew 60–600 ms, Stall's stop 50–700 ms, Bend 80–800 ms. On Any a percentage, as each type reads it in its own range |
 | **Groove** | Swing for the grid: *Straight* (50 %) to 75 % |
 
 Amount × Damage sets how many slots fire (at full, every second slot); Chaos sets how irregular
@@ -212,7 +221,7 @@ out after you stop playing, up to 4.5 s for the largest Hall.
   judge the character, not the volume. It is calibrated per module, type and setting on pink
   noise; boosts stop at +12 dB. Presets never switch it off.
 - **Tempo without a host** (⚙): the BPM Inkcap uses when the host gives none (the Standalone, or
-  some hosts while stopped). With a stopped transport the grid runs free from the moment it
+  some hosts while stopped): 40 to 240, 120 by default. With a stopped transport the grid runs free from the moment it
   stopped.
 
 MIX and OUT: drag up and down (Shift for fine), use the wheel or the arrow keys, double-click for
@@ -268,11 +277,12 @@ types it.
 **presets** turns the display into the browser. 54 factory presets in ten categories:
 **Utility** (Init, Clean Through, Seed Explorer, Every Module), **Tape & Cassette**, **Vinyl**,
 **Lo-fi beats**, **Broken** (led by Glitch), **Spaces**, and by source **Drums**, **Keys**,
-**Vocals** and **Guitar**. Every preset has its own seed, named by a word (Pocket Cassette's is
-`pocket`), shown in the list.
+**Vocals** and **Guitar**. Every preset has its own seed, whose code the list shows. All but Init's come from a
+word (Pocket Cassette's is `pocket`).
 
 - A click loads a preset and keeps the browser open, so you can compare by ear; the arrow keys
-  audition through the list; Return or a double-click loads and closes; Escape closes.
+  audition through the list; Return or a double-click loads and closes; Escape closes
+  (in the search field it clears the search first).
 - **Search** matches names, categories and seed codes.
 - **save** (your changed preset), **save as**, **rename**, **delete** and **folder** work on your
   own presets, which are XML files in your user preset folder (`Myzel Audio/Inkcap/Presets` in
@@ -295,10 +305,11 @@ menu, the window size (75 % to 200 %) and the version.
 |---|---|
 | Anywhere on the display | Ctrl/Cmd+C copy the seed, Ctrl/Cmd+V paste one, Ctrl/Cmd+Z undo, Shift+Ctrl/Cmd+Z or Ctrl/Cmd+Y redo, Escape close a page or the browser, Tab move between the header, the pad, the rows and the strip |
 | Pad | drag (Shift fine), double-click 0 / 0, arrows, Home, wheel |
-| Module row | dot: on/off; click: open the page; drag: Amount; double-click the number: type it |
+| Damage and Chaos in the status line | double-click the number: type it |
+| Module row | dot: on/off; click, Return or Space: open the page; drag (Shift fine) or left and right arrows: Amount; double-click the number: type it |
 | Control row | drag, wheel, arrows, double-click or Return: type, Alt-click: default |
 | Module key | click or Space: on/off |
-| MIX, OUT | drag up/down, wheel, arrows, double-click: default, right-click or Alt-click: type |
+| MIX, OUT | drag up/down (Shift fine), wheel, arrows, double-click: default; right-click, Alt-click or Return: type |
 | A key, the seed or the preset name | F1 (over it, or focused): its tooltip grows into its section of this manual, beside it; F1 again: this manual in your browser; Esc, its × or a click elsewhere: closed; resting on another control: the card moves there (or closes, if this manual has nothing on it). Right-click: the same entry (*a/b* and *undo* keep theirs: copy, redo). On macOS, and in any host that keeps F1, use the right-click |
 
 ## Latency, tail and CPU
@@ -310,5 +321,16 @@ menu, the window size (75 % to 200 %) and the version.
   room has died away.
 - **CPU** at 48 kHz, stereo, on one core: next to nothing with every module off; a few percent
   with every module at full Damage at its heaviest type (Room's Hall and Crush's Tape cost the
-  most). Modules that are off cost nothing.
-- **Channels:** mono → mono, mono → stereo, stereo → stereo. Any sample rate.
+  most). Modules that are off cost next to nothing.
+- **Channels:** mono → mono, mono → stereo, stereo → stereo. Tested at 44.1 to 192 kHz.
+
+## Limits and known issues
+
+- **Set by measurement, not by ear.** Nobody has done a listening pass on Inkcap yet, on the modules or on the
+  presets. Their sound may change before version 1.0.
+- **Before version 1.0**, sessions and presets may change between versions.
+- **Nobody has worked with it in a DAW yet.** Inkcap passes the plugin validators for VST3, LV2 and CLAP, and scripts have loaded,
+  automated, rendered, saved and reopened it in REAPER 7.86 on Linux. Reports are welcome: [issues](https://github.com/mtunix/myzel-audio/issues).
+- **The CPU figures are rough:** they come from a busy computer.
+- **Bits can click**, because its steps are its sound (*Bits*).
+- **Windows and macOS** builds come from CI, unsigned, and are untested by hand.

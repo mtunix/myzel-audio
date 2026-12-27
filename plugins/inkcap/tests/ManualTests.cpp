@@ -23,7 +23,8 @@ TEST_CASE ("Manual: every anchor is GitHub's", "[manual]")
         "presets",
         "the--menu",
         "keyboard-and-mouse",
-        "latency-tail-and-cpu"
+        "latency-tail-and-cpu",
+        "limits-and-known-issues"
     });
 }
 

@@ -144,7 +144,17 @@ changed since the last release.
 
 ## 6. Publish (on the user's word)
 
-Read the draft `ship` printed: the plugin list with versions, the changelog section, the files. Then
+Read the draft `ship` printed: the plugin list with versions, the changelog section, the files.
+
+Agate's factory library is no part of CI. When Agate is new or its library changed, build the pack
+(`plugins/agate/tools/content/README.md`) and attach it to the draft, since its notes and manual say it is there; the
+draft's `SHA256SUMS` does not cover it. `ship --retag` deletes the draft and the pack with it: attach it again.
+
+```sh
+gh release upload release-<version> "<cache>/out/Agate Factory.agatepack"
+```
+
+Then
 
 ```sh
 tools/release.py publish

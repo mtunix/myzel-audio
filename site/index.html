@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Myzel Audio · Open-source audio plugins</title>
-<meta name="description" content="Free, open-source audio plugins for Windows, macOS and Linux: reverb, delay, saturation, a de-esser, a clipper and a reference A/B switch, as VST3, CLAP, AU, LV2 and Standalone.">
+<meta name="description" content="Free, open-source audio plugins for Windows, macOS and Linux: reverb, delay, saturation, EQ, a compressor, a de-esser, a clipper, a vocal aligner, a degrader, a sampler and a reference A/B switch, as VST3, CLAP, AU, LV2 and Standalone.">
 <meta name="theme-color" content="#ece3d2">
 <meta property="og:title" content="Myzel Audio">
-<meta property="og:description" content="Free, open-source audio plugins for Windows, macOS and Linux: reverb, delay, saturation, a de-esser, a clipper and a reference A/B switch.">
+<meta property="og:description" content="Free, open-source audio plugins for Windows, macOS and Linux: reverb, delay, saturation, EQ, a compressor, a de-esser, a clipper, a vocal aligner, a degrader, a sampler and a reference A/B switch.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/Archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -68,7 +68,7 @@
         <li><a href="#cerulean">Cerulean</a><span class="what">Reverb · ten algorithms</span><span class="tag on">Available</span></li>
         <li><a href="#mulberry">Mulberry</a><span class="what">Delay · eight machines</span><span class="tag on">Available</span></li>
         <li><a href="#umber">Umber</a><span class="what">Saturator · five circuit models</span><span class="tag on">Available</span></li>
-        <li><a href="https://github.com/mtunix/myzel-audio/tree/main/plugins/viridian">Viridian</a><span class="what">EQ · five circuit models</span><span class="tag">In development</span></li>
+        <li><a href="#viridian">Viridian</a><span class="what">EQ · five circuit models</span><span class="tag on">Available</span></li>
       </ul>
     </article>
 
@@ -80,7 +80,7 @@
         It's random, but you can repeat it: the same seed puts the same glitch on the same bar
         every time you press play.</p>
       <ul class="roster">
-        <li><a href="https://github.com/mtunix/myzel-audio/tree/main/plugins/inkcap">Inkcap</a><span class="what">Degrader · colour &amp; damage, six modules</span><span class="tag">In development</span></li>
+        <li><a href="#inkcap">Inkcap</a><span class="what">Degrader · colour &amp; damage, six modules</span><span class="tag on">Available</span></li>
       </ul>
     </article>
 
@@ -94,7 +94,8 @@
         <li><a href="#galena">Galena</a><span class="what">Clipper · four modes</span><span class="tag on">Available</span></li>
         <li><a href="#calcite">Calcite</a><span class="what">Reference A/B · one button</span><span class="tag on">Available</span></li>
         <li><a href="#basalt">Basalt</a><span class="what">Compressor · six models</span><span class="tag on">Available</span></li>
-        <li><a href="https://github.com/mtunix/myzel-audio/tree/main/plugins/agate">Agate</a><span class="what">Sampler · drop a folder, play</span><span class="tag">In development</span></li>
+        <li><a href="#agate">Agate</a><span class="what">Sampler · drop a folder, play</span><span class="tag on">Available</span></li>
+        <li><a href="#spinel">Spinel</a><span class="what">Vocal aligner · doubles to the lead</span><span class="tag on">Available</span></li>
       </ul>
     </article>
   </div>
@@ -140,6 +141,33 @@
       <p>Five saturation circuits modelled part by part: tape, console, Class A, valve and fuzz.</p>
       <div class="listen" data-demo="umber" hidden></div>
       <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/umber/docs/MANUAL.md">Manual →</a>
+    </div>
+  </article>
+
+  <article id="viridian" class="plugin">
+    <img src="shots/viridian.png" alt="Viridian's panel with the Inductor model" width="1088" height="640" loading="lazy">
+    <div>
+      <p class="lane-kind">Pigments</p>
+      <h3>Viridian EQ</h3>
+      <p>Five analogue equalisers, each built from its circuit, from a passive valve EQ and console
+        modules to a clean mastering parametric. They share one panel, and the curve in the window is
+        the curve you hear: knobs that lean on each other in the circuit do so here too.</p>
+      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/viridian/docs/MANUAL.md">Manual →</a>
+    </div>
+  </article>
+
+  <div class="lane-break" role="separator"><span>Mushrooms</span></div>
+
+  <article id="inkcap" class="plugin">
+    <img src="shots/inkcap.png" alt="Inkcap's glass face with its six modules" width="928" height="568" loading="lazy">
+    <div>
+      <p class="lane-kind">Mushrooms</p>
+      <h3>Inkcap Degrader</h3>
+      <p>Makes a sound older and worse, in nice ways: tape that skips and stalls, wow and flutter,
+        crunch, lo-fi sampler bits, hiss and small rooms. Damage says how much, Chaos how
+        unpredictable. The randomness comes from a seed, so the same glitch lands on the same bar
+        every time you press play.</p>
+      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/inkcap/docs/MANUAL.md">Manual →</a>
     </div>
   </article>
 
@@ -197,6 +225,22 @@
     </div>
   </article>
 
+  <article id="spinel" class="plugin">
+    <img class="small" src="shots/spinel-light.png" alt="Spinel on a double, its words matched to the lead's" width="860" height="460" loading="lazy">
+    <div>
+      <p class="lane-kind">Minerals</p>
+      <h3>Spinel Vocal Aligner</h3>
+      <p>Lines up doubled vocals. Put it on the lead and on every double, press Learn all and play
+        the part once: the doubles then start and end their words with the lead, live, with no files
+        to render. It moves words in time and nothing else, and you can drag any match that is wrong.</p>
+      <div class="theme-switch" role="group" aria-label="Spinel's theme" hidden>
+        <button type="button" aria-pressed="true" data-shot="shots/spinel-light.png">Light</button>
+        <button type="button" aria-pressed="false" data-shot="shots/spinel-dark.png">Dark</button>
+      </div>
+      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/spinel/docs/MANUAL.md">Manual →</a>
+    </div>
+  </article>
+
   <article id="calcite" class="plugin">
     <img class="small" src="shots/calcite-light.png" alt="Calcite Switch playing the reference" width="840" height="480" loading="lazy">
     <div>
@@ -211,6 +255,23 @@
         <button type="button" aria-pressed="false" data-shot="shots/calcite-dark.png">Dark</button>
       </div>
       <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/calcite/docs/MANUAL.md">Manual →</a>
+    </div>
+  </article>
+
+  <article id="agate" class="plugin">
+    <img src="shots/agate-light.png" alt="Agate's key map with three velocity layers" width="1200" height="720" loading="lazy">
+    <div>
+      <p class="lane-kind">Minerals</p>
+      <h3>Agate Sampler</h3>
+      <p>Drop a folder of samples on it and it lays them out across the keys: it works out each
+        file's pitch, stacks the velocity layers by loudness and loops the notes that sustain. Or drop
+        one loop, cut it into slices and play it at your song's tempo. Everything it set up stays
+        editable in one window.</p>
+      <div class="theme-switch" role="group" aria-label="Agate's theme" hidden>
+        <button type="button" aria-pressed="true" data-shot="shots/agate-light.png">Light</button>
+        <button type="button" aria-pressed="false" data-shot="shots/agate-dark.png">Dark</button>
+      </div>
+      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/agate/docs/MANUAL.md">Manual →</a>
     </div>
   </article>
 </section>
@@ -240,7 +301,7 @@
     </a>
   </div>
 
-  <p class="fine">Calcite has no Standalone: it only works inside your DAW. The installers are not signed, so your system will ask once before it runs
+  <p class="fine">Calcite and Spinel have no Standalone: they only work inside your DAW. The installers are not signed, so your system will ask once before it runs
     them; the <a href="https://github.com/mtunix/myzel-audio#installing">install guide</a> shows
     each step. Every file comes with a SHA-256 sum and a build attestation from this
     repository's CI.</p>

@@ -29,7 +29,8 @@ TEST_CASE ("Manual: every anchor is GitHub's", "[manual]")
         "automation",
         "latency",
         "mouse-and-keyboard",
-        "tips"
+        "tips",
+        "limits-and-known-issues"
     });
 }
 

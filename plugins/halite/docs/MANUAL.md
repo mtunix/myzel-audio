@@ -618,8 +618,9 @@ Unless noted, the figures below are read on the other half, speakers Halite was 
 - **Live latency** lets the first milliseconds of an ess through, and has no Spectral.
 - **Spectral** needs about 2 seconds of voice after a start or a jump (*The three shapes*).
 - **Hosts:** pluginval passes at its strictest level on the VST3 and the LV2, clap-validator on the
-  CLAP, and Halite has been tried by hand on Linux, Windows and macOS, in Reaper, Cubase and Logic
-  Pro. The Windows and macOS builds come from CI, unsigned.
+  CLAP. Auto has been tried by hand on Linux, Windows and macOS, in Reaper, Cubase and Logic Pro;
+  Blocks, which is newer, only in Reaper on Linux, and nobody has done a listening pass on it yet. The
+  Windows and macOS builds come from CI, unsigned.
 - **The editor's CPU** (next section) is higher than the audio's, and higher on high-refresh
   displays.
 - **System theme** on a Linux desktop that does not publish its dark mode shows Light.

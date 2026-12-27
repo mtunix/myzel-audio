@@ -11,15 +11,14 @@ The studio view: the same controls on one flat screen, with exact values, meters
 
 ![Viridian studio view](docs/screenshots/20-studio.png)
 
-**[Manual](docs/MANUAL.md)** · [All Myzel Audio plugins](../../README.md)
+**[Download](https://github.com/mtunix/myzel-audio/releases/latest)** · **[Manual](docs/MANUAL.md)** ·
+[How to install](../../README.md#installing) · [All Myzel Audio plugins](../../README.md)
 
-**Status: in development, not released.** All five models, the interface and 40 presets are built.
-Open before a release: the CPU cost on a quiet machine, a listening pass and tests in hosts
-(`PLAN.md`, *Open*).
+Free and open source (AGPLv3). VST3, CLAP and Standalone on Linux, macOS and Windows, plus LV2 on
+Linux and AU on macOS, from one installer per system that holds every Myzel Audio plugin. In beta
+until 1.0: presets and saved sessions may change between releases.
 
-Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
-Licence: AGPLv3. Sibling of [Umber](../umber), [Cerulean](../cerulean) and
-[Mulberry](../mulberry).
+What is in this version and what is not yet verified: [release notes](docs/RELEASE_NOTES.md).
 
 ## The models
 
@@ -65,6 +64,14 @@ model) · **Drive** (−12 … +24 dB into the input stage) · **Auto Gain** (on
 colour, not the level) · **EQ In** · **Output** (±24 dB) · **Stereo** (Stereo, Mid, Side) · **Tolerance** and **Noise** (both off by default).
 Switching model never moves a knob: each model reads the same knob positions with its own
 legends, detents and ranges, and dims what it lacks.
+
+## Status
+
+Version 0.1.0 ([release notes](docs/RELEASE_NOTES.md)), the first beta release: five models, both views and 40 presets.
+Verified: the test suites on Linux, Windows and macOS (CI), the editor's self-test, pluginval at strictness 10 on the VST3 and the LV2,
+clap-validator 0.4.1 on the CLAP (no failures; one warning, the release notes' *Known issues*). Not yet verified: a
+listening pass, work in a DAW beyond a scripted REAPER session, the CPU of every model but Console on a quiet machine (Console misses its budget at its worst),
+Windows and macOS by hand ([PLAN.md](PLAN.md), *Open* 16 to 21). Known issues: the manual's *Limits and known issues*.
 
 ## Building
 

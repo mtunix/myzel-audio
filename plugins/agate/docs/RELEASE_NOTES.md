@@ -1,17 +1,14 @@
 # Agate release notes
 
-> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite is the
-> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
-
-## 0.1.0: the first release (prepared, not yet published)
+## 0.1.0: the first release
 
 Agate is a sampler, Myzel Audio's first instrument. Drop one sound and play it, loop it or cut it
 into slices; drop a folder and Agate maps it across the keys, finding each file's pitch, stacking
 velocity layers by loudness, looping what sustains and trimming the silence. Everything it maps
 stays editable in one window. How to use it: the [manual](MANUAL.md).
 
-A beta: measured throughout, not yet listened to by anyone, and not yet tried in a DAW by hand.
+A beta: measured throughout and tested in REAPER on Linux, but not yet played by hand or judged by
+ear (*Not yet verified*).
 
 ### What is in it
 
@@ -48,9 +45,9 @@ A beta: measured throughout, not yet listened to by anyone, and not yet tried in
 
 | System | Formats | State |
 |---|---|---|
-| Linux x86_64 | VST3, CLAP, LV2, Standalone | built and tested in this repository; pluginval passes at strictness 10 on the VST3 and the LV2, clap-validator 0.4.1 on the CLAP (no failures; one warning, *Known issues*); the Standalone starts and runs. Needs glibc 2.35 or newer (the installer is built on Ubuntu 22.04). Not yet tried in a DAW |
-| Windows x64 | VST3, CLAP, Standalone | to be built by CI, unsigned: the Windows build has not run yet; not yet tried in a host |
-| macOS (Apple Silicon and Intel) | VST3, CLAP, AU, Standalone | to be built by CI, unsigned: the macOS build has not run yet; not yet tried in a host |
+| Linux x86_64 | VST3, CLAP, LV2, Standalone | built and tested in this repository; pluginval passes at strictness 10 on the VST3 and the LV2, clap-validator 0.4.1 on the CLAP (no failures; one warning, *Known issues*); VST3, CLAP and LV2 tested in REAPER 7.86 (*Measured*); the Standalone starts and runs. Needs glibc 2.35 or newer (the installer is built on Ubuntu 22.04) |
+| Windows x64 | VST3, CLAP, Standalone | built and tested by CI, unsigned; not yet tried in a host |
+| macOS (Apple Silicon and Intel) | VST3, CLAP, AU, Standalone | built and tested by CI, unsigned; not yet tried in a host |
 
 An instrument: MIDI in, a stereo Record input (off by default), Main and Out 2 to Out 9 stereo.
 Install with the Myzel Audio installer for your system
@@ -70,17 +67,22 @@ Through the engine and the plugin as a host drives them, at 44.1, 48 and 96 kHz:
   lower against the −60 dB click gate, in 126 rows;
 - 0 underruns streaming 64, 128 and 256 voices; a 3 s disk stall gives each voice one clean fade;
 - block sizes 1, 7, 64, 512 and random render all 18 output channels identically;
+- in REAPER 7.86 on Linux, by an automated session: VST3, CLAP and LV2 render the same audio, sample
+  for sample at 48 kHz and within −170 dB at 44.1, 96 and 192 kHz; a project saved and opened again
+  sounds exactly the same; automation (VST3 and CLAP), Follow tempo, the separate outputs, a folder
+  dropped from the Browser onto the Map, and undo work;
 - on recordings never used for tuning: root key pitch class 99.1–99.7 % (NSynth), the exact octave
   93.2 % (against 98 %), slicing F 0.938
   (E-GMD), the first auto-loop candidate passing the seam metrics on 88.3 % of VSCO's sustained
   notes and one of the first three on all;
-- CPU at 48 kHz on an Intel i9-12900K: a Standard voice with two filters and three envelopes about
+- CPU at 48 kHz on the development machine: a Standard voice with two filters and three envelopes about
   0.1 % of one core, 64 of them 6.20 %, within the budget; a Flex voice 0.7–0.9 % at its root,
   0.86 % (Rhythmic) and 1.10 % (Tonal) a semitone up.
 
 ### Known issues
 
-- **Not heard yet:** nobody has listened to Agate's output, Flex or the analysis's loops.
+- **LV2 in REAPER:** REAPER cannot automate or modulate the parameters of LV2 plugins built like ours.
+  Use the VST3 or the CLAP version there.
 - **No editor control yet** for export (SFZ, Bitwig multisample), writing packs or Render Flex;
   the engine and the formats have them.
 - **Octave errors in the root key:** the exact octave is right on 93.2 % of NSynth's notes against
@@ -90,8 +92,8 @@ Through the engine and the plugin as a host drives them, at 44.1, 48 and 96 kHz:
 - **Zone per note** on orchestral recordings finds the notes less reliably (F 0.887).
 - **Flex** starts a note 1.2–1.4 ms late at +7 and +12 semitones (Rhythmic), against 1 ms, and on
   one test loop misplaces or misses a hit at 1.25× and 1.5× speed.
-- **Loops under modulation:** four of 295 loop rows read 1.031–1.035 on the seam measure against
-  a limit of 1, under pitch, loop-position and loop-length modulation at once.
+- **Loops under modulation:** where modulation moves a loop, the middle of its crossfade is typically
+  1.4–3.5 dB quieter.
 - **Tonal Flex off its root** costs 2–4 % over its budget (1.10 % of a core a semitone up against
   1.06 %), and 10 % for a 96 kHz file (2.2 % against 2 %).
 - **Many Flex notes at once:** a chord of sixteen Flex notes does about 3.9 ms (Rhythmic) to
@@ -102,9 +104,15 @@ Through the engine and the plugin as a host drives them, at 44.1, 48 and 96 kHz:
 - **Embedding** has no size warning, and Load into RAM (on, 1 GiB per instrument) no control.
 - **clap-validator** gives one warning, not a fault in Agate: a state of random bytes counts as
   loaded, because the CLAP wrapper cannot report that Agate ignored it and kept its instrument.
-- **Sample moves** tested on Linux only.
 - **Not in Agate:** effects, Logic `.exs` import (planned), Kontakt `.nki`, VST3 note expressions,
   half-pedalling.
+
+### Not yet verified
+
+- **By ear:** nobody has listened through Agate's sound, Flex or the analysis's loops.
+- **By hand:** a real audio device, a MIDI keyboard, an MPE controller, and recording into Agate.
+- **Other hosts:** only REAPER on Linux has been tried; no host on Windows or macOS.
+- **Samples moved** to another folder on Windows and macOS.
 
 ### Sessions
 

@@ -4,12 +4,13 @@
 [![Licence: AGPLv3](https://img.shields.io/github/license/mtunix/myzel-audio)](LICENSE)
 [![CI](https://github.com/mtunix/myzel-audio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mtunix/myzel-audio/actions/workflows/ci.yml)
 
-**Free, open-source audio plugins for Linux, Windows and macOS:** reverb, delay, saturation, a
-de-esser, a clipper and a reference A/B switch for your DAW.
-VST3, CLAP and Standalone everywhere (Calcite: no Standalone), plus LV2 on Linux and AU on macOS.
+**Free, open-source audio plugins for Linux, Windows and macOS:** reverb, delay, saturation, EQ,
+a compressor, a de-esser, a clipper, a vocal aligner, a degrader, a sampler and a reference A/B switch for
+your DAW. VST3, CLAP and Standalone everywhere (Calcite and Spinel: no Standalone), plus LV2 on Linux and AU
+on macOS.
 No account, no licence key.
 
-[![Myzel Audio: Cerulean Reverb, Umber Saturator, Mulberry Delay, Halite De-Esser, Calcite Switch and Galena Clipper](docs/brand/social-preview.png)](#the-plugins)
+[![Myzel Audio: Cerulean Reverb, Umber Saturator, Mulberry Delay, Viridian EQ, Inkcap Degrader, Agate Sampler, Halite De-Esser, Basalt Compressor, Galena Clipper, Calcite Switch and Spinel](docs/brand/social-preview.png)](#the-plugins)
 
 **[Download for your system](https://github.com/mtunix/myzel-audio/releases/latest)** ·
 [Website](https://mtunix.github.io/myzel-audio/) · [How to install](#installing) ·
@@ -17,7 +18,8 @@ No account, no licence key.
 
 Runs on 64-bit Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, current Fedora and
 Arch), macOS 11 or later (Apple Silicon and Intel) and Windows 10 and 11 (x64). Tested in Ardour, Reaper,
-Cubase and Logic Pro.
+Cubase and Logic Pro; the five plugins new in 0.5.0 (Basalt, Viridian, Inkcap, Agate, Spinel) so far only in
+Reaper on Linux, all but Spinel by scripts alone.
 
 **Made with AI.** AI coding agents write the code and most of the docs; I decide what each plugin
 should be, check it and listen to it. Details under [AI usage](#ai-usage).
@@ -40,23 +42,41 @@ should be, check it and listen to it. Details under [AI usage](#ai-usage).
 - **[Mulberry Delay](plugins/mulberry)**: eight delays modelled on real hardware, from a
   bucket-brigade chip and a 1-bit codec to an oil-can drum, a tape loop and a studio tape deck. Each
   one darkens, wobbles and runs into feedback differently. [Manual](plugins/mulberry/docs/MANUAL.md)
+- **[Viridian EQ](plugins/viridian)**: an analogue EQ with five circuit models, from a passive valve
+  EQ and console modules to a clean mastering parametric, each with its own amplifier stages, plus
+  transformers where the original has them. [Manual](plugins/viridian/docs/MANUAL.md)
+- **[Inkcap Degrader](plugins/inkcap)**: wrecks a sound in nice ways: skipping and stalling tape, wow
+  and flutter, crunch, lo-fi sampler bits, hiss and small rooms, all on two knobs, Damage and Chaos.
+  The randomness comes from a seed, so the same glitch lands on the same bar every time.
+  [Manual](plugins/inkcap/docs/MANUAL.md)
 - **[Halite De-Esser](plugins/halite)**: a de-esser that compares each ess to the rest of the voice
   instead of a fixed treble level, so quiet and loud lines get treated the same. A second band
-  handles harshness in the upper mids. [Manual](plugins/halite/docs/MANUAL.md)
+  handles harshness in the upper mids. With **Blocks** it listens to the song once and lays a cut on
+  every ess, which you can then correct by hand. [Manual](plugins/halite/docs/MANUAL.md)
+- **[Basalt Compressor](plugins/basalt)**: a compressor for anything from a vocal to the master bus.
+  Six models (Clean, VCA, FET, Opto, Vari-mu, Upward) that each behave like that kind of hardware, a
+  Character section for some analogue colour, and Learn, which sets the threshold for you.
+  [Manual](plugins/basalt/docs/MANUAL.md)
 - **[Galena Clipper](plugins/galena)**: a clipper for drums, buses and the master. Pull the Ceiling
   down and pick one of four shapes, from hard to soft; Learn sets the input level for you.
   [Manual](plugins/galena/docs/MANUAL.md)
 - **[Calcite Tap and Switch](plugins/calcite)**: compare your mix to a reference track with one
   button. You hear the reference instead of your mix, without your mastering chain on it, and with
   Match on at the same loudness. [Manual](plugins/calcite/docs/MANUAL.md)
+- **[Spinel Vocal Aligner](plugins/spinel)**: lines up doubled vocals. Put it on the lead and on each
+  double, play the part once, and the doubles start and end their words with the lead, live, with no
+  rendered files. [Manual](plugins/spinel/docs/MANUAL.md)
+- **[Agate Sampler](plugins/agate)**: drop a folder of samples on it and it lays them out across the
+  keys, works out each file's pitch, sorts the velocity layers and loops the ones that sustain. Or drop
+  one loop, slice it and play it at the song's tempo. [Manual](plugins/agate/docs/MANUAL.md)
 
-Every plugin has a resizable window; all but Calcite also have presets, A/B slots to compare
-two settings and undo/redo, with factory presets in all but Galena.
-Cerulean, Umber and Mulberry pair a hardware-style panel with a flat studio view showing exact
-values.
+Every plugin has a resizable window; all but Calcite have undo/redo, and all but Calcite and Spinel
+also have presets and A/B slots to compare two settings, with factory presets in all but Galena and
+Agate. Cerulean, Umber, Mulberry and Viridian pair a hardware-style panel with a flat studio view
+showing exact values.
 
-**[Listen to them on the website](https://mtunix.github.io/myzel-audio/#cerulean):** one audio clip 
-per plugin through several settings.
+**[Listen to them on the website](https://mtunix.github.io/myzel-audio/#cerulean):** one audio clip
+each for Cerulean, Mulberry, Umber, Halite and Galena, through several settings.
 
 ## Why these exist
 
@@ -91,10 +111,11 @@ Nothing ships just because the AI says it works:
   losses and Doppler ([scripts](plugins/mulberry/tests/machines/loop/validation)). The other
   five are checked by measurement only: echo time, loss per repeat, flutter, distortion,
   aliasing and runaway, the same gates for all eight.
-- Each plugin has its own test suite and passes pluginval at strictness 10. The effects also
-  have golden files that catch any unintended change in sound (Calcite has none: it switches
+- Each plugin has its own test suite and passes pluginval at strictness 10. All but two
+  also have golden files that catch any unintended change in sound. Calcite has none: it switches
   between your mix and a reference, and its tests check both come through bit for bit when no
-  level match is applied).
+  level match is applied. Spinel has none either: its tests check that it plays the recording sample
+  for sample between its joins.
 - Releases are built by CI, with checksums and build attestations.
 - I listen to everything before it releases. You can listen to some audio, too: the
   [website's demos](https://mtunix.github.io/myzel-audio/#cerulean).
@@ -138,6 +159,8 @@ It asks whether to install for you only (no root) or for everyone, then shows th
 | Standalone | `~/.local/bin`, with a menu entry | `/usr/local/bin`, with a menu entry |
 
 Without a desktop it asks in the terminal.
+
+In REAPER take the VST3 or the CLAP: it cannot automate or modulate the parameters of LV2 plugins like these.
 
 <details>
 <summary>Scripted installs and removal</summary>
@@ -191,19 +214,6 @@ To remove plugins: run the installer again and tick them under *Remove*, or in T
 
 To remove one plugin: Settings → Apps → *Myzel Audio \<plugin>*, or run the installer again and
 tick it under *Remove*. *Myzel Audio* in the same list removes everything.
-
-## In development
-
-Not in the installers yet; each one builds from source with the rest (see [DEVELOPMENT.md](DEVELOPMENT.md)).
-To hear when one lands, click **Watch → Custom → Releases** at the top of this page.
-
-| | | Where it stands |
-|---|---|---|
-| **[Inkcap Degrader](plugins/inkcap)** | Wrecks a sound in nice ways: skipping and stalling tape, wow and flutter, crunch, lo-fi sampler bits, hiss and small rooms, all on two knobs, Damage and Chaos. The randomness comes from a seed, so the same glitch lands on the same bar every time. | A prototype: all six modules, its interface and its presets exist, but it does not meet my quality standards yet. |
-| **[Viridian EQ](plugins/viridian)** | An analogue EQ with five circuit models, from a passive valve program EQ and console modules to a clean mastering parametric. Each one runs its own amplifier stages, plus transformers where the original has them. | All five models, the interface and the presets are built. Next: measuring the CPU load on a quiet machine, a listening pass and tests in hosts. |
-| **[Basalt Compressor](plugins/basalt)** | A compressor for anything from a vocal to the master bus. Six models (Clean, VCA, FET, Opto, Vari-mu, Upward) that each behave like that kind of hardware, plus a Character section for some analogue colour. | All six models, the Character section, Learn (automatic threshold), the interface and 32 presets are built and measured. Next: a listening pass and tests in hosts. |
-| **[Agate Sampler](plugins/agate)** | A sampler. Drop a folder of samples on it and it lays them out across the keys, works out each file's pitch, sorts the velocity layers and loops the ones that sustain. | The sound engine, the sample analysis, time-stretching, import from other sampler formats, the interface and a factory library are built. Next: a listening pass, tests in hosts and the Windows and macOS builds. |
-| **[Spinel](plugins/spinel)** | Lines up doubled vocals. Put it on the lead and on each double, play the part once, and the doubles start and end their words with the lead, live, with no rendered files. | The link between tracks, the matching, the live alignment and the interface are built and measured, and it runs in REAPER. Next: a listening pass on real doubles and tests in more hosts. |
 
 ## Building from source
 

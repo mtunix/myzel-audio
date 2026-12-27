@@ -1,5 +1,31 @@
 # Cerulean release notes
 
+## 0.4.1
+
+- **A bad sample no longer silences Cerulean.** One broken sample (NaN or infinity) from a plugin before
+  it muted the reverb until the host reset it. Such a sample now counts as silence.
+- **The end of the reverb is reported in full.** Hosts ask a plugin how long it rings on, and may stop
+  it after that. Cerulean gave too short a time for Echo with high Repeats (12.5 s where the last
+  repeats took 21 s, in one measured case), for Nimbus with a short Decay, for Halo, with Low End turned
+  well up, and with a long Pre-delay.
+- **On a touch screen,** a second finger no longer takes over the knob, slider or handle you are
+  dragging.
+- **Shift during a drag** of the handles in the studio's tail display no longer makes the value jump.
+- **BPM stays put while the host sets the tempo.** The greyed-out control could still be dragged.
+- **Typed values** take a decimal comma ("1,5"), a printed minus ("−6 dB") and units ("0.5 s" for
+  Pre-delay is 500 ms). A comma before exactly three digits separates thousands ("1,000 Hz"). Text that
+  says nothing leaves the control where it is; it used to set 0, Off or the first choice.
+- **Pre-delay and Duck Release** show whole milliseconds from 10 ms up, without stray decimals.
+- **Units show once:** REAPER, and any other VST3 host that adds the unit itself, showed it twice in its
+  own parameter list ("0.0 dB dB", "Off Hz").
+- **Saving and opening sessions is safer.** Some hosts do it in the background; while you were editing,
+  or with the window open, that could in rare cases crash the host.
+- **LV2 on Linux:** in rare cases, adding or removing the plugin could crash the host. REAPER also
+  showed every control you had not touched as 0 in its own parameter list; the sound was right.
+  A second render now starts from silence, like the first: it could carry over the end of the one before.
+- Presets and sessions load and sound as before. Only the reported length differs: a render that goes by
+  it can come out longer, or up to 6 s shorter with Echo at low Repeats.
+
 ## 0.4.0
 
 - **The manual in the plugin.** A tooltip's last line names the control's section of the manual.
@@ -8,10 +34,6 @@
   at the version you have installed. On macOS, and in hosts that keep F1 for themselves, use the
   right-click entry.
 - Presets and sessions load as before.
-
-> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite is the
-> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 ## 0.3.0
 

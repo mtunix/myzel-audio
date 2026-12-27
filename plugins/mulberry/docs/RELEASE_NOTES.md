@@ -1,5 +1,32 @@
 # Mulberry release notes
 
+## 0.4.1
+
+- **A bad sample no longer silences Mulberry.** One broken sample (NaN or infinity) from a plugin before
+  it muted the echoes until the host reset it. Such a sample now counts as silence.
+- **Bucket fades alike at every buffer size.** With Compander on, how its echoes died away depended on
+  the buffer size where that is not a multiple of 32 samples: at 16 samples they were 4 dB quieter after
+  a few seconds. A render could so differ from playback.
+- **On a touch screen,** a second finger no longer takes over the knob, slider or Pattern step you are
+  dragging.
+- **BPM stays put while the host sets the tempo.** The greyed-out control could still be dragged.
+- **Typed values** take a decimal comma ("1,5"), a printed minus ("−6 dB") and what the control itself
+  shows ("2.50x" or "Nominal" for Wobble). A comma before exactly three digits separates thousands
+  ("1,000 Hz"). Text that says nothing leaves the control where it is; it used to set 0, Off or the
+  first choice.
+- **Units show once:** REAPER, and any other VST3 host that adds the unit itself, showed it twice in its
+  own parameter list ("0.0 dB dB", "Off Hz").
+- **Saving and opening sessions is safer.** Some hosts do it in the background; while you were editing,
+  or with the window open, that could in rare cases crash the host.
+- **LV2 on Linux:** in rare cases, adding or removing the plugin could crash the host. REAPER also
+  showed every control you had not touched as 0 in its own parameter list; the sound was right.
+  A second render now starts from silence, like the first: it could carry over the end of the one before.
+  Clean's Reverse locks to the beat with Sync on, as in the other formats.
+- **The reported echo length** follows the song's tempo while Sync is on. Below about 40 BPM it was too
+  short, and a host that goes by it could cut the last echoes.
+- Presets and sessions load as before, and sound as before with one exception: Bucket with Compander on,
+  in a host that ran at such a buffer size, now fades as it always did at 64, 128 or 512 samples.
+
 ## 0.4.0
 
 - **The manual in the plugin.** A tooltip's last line names the control's section of the manual.
@@ -8,10 +35,6 @@
   at the version you have installed. On macOS, and in hosts that keep F1 for themselves, use the
   right-click entry.
 - Presets and sessions load as before.
-
-> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite is the
-> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 ## 0.3.0
 

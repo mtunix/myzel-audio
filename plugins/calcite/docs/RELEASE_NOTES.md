@@ -1,5 +1,31 @@
 # Calcite release notes
 
+## 0.2.1
+
+- **A new Tap in a slot starts at its own level.** With Match on, it used to start at the match of the
+  Tap before it, which could be several dB too loud. Now its match glides in once it has been measured,
+  after about half a second of sound; until then the difference shows a dash.
+- **Loops on Any track:** the reference no longer drops out for 20 ms each time a loop wraps or you jump
+  to another place. The mix and the reference both play their last 20 ms out first and stay in step.
+- **Loops a little longer than 5.5 s** (at 48 kHz) play the reference to their end. It used to go silent
+  for a moment at each wrap. A loop longer than that by no more than a few of your host's buffers can
+  still lose a moment ([manual](MANUAL.md#limits-and-known-issues)).
+- **A Tap you took out of its slot stays out** when you reopen the session. It used to come back.
+- **The loudness reading survives a bad sample.** One broken sample (NaN or infinity) from another
+  plugin stopped it for good, and Match with it.
+- **On a touch screen,** a second finger no longer takes over the Trim you are dragging.
+- **Typed Trims:** a comma before exactly three digits now separates thousands, as in the other plugins,
+  so type "4,5" or "4.500" for 4.5 dB, not "4,500".
+- **Units show once:** REAPER, and any other VST3 host that adds the unit itself, showed it twice in its
+  own parameter list ("0.0 dB dB" on the Trims).
+- **Saving and opening sessions is safer,** in Tap and Switch. Some hosts do it in the background; while
+  you were editing, that could crash the host.
+- **LV2 on Linux:** in rare cases, adding or removing the plugin could crash the host. REAPER also
+  showed every control you had not touched as 0 in its own parameter list; the sound was right.
+- **Sessions** load with their slots, Trims and Match as saved. One from 0.2.0 or earlier does not say
+  which slots you emptied by hand: a Tap that has no slot in it takes the first empty one when you open
+  it. Empty that slot once more and save.
+
 ## 0.2.0
 
 - **Reference slots:** Switch holds up to 16 references, one panel each (REF 1, REF 2, …). A new Tap
@@ -18,10 +44,6 @@
 - **The tools lane's amber** in place of Calcite's paler one, as in Halite and Galena.
 - **A 0.1.0 session** opens with its reference and Trim in slot 1, and Match as it was saved. An
   automation lane on Trim needs moving to Trim 1.
-
-> Working notes kept by the AI agents that build Myzel Audio: research, design and measurements,
-> not user documentation (that is each plugin's README and manual). The plan they cite is the
-> plugin's `PLAN.md`; its decisions (*Settled N*) are in `DECISIONS.md` where the plugin has one.
 
 ## 0.1.0: the first release
 

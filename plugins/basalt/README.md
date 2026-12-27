@@ -7,16 +7,14 @@ you want it, and Learn sets the threshold from the material for the reduction yo
 
 ![Basalt](docs/screenshots/01-default-dark.png)
 
-**[Manual](docs/MANUAL.md)** · [What is in this version, and what is not verified](docs/RELEASE_NOTES.md) ·
-[Plan, references and gates](PLAN.md)
+**[Download](https://github.com/mtunix/myzel-audio/releases/latest)** · **[Manual](docs/MANUAL.md)** ·
+[How to install](../../README.md#installing) · [All Myzel Audio plugins](../../README.md)
 
-**Status: 0.1.0, not released yet.** All six models, Character, Learn, the editor and 32 presets are built and
-measured (PLAN.md, *Milestones*). It has not had its listening pass or a run in a DAW. Diode bridge, PWM and
-Pumping hold their places in the model list for 1.1 and run as Clean until then.
+Free and open source (AGPLv3). VST3, CLAP and Standalone on Linux, macOS and Windows, plus LV2 on
+Linux and AU on macOS, from one installer per system that holds every Myzel Audio plugin. In beta
+until 1.0: presets and saved sessions may change between releases.
 
-Formats: VST3, CLAP and Standalone; also LV2 on Linux and AU on macOS. The Windows and macOS builds come
-unsigned from CI. Licence: AGPLv3. One of the tools lane, with [Halite](../halite), [Galena](../galena),
-[Calcite](../calcite) and [Agate](../agate).
+What is in this version and what is not yet verified: [release notes](docs/RELEASE_NOTES.md).
 
 ## Controls
 
@@ -45,6 +43,15 @@ Normal reports 10 ms of look-ahead budget plus Character's delay, whatever eithe
 
 Buses: **Input** and **Output** (mono or stereo, the same on both) and **Side Chain** (stereo or
 mono, off by default).
+
+## Status
+
+Version 0.1.0 ([release notes](docs/RELEASE_NOTES.md)), the first beta release: six models, Character, Learn, the
+editor and 32 presets. Verified: every test suite on Linux, Windows and macOS (CI), every gate of `BasaltMeasure` at 44.1, 48 and
+96 kHz but the CPU budget, the editor's self-test, pluginval at strictness 10 on the VST3 and the LV2, clap-validator on the CLAP
+(no failures; one warning, the release notes' *Known issues*). Not yet verified: the listening pass (the presets are set by
+measurement), work in a DAW beyond a scripted REAPER session, the CPU on the budget's machine, Windows and macOS by hand. The plan, its gates and what is open:
+[PLAN.md](PLAN.md). Known issues: the manual's *Limits and known issues*.
 
 ## Building
 

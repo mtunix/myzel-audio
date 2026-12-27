@@ -7,29 +7,14 @@ window.
 
 ![Agate](docs/screenshots/map-01-default-dark.png)
 
-**[Download](https://github.com/mtunix/myzel-audio/releases/latest)** (from the first release on) · **[Manual](docs/MANUAL.md)** ·
+**[Download](https://github.com/mtunix/myzel-audio/releases/latest)** · **[Manual](docs/MANUAL.md)** ·
 [How to install](../../README.md#installing) · [All Myzel Audio plugins](../../README.md)
 
-In beta until 1.0: instruments and saved sessions may change between releases. What is in this
-version and what is not yet verified: [release notes](docs/RELEASE_NOTES.md).
+Free and open source (AGPLv3). VST3, CLAP and Standalone on Linux, macOS and Windows, plus LV2 on
+Linux and AU on macOS, from one installer per system that holds every Myzel Audio plugin. In beta
+until 1.0: instruments and saved sessions may change between releases.
 
-**Status: 0.1.0 prepared, not yet released (M5, Ship: the manual, the release notes, the factory
-content pack, clap-validator and pluginval done, every timed gate measured at a load average of 2 or
-less; the listening pass, host runs, CI on Windows and macOS and the release itself open).** The plugin builds in every format as an instrument and
-plays instruments: the sample player, the streaming store, the voices, Flex time-stretch and the
-engine run in the processor, the session carries the `.agate` document, and CLAP note IDs,
-expressions, chokes and per-note macro modulation reach the voices. Drops (Chromatic, Optimized,
-Velocity stack, Slice, Zone per note) analyse the files for root, layers, loops and crop; Quick's
-four modes, Record and Drag MIDI build one-sound instruments. The editor shows all of it: Quick, the
-key map, the waveform and the modulation matrix, with the groups, the zones and the browser beside
-them and the instrument's controls below ([src/ui/DESIGN.md](src/ui/DESIGN.md)). The plan, the
-references and every gate: [PLAN.md](PLAN.md); how Agate meets each host format:
-[src/plugin/NOTES.md](src/plugin/NOTES.md).
-
-Formats: VST3, CLAP, LV2, Standalone (Linux first; Windows/macOS build unsigned in CI).
-Licence: AGPLv3. Third plugin of the tools lane after [Halite](../halite) and [Basalt](../basalt);
-sibling of [Umber](../umber), [Cerulean](../cerulean), [Mulberry](../mulberry),
-[Viridian](../viridian) and [Inkcap](../inkcap).
+What is in this version and what is not yet verified: [release notes](docs/RELEASE_NOTES.md).
 
 ## The editor
 
@@ -44,9 +29,8 @@ sibling of [Umber](../umber), [Cerulean](../cerulean), [Mulberry](../mulberry),
 
 ## Controls
 
-Frozen from M0 (src/plugin/NOTES.md, *Parameters*), in the host's order. They are the instrument's
-own values; groups and zones add their offsets on top (src/plugin/NOTES.md, *How the parameters
-combine*):
+The 22 host parameters, in the host's order. They are the instrument's own values; groups and zones
+add their offsets on top:
 
 **Volume** (−∞, −60 … +12 dB) · **Pan** (L 100 … C … R 100) · **Tune** (±24 semitones, in cents) ·
 **Glide** (Off, up to 5 s) · **Poly Mode** (Poly, Mono, Legato) · **Macro 1 … 8** (0 … 100 %) ·
@@ -62,7 +46,21 @@ instrument. The macros are how a zone setting is automated.
 Buses: MIDI in; **Record** (stereo audio input for the recorder, off by default); **Main** (stereo
 out) and **Out 2 … Out 9** (stereo auxiliary outs, off by default).
 
-## Building
+## For developers
+
+The plan, the references and every gate: [PLAN.md](PLAN.md). How Agate meets each host format, its
+parameters and how they combine: [src/plugin/NOTES.md](src/plugin/NOTES.md). The editor:
+[src/ui/DESIGN.md](src/ui/DESIGN.md).
+
+### Status
+
+Version 0.1.0 ([release notes](docs/RELEASE_NOTES.md)), the first beta. Verified on Linux: the test suite,
+pluginval at strictness 10 (VST3, LV2), clap-validator, and an automated session in REAPER 7.86 (VST3,
+CLAP, LV2). Built and tested by CI on Windows and macOS. Not yet verified: the sound by ear, playing from
+a MIDI keyboard or an MPE controller, recording into Agate, and every other host. Known issues: the
+manual's *Limits and known issues*.
+
+### Building
 
 From the repository root (see [DEVELOPMENT.md](../../DEVELOPMENT.md)):
 
@@ -73,7 +71,7 @@ cmake --build build
 
 Plugins land in `build/plugins/agate/Agate_artefacts/Release/` (VST3, LV2, CLAP, Standalone).
 
-## Testing
+### Testing
 
 ```sh
 ctest --test-dir build/plugins/agate --output-on-failure        # every Agate suite

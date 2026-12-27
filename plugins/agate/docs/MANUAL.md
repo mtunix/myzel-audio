@@ -105,7 +105,7 @@ reset it. The Browser is 360 px wide. The Wave and Mod views put their own panel
 Under the Map and Quick, the keys line up with the columns above them. Keys light while they play
 (from MIDI, the host or the strip itself); key switches are in the second accent (orange), the
 latched one outlined; a bar over the keys marks the instrument's playable range, and in Slice the
-slices' keys. Middle C (MIDI note 60) is **C3**, as in Logic and Cubase.
+slices' keys. Middle C (MIDI note 60) is **C3**.
 
 Click a key to play it: the lower on the key, the louder (15 % velocity at its top, 100 % at its
 foot). Drag across the keys to play each one you cross. With the strip in keyboard focus, Left and
@@ -271,7 +271,7 @@ The sound across the keys from its root key, held while the key is held. The wav
 | **Root** | C-2 … G8 | The key that plays the sound at its own pitch. Type a note (`F#2`) or drag |
 | **Fine** | −100 … +100 ct | Tunes the sound in cents |
 | **Loop** | Off, Forward, Reverse, Alternate | How the held sound repeats between the loop markers. Turned on with no loop set, it loops the sound's second half |
-| **Crossfade** | 0 … the loop's length | Blends the loop's end into its start so the seam does not click |
+| **Crossfade** | 0 … 1 s, at most the loop's length | Blends the loop's end into its start so the seam does not click |
 
 ### One Shot
 
@@ -282,7 +282,7 @@ sound: switching between them changes only this.
 |---|---|---|
 | **Root** | C-2 … G8 | The key that plays the sound at its own pitch |
 | **Fine** | −100 … +100 ct | Tunes the sound in cents |
-| **Fade in**, **Fade out** | seconds, inside the sound | Raised-cosine fades at the start and the end. Drag their square handles at the wave's top |
+| **Fade in**, **Fade out** | 0 … 4 s, inside the sound | Raised-cosine fades at the start and the end. Drag their square handles at the wave's top |
 | **Direction** | Forward, Reverse | Plays the sound forwards, or backwards from its end |
 
 ### Slice
@@ -298,7 +298,7 @@ The sound cut into slices, one per key from the **Start key** up. Each slice is 
 | **Start key** | C-2 … G8 | The key of the first slice (default C1); the others follow upwards. A start that would push a slice past G8 is refused |
 | **Keys** | Chromatic, White, Black | Which keys the slices take |
 | **Playback** | Gate, To end | Gate stops a slice when its key is released; To end plays it out |
-| **Fade in**, **Fade out** | seconds, each at most half the slice | Short fades at each slice's start and end, against clicks (defaults 1 ms and 5 ms) |
+| **Fade in**, **Fade out** | 0 … 50 ms, each at most half the slice | Short fades at each slice's start and end, against clicks (defaults 1 ms and 5 ms) |
 
 **By hand:** drag a marker to move it (Snap puts it on the sixteenth grid of the sound's tempo);
 double-click the wave to add a marker; Alt-click a marker, use its right-click menu or press Delete
@@ -307,7 +307,7 @@ keeps its own edits (level, pan, output, offsets, fine tune, Flex) when the set 
 
 Each slice's tag names its number and key (`6 F1`). At most 128 slices; slices past G8 are left
 out with a note. A fresh slice set has Flex off, set to follow the tempo the sound was found to
-have (from its header, a "95 bpm" in its name, its length, else the host's).
+have (from its header, a "95 bpm" in its name, its length, else the host's; *Flex* has the rule).
 
 ### Record
 
@@ -366,7 +366,7 @@ top). A zone is a rectangle in its group's colour, its root key a tick at its fo
 number sits on a chip at a free corner of its zones, every few zones. A zone **lights** while a
 voice plays it. A zone whose sample is missing is hatched with a dashed edge.
 
-- **Select:** click a zone (the smallest under the pointer); Shift or Cmd adds or removes; drag on
+- **Select:** click a zone (the smallest under the pointer); Shift, Ctrl or Cmd adds or removes; drag on
   an empty spot to select what the band touches; a click on an empty spot clears. The focus zone
   carries four handles and a chip with its root, fine tune, keys, velocities and name; the status
   line names the zone under the pointer.
@@ -375,14 +375,14 @@ voice plays it. A zone whose sample is missing is hatched with a dashed edge.
   them into their groups. With Snap, a velocity edge snaps to another zone's edge within 6 px, else
   to steps of 8. Keys are always whole.
 - **Keys** (the Map in focus, by Tab): the arrows move the selected zones a key or a velocity step
-  (Shift moves their upper edges instead), Page Up and Down move the focus, Cmd+A selects every
+  (Shift moves their upper edges instead), Page Up and Down move the focus, Ctrl/Cmd+A selects every
   zone, Return or a double-click plays the focus zone's root, Escape clears the selection.
 - **Right-click:** *Stack the zones* (on the focus zone's keys, in equal velocity layers, the
   softest lowest), *Spread the zones* (across the keys to the midpoints between their roots, or a
   key each when they share one root), *Select the group's zones*, *Fit the zones*, *All keys*.
 - **Zoom** (toolbar): All keys, Fit the zones, C0 – B6, C1 – B6, C1 – B4, C2 – B5, and Velocity ×1
   to ×8. A new session shows C0 – B6; an instrument you open shows the zoom it was saved with (All
-  keys for one that never had one, the factory instruments among them). Cmd and the wheel zoom the keys by an octave at the pointer, Shift and
+  keys for one that never had one, the factory instruments among them). Ctrl or Cmd and the wheel zoom the keys by an octave at the pointer, Shift and
   the wheel scroll them, Alt and the wheel zoom the velocities, the wheel alone scrolls them.
 
 Narrow zones lie over wide ones, so a layer under a wide zone stays visible and clickable. An
@@ -426,7 +426,10 @@ fingerprint, so a file dropped again is not analysed again.
 - **Root key and fine tune.** Three sources, tried in order: the file's header (a WAV `smpl` or
   `inst` chunk, an AIFF `INST`), its name (`C3`, `F#2`, `60`, `060`; a number next to a tempo, take
   or copy word is never a root, and a lone number needs a numbered set or the analysis to agree),
-  then its pitch, tracked over the stable part of the note with an octave check. The fine tune
+  then its pitch, tracked over the stable part of the note with an octave check. Libraries differ on
+  which C is C3: with three or more files whose pitch is clear, the pitch decides which octave the
+  names mean; with eight or more, also where the names are whole octaves off (the status line says so). So
+  select the whole set for Find root, not a few of its zones. The fine tune
   comes from the header or the measured pitch. A file no source answers keeps C3 (or its current
   root on demand).
 - **Velocity layers.** Files on one root are sorted by their loudness (integrated, weighted to the
@@ -514,7 +517,7 @@ actions are off while the zone has no audio.
 | **Output** | Group's, Main, Out 2 … Out 9 | The output the zone plays through, or its group's |
 | **One shot** | on, off | Plays the zone from start to end whatever the key does, without its loop |
 | **Loop** | Off, Forward, Alternate, Reverse | How the zone loops while the key is held; dimmed under One shot |
-| **Crossfade** | 0 … the loop's length, ms | How long the loop's end fades into the audio before its start |
+| **Crossfade** | 0 … 2 s, at most the loop's length | How long the loop's end fades into the audio before its start |
 | **Crossfade shape** | Equal gain, Equal power, Correlated | Equal gain for material alike at both ends, equal power for unrelated, Correlated matched to the seam as Auto-loop measured it |
 | **Play to end on release** | on, off | After the key is let go, the zone leaves its loop at the next pass and plays on to its end |
 | **Snap to zero crossings** | on, off | The same switch as Snap in the toolbar |
@@ -544,9 +547,9 @@ the selected groups.
 | **Mute** (M) | on, off | Silences the group, or every selected group if it is one of them |
 | **Solo** (S) | on, off | Plays only the soloed groups |
 
-- **Select:** click; Shift selects a run, Ctrl adds or removes; the arrows move, Shift extends;
-  Ctrl+A selects all. **+** at the top adds an empty group after the one in focus; **Delete**
-  removes the selected groups; **Ctrl+D** duplicates them.
+- **Select:** click; Shift selects a run, Ctrl or Cmd adds or removes; the arrows move, Shift extends;
+  Ctrl/Cmd+A selects all. **+** at the top adds an empty group after the one in focus; **Delete**
+  removes the selected groups; **Ctrl/Cmd+D** duplicates them.
 - **The order** of the groups is the order they are tried and numbered. A click on a column's
   header sorts the list's view (again reverses it), never the instrument.
 - **Several groups selected:** a rule's change applies to every one of them (they all get the
@@ -634,7 +637,7 @@ number):
 | **Keys** | The zone's key range | Drag up or down to move the selected zones along the keyboard, roots and all |
 | **Velocities** | The zone's velocity range (from 290 px wide) | Drag up or down to move the selected zones' ranges together |
 
-Click, Shift and Ctrl select as in the groups list. A drag moves every selected zone by the same
+Click, Shift and Ctrl or Cmd select as in the groups list. A drag moves every selected zone by the same
 steps (6 px a step, up raises), clamped so none leaves the keyboard or 1 … 127. The zone list, the
 Map and the Wave view share one selection: a zone selected in one is the focus in all three.
 
@@ -781,7 +784,11 @@ It is per zone, and per slice in Quick's Slice (the Flex pill sets every slice).
 | **Speed** | ½×, 1×, 2× | 1× | Half, the same or double speed, pitch kept; also a matrix target (*Flex speed*) |
 
 - **The zone's tempo** comes from the file's header (an `acid` chunk), its name ("95 bpm"), its
-  length as whole bars, or the slice grid. Quick's Flex pill shows it beside the host's: "95.0 BPM
+  length, or the slice grid. From the length Agate takes a whole tempo between 70 and 180 BPM at which
+  the loop is 1, 2, 4, 8 … bars long (another count only when it fits to the sample), the closest to
+  120 BPM. A length alone cannot tell half from double time (a loop at 174 reads as 87) or three bars at
+  120 from two at 80, so put the tempo in the name: a number there (`Kit Loop 96`) wins when the loop is
+  about that many whole bars long. Quick's Flex pill shows it beside the host's: "95.0 BPM
   from its name → 120.0". Without a host tempo (a stopped host that sends none) the zone plays at
   its own tempo.
 - **Each Flex voice costs about 1 % of a core**, ten times a plain voice. Agate plays at most
@@ -808,7 +815,8 @@ are in *Measured*.
   1, notes on 2 and up), Upper zone (master 16, notes on 15 and down) or Both. A controller that
   announces its layout (an MPE configuration message) sets it for the session. Per note, the bend
   moves the note's pitch over ±48 semitones; pressure is the *Note pressure* source and CC 74 the
-  *Note slide* source. MPE works in every format: VST3, CLAP, LV2 and the Standalone.
+  *Note slide* source. MPE works in every format (VST3, CLAP, LV2 and the Standalone); it is tested
+  with generated notes, not yet with a controller.
 - **Without MPE**, Agate plays every channel, poly aftertouch is *Note pressure* for its key, and
   the channel bend moves every note by ±2 semitones.
 - **CLAP:** in a CLAP host, note expressions reach each note: tuning moves its pitch, volume and
@@ -833,7 +841,7 @@ hosts; the Browser always works.
 | **Add place** (+ Place) | Adds the folder shown to your places, or asks for one |
 | **Search** | Searches every place by name, type (`wav`, `sfz`, `instrument`) and root key (`C3`, `F#2`), 200 ms after the last key; empty goes back to the folder |
 | **Up** | Opens the folder above this one (Backspace or Left too) |
-| **Files** | Everything Agate opens, tagged by type: WAV, AIFF, FLAC, OGG; AGATE, PACK, SFZ, SF2, DS, MULTI. A dot marks a file the instrument plays. Click to select and preview; Shift and Ctrl select more |
+| **Files** | Everything Agate opens, tagged by type: WAV, AIFF, FLAC, OGG; AGATE, PACK, SFZ, SF2, DS, MULTI. A dot marks a file the instrument plays. Click to select and preview; Shift, Ctrl and Cmd select more |
 | **Type** | What the file is: audio or one of the instrument formats |
 | **Root** | The root key from the file's header, its name or a cached analysis |
 | **Length** | How long the audio plays |
@@ -992,8 +1000,8 @@ Agate's presets are instruments: the instrument field in the header opens, steps
 ### The factory library
 
 Seventeen instruments built only from recordings their authors dedicated to the public domain
-(CC0 1.0), in one `.agatepack` of about 243 MB. It is a separate download, published beside a
-release; 0.1.0 does not include it. Each instrument is mapped, trimmed, looped and levelled by
+(CC0 1.0), in one `.agatepack` of about 243 MB. It is a separate download beside the
+installers of a release; the installers do not include it. Each instrument is mapped, trimmed, looped and levelled by
 Agate's own analysis, so a chord at full velocity peaks near −3 dBFS.
 
 | Instrument | Category | Source |
@@ -1061,7 +1069,7 @@ lower:
 | **High** | The same, with longer kernels above a semitone: −127 dB | mixing |
 | **Render** | Longer still (−136 dB); used for every note whenever the host renders offline | never chosen: automatic |
 
-**CPU**, measured at 48 kHz on the development machine (an Intel i9-12900K, one P-core), per voice
+**CPU**, measured at 48 kHz on one fast core of the development machine, per voice
 in % of one core: a Standard voice with two 24 dB filters and three envelopes about **0.1 %** at
 its root or lower, 0.19 % an octave up, 0.28 % two octaves up; **64 such voices 6.2 %**. Drive,
 the ladder filter and High above a semitone up cost more: in an early run on a busy machine (so
@@ -1165,8 +1173,7 @@ the other voices on that bus ─────────────────
 ### Measured
 
 Agate's own measurement tool and tests, through the engine and the plugin as a host drives them, at
-44.1, 48 and 96 kHz unless noted. Figures marked *void* were taken with the machine's load average
-above 2, the rule for cycle counts, and stand until a quiet run.
+44.1, 48 and 96 kHz unless noted.
 
 | What | Measured |
 |---|---|
@@ -1177,6 +1184,7 @@ above 2, the rule for cycle counts, and stand until a quiet run.
 | Loop seams | All 295 rows pass; a loop without crossfade seams as cleanly as the same loop baked into a file (1.000×). A crossfaded loop, also one moved by modulation, may measure up to 1 % rougher than the same passes baked into a file |
 | Streaming | 0 underruns with 64, 128 and 256 voices from an SSD; a disk stalled for 3 s gives each voice it hits one clean fade |
 | Determinism | Block sizes 1, 7, 64, 512 and random render all 18 outputs identically |
+| In a host (REAPER 7.86 on Linux, an automated session) | VST3, CLAP and LV2 render the same audio, sample for sample at 48 kHz and within −170 dB at 44.1, 96 and 192 kHz; a saved project opens again with exactly the same sound |
 | Flex | Transparency at Speed 1: 0.61 dB (Rhythmic), 0.09 dB (Tonal) spectral distance; drum onsets within 5 ms at 0.75–1.5× speed on ≥ 91.7 % of strong onsets, one outlier at 26.6 ms on one excerpt at 1.25×, one onset missed at 1.5×; a note starts within 1 ms of a plain voice, but 1.2–1.4 ms at +7 and +12 semitones (Rhythmic) |
 | Root key, on recordings never used for tuning | NSynth pitch class 99.1 % (acoustic), 99.7 % (electronic), 99.6 % (synthetic); the exact note 93.2 % outside the sounds listed as ambiguous against 98 %, 85.6 % on NSynth electronic against 88 %; VSCO 94.1 % of confident results (the six loud organ notes an octave low) |
 | Slicing (E-GMD drums, ±50 ms) | F-measure 0.938 |
@@ -1194,9 +1202,9 @@ How each figure was taken: the plugin's `PLAN.md`, *Gates*, and the area notes u
 
 ## Limits and known issues
 
-- **Beta, and not yet heard.** Agate 0.1.0 is a first release, measured but not yet listened to:
-  nobody has auditioned its renders, Flex or the analysis's loops by ear. If something sounds
-  wrong to you, it probably is. Reports are welcome:
+- **Beta, and not yet judged by ear.** Agate 0.1.0 is a first release, measured but not yet listened to:
+  nobody has gone through its renders, Flex or the analysis's loops by ear, played it from a MIDI
+  keyboard or an MPE controller, or recorded into it. If something sounds wrong to you, it probably is. Reports are welcome:
   [issues](https://github.com/mtunix/myzel-audio/issues).
 - **Not in the 0.1.0 editor:** export to SFZ or Bitwig multisample, writing an `.agatepack` and
   Render Flex. The engine and the file formats have them; the editor gets them in a later
@@ -1221,7 +1229,7 @@ How each figure was taken: the plugin's `PLAN.md`, *Gates*, and the area notes u
 - **Loops under modulation:** where modulation moves a loop, the middle of its crossfade is typically
   1.4–3.5 dB quieter.
 - **Tonal Flex off the root** costs 2–4 % more than its budget (1.10 % of a core a semitone up
-  against 1.06 %, 2.04 % an octave up against 2 %), and 10 % more for a 96 kHz file at its root (2.2 % against 2 %); Rhythmic stays
+  against 1.06 %, 2.06 % an octave up against 2 %), and 10 % more for a 96 kHz file at its root (2.2 % against 2 %); Rhythmic stays
   within it.
 - **Many Flex notes at once:** starting a Flex note does its read-ahead in that block, about
   0.24 ms a Rhythmic and 0.67 ms a Tonal voice on the development machine. A chord of sixteen
@@ -1233,15 +1241,18 @@ How each figure was taken: the plugin's `PLAN.md`, *Gates*, and the area notes u
   hand-written expectations and FluidSynth.
 - **LV2:** samples are referred to by absolute paths; a moved session relinks by fingerprint
   (*Samples in the session*). A host renaming its session folder (Ardour) has not been tried.
-- **Sample moves on Windows and macOS** (other path separators, letter case) have not been tested;
-  on Linux every case passes.
+- **Sample moves on Windows and macOS** (other path separators, letter case) have not been tried by
+  hand; on Linux every case passes.
 - **Hosts:** pluginval passes at its strictest level on the VST3 and the LV2, clap-validator 0.4.1
   on the CLAP (no failures; one warning: a state of random bytes counts as loaded, the CLAP
   wrapper's report, while Agate keeps the instrument it had), and the Standalone starts and runs.
-  Agate has not been
-  tried in a DAW by hand yet (Ardour, Bitwig, Reaper, Carla and Zrythm are planned), and the
-  Windows and macOS builds come from CI, unsigned, untested by hand. Dragging files from Ardour
-  onto the window has not been tried; where a drag from a host fails, use the Browser.
+  In REAPER 7.86 on Linux an automated session has tested the VST3, the CLAP and the LV2: rendering,
+  saving and reopening, automation (VST3 and CLAP), Follow tempo, the separate outputs, a folder dropped from the
+  Browser, and undo. Other hosts have not been tried yet. The Windows and macOS builds are built and
+  tested by CI, unsigned, and not yet tried in a host. Where dragging files from a host onto the
+  window fails, use the Browser.
+- **LV2 in REAPER:** REAPER cannot automate or modulate the parameters of LV2 plugins built like ours.
+  Use the VST3 or the CLAP version there.
 - **The Standalone's Record input** is off until you turn on an input in its audio settings.
 - **Packs:** at most 4 GB and 65,535 files; no Zip64. The instruments menu lists a pack's
   instruments only once it is unzipped; the Browser opens them from the pack as it is.

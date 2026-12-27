@@ -479,7 +479,7 @@ Where each step stands, one line each; the full entries, with every measured num
 - **M2 status (2026-12-25): Mastering and Proportional built, every gate met but the CPU, not measured on a quiet machine.**
 - **M3 status (2026-12-25): Inductor and Passive built, the CPU and the coil's ngspice transient open (*Open* 18, 19); Inductor's aliasing gate was met only from the review on.**
 - **M4 status (2026-12-25): panel, curve window with analyser, Advanced deck, studio view, 40 presets.**
-- **M5 preparation (2026-12-25): manual and release notes written, pluginval and clap-validator pass; listening, hosts and the release are open.**
+- **M5 preparation (2026-12-25): manual and release notes written, pluginval and clap-validator pass; listening and hosts are open; 0.1.0 prepared for Myzel Audio 0.5.0, not yet published.**
 - **Review round (2026-12-25): five independent reviews of M2 ... M5, their findings worked in; every gate met but the CPU, which is not measured.**
 - **Auto Gain (2026-12-25): a key under Drive, on by default; off, the level follows Drive.**
 - **Model changes and bad samples (2026-12-26, #105, #106): a preset on another model no longer dips, one bad sample no longer freezes the displays.**

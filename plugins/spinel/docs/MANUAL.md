@@ -38,7 +38,7 @@ Press **Learn** in a double, or **Learn all** in the lead for every double at on
 to both tracks while the song plays and works out the timing when you stop, which takes a few seconds for a whole song.
 
 - Pressed while the song is stopped, it starts listening when you press play. Pressed while it plays, it listens from there.
-- It also stops at a jump or at the end of a loop, and when you press **Stop**.
+- It also stops at a jump or at the end of a loop, after ten minutes, and when you press **Stop**.
 - Learn as much or as little as you like. Learning one phrase again replaces that phrase and keeps the rest.
 - What you set by hand stays when you learn again: matches you moved, added, kept or removed, and parts you left alone.
 - **Undo** takes a Learn back and returns the timing you had before.
@@ -53,7 +53,8 @@ Spinel keeps the timing it found, never the audio.
 
 | Status | What it does |
 |---|---|
-| **No lead** | No Spinel is a lead, or there are several and you have to choose one under *Follow*. |
+| **No lead** | No Spinel is a lead, or the one you chose is gone. |
+| **Choose a lead** | Several tracks are leads: pick one under *Follow*. |
 | **Not learned** | The double plays as recorded. |
 | **Ready to listen** | Learn is pressed; it starts with the song. |
 | **Listening** | It hears both tracks. The time is how much it has heard. |
@@ -66,6 +67,7 @@ Spinel keeps the timing it found, never the audio.
 | **Lead not heard** | The lead was silent while it listened. |
 | **Double not heard** | This track was silent while it listened. |
 | **Too short** | Less than a second was played. |
+| **Not linked** | In the lead: the system refused the memory the Spinels share, so they cannot hear each other. |
 
 ## The lead's window
 
@@ -166,7 +168,8 @@ right match, and Spinel won't guess that for you. Leave such a part alone.
 A double finds its lead by itself while there is only one. With several leads in a session (a main vocal and a
 backing group, say), choose one under **Follow**. The choice is saved with the session.
 
-Spinel finds the other tracks even when the host runs plugins in separate processes.
+Spinel is built to find the other tracks even when the host runs plugins in separate processes. That has been tested between two
+programs, not yet in such a host.
 
 **Two projects open at once** can see each other. If another project already has a lead, the first Spinel in a new one starts as a
 Double and follows that other song. Press **Lead** there and choose *Add as lead*. Not *Swap*: that would change the other
@@ -187,8 +190,8 @@ rest stays. The mark also goes when the old take is back and has played.
 - It needs a moment of singing, so a syllable of a new double may still be moved.
 - It compares loudness over time, not words. A clip moved by 20 ms is noticed. A new take sung in very nearly the same rhythm may
   not be: after changing a whole track, learn again without waiting for a warning.
-- A change of level or a mute is no change. A strong EQ or compressor put *before* Spinel afterwards can look like one: learn again, or
-  put it behind Spinel.
+- A change of level or a mute is no change. A strong EQ or reverb or very hard compression put *before* Spinel afterwards can look like
+  one: learn again, or put it behind Spinel.
 
 ## Latency
 
@@ -207,6 +210,7 @@ for any other size. Both are your own settings and not part of the session.
 
 ## Good to know
 
+- Spinel is a beta. It has been tried in REAPER 7 on Linux only; other hosts, and Windows and macOS, are not tried yet.
 - Spinel changes timing only. It does not tune, and it does not match levels.
 - Moves are made by leaving out or repeating whole periods of the voice, or a little of a pause. Between those
   joins the sound is the recording, sample for sample.

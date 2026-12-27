@@ -471,3 +471,8 @@ rather than reading it whole; new entries are appended here.
     Windows has no load average, so one busy moment on a shared runner failed the gate at the first reading. Up to
     four readings, then it fails: with no load to blame, a preview late four times is late. Rejected: void (Windows
     would never gate).
+119. **Work a user waits for runs at low priority, not JUCE's `background`** (2026-12-27, to confirm): the analysis, the
+    browser's listing and headers and the relink search. macOS gives `background` its class for work nobody waits for:
+    the efficiency cores and throttled disk reads. An Optimized drop of five files took 66–77 s on the macOS runners and
+    once ran into its test's 120 s limit, against 3 s on Linux, where JUCE's classes are all alike. The stream loaders
+    stay at `high` and still win. Rejected: a longer limit (it would hide the wait).

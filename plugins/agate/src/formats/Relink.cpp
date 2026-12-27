@@ -537,7 +537,7 @@ void Job::start (engine::Instrument instrument, std::vector<SampleLocation> curr
     runner->memory = std::move (memory);
     runner->done = std::move (done);
     runner->progress = std::move (progress);
-    runner->startThread (juce::Thread::Priority::background);
+    runner->startThread (juce::Thread::Priority::low);
 }
 
 void Job::cancel()

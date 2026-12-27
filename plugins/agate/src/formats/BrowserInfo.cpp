@@ -507,7 +507,7 @@ private:
 
 InfoReader::InfoReader (std::shared_ptr<analysis::ResultCache> c, bool c3) : cache (std::move (c)), middleCIsC3 (c3), worker (std::make_unique<Worker> (*this))
 {
-    worker->startThread (juce::Thread::Priority::background);
+    worker->startThread (juce::Thread::Priority::low);
 }
 
 InfoReader::~InfoReader()

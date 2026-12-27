@@ -248,7 +248,7 @@ Service::Service (Stages s, int threads, std::shared_ptr<ResultCache> c, std::sh
     for (int i = 0; i < threads; ++i)
     {
         impl->workers.push_back (std::make_unique<Impl::Worker> (*impl));
-        impl->workers.back()->startThread (juce::Thread::Priority::background);
+        impl->workers.back()->startThread (juce::Thread::Priority::low);
     }
 }
 

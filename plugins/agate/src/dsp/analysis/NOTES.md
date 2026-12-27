@@ -705,7 +705,8 @@ public:
 }
 ```
 
-- **Threads:** a pool of `clamp(hardware_concurrency − 2, 1, 4)` threads at background priority,
+- **Threads:** a pool of `clamp(hardware_concurrency − 2, 1, 4)` threads at low priority (not JUCE's
+  `background`, which macOS throttles as work nobody waits for),
   separate from the stream loaders, which always win (`../stream/NOTES.md`). One job per thread at a
   time, so results do not depend on the thread count.
 - **Order:** jobs run in submission order, except that the browser's selected file jumps the queue

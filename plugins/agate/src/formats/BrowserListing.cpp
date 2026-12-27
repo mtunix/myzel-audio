@@ -42,7 +42,7 @@ private:
 
 Listing::Listing() : worker (std::make_unique<Worker> (*this))
 {
-    worker->startThread (juce::Thread::Priority::background);
+    worker->startThread (juce::Thread::Priority::low);
 }
 
 Listing::~Listing()

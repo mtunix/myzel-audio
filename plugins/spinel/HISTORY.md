@@ -130,3 +130,11 @@ From a critique of the M5 windows with songs of real length, on a prototype firs
 - The shared readers and checks (Settled 39). Before, text without a number set Tightness to 0, "-5" to 5, and any other spelling of a Range chose
   100 ms. IDs, ranges, defaults and saved values are unchanged.
 - **Gate:** Spinel's suite with three new `[parameters]` cases, 228 self-test checks, pluginval 10 (VST3, LV2), clap-validator as before.
+
+## A different lead (2026-12-27)
+
+- **Before:** of 20 synthetic leads that shared nothing with the learned one, 5 passed unnoticed, and most were marked in part only. One real singer's
+  second take was marked over 38 %, so the windows asked to learn one part of a lead that was new throughout.
+- **Now:** Settled 40; `src/dsp/learn/NOTES.md`, *Another take*: 92 % of such a take, nothing more marked under ordinary effects. Sessions are unchanged.
+- **Gate:** Spinel's suite with two `[watch]` cases more, 230 self-test checks, pluginval 10 (VST3, LV2), clap-validator as before. *Not covered:* a host,
+  a real session.

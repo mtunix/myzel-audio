@@ -71,3 +71,6 @@ Agreed with the user on 2026-12-25 (three rounds of questions).
     the session's when the restore returns, and the history before it never reaches the new session. `src/plugin/NOTES.md`, *Restoring on any thread*.
 39. **Typed text is read as in every plugin** (2026-12-27; issue #103; *to confirm*), through `common/plugin/TypedNumber.h`: Tightness takes one number
     with a point or a comma, Range its names in any case, Bypass on and off. Text that says nothing leaves the value where it is; it was 0, 100 ms or Off.
+40. **A different lead is called one** (2026-12-27). If a track's levels do not rise and fall with the learned ones for six seconds, it is another take,
+    however loud (`src/dsp/learn/NOTES.md`, *Another take*). Changed from start to end, the windows say so and ask to learn all of it, not a part.
+    It works from what sessions already hold.

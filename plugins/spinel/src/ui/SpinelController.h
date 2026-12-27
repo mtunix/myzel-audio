@@ -140,6 +140,8 @@ struct StatusText
 StatusText describe (std::uint32_t status);
 /** The same for a double that has learned and where it, or its lead, has changed since. */
 StatusText describe (std::uint32_t status, link::Parts learned, link::Parts changed);
+/** Whether it is another take from start to end, not one with edits. */
+bool differsThroughout (link::Parts learned, link::Parts changed);
 
 /** Every ID the help knows (the self-test). */
 juce::StringArray helpIds();

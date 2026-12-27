@@ -317,6 +317,7 @@ void SpinelEditor::updateLead()
     anyLearning = false;
     auto learned = 0, toCheck = 0, withChecks = 0, changed = 0, leadChanged = 0;
     link::Parts newLead;
+    auto anotherLead = false;
     for (const auto& d : link::listDoubles (processor.getLinkId()))
     {
         const auto state = static_cast<learn::Status> (d.status);
@@ -325,7 +326,10 @@ void SpinelEditor::updateLead()
         rows.push_back ({ d.id, juce::String::fromUTF8 (d.name.c_str()), d.status, d.toCheck, d.tightness, d.flags, d.learned, d.changed });
         changed += state == learn::Status::changed ? 1 : 0;
         if (state == learn::Status::leadChanged && ++leadChanged > 0 && d.changed.count > 0)
+        {
             newLead = d.changed;
+            anotherLead = anotherLead || differsThroughout (d.learned, d.changed);
+        }
         if (state == learn::Status::learned && d.toCheck > 0)
         {
             toCheck += d.toCheck;
@@ -344,6 +348,8 @@ void SpinelEditor::updateLead()
         status.show ({ "Not linked", "the system refused the shared memory", false, true });
     else if (count == 0)
         status.show ({ "Lead", "the other tracks follow this one" });
+    else if (anotherLead && ! anyLearning)
+        status.show ({ "Lead changed", "a different lead: Learn all, then play the song", false, true });
     else if (leadChanged > 0 && ! anyLearning)
         status.show ({ "Lead changed", (newLead.count == 1 ? SpinelController::spanText (newLead.from, newLead.to) + ": " : juce::String()) + "Learn all, then play " + (newLead.count == 1 ? "that part" : "what changed"), false, true });
     else

@@ -103,7 +103,8 @@ Bypass's (`common/DESIGN.md`, *Lane palette*).
 **To check**: "5 to check" takes the place of "Learned", and only when learned: before that something else comes first.
 
 **What a row may say beside its status:** the part it follows in ("from 0:00 to 0:48"), the part that changed, a side that is silent while it
-listens, Bypassed. If the lead has changed, the line below says it once for all, and what to play.
+listens, Bypassed. If the lead has changed, the line below says it once for all, and what to play. A track that
+is another take from start to end is "a different lead" or "a different take", to be learned as a whole (Settled 40).
 
 **Tightness in a row** is the kit's `ValueField` (so a double-click types a value, Delete resets), its label left out in rows under
 700 px, where the words need the room. **For all**, the kit's knob beside Learn all, under the fields' column: the common value, or

@@ -411,6 +411,14 @@ void checkChanged (Bench& bench)
     check (std::all_of (c.points().begin(), c.points().end(), [] (const auto& p) { return std::abs (p.heard - p.at.dbl) < 1.0e-9; }), "it is drawn as sung, as it then plays");
     tools::setBypass (*bench.lead, false);
     check (Bench::waitFor ([&] { return ! bench.dbl().getEngine().isBypassedByLead(); }), "and lets go of it again");
+    bench.leadAudio = other;
+    bench.playSlowly();
+    check (status().title == "Lead changed" && status().detail.startsWith ("a different lead"), "another lead from start to end is said to be one");
+    juce::Thread::sleep (100);
+    {
+        Window lead (*bench.lead);
+        check (lead->getStatusLabel().shown().detail.startsWith ("a different lead") && lead->getLearn().isVisible(), "and the lead says what to do about it");
+    }
     bench.leadAudio = sung;
 
     const auto own = std::exchange (bench.audio[0], replaced (bench.audio[0]));

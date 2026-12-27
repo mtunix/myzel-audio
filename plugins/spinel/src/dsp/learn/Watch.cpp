@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <tuple>
 
 namespace spinel::learn
 {
@@ -19,6 +20,9 @@ namespace
     constexpr float largestOff = 20.0f;
     constexpr float movedAbove = 1.2f, movedFits = 1.5f;
     constexpr int leastBlocks = 3;                      // shorter differences are chance
+    constexpr int movement = 2, otherWithin = 12;       // frames to either side; blocks to either side: 6 s
+    constexpr int leastMoving = 400, largestMovement = 12;
+    constexpr float otherBelow = 0.3f;
     constexpr double joinedWithin = 1.0;                // seconds: one edit, not two
 
     /** How far two level curves are apart, their overall difference taken out; negative where too little sounds. */
@@ -155,10 +159,13 @@ void Watch::judgeUpTo (int end)
 {
     auto& p = parts[static_cast<std::size_t> (part)];
     auto any = false;
+    const auto from = nextBlock;
     for (; nextBlock < static_cast<int> (p.blocks.size()) && (nextBlock + 1) * blockFrames <= end; ++nextBlock, any = true)
         judge (p, nextBlock);
-    if (any)
-        findSpans();
+    if (! any)
+        return;
+    findOtherTakes (p, from, nextBlock);
+    findSpans();
 }
 
 void Watch::judge (Part& p, int block)
@@ -175,7 +182,9 @@ void Watch::judge (Part& p, int block)
             b = {};
         return;
     }
-    b = { off, false };
+    b.off = off;
+    b.moved = false;
+    compareMovement (p, block, b);
     if (off <= movedAbove)
         return;
     for (int move = -furthestMove; move <= furthestMove && ! b.moved; ++move)
@@ -185,6 +194,64 @@ void Watch::judge (Part& p, int block)
             continue;
         const auto there = distance (live.data() + (a - first), learned.data() + (a - move), z - a);
         b.moved = there >= 0.0f && there < movedFits && there < 0.5f * off;
+    }
+}
+
+/** An effect changes how loud a voice is, not when it rises and falls; another take does both. */
+void Watch::compareMovement (const Part& p, int block, Block& b) const
+{
+    const auto& learned = p.learned.levels;
+    constexpr auto furthest = static_cast<int> (std::tuple_size_v<decltype (b.agreement)>) / 2;
+    b.agreement = {};
+    b.sounding = 0;
+    const auto from = std::max (block * blockFrames, first + movement + furthest);
+    const auto to = std::min ((block + 1) * blockFrames, first + static_cast<int> (live.size()) - movement - furthest);
+    for (int t = from; t < std::min (to, static_cast<int> (learned.size()) - movement); ++t)
+    {
+        const int l0 = learned[static_cast<std::size_t> (t - movement)], l1 = learned[static_cast<std::size_t> (t + movement)];
+        auto sounds = false;
+        for (int i = 0; i <= 2 * furthest; ++i)
+        {
+            const auto at = static_cast<std::size_t> (t - first + i - furthest);
+            const int v0 = live[at - movement], v1 = live[at + movement];
+            if (l0 == 0 || l1 == 0 || v0 == 0 || v1 == 0 || std::max ({ l0, l1, v0, v1 }) <= quiet)
+                continue;
+            const auto rise = [] (int a, int z) { return static_cast<float> (std::clamp (std::max (z, quiet) - std::max (a, quiet), -largestMovement, largestMovement)); };
+            const auto x = rise (l0, l1), y = rise (v0, v1);
+            auto& sums = b.agreement[static_cast<std::size_t> (i)];
+            sums.both += x * y;
+            sums.learned += x * x;
+            sums.live += y * y;
+            sounds = sounds || i == furthest;
+        }
+        b.sounding += sounds ? 1 : 0;
+    }
+}
+
+void Watch::findOtherTakes (Part& p, int from, int to)
+{
+    const auto count = static_cast<int> (p.blocks.size());
+    for (int b = std::max (0, from - otherWithin); b < std::min (count, to + otherWithin); ++b)
+    {
+        std::array<Agreement, 5> sums {};
+        auto sounding = 0;
+        for (int i = std::max (0, b - otherWithin); i <= std::min (count - 1, b + otherWithin); ++i)
+        {
+            const auto& near = p.blocks[static_cast<std::size_t> (i)];
+            sounding += near.sounding;
+            for (std::size_t k = 0; k < sums.size(); ++k)
+            {
+                sums[k].both += near.agreement[k].both;
+                sums[k].live += near.agreement[k].live;
+                sums[k].learned += near.agreement[k].learned;
+            }
+        }
+        auto best = 0.0f;
+        for (const auto& s : sums)
+            if (s.live > 0.0f && s.learned > 0.0f)
+                best = std::max (best, s.both / std::sqrt (s.live * s.learned));
+        auto& block = p.blocks[static_cast<std::size_t> (b)];
+        block.other = block.off >= 0.0f && sounding >= leastMoving && best < otherBelow;
     }
 }
 
@@ -210,8 +277,13 @@ void Watch::findSpans()
         {
             int end = i;
             auto sure = false;
-            for (; end < count && (p.blocks[static_cast<std::size_t> (end)].moved || p.blocks[static_cast<std::size_t> (end)].off > likely); ++end)
-                sure = sure || p.blocks[static_cast<std::size_t> (end)].moved || p.blocks[static_cast<std::size_t> (end)].off > certain;
+            for (; end < count; ++end)
+            {
+                const auto& b = p.blocks[static_cast<std::size_t> (end)];
+                if (! b.moved && ! b.other && b.off <= likely)
+                    break;
+                sure = sure || b.moved || b.other || b.off > certain;
+            }
             if (sure && end - i >= leastBlocks)
             {
                 const auto at = [&] (int block) { return p.learned.start + static_cast<double> (block * blockFrames) / framesPerSecond; };

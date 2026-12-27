@@ -104,6 +104,13 @@ StatusText describe (std::uint32_t status)
     return {};
 }
 
+bool differsThroughout (link::Parts learned, link::Parts changed)
+{
+    // Several places far apart are several edits; near each other, another take that matches here and there by chance.
+    const auto length = changed.to - changed.from;
+    return changed.count > 0 && length > 0.7 * (learned.to - learned.from) && (changed.count == 1 || length < 12.0 * changed.count);
+}
+
 StatusText describe (std::uint32_t status, link::Parts learned, link::Parts changed)
 {
     using learn::Status;
@@ -114,9 +121,9 @@ StatusText describe (std::uint32_t status, link::Parts learned, link::Parts chan
                                          : "follows the lead in " + juce::String (learned.count) + " parts, " + SpinelController::spanText (learned.from, learned.to);
     if ((now != Status::changed && now != Status::leadChanged) || changed.count == 0)
         return text;
-    // Another take altogether matches here and there by chance.
-    const auto whole = changed.to - changed.from > 0.7 * (learned.to - learned.from) && changed.to - changed.from < 12.0 * changed.count;
-    if (! whole)
+    if (differsThroughout (learned, changed))
+        text.detail = juce::String (now == Status::leadChanged ? "a different lead" : "a different take") + ": learn all of it again";
+    else
         text.detail = changed.count == 1 ? SpinelController::spanText (changed.from, changed.to) + ": learn that part again"
                                          : juce::String (changed.count) + " places from " + SpinelController::spanText (changed.from, changed.to) + ": learn them again";
     return text;

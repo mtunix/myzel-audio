@@ -151,6 +151,11 @@ void renderChangeScenes (const juce::File& dir)
         scene (*bench.lead, dir, "41-lead-changed-list-dark", w, h, T::dark);
         scene (bench.dbl (1), dir, "42-swap-dark", w, h, T::dark, [] (SpinelEditor& e) { e.getRole().setIndex (0); });
         scene (bench.dbl (1), dir, "43-lead-changed-minimum-light", SpinelEditor::minWidth, SpinelEditor::minHeight, T::light);
+        bench.leadAudio = other;
+        bench.playSlowly();
+        scene (bench.dbl (1), dir, "45-another-lead-dark", w, h, T::dark);
+        scene (bench.dbl (1), dir, "46-another-lead-minimum-light", SpinelEditor::minWidth, SpinelEditor::minHeight, T::light);
+        scene (*bench.lead, dir, "47-another-lead-list-dark", w, h, T::dark);
     }
     SpinelProcessor first, second, third;
     second.setRole (Role::lead);

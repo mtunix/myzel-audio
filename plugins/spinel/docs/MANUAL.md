@@ -60,8 +60,8 @@ Spinel keeps the timing it found, never the audio.
 | **Working** | It is matching the two takes. |
 | **Learned** | The double follows the lead where it was learned, and plays as recorded elsewhere. |
 | **5 matches to check** | Learned, and Spinel is unsure of five matches. *Check next* goes through them. |
-| **Changed** | This double was sung again, moved or edited, all of it or the part named. That part plays as recorded. Learn it again. |
-| **Lead changed** | The lead was sung again, moved or edited where it says. The double still goes to where the lead was. Learn that part again. |
+| **Changed** | This double was sung again, moved or edited, all of it (*a different take*) or the part named. That part plays as recorded. Learn it again. |
+| **Lead changed** | The lead was sung again, moved or edited where it says. The double still goes to where the lead was. Learn that part again, or the whole song if it says *a different lead*. |
 | **Bypassed** | It plays as recorded, by its own Bypass or the lead's. |
 | **Lead not heard** | The lead was silent while it listened. |
 | **Double not heard** | This track was silent while it listened. |
@@ -72,7 +72,7 @@ Spinel keeps the timing it found, never the audio.
 The lead lists every double that follows it, with its status. You can do the rounds from here without opening the others.
 
 - **5 to check** means that Spinel has learned that double and is unsure of five matches. Open its window and press *Check next*.
-- **Lead changed** means that you have changed the lead since they learned. It names the part: press *Learn all*, play that part and stop.
+- **Lead changed** means that you have changed the lead since they learned. It names the part: press *Learn all*, play that part and stop. If it says *a different lead*, play the whole song.
 - **Bypass doubles** at the top plays every double as recorded, to compare. Their own Bypass buttons stay as they are.
 - **Tightness** in a row is that double's own. Drag it, turn the wheel over it, or double-click it and type a value.
   Delete puts it back to 80.

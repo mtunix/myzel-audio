@@ -2,6 +2,7 @@
 
 #include "dsp/edit/Plan.h"
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -34,10 +35,18 @@ public:
     const std::vector<edit::Protected>& changed() const noexcept { return spans; }
 
 private:
+    /** Sums for the correlation of how two level curves rise and fall. */
+    struct Agreement
+    {
+        float both = 0.0f, live = 0.0f, learned = 0.0f;
+    };
     struct Block
     {
         float off = -1.0f;      // how far the levels are apart, dB; negative before it was heard
         bool moved = false;     // the same recording, earlier or later
+        bool other = false;     // the seconds around it move like another take's
+        std::array<Agreement, 5> agreement {};      // the live levels up to 2 frames earlier or later
+        int sounding = 0;       // frames that count
     };
     struct Part
     {
@@ -48,6 +57,8 @@ private:
     void enter (std::int64_t position);
     void judgeUpTo (int frame);
     void judge (Part&, int block);
+    void compareMovement (const Part&, int block, Block&) const;
+    static void findOtherTakes (Part&, int from, int to);
     void findSpans();
 
     std::vector<Part> parts;

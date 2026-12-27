@@ -121,15 +121,59 @@ TEST_CASE ("Watch: a part sung again, or moved, is found where it is, and stays 
     }
 }
 
-TEST_CASE ("Watch: another take altogether is changed nearly everywhere", "[watch]")
+TEST_CASE ("Watch: another take altogether is changed from start to end, whoever sings it", "[watch]")
 {
+    const auto levels = levelsOf (song().leadAudio);
+    const auto covered = [&levels] (const std::vector<float>& audio)
+    {
+        Watch w;
+        w.setLearned ({ { 0.0, levels } });
+        hear (w, audio);
+        auto sum = 0.0;
+        for (const auto& s : w.changed())
+            sum += s.to - s.from;
+        return sum;
+    };
+    // The line lasts from 0.8 to 15.2. The test singer is as loud on every syllable, so levels alone find little here.
+    for (unsigned seed = 91; seed < 111; ++seed)
+    {
+        CAPTURE (seed);
+        const auto other = sing (makeLine (0.8, 15.2, seed), 16.0, rate);
+        CHECK (covered (other) > 12.0);
+        CHECK (covered (withDynamics (other, seed)) > 12.0);
+    }
+}
+
+TEST_CASE ("Watch: an effect that levels a voice out does not make it another take", "[watch]")
+{
+    const auto lead = withDynamics (song().leadAudio, 1);
+    auto levelled = lead;
+    auto envelope = 0.0f;
+    for (auto& v : levelled)
+    {
+        const auto level = juce::Decibels::gainToDecibels (std::abs (v));
+        const auto wanted = std::max (0.0f, level + 30.0f) * 0.75f;
+        envelope += (wanted - envelope) * (wanted > envelope ? 0.007f : 0.00026f);      // 3 ms, 80 ms
+        v *= juce::Decibels::decibelsToGain (15.0f - envelope);
+    }
     Watch w;
-    w.setLearned ({ { 0.0, levelsOf (withDynamics (song().leadAudio, 1)) } });
-    hear (w, withDynamics (sing (makeLine (0.8, 15.2, 91), 16.0, rate), 2));
-    auto covered = 0.0;
+    w.setLearned ({ { 0.0, levelsOf (lead) } });
+    hear (w, levelled);
+    auto sum = 0.0;
     for (const auto& s : w.changed())
-        covered += s.to - s.from;
-    CHECK (covered > 10.0);
+        sum += s.to - s.from;
+    CHECK (sum < 1.0);
+}
+
+TEST_CASE ("Watch: the learned take after another one clears it, once it is heard", "[watch]")
+{
+    const auto& lead = song().leadAudio;
+    Watch w;
+    w.setLearned ({ { 0.0, levelsOf (lead) } });
+    hear (w, sing (makeLine (0.8, 15.2, 93), 16.0, rate));
+    CHECK_FALSE (w.changed().empty());
+    hear (w, lead);
+    CHECK (w.changed().empty());
 }
 
 TEST_CASE ("Watch: learning one part again keeps what is known about the rest", "[watch]")

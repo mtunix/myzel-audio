@@ -246,6 +246,7 @@ private:
     double preparedRate = 0.0;
     int preparedBlock = 0;
     std::unique_ptr<Presets> presets;
+    juce::String openingName;       // openInstrument's, until its load applies
     build::RecordBuffer recorder;
     std::atomic<double> hostTempo { 0.0 };
     bool prepared = false;

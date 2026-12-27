@@ -209,6 +209,9 @@ public:
     juce::String getCurrentCategory() const;
     bool isCurrentUserPreset() const;
     void setCurrent (const juce::String& name, bool isUser);
+
+    /** Document presets: the host has loaded a sound of its own accord (one instrument of a bank); it is the current one under this name, unmodified, with no file to save over. */
+    void setOpened (const juce::String& name);
     bool isModified() const;
 
     /** False when the plugin has nothing to lock. */

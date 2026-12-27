@@ -113,7 +113,8 @@ void Header::update()
 {
     auto& presets = controller.getPresets();
     const auto category = presets.isCurrentUserPreset() ? juce::String ("User") : presets.getCurrentCategory();
-    const auto name = presets.getCurrentIndex() >= 0 ? presets.getCurrentName() : juce::String ("Unsaved");
+    // A document has a name of its own, in the list or not.
+    const auto name = presets.hasDocument() || presets.getCurrentIndex() >= 0 ? presets.getCurrentName() : juce::String ("Unsaved");
     const auto modified = presets.isModified();
 
     if (category != presetName.category || name != presetName.name || modified != presetName.modified)

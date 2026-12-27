@@ -984,6 +984,8 @@ Agate's presets are instruments: the instrument field in the header opens, steps
   the pack there and opens its instruments from it; unzip it in the same folder for its
   instruments to show in this menu too, as read-only factory instruments. ‹ › step through the
   folder of the instrument you have.
+- **The header** shows the instrument's name: its file's, or the one it has inside a pack or bank;
+  *Untitled* for one never saved. A dot after it marks changes that are not saved.
 - **Save** writes the `.agate` the instrument came from; **Save as…** a new one in your folder;
   **Rename…** and **Delete…** act on your own. An imported instrument has no Save: Save as… gives it
   an `.agate`.

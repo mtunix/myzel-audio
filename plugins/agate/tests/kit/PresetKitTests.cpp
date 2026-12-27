@@ -492,6 +492,38 @@ TEST_CASE ("Preset kit: document presets are files, read off the message thread,
         CHECK (pm.getCurrentName() == "Untitled");
     }
 
+    SECTION ("a sound the host opened itself: its name, unmodified, no file; A/B and a session keep it")
+    {
+        pm.load (1);
+        REQUIRE (pm.deliverPendingLoads());
+        AbCompare ab (p, pm);
+        ab.selectSlot (1);
+        p.setDocument ("one of a bank");
+        p.set ("gain", 5.0f);
+        pm.setOpened ("Low Brass");
+        CHECK (pm.getCurrentName() == "Low Brass");
+        CHECK (pm.getCurrentFile() == juce::File());
+        CHECK (pm.getCurrentIndex() == -1);
+        CHECK_FALSE (pm.isModified());
+        CHECK (pm.saveCurrent().failed());
+
+        ab.selectSlot (0);
+        CHECK (pm.getCurrentName() == "Felt");
+        ab.selectSlot (1);
+        CHECK (pm.getCurrentName() == "Low Brass");
+        CHECK_FALSE (pm.isModified());
+
+        juce::MemoryBlock block;
+        sessionState::write (p.getState(), 1, block);
+        KitProcessor q ([&kit] (KitProcessor& host) { return kit.format (host); });
+        sessionState::restore (q.getState(), sessionState::read (q.getState(), block.getData(), (int) block.getSize()));
+        CHECK (q.getPresets().getCurrentName() == "Low Brass");
+        CHECK_FALSE (q.getPresets().isModified());
+        p.setDocument ("changed");
+        CHECK (pm.isModified());
+        CHECK (pm.getCurrentName() == "Low Brass");
+    }
+
     SECTION ("A/B keeps each slot's document, file and baseline; a session keeps them all")
     {
         AbCompare ab (p, pm);

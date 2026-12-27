@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <bit>
 #include <limits>
+#include <utility>
 
 namespace agate
 {
@@ -170,8 +171,9 @@ void AgateProcessor::openInstrument (const juce::File& file, const juce::String&
         return;
     }
 
+    // Named once it has loaded: a load that fails leaves the instrument open now, and its name.
+    openingName = name.isNotEmpty() ? name : file.getFileNameWithoutExtension();
     loadInstrumentFile (file, item);
-    manager.setCurrent (name.isNotEmpty() ? name : file.getFileNameWithoutExtension(), false);
 }
 
 void AgateProcessor::instrumentChildChanged()
@@ -698,7 +700,11 @@ juce::Result AgateProcessor::saveInstrumentFile (const juce::File& file)
 void AgateProcessor::instrumentApplied (InstrumentHost::Source source, const juce::Result& result)
 {
     if (result.failed())
+    {
+        if (source == InstrumentHost::Source::file && ! host->isLoading())
+            openingName = {};
         return;
+    }
 
     // A file is a preset: its globals set the parameters, one gesture each, and it becomes the session's document.
     if (source == InstrumentHost::Source::file)
@@ -724,6 +730,9 @@ void AgateProcessor::instrumentApplied (InstrumentHost::Source source, const juc
         // The file brings the view, scope and selection it was saved with; a session keeps its own.
         auto uiTree = snapshot.tree().getOrCreateChildWithName (presets::uiState, nullptr);
         ui::uistate::readFrom (ui::uistate::openingUi (played.instrument, played.documentFile), uiTree);
+
+        if (const auto name = std::exchange (openingName, {}); name.isNotEmpty() && presets != nullptr)
+            presets->manager().setOpened (name);
     }
 
     // After the globals' gestures, which the history records: a load leaves no step before it (Settled 34).

@@ -4,6 +4,9 @@
 
 #include "common/testing/UiTestKit.h"
 #include "dsp/build/Quick.h"
+#include "dsp/engine/InstrumentModel.h"
+#include "formats/Pack.h"
+#include "formats/SampleFiles.h"
 #include "plugin/Presets.h"
 #include "ui/FileDrag.h"
 #include "ui/UiState.h"
@@ -39,12 +42,12 @@ void settle (Rig& rig)
 }
 
 /** Opens a file through the processor and waits until it is the instrument (its load applied); false on a timeout. */
-bool openAndWait (Rig& rig, const juce::File& file)
+bool openAndWait (Rig& rig, const juce::File& file, const juce::String& item = {}, const juce::String& name = {})
 {
     auto& host = rig.processor().getInstrumentHost();
     auto& manager = rig.processor().getPresets().manager();
     const auto generation = host.loadGeneration();
-    rig.processor().openInstrument (file);
+    rig.processor().openInstrument (file, item, name);
     for (int i = 0; i < 10000 && host.loadGeneration() == generation; ++i)
     {
         manager.deliverPendingLoads();
@@ -456,6 +459,54 @@ void checkBrowserSummary (Rig& rig)
     rig.frames (2);
 }
 
+/** One instrument of a pack: the header names it, nothing is unsaved, and the Wave view's analysis reads its sample. */
+void checkPackInstrument (Rig& rig)
+{
+    std::printf ("Integration: an instrument inside a pack (its name in the header, its loop candidates)\n");
+    auto& e = rig.editor();
+    auto& m = rig.model();
+
+    juce::Random random (11);
+    auto instrument = engine::newInstrument (random);
+    instrument.meta.name = "Muted Trumpet";
+    engine::SampleRef sample;
+    sample.id = "s00000001";
+    sample.absolutePath = corpusFile ("vsco-Sum_SHTrumpet_sus_C3_v1_rr1.flac").getFullPathName();
+    instrument.samples.push_back (sample);
+    engine::Zone zone;
+    zone.id = "z00000001";
+    zone.sampleId = sample.id;
+    zone.rootKey = 60;
+    instrument.groups[0].zones.push_back (zone);
+    engine::assignHandles (instrument);
+
+    const juce::TemporaryFile temporary (".agatepack");
+    const auto& pack = temporary.getFile();
+    check (formats::pack::write ({ { instrument, formats::locateSamples (instrument, {}, {}) } }, pack).result.wasOk(), "the pack is written");
+    check (openAndWait (rig, pack, "Muted Trumpet.agate", "Muted Trumpet"), "the pack's instrument opens");
+    rig.frames (2);
+
+    auto& header = e.getHeader();
+    header.update();
+    check (header.getPresetName().getTitle() == "Preset: Muted Trumpet", "the header names it, with no unsaved mark ('" + header.getPresetName().getTitle() + "')");
+    m.edit ("Rename group", [] (engine::Instrument& i) { i.groups[0].name = "Changed"; });
+    rig.frames (2);
+    header.update();
+    check (header.getPresetName().getTitle() == "Preset: Muted Trumpet, modified", "an edit marks it ('" + header.getPresetName().getTitle() + "')");
+
+    m.selectZones ({ m.instrument().groups[0].zones[0].id });
+    m.setView (engine::UiView::wave);
+    rig.frames (2);
+    auto& wave = dynamic_cast<ui::WaveView&> (e.getView (ViewKind::wave));
+    wave.waitForDataForTest (30000);
+    rig.frames (2);
+    const auto* found = wave.candidates();
+    check (found != nullptr && ! found->candidates.empty(), "the Wave view lists loop candidates for a sample in a pack ("
+                                                                 + juce::String (found != nullptr ? (int) found->candidates.size() : 0) + " " + wave.candidatesStatus() + ")");
+    m.setView (engine::UiView::map);
+    rig.frames (2);
+}
+
 const CheckRegistration integrationChecks { "integration", [] (Rig& rig)
 {
     checkAddModulation (rig);
@@ -464,6 +515,7 @@ const CheckRegistration integrationChecks { "integration", [] (Rig& rig)
     checkTabOrder (rig);
     checkBrowserSummary (rig);
     checkOpensInQuick (rig);
+    checkPackInstrument (rig);
 } };
 
 } // namespace

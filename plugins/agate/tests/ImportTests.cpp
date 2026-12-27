@@ -456,6 +456,40 @@ TEST_CASE ("Import: presets, the browser and drops open any format; an import is
     CHECK (pm.getCurrentName() == list.instruments[1].name);
     CHECK (pm.getCurrentFile() == juce::File());
     CHECK (pm.saveCurrent().failed());
+    CHECK_FALSE (pm.isModified());
+
+    // The name and the clean state go with the session and with A/B.
+    {
+        juce::MemoryBlock state;
+        p.getStateInformation (state);
+        AgateProcessor q;
+        q.prepareToPlay (hostRate, 256);
+        q.setStateInformation (state.getData(), (int) state.getSize());
+        REQUIRE (waitUntilSettled (q, 60000));
+        CHECK (q.getPresets().manager().getCurrentName() == list.instruments[1].name);
+        CHECK_FALSE (q.getPresets().manager().isModified());
+    }
+    auto& ab = p.getPresets().ab();
+    ab.selectSlot (1);
+    pm.loadFile (saved);
+    REQUIRE (pm.deliverPendingLoads());
+    REQUIRE (waitUntilSettled (p, 60000));
+    ab.selectSlot (0);
+    REQUIRE (waitUntilSettled (p, 60000));
+    CHECK (pm.getCurrentName() == list.instruments[1].name);
+    CHECK_FALSE (pm.isModified());
+
+    // An item that does not open leaves the instrument and its name.
+    p.openInstrument (dir.getChildFile ("none.sf2"), list.instruments[0].item, "Gone");
+    REQUIRE (waitUntilSettled (p, 60000));
+    CHECK (pm.getCurrentName() == list.instruments[1].name);
+
+    auto edited = p.getInstrumentData();
+    edited.groups[0].name = "Mine";
+    p.setInstrumentData (edited, p.getInstrumentHost().documentFile());
+    REQUIRE (waitUntilSettled (p, 60000));
+    CHECK (pm.isModified());
+    CHECK (pm.getCurrentName() == list.instruments[1].name);
     CHECK (browser.load (dir.getChildFile ("Lib/tone.wav")).failed());
 }
 

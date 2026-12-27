@@ -521,14 +521,15 @@ format** through `formats::importInstrument`: an import's child is the converted
 source file as its path, and its write refuses a file that is not `.agate`, so Save never
 overwrites an `.sfz` or a bank (*Save as* gives it a file). One instrument of several (a bank's
 preset, a library's, a pack's) cannot be named by a `File`, so `AgateProcessor::openInstrument
-(file, item, name)` loads it through the host and names it with `setCurrent (name)`: no file, so
-Save refuses until *Save as*. Known limit: a kit read still in flight when such a load starts can
-apply after it (the newest request wins inside each path, not across them); M4's single open
-command goes through one path. Rejected: an item encoded in a pseudo-path (`bank.sf2#12`) that the
-kit's `loadFile` would pass on (every `File` call on it would then lie). Agate has no `ParameterUndoRecorder` until M4 wires
-one history for every edit (`OPERATIONS.md`), so a preset's parameter changes are not undo steps yet.
-Tests: `AgateTests "[presets]"` (this side, through the processor), `AgateTests_presetkit` (the kit:
-the golden text and the document kind on a stand-in codec).
+(file, item, name)` loads it through the host and, once it has applied, names it with `setOpened (name)`:
+no file, so Save refuses until *Save as*, and a baseline, so it reads as unmodified until edited (Settled
+117). A load that fails keeps the name of the instrument that stays. Known limit: a kit read still in flight when
+such a load starts can apply after it (the newest request wins inside each path, not across them); M4's single
+open command goes through one path. Rejected: an item encoded in a pseudo-path (`bank.sf2#12`) that the kit's
+`loadFile` would pass on (every `File` call on it would then lie). Agate has no `ParameterUndoRecorder` until M4
+wires one history for every edit (`OPERATIONS.md`), so a preset's parameter changes are not undo steps yet. Tests:
+`AgateTests "[presets]"` (this side, through the processor), `AgateTests_presetkit` (the kit: the golden text and
+the document kind on a stand-in codec).
 
 ## Answers to `PLAN.md` *Open* 5 and *Open* 6
 

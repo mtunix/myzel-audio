@@ -463,3 +463,7 @@ rather than reading it whole; new entries are appended here.
     another asks nothing, while the document was never written and every parameter is at its default. Rejected: a
     baseline taken when the presets are made (an instance restored later would compare with it); an edit undone back
     to empty counting as new.
+117. **The header shows an instrument's own name** (2026-12-27, to confirm): it said "Unsaved" for everything outside
+    the preset list, which is every import and every instrument in a pack. One opened from a pack or bank also starts
+    unmodified, as an imported file does. The name goes in once the load applies, so a failed load changes nothing.
+    Rejected: the document's `meta.name` (a file saved under another name would show the old one).

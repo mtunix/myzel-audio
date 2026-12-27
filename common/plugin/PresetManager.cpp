@@ -680,6 +680,15 @@ void PresetManager::setCurrent (const juce::String& name, bool isUser)
     notify();
 }
 
+void PresetManager::setOpened (const juce::String& name)
+{
+    if (! format.document.has_value())
+        return;
+
+    setBaseline (capture());
+    setCurrentDocument (name, false, {});
+}
+
 void PresetManager::describeCurrent (juce::ValueTree& slot) const
 {
     if (! format.document.has_value())

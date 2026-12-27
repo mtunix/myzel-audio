@@ -595,8 +595,9 @@ mono; meters 8; knob values 13 / 11 mono (11.5 / 10 on compact knobs); totals 17
 - **Header** (`Header`; its height is the editor's, Halite's 44 px, 40 compact): the cube filled with `accentFill`, its inner edges cut in
   `background` and its outline in `removedEdge`, the name SemiBold, the version in mono (hidden under
   900 px); 92 px for the cube and the name, more for a name longer than Halite's. The preset field (raised, 28 px) is centred on the window where it fits, otherwise between the
-  wordmark and the buttons, 260–380 px wide: ‹ · *Category /* Name · a 5 px dot in the accent's ink when
-  modified · ›. On the right, from the edge in: ⚙ (`Icon::gear`, a six-tooth outline: the rays round a
+  wordmark and the buttons, 260–380 px wide: ‹ · *Category /* Name (*Unsaved* for a sound not in the list; a
+  document always shows its own name) · a 5 px dot in the accent's ink when modified · ›.
+  On the right, from the edge in: ⚙ (`Icon::gear`, a six-tooth outline: the rays round a
   ring it had until 2026-12-10 read as a sun, a theme switch), Bypass, the latency read-out (borderless mono; only with
   `setLatencyText`), redo, undo (greyed with nothing to do), A/B. The editor builds the menus (`onPresetMenu`,
   `onSettingsMenu`, `onLatencyMenu`, `onAbMenu`).
@@ -930,6 +931,8 @@ in their self-tests.
     for a factory file), `saveAs` (anywhere, the extension added). `write` is the host's own save of
     the live sound, so the baseline is taken after it. Rename moves the file within its folder;
     delete removes the file only.
+  - **Opened by the host** (one instrument of a bank, which no `File` names): `setOpened (name)` makes the
+    loaded sound the current one, unmodified, with no file to save over.
   - **A/B** slots keep the document child, the preset's file and its baseline beside the
     parameters (`describeCurrent`, `recallCurrent`): a session with A/B holds up to three documents.
   - **UI state keys:** `presetFile` (the current preset's file: its identity, since names repeat

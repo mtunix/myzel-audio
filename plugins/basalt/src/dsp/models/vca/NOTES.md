@@ -426,8 +426,8 @@ before changing what it measured.
   | Key Bell Q, Attack 10 ms | −58.6 | −59.98 | pass |
   | Key HPF, Attack 10 ms | pass | −68.5 | pass |
 
-  What still misses reads the ripple the detector has on such a key with no knob moving: against the same settings held still, the
-  48 kHz rows pass.
+  What still misses reads the ripple the detector has on such a key with no knob moving. The gate then compares with the
+  same settings held still (Settled 104), and every row passes.
 - **Distortion:** Peak and RMS within the gate where gated (worst −92.9 dBc for RMS at Attack
   300 ms); the RMS ripple's third harmonic −67.32 and −77.33 dBc at Attack 15.79 and 50 ms
   against the formula's −67.34 and −77.35.

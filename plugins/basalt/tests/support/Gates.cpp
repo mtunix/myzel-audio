@@ -666,6 +666,7 @@ namespace
         bool gate = true;
         double mainDb = 0.0;        // the main sines' level against the usual: how hard they drive Character
         bool againstSteady = false;     // what the moves add to the waveforms of the two settings, which are past the limit themselves
+        bool orAgainstSteady = false;   // past the limit, the same: a key the detector ripples on, or the render's loud start, reads there with nothing moving
         std::string notExercised = {};  // why this build cannot exercise it: reported with the reason
     };
 
@@ -723,12 +724,16 @@ namespace
         add ("Stereo through all five", [] (int k, Settings& s) { s.stereo = static_cast<StereoMode> (k % numStereoModes); }, 0.29);
         add ("Link 0 <-> 100 % (channels 26 dB apart)", [] (int k, Settings& s) { s.linkPercent = k % 2 == 0 ? 0.0 : 100.0; }, 0.33);
         add ("Key Internal <-> External", [] (int k, Settings& s) { s.key = k % 2 == 0 ? KeySource::internal : KeySource::external; }, 0.41)->longHold = true;
+        list.back().orAgainstSteady = true;
         tone ("Key HPF Off <-> 2 kHz (1 kHz key)", [] (int k, Settings& s) { s.keyHpfHz = k % 2 == 0 ? 20.0 : 2000.0; }, 0.35, 1000.0);
         add ("Key LPF 2 kHz <-> Off", [] (int k, Settings& s) { s.keyLpfHz = k % 2 == 0 ? 2000.0 : 20000.0; }, 0.37)->keyInput = true;
-        tone ("Key Bell Gain -18 <-> +18 dB (1 kHz key)", [] (int k, Settings& s) { s.keyBellDb = k % 2 == 0 ? -18.0 : 18.0; }, 0.29, 1000.0);
+        tone ("Key Bell Gain -18 <-> +18 dB (1 kHz key)", [] (int k, Settings& s) { s.keyBellDb = k % 2 == 0 ? -18.0 : 18.0; }, 0.29, 1000.0)
+            ->orAgainstSteady = true;
         tone ("Key Bell Freq 40 Hz <-> 16 kHz, +18 dB (16 kHz key)", [] (int k, Settings& s) { s.keyBellDb = 18.0; s.keyBellHz = k % 2 == 0 ? 40.0 : 16000.0; },
-              0.31, 16000.0);
-        tone ("Key Bell Q 0.3 <-> 6, +18 dB (2 kHz key)", [] (int k, Settings& s) { s.keyBellDb = 18.0; s.keyBellQ = k % 2 == 0 ? 0.3 : 6.0; }, 0.33, 2000.0);
+              0.31, 16000.0)
+            ->orAgainstSteady = true;
+        tone ("Key Bell Q 0.3 <-> 6, +18 dB (2 kHz key)", [] (int k, Settings& s) { s.keyBellDb = 18.0; s.keyBellQ = k % 2 == 0 ? 0.3 : 6.0; }, 0.33, 2000.0)
+            ->orAgainstSteady = true;
         add ("Listen Output <-> Delta", [] (int k, Settings& s) { s.listen = k % 2 == 0 ? Listen::output : Listen::delta; }, 0.37);
         add ("Listen Output <-> Key (internal key)", [] (int k, Settings& s) { s.listen = k % 2 == 0 ? Listen::output : Listen::key; }, 0.41, ClickKey::sines)
             ->longHold = true;
@@ -868,7 +873,7 @@ namespace
         const auto out = render (*device, base, in, ro);
         const auto settled = samplesFor (clickSettle, o.rate) + out.latency;
         auto crest = -std::numeric_limits<double>::infinity();
-        if (scenario.againstSteady)
+        const auto againstSteady = [&] (const std::string& note)
         {
             const auto held = [&] (int toggle)
             {
@@ -879,10 +884,14 @@ namespace
                 return render (*other, base, in, fixed);
             };
             const auto a = held (0), b = held (1);
+            auto excess = -std::numeric_limits<double>::infinity();
             for (size_t ch = 0; ch < 2; ++ch)
-                crest = std::max (crest, myzel::testing::gates::clickExcessDb (out.main[ch], a.main[ch], b.main[ch], settled, n));
-            return gated ("clicks", group, scenario.name, crest, -60.0, -std::numeric_limits<double>::infinity(), -60.0, "dB", "clickExcessDb");
-        }
+                excess = std::max (excess, myzel::testing::gates::clickExcessDb (out.main[ch], a.main[ch], b.main[ch], settled, n));
+            return gated ("clicks", group, scenario.name, excess, clickLimitDb, -std::numeric_limits<double>::infinity(), clickLimitDb, "dB", note);
+        };
+        if (scenario.againstSteady)
+            return againstSteady ("clickExcessDb");
+
         for (int ch = 0; ch < 2; ++ch)
         {
             if (! inReleases)
@@ -902,6 +911,8 @@ namespace
         if (reportOnly)
             return reported ("clicks", group, scenario.name, crest, clickLimitDb, "dB",
                              scenario.gate ? "reported at Attack 0.02 ms: the knob moves the detector's input, and a 20 us attack follows its key" : "the baseline");
+        if (scenario.orAgainstSteady && crest > clickLimitDb)
+            return againstSteady (format ("clickExcessDb; the crest alone reads %.2f dB", crest));
         return gated ("clicks", group, scenario.name, crest, clickLimitDb, -std::numeric_limits<double>::infinity(), clickLimitDb, "dB",
                       inReleases ? "the windows around each move in a release" : std::string());
     }

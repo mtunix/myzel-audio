@@ -650,7 +650,7 @@ starts it (Settled 11).
   −11.7 dB, the key EQ rows at 10 ms −30 to −60 dB, Release in the releases −42 to −49 dB), Vari-mu 18
   (Threshold −49 dB, the key EQ rows −41 to −54 dB, Release −51 to −54 dB at Attack 10 ms), Upward 3
   (Bell Gain −57.2 dB, Look-ahead at 0.02 ms −59.2 dB), Opto 2 (Bell Gain −59.98 dB); since issue #1
-  (2026-12-11) 14 at 48 kHz: VCA RMS 10, Vari-mu 2, Opto 2, Upward none; since Settled 103 10, VCA RMS 6 (*Held click rows*); **stereo**
+  (2026-12-11) 14 at 48 kHz: VCA RMS 10, Vari-mu 2, Opto 2, Upward none; none since Settled 103 and 104 (*Held click rows*); **stereo**
   every row of every model passes; **distortion** VCA Peak and RMS pass where gated (≤ −80 dBc;
   RMS's ripple within 0.03 dB of its formula), the feedback models and the Opto and Upward
   reported; **perf** 0.17–0.38 % of a core at the defaults (Vari-mu the costliest, budget 0.5 %),
@@ -671,7 +671,7 @@ starts it (Settled 11).
 - **M5, all but the release (2026-12-25):** the manual (and in the plugin), release notes, README, the row in
   `installer/plugins.tsv`, the website card, issue templates and `DEVELOPMENT.md`. Two independent
   reviews of the code and the docs; the defects they found are fixed, most with a test. **Gates** on the full grids at 44.1, 48 and 96 kHz: 26 299 rows pass, 35 miss, all of them *Held click rows*
-  below (15, 14 and 6; since Settled 103 11, 10 and 2). Upward's Drive row measures at the compressors' level (Settled 91).
+  below (15, 14 and 6; none since Settled 104). Upward's Drive row measures at the compressors' level (Settled 91).
   **Validators:** pluginval at strictness 10 on the VST3 and three times on the LV2; clap-validator 32 pass, none
   fail, 1 warning (random state bytes, as Galena's), 11 skipped. **Suites:** all ten plugins built, `ctest`
   2414 of 2414 pass (4 skip); the editor self-tests of Basalt, Halite, Galena, Calcite and Agate pass.
@@ -679,7 +679,7 @@ starts it (Settled 11).
   **Five more independent reviews** (DSP, Learn and state, editor, tests, docs) after that; what they found is fixed with
   a test each or argued (Settled 91–97).
   **Left to the user:** the name (*Open* 1), the listening pass (`BasaltMeasure listen`), a run in a DAW, the
-  "(to confirm)" entries (84–97 answered on 2026-12-25: the presets and Warm's soft tails wait for the listening pass; the earlier ones are open), the held click rows below, and the release itself
+  "(to confirm)" entries (84–97 answered on 2026-12-25: the presets and Warm's soft tails wait for the listening pass; the earlier ones are open), and the release itself
   (`docs/RELEASING.md`): the suite's version and `CHANGELOG.md` (`tools/release.py prepare`), the social
   preview, and the root `README.md`, which was kept off limits for this build. `tools/release.py check` names
   these until they are done. Text for the README's *The plugins*:
@@ -697,31 +697,20 @@ starts it (Settled 11).
 
 ### Held click rows (issue #1)
 
-10 knob rows of the clicks gate miss −60 dB at 48 kHz (dB at 44.1 / 48 / 96 kHz; Normal and Live alike unless
-said). At 48 kHz none has a click left in it: against the same settings held still, all 10 pass. Whether the gate may
-compare them that way, as Upward's Drive row does, is open; the gate was not loosened.
+None since 2026-12-27: every row of the click gate passes, all six models at 44.1, 48 and 96 kHz. Settled 103 took the clicks out of VCA RMS's
+key EQ moves. Settled 104 reads four key moves against the same settings held still where the crest alone is past −60 dB
+(crest, then what the move adds, dB at 44.1 / 48 / 96 kHz; Normal and Live alike unless said):
 
-- **VCA RMS, 6 rows** (10 until Settled 103): Key Bell Freq at Attack 10 ms −51.3 / −57.5 / pass, Bell Q
-  −58.6 / −59.98 / pass, Key Internal ↔ External at 0.02 ms −54.5 / −54.4 / −58.5. What is left is the detector's own
-  ripple and, with Internal ↔ External, its re-topping at each crest of the key (VCA NOTES, *Through the processor (M2)*).
-- **Opto and Vari-mu, Key Bell Gain at Attack 10 ms:** Opto −58.0 / −59.98 / pass, Vari-mu
-  −57.2 / −57.2 / pass. No click in Opto's: the crest is the 330 Hz carrier's own 3rd
-  difference on the window's first samples, where the first move (+18 dB at 0.29 s) is
-  7 ms old and the model has not yet compressed, against a render compressed 15–24 dB
-  elsewhere. Vari-mu's is the carrier plus its attack: the carrier times the gain reads
-  −60.3 dB at its crest, 0.7 ms into the window, and the attack moving the gain from 0.4 to
-  10 dB in 9 ms adds about 3 dB; against the local level it reads about −68 dB (core NOTES,
-  *Through the processor, M2*). Option: the gate's, the crest against the local level (or the carrier's
-  own 3rd difference taken out) rather than the whole render's RMS; moving the first move
-  after the settle, or starting every knob at its second value, only moves the loud start
-  (tried, reverted: Opto −59.8 at 44.1 kHz; Threshold rows −51 to −58 dB).
-- **Vari-mu, Key Bell Freq at Attack 10 ms, Live, 44.1 kHz:** −59.99 dB (passes elsewhere):
-  the 5 ms pre-hold's running maximum steps on the gliding 16 kHz key. Option: smoothing the
-  held level's rises, which moves Vari-mu's calibrated attack (Φ, κ).
+| Row | Crest | Over the settings held | What the crest reads |
+|---|---|---|---|
+| VCA RMS, Key Bell Freq, Attack 10 ms | −51.3 / −57.5 / pass | nothing | the detector's ripple on the key |
+| VCA RMS, Key Bell Q, Attack 10 ms | −58.6 / −59.98 / pass | nothing | the same |
+| VCA RMS, Key Internal ↔ External, Attack 0.02 ms | −54.5 / −54.4 / −58.5 | nothing | its re-topping at each crest of the internal key |
+| Opto, Key Bell Gain, Attack 10 ms | −58.0 / −59.98 / pass | −78.8 / −77.0 | the 330 Hz test sine, before the model compresses |
+| Vari-mu, Key Bell Gain, Attack 10 ms | −57.2 / −57.2 / pass | −69.1 / −61.7 | the same, and the attack's own motion |
+| Vari-mu, Key Bell Freq, Attack 10 ms, Live | −59.99 / pass / pass | −61.2 | the 5 ms pre-hold stepping on the 16 kHz key |
 
-Since 2026-12-12 their cases hold these rows by name (`checkGate`'s held rows in `tests/GateTests.cpp`,
-the shared `checkRows` of `common/testing/GateChecks.h`, #1) instead of `[!mayfail]`: the held rows warn,
-any other failing row fails, and a held row that passes warns until it leaves the list.
+`checkGate` still takes rows to hold by name (`tests/GateTests.cpp`, the shared `checkRows` of `common/testing/GateChecks.h`).
 
 ## Plugin metadata
 

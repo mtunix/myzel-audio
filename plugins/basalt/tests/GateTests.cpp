@@ -64,29 +64,11 @@ TEST_CASE ("Gates: ballistics, Vari-mu, Auto tiers", "[gates][ballistics][varimu
 TEST_CASE ("Gates: ballistics, Upward, lift and Auto", "[gates][ballistics][upward]") { checkGate (ballistics, Model::upward); }
 
 // Every knob and switch, the model and detector switches with their no-swell rows, Upward's Floor.
-// Some key filter and key source moves still miss on VCA RMS, Opto and Vari-mu (#1; PLAN.md, Held click
-// rows): those rows are held, every other row gates.
 TEST_CASE ("Gates: clicks, Clean", "[gates][clicks][clean]") { checkGate (clicks, Model::clean); }
-TEST_CASE ("Gates: clicks, VCA, both detectors", "[gates][clicks][vca]")
-{
-    checkGate (clicks, Model::vca, { "vca rms, Normal, Attack 0.02 ms | Key Internal <-> External",
-                                     "vca rms, Live, Attack 0.02 ms | Key Internal <-> External",
-                                     "vca rms, Normal, Attack 10 ms | Key Bell Freq 40 Hz <-> 16 kHz, +18 dB (16 kHz key)",
-                                     "vca rms, Live, Attack 10 ms | Key Bell Freq 40 Hz <-> 16 kHz, +18 dB (16 kHz key)",
-                                     "vca rms, Normal, Attack 10 ms | Key Bell Q 0.3 <-> 6, +18 dB (2 kHz key)",
-                                     "vca rms, Live, Attack 10 ms | Key Bell Q 0.3 <-> 6, +18 dB (2 kHz key)" });
-}
+TEST_CASE ("Gates: clicks, VCA, both detectors", "[gates][clicks][vca]") { checkGate (clicks, Model::vca); }
 TEST_CASE ("Gates: clicks, FET", "[gates][clicks][fet]") { checkGate (clicks, Model::fet); }
-TEST_CASE ("Gates: clicks, Opto", "[gates][clicks][opto]")
-{
-    checkGate (clicks, Model::opto, { "opto, Normal, Attack 10 ms | Key Bell Gain -18 <-> +18 dB (1 kHz key)",
-                                      "opto, Live, Attack 10 ms | Key Bell Gain -18 <-> +18 dB (1 kHz key)" });
-}
-TEST_CASE ("Gates: clicks, Vari-mu", "[gates][clicks][varimu]")
-{
-    checkGate (clicks, Model::variMu, { "vari-mu, Normal, Attack 10 ms | Key Bell Gain -18 <-> +18 dB (1 kHz key)",
-                                        "vari-mu, Live, Attack 10 ms | Key Bell Gain -18 <-> +18 dB (1 kHz key)" });
-}
+TEST_CASE ("Gates: clicks, Opto", "[gates][clicks][opto]") { checkGate (clicks, Model::opto); }
+TEST_CASE ("Gates: clicks, Vari-mu", "[gates][clicks][varimu]") { checkGate (clicks, Model::variMu); }
 TEST_CASE ("Gates: clicks, Upward, with Floor", "[gates][clicks][upward]") { checkGate (clicks, Model::upward); }
 
 TEST_CASE ("Gates: stereo, Clean", "[gates][stereo][clean]") { checkGate (stereo, Model::clean); }

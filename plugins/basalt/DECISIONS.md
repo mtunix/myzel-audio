@@ -423,3 +423,8 @@ After the reviews of 2026-12-25 (five independent ones: DSP, Learn and state, ed
     1.5 dB behind, for the key EQ's glide and 40 ms after it, faded over 5 ms. A move of Bell Gain or Bell Freq put a corner into the gain. With no key EQ move
     every model renders as before, to the bit; during one, a hit can come out up to 1.5 dB louder for about a millisecond.
     Rejected: smoothing always (`src/dsp/models/vca/NOTES.md`, *Clicks*: it moves the ripple and the gated attack times).
+104. **The click gate reads four key moves against the settings held still where the crest alone misses** (issue #1, 2026-12-27, the user's decision):
+    Key Bell Gain, Freq and Q and Key Internal ↔ External. The limit stays −60 dB and the crest is tried first; past it, the row reads what the
+    move adds over either setting held (`clickExcessDb`, as Upward's Drive row, 91). What the detector does on such a key, or the render's loud
+    start, reads there with nothing moving. All rows of the six models pass at 44.1, 48 and 96 kHz. Without 103, VCA RMS's Bell Gain and Bell Freq still
+    fail, at −31 to −42 dB, so it does hear a click. No row is held any more.

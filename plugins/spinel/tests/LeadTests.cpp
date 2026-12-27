@@ -1,5 +1,6 @@
 // A lead asks a double for a Tightness, and what a double tells its lead (src/dsp/link/NOTES.md, Asking for a Tightness).
 
+#include "common/testing/SessionChecks.h"
 #include "support/Rig.h"
 
 #include <cstdlib>
@@ -52,7 +53,7 @@ namespace
                     }
                 juce::MessageManager::getInstance()->stopDispatchLoop();
             });
-            juce::MessageManager::getInstance()->runDispatchLoop();
+            runMessageLoop();
             script.join();
             CAPTURE (failed);
             CHECK (failed.empty());
@@ -275,7 +276,7 @@ TEST_CASE ("Lead: the double of another process", "[.other-process]")
         std::this_thread::sleep_for (std::chrono::milliseconds (500));
         juce::MessageManager::getInstance()->stopDispatchLoop();
     });
-    juce::MessageManager::getInstance()->runDispatchLoop();
+    runMessageLoop();
     script.join();
     CHECK (followed);
 }
@@ -348,7 +349,7 @@ TEST_CASE ("Swap: a lead that does not answer is not replaced, and never answers
         waitUntil ([&] { return dbl.getSwap() == SpinelProcessor::Swap::unanswered; }, 8000);
         juce::MessageManager::getInstance()->stopDispatchLoop();
     });
-    juce::MessageManager::getInstance()->runDispatchLoop();
+    runMessageLoop();
     script.join();
     CHECK (dbl.getSwap() == SpinelProcessor::Swap::unanswered);
     CHECK (dbl.getRole() == Role::dbl);

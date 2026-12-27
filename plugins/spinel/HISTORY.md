@@ -124,3 +124,9 @@ From a critique of the M5 windows with songs of real length, on a prototype firs
   without the sanitizer and the allocation counter left out: `target_clones` resolves before the sanitizer has started, and the program crashes.
 - **Gate:** Spinel's suite, 227 self-test checks, pluginval 10 (VST3, LV2), clap-validator as before. *Not covered:* a host that restores off its
   message thread, Windows, macOS.
+
+## Typed text (2026-12-27, issue #103)
+
+- The shared readers and checks (Settled 39). Before, text without a number set Tightness to 0, "-5" to 5, and any other spelling of a Range chose
+  100 ms. IDs, ranges, defaults and saved values are unchanged.
+- **Gate:** Spinel's suite with three new `[parameters]` cases, 228 self-test checks, pluginval 10 (VST3, LV2), clap-validator as before.

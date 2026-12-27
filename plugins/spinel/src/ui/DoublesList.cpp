@@ -1,5 +1,6 @@
 #include "ui/DoublesList.h"
 
+#include "common/plugin/TypedNumber.h"
 #include "dsp/edit/Plan.h"
 #include "dsp/learn/Status.h"
 #include "plugin/Parameters.h"
@@ -169,8 +170,9 @@ void TightnessBinding::end()
 
 void TightnessBinding::setFromText (const juce::String& typed)
 {
-    if (typed.containsAnyOf ("0123456789"))
-        setAsEdit (controller.parameter (params::tightness).getValueForText (typed.trim()));
+    // Read here: the parameter's own reader falls back on this lead's value, not the double's.
+    if (const auto percent = myzel::plugin::onlyNumberIn (typed))
+        setAsEdit (controller.parameter (params::tightness).convertTo0to1 (*percent));
 }
 
 /** One double: its name, a lamp and what it is doing, its Tightness. */

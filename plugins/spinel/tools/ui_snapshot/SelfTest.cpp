@@ -471,6 +471,12 @@ void checkLeadsTightness (Bench& bench)
     all.openTextEntry();
     all.commitEntryForTest ("mixed");
     check (doublesAre ({ 80, 62.5f, 80 }), "Return on the word mixed changes nothing");
+    for (const auto* text : { "5-3", "tight" })
+    {
+        second.openTextEntry();
+        second.commitEntryForTest (text);
+    }
+    check (value (1) == "62.5 %" && doublesAre ({ 80, 62.5f, 80 }), "text that is no single number leaves a double at its own value");
 
     second.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
     second.keyPressed (juce::KeyPress (juce::KeyPress::upKey, juce::ModifierKeys::shiftModifier, 0));

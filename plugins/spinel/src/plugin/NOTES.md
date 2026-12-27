@@ -44,6 +44,9 @@ positions and no offset enters the match.
 `tightness` (0 to 100 %), `range` (100, 250, 500 ms) and `bypass`. Range changes the latency, so it is not
 automatable. Learn, roles, names and edits are not parameters. They mark the project as changed (`timingEdited`).
 
+Typed text goes through `common/plugin/TypedNumber.h` (Settled 39). A lead's rows and its knob read it themselves: where text says nothing, the
+parameter's reader falls back on this instance's Tightness, which in a lead is not the double's.
+
 **Learn's undo step:** the worker leaves what it replaced (`Engine::LearnStep`), the message thread puts it in the history. It swaps regions
 only, so edits made since stay.
 

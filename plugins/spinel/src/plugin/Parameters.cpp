@@ -1,5 +1,7 @@
 #include "plugin/Parameters.h"
 
+#include "common/plugin/TypedNumber.h"
+
 #include <cmath>
 
 namespace spinel::params
@@ -8,19 +10,26 @@ namespace spinel::params
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 {
     using namespace juce;
+    namespace mp = myzel::plugin;
     AudioProcessorValueTreeState::ParameterLayout layout;
 
-    layout.add (std::make_unique<AudioParameterFloat> (
+    layout.add (mp::floatParameter (
         ParameterID { tightness, versionHint }, "Tightness", NormalisableRange<float> (0.0f, 100.0f, 0.1f), defaultTightness,
         AudioParameterFloatAttributes()
-            .withStringFromValueFunction ([] (float v, int) { return (std::abs (v - std::round (v)) < 0.05f ? String (roundToInt (v)) : String (v, 1)) + " %"; })
-            .withValueFromStringFunction ([] (const String& text) { return text.replaceCharacter (',', '.').retainCharacters ("0123456789.").getFloatValue(); })));
+            .withStringFromValueFunction ([] (float v, int) { return (std::abs (v - std::round (v)) < 0.05f ? String (roundToInt (v)) : String (v, 1)) + " %"; }),
+        mp::onlyNumberIn));
 
-    layout.add (std::make_unique<AudioParameterChoice> (
-        ParameterID { range, versionHint }, "Range", StringArray { "100 ms", "250 ms", "500 ms" }, defaultRange,
-        AudioParameterChoiceAttributes().withAutomatable (false)));
+    // Not choiceParameter(): that one is automatable, and Range changes the latency. Its names are read alike.
+    const StringArray ranges { "100 ms", "250 ms", "500 ms" };
+    const auto readRange = [ranges] (const String& typed) -> std::optional<int>
+    {
+        const auto index = ranges.indexOf (mp::decodedText (typed).trim(), true);
+        return index >= 0 ? std::optional<int> (index) : std::nullopt;
+    };
+    layout.add (mp::typedParameter<AudioParameterChoice> (AudioParameterChoiceAttributes().withAutomatable (false), readRange,
+                                                          ParameterID { range, versionHint }, "Range", ranges, defaultRange));
 
-    layout.add (std::make_unique<AudioParameterBool> (ParameterID { bypass, versionHint }, "Bypass", false));
+    layout.add (mp::switchParameter (ParameterID { bypass, versionHint }, "Bypass", false));
     return layout;
 }
 

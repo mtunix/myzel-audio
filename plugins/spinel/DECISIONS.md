@@ -76,3 +76,5 @@ Agreed with the user on 2026-12-25 (three rounds of questions).
     It works from what sessions already hold.
 41. **A reset empties the delay** (2026-12-27; *to confirm*) and keeps what is learned: without `reset()` the end of one render came out
     at the start of the next where a host only reactivates (LV2; `common/DESIGN.md`).
+42. **A stalled machine does not end a take** (2026-12-28; *to confirm*). Learn takes a second without a block for a host that has stopped; the time
+    the worker was held up itself no longer counts (`src/plugin/NOTES.md`, *Listening*).

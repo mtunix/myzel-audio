@@ -31,7 +31,9 @@ machine is. Live, the old plan plays until the new one is ready.
 ## Listening
 
 Learn arms; the take starts with the song: at the start position if stopped, from here on if it was already playing.
-It ends when the song stops or jumps, at a second press, or after 10 minutes. The double's audio comes from its own
+It ends when the song stops or jumps, at a second press, or after 10 minutes. A second without a block counts
+as stopped, but not a second in which the worker was held up itself (a round over 250 ms late): host and lead then get theirs from its return
+on. Before, a machine that stood still for a second ended the take, and the rest of the song was not learned. The double's audio comes from its own
 ring, the lead's from the shared one, each position waited for: the lead may be rendered before or after. If the
 lead's position has been passed, or 1.5 s after the end, what is missing counts as silence. More than half missing is
 "Lead not heard".

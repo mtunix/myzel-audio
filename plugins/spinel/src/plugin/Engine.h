@@ -137,6 +137,7 @@ private:
         std::uint32_t run;
         bool ended = false;
         std::int64_t begunNs = 0, endedNs = 0;
+        std::int64_t roundNs = 0, waitingFromNs = 0;   // the last round; the end of the last time the worker was held up
     };
 
     void run() override;

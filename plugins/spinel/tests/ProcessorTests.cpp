@@ -289,6 +289,43 @@ TEST_CASE ("Learn: silence and short takes are refused, and keep what was known"
     CHECK (rig.dbl.getEngine().learned() == known);
 }
 
+TEST_CASE ("Learn: a worker held up for over a second goes on with the take, a host that stopped ends it", "[learn]")
+{
+    const Song song (8.0);
+    Pair rig (song);
+    Transport transport;
+    auto& engine = rig.dbl.getEngine();
+    const auto half = song.samples() / 2;
+    const auto play = [&] (int from)
+    {
+        playSong (rig.dbl, transport, song.dblAudio, from, half);
+        playSong (rig.lead, transport, song.leadAudio, from, half);
+        return waitUntil ([&] { return engine.secondsHeard() > (from + half) / song.rate - 0.1; }, 5000);
+    };
+    REQUIRE (waitUntil ([&] { return engine.followedLead() == rig.lead.getLinkId(); }));
+    engine.learn (true);
+    REQUIRE (waitUntil ([&] { return engine.status() == Status::armed; }));
+    REQUIRE (play (0));
+
+    std::atomic<bool> heldUp { false };
+    engine.onTightnessAsked = [&, obey = engine.onTightnessAsked] (std::uint64_t asked)
+    {
+        juce::Thread::sleep (1500);
+        obey (asked);
+        heldUp = true;
+    };
+    REQUIRE (waitUntil ([&] { return ! link::listDoubles (rig.lead.getLinkId()).empty(); }));
+    rig.lead.askTightness (link::listDoubles (rig.lead.getLinkId())[0].id, 90.0f, false);
+    REQUIRE (waitUntil ([&] { return heldUp.load(); }));
+    juce::Thread::sleep (200);
+    CHECK (engine.status() == Status::listening);
+    CHECK (play (half));
+
+    REQUIRE (waitUntil ([&] { return ! learn::isLearning (engine.status()); }, 10000));
+    REQUIRE (engine.learned()->regions.size() == 1);
+    CHECK (engine.learned()->regions[0].endSeconds() > 7.9);
+}
+
 TEST_CASE ("Roles: a learned double that was a lead for a while is learned again", "[roles]")
 {
     const Song song (5.0);

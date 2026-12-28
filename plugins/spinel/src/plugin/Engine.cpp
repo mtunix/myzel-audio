@@ -18,6 +18,7 @@ namespace
 {
     constexpr double longestTakeSeconds = 600.0, shortestTakeSeconds = 1.0;
     constexpr std::int64_t goneNs = 1'000'000'000;      // no block for this long: the host has stopped calling
+    constexpr std::int64_t heldUpNs = goneNs / 4;       // a round this late: the worker, or the whole machine, was held up
     constexpr int leadAheadTicks = 8;                   // 2 s: no host renders the lead further ahead of its doubles
     constexpr float silentDb = -65.0f;
 
@@ -422,7 +423,7 @@ void Engine::listen()
         // Pressed while the song played: from here on, not from what the ring still holds.
         const auto from = newest == armedRun ? entry.end.load (std::memory_order_acquire) : entry.start.load (std::memory_order_acquire);
         take = std::make_unique<Take> (rate, from, newest);
-        take->begunNs = nowNs();
+        take->begunNs = take->roundNs = nowNs();
         doing.store (Status::listening);
     }
     if (take == nullptr)
@@ -431,6 +432,10 @@ void Engine::listen()
     const auto newest = runs.newest.load (std::memory_order_acquire);
     const auto open = runs.open.load (std::memory_order_acquire);
     const auto now = nowNs();
+    // The time it was held up itself says nothing about the host: both get their second from here on.
+    if (now - take->roundNs > heldUpNs)
+        take->waitingFromNs = now;
+    take->roundNs = now;
     const auto end = runs.entries[take->run % runs.entries.size()].end.load (std::memory_order_acquire);
     const auto epoch = ringEpoch.load();
     std::array<float, 2048> block;
@@ -446,7 +451,7 @@ void Engine::listen()
             take->dbl.push (block.data(), n);
             take->dblNext += n;
         }
-    if (newest != take->run || ! open || now - runs.lastWriteNs.load() > goneNs
+    if (newest != take->run || ! open || now - std::max (runs.lastWriteNs.load(), take->waitingFromNs) > goneNs
         || static_cast<double> (take->dblNext - take->start) > longestTakeSeconds * take->sampleRate)
         endTake();
 
@@ -467,7 +472,7 @@ void Engine::listen()
         // Not there. It may still come, unless it has already been played past, or time is up.
         const auto patience = take->ended ? now - take->endedNs < 3 * goneNs / 2 : take->dblNext - take->leadNext < link::ringFrames * 3 / 4;
         // A lead rendered after its doubles has yet to begin.
-        const auto playing = usable && now - std::max (lead.lastWriteNs(), take->begunNs) < goneNs;
+        const auto playing = usable && now - std::max ({ lead.lastWriteNs(), take->begunNs, take->waitingFromNs }) < goneNs;
         if (patience && playing && ! lead.has (take->leadNext + n, fresh))
             break;
         block.fill (0.0f);

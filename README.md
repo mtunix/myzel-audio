@@ -58,7 +58,8 @@ should be, check it and listen to it. Details under [AI usage](#ai-usage).
   [Manual](plugins/galena/docs/MANUAL.md)
 - **[Agate Sampler](plugins/agate)**: drop a folder of samples on it and it lays them out across the
   keys, works out each file's pitch, sorts the velocity layers and loops the ones that sustain. Or drop
-  one loop, slice it and play it at the song's tempo. [Manual](plugins/agate/docs/MANUAL.md)
+  one loop, slice it and play it at the song's tempo. A free library of 17 instruments is a separate
+  download beside the installers. [Manual](plugins/agate/docs/MANUAL.md)
 - **[Spinel Vocal Aligner](plugins/spinel)**: lines up doubled vocals. Put it on the lead and on each
   double, play the part once, and the doubles start and end their words with the lead, live, with no
   rendered files. [Manual](plugins/spinel/docs/MANUAL.md)
@@ -84,7 +85,7 @@ If something sounds wrong to you, or doesn't work in your setup, please [open an
 
 ## AI usage
 
-These plugins are built together with AI agents. AI agents (Claude) write the code: the DSP, the interfaces, the tests, the build and the installers. They also draft most of the documentation, including the research and measurement notes beside the code. Every commit Claude made names it as co-author.
+These plugins are built together with AI agents. AI agents (Claude) write the code: the DSP, the interfaces, the tests, the build and the installers. They also draft most of the documentation, including the research and measurement notes beside the code. Many commits name Claude as co-author, but not every commit it worked on does.
 
 My part: I decide what each plugin should be and how it should sound, steer the research, check the measurements, listen to every change, and choose what ships. I don't read every line the agents write, I looked into DSP code mostly. I judge most of the code by what it does: its tests, user interface, its agreement with independent simulations, and how it sounds.
 

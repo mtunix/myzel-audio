@@ -12,8 +12,8 @@ there's nothing to remove, the signal passes through bit for bit.
 
 Free and open source (AGPLv3). VST3, CLAP and Standalone on Linux, macOS and Windows, plus LV2 on
 Linux and AU on macOS, from one installer per system that holds every Myzel Audio plugin. Tested in
-Reaper, Cubase and Logic Pro. In beta until 1.0: presets and saved sessions may change between
-releases.
+Reaper, Cubase and Logic Pro; **Blocks**, new in 0.4.0, so far only in Reaper on Linux. In beta until
+1.0: presets and saved sessions may change between releases.
 
 What is in this version and what is not yet verified: [release notes](docs/RELEASE_NOTES.md).
 

@@ -1,0 +1,47 @@
+{
+  "title": "One phrase, seven instruments of the free factory library",
+  "credit": "Samples from CC0 recordings: Osiris Piano, VCSL, VSCO 2 Community Edition and Caveman Cosmonaut.",
+  "pack": "agate-content/out/Agate Factory.agatepack",
+  "bpm": 90,
+  "notes": [
+    [50, 0, 4, 74],
+    [69, 0, 1.5, 78],
+    [57, 0.5, 3.5, 56],
+    [65, 1, 3, 60],
+    [74, 1.5, 0.5, 82],
+    [77, 2, 1.5, 98],
+    [76, 3.5, 0.5, 84],
+    [46, 4, 4, 74],
+    [74, 4, 1.5, 90],
+    [53, 4.5, 3.5, 56],
+    [62, 5, 3, 60],
+    [72, 5.5, 0.5, 74],
+    [74, 6, 2, 84],
+    [53, 8, 4, 74],
+    [72, 8, 1.5, 80],
+    [60, 8.5, 3.5, 56],
+    [65, 9, 3, 60],
+    [77, 9.5, 0.5, 90],
+    [81, 10, 1.5, 110],
+    [79, 11.5, 0.5, 92],
+    [48, 12, 4, 74],
+    [79, 12, 1, 100],
+    [55, 12.5, 3.5, 56],
+    [64, 13, 3, 60],
+    [76, 13, 1, 80],
+    [72, 14, 2, 70]
+  ],
+  "source": {
+    "rate": 48000,
+    "length": 12.0
+  },
+  "versions": [
+    { "label": "Vibraphone", "instrument": "Vibraphone", "note": "Vibraphone" },
+    { "label": "Harp", "instrument": "Concert Harp", "note": "Concert Harp" },
+    { "label": "Piano", "instrument": "Osiris Piano", "note": "Osiris Piano" },
+    { "label": "Marimba", "instrument": "Marimba", "note": "Marimba" },
+    { "label": "Harpsichord", "instrument": "Harpsichord", "note": "Harpsichord" },
+    { "label": "Strings", "instrument": "Chamber Strings", "note": "Chamber Strings, looped by Agate" },
+    { "label": "Synth pad", "instrument": "Cosmonaut Pad", "note": "Cosmonaut Pad, a transistor organ with every stop out, looped by Agate" }
+  ]
+}

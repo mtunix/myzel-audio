@@ -56,15 +56,15 @@ should be, check it and listen to it. Details under [AI usage](#ai-usage).
 - **[Galena Clipper](plugins/galena)**: a clipper for drums, buses and the master. Pull the Ceiling
   down and pick one of four shapes, from hard to soft; Learn sets the input level for you.
   [Manual](plugins/galena/docs/MANUAL.md)
-- **[Calcite Tap and Switch](plugins/calcite)**: compare your mix to a reference track with one
-  button. You hear the reference instead of your mix, without your mastering chain on it, and with
-  Match on at the same loudness. [Manual](plugins/calcite/docs/MANUAL.md)
-- **[Spinel Vocal Aligner](plugins/spinel)**: lines up doubled vocals. Put it on the lead and on each
-  double, play the part once, and the doubles start and end their words with the lead, live, with no
-  rendered files. [Manual](plugins/spinel/docs/MANUAL.md)
 - **[Agate Sampler](plugins/agate)**: drop a folder of samples on it and it lays them out across the
   keys, works out each file's pitch, sorts the velocity layers and loops the ones that sustain. Or drop
   one loop, slice it and play it at the song's tempo. [Manual](plugins/agate/docs/MANUAL.md)
+- **[Spinel Vocal Aligner](plugins/spinel)**: lines up doubled vocals. Put it on the lead and on each
+  double, play the part once, and the doubles start and end their words with the lead, live, with no
+  rendered files. [Manual](plugins/spinel/docs/MANUAL.md)
+- **[Calcite Tap and Switch](plugins/calcite)**: compare your mix to a reference track with one
+  button. You hear the reference instead of your mix, without your mastering chain on it, and with
+  Match on at the same loudness. [Manual](plugins/calcite/docs/MANUAL.md)
 
 Every plugin has a resizable window; all but Calcite have undo/redo, and all but Calcite and Spinel
 also have presets and A/B slots to compare two settings, with factory presets in all but Galena and
@@ -72,7 +72,7 @@ Agate. Cerulean, Umber, Mulberry and Viridian pair a hardware-style panel with a
 showing exact values.
 
 **[Listen to them on the website](https://mtunix.github.io/myzel-audio/#cerulean):** one audio clip
-each for Cerulean, Mulberry, Umber, Halite and Galena, through several settings.
+each for every plugin but Calcite, through several settings.
 
 ## Why these exist
 

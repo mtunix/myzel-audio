@@ -11,7 +11,12 @@ foreach(plugin IN LISTS MYZEL_PLUGINS)
     set(name ${first}${rest})
 
     juce_add_console_app(${name}Demo PRODUCT_NAME "${name}Demo" VERSION 1.0.0)
-    target_sources(${name}Demo PRIVATE Render.cpp)
+    # A plugin with a renderer of its own; the rest are plain effects.
+    set(renderer Effect.cpp)
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${name}.cpp)
+        set(renderer ${name}.cpp)
+    endif()
+    target_sources(${name}Demo PRIVATE Main.cpp ${renderer})
     target_link_libraries(${name}Demo PRIVATE ${name}Shared)
     myzel_prebuilt_juce(${name}Demo console)
     target_compile_definitions(${name}Demo PRIVATE

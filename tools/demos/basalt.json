@@ -1,0 +1,30 @@
+{
+  "title": "Drums and bass, matched in loudness",
+  "credit": "Raw stems from “Take On The Seas” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut and balanced.",
+  "source": {
+    "parts": [
+      { "file": "basalt-corpus/albumdb/stems_raw/07 Take On The Seas/drums_kick.wav", "lufs": -20 },
+      { "file": "basalt-corpus/albumdb/stems_raw/07 Take On The Seas/drums_snare.wav", "lufs": -21 },
+      { "file": "basalt-corpus/albumdb/stems_raw/07 Take On The Seas/drums_overheads.wav", "lufs": -23 },
+      { "file": "basalt-corpus/albumdb/stems_raw/07 Take On The Seas/bass.wav", "lufs": -20 }
+    ],
+    "start": 136.0,
+    "length": 12.0,
+    "level": -18
+  },
+  "versions": [
+    { "label": "Dry", "dry": true },
+    { "label": "VCA", "params": { "model": "VCA", "threshold": -34, "ratio": 4, "attack": 30, "release": 80, "autoRelease": false },
+      "note": "Attack 30 ms: the start of each hit gets through, what follows is held down" },
+    { "label": "Vari-Mu", "params": { "model": "Vari-mu", "threshold": -30, "ratio": 4, "attack": 5, "release": 300, "character": "Warm", "drive": 8 },
+      "note": "Attack 5 ms and Release 300 ms, with the Warm character on the output" },
+    { "label": "Opto", "params": { "model": "Opto", "threshold": -34, "ratio": 6, "attack": 3, "release": 120 },
+      "note": "Lets go in two stages, slower the longer it has worked" },
+    { "label": "Room smash", "preset": "Room smash", "note": "Factory preset on the FET model, Ratio 20:1" },
+    { "label": "Parallel crush", "preset": "Parallel crush", "note": "Factory preset on the FET model, Mix 40 %" },
+    { "label": "Pump", "params": { "model": "Clean", "threshold": -32, "ratio": 10, "knee": 3, "attack": 0.5, "release": 250, "autoRelease": false },
+      "note": "The Clean model, Ratio 10:1 with a slow Release: the level dips with the kick and swells back" },
+    { "label": "Upward", "params": { "model": "Upward", "threshold": -13, "ratio": 4, "attack": 3, "release": 80, "range": 12 },
+      "note": "Lifts the quiet parts by up to 12 dB and leaves the loud ones alone" }
+  ]
+}

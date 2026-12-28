@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -63,21 +64,26 @@ def fade(x, rate, seconds, at_end):
 
 
 def source(spec, rate):
-    """The parts cut at the window, each balanced to its loudness, summed and set to the input level."""
+    """The parts cut at the window, each balanced to its loudness, summed and set to the input level.
+    With `tracks` they stay apart, one mono channel each. An instrument has no parts: silence, for the length."""
     s = spec["source"]
+    if "parts" not in s:
+        return np.zeros((int(s["length"] * rate), 2))
     start, length = int(s["start"] * rate), int(s["length"] * rate)
-    mix = np.zeros((length, 2))
+    parts = []
     for part in s["parts"]:
         x = decode(os.path.join(CACHE, part["file"]), rate)[start:start + length]
-        mix[:len(x)] += x * db(part["lufs"] - lufs(x, rate))
-    mix *= db(s["level"] - lufs(mix, rate))
+        x = np.concatenate([x, np.zeros((length - len(x), 2))])
+        parts.append(x * db(part["lufs"] - lufs(x, rate)))
+    gain = db(s["level"] - lufs(sum(parts), rate))
+    mix = np.stack([p[:, 0] for p in parts], axis=1) * gain if s.get("tracks") else sum(parts) * gain
     fade(mix, rate, 0.01, at_end=False)
     fade(mix, rate, 0.01, at_end=True)
-    return np.concatenate([mix, np.zeros((int(s.get("pad", 0.0) * rate), 2))])
+    return np.concatenate([mix, np.zeros((int(s.get("pad", 0.0) * rate), mix.shape[1]))])
 
 
 def write_wav(path, x, rate):
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", "2", "-i", "-",
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", str(x.shape[1]), "-i", "-",
                     "-c:a", "pcm_f32le", path], input=x.astype(np.float32).tobytes(), check=True)
 
 
@@ -98,8 +104,8 @@ def make(plugin, build_dir):
 
     name = plugin.capitalize()
     renderer = os.path.join(build_dir, "tools", "demos", f"{name}Demo_artefacts", "Release", f"{name}Demo")
-    first = spec["source"]["parts"][0]["file"]
-    rate = probe_rate(os.path.join(CACHE, first))
+    parts = spec["source"].get("parts")
+    rate = probe_rate(os.path.join(CACHE, parts[0]["file"])) if parts else spec["source"]["rate"]
 
     print(f"{plugin}: source", flush=True)
     with tempfile.TemporaryDirectory() as work:
@@ -108,7 +114,8 @@ def make(plugin, build_dir):
         write_wav(source_wav, dry, rate)
 
         print(f"{plugin}: rendering", flush=True)
-        subprocess.run([renderer, os.path.join(HERE, f"{plugin}.json"), source_wav, work], check=True)
+        subprocess.run([renderer, os.path.join(HERE, f"{plugin}.json"), source_wav, work],
+                       env={**os.environ, "MYZEL_CACHE": CACHE}, check=True)
 
         versions = []
         for i, v in enumerate(spec["versions"]):
@@ -136,7 +143,7 @@ def make(plugin, build_dir):
         file = f"{i:02d}.mp3"
         encode(os.path.join(out_dir, file), y, rate)
         entries.append({"label": v["label"], "file": f"audio/{plugin}/{file}", "note": note(v)})
-        print(f"  {v['label']:<18} {lufs(y, rate):6.1f} LUFS  peak {20 * np.log10(np.max(np.abs(y)) + 1e-12):5.1f} dBFS")
+        print(f"  {plugin:<9} {v['label']:<18} {lufs(y, rate):6.1f} LUFS  peak {20 * np.log10(np.max(np.abs(y)) + 1e-12):5.1f} dBFS")
 
     return {"title": spec["title"], "credit": spec["credit"], "seconds": round(len(dry) / rate, 3),
             "versions": entries}
@@ -156,8 +163,8 @@ def main(argv):
         with open(manifest_path, encoding="utf-8") as f:
             manifest = json.load(f)
 
-    for plugin in plugins:
-        manifest[plugin] = make(plugin, build_dir)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        manifest.update(zip(plugins, pool.map(lambda p: make(p, build_dir), plugins)))
 
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(dict(sorted(manifest.items())), f, indent=2, ensure_ascii=False)

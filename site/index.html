@@ -92,10 +92,10 @@
       <ul class="roster">
         <li><a href="#halite">Halite</a><span class="what">De-Esser · with a Harsh band</span><span class="tag on">Available</span></li>
         <li><a href="#galena">Galena</a><span class="what">Clipper · four modes</span><span class="tag on">Available</span></li>
-        <li><a href="#calcite">Calcite</a><span class="what">Reference A/B · one button</span><span class="tag on">Available</span></li>
         <li><a href="#basalt">Basalt</a><span class="what">Compressor · six models</span><span class="tag on">Available</span></li>
         <li><a href="#agate">Agate</a><span class="what">Sampler · drop a folder, play</span><span class="tag on">Available</span></li>
         <li><a href="#spinel">Spinel</a><span class="what">Vocal aligner · doubles to the lead</span><span class="tag on">Available</span></li>
+        <li><a href="#calcite">Calcite</a><span class="what">Reference A/B · one button</span><span class="tag on">Available</span></li>
       </ul>
     </article>
   </div>
@@ -152,6 +152,7 @@
       <p>Five analogue equalisers, each built from its circuit, from a passive valve EQ and console
         modules to a clean mastering parametric. They share one panel, and the curve in the window is
         the curve you hear: knobs that lean on each other in the circuit do so here too.</p>
+      <div class="listen" data-demo="viridian" hidden></div>
       <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/viridian/docs/MANUAL.md">Manual →</a>
     </div>
   </article>
@@ -206,7 +207,26 @@
         <button type="button" aria-pressed="true" data-shot="shots/basalt-light.png">Light</button>
         <button type="button" aria-pressed="false" data-shot="shots/basalt-dark.png">Dark</button>
       </div>
+      <div class="listen" data-demo="basalt" hidden></div>
       <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/basalt/docs/MANUAL.md">Manual →</a>
+    </div>
+  </article>
+
+  <article id="agate" class="plugin">
+    <img src="shots/agate-light.png" alt="Agate's key map with three velocity layers" width="1200" height="720" loading="lazy">
+    <div>
+      <p class="lane-kind">Minerals</p>
+      <h3>Agate Sampler</h3>
+      <p>Drop a folder of samples on it and it lays them out across the keys: it works out each
+        file's pitch, stacks the velocity layers by loudness and loops the notes that sustain. Or drop
+        one loop, cut it into slices and play it at your song's tempo. Everything it set up stays
+        editable in one window.</p>
+      <div class="theme-switch" role="group" aria-label="Agate's theme" hidden>
+        <button type="button" aria-pressed="true" data-shot="shots/agate-light.png">Light</button>
+        <button type="button" aria-pressed="false" data-shot="shots/agate-dark.png">Dark</button>
+      </div>
+      <div class="listen" data-demo="agate" hidden></div>
+      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/agate/docs/MANUAL.md">Manual →</a>
     </div>
   </article>
 
@@ -222,6 +242,7 @@
         <button type="button" aria-pressed="true" data-shot="shots/spinel-light.png">Light</button>
         <button type="button" aria-pressed="false" data-shot="shots/spinel-dark.png">Dark</button>
       </div>
+      <div class="listen" data-demo="spinel" hidden></div>
       <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/spinel/docs/MANUAL.md">Manual →</a>
     </div>
   </article>
@@ -240,23 +261,6 @@
         <button type="button" aria-pressed="false" data-shot="shots/calcite-dark.png">Dark</button>
       </div>
       <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/calcite/docs/MANUAL.md">Manual →</a>
-    </div>
-  </article>
-
-  <article id="agate" class="plugin">
-    <img src="shots/agate-light.png" alt="Agate's key map with three velocity layers" width="1200" height="720" loading="lazy">
-    <div>
-      <p class="lane-kind">Minerals</p>
-      <h3>Agate Sampler</h3>
-      <p>Drop a folder of samples on it and it lays them out across the keys: it works out each
-        file's pitch, stacks the velocity layers by loudness and loops the notes that sustain. Or drop
-        one loop, cut it into slices and play it at your song's tempo. Everything it set up stays
-        editable in one window.</p>
-      <div class="theme-switch" role="group" aria-label="Agate's theme" hidden>
-        <button type="button" aria-pressed="true" data-shot="shots/agate-light.png">Light</button>
-        <button type="button" aria-pressed="false" data-shot="shots/agate-dark.png">Dark</button>
-      </div>
-      <a class="more" href="https://github.com/mtunix/myzel-audio/blob/main/plugins/agate/docs/MANUAL.md">Manual →</a>
     </div>
   </article>
 </section>

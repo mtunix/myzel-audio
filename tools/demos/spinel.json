@@ -1,0 +1,22 @@
+{
+  "title": "A lead and its two doubles",
+  "credit": "Raw stems from “Karma” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut and balanced.",
+  "source": {
+    "tracks": true,
+    "parts": [
+      { "file": "basalt-corpus/albumdb/stems_raw/03 Karma/vox_lead.wav", "lufs": -18, "pan": 0 },
+      { "file": "basalt-corpus/albumdb/stems_raw/03 Karma/vox_lead_double_l.wav", "lufs": -20, "pan": -0.8 },
+      { "file": "basalt-corpus/albumdb/stems_raw/03 Karma/vox_lead_double_r.wav", "lufs": -20, "pan": 0.8 }
+    ],
+    "start": 147.7,
+    "length": 9.0,
+    "level": -18
+  },
+  "versions": [
+    { "label": "As sung", "params": { "bypass": true }, "note": "Spinel bypassed: the lead in the middle, a double on each side" },
+    { "label": "Aligned", "params": { "tightness": 80 }, "note": "Learned in one pass, Tightness at its default 80 %" },
+    { "label": "Tightest", "params": { "tightness": 100 }, "note": "Tightness 100 %" },
+    { "label": "Doubles as sung", "doublesOnly": true, "params": { "bypass": true }, "note": "The two doubles against each other, the lead muted" },
+    { "label": "Doubles aligned", "doublesOnly": true, "params": { "tightness": 80 }, "note": "The same two, each aligned to the lead" }
+  ]
+}

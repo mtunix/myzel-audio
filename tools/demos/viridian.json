@@ -1,0 +1,23 @@
+{
+  "title": "Lead vocal, matched in loudness",
+  "credit": "Raw stem from “Great British Summer” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut.",
+  "source": {
+    "parts": [
+      { "file": "basalt-corpus/albumdb/stems_raw/09 Great British Summer/vox_lead.wav", "lufs": -18 }
+    ],
+    "start": 43.8,
+    "length": 12.0,
+    "level": -18
+  },
+  "versions": [
+    { "label": "Dry", "dry": true },
+    { "label": "Vocal Presence", "preset": "Vocal Presence", "note": "Factory preset on the Inductor model" },
+    { "label": "Silk Top", "preset": "Silk Top", "note": "Factory preset on the Passive model" },
+    { "label": "Box Out", "preset": "Box Out", "note": "Factory preset on the Console model" },
+    { "label": "Rap Forward", "preset": "Rap Forward", "note": "Factory preset on the Proportional model" },
+    { "label": "By hand", "preset": "Init Mastering",
+      "params": { "hpfFreq": "80 Hz", "lmFreq": "320 Hz", "lmGain": "-4 dB", "hmFreq": "3.8 kHz", "hmGain": "4 dB", "highFreq": "12 kHz", "highGain": "6 dB" },
+      "note": "The Mastering model: −4 dB at 320 Hz, +4 dB at 3.8 kHz, +6 dB from 12 kHz up" },
+    { "label": "Telephone", "preset": "Telephone", "note": "Factory preset on the Console model" }
+  ]
+}

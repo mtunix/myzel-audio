@@ -1,4 +1,93 @@
 {
+  "agate": {
+    "title": "One phrase, seven instruments of the free factory library",
+    "credit": "Samples from CC0 recordings: Osiris Piano, VCSL, VSCO 2 Community Edition and Caveman Cosmonaut.",
+    "seconds": 12.0,
+    "versions": [
+      {
+        "label": "Vibraphone",
+        "file": "audio/agate/00.mp3",
+        "note": "Vibraphone"
+      },
+      {
+        "label": "Harp",
+        "file": "audio/agate/01.mp3",
+        "note": "Concert Harp"
+      },
+      {
+        "label": "Piano",
+        "file": "audio/agate/02.mp3",
+        "note": "Osiris Piano"
+      },
+      {
+        "label": "Marimba",
+        "file": "audio/agate/03.mp3",
+        "note": "Marimba"
+      },
+      {
+        "label": "Harpsichord",
+        "file": "audio/agate/04.mp3",
+        "note": "Harpsichord"
+      },
+      {
+        "label": "Strings",
+        "file": "audio/agate/05.mp3",
+        "note": "Chamber Strings, looped by Agate"
+      },
+      {
+        "label": "Synth pad",
+        "file": "audio/agate/06.mp3",
+        "note": "Cosmonaut Pad, a transistor organ with every stop out, looped by Agate"
+      }
+    ]
+  },
+  "basalt": {
+    "title": "Drums and bass, matched in loudness",
+    "credit": "Raw stems from “Take On The Seas” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut and balanced.",
+    "seconds": 12.0,
+    "versions": [
+      {
+        "label": "Dry",
+        "file": "audio/basalt/00.mp3",
+        "note": ""
+      },
+      {
+        "label": "VCA",
+        "file": "audio/basalt/01.mp3",
+        "note": "Attack 30 ms: the start of each hit gets through, what follows is held down"
+      },
+      {
+        "label": "Vari-Mu",
+        "file": "audio/basalt/02.mp3",
+        "note": "Attack 5 ms and Release 300 ms, with the Warm character on the output"
+      },
+      {
+        "label": "Opto",
+        "file": "audio/basalt/03.mp3",
+        "note": "Lets go in two stages, slower the longer it has worked"
+      },
+      {
+        "label": "Room smash",
+        "file": "audio/basalt/04.mp3",
+        "note": "Factory preset on the FET model, Ratio 20:1"
+      },
+      {
+        "label": "Parallel crush",
+        "file": "audio/basalt/05.mp3",
+        "note": "Factory preset on the FET model, Mix 40 %"
+      },
+      {
+        "label": "Pump",
+        "file": "audio/basalt/06.mp3",
+        "note": "The Clean model, Ratio 10:1 with a slow Release: the level dips with the kick and swells back"
+      },
+      {
+        "label": "Upward",
+        "file": "audio/basalt/07.mp3",
+        "note": "Lifts the quiet parts by up to 12 dB and leaves the loud ones alone"
+      }
+    ]
+  },
   "cerulean": {
     "title": "Piano, factory presets",
     "credit": "Raw piano stem from “Karma” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut.",
@@ -147,6 +236,38 @@
       }
     ]
   },
+  "spinel": {
+    "title": "A lead and its two doubles",
+    "credit": "Raw stems from “Karma” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut and balanced.",
+    "seconds": 9.0,
+    "versions": [
+      {
+        "label": "As sung",
+        "file": "audio/spinel/00.mp3",
+        "note": "Spinel bypassed: the lead in the middle, a double on each side"
+      },
+      {
+        "label": "Aligned",
+        "file": "audio/spinel/01.mp3",
+        "note": "Learned in one pass, Tightness at its default 80 %"
+      },
+      {
+        "label": "Tightest",
+        "file": "audio/spinel/02.mp3",
+        "note": "Tightness 100 %"
+      },
+      {
+        "label": "Doubles as sung",
+        "file": "audio/spinel/03.mp3",
+        "note": "The two doubles against each other, the lead muted"
+      },
+      {
+        "label": "Doubles aligned",
+        "file": "audio/spinel/04.mp3",
+        "note": "The same two, each aligned to the lead"
+      }
+    ]
+  },
   "umber": {
     "title": "Drums and bass, Auto gain on",
     "credit": "Raw stems from “Extraordinary” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut and balanced.",
@@ -191,6 +312,48 @@
         "label": "Delta",
         "file": "audio/umber/07.mp3",
         "note": "Valve, Drive 5.5, Delta on: only what the circuit adds, at its real level"
+      }
+    ]
+  },
+  "viridian": {
+    "title": "Lead vocal, matched in loudness",
+    "credit": "Raw stem from “Great British Summer” by Tom McKenzie, AlbumDB (McKenzie, Moliner, Wright), CC BY 4.0; cut.",
+    "seconds": 12.0,
+    "versions": [
+      {
+        "label": "Dry",
+        "file": "audio/viridian/00.mp3",
+        "note": ""
+      },
+      {
+        "label": "Vocal Presence",
+        "file": "audio/viridian/01.mp3",
+        "note": "Factory preset on the Inductor model"
+      },
+      {
+        "label": "Silk Top",
+        "file": "audio/viridian/02.mp3",
+        "note": "Factory preset on the Passive model"
+      },
+      {
+        "label": "Box Out",
+        "file": "audio/viridian/03.mp3",
+        "note": "Factory preset on the Console model"
+      },
+      {
+        "label": "Rap Forward",
+        "file": "audio/viridian/04.mp3",
+        "note": "Factory preset on the Proportional model"
+      },
+      {
+        "label": "By hand",
+        "file": "audio/viridian/05.mp3",
+        "note": "The Mastering model: −4 dB at 320 Hz, +4 dB at 3.8 kHz, +6 dB from 12 kHz up"
+      },
+      {
+        "label": "Telephone",
+        "file": "audio/viridian/06.mp3",
+        "note": "Factory preset on the Console model"
       }
     ]
   }

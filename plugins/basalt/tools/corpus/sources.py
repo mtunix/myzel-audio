@@ -79,6 +79,8 @@ TARGETS = {
               + [f"wav48_silence_trimmed/{s}/{s}_*_mic2.flac" for s in VCTK_SPEAKERS])],
 }
 FULL_TIER = tuple(TARGETS)
+# For the website's demos (tools/demos) alone; never in the manifest, so no gate measures them.
+TARGETS["albumdb-doubles"] = [("albumdb-raw", ["stems_raw/03 Karma/vox_lead_double_?.wav"])]
 
 
 def fetch_json(url):
@@ -103,7 +105,7 @@ def category(archive, member):
     name = os.path.basename(member).rsplit(".", 1)[0]
     if archive == "albumdb-masters":
         return "mix"
-    if archive == "albumdb-raw":
+    if archive == "albumdb-raw" and not name.startswith("vox_lead_double"):
         for prefix, role in (("drums_kick", "kick"), ("drums_snare", "snare"),
                              ("drums_overheads", "overheads"), ("bass", "bass"),
                              ("vox_lead", "vocal"), ("keys_piano", "piano"),
@@ -113,7 +115,7 @@ def category(archive, member):
                 return role
     if archive == "guitar-techs-p3":
         return "electric-guitar-di" if "/directinput/" in member else "electric-guitar-amp"
-    if archive == "guitarset-mic":
+    if archive == "guitarset-mic" and member.endswith(".wav"):
         return "acoustic-guitar"
     if archive == "vctk" and member.endswith(".flac"):
         return "speech"
@@ -157,7 +159,7 @@ def archive_holds(key, member):
 
 def main(argv):
     if argv[:1] == ["targets"]:
-        print("\n".join(FULL_TIER + ("candidates", "excerpts")))
+        print("\n".join((*TARGETS, "candidates", "excerpts")))
         return 0
     if argv[:1] == ["full-tier"]:
         print("\n".join(FULL_TIER))

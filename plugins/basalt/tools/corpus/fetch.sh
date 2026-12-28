@@ -6,10 +6,11 @@
 #   targets:  albumdb-mixes  AlbumDB's ten stereo masters (indie rock and folk, 44.1 kHz)
 #             albumdb-stems  AlbumDB's raw stems: kick, snare, overheads, bass, lead vocal, piano,
 #                            acoustic and electric guitar, where a song has them
+#             albumdb-doubles  the two doubles of Karma's lead vocal, for Spinel's demo on the website
 #             guitar-techs   Guitar-TECHS' twelve musical excerpts, DI and miked amp (48 kHz)
 #             guitarset      GuitarSet's 180 strummed accompaniments, mono microphone (44.1 kHz)
 #             vctk           VCTK 0.92, every sentence of four speakers, mic2 (48 kHz)
-#             all            all of the above (the default)
+#             all            all of the above but the doubles (the default)
 #             candidates     what make_excerpts.py's selection rule reads (choose)
 #             excerpts       only the sources of the committed excerpts (make_excerpts.py build)
 #   --dry-run                say what would be fetched and how big it is; write nothing

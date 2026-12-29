@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests of tools/release.py (check's manual links, docs/MANUALS.md, and what counts as a change a plugin ships)
+"""Tests of tools/release.py (check's manual links, docs/MANUALS.md, what counts as a change a plugin ships, and ship's
+watch over the run)
 and of two scripts CI runs, tools/changed_plugins.sh and tools/auval.sh. Run by ctest from the root CMakeLists.txt;
 by hand: python3 tools/release_test.py."""
 
@@ -7,6 +8,7 @@ import argparse
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import re
 import shutil
@@ -15,6 +17,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release  # noqa: E402
@@ -297,6 +300,55 @@ class Auval(unittest.TestCase):
                                  ["killall -9 AudioComponentRegistrar", *[f"auval -v {c} Myzl" for c in expected]])
                 installed = sorted(p.name for p in (root / "Library/Audio/Plug-Ins/Components").iterdir())
                 self.assertEqual(installed, sorted(f"{c.split()[1]}.component" for c in expected))
+
+
+class Follow(unittest.TestCase):
+    # What gh 2.46 (Ubuntu's) gives for a run; a later gh knows more.
+    FIELDS = {"conclusion", "createdAt", "databaseId", "displayTitle", "event", "headBranch", "headSha", "jobs", "name",
+              "number", "startedAt", "status", "updatedAt", "url", "workflowDatabaseId", "workflowName"}
+    PASSED = {"name": "linux", "status": "completed", "conclusion": "success", "steps": [{}]}
+    UNSTARTED = {"name": "macos", "status": "completed", "conclusion": "cancelled", "steps": []}
+    BROKEN = {"name": "macos", "status": "completed", "conclusion": "failure", "steps": [{}]}
+
+    def follow(self, *polls):
+        """follow() over the run's jobs at each poll: its result, what it printed, how often it re-ran the run."""
+        polls, reruns = list(polls), []
+
+        def run(cmd, **_):
+            if cmd[:3] == ["gh", "run", "rerun"]:
+                reruns.append(cmd)
+                return ""
+            self.assertEqual(cmd[:3], ["gh", "run", "view"])
+            self.assertLessEqual(set(cmd[cmd.index("--json") + 1].split(",")), self.FIELDS)
+            jobs = polls.pop(0)
+            done = all(j["status"] == "completed" for j in jobs)
+            ok = all(j["conclusion"] == "success" for j in jobs)
+            return json.dumps({"status": "completed" if done else "in_progress", "jobs": jobs, "url": "url",
+                               "conclusion": ("success" if ok else "failure") if done else ""})
+
+        out = io.StringIO()
+        with mock.patch.object(release, "run", run), mock.patch.object(release.time, "sleep"), contextlib.redirect_stdout(out):
+            result = release.follow(1)
+        self.assertEqual(polls, [])
+        return result, out.getvalue(), len(reruns)
+
+    def test_a_run_is_watched_to_its_end(self):
+        running = {"name": "macos", "status": "in_progress", "conclusion": "", "steps": [{}]}
+        result, out, reruns = self.follow([self.PASSED, running], [self.PASSED, self.PASSED])
+        self.assertTrue(result)
+        self.assertEqual(reruns, 0)
+        self.assertIn("attempt 1: in_progress, 1/2 jobs done", out)
+
+    def test_jobs_without_a_runner_are_run_again(self):
+        result, out, reruns = self.follow([self.PASSED, self.UNSTARTED], [self.PASSED, self.PASSED])
+        self.assertTrue(result)
+        self.assertEqual(reruns, 1)
+        self.assertIn("attempt 2: completed, 2/2 jobs done", out)
+
+    def test_a_real_failure_ends_it(self):
+        result, _, reruns = self.follow([self.UNSTARTED, self.BROKEN])
+        self.assertFalse(result)
+        self.assertEqual(reruns, 0)
 
 
 if __name__ == "__main__":

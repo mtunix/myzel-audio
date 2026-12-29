@@ -876,13 +876,13 @@ def unstarted(job):
 
 def follow(run_id, reruns=3):
     """Waits for the run; re-runs jobs no runner picked up, up to `reruns` times. True when it passed."""
-    last = None
+    last, attempt = None, 1
     while True:
         time.sleep(60)
-        info = gh_json("run", "view", str(run_id), "--json", "status,conclusion,jobs,attempt,url")
+        info = gh_json("run", "view", str(run_id), "--json", "status,conclusion,jobs,url")
         jobs = info["jobs"]
         done = sum(j["status"] == "completed" for j in jobs)
-        line = f"attempt {info['attempt']}: {info['status']}, {done}/{len(jobs)} jobs done"
+        line = f"attempt {attempt}: {info['status']}, {done}/{len(jobs)} jobs done"
         if line != last:
             print(line, flush=True)
             last = line
@@ -897,6 +897,7 @@ def follow(run_id, reruns=3):
             print("Every failed job lacked a runner (GitHub's capacity, not the code): re-running them.", flush=True)
             run(["gh", "run", "rerun", str(run_id), "--failed"])
             reruns -= 1
+            attempt += 1
             last = None
             continue
         print(f"Failed. Logs: gh run view {run_id} --log-failed   ({info['url']})")
